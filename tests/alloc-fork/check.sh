@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 tools/velc-cc --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c tests/alloc-fork/fixture.c -o "$d/app.o"
 "$cc" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map="$d/map" "$core/crt1.o" "$d/app.o" "$core/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(allocator-' "$d/map";test -z "$(nm -u "$d/velc")"
+grep -Fq 'libvelc.a(velc_alloc-' "$d/map";test -z "$(nm -u "$d/velc")"
 "$cc" -pie "-Wl,--dynamic-linker,$d/provider" "$d/app.o" -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 for a in musl velc;do for m in static dynamic;do
@@ -15,10 +15,10 @@ for a in musl velc;do for m in static dynamic;do
 done;done
 grep -q '^16 ordinary forks: 11000 live inherited slots' "$d/musl.static"
 flags=(--crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -Dwarnings)
-opts=(--crate-name velc_alloc "${flags[@]}" --cfg velc_allocator_fork_probe crates/velc-alloc/src/standalone.rs)
+opts=(--crate-name velc_alloc "${flags[@]}" --cfg velc_allocator_fork_probe crates/velc-alloc/src/lib.rs)
 verus --compile "${opts[@]}" -o "$d/allocator.o";velc-with rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/ordinary.o";cmp "$d/allocator.o" "$d/ordinary.o"
-test -s "$core/allocator.o"
-nm "$core/allocator.o" >"$d/production-names"
+test -s "$core/velc_alloc.o"
+nm "$core/velc_alloc.o" >"$d/production-names"
 if grep -Eq '__test_(alloc_class_acquired|fork_class_blocked)' "$d/production-names";then exit 1;fi
 "$cc" -O2 -std=c11 -Wall -Wextra -Werror -c tests/alloc-fork/interleave.c -o "$d/hook.o"
 ld -static -z noexecstack "$core/crt1.o" "$d/hook.o" "$d/allocator.o" "$core/libvelc.a" -o "$d/probe";timeout 15 env -i "$d/probe" >"$d/probed";grep -q '^fork observed a held allocator lock' "$d/probed"

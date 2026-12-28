@@ -26,7 +26,7 @@ import crates  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
     "aio": "answers",
-    "alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
+    "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "complex": "float_parts double_parts",
     "dirfd": "io::all io::third_descriptor",
@@ -141,10 +141,10 @@ LIMITED = {
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
     ("aio", "standalone.rs", "error.load(Acquire) & 0x7fff_ffff", "error.load(Acquire)", "answers"),
-    ("alloc", "pool.rs", "self.base = ptr::null_mut();\n        }", "}", "pool::trims_only_an_idle_slab"),
-    ("alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
+    ("velc-alloc", "pool.rs", "self.base = ptr::null_mut();\n        }", "}", "pool::trims_only_an_idle_slab"),
+    ("velc-alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
      "pool::keeps_blocks_apart"),
-    ("alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
+    ("velc-alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
     ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
     ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
     ("avl", "standalone.rs", "(parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), ", "(parent, changed, ", "delete_from_any_tree"),

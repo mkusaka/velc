@@ -7,7 +7,6 @@ import crates  # noqa: E402
 
 # Ordered archive members, not a filesystem glob. New modules require review.
 STATIC = {
-    "alloc": "allocator",
     "stdio": "stdio",
     "posix": "posix",
     "makeshim": "makeshim",

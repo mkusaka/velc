@@ -11,7 +11,6 @@ list=$(python3 verification/components.py modules)
 read -r -a modules <<< "$list"
 case "${2:-all}" in
     all) modules+=(ldso) ;;
-    allocator-only) modules=(alloc) ;;
     pleval-only) modules=(pleval) ;;
     *) echo "unknown static selection" >&2; exit 2 ;;
 esac
@@ -30,19 +29,10 @@ if [[ ! $jobs =~ ^[1-4]$ ]]; then echo "expected VELC_VERIFY_JOBS=1..4" >&2; exi
 
 build_one() {
     local module=$1 path unit
-    local -a cfg opts
+    local -a opts
     path="crates/velc-$module/src/standalone.rs"
     unit=$module
-    cfg=()
-    if [[ $module == alloc ]]; then
-        unit=allocator
-        case "${VELC_ALLOCATOR:-pool}" in
-            pool) ;;
-            direct) cfg+=(--cfg velc_mmap_only) ;;
-            *) echo 'expected VELC_ALLOCATOR=direct or pool' >&2; exit 2;;
-        esac
-    fi
-    opts=(--crate-name "velc_$module" "${flags[@]}" "${cfg[@]}" "$path")
+    opts=(--crate-name "velc_$module" "${flags[@]}" "$path")
     rustfmt --edition 2024 --check "$path"
     clippy-driver "${opts[@]}" "${plain[@]}" "${deps[@]}" -o "$stage/lint-$unit.o"
     local -a verify_mode=()

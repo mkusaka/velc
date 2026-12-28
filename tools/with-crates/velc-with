@@ -3,7 +3,8 @@
 #
 # For tests that compile a unit, or a changed copy of one, themselves. tools/env.sh puts this folder first in the
 # PATH of all tests, where `verus` is this too, so that they need not know that a unit imports something. The crates
-# come from the source as it is, by the same way as in the build: `tools/crates.py --imports`.
+# come from the source as it is, by the same way as in the build: `tools/crates.py --imports`. A changed copy of
+# such a crate gets those below it.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 : "${VERUS_DIR:?directory of the verifier; source tools/env.sh}"
@@ -13,14 +14,18 @@ chain=rustc
 if [[ ${1##*/} == verus ]]; then chain=verus; fi
 at=$root/target/with-crates
 crates=(python3 "$root/tools/crates.py" --out "$at" --verus "$VERUS_DIR")
-if ! imports=$("${crates[@]}" --imports "$chain" 2>/dev/null); then
+name=
+for ((i = 2; i < $#; i++)); do
+    if [[ ${!i} == --crate-name ]]; then name=${*:i+1:1}; fi
+done
+if ! imports=$("${crates[@]}" --imports "$chain" --for "$name" 2>/dev/null); then
     mkdir -p "$at.lock"
     exec {lock}>"$at.lock/held"
     flock "$lock"
     # Another test may have made them meanwhile.
-    if ! imports=$("${crates[@]}" --imports "$chain" 2>/dev/null); then
+    if ! imports=$("${crates[@]}" --imports "$chain" --for "$name" 2>/dev/null); then
         "${crates[@]}" >"$at.lock/log" 2>&1 || { cat "$at.lock/log" >&2; exit 2; }
-        imports=$("${crates[@]}" --imports "$chain")
+        imports=$("${crates[@]}" --imports "$chain" --for "$name")
     fi
     exec {lock}>&-
 fi

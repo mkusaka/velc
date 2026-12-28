@@ -12,24 +12,24 @@ crates/velc-aio/src/list.rs:release	pbt	aio/batch_blocks	ok	no ensures; the chec
 crates/velc-aio/src/list.rs:sleep	pbt	aio/list_operations	ok	no ensures; the check follows the words beside the function
 crates/velc-aio/src/standalone.rs:Aiocb	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-alloc/src/allocator.rs:Drawer	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-alloc/src/allocator.rs:Drawer::empty	pbt	allocator/drawer	ok	
-crates/velc-alloc/src/allocator.rs:Drawer::put	pbt	allocator/drawer	ok	
-crates/velc-alloc/src/allocator.rs:Drawer::take	pbt	allocator/drawer	ok	
-crates/velc-alloc/src/block.rs:remap	pbt	allocator/remapped_block	ok	
+crates/velc-alloc/src/allocator.rs:Drawer::empty	pbt	velc-alloc/drawer	ok	
+crates/velc-alloc/src/allocator.rs:Drawer::put	pbt	velc-alloc/drawer	ok	
+crates/velc-alloc/src/allocator.rs:Drawer::take	pbt	velc-alloc/drawer	ok	
+crates/velc-alloc/src/block.rs:remap	pbt	velc-alloc/remapped_block	ok	
 crates/velc-alloc/src/guarded.rs:Cell	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-alloc/src/guarded.rs:Guarded::new	pbt	allocator/guarded_state	ok	
-crates/velc-alloc/src/guarded.rs:Guarded::open	pbt	allocator/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Guarded::new	pbt	velc-alloc/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Guarded::open	pbt	velc-alloc/guarded_state	ok	
 crates/velc-alloc/src/memory.rs:Extent	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-alloc/src/memory.rs:copy	pbt	allocator/zero_and_copy	ok	
-crates/velc-alloc/src/memory.rs:map	pbt	allocator/mapping	ok	
-crates/velc-alloc/src/memory.rs:unmap	pbt	allocator/mapping	ok	no ensures; the check follows the words beside the function
-crates/velc-alloc/src/memory.rs:zero	pbt	allocator/zero_and_copy	ok	
+crates/velc-alloc/src/memory.rs:copy	pbt	velc-alloc/zero_and_copy	ok	
+crates/velc-alloc/src/memory.rs:map	pbt	velc-alloc/mapping	ok	
+crates/velc-alloc/src/memory.rs:unmap	pbt	velc-alloc/mapping	ok	no ensures; the check follows the words beside the function
+crates/velc-alloc/src/memory.rs:zero	pbt	velc-alloc/zero_and_copy	ok	
 crates/velc-alloc/src/pool.rs:Berth	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-alloc/src/pool.rs:Berth::fill	pbt	allocator/berths	ok	no ensures; the check follows the words beside the function
-crates/velc-alloc/src/pool.rs:Berth::look	pbt	allocator/berths	ok	
-crates/velc-alloc/src/pool.rs:Tier::new	pbt	allocator/berths	ok	
-crates/velc-alloc/src/pool.rs:address	pbt	allocator/class_address	ok	
-crates/velc-alloc/src/pool.rs:task	pbt	allocator/kernel_task	ok	no ensures; the check follows the words beside the function
+crates/velc-alloc/src/pool.rs:Berth::fill	pbt	velc-alloc/berths	ok	no ensures; the check follows the words beside the function
+crates/velc-alloc/src/pool.rs:Berth::look	pbt	velc-alloc/berths	ok	
+crates/velc-alloc/src/pool.rs:Tier::new	pbt	velc-alloc/berths	ok	
+crates/velc-alloc/src/pool.rs:address	pbt	velc-alloc/class_address	ok	
+crates/velc-alloc/src/pool.rs:task	pbt	velc-alloc/kernel_task	ok	no ensures; the check follows the words beside the function
 crates/velc-avl/src/order.rs:Calls	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-avl/src/order.rs:Calls::visit	pbt	avl/caller_functions	ok	no ensures; the check follows the words beside the function
 crates/velc-avl/src/order.rs:Heir	pbt		not-executable	a type: it has no body and no contract of its own

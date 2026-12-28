@@ -17,7 +17,7 @@ CHECK
 "$cc" -static -no-pie "$d/objects/"*.o -lm -ldl -o "$d/musl"
 ld -static -z noexecstack -Map="$d/app.map" -o "$d/velc" "$core/crt1.o" "$d/objects/"*.o "$core/libvelc.a"
 test -z "$(nm -u "$d/velc")";if readelf -lW "$d/velc"|grep -q INTERP;then exit 1;fi
-grep -Fq 'libvelc.a(allocator-' "$d/app.map";grep -Fq 'libvelc.a(cpuclock-' "$d/app.map"
+grep -Fq 'libvelc.a(velc_alloc-' "$d/app.map";grep -Fq 'libvelc.a(cpuclock-' "$d/app.map"
 "$cc" -pie -Wl,--export-dynamic,"--dynamic-linker,$d/provider" "$d/objects/"*.o -lm -ldl -o "$d/pair"
 test "$(readelf -dW "$d/pair"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
 tools/velc-cc --velc-dynamic -std=c11 -fPIC -O2 -I"$ref" -c tests/lua-cli/module.c -o "$d/module.o"

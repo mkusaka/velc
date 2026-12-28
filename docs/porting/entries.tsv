@@ -426,16 +426,16 @@ __velc_after_fork	x86_64	runtime	code	-	!system-call _Exit __velc_cancel_lease_f
 __velc_aio_close	aarch64	aio	code	-	__errno_location aio_cancel velc_aio::QUEUES
 __velc_aio_close	x86_64	runtime	code	-	-
 __velc_aio_return	x86_64	aio	code	-	!system-call
-__velc_aligned_alloc	aarch64	allocator	code	aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
-__velc_aligned_alloc	x86_64	allocator	code	aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
-__velc_alloc_fork_gate	aarch64	allocator	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
-__velc_alloc_fork_gate	x86_64	allocator	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
+__velc_aligned_alloc	aarch64	velc_alloc	code	aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
+__velc_aligned_alloc	x86_64	velc_alloc	code	aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
+__velc_alloc_fork_gate	aarch64	velc_alloc	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
+__velc_alloc_fork_gate	x86_64	velc_alloc	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
 __velc_ascii_fnmatch	aarch64	core	code	-	strlen velc::fnmatch::part
 __velc_ascii_fnmatch	x86_64	core	code	-	velc::fnmatch::part
 __velc_attr_init	aarch64	pattr	code	-	velc_pattr::live_defaults
 __velc_attr_init	x86_64	pattr	code	-	velc_pattr::live_defaults
-__velc_calloc	aarch64	allocator	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
-__velc_calloc	x86_64	allocator	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
+__velc_calloc	aarch64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
+__velc_calloc	x86_64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
 __velc_cancel	aarch64	cancel	code	-	!pointer-call __velc_cancel_exit
 __velc_cancel	x86_64	cancel	code	-	!pointer-call __velc_cancel_exit
 __velc_cancel_checkpoint	aarch64	thread	code	-	__pthread_exit
@@ -508,8 +508,8 @@ __velc_fcntl	aarch64	linux	code	-	!system-call __errno_location __velc_syscall_c
 __velc_fcntl	x86_64	linux	code	-	!system-call __errno_location __velc_syscall_cp
 __velc_fini_optional	aarch64	ldso	code	-	!pointer-call pthread_cond_wait pthread_mutex_lock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_self velc_ldso::run::CALLS velc_ldso::state::STATE
 __velc_fini_optional	x86_64	runtime	code	-	__velc_legacy_fini
-__velc_free	aarch64	allocator	code	free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
-__velc_free	x86_64	allocator	code	free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
+__velc_free	aarch64	velc_alloc	code	free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
+__velc_free	x86_64	velc_alloc	code	free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
 __velc_gamma_cos	aarch64	trig	code	-	-
 __velc_gamma_cos	x86_64	trig	code	-	-
 __velc_gamma_sin	aarch64	trig	code	-	-
@@ -580,12 +580,12 @@ __velc_locale_name	aarch64	mb	code	-	velc_mb::multibyte::locale_ext::GLOBAL
 __velc_locale_name	x86_64	mb	code	-	velc_mb::multibyte::locale_ext::GLOBAL
 __velc_lookup_name	aarch64	resolver	code	-	!system-call memcpy pthread_setcancelstate strlen velc_resolver::conf::literal velc_resolver::name::from_dns_search velc_resolver::name::from_hosts velc_resolver::name::policy_of
 __velc_lookup_name	x86_64	resolver	code	-	!system-call memcpy pthread_setcancelstate strlen velc_resolver::conf::literal velc_resolver::name::from_dns_search velc_resolver::name::from_hosts velc_resolver::name::policy_of
-__velc_malloc	aarch64	allocator	code	malloc	!system-call velc_alloc::allocator::allocate
-__velc_malloc	x86_64	allocator	code	malloc	!system-call velc_alloc::allocator::allocate
-__velc_malloc_usable_size	aarch64	allocator	code	malloc_usable_size	-
-__velc_malloc_usable_size	x86_64	allocator	code	malloc_usable_size	-
-__velc_memalign	aarch64	allocator	code	memalign	aligned_alloc
-__velc_memalign	x86_64	allocator	code	memalign	aligned_alloc
+__velc_malloc	aarch64	velc_alloc	code	malloc	!system-call velc_alloc::allocator::allocate
+__velc_malloc	x86_64	velc_alloc	code	malloc	!system-call velc_alloc::allocator::allocate
+__velc_malloc_usable_size	aarch64	velc_alloc	code	malloc_usable_size	-
+__velc_malloc_usable_size	x86_64	velc_alloc	code	malloc_usable_size	-
+__velc_memalign	aarch64	velc_alloc	code	memalign	aligned_alloc
+__velc_memalign	x86_64	velc_alloc	code	memalign	aligned_alloc
 __velc_mntent_fork_gate	aarch64	mntent	code	-	!system-call velc_lock::sleeping::wait velc_mntent::SCRATCH
 __velc_mntent_fork_gate	x86_64	process	code	-	-
 __velc_mo_translation	aarch64	mo	code	-	<velc_mo::Mo>::translation
@@ -604,8 +604,8 @@ __velc_open_plain	aarch64	runtime	code	-	!system-call
 __velc_open_plain	x86_64	runtime	code	-	!system-call
 __velc_openat	aarch64	runtime	code	-	__velc_syscall_cp
 __velc_openat	x86_64	runtime	code	-	__velc_syscall_cp
-__velc_posix_memalign	aarch64	allocator	code	posix_memalign	__errno_location aligned_alloc
-__velc_posix_memalign	x86_64	allocator	code	posix_memalign	__errno_location aligned_alloc
+__velc_posix_memalign	aarch64	velc_alloc	code	posix_memalign	__errno_location aligned_alloc
+__velc_posix_memalign	x86_64	velc_alloc	code	posix_memalign	__errno_location aligned_alloc
 __velc_prctl	aarch64	linux	code	-	!system-call __errno_location
 __velc_prctl	x86_64	linux	code	-	!system-call __errno_location
 __velc_random_fork_gate	aarch64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
@@ -644,10 +644,10 @@ __velc_read_plain	aarch64	runtime	code	-	!system-call
 __velc_read_plain	x86_64	runtime	code	-	!system-call
 __velc_readv_plain	aarch64	vector	code	-	!system-call __errno_location
 __velc_readv_plain	x86_64	vector	code	-	!system-call __errno_location
-__velc_realloc	aarch64	allocator	code	realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
-__velc_realloc	x86_64	allocator	code	realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
-__velc_reallocarray	aarch64	allocator	code	reallocarray	__errno_location realloc
-__velc_reallocarray	x86_64	allocator	code	reallocarray	__errno_location realloc
+__velc_realloc	aarch64	velc_alloc	code	realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
+__velc_realloc	x86_64	velc_alloc	code	realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
+__velc_reallocarray	aarch64	velc_alloc	code	reallocarray	__errno_location realloc
+__velc_reallocarray	x86_64	velc_alloc	code	reallocarray	__errno_location realloc
 __velc_relocate	aarch64	pie	code	-	!system-call
 __velc_relocate	x86_64	pie	code	-	!system-call
 __velc_reverse_name	aarch64	resolver	code	-	!system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
@@ -777,8 +777,8 @@ __velc_ulimit	aarch64	procfd	code	-	getrlimit setrlimit
 __velc_ulimit	x86_64	procfd	code	-	getrlimit setrlimit
 __velc_unmap_exit	aarch64	thread	code	-	!system-call __unmapself
 __velc_unmap_exit	x86_64	thread	code	-	!system-call __unmapself
-__velc_valloc	aarch64	allocator	code	valloc	__getauxval memalign
-__velc_valloc	x86_64	allocator	code	valloc	__getauxval memalign
+__velc_valloc	aarch64	velc_alloc	code	valloc	__getauxval memalign
+__velc_valloc	x86_64	velc_alloc	code	valloc	__getauxval memalign
 __velc_vfork_error	aarch64	procfd	code	-	__errno_location
 __velc_vfork_error	x86_64	procfd	code	-	__errno_location
 __velc_vmon	aarch64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
@@ -898,8 +898,8 @@ aio_write	aarch64	aio	code	-	!pointer-call !system-call velc_aio::submit
 aio_write	x86_64	aio	code	-	!pointer-call !system-call velc_aio::submit
 alarm	aarch64	posix	code	-	!system-call __errno_location
 alarm	x86_64	posix	code	-	!system-call __errno_location
-aligned_alloc	aarch64	allocator	code	__velc_aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
-aligned_alloc	x86_64	allocator	code	__velc_aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
+aligned_alloc	aarch64	velc_alloc	code	__velc_aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
+aligned_alloc	x86_64	velc_alloc	code	__velc_aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
 alphasort	aarch64	dirfd	code	-	strcoll
 alphasort	x86_64	dirfd	code	-	strcoll
 arch_prctl	x86_64	linux	code	-	!system-call __errno_location
@@ -997,8 +997,8 @@ cacosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Sub>::sub velc
 cacosl	x86_64	x87round	code	-	casinl
 call_once	aarch64	wait	code	-	__pthread_once
 call_once	x86_64	wait	code	-	__pthread_once
-calloc	aarch64	allocator	code	__velc_calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
-calloc	x86_64	allocator	code	__velc_calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
+calloc	aarch64	velc_alloc	code	__velc_calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
+calloc	x86_64	velc_alloc	code	__velc_calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
 capget	aarch64	identity	code	-	!system-call __errno_location
 capget	x86_64	identity	code	-	!system-call __errno_location
 capset	aarch64	sysadmin	code	-	!system-call __errno_location
@@ -1610,8 +1610,8 @@ fread	aarch64	stdio	code	fread_unlocked	__velc_raw_fread velc_lock::threads::MOD
 fread	x86_64	stdio	code	fread_unlocked	__velc_raw_fread velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fread::shared
 fread_unlocked	aarch64	stdio	code	fread	__velc_raw_fread velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fread::shared
 fread_unlocked	x86_64	stdio	code	fread	__velc_raw_fread velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fread::shared
-free	aarch64	allocator	code	__velc_free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
-free	x86_64	allocator	code	__velc_free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
+free	aarch64	velc_alloc	code	__velc_free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
+free	x86_64	velc_alloc	code	__velc_free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
 freeaddrinfo	aarch64	netdb	code	-	free
 freeaddrinfo	x86_64	netdb	code	-	free
 freeifaddrs	aarch64	ifaddr	code	-	free
@@ -2264,10 +2264,10 @@ lutimes	aarch64	fsmeta	code	-	utimensat
 lutimes	x86_64	fsmeta	code	-	utimensat
 madvise	aarch64	memadvice	code	__madvise	!system-call __errno_location
 madvise	x86_64	memadvice	code	__madvise	!system-call __errno_location
-malloc	aarch64	allocator	code	__velc_malloc	!system-call velc_alloc::allocator::allocate
-malloc	x86_64	allocator	code	__velc_malloc	!system-call velc_alloc::allocator::allocate
-malloc_usable_size	aarch64	allocator	code	__velc_malloc_usable_size	-
-malloc_usable_size	x86_64	allocator	code	__velc_malloc_usable_size	-
+malloc	aarch64	velc_alloc	code	__velc_malloc	!system-call velc_alloc::allocator::allocate
+malloc	x86_64	velc_alloc	code	__velc_malloc	!system-call velc_alloc::allocator::allocate
+malloc_usable_size	aarch64	velc_alloc	code	__velc_malloc_usable_size	-
+malloc_usable_size	x86_64	velc_alloc	code	__velc_malloc_usable_size	-
 mblen	aarch64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
 mblen	x86_64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
 mbrlen	aarch64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::mbrlen::OWN
@@ -2288,8 +2288,8 @@ mbstowcs	aarch64	mb	code	-	mbsrtowcs
 mbstowcs	x86_64	mb	code	-	mbsrtowcs
 mbtowc	aarch64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
 mbtowc	x86_64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
-memalign	aarch64	allocator	code	__velc_memalign	aligned_alloc
-memalign	x86_64	allocator	code	__velc_memalign	aligned_alloc
+memalign	aarch64	velc_alloc	code	__velc_memalign	aligned_alloc
+memalign	x86_64	velc_alloc	code	__velc_memalign	aligned_alloc
 membarrier	aarch64	setxid	code	__membarrier	!system-call __errno_location __velc_synccall velc_setxid::nothing
 membarrier	x86_64	setxid	code	__membarrier	!system-call __errno_location __velc_synccall velc_setxid::nothing
 memccpy	aarch64	core	code	-	velc::memory::extra::transfer_prefix
@@ -2528,8 +2528,8 @@ posix_getdents	aarch64	dirfd	code	-	!system-call __errno_location
 posix_getdents	x86_64	dirfd	code	-	!system-call __errno_location
 posix_madvise	aarch64	memadvice	code	-	!system-call
 posix_madvise	x86_64	memadvice	code	-	!system-call
-posix_memalign	aarch64	allocator	code	__velc_posix_memalign	__errno_location aligned_alloc
-posix_memalign	x86_64	allocator	code	__velc_posix_memalign	__errno_location aligned_alloc
+posix_memalign	aarch64	velc_alloc	code	__velc_posix_memalign	__errno_location aligned_alloc
+posix_memalign	x86_64	velc_alloc	code	__velc_posix_memalign	__errno_location aligned_alloc
 posix_openpt	aarch64	termios	code	-	__errno_location open
 posix_openpt	x86_64	termios	code	-	__errno_location open
 posix_spawn	aarch64	spawn	code	-	!system-call velc_spawn::spawn
@@ -2906,10 +2906,10 @@ readlinkat	aarch64	posix	code	-	!system-call __errno_location
 readlinkat	x86_64	posix	code	-	!system-call __errno_location
 readv	aarch64	vector	code	-	__errno_location __velc_syscall_cp
 readv	x86_64	vector	code	-	__errno_location __velc_syscall_cp
-realloc	aarch64	allocator	code	__velc_realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
-realloc	x86_64	allocator	code	__velc_realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
-reallocarray	aarch64	allocator	code	__velc_reallocarray	__errno_location realloc
-reallocarray	x86_64	allocator	code	__velc_reallocarray	__errno_location realloc
+realloc	aarch64	velc_alloc	code	__velc_realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
+realloc	x86_64	velc_alloc	code	__velc_realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
+reallocarray	aarch64	velc_alloc	code	__velc_reallocarray	__errno_location realloc
+reallocarray	x86_64	velc_alloc	code	__velc_reallocarray	__errno_location realloc
 realpath	aarch64	linux	code	-	!system-call __errno_location malloc memcpy memmove memset strnlen
 realpath	x86_64	linux	code	-	!system-call __errno_location malloc memcpy memmove memset strnlen
 reboot	aarch64	sysadmin	code	-	!system-call __errno_location
@@ -3638,8 +3638,8 @@ utmpname	aarch64	accounts	code	utmpxname velc_accounts::utmp::__velc_utmpxname	_
 utmpname	x86_64	accounts	code	utmpxname velc_accounts::utmp::__velc_utmpxname	__errno_location
 utmpxname	aarch64	accounts	code	utmpname velc_accounts::utmp::__velc_utmpxname	__errno_location
 utmpxname	x86_64	accounts	code	utmpname velc_accounts::utmp::__velc_utmpxname	__errno_location
-valloc	aarch64	allocator	code	__velc_valloc	__getauxval memalign
-valloc	x86_64	allocator	code	__velc_valloc	__getauxval memalign
+valloc	aarch64	velc_alloc	code	__velc_valloc	__getauxval memalign
+valloc	x86_64	velc_alloc	code	__velc_valloc	__getauxval memalign
 vasprintf	aarch64	stdio	code	-	!pointer-call __errno_location free malloc velc_stdio::stdio::plan velc_stdio::stdio::render
 vasprintf	x86_64	stdio	code	-	!pointer-call __errno_location free malloc velc_stdio::stdio::plan velc_stdio::stdio::render
 vdprintf	aarch64	stdio	code	-	!pointer-call __velc_stream_descriptor velc_stdio::stdio::print

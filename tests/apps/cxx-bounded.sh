@@ -21,7 +21,7 @@ for side in musl velc;do
   ld -static -pie --no-dynamic-linker -z now -z relro -z noexecstack -z text -Map="$side-spie.map" -o "$side-spie" "$obj/rcrt1.o" "$cbs" pic.o "$arc" "$ces"
   for n in exec spie;do test -z "$(nm -u "$side-$n")"; if readelf -lWd "$side-$n"|grep -Eq 'INTERP|NEEDED';then exit 1;fi;done
 done
-grep -Fq 'libvelc.a(allocator-' velc-exec.map
+grep -Fq 'libvelc.a(velc_alloc-' velc-exec.map
 grep -Fq 'libvelc.a(runtime-' velc-spie.map
 if grep -E '/libc\.a\(|libstdc\+\+|libgcc\.a' velc-exec.map velc-spie.map;then exit 1;fi
 if ld -static -o missing "$p/crt1.o" "$cb" app.o "$ce" 2>missing.log;then exit 1;fi

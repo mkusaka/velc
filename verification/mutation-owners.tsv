@@ -3,7 +3,7 @@ accounts	velc_accounts	accounts/crates/velc-accounts/src/standalone.rs	accounts/
 accounts_align	velc_accounts	accounts_align/crates/velc-accounts/src/standalone.rs	accounts_align/crates/velc-accounts/src/standalone.rs	crates/velc-accounts/src/standalone.rs
 accounts_colon	velc_accounts	accounts_colon/crates/velc-accounts/src/standalone.rs	accounts_colon/crates/velc-accounts/src/standalone.rs	crates/velc-accounts/src/standalone.rs
 adjacent80	velc_adjacent80	adjacent80/standalone.rs	adjacent80/adjacent80.rs	crates/velc-math/src/adjacent80.rs
-alloc	velc_alloc	alloc/crates/velc-alloc/src/standalone.rs	alloc/crates/velc-alloc/src/resize_tx.rs	crates/velc-alloc/src/resize_tx.rs
+alloc	velc_alloc	alloc/crates/velc-alloc/src/lib.rs	alloc/crates/velc-alloc/src/resize_tx.rs	crates/velc-alloc/src/resize_tx.rs
 atan	velc_atan	atan/crates/velc-atan/src/standalone.rs	atan/crates/velc-atan/src/standalone.rs	crates/velc-atan/src/standalone.rs
 atan32	velc_atan	atan32/standalone.rs	atan32/atan32.rs	crates/velc-atan/src/atan32.rs
 atfork	velc_process	atfork/crates/velc-process/src/standalone.rs	atfork/crates/velc-process/src/atfork.rs	crates/velc-process/src/atfork.rs

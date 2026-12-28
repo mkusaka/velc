@@ -44,7 +44,7 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -I "$src" -c "$roo
 bash "$sdk" -Wl,-Map=workload.map sqlite.o workload.o -o wnative
 "$m/bin/musl-gcc" -pie "-Wl,--dynamic-linker,$out/profile" sqlite.o workload.o -lm -o wpair
 test "$(readelf -dW wpair | sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p')" = libc.so
-grep -Fq 'libvelc.a(allocator-' workload.map
+grep -Fq 'libvelc.a(velc_alloc-' workload.map
 expected=$(python3 "$root/benches/sqlite/oracle.py");test "$expected" = f572b9d5fb1764a1
 pair_sha=$(sha256sum wpair)
 for k in wref wnative musl-pie owned-pie;do

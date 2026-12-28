@@ -214,7 +214,7 @@ src/legacy/isastream	isastream	linux	-	linux=52
 src/legacy/lutimes	lutimes	fsmeta	-	fsmeta=27
 src/legacy/ulimit	ulimit	procfd	-	procfd=16
 src/legacy/utmpx	endutent endutxent getutent getutid getutline getutxent getutxid getutxline pututline pututxline setutent setutxent updwtmp updwtmpx utmpname utmpxname	accounts	-	accounts=31
-src/legacy/valloc	valloc	allocator	-	allocator=77
+src/legacy/valloc	valloc	velc_alloc	-	velc_alloc=77
 src/linux/adjtime	adjtime	posix	-	posix=57
 src/linux/adjtimex	adjtimex	posix	-	posix=57
 src/linux/arch_prctl	-	-	-	-
@@ -308,20 +308,20 @@ src/locale/textdomain	__gettextdomain gettext ngettext textdomain	textdomain	-	t
 src/locale/uselocale	__uselocale uselocale	mb	-	mb=73
 src/locale/wcscoll	__wcscoll_l wcscoll wcscoll_l	core	-	core=620
 src/locale/wcsxfrm	__wcsxfrm_l wcsxfrm wcsxfrm_l	core	-	core=620
-src/malloc/calloc	calloc	allocator	-	allocator=77
-src/malloc/free	free	allocator	-	allocator=77
+src/malloc/calloc	calloc	velc_alloc	-	velc_alloc=77
+src/malloc/free	free	velc_alloc	-	velc_alloc=77
 src/malloc/libc_calloc	-	-	-	-
-src/malloc/lite_malloc	malloc	allocator	-	allocator=77
-src/malloc/mallocng/aligned_alloc	aligned_alloc	allocator	-	allocator=77
+src/malloc/lite_malloc	malloc	velc_alloc	-	velc_alloc=77
+src/malloc/mallocng/aligned_alloc	aligned_alloc	velc_alloc	-	velc_alloc=77
 src/malloc/mallocng/donate	-	-	-	-
 src/malloc/mallocng/free	-	-	-	-
 src/malloc/mallocng/malloc	__malloc_atfork	-	__malloc_atfork	-
-src/malloc/mallocng/malloc_usable_size	malloc_usable_size	allocator	-	allocator=77
+src/malloc/mallocng/malloc_usable_size	malloc_usable_size	velc_alloc	-	velc_alloc=77
 src/malloc/mallocng/realloc	-	-	-	-
-src/malloc/memalign	memalign	allocator	-	allocator=77
-src/malloc/posix_memalign	posix_memalign	allocator	-	allocator=77
-src/malloc/realloc	realloc	allocator	-	allocator=77
-src/malloc/reallocarray	reallocarray	allocator	-	allocator=77
+src/malloc/memalign	memalign	velc_alloc	-	velc_alloc=77
+src/malloc/posix_memalign	posix_memalign	velc_alloc	-	velc_alloc=77
+src/malloc/realloc	realloc	velc_alloc	-	velc_alloc=77
+src/malloc/reallocarray	reallocarray	velc_alloc	-	velc_alloc=77
 src/malloc/replaced	-	-	-	-
 src/math/__cos	-	-	-	-
 src/math/__cosdf	-	-	-	-

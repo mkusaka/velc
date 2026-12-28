@@ -6,9 +6,9 @@
 # use {tree} too, with {verus} and {unit}; it is asked only if the proof accepts the mutant.
 # Math functions share one run over thresholds. A unit without a row runs tests/UNIT/.
 # tests/contracts runs the trusted bodies alone; it comes last, since it compiles the unit again.
-allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc/ tests/alloc-align/ tests/alloc-fork/ tests/realloc-pages/
-allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc-surge/
-allocator	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/malloc-0 regression/malloc-oom regression/setenv-oom
+velc-alloc	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc/ tests/alloc-align/ tests/alloc-fork/ tests/realloc-pages/
+velc-alloc	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc-surge/
+velc-alloc	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/malloc-0 regression/malloc-oom regression/setenv-oom
 regex	test	python3 tests/aarch64/regex/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 --patterns 3000
 resolver	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 resolver addrinfo points
 resolver	test	python3 tests/aarch64/dns/run.py --musl {musl} --velc {velc} --out {out}/r.json --answers 600
@@ -133,7 +133,7 @@ sync	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out
 temp	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/temp/
 accounts	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 aio	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-allocator	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+velc-alloc	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 avl	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 cat	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 core	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

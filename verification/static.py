@@ -264,18 +264,6 @@ units = {
         "checks": ("raw_errno clamp_dent_size dup_route dup_legacy_flags mode_is_dir mode_is_link "
                    "fifo_mode fetch little_u16 little_i64 record cursor_plan"),
     }),
-    "alloc": (130, {
-        "guarded": "Hold::state_mut Guarded::enter Guarded::leave contended",
-        "usable": "lookup",
-        "memory": "Bytes::split Bytes::join Bytes::apart Bytes::into_header Bytes::of_header Bytes::into_value",
-        "block": "Block::class Block::whole apart header_of describe owner carve hand_out",
-        "allocator": "obtain allocate allocate_zeroed retire block_for zeros aligned_block malloc free",
-        "pool": ("Right::lend Right::knows Right::accept slot_fits State::empty State::take State::put Class::new "
-                 "Class::configured Class::acquire Class::release fresh publish save_hint acquire search"),
-        "resize_tx": "capacity keep_in_place grown_extent grow retire_moved execute reallocate_live",
-        "plan": "mapping_len padding place requested_alignment power_of_two multiple",
-        "pool_logic": "slot_holds route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
-    }),
     "sync": (32, {
         "": "wait_in_crowd wake_crowd enter tell leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
@@ -609,6 +597,22 @@ crate_words = {
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
+    # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
+    "velc-alloc/src/allocator.rs": {"unsafe": 29, "extern": 13, "link_name": 1, "verifier::external_body": 4, "uninterp": 1, "assume_new": 3,
+                                    "verifier::assume_unsupported_attributes": 2, "export_name": 10, "link_section": 1},
+    "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
+    "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock
+    "velc-alloc/src/lib.rs": {"global_asm!": 1},  # the public names
+    # the memory of a mapping, the two calls for it, and two instructions that fill and copy
+    "velc-alloc/src/memory.rs": {"verifier::external_body": 5, "uninterp": 2, "unsafe": 4, "asm!": 2, "assume_new": 1},
+    # the addresses of the classes and the number of the thread
+    "velc-alloc/src/pool.rs": {"verifier::type_invariant": 1, "verifier::external_body": 6, "assume_new": 1, "uninterp": 1, "unsafe": 5, "asm!": 1,
+                               "no_mangle": 1, "extern": 1, "global_asm!": 1},
+    # The contracts between units. velc-alloc includes three of these files, as units do.
+    "velc-contract/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
+    "velc-contract/src/heap.rs": {"verifier::external_body": 1, "uninterp": 2, "unsafe": 1},
+    "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
+    "velc-contract/src/words.rs": {"uninterp": 2},
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
@@ -635,9 +639,24 @@ BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::giv
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ENTRIES = "string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
+ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::contended usable::lookup memory::Bytes::split "
+         "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
+         "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
+         "allocator::obtain allocator::allocate allocator::allocate_zeroed allocator::retire allocator::block_for allocator::zeros "
+         "allocator::aligned_block allocator::malloc allocator::free pool::Right::lend pool::Right::knows pool::Right::accept pool::slot_fits "
+         "pool::State::empty pool::State::take pool::State::put pool::Class::new pool::Class::configured pool::Class::acquire "
+         "pool::Class::release pool::fresh pool::publish pool::save_hint pool::acquire pool::search resize_tx::capacity resize_tx::keep_in_place "
+         "resize_tx::grown_extent resize_tx::grow resize_tx::retire_moved resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
+         "plan::padding plan::place plan::requested_alignment plan::power_of_two plan::multiple pool_logic::slot_holds pool_logic::route "
+         "pool_logic::range pool_logic::slot_of pool_logic::product pool_logic::resize_size pool_logic::bank_count pool_logic::bank_index "
+         "pool_logic::trim_bank pool_logic::fork_coordinate pool_logic::stripe_lane pool_logic::hint_bank pool_logic::hint_word "
+         "pool_logic::stripe_trim pool_logic::recycle_slot pool_logic::recycle_publish pool_logic::recycle_idle_extent "
+         "pool_logic::SlotStack::reset_idle pool_logic::SlotStack::take pool_logic::SlotStack::put pool_logic::SlotStack::take_offset "
+         "pool_logic::SlotStack::put_address")
 crate_proofs = {("velc-base", "aarch64"): (116, "alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-base", "x86_64"): (114, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
+                ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
                 **{("velc-bytes", m): (27, BYTES) for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
@@ -818,7 +837,7 @@ def check_file(owner, path, prefix):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             funcs = [name for _, name in pairs]
         exports = {
-            "alloc": "malloc free",
+            "velc-alloc": "malloc free",
             "velc-c": {"string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",

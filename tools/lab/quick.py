@@ -29,9 +29,10 @@ for old, new in (
         (r".*package_sdk\.py.*\n", ""),
         (r".*structure/map\.py check.*\n", ""),
         (r"Verus-emitted core equals rustc", "NOT PROVED, built by rustc alone"),
-        # There are no reports of the verifier.
+        # There are no reports of the verifier, and one object of each crate, that of rustc.
         (r'    \(cd "\$stage"; sha256sum',
-         '    for f in "${files[@]}"; do [ -e "$stage/$f" ] || echo "{}" >"$stage/$f"; done\n    (cd "$stage"; sha256sum')):
+         '    for f in "${files[@]}"; do\n        [ -e "$stage/$f" ] || case $f in *-rustc.o) cp "$stage/${f%-rustc.o}.o" "$stage/$f" ;;'
+         ' *) echo "{}" >"$stage/$f" ;; esac\n    done\n    (cd "$stage"; sha256sum')):
     build = change(build, old, new)
 pathlib.Path("tools/quick-build.sh").write_text(build)
 

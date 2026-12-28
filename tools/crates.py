@@ -6,6 +6,9 @@ usage: crates.py --out DIR --verus DIR [--plain] [CRATE...]
                                                                  it is that of the source as it is
        crates.py --out DIR --verus DIR --imports verus|rustc     print the options with which a unit gets them, one
                                                                  for each line, if they are those of the source as it is
+       crates.py ... --imports verus|rustc --for NAME            the same for what is compiled with this --crate-name:
+                                                                 a changed copy of a crate gets only those below it
+       crates.py ... --cfg NAME                                  all of this with a profile. The folder has one of them
 
 The crates are those of docs/porting/structure/crates.tsv that are `built`, and a crate gets
 no other library than those that it `uses` there. --verus has verus, z3 and libvstd.rlib.
@@ -355,12 +358,14 @@ def main():
     cli.add_argument("--verus", type=pathlib.Path, required=True)
     cli.add_argument("--plain", action="store_true")
     cli.add_argument("--imports", choices=("verus", "rustc"))
+    cli.add_argument("--for", dest="what")
+    cli.add_argument("--cfg", action="append", default=[])
     cli.add_argument("--objects", type=pathlib.Path)
     cli.add_argument("crates", nargs="*")
     args = cli.parse_args()
-    crates = of(ROOT, args.out, args.verus)
+    crates = of(ROOT, args.out, args.verus, more=[o for name in args.cfg for o in ("--cfg", name)])
     if args.imports:
-        print("\n".join(crates.imports(args.imports)))
+        print("\n".join(crates.imports(args.imports, {crates.name(c): c for c in crates.uses}.get(args.what))))
         return False
     if args.objects:
         crates.objects(args.objects, args.plain)

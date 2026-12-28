@@ -1,4 +1,4 @@
-//! hooks: allocator crates/velc-alloc/src/pool.rs
+//! hooks: velc-alloc crates/velc-alloc/src/pool.rs
 use super::*;
 use crate::pbt::*;
 

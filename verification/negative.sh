@@ -308,9 +308,11 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
     if cmp -s "crates/velc-$src_unit/src/$source_file" "$work/$source_file"; then
         echo "mutation missing for $unit" >&2; exit 1
     fi
+    entry=standalone.rs
+    if [[ ! -e $work/$entry ]]; then entry=lib.rs; fi
     if verus --output-json --compile --crate-name "velc_$crate" --crate-type lib \
        --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-       -Ccodegen-units=1 --emit obj -o "$temp/$unit.o" "$work/standalone.rs" \
+       -Ccodegen-units=1 --emit obj -o "$temp/$unit.o" "$work/$entry" \
        >"$temp/$unit.json" 2>"$temp/$unit.stderr"; then
         echo "verifier accepted $unit negative control" >&2; exit 1
     fi

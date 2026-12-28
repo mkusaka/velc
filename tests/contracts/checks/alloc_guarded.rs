@@ -1,4 +1,4 @@
-//! hooks: allocator crates/velc-alloc/src/guarded.rs
+//! hooks: velc-alloc crates/velc-alloc/src/guarded.rs
 use super::*;
 use crate::pbt::*;
 use core::ptr;

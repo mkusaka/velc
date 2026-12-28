@@ -13,13 +13,11 @@ test "$(uname -sm)" = 'Linux x86_64'
 selection=${1:-default}
 case "$selection" in
     matrix)
-        modes=(default sse2 avx2 direct)
-        if [[ ${VELC_ALLOCATOR:-pool} != pool ]]; then
-            echo 'matrix requires the normal default pool profile' >&2; exit 2
-        fi ;;
+        modes=(default sse2 avx2 direct) ;;
     default|sse2|avx2|direct) modes=("$selection") ;;
     *) echo "unsupported mode: $selection" >&2; exit 2 ;;
 esac
+if [[ ${VELC_ALLOCATOR:-pool} != pool ]]; then echo 'the allocator without a pool is the mode direct' >&2; exit 2; fi
 mkdir -p target
 tmp=$(mktemp -d target/.matrix-XXXXXXXX)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -51,7 +49,6 @@ for mode in "${modes[@]}"; do
     cfg=()
     case "$mode" in
         sse2) cfg+=(--cfg velc_sse2) ;;
-        direct) VELC_ALLOCATOR=direct ./tools/static.sh "$stage" allocator-only ;;
         avx2) cfg+=(--cfg velc_avx2_max) ;;
     esac
     opts=(--crate-name velc --crate-type=lib --emit=obj --edition 2021
@@ -68,6 +65,15 @@ for mode in "${modes[@]}"; do
     "${crates[@]}" --imports verus >/dev/null
     "${crates[@]}" --imports rustc >/dev/null
     "${crates[@]}" --objects "$stage"
+    if [[ $mode == direct ]]; then
+        # The same crates with the allocator that has no pool. No other object may know the difference.
+        profile=(python3 tools/crates.py --out "$tmp/direct-crates" --verus "$VERUS_DIR" --cfg velc_mmap_only)
+        mkdir "$tmp/direct-objects"
+        "${profile[@]}"
+        "${profile[@]}" --objects "$tmp/direct-objects"
+        cp "$tmp"/direct-objects/velc_alloc* "$stage"
+        for one in "$tmp"/direct-objects/*.o; do cmp "$one" "$stage/${one##*/}"; done
+    fi
     list=$(python3 verification/components.py members)
     read -r -a members <<< "$list"
     # libc.so is made of the whole units. A program gets a member for each function.

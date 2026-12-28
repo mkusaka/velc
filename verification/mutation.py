@@ -113,8 +113,9 @@ def sources(item):
 
 def users(crate):
     """The units that can use a crate, as (item, text): a file in their folders, or in a folder that they include,
-    names it or a crate that rests on it, or the unit still includes files of the crate."""
-    graph, shared = crates.graph(ROOT), set(crates.built(ROOT)[crate]["shared"].split())
+    names it or a crate that rests on it, or the unit still includes files of its own folder. No mutant is in another
+    folder that the crate shares with units."""
+    graph, own = crates.graph(ROOT), {crate} & set(crates.built(ROOT)[crate]["shared"].split())
     names = "|".join(c.replace("-", "_") for c, uses in graph.items() if c == crate or crate in uses)
     found = []
     for item in units().values():
@@ -125,7 +126,7 @@ def users(crate):
                 here = "".join(f.read_text() for f in (ROOT / "crates" / folder).rglob("*.rs"))
                 todo += re.findall(r'"\.\./\.\./(velc-\w+)/', here)
                 text += here
-        if shared & seen or re.search(rf"\b(?:{names})::", text):
+        if own & seen or re.search(rf"\b(?:{names})::", text):
             found.append((item, text))
     return found
 

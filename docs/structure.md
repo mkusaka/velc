@@ -98,7 +98,9 @@ It must not become the place for whatever is left. A unit goes there only with a
 
 `extern "C"` is in `velc-c`, with these exceptions:
 
-1. **malloc family.** Called by its public name, joined by the contract in `velc-base`.
+1. **malloc family.** Called by its public name, joined by the contract in `velc-base`. The ten names stay in
+   `velc-alloc` as they are, a hidden one and an alias: with plain `#[no_mangle]` functions the compiler puts the
+   body of `aligned_alloc` into `memalign`, which then goes past the `aligned_alloc` of a program.
 2. **Copies that the compiler makes** (`memcpy`, `memset`, ...). A program's own `memcpy` is used by libc, as
    in musl.
 3. **18 hooks**, the `hook` rows. 15 are private: a lower crate has an empty weak function and a higher one

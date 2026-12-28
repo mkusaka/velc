@@ -23,8 +23,9 @@ COMMON = ["--target=x86_64-unknown-linux-gnu", "--crate-type=lib", "-Cpanic=abor
 VARIANTS = {
     "core": [("core", []), ("core-sse2", ["--cfg", "velc_sse2"]),
              ("core-avx2", ["--cfg", "velc_avx2_max"])],
-    "allocator": [("allocator", []), ("allocator-direct", ["--cfg", "velc_mmap_only"])],
 }
+# The profile without a pool changes one of the crates that the units import.
+DIRECT = ["--cfg", "velc_mmap_only"]
 
 
 def inventory(tree):
@@ -66,7 +67,12 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         units = inventory(tree.resolve())
         below = crates.made(tree, out / "crates", args.verus, machine="x86_64", more=COMMON[:1])
-        names = []
+        below.objects(out, plain=True)
+        names = [below.name(crate) for crate in below.uses]
+        if "velc-alloc" in below.uses:
+            profile = crates.made(tree, out / "crates-direct", args.verus, machine="x86_64", more=[*COMMON[:1], *DIRECT])
+            (out / "velc_alloc-direct.o").write_bytes(profile.outputs("velc-alloc", "rustc")[0].read_bytes())
+            names.append("velc_alloc-direct")
         for unit, (crate, crate_name, flags) in units.items():
             for name, extra in VARIANTS.get(unit, [(unit, [])]):
                 names.append(name)
