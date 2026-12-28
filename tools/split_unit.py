@@ -17,7 +17,8 @@ usage: split_unit.py ARCHIVE OBJECT...   makes the archive with ar; the units ar
 Section contents are copied unchanged. A relocation against a local symbol of
 another member goes through a hidden symbol at the same place, and keeps its
 addend: in the global offset table an addend counts from the slot, not from the
-symbol. The split is a trusted build step: `split` checks that each section is
+symbol. So does one against a hook of the same unit: by its own name the linker would
+be content with a default that some other member brought, and not load the hook. The split is a trusted build step: `split` checks that each section is
 placed and that no relocation is lost, archive_check.py compares the result with
 the objects, and the archive tests exercise it.
 """
@@ -221,13 +222,17 @@ def split(unit, blob, hooks=frozenset(), serve=True):
     for own in members.values():
         while more := set().union(*(targets[i] for i in own)) & fallback - set(own):
             own += sorted(more)
+
+    def inside(s):
+        """Whether a reference to this symbol means this unit, whatever other members define."""
+        return s.shndx != UNDEF and (s.bind == LOCAL or s.bind == GLOBAL and s.name in hooks)
     placed, moved, result = set(), 0, {}
     entry = collections.defaultdict(dict)  # {section: {place: hidden symbol}} that other members reach
     for own in members.values():
         for i in own:
             for r in o.relas[i]:
                 s = o.symbols[r.symbol]
-                if s.bind == LOCAL and s.shndx != UNDEF and s.shndx not in own:
+                if inside(s) and s.shndx not in own:
                     entry[s.shndx][s.value] = f"__velc_{unit}_section_{s.shndx}" + (f"_{s.value:x}" if s.value else "")
     for key, own in members.items():
         number = {i: n + 1 for n, i in enumerate(own)}
@@ -246,7 +251,7 @@ def split(unit, blob, hooks=frozenset(), serve=True):
                 s = o.symbols[r.symbol]
                 if r.symbol in symbols or r.symbol == 0:
                     out.append(r)
-                elif s.bind != LOCAL:
+                elif not inside(s):
                     # Defined elsewhere, perhaps in this unit's other members.
                     bind = s.bind if s.shndx == UNDEF else GLOBAL
                     symbols[r.symbol] = Symbol(s.name, bind, T_NOTYPE, s.other, UNDEF, 0, 0)

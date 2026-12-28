@@ -41,6 +41,12 @@ each hook the question is whether this can happen:
 | `__velc_timezone_fork_gate` (timezone) | process | the lock of the rules | No. `localtime_r` writes to its argument, but the rules are in the unit |
 | `__velc_abort_fork_gate` (signal) | process | the lock of `abort` and `sigaction` | No |
 
+A reference to a hook by its name is not enough. If the linker already has a default from
+another member, for instance with `strerror`, it is content with that and does not look for
+the hook. So where a unit refers to its own hook, the cutter uses another, hidden name of
+the same place, which only the member of the hook defines. The checker follows only names
+that have one definition.
+
 The end of a thread needs the most from elsewhere: the destructors of `pthread_key_create`
 and `tss_create`, the list of robust mutexes, the memory for thread-local variables and the
 text of `dlerror`. What they work on is in the record of the thread, so the rule of the

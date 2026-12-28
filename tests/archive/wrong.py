@@ -213,7 +213,18 @@ def main():
     attempt("a cut without the rule for hooks", split_unit.archive(objects, serve=False), about="a program with stdout does not get the hook")
     # Without the reference from newlocale() nothing in the objects says that it needs the function that translates.
     unaware = {**objects, "mb": forget(objects["mb"], "__velc_lctrans", "__velc_locale_name")}
-    attempt("a locale without its translations", split_unit.archive(unaware, serve=False), units=unaware, about="a program with newlocale does not get")
+    attempt("a locale without its translations", split_unit.archive(unaware, serve=False), units=unaware, about="a program with newlocale does not get the hook __velc_lctrans")
+    # A default that is there already is enough for a reference by the name of the hook.
+    def by_name(blob):
+        o = split_unit.Object(blob)
+        o.symbols = [s._replace(name="__velc_lctrans") if s.shndx == 0 and s.name in places else s for s in o.symbols]
+        return split_unit.without(o, ())
+    cut = split_unit.archive(objects, serve=False)
+    places = {s.name for n, b in cut if n.startswith("mb-") for o in [check.Elf(b, n)] for h in o.symbols if h.name == "__velc_lctrans" and h.shndx
+              for s in o.symbols if s.shndx == h.shndx and check.ENTRY.fullmatch(s.name)}
+    attempt("a locale that asks for its translations by name", [(n, by_name(b) if n.startswith("mb-") else b) for n, b in cut],
+            about="a program with newlocale does not get the hook __velc_lctrans")
+    attempt("a locale with its translations", cut, good=True, about="a program with newlocale does not get the hook __velc_lctrans")
     answer = check.NEEDS.pop("__velc_syslog_fork_gate")
     attempt("a hook that nobody thought about", rows, about="not in NEEDS")
     check.NEEDS["__velc_syslog_fork_gate"] = answer

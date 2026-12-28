@@ -195,12 +195,13 @@ def members(blob):
     return rows, collections.Counter((n.decode(), places.get(o)) for n, o in zip(names, offsets, strict=True))
 
 
-def colours(files, entries):
+def colours(files, entries, hooks):
     """A digest for each loaded section of some files that belong together: the bytes, the unwind
     records and the relocations. The target of a relocation is what the linker makes of it (MEANING):
     a global name and an addend, or the digest of a section and a place in it. Only where the linker
     adds the addend to the symbol, their sum is this place. entries has the places with a name for
-    other members."""
+    other members. A strong name of hooks counts as its section too: by the name alone the linker
+    may take a default."""
     now = {}
     for f in files:
         for i in f.loaded:
@@ -214,7 +215,7 @@ def colours(files, entries):
             raise Wrong(f"{f.label}: relocation of the unknown type {kind}")
         if s.shndx == 0 and s.name in entries:
             *section, value = entries[s.name]
-        elif s.bind != LOCAL:
+        elif s.bind != LOCAL and not (s.bind == GLOBAL and s.shndx and s.name in hooks):
             return "name", s.name, addend
         elif (f, s.shndx) not in table:
             return "none", s.name, addend
@@ -232,10 +233,10 @@ def colours(files, entries):
         yield now
 
 
-def paired(whole, parts, entries):
+def paired(whole, parts, entries, hooks):
     """The digests of the sections of the object and of its members, after the same number of rounds."""
     kinds = None
-    for left, right in zip(colours([whole], {}), colours(parts, entries)):
+    for left, right in zip(colours([whole], {}, hooks), colours(parts, entries, hooks)):
         # Each round can only tell more of them apart. No new one: the next rounds tell nothing new.
         if kinds == (kinds := (len(set(left.values())), len(set(right.values())))):
             return left, right
@@ -268,7 +269,7 @@ def one_unit(unit, whole, parts, overridden, copies, places):
     if used != set(entries):
         return [*bad, f"{unit}: names of sections that are not used or not there: {sorted(used ^ set(entries))}"]
     reached = {(f, i) for f, i, _ in entries.values()}
-    left, right = paired(whole, parts, entries)
+    left, right = paired(whole, parts, entries, overridden)
     groups = collections.defaultdict(lambda: ([], []))
     for (f, i), colour in left.items():
         groups[colour][0].append((f, i))
@@ -364,23 +365,22 @@ def optional(whole, parts, places, complete):
             elif s.bind == WEAK:
                 weak[s.name].add(unit)
     hooks = {n: strong[n][0] for n in weak if n in strong and weak[n] - {strong[n][0]}}
-    # Which member the linker takes for a name. A default is in many, and nothing asks for it by a strong name.
-    home, named = {}, collections.defaultdict(list)
+    named = collections.defaultdict(list)
     for fs in parts.values():
         for f in fs:
             for s in f.symbols:
                 if s.shndx and s.bind != LOCAL:
                     named[s.name].append(f)
-                    if s.bind == GLOBAL or s.name not in home:
-                        home[s.name] = f
 
     def loads(start):
+        """The members that come with this one in every program. A name with two definitions loads none for
+        certain: the linker is content with a default that it has already."""
         seen, todo = {start}, [start]
         while todo:
             for s in todo.pop().symbols:
-                if s.shndx == 0 and s.bind == GLOBAL and (f := home.get(s.name)) and f not in seen:
-                    seen.add(f)
-                    todo.append(f)
+                if s.shndx == 0 and s.bind == GLOBAL and len(named[s.name]) == 1 and named[s.name][0] not in seen:
+                    seen.add(named[s.name][0])
+                    todo.append(named[s.name][0])
         return seen
     known = {}
     for hook, unit in hooks.items():
@@ -400,9 +400,9 @@ def optional(whole, parts, places, complete):
         if hook not in NEEDS:
             bad.append(f"{hook} of {unit} is not in NEEDS: can what it needs come through a pointer, an argument or the thread?")
         for name in NEEDS.get(hook, ()):
-            if name not in named and complete:
+            if not named[name] and complete:
                 bad.append(f"{name}, which needs {hook}, is not in the archive")
-            starts += [(name, m) for m in named.get(name, ())]
+            starts += [(name, m) for m in named[name]]
         for what, member in starts:
             if member not in known:
                 known[member] = loads(member)
