@@ -167,11 +167,18 @@ def scan(root, files, binary=None):
     return {d["file"]: d for d in map(json.loads, run.stdout.splitlines())}
 
 
+@functools.cache
+def exported(path):
+    """The macros of a file that other crates can use."""
+    return set(re.findall(r"#\[macro_export\]\s*macro_rules!\s*(\w+)", path.read_text())) if path.exists() else set()
+
+
 def reach(facts, unit_list, root, imported=False):
     """For every file: unit, targets and the cfg on the way to it; and its names from #[path].
 
     A unit has the files that it compiles, and if asked also those that it imports: the root of a crate, the modules
-    there that the unit names, and those that these name. If it names anything else of the root, it gets all."""
+    there that the unit names, and those that these name. A macro
+    counts as its module. If it names anything else of the root, it gets all."""
     libraries = {pathlib.PurePath(source).parts[1].replace("-", "_"): source for name, source, _ in unit_list if name.startswith("velc-")}
     ways, mounted = collections.defaultdict(list), collections.defaultdict(set)
 
@@ -251,6 +258,10 @@ def reach(facts, unit_list, root, imported=False):
                         else:
                             alone = True
                             once(item)
+                    if rest and not named and not alone:
+                        # A macro is at the root wherever it stands.
+                        base = str(pathlib.PurePath(asked).parent)
+                        named = {m[0] for m in root_fact["modules"] if rest[0] in exported(root / child(asked, base, *m[:3], (), asked)[0])}
                     if whole or (asked != library and not named and not alone):
                         named = children
                     for module in sorted(named & set(waiting[asked])):
@@ -349,6 +360,11 @@ class Names:
             component = path.split("/")[1].removeprefix("velc-")
             for symbol in facts[path]["symbols"]:
                 self.owner.setdefault(symbol, component)
+        # Assembly may only have the default of a hook.
+        for path in sorted(facts, reverse=True):
+            for g in facts[path]["functions"]:
+                if g["exported"] and g["name"] in facts[path]["symbols"]:
+                    self.owner[g["name"]] = path.split("/")[1].removeprefix("velc-")
         # Symbols that are defined by safe Rust functions of numbers only, not
         # by an alias or assembly.
         kinds = collections.defaultdict(set)
@@ -660,7 +676,8 @@ def expansions(facts):
 def ledger(facts, unit_list, root=ROOT, notes=""):
     """The rows. `notes` is the text of the annotations, of which only `judged` makes use here; see annotate."""
     ways, mounted = reach(facts, unit_list, root)
-    names, uses = Names(facts, *reach(facts, unit_list, root, imported=True), notes), expansions(facts)
+    seen, shown = reach(facts, unit_list, root, imported=True)
+    names, uses = Names(facts, seen, shown, notes), expansions(facts)
     key = keys(facts)
 
     def places(path, cfg, macro, depth=0):
@@ -669,6 +686,9 @@ def ledger(facts, unit_list, root=ROOT, notes=""):
         if not macro or depth > 4:
             return found
         near = {unit for unit, *_ in found}
+        if macro in exported(root / path):
+            # A unit that imports the crate can use it too.
+            near |= {unit for unit, *_ in seen.get(path, ())}
         result = []
         for user, around, conditions in uses[macro]:
             # Another file that uses the name may have a macro of its own.

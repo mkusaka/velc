@@ -123,6 +123,16 @@ load!(b, const u16);
                         "velc-one/src/other.rs": "macro_rules! load { () => { 1 } }\nfn f() { load!(); }"})
         self.assertEqual({r["arch"] for r in rows}, {"aarch64"})
 
+    def test_macro_of_a_crate(self):
+        lib = 'pub mod m;'
+        text = 'macro_rules! hook { () => { core::arch::global_asm!(".weak h", "h: ret"); }; }'
+        users = {"velc-one/src/standalone.rs": "use velc_lib::m;\nvelc_lib::hook!();\n#[no_mangle] pub extern \"C\" fn h() {}",
+                 "velc-two/src/standalone.rs": "use velc_lib::m;"}
+        units = [(n, f"crates/velc-{n}/src/standalone.rs", BOTH) for n in ("one", "two")] + [("velc-lib", "crates/velc-lib/src/lib.rs", BOTH)]
+        for mark, context in (("#[macro_export]\n", "shipped"), ("", "unbuilt")):
+            rows = rows_of({"velc-lib/src/lib.rs": lib, "velc-lib/src/m.rs": mark + text, **users}, units)
+            self.assertEqual([(r["units"], r["context"]) for r in rows if r["kind"] == "global-asm"], [("one" if mark else "-", context)])
+
     # What crates/velc-contract does: the macro of an entry gets the name of the macro that it calls.
     HANDED = '''
 macro_rules! linked { ($($name:ident)+) => { $($name! { declare })+ }; }
@@ -211,11 +221,12 @@ fn f(p: *const u8) {
     def test_an_import_brings_only_the_modules_that_are_named(self):
         files = {"velc-lib/src/lib.rs": "pub mod a; pub mod b; pub mod c; pub mod d; pub use c::deep; pub fn f() {}",
                  "velc-lib/src/a.rs": "use super::b::g; pub fn h() { g() }", "velc-lib/src/b.rs": "// super::d\npub fn g() {}",
-                 "velc-lib/src/c.rs": "pub mod deep { }", "velc-lib/src/d.rs": "",
+                 "velc-lib/src/c.rs": "pub mod deep { }", "velc-lib/src/d.rs": "#[macro_export]\nmacro_rules! mark { () => { } }",
                  "velc-one/src/standalone.rs": "use velc_lib::a::h;", "velc-two/src/standalone.rs": "use velc_lib::deep;",
                  "velc-three/src/standalone.rs": "fn g() { velc_lib::b::g() }", "velc-four/src/standalone.rs": "use velc_lib::{b, f};",
-                 "velc-five/src/standalone.rs": "use velc_lib::*;", "velc-six/src/standalone.rs": "use velc_lib as l; fn g() { l::d::x() }"}
-        units = [(n, f"crates/velc-{n}/src/standalone.rs", BOTH) for n in ("one", "two", "three", "four", "five", "six")]
+                 "velc-five/src/standalone.rs": "use velc_lib::*;", "velc-six/src/standalone.rs": "use velc_lib as l; fn g() { l::d::x() }",
+                 "velc-seven/src/standalone.rs": "velc_lib::mark!();"}
+        units = [(n, f"crates/velc-{n}/src/standalone.rs", BOTH) for n in ("one", "two", "three", "four", "five", "six", "seven")]
         units.append(("velc-lib", "crates/velc-lib/src/lib.rs", BOTH))
         with tempfile.TemporaryDirectory() as root:
             root = pathlib.Path(root)
@@ -226,7 +237,7 @@ fn f(p: *const u8) {
             facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
             ways, _ = ledger.reach(facts, units, root, imported=True)
         every = {"velc-lib", "four", "five", "six"}
-        for module, users in {"lib": {"one", "two", "three"}, "a": {"one"}, "b": {"one", "three"}, "c": {"two"}, "d": set()}.items():
+        for module, users in {"lib": {"one", "two", "three", "seven"}, "a": {"one"}, "b": {"one", "three"}, "c": {"two"}, "d": {"seven"}}.items():
             self.assertEqual({unit for unit, *_ in ways[f"crates/velc-lib/src/{module}.rs"]}, every | users, module)
 
     def test_a_module_that_the_root_passes_on_comes_alone(self):
