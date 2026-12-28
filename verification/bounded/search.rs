@@ -1,6 +1,7 @@
 //! The queues and the hash table of `<search.h>`.
 use super::*;
 use core::ffi::c_char;
+use vstd::prelude::Tracked;
 
 const ITEMS: usize = 3;
 const NONE: usize = ITEMS;
@@ -59,7 +60,7 @@ fn queue_links() {
 fn no_error(_: i32) {}
 
 /// `table::key` without the `strlen` of the C library, which Kani does not have.
-unsafe fn bytes_of<'a>(p: *mut c_char) -> &'a [u8] {
+fn bytes_of<'a>(p: *mut c_char, _lent: Tracked<&'a table::Lent>) -> &'a [u8] {
     let mut n = 0;
     // SAFETY: a string of the harness.
     unsafe {

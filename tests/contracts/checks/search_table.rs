@@ -4,7 +4,7 @@ use crate::pbt::*;
 
 check!(table_key, 20000, |d| {
     let (p, n) = some_string(d, 0, 300);
-    let r = key(p.cast());
+    let r = key(p.cast(), tracked());
     ensure!(r.as_ptr() == p.cast_const() && r.len() == n);
 });
 

@@ -343,9 +343,11 @@ crates/velc-scan/src/text.rs:give_back	pbt	scan/scan_storage	ok
 crates/velc-search/src/array.rs:Test	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-search/src/array.rs:Test::matches	pbt	search/array_elements	ok	
 crates/velc-search/src/array.rs:Test::store	pbt	search/array_store	ok	
+crates/velc-search/src/table.rs:Lent	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-search/src/table.rs:field	pbt	search/table_field	ok	
 crates/velc-search/src/table.rs:kept	pbt	search/table_field	ok	
 crates/velc-search/src/table.rs:key	pbt	search/table_key	ok	
+crates/velc-search/src/table.rs:lend	pbt		not-executable	only ghost state: there is no code
 crates/velc-search/src/table.rs:zeroed	pbt	search/table_slots	ok	
 crates/velc-sem/src/standalone.rs:cancel_state	pbt	sem/sem_cancel	ok	no ensures; the check follows the words beside the function
 crates/velc-sem/src/standalone.rs:cancellation_point	pbt	sem/sem_cancel	ok	no ensures; the check follows the words beside the function

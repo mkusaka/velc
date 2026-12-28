@@ -296,9 +296,10 @@ crates/velc-scan/src/text.rs:give_back	common	8b4c16489671	scan/scan_storage
 crates/velc-search/src/array.rs:Test::matches	common	f274f2b2b631	search/array_elements	
 crates/velc-search/src/array.rs:Test::store	common	ff67e1eb06e1	search/array_store	
 crates/velc-search/src/table.rs:field	common	976846424194	search/table_field	
-crates/velc-search/src/table.rs:kept	common	3ba04e065472	search/table_field	
-crates/velc-search/src/table.rs:key	common	adb7c3190a69	search/table_key	
-crates/velc-search/src/table.rs:zeroed	common	642747bfdfc7	search/table_slots	
+crates/velc-search/src/table.rs:kept	common	253cfd3c5479	search/table_field	
+crates/velc-search/src/table.rs:key	common	748d3aa7dfee	search/table_key	
+crates/velc-search/src/table.rs:lend	common	ae43644655a8		only ghost state: there is no code
+crates/velc-search/src/table.rs:zeroed	common	80de80c779f4	search/table_slots	
 crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:cancellation_point	common	b1e42ccff4d1	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:deadline	common	c331c8b9d25c	sem/sem_objects	

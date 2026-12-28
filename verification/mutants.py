@@ -1474,14 +1474,29 @@ ROWS = [
     ("search", "table.rs", "find", "    if !new {\n        return (null_mut(), Ghost(0));\n    }\n", ""),
     ("search", "table.rs", "find", "if used <= threshold(len - 1)", "if used <= len"),
     ("search", "table.rs", "find", "        ptr_mut_ref(t, Tracked(&mut own.table)).used = used;\n", "        ptr_mut_ref(t, Tracked(&mut own.table)).used = len;\n"),
-    ("search", "table.rs", "refill", "enter(Ghost(to), Ghost(new), at, e, Ghost(n), Ghost(i), Tracked(&mut *block));", ""),
+    ("search", "table.rs", "refill", "enter(Ghost(to), Ghost(new), at, e, Ghost(x.text), Ghost(n), Ghost(i), Tracked(&mut *slots));", ""),
     ("search", "table.rs", "refill", "if e.key.addr() != 0 {", "if e.key.addr() > 1 {"),
     ("search", "table.rs", "grow", "capacity(2 * used)", "capacity(0)"),
-    ("search", "table.rs", "grow", "    discard(data, Ghost(len), Tracked(block));\n", "    discard(to, Ghost(new), Tracked(block));\n"),
+    ("search", "table.rs", "grow", "    discard(data, Ghost(len), Tracked(slots));\n", "    discard(to, Ghost(new), Tracked(slots));\n"),
     ("search", "table.rs", "grow", "Table { entries: to, len: new, used }", "Table { entries: to, len, used }"),
     ("search", "table.rs", "grow", "locate(to, new, k, hashed,", "locate(to, new, k, 0,"),
     ("search", "table.rs", "hash", "let mut h = 0;", "let mut h = 1;"),
-    ("search", "table.rs", "find", "unsafe { key(item.key) }", "unsafe { key(item.data as Key) }"),
+    ("search", "table.rs", "find", "key(item.key, Tracked(&lent))", "key(item.data as Key, Tracked(&lent))"),
+    # The bytes of a key are used longer than the program lends them, or taken for those of a
+    # later key at the same place, or the table keeps a key that nobody gave it.
+    ("search", "table.rs", None, "", """fn forever(p: Key, Tracked(lent): Tracked<&Lent>) -> (r: &'static [u8])
+    requires lent.at() == p,
+{
+    key(p, Tracked(lent))
+}"""),
+    ("search", "table.rs", None, "", """fn changed(p: Key, Tracked(first): Tracked<&Lent>, Tracked(next): Tracked<&Lent>)
+    requires first.at() == p, next.at() == p,
+{
+    let a = hash(key(p, Tracked(first)));
+    let b = hash(key(p, Tracked(next)));
+    assert(a == b);
+}"""),
+    ("search", "table.rs", "find", "            added(a, a, i, x);\n            own.keys.enter(lent, x);\n", "            added(a, a, i, x);\n"),
     ("search", "table.rs", "free", "unsafe { kept(h) }", "unsafe { kept(null_mut()) }"),
     ("search", "table.rs", "search", "    if t.addr() == 0 {\n        set_errno(22);\n        return null_mut();\n    }\n", ""),
     ("search", "array.rs", "lend", "room: Ghost(room as int)", "room: Ghost(n)"),

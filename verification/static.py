@@ -380,7 +380,7 @@ conjured = {
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
-    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 4,
+    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 5,
 }
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
@@ -448,7 +448,7 @@ trust = {
     ("avl", "order"): {"Order", "compare", "Calls", "visit", "Heir", "take"},
     ("avl", "tree"): {"kept", "lent", "seen", "given"},
     # errno, a string, calloc, the object of the C caller and its table.
-    ("search", "table"): {"key", "zeroed", "field", "kept"},
+    ("search", "table"): {"Lent", "lend", "key", "zeroed", "field", "kept"},
     # The array of the C caller, and its function that compares.
     ("search", "array"): {"Test", "matches", "store"},
     # errno, directory streams, stat, chdir, a descriptor, and the function of the C caller.
