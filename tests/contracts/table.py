@@ -76,7 +76,8 @@ class Source:
         parts, todo, seen = [text], [(path, text)], set()
         while todo:
             path, text = todo.pop(0)
-            for name in NAME.findall(text):
+            # Its own name may be that of a specification elsewhere.
+            for name in NAME.findall(re.sub(r"\bfn \w+", "fn", text)):
                 # What the file means is there in every unit that includes the file.
                 units = [files for files in self.names.members.values() if path in files]
                 near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, [])

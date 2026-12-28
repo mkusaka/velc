@@ -17,7 +17,7 @@ crates/velc-alloc/src/guarded.rs:Guarded::open	common	9bb6f8bba51e	allocator/gua
 crates/velc-alloc/src/memory.rs:copy	common	e3b2f7773d9e	allocator/zero_and_copy	
 crates/velc-alloc/src/memory.rs:map	common	2a8004b912d4	allocator/mapping	
 crates/velc-alloc/src/memory.rs:unmap	common	46390ebc92f5	allocator/mapping	
-crates/velc-alloc/src/memory.rs:zero	common	e9a3dd0c0b59	allocator/zero_and_copy	
+crates/velc-alloc/src/memory.rs:zero	common	0eea3a5ba58a	allocator/zero_and_copy	
 crates/velc-alloc/src/pool.rs:Berth::fill	common	87bd6a2ff44f	allocator/berths	
 crates/velc-alloc/src/pool.rs:Berth::look	common	dc0068309161	allocator/berths	
 crates/velc-alloc/src/pool.rs:Tier::new	common	18cce6e9d898	allocator/berths	
@@ -69,13 +69,13 @@ crates/velc-crypt/src/des.rs:stored	common	35b908062b99	crypt/crypt_block_key
 crates/velc-crypt/src/standalone.rs:elsewhere	common	66c1097f52fa	crypt/crypt_elsewhere	
 crates/velc-crypt/src/standalone.rs:shared	common	544191f1b698	crypt/crypt_shared	
 crates/velc-dirfd/src/io.rs:entries	common	ebc0bdbab90b	dirfd/dirfd_entries	
-crates/velc-dirfd/src/names.rs:Copied::free	common	baf3ce1c71a8	dirfd/copied_record	
+crates/velc-dirfd/src/names.rs:Copied::free	common	6d6fd656d140	dirfd/copied_record	
 crates/velc-dirfd/src/names.rs:Copied::new	common	6b7d7a4946ea	dirfd/copied_record	
 crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_choice	
 crates/velc-dup/src/standalone.rs:allocate	common	6ff6603d4b62	dup/dup_allocate	
 crates/velc-env/src/decisions.rs:enlarge	common	6497945ca728	env/environment_grows	
 crates/velc-env/src/decisions.rs:environment	common	e7c685e76a0b		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-execpath/src/standalone.rs:start	common	d3a55310d9a7	execpath/exec_attempt	
+crates/velc-execpath/src/standalone.rs:start	common	262aa1e5dee4	execpath/exec_attempt	
 crates/velc-ffi/src/extent.rs:element	common	f15ab30d9125	core/address_of_element	
 crates/velc-ftw/src/system.rs:Callback::visit	common	797bcdeecd18	ftw/caller_function	
 crates/velc-ftw/src/system.rs:Dir::close	common	12f43b23db58	ftw/directory_stream	
@@ -116,7 +116,7 @@ crates/velc-ldso/src/mapping.rs:read_on	common	edec23abbdc7	ldso/loader_reads
 crates/velc-ldso/src/mapping.rs:replace	common	6c35dc4da007	ldso/loader_pages	
 crates/velc-ldso/src/mapping.rs:reserve	common	a43bacf54a63	ldso/loader_pages	
 crates/velc-ldso/src/mapping.rs:unmap	common	91c88663edae	ldso/loader_pages	
-crates/velc-ldso/src/mapping.rs:word	common	90de9615d8bb	ldso/loader_pages	
+crates/velc-ldso/src/mapping.rs:word	common	b22c302635e1	ldso/loader_pages	
 crates/velc-ldso/src/records.rs:headers	common	6a0bf26a90c3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/records.rs:process	common	f1c105edaa8f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/records.rs:vector	common	c6b901f0ee38		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -280,7 +280,7 @@ crates/velc-rt/src/lib.rs:set_errno	common	d632a70f8930	runtime/own_errno_word
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	
-crates/velc-scan/src/lib.rs:Args::next	common	2595a39cd366	scan/scan_arguments	
+crates/velc-scan/src/lib.rs:Args::next	common	288eeaa98755	scan/scan_arguments	
 crates/velc-scan/src/lib.rs:errno	common	973229154d64	scan/scan_errno	
 crates/velc-scan/src/lib.rs:promised	common	660eb440abb4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-scan/src/real.rs:Paper::room	common	97d42f8d6719	scan/scanned_reals	
@@ -351,7 +351,7 @@ crates/velc-stdio/src/buffer.rs:kernel_readv	common	86c9bc1d2b35	stdio/stdio_ker
 crates/velc-stdio/src/buffer.rs:kernel_writev	common	e40bafc677ac	stdio/stdio_kernel	
 crates/velc-stdio/src/buffer.rs:lend	common	6556785145da		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/buffer.rs:lent	common	1f515dd9d9ef	stdio/stdio_copies	
-crates/velc-stdio/src/buffer.rs:valued	common	1a76fc02f225	stdio/stdio_copies	
+crates/velc-stdio/src/buffer.rs:valued	common	78cf36897505	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:zero	common	2eb93a09b128	stdio/stdio_copies	
 crates/velc-stdio/src/float_fmt.rs:raise80_invalid	aarch64	f7367484f7c7	stdio/float_exceptions	
 crates/velc-stdio/src/float_fmt.rs:raise80_invalid	x86_64	f7367484f7c7	stdio/float_exceptions	
@@ -372,7 +372,7 @@ crates/velc-stdio/src/reads.rs:Stream::by_lines	common	af122775d53e	stdio/stream
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::send	common	e102def2082f	stdio/stream_output	
-crates/velc-stdio/src/reads.rs:Stream::start	common	21b2eb5879ec	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::start	common	11f8f368259f	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::underflow	common	99b9bef8745c	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:block	common	6ab6d493cb9f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/reads.rs:pull	common	71ba0e2db203	stdio/stream_pull	
@@ -454,8 +454,8 @@ crates/velc-tsd/src/standalone.rs:Place::empty	common	4a215dcb5674	tsd/own_slots
 crates/velc-tsd/src/standalone.rs:Place::generation	common	8af042642e0d	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:Place::set_generation	common	8ecbe1250cf6	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:Place::set_value	common	50a6927c8fd9	tsd/own_slots	
-crates/velc-tsd/src/standalone.rs:Place::value	common	897d2ae9cad9	tsd/own_slots	
-crates/velc-tsd/src/standalone.rs:owner	common	8027f5920a38	tsd/owners	
+crates/velc-tsd/src/standalone.rs:Place::value	common	9e1147c28e8e	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:owner	common	2ed181c62b17	tsd/owners	
 crates/velc-tsd/src/standalone.rs:place	common	1e4cbf0c3300	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:set_owner	common	909a353046e3	tsd/owners	
 crates/velc-wait/src/cond.rs:store_at	common	ad6e40220042	wait/words_of_a_waiter	
