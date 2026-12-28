@@ -240,6 +240,8 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/stdio-alias-policy").iterdir() if p.is_file())
     selected.update(["tests/floorceil-denormal/raw-negative.sh", "tests/floorceil-denormal/raw-daz.c", "tests/floorceil-denormal/predicate-negative.sh","tests/strtod/shift-negative.sh","tests/strtod/SHIFT.md"])
     selected.update(["tests/musl-crt/weak-hooks.sh","tests/musl-crt/weak-hooks.c","tests/musl-crt/section-hooks.S"])
+    # What decides which proof, object or member counts.
+    selected.update("tools/crates.py tools/split_unit.py tools/archive_check.py tools/x86_objects.py tools/structure/map.py tools/structure/moved.py tools/ledger/ledger.py tools/aarch64/build.py tools/aarch64/verify.py tools/aarch64/sdk.py tools/aarch64/check.sh tests/crates/run.py".split())
     selected.update(["abi/tools/coaddress.py", "abi/musl/coaddress-splits.txt", "abi/musl/coaddress-additional.txt", "abi/tools/ABI_SCOPE.md"])
     selected.update("tests/musl-crt/main.c tests/musl-crt/check.sh tests/musl-crt/README.md".split())
     selected.update("tests/relro-main-page-tail/main.c tests/relro-main-page-tail/README.md tests/relro-main-page-tail/check.sh".split())
