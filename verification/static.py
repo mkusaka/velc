@@ -186,12 +186,12 @@ units = {
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread": (127, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route pop_plan cleanup_route"}),
     "tsd": (16, {"": "find_free bump usable current key_index slot_offset keep_round make retire look keep take"}),
-    "wait": (238, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
-    "thread_sync_extra": (141, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
-    "sem": (88, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
+    "wait": (174, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
+    "thread_sync_extra": (77, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "sem": (81, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
-        "steps": "step_is_sound", "ledger": "settle",
+        "steps": "step_is_sound",
         "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
     "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (11, {"": "step cap_batch raw_error clear send_all clear_all"}),
@@ -285,17 +285,15 @@ units = {
         "plan": "mapping_len padding place requested_alignment power_of_two multiple",
         "pool_logic": "slot_holds route range slot_of product resize_size bank_count bank_index trim_bank fork_coordinate stripe_lane hint_bank hint_word stripe_trim recycle_slot recycle_publish recycle_idle_extent SlotStack::reset_idle SlotStack::take SlotStack::put SlotStack::take_offset SlotStack::put_address",
     }),
-    "sync": (72, {
+    "sync": (32, {
         "": "wait_in_crowd wake_crowd enter tell leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
     }),
     "getopt": (21, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
-    "linux": (135, {
+    "linux": (133, {
         "path": "saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
-        "vm": "enter leave tell look wait wait_for rest",
-        "vm::guests": "open_count on_come on_enter on_inside on_leave on_nobody on_wake on_count on_counted on_go on_rest on_rise on_empty",
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
