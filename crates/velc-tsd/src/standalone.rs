@@ -8,13 +8,12 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-use velc_base::gate::{self, raw};
-use velc_lock::locked::{Locked, Rule};
+use velc_base::gate;
+use velc_lock::{
+    locked::{Locked, Rule},
+    threads,
+};
 use vstd::prelude::*;
-
-#[allow(dead_code)] // This unit only reads the list.
-#[path = "../../velc-lock/src/threads.rs"]
-mod threads;
 
 type Key = u32;
 type Dtor = unsafe extern "C" fn(*mut c_void);

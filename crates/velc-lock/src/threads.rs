@@ -4,9 +4,10 @@
 //! out, and neither goes on while such a change holds the lock. The first
 //! thread is there since the first `pthread_create`.
 //!
-//! The component has a function `raw` for system calls. Who holds the lock has
-//! every signal blocked, or every one but 34, which only a holder of the lock sends.
+//! No proof speaks of this lock. Who holds it has every signal blocked, or every one but 34,
+//! which only a holder of the lock sends.
 use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering::*};
+use velc_base::gate::raw;
 
 unsafe extern "C" {
     // In velc-rt, because a fork has to clear them.
@@ -19,30 +20,34 @@ core::arch::global_asm!(
 );
 
 // Offsets in the thread record of `velc-thread`.
-pub(crate) const TID: usize = 48;
-pub(crate) const NEXT: usize = 296;
-pub(crate) const BACK: usize = 312;
+pub const TID: usize = 48;
+pub const NEXT: usize = 296;
+pub const BACK: usize = 312;
 
+#[inline]
 fn word() -> &'static AtomicI32 {
     // SAFETY: a static of the runtime.
     unsafe { &__velc_threads_lock }
 }
-pub(crate) fn first() -> &'static AtomicUsize {
+#[inline]
+pub fn first() -> &'static AtomicUsize {
     // SAFETY: as above.
     unsafe { &__velc_threads_first }
 }
-#[allow(unused_unsafe)] // It is no unsafe function everywhere.
+#[inline]
 fn call(n: usize, a: [usize; 6]) {
     // SAFETY: the calls below read static words or live locals.
-    unsafe { super::raw(n, a) };
+    unsafe { raw(n, a) };
 }
+#[inline]
 fn mask(all: u64) {
     call(14, [2, (&raw const all).expose_provenance(), 0, 8, 0, 0]);
 }
 
 /// The caller has every signal blocked, or every one but 34. While it waits, signal 34 can come: the
 /// holder may need this thread.
-pub(crate) fn lock() {
+#[inline]
+pub fn lock() {
     if word().compare_exchange(0, 1, Acquire, Relaxed).is_ok() {
         return;
     }
@@ -52,7 +57,8 @@ pub(crate) fn lock() {
     }
     mask(u64::MAX);
 }
-pub(crate) fn unlock() {
+#[inline]
+pub fn unlock() {
     if word().swap(0, Release) == 2 {
         call(202, [word().as_ptr().expose_provenance(), 129, 1, 0, 0, 0]);
     }
@@ -62,14 +68,15 @@ pub(crate) fn unlock() {
 ///
 /// # Safety
 /// The record is in the list or about to be, and the caller has the lock.
-pub(crate) unsafe fn link(record: usize, at: usize) -> *mut usize {
+#[inline]
+pub unsafe fn link(record: usize, at: usize) -> *mut usize {
     core::ptr::with_exposed_provenance_mut(record + at)
 }
 
 /// # Safety
 /// The caller has the lock. The record is not in the list, and stays until `remove`.
-#[allow(dead_code)] // The change only reads.
-pub(crate) unsafe fn insert(record: usize) {
+#[inline]
+pub unsafe fn insert(record: usize) {
     let next = first().load(Relaxed);
     // SAFETY: as promised.
     unsafe {
@@ -83,8 +90,8 @@ pub(crate) unsafe fn insert(record: usize) {
 }
 /// # Safety
 /// The caller has the lock, and the record is in the list.
-#[allow(dead_code)]
-pub(crate) unsafe fn remove(record: usize) {
+#[inline]
+pub unsafe fn remove(record: usize) {
     // SAFETY: as promised.
     unsafe {
         let (next, back) = (link(record, NEXT).read(), link(record, BACK).read());

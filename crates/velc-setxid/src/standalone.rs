@@ -24,8 +24,7 @@ mod heap;
 #[cfg(verus_keep_ghost)]
 use heap::{Own, Place};
 use heap::{free, malloc};
-#[path = "../../velc-lock/src/threads.rs"]
-mod threads;
+use velc_lock::threads;
 
 core::arch::global_asm!(
     ".hidden __velc_synccall",

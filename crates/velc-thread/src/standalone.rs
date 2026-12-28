@@ -17,6 +17,7 @@ mod cancel_modes;
 mod cancel_state;
 mod state;
 use state::*;
+use velc_lock::{seen, sleeping::Lock, threads, vm};
 
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("clone.S"));
@@ -867,13 +868,3 @@ unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
         }
     }
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use sleeping::{Lock, proof};
-#[path = "../../velc-lock/src/seen.rs"]
-mod seen;
-#[path = "../../velc-lock/src/threads.rs"]
-mod threads;
-#[path = "../../velc-lock/src/vm.rs"]
-mod vm;

@@ -285,8 +285,8 @@ __pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!system-call _
 __pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
 __pthread_create	aarch64	thread	code	pthread_create	!system-call velc_thread::create
 __pthread_create	x86_64	thread	code	pthread_create	!system-call velc_thread::create
-__pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task velc_thread::sleeping::wait
-__pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task velc_thread::sleeping::wait
+__pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task
+__pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task
 __pthread_join	aarch64	thread	code	pthread_join	!system-call __velc_cancel_checkpoint velc_thread::finish
 __pthread_join	x86_64	thread	code	pthread_join	!system-call __velc_cancel_checkpoint velc_thread::finish
 __pthread_key_atfork	aarch64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::STATE
@@ -444,14 +444,14 @@ __velc_cancel_exit	aarch64	cancel	data	-	-
 __velc_cancel_exit	x86_64	cancel	data	-	-
 __velc_cancel_lease_fork_child	aarch64	runtime	data	-	-
 __velc_cancel_lease_fork_child	x86_64	runtime	data	-	-
-__velc_cancel_lease_self	aarch64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::sleeping::wait
-__velc_cancel_lease_self	x86_64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::sleeping::wait
+__velc_cancel_lease_self	aarch64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK
+__velc_cancel_lease_self	x86_64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK
 __velc_cancel_mode_metadata	aarch64	thread	code	__pthread_setcancelstate pthread_setcancelstate	-
 __velc_cancel_mode_metadata	x86_64	thread	code	__pthread_setcancelstate pthread_setcancelstate	-
 __velc_cancel_post_self	aarch64	thread	code	-	__velc_cancel_exit velc_thread::cancel_modes::finish_cancelled
 __velc_cancel_post_self	x86_64	thread	code	-	__velc_cancel_exit velc_thread::cancel_modes::finish_cancelled
-__velc_cancel_request_ticket	aarch64	thread	code	-	!system-call _Exit __velc_cancel_exit __velc_cancel_lease_fork_child velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::cancel_modes::finish_cancelled velc_thread::sleeping::wait
-__velc_cancel_request_ticket	x86_64	thread	code	-	!system-call _Exit __velc_cancel_exit __velc_cancel_lease_fork_child velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::cancel_modes::finish_cancelled velc_thread::sleeping::wait
+__velc_cancel_request_ticket	aarch64	thread	code	-	!system-call _Exit __velc_cancel_exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::cancel_modes::finish_cancelled
+__velc_cancel_request_ticket	x86_64	thread	code	-	!system-call _Exit __velc_cancel_exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::cancel_modes::finish_cancelled
 __velc_cancel_return	x86_64	thread	code	-	!system-call
 __velc_cancel_test_metadata	aarch64	thread	code	-	-
 __velc_cancel_test_metadata	x86_64	thread	code	-	-
@@ -2714,8 +2714,8 @@ pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!system-call velc_t
 pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!system-call velc_thread::finish
 pthread_equal	aarch64	thread	code	__velc_equal thrd_equal	-
 pthread_equal	x86_64	thread	code	__velc_equal thrd_equal	-
-pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task velc_thread::sleeping::wait
-pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task velc_thread::sleeping::wait
+pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task
+pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_lock::sleeping::wait velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task
 pthread_getaffinity_np	aarch64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getaffinity_np	x86_64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getattr_default_np	aarch64	pattr	code	-	velc_pattr::live_defaults

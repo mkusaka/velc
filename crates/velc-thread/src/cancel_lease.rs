@@ -1,12 +1,13 @@
 //! Bounded opt-in lifetime registry. It owns no thread, storage, or mapping.
 //! Only the current running worker may publish its own distinct ticket.
-use super::{JOINABLE, Thread, block, current, restore, sleeping::Lock};
+use super::{JOINABLE, Thread, block, current, restore};
 use core::{
     arch::global_asm,
     cell::UnsafeCell,
     ptr,
     sync::atomic::{AtomicU32, Ordering::*},
 };
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 
 const NO_THREAD: i32 = -3;
