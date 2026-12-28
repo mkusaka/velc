@@ -82,6 +82,9 @@ def read(path):
             return [name]
         to = int(offset or "0", 16) + (after - at if re.match(r"R_X86_64_(?:PC|PLT|GOTPC)", kind) else 0)
         start = max((e for e in ends[numbers[name]] if e <= to), default=None)
+        if start is None and numbers[name] in code:
+            # Several functions share these instructions, which have no name.
+            return [numbers[name]]
         there = [n for n in places.get((numbers[name], start), []) if to == start or not sizes[n] or to < start + sizes[n]]
         return sorted(there, key=lambda n: (n not in hidden, n))[:1]
 
@@ -113,7 +116,11 @@ def read(path):
                 lines[section] += [(where, name) for name in re.findall(r"<([^>+]+)(?:\+0x[0-9a-f]+)?>", m[2])]
     def names(section, at):
         end = min((e for e in ends[section] if e > at), default=1 << 62)
-        return {n for w, n in lines[section] if at <= w < end} - set(places[section, at])
+        found, nameless = {n for w, n in lines[section] if at <= w < end}, set()
+        while more := {n for n in found if isinstance(n, int)}:
+            nameless |= more
+            found = (found - more).union(*({n for w, n in lines[k] if w < min(ends[k], default=1 << 62)} for k in more)) - nameless
+        return found - set(places.get((section, at), ()))
     rust = {s[5]: s[:2] for s in symbols if s[5].startswith("_R") and s[0] in code}
     rows = []
     for section, at, kind, _, _, name in mine:
@@ -165,13 +172,15 @@ def known(arch):
         "through": ("text.through", jump.format("_R_middle")),
         "behind": ("text.behind", f"{call.format('_R_second')}\n ret"),
         "global": ("text.global", jump.format("first")),
+        "short": ("text.short", jump.format(".Lshared")),
         "data": ("text.data", f"{load.format('_R_state')}\n ret"),
     }
     text = "".join(f'.section .{section},"ax",%progbits\n{"" if name.startswith("_R") else f".globl {name}"}\n'
                    f".type {name},%function\n{name}:\n {body}\n.size {name}, .-{name}\n" for name, (section, body) in made.items())
+    text += f'.section .text.shared,"ax",%progbits\n.Lshared: {call.format("global")}\n {jump.format("_R_middle")}\n'
     text += '.section .data.state,"aw",%progbits\n' + "".join(f".type {n},%object\n{n}: .8byte 0\n.size {n}, 8\n" for n in ("_R_before", "_R_state"))
     expected = {"first": [], "tail": ["!system-call", "_R_inner"], "through": ["!system-call", "_R_middle"],
-                "behind": ["_R_second"], "global": ["first"], "data": ["_R_state"]}
+                "behind": ["_R_second"], "global": ["first"], "short": ["!system-call", "_R_middle", "global"], "data": ["_R_state"]}
     with tempfile.TemporaryDirectory() as scratch:
         source, made = pathlib.Path(scratch, "known.s"), pathlib.Path(scratch, "known.o")
         source.write_text(text)
