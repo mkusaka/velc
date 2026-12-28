@@ -12,7 +12,6 @@ const AT_REMOVEDIR: usize = 0x200;
 const AT_SYMLINK_NOFOLLOW: usize = 0x100;
 const SIGSET_BYTES: usize = 8;
 const ENOSYS: usize = 38;
-const EINVAL: usize = 22;
 
 /// One syscall register operand.
 pub trait Word {
@@ -132,7 +131,8 @@ fn legacy(
     e: usize,
 ) -> usize {
     // The translated calls keep the caller's pointers and sizes; the
-    // temporary structures outlive the call that reads them.
+    // temporary structures outlive the call that reads them. A number that no
+    // caller passes on AArch64 has no arm; `ENOSYS` is the answer to it.
     match op {
         2 => run(56, AT_FDCWD, a, b, c, 0, 0), // open -> openat
         4 => run(79, AT_FDCWD, a, b, 0, 0, 0), // stat -> newfstatat
@@ -187,19 +187,7 @@ fn legacy(
         90 => run(53, AT_FDCWD, a, b, 0, 0, 0),     // chmod -> fchmodat
         92 => run(54, AT_FDCWD, a, b, c, 0, 0),     // chown -> fchownat
         94 => run(54, AT_FDCWD, a, b, c, AT_SYMLINK_NOFOLLOW, 0), // lchown
-        111 => run(155, 0, 0, 0, 0, 0, 0),          // getpgrp -> getpgid(0)
         133 => run(33, AT_FDCWD, a, b, c, 0, 0),    // mknod -> mknodat
-        213 => {
-            // epoll_create -> epoll_create1, keeping the size check.
-            if a as i32 <= 0 {
-                return 0usize.wrapping_sub(EINVAL);
-            }
-            run(20, 0, 0, 0, 0, 0, 0)
-        }
-        232 => run(22, a, b, c, d, 0, SIGSET_BYTES), // epoll_wait -> epoll_pwait
-        253 => run(26, 0, 0, 0, 0, 0, 0),            // inotify_init -> init1
-        282 => run(74, a, b, c, 0, 0, 0),            // signalfd -> signalfd4
-        284 => run(19, a, 0, 0, 0, 0, 0),            // eventfd -> eventfd2
         _ => 0usize.wrapping_sub(ENOSYS),
     }
 }
