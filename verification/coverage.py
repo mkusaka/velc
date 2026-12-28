@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+from boundary import inspect
 from components import CRATES, RELEASE, PROFILE
 from symbol_origins import audit as audit_origins
 
@@ -90,7 +91,6 @@ def validate(known):
     groups = load(ROOT / "verification/coverage.json")
     missing = sorted({full_name(a) for g in groups for a in g["anchors"]} - known)
     check(not missing, "missing proof anchor " + ", ".join(missing))
-    trust = load(ROOT / "verification/reviewed.json")
     expected = {k: set((ROOT / "abi/musl" / (k + ".txt")).read_text().split())
                 for k in ("static", "dynamic")}
     symbols = {}
@@ -102,9 +102,11 @@ def validate(known):
         for name in anchors:
             path = file_for(name)
             method = name.split("::")[-1]
-            check(method not in trust[path].get("external_bodies", []),
+            source = (ROOT / path).read_bytes()
+            # From the source, so that a file without a pin yet can be proved too; boundary.py compares the pins.
+            check(method not in inspect(path, source).get("external_bodies", []),
                   f"external body used as verified logic: {name}")
-            source = (ROOT / path).read_text()
+            source = source.decode()
             check(re.search(r"(?m)^\s*(?:pub(?:\([^)]+\))?\s+)?(?:(?:unsafe|const|proof)\s+)?"
                             r'(?:extern\s+"C"\s+)?fn\s+' + re.escape(method) + r'\b', source),
                   f"not a reviewed non-specification definition: {name}")
