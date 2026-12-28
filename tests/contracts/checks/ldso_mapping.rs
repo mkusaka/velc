@@ -47,6 +47,22 @@ check!(loader_reads, 3000, |d| {
     ensure!(n > 0 && n as usize <= room && *out == b'/' && d.kept(out, n as usize));
     c::close(fd);
     ensure!(file_size(fd).is_none() && last_error() == 9 && read_on(fd, slice::from_raw_parts_mut(to, len), 0) == -1);
+    // A file ends before its program headers, or cannot be read any more when they are. More than 16
+    // of them get memory of their own.
+    let count = d.size(1, 60);
+    let mut text = [0u8; FILE];
+    (text[16], text[32], text[54], text[56]) = (3, FILE as u8, 56, count as u8);
+    let fd = file(&text);
+    let (mut buf, mut table, mut survey, mut spans) = ([0; HEAD], [0; 60 * 56], Survey::NONE, machine::no_spans());
+    let begun = start(fd, &mut buf);
+    ensure!(begun.is_ok());
+    if let Ok(begun) = begun {
+        let size = count * 56;
+        ensure!(begun.table_size() == size);
+        ensure!(matches!(map(fd, &begun, &mut buf, Some(&mut table[..size]), 4096, &mut survey, &mut spans), Err(8)));
+        c::close(fd);
+        ensure!(matches!(map(fd, &begun, &mut buf, Some(&mut table[..size]), 4096, &mut survey, &mut spans), Err(9)));
+    }
 });
 
 check!(loader_pages, 2000, |d| {
