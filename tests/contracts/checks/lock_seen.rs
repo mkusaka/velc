@@ -1,4 +1,4 @@
-//! hooks: wait crates/velc-lock/src/seen.rs
+//! hooks: velc-lock crates/velc-lock/src/seen.rs
 use super::*;
 use crate::pbt::*;
 

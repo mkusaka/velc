@@ -1,4 +1,4 @@
-//! hooks: allocator crates/velc-lock/src/word.rs
+//! hooks: velc-lock crates/velc-lock/src/word.rs
 use super::*;
 use crate::pbt::*;
 use Ordering::*;

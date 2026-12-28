@@ -39,8 +39,9 @@ LINK = {"ldso": ["-Wl,--allow-multiple-definition", "-Wl,--defsym=_DYNAMIC=0"]}
 
 
 def units():
-    """{unit: (root source, crate name, edition, flags)} as the release has them, and the sequences."""
-    return {"sequences": ("contracts/sequences.rs", "sequences", "2024", []), **shipped()}
+    """{unit or crate: (root source, crate name, edition, flags)} as the release has them, and the sequences."""
+    own = {c: (f"crates/{c}/src/lib.rs", c.replace("-", "_"), "2024", []) for c in crates.graph()}
+    return {"sequences": ("contracts/sequences.rs", "sequences", "2024", []), **own, **shipped()}
 
 
 def shipped():
@@ -90,7 +91,7 @@ def compiled(unit, out, args):
     source, crate, edition, flags = UNITS[unit]
     done = run(["rustc", "--crate-name", crate, "--edition", edition, "--crate-type=lib", *FLAGS, *flags, "-Cpanic=abort",
                 "-Copt-level=3", "-Crelocation-model=pic", "-Ccodegen-units=1", "-Cforce-unwind-tables=no", "--cap-lints=allow",
-                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", *IMPORTS, "--emit=obj", "-o", str(out / f"{unit}.o"), source],
+                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", *IMPORTS[unit if unit in CRATES else None], "--emit=obj", "-o", str(out / f"{unit}.o"), source],
                cwd=out)
     return done.stdout if done.returncode else None
 
@@ -187,7 +188,10 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "rust-toolchain.toml", args.out)  # units are compiled there, perhaps outside this tree
     UNITS, HOOKS, CORE, PANIC = units(), hooks(), core_library(), args.out / "panic.o"
-    IMPORTS = crates.made(args.tree, args.out / "crates", args.verus).imports("rustc")
+    # A crate gets what is below it, and a unit every crate.
+    below = crates.made(args.tree, args.out / "crates", args.verus)
+    CRATES = below.uses
+    IMPORTS = {c: below.imports("rustc", c) for c in [None, *CRATES]}
     subprocess.run([os.environ.get("CC", "cc"), "-O1", "-ffreestanding", "-fno-stack-protector", "-c", str(HERE / "panic.c"), "-o", str(PANIC)], check=True)
     if args.wrong:
         rows = [l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]]

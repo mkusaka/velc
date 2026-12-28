@@ -3,7 +3,7 @@ core/odd2_4_8	crates/velc-mem/src/compare.rs	raw::odd4(c.dst.add(p), c.src.add(p
 core/one_store	crates/velc-string/src/verified_copy.rs	super::store(d.add(i), b)	super::store(d.add(i), b | 1)	both
 core/swap_window	crates/velc-sort/src/lib.rs	copy_nonoverlapping(b,a,N);	copy_nonoverlapping(b,a,N-1);	both
 accounts/copy_into	crates/velc-caller/src/lib.rs	to.add(k), from.len())	to.add(k), from.len().min(63))	both
-wait/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_sub(2, order)	both
+velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_sub(2, order)	both
 glob/glob_status	crates/velc-glob/src/system.rs	unsafe {lstat(path.start(),&mut s)==0}	unsafe {stat(path.start(),&mut s)==0}	both
 resolver/expanded_name	crates/velc-resolver/src/name.rs	range.start.add(at), to.	range.start, to.	both
 procfd/descriptor_facts	crates/velc-procfd/src/standalone.rs	Some((a.dev,a.ino,b.dev,b.ino))	Some((a.dev,a.ino,b.dev,a.ino))	both
@@ -46,8 +46,8 @@ crypt/crypt_answers	crates/velc-crypt/src/common.rs	if star { c"x" }	if !star { 
 crypt/crypt_block_key	crates/velc-crypt/src/des.rs	(&raw mut BLOCK_KEY).write(key)	(&raw mut BLOCK_KEY).write(Schedule { l: key.l, r: key.l })	both
 crypt/crypt_elsewhere	crates/velc-crypt/src/standalone.rs	Kind::Md5 => __crypt_md5(key, setting, data),	Kind::Md5 => __crypt_sha256(key, setting, data),	both
 mntent/entry_errno	crates/velc-contract/src/errno.rs	unsafe { at.write(code) }	unsafe { at.write(code | 1) }	both
-random/locked_state	crates/velc-lock/src/locked.rs	seat.at.lock.release(seat.key);	let _ = seat.key;	both
-runtime/settled_value	crates/velc-lock/src/alone.rs	unsafe { *self.0.get() = value }	drop(value)	both
+velc-lock/locked_state	crates/velc-lock/src/locked.rs	seat.at.lock.release(seat.key);	let _ = seat.key;	both
+velc-lock/settled_value	crates/velc-lock/src/alone.rs	unsafe { *self.0.get() = value }	drop(value)	both
 random/first_ring	crates/velc-random/src/standalone.rs	n: 31, i: 3, j: 0 }	n: 31, i: 31, j: 0 }	both
 runtime/own_errno_word	crates/velc-rt/src/lib.rs	tc.wrapping_add(checks::ERRNO_OFFSET).cast()	{ static mut ONE: c_int = 0; let _ = tc; &raw mut ONE }	both
 runtime/open_named_file	crates/velc-rt/src/lib.rs	syscall3(call.nr, path as usize, call.b, call.c)	syscall3(call.nr, path as usize, call.b, 0)	both

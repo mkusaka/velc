@@ -1,4 +1,4 @@
-//! hooks: random crates/velc-lock/src/locked.rs
+//! hooks: velc-lock crates/velc-lock/src/locked.rs
 use super::*;
 use crate::pbt::*;
 

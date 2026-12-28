@@ -41,7 +41,7 @@ import crates  # noqa: E402
 # includes. The unit velc-NAME is a crate that units import, with its shared folders.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 CRYPT = "velc-crypt/src/"
-LOCK, VM = "velc-lock/src/sleeping.rs", "velc-lock/src/vm.rs"
+LOCK, VM = "sleeping.rs", "vm.rs"
 ENTRY, HEAP = "velc-contract/src/lib.rs", "velc-contract/src/heap.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
@@ -119,45 +119,45 @@ ROWS = [
     let _ = held.state_mut();
 }"""),
     # The right of the only thread is used twice.
-    ("mntent", "velc-lock/src/alone.rs", None, "", """fn twice(alone: Alone, to: &Settled<u32>) {
+    ("velc-lock", "alone.rs", None, "", """fn twice(alone: Alone, to: &Settled<u32>) {
     let mut one = alone;
     let mut two = alone;
     to.set(&mut one, 1);
     to.set(&mut two, 2);
 }"""),
-    ("tsd", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
-    ("tsd", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
-    ("tsd", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
-    ("tsd", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
-    ("tsd", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
+    ("velc-lock", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
+    ("velc-lock", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
+    ("velc-lock", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
+    ("velc-lock", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
+    ("velc-lock", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
     # A thread forgets that it has to wake another one, or that it was woken.
-    ("tsd", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
-    ("tsd", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().book); }"),
+    ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
+    ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().book); }"),
     # A wakeup and a sleep that do not meet, and a sleep whatever the value is.
-    ("tsd", LOCK, "give_back", "unpark(a, 129,", "unpark(a, 1,"),
-    ("tsd", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
-    ("tsd", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
+    ("velc-lock", LOCK, "give_back", "unpark(a, 129,", "unpark(a, 1,"),
+    ("velc-lock", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
+    ("velc-lock", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
     # A signal took the thread out of the line of the kernel, and its call goes on:
     # nobody counts that.
-    ("tsd", "velc-lock/src/futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
-    ("sync", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
-    ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("velc-lock", "futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("velc-lock", "futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
+    ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("sem", "standalone.rs", "wait_once", "if leaves(before.queue@, c.queue@) {", "if false {"),
     # No thread sleeps any more, says a thread that gets the lock.
-    ("tsd", "velc-lock/src/shared.rs", "on_take", "taken: a.taken + 1, ..a };", "taken: a.taken + 1, asleep: 0, ..a };"),
+    ("velc-lock", "shared.rs", "on_take", "taken: a.taken + 1, ..a };", "taken: a.taken + 1, asleep: 0, ..a };"),
     # The caller hears that it owns the lock, although it does not.
-    ("tsd", LOCK, "try_acquire", "if got {", "if !got {"),
-    ("tsd", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
-    ("tsd", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));",
+    ("velc-lock", LOCK, "try_acquire", "if got {", "if !got {"),
+    ("velc-lock", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
+    ("velc-lock", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));",
      "let Tracked(_share): Tracked<Share> = Tracked(share);"),
     # A thread releases the lock twice, or another one than it got.
-    ("tsd", LOCK, None, "", """fn twice(lock: &Lock) {
+    ("velc-lock", LOCK, None, "", """fn twice(lock: &Lock) {
     let key = lock.acquire();
     lock.release(key);
     lock.release(key);
 }"""),
-    ("tsd", LOCK, None, "", """fn other(a: &Lock, b: &Lock) {
+    ("velc-lock", LOCK, None, "", """fn other(a: &Lock, b: &Lock) {
     let key = a.acquire();
     b.release(key);
 }"""),
@@ -166,7 +166,7 @@ ROWS = [
     # A range of pages that have another size than those of the kernel.
     ("ldso", "mapping.rs", "place", "offset, Ghost(page as int))", "offset, Ghost(2 * page as int))"),
     # Another meaning of the word than the one that its type has.
-    ("tsd", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) -> (r: Tracked<&Shared>)
+    ("velc-lock", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) -> (r: Tracked<&Shared>)
     ensures of_unsigned(a, r@, plain(), 128),
 {
     live_marked(a)
@@ -214,16 +214,16 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "depart", "        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));\n",
      "        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));\n" * 2),
     # The count of the threads that use shared memory.
-    ("linux", VM, "leave", "if old == 1 {", "if old == 2 {"),
-    ("linux", VM, "tell", "if n != 0 {", "if n == 0 {"),
-    ("linux", VM, "tell", "i32::MAX as u32", "1"),
-    ("linux", VM, "tell", "kernel_wake(inside, 129,", "kernel_wake(inside, 1,"),
-    ("linux", VM, "wait", "if n != 0 {", "if n == 0 {"),
-    ("linux", VM, "wait_for", "if n == 0 {", "if n <= 1 {"),
-    ("linux", VM, "rest", "inside, 128, n,", "inside, 0, n,"),
-    ("linux", VM, "enter", "Tracked(&mut c.inside)", "Tracked(&mut c.waiting)"),
+    ("velc-lock", VM, "leave", "if old == 1 {", "if old == 2 {"),
+    ("velc-lock", VM, "tell", "if n != 0 {", "if n == 0 {"),
+    ("velc-lock", VM, "tell", "i32::MAX as u32", "1"),
+    ("velc-lock", VM, "tell", "kernel_wake(inside, 129,", "kernel_wake(inside, 1,"),
+    ("velc-lock", VM, "wait", "if n != 0 {", "if n == 0 {"),
+    ("velc-lock", VM, "wait_for", "if n == 0 {", "if n <= 1 {"),
+    ("velc-lock", VM, "rest", "inside, 128, n,", "inside, 0, n,"),
+    ("velc-lock", VM, "enter", "Tracked(&mut c.inside)", "Tracked(&mut c.waiting)"),
     # Who left is not inside any more.
-    ("linux", VM, None, "", """fn twice(Tracked(guest): Tracked<Guest>, Tracked(eyes): Tracked<&mut Eyes>)
+    ("velc-lock", VM, None, "", """fn twice(Tracked(guest): Tracked<Guest>, Tracked(eyes): Tracked<&mut Eyes>)
     requires guest.id() == names().guests,
 {
     let _ = leave(Tracked(guest), Tracked(eyes));
@@ -313,13 +313,13 @@ ROWS = [
     ("wait", "normal.rs", None, "", EYES_IN_INVARIANT),
     ("wait", "normal.rs", None, "", EYES_BESIDE_POINTERS),
     ("wait", "robust.rs", None, "", FALSE["many_threads"]),
-    *(("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("ORDER", order)) for order in ("Relaxed", "Acquire")),
+    *(("velc-lock", "seen.rs", None, "", FALSE["load_buffering"].replace("ORDER", order)) for order in ("Relaxed", "Acquire")),
     # A store that others see late, with each pair of orders for which AArch64 does that.
-    *(("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["plain_store"].replace("FIRST", first).replace("SECOND", second))
+    *(("velc-lock", "seen.rs", None, "", FALSE["plain_store"].replace("FIRST", first).replace("SECOND", second))
       for first, second in (("Relaxed", "Relaxed"), ("Relaxed", "Acquire"), ("Release", "Relaxed"))),
     ("thread_sync_extra", "standalone.rs", None, "", STORED_TWICE),
     # A load whose value the thread knew before is late all the same.
-    ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["late_load"]),
+    ("velc-lock", "seen.rs", None, "", FALSE["late_load"]),
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next, Release", "&b.arrived, next, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving, Release", "&b.leaving, leaving, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving, Release", "&b.entering, leaving, Relaxed"),

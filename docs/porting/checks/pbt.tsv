@@ -169,41 +169,41 @@ crates/velc-linux/src/path.rs:put	pbt	linux/path_buffers	ok
 crates/velc-linux/src/path.rs:read_link	pbt	linux/path_calls	ok	
 crates/velc-linux/src/path.rs:shift	pbt	linux/path_buffers	ok	
 crates/velc-lock/src/alone.rs:Alone	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/alone.rs:Alone::claim	pbt	runtime/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-lock/src/alone.rs:Alone::claim	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/alone.rs:Settled	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/alone.rs:Settled::get	pbt	runtime/settled_value	ok	no ensures; the check follows the words beside the function
-crates/velc-lock/src/alone.rs:Settled::new	pbt	runtime/settled_value	ok	no ensures; the check follows the words beside the function
-crates/velc-lock/src/alone.rs:Settled::set	pbt	runtime/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-lock/src/alone.rs:Settled::get	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-lock/src/alone.rs:Settled::new	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-lock/src/alone.rs:Settled::set	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/futex.rs:Queue	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	pbt		not-executable	its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	pbt		not-executable	its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Inside	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/locked.rs:Locked::new	pbt	random/locked_state	ok	no ensures; the check follows the words beside the function
-crates/velc-lock/src/locked.rs:Locked::open	pbt	random/locked_state	ok	
+crates/velc-lock/src/locked.rs:Locked::new	pbt	velc-lock/locked_state	ok	no ensures; the check follows the words beside the function
+crates/velc-lock/src/locked.rs:Locked::open	pbt	velc-lock/locked_state	ok	
 crates/velc-lock/src/proof.rs:live_marked	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_signed	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:Hand	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/seen.rs:add_one	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:add_one	pbt	velc-lock/seen_word	ok	
 crates/velc-lock/src/seen.rs:comer	pbt		not-executable	only ghost state: there is no code
-crates/velc-lock/src/seen.rs:exchange	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:exchange_weak	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:latest	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:read	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:subtract_one	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:swap	pbt	wait/seen_word	ok	
-crates/velc-lock/src/seen.rs:write	pbt	wait/seen_word	ok	
+crates/velc-lock/src/seen.rs:exchange	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/seen.rs:exchange_weak	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/seen.rs:latest	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/seen.rs:read	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/seen.rs:subtract_one	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/seen.rs:swap	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/seen.rs:write	pbt	velc-lock/seen_word	ok	
 crates/velc-lock/src/sleeping.rs:pause	pbt		not-executable	a hint to the processor: no result and no contract
-crates/velc-lock/src/vm.rs:words	pbt	wait/vm_words	ok	
+crates/velc-lock/src/vm.rs:words	pbt	velc-lock/vm_words	ok	
 crates/velc-lock/src/word.rs:Permission	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/word.rs:word!::$module::exchange	pbt	allocator/signed_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::exchange	pbt	allocator/unsigned_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::exchange_weak	pbt	allocator/signed_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::exchange_weak	pbt	allocator/unsigned_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	allocator/signed_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	allocator/unsigned_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::swap	pbt	allocator/signed_word	ok	
-crates/velc-lock/src/word.rs:word!::$module::swap	pbt	allocator/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange	pbt	velc-lock/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange	pbt	velc-lock/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange_weak	pbt	velc-lock/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::exchange_weak	pbt	velc-lock/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/unsigned_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/signed_word	ok	
+crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/unsigned_word	ok	
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen	pbt	mb/widen_16	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	pbt	mb/widen_two_4	ok	
