@@ -86,8 +86,8 @@ src/thread/pthread_cancel.c:cancel_handler	velc-thread/src/cancel_modes.rs:handl
 src/thread/pthread_cancel.c:__testcancel	velc-thread/src/cancel_modes.rs:pthread_testcancel	2	same	tests/aarch64/gaps/points.c	
 src/thread/pthread_cancel.c:init_cancellation	velc-thread/src/cancel_modes.rs:pthread_cancel	0	same	tests/aarch64/gaps/points.c	
 src/thread/pthread_cancel.c:pthread_cancel	velc-thread/src/cancel_modes.rs:pthread_cancel	4	same	tests/aarch64/gaps/points.c	
-src/thread/pthread_cleanup_push.c:_pthread_cleanup_push	velc-thread/src/standalone.rs:_pthread_cleanup_push	0	same	tests/aarch64/threads/cancel.c	a pop that does not match its push ends the process; undefined in C
-src/thread/pthread_cleanup_push.c:_pthread_cleanup_pop	velc-thread/src/standalone.rs:_pthread_cleanup_pop	1	same	tests/aarch64/threads/cancel.c	a pop that does not match its push ends the process; undefined in C
+src/thread/pthread_cleanup_push.c:_pthread_cleanup_push	velc-thread/src/standalone.rs:_pthread_cleanup_push	0	same	tests/aarch64/threads/cancel.c	a pop that does not match its push goes on, as in musl; undefined in C
+src/thread/pthread_cleanup_push.c:_pthread_cleanup_pop	velc-thread/src/standalone.rs:_pthread_cleanup_pop	1	same	tests/aarch64/threads/cancel.c	a pop that does not match its push goes on, as in musl; undefined in C
 src/thread/pthread_cond_broadcast.c:pthread_cond_broadcast	velc-wait/src/standalone.rs:pthread_cond_broadcast	2	same	tests/aarch64/threads/clocks.c	
 src/thread/pthread_cond_destroy.c:pthread_cond_destroy	velc-wait/src/standalone.rs:pthread_cond_destroy	3	same	verification/orders.py	cond2, quit2
 src/thread/pthread_cond_init.c:pthread_cond_init	velc-wait/src/standalone.rs:pthread_cond_init	2	same	tests/aarch64/threads/clocks.c	

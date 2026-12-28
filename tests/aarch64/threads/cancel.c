@@ -162,6 +162,24 @@ static void *die_holding(void *p) { *(int *)p = pthread_mutex_lock(&rpi); return
 static void *waiter(void *p) { (void)p; int r = pthread_mutex_lock(&rpi); if (r == EOWNERDEAD) { pthread_mutex_consistent(&rpi); } if (r == 0 || r == EOWNERDEAD) pthread_mutex_unlock(&rpi); return (void *)(long)r; }
 static void *hold_then_die(void *p) { pthread_mutex_lock(&rpi); sem_post(&entered); usleep(50000); return p; }
 
+/* A pop without its push. This is undefined in POSIX; musl goes on. */
+static int popped;
+static void pop(void *p) { popped = popped * 10 + (int)(long)p; }
+static void *unpaired(void *p) {
+	struct __ptcb first, second, alone = {pop, (void *)3, 0};
+	(void)p;
+	_pthread_cleanup_push(&first, pop, (void *)1);
+	_pthread_cleanup_push(&second, pop, (void *)2);
+	_pthread_cleanup_pop(&first, 1);
+	printf("pop first=%d", popped);
+	_pthread_cleanup_pop(&second, 0);
+	_pthread_cleanup_pop(&second, 1);
+	printf(" second=%d", popped);
+	_pthread_cleanup_pop(&alone, 1);
+	printf(" alone=%d", popped);
+	/* Nothing is left for the end of the thread. */
+	return 0;
+}
 static void robust(int type) {
 	pthread_mutexattr_t a; pthread_t t, w; int r = -1; void *v; struct timespec ts;
 	pthread_mutexattr_init(&a);
@@ -254,6 +272,7 @@ int main(void) {
 	printf("states %d %d\n", pthread_setcancelstate(3, &old), pthread_setcancelstate(-1, &old));
 	printf("idle cancel=%d", pthread_cancel(idle)); printf(" join=%d", pthread_join(idle, &r)); printf(" canceled=%d\n", r == PTHREAD_CANCELED);
 	kill(child, SIGKILL); int st = 0; printf("child=%d", waitpid(child, &st, 0) == child); printf(" sig=%d\n", WTERMSIG(st));
+	pthread_create(&t, 0, unpaired, 0); pthread_join(t, 0); printf(" end=%d\n", popped);
 	robust(PTHREAD_MUTEX_NORMAL); robust(PTHREAD_MUTEX_ERRORCHECK); robust(PTHREAD_MUTEX_RECURSIVE);
 	return 0;
 }

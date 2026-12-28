@@ -13281,7 +13281,6 @@
       "thread::cancel_state::exit_fields",
       "thread::state::cleanup_route",
       "thread::state::error",
-      "thread::state::pop_plan",
       "thread::state::release_owner"
     ],
     "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
@@ -13302,7 +13301,6 @@
       "thread::cancel_state::exit_fields",
       "thread::state::cleanup_route",
       "thread::state::error",
-      "thread::state::pop_plan",
       "thread::state::release_owner"
     ],
     "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",

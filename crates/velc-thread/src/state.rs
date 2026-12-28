@@ -211,12 +211,4 @@ pub fn needs_wake(previous:i32)->(r:bool)
 pub fn gate_value(success:bool)->(r:i32)
     ensures (r==1)==success, (r==2)==!success
 {if success {1} else {2}}
-
-#[inline(always)]
-pub fn pop_plan(current:usize,node:usize,tail:usize,run:i32)->(r:Option<(usize,bool)>)
-    ensures r.is_some()==(current!=0 && current==node && tail!=current),
-            r.is_some() ==> r.unwrap().0==tail && (r.unwrap().1==(run!=0))
-{
-    if current==0 || current!=node || tail==current {None} else {Some((tail,run!=0))}
-}
 }

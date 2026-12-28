@@ -852,8 +852,8 @@ _longjmp	aarch64	jump	code	longjmp	__velc_jump_resume
 _longjmp	x86_64	jump	code	longjmp	__velc_jump_resume
 _ns_flagdata	aarch64	net	data	-	-
 _ns_flagdata	x86_64	net	data	-	-
-_pthread_cleanup_pop	aarch64	thread	code	-	_Exit
-_pthread_cleanup_pop	x86_64	thread	code	-	_Exit
+_pthread_cleanup_pop	aarch64	thread	code	-	-
+_pthread_cleanup_pop	x86_64	thread	code	-	-
 _pthread_cleanup_push	aarch64	thread	code	-	-
 _pthread_cleanup_push	x86_64	thread	code	-	-
 _setjmp	aarch64	jump	code	__setjmp setjmp	-

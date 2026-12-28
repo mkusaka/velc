@@ -831,15 +831,13 @@ unsafe extern "C" fn _pthread_cleanup_push(
         (*p).cancel_buf = node.expose_provenance();
     }
 }
+/// As in musl, nobody looks whether `node` is the last one pushed. A program that pops
+/// another one, which is undefined, goes on with what was pushed before that.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
     unsafe {
-        let p = current();
-        let Some((tail, invoke)) = pop_plan((*p).cancel_buf, node.addr(), (*node).next, run) else {
-            _Exit(127)
-        };
-        (*p).cancel_buf = tail;
-        if invoke {
+        (*current()).cancel_buf = (*node).next;
+        if run != 0 {
             ((*node).run)((*node).arg);
         }
     }
