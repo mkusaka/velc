@@ -3,7 +3,8 @@
 # tools in a cache for work.yml. On AArch64 every job
 # builds velc again, which takes seconds, and one of them proves it. On x86-64
 # "verify" proves and builds all profiles once, and the tests take its objects,
-# since they link nothing that the verifier did not emit. Each suite reports by
+# since they link nothing that the verifier did not emit; the wrong versions of
+# the proofs need no objects and start beside it. Each suite reports by
 # itself, so one failure does not hide the rest; the run passes only if every
 # job does.
 name: velc
@@ -101,8 +102,39 @@ jobs:
           compression-level: 0
           retention-days: 3
           path: ${{ runner.temp }}/built.tar.zst
+  x86_64-mutants:
+    # They need the verifier only and are the longest jobs, so they start with "verify".
+    name: x86_64 / mutants-${{ strategy.job-index }}
+    needs: [tested, x86_64-prepare]
+    if: needs.tested.outputs.run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0/6, 1/6, 2/6, 3/6, 4/6, 5/6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: x86_64-tools
+          path: ${{ runner.temp }}
+      - name: Unpack
+        run: |
+          tar -x -f "$RUNNER_TEMP/tools.tar.zst"
+          rm "$RUNNER_TEMP/tools.tar.zst"
+      - name: Run a part of the wrong versions of make check
+        run: MUTANTS=${{ matrix.part }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 1 'verification/mutants[.]py'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x86_64-mutants-${{ strategy.job-index }}
+          if-no-files-found: error
+          path: result.json
   x86_64-check:
-    name: x86_64 / ${{ matrix.name || format('test {0}', matrix.shard) }}
+    name: x86_64 / test ${{ matrix.shard }}
     needs: x86_64-verify
     runs-on: ubuntu-24.04
     timeout-minutes: 350
@@ -110,16 +142,8 @@ jobs:
       fail-fast: false
       matrix:
         shard: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
-        # The wrong versions of the proofs are one long command.
+        # The wrong versions of the proofs have a job of their own, which does not wait for the objects.
         commands: ['^(?!.*verification/mutants[.]py)']
-        name: ['']
-        include:
-          - {name: mutants-0, shard: 0/1, commands: 'verification/mutants[.]py', part: 0/6}
-          - {name: mutants-1, shard: 0/1, commands: 'verification/mutants[.]py', part: 1/6}
-          - {name: mutants-2, shard: 0/1, commands: 'verification/mutants[.]py', part: 2/6}
-          - {name: mutants-3, shard: 0/1, commands: 'verification/mutants[.]py', part: 3/6}
-          - {name: mutants-4, shard: 0/1, commands: 'verification/mutants[.]py', part: 4/6}
-          - {name: mutants-5, shard: 0/1, commands: 'verification/mutants[.]py', part: 5/6}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,11 +166,11 @@ jobs:
           lscpu | grep -E 'Model name|Flags' | grep -oE 'Model name.*|avx512f|amx_tile'
           LD_SHOW_AUXV=1 /bin/true | grep MINSIGSTKSZ
       - name: Run a part of the commands of make check
-        run: MUTANTS=${{ matrix.part }} SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 2 '${{ matrix.commands }}'
+        run: SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 2 '${{ matrix.commands }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: x86_64-check-${{ matrix.name || strategy.job-index }}
+          name: x86_64-check-${{ strategy.job-index }}
           if-no-files-found: error
           path: result.json
   x86_64-applications:
@@ -326,7 +350,7 @@ jobs:
   passed:
     # The one result to look at. A job that was skipped did not pass, except on main
     # for a commit whose own run on check/* passed: then all of them are skipped.
-    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check, aarch64-mutation]
+    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check, aarch64-mutation]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -335,7 +359,7 @@ jobs:
         env:
           TESTED: ${{ needs.tested.outputs.run }}
           TOOLS: ${{ needs.tested.result }} ${{ needs.x86_64-prepare.result }} ${{ needs.aarch64-prepare.result }}
-          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }}
+          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }}
         run: |
           echo "tools: $TOOLS; checks: $CHECKS; tested before: ${TESTED:-no}"
           for result in $TOOLS; do test "$result" = success; done
