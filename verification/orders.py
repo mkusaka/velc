@@ -140,7 +140,9 @@ def sources(tree, row=None):
         return text.replace("core::sync::atomic", "loom::sync::atomic")
     tree.mkdir(parents=True)
     for name in ("proof", "word", "futex"):
-        (tree / f"{name}.rs").write_text(read(f"velc-lock/src/{name}.rs"))
+        # Several modules have a copy, and a crate exports a macro once.
+        text = re.sub(r"^#\[macro_export\]\n", "", read(f"velc-lock/src/{name}.rs"), flags=re.M)
+        (tree / f"{name}.rs").write_text(re.sub(r"^pub use (\w+;|futex::\{crowd_parking)", r"pub(crate) use \1", text, flags=re.M))
     pause = ("core::hint::spin_loop();", "loom::thread::yield_now();")
     lock = read(LOCK)
     lock = replace(lock[:lock.index("// Plain `inline`")], pause, ("SPINS: u32 = 100", "SPINS: u32 = 1"),
