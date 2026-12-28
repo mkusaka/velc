@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The verifier with the crates below the units; see velc-with.
+exec "$(dirname -- "${BASH_SOURCE[0]}")/velc-with" "${VERUS_DIR:?source tools/env.sh}/verus" "$@"

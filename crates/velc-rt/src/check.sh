@@ -7,13 +7,14 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT
 rustfmt --check --edition 2024 lib.rs standalone.rs startup_checks.rs exit_plan.rs auxv.rs environment.rs
-verus_dir="$(dirname "$(realpath "$(command -v verus)")")"
-deps=(--extern "vstd=$verus_dir/libvstd.rlib" -L "dependency=$verus_dir")
+VERUS_DIR="$(dirname "$(realpath "$(command -v verus)")")"
+export VERUS_DIR PATH="$PWD/../../../tools/with-crates:$PATH"
+deps=(--extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR")
 rust_inputs=(--crate-name velc_runtime --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit obj -D warnings)
-clippy-driver "${rust_inputs[@]}" "${deps[@]}" -o "$build/lint.o" standalone.rs
+velc-with clippy-driver "${rust_inputs[@]}" "${deps[@]}" -o "$build/lint.o" standalone.rs
 verus --output-json --compile "${rust_inputs[@]}" -o "$build/runtime.o" standalone.rs > "$build/runtime-verification.json"
 python3 verification_check.py "$build/runtime-verification.json"
-rustc "${rust_inputs[@]}" "${deps[@]}" -o "$build/normal.o" standalone.rs
+velc-with rustc "${rust_inputs[@]}" "${deps[@]}" -o "$build/normal.o" standalone.rs
 cmp "$build/runtime.o" "$build/normal.o"
 sha256sum "$build/runtime.o" "$build/normal.o"
 if [[ -n ${VELC_REPORT_DIR:-} ]]; then

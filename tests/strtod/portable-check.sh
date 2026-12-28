@@ -8,7 +8,7 @@ else source_dir=$(realpath "$src_dir/../../crates/velc-strtod/src"); fi
 root=$(realpath "${VELC_ROOT:-$src_dir/../..}")
 if [[ -n ${VELC_ENV:-} ]]; then source "$VELC_ENV"
 else source "$root/tools/env.sh"; fi
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 musl=${MUSL_PREFIX:?Set MUSL_PREFIX or use the project env script}
 elf=$(realpath "${VELC_ELF_DIR:-$root/target/velc}")
 dest=${VELC_TEST_OUT:-$(mktemp -d)}
@@ -16,11 +16,11 @@ mkdir -p "$dest";cd "$dest"
 export LC_ALL=C
 o=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$source_dir/standalone.rs")
 verus --output-json --compile "${o[@]}" -o fp-musl.o > default-verus.json
-rustc "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o fp-musl-rustc.o
+velc-with rustc "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o fp-musl-rustc.o
 cmp fp-musl{,-rustc}.o
-clippy-driver "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o lint-musl.o -Dwarnings
+velc-with clippy-driver "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o lint-musl.o -Dwarnings
 verus --output-json --compile --cfg velc_fp_exact_ieee "${o[@]}" -o fp-ieee.o > ieee-verus.json
-rustc --cfg velc_fp_exact_ieee "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o fp-ieee-rustc.o
+velc-with rustc --cfg velc_fp_exact_ieee "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o fp-ieee-rustc.o
 cmp fp-ieee{,-rustc}.o
 python3 "$src_dir/abi.py" "$musl/lib/libc.a" fp-musl.o
 python3 "$src_dir/edges.py"

@@ -16,7 +16,7 @@ done;done
 grep -q '^16 ordinary forks: 11000 live inherited slots' "$d/musl.static"
 flags=(--crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -Dwarnings)
 opts=(--crate-name velc_alloc "${flags[@]}" --cfg velc_allocator_fork_probe crates/velc-alloc/src/standalone.rs)
-verus --compile "${opts[@]}" -o "$d/allocator.o";rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/ordinary.o";cmp "$d/allocator.o" "$d/ordinary.o"
+verus --compile "${opts[@]}" -o "$d/allocator.o";velc-with rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/ordinary.o";cmp "$d/allocator.o" "$d/ordinary.o"
 test -s "$core/allocator.o"
 nm "$core/allocator.o" >"$d/production-names"
 if grep -Eq '__test_(alloc_class_acquired|fork_class_blocked)' "$d/production-names";then exit 1;fi

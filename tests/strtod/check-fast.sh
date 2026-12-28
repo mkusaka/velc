@@ -9,10 +9,10 @@ musl=${MUSL_PREFIX:?Set MUSL_PREFIX}
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 cd "$out"
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 flags=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj)
 verus --no-cheating --compile "${flags[@]}" "$fp/standalone.rs" -o verified.o
-rustc "${flags[@]}" "$fp/standalone.rs" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
+velc-with rustc "${flags[@]}" "$fp/standalone.rs" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
 cmp verified.o normal.o
 cp "$elf/strtod.o" archive.o
 objs=(verified.o)

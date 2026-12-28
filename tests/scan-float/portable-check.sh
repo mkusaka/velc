@@ -10,16 +10,16 @@ musl=${MUSL_PREFIX:?Set MUSL_PREFIX}
 src=${LIBC_TEST_ROOT:-${VELC_REFS:-$r/.refs}/libc-test}/src
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 build() {
     local kind=$1 body=$2
     local -a flags=(--crate-name "velc_$kind" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$body/standalone.rs")
     # The bodies that scan trusts are named in static.py, which allows no other.
     strict=(--no-cheating); if [[ $kind == scan ]]; then strict=(); fi
     verus "${strict[@]}" --output-json --compile "${flags[@]}" -o "$kind.o" >"$kind.json"
-    rustc "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$kind-rustc.o"
+    velc-with rustc "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$kind-rustc.o"
     cmp "$kind.o" "$kind-rustc.o"
-    clippy-driver "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$kind-clippy.o" -Dwarnings
+    velc-with clippy-driver "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$kind-clippy.o" -Dwarnings
     if [[ ${VELC_SCAN_IN_ARCHIVE:-0} == 1 ]]; then
         cp "$elf/$kind.o" "$kind-archived.o"
         cmp "$kind.o" "$kind-archived.o"

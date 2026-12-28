@@ -295,5 +295,23 @@ try:
 except crates.Stale:
     failed += 1
 expect("the build refuses a planted crate, and its .vir", failed >= 2, failed)
+
+# The commands of tests that compile a unit themselves give it the crates, and the compilers alone do not.
+helper = root / "tools/with-crates"
+unit.write_text("#![no_std]\n" + "".join(f"use {real.name(crate)} as _;\n" for crate in real.uses) + "use vstd::prelude::*;\nverus! {\npub fn f() -> (r: u32) ensures r == 1 { 1 }\n}\n")
+wrong_unit = out / "wrong_unit.rs"
+wrong_unit.write_text(unit.read_text().replace("ensures r == 1 ", "ensures r == 2 "))
+rustc = ["--extern", f"vstd={tools}/libvstd.rlib", f"-Ldependency={tools}"]
+for what, line, source, right in (
+        ("verus of the helper proves a unit", [helper / "verus", "--no-cheating"], unit, True),
+        ("and refuses a wrong one", [helper / "verus", "--no-cheating"], wrong_unit, False),
+        ("verus alone knows no crate", [tools / "verus"], unit, False),
+        ("rustc of the helper compiles a unit", [helper / "velc-with", "rustc", *rustc], unit, True),
+        ("clippy-driver of the helper too", [helper / "velc-with", "clippy-driver", *rustc], unit, True),
+        ("rustc alone knows no crate", ["rustc", *rustc], unit, False)):
+    run = subprocess.run([*map(str, line), "--crate-name", "unit", *crates.flags(os.uname().machine), "--emit=metadata", "-o", str(out / "unit.rmeta"), str(source)],
+                         text=True, capture_output=True, env={**os.environ, "VERUS_Z3_PATH": f"{tools}/z3", "VERUS_DIR": str(tools), "RUSTC_BOOTSTRAP": "0"})
+    reason = "postcondition not satisfied" if source == wrong_unit else "" if right else "E0432|E0463"
+    expect(what, (run.returncode == 0) == right and re.search(reason, run.stderr), run.stdout + run.stderr)
 print(f"{bad} wrong" if bad else "all as expected")
 sys.exit(bool(bad))

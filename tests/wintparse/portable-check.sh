@@ -9,16 +9,16 @@ narrow=$(realpath "${VELC_NARROW_SOURCE:-$r/crates/velc-intparse/src}")
 sdk=$(realpath "${VELC_SDK_HEADERS:-$r/abi/musl/include}")
 cc=${MUSL_PREFIX:?Set MUSL_PREFIX}/bin/musl-gcc
 tests=${LIBC_TEST_ROOT:-${VELC_REFS:-$r/.refs}/libc-test}/src
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 for tuple in "wintparse:$wide" "intparse:$narrow"; do
     name=${tuple%%:*}; src=${tuple#*:}
     flags=(--crate-name "velc_$name" --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$src/standalone.rs")
     verus --output-json --compile "${flags[@]}" -o "$name.o" >"$name.json"
-    rustc "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
+    velc-with rustc "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
     cmp "$name.o" "$name-rustc.o"
-    clippy-driver "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -D warnings
+    velc-with clippy-driver "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -D warnings
     if [[ $name == intparse || ${VELC_WIDE_IN_ARCHIVE:-1} == 1 ]]; then
         cp "$elf/$name.o" "$name-archive.o"
         cmp "$name.o" "$name-archive.o"

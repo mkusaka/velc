@@ -14,7 +14,7 @@ a="    call ctanhl\n    add rsp,40\n    fchs\n    fxch st(1)\n    ret\n.size cta
 assert s.count(a)==1
 p.write_text(s.replace(a,a.replace("    fchs\n","")))
 PY
-rustc --crate-name velc_x87round --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 \
+velc-with rustc --crate-name velc_x87round --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 \
     -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings \
     --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$src/standalone.rs" -o "$W/x87round.o"
 cp "$C/x87round.o" "$W/original.o"

@@ -15,7 +15,7 @@ real_verus=$(type -P verus)
 mkdir "$temp/receipts"
 verus() { python3 verification/mutation_receipts.py run "$temp" "$real_verus" "$@"; }
 mkdir "$temp/crates"
-cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,arch,caller,contract} "$temp/crates/"
+cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,caller,contract} "$temp/crates/"
 # A unit of one source file that uses the entries of velc-contract.
 shared_contracts_stub() {
     printf '#![no_std]\n#[macro_use]\n#[path = "../crates/velc-contract/src/lib.rs"]\nmod contracts;\nmod %s;\n' "$1" \
@@ -333,7 +333,7 @@ done
 cp -R crates/velc-wctype/src "$temp/wctype-gap"
 sed -i 's/(0x0, 0x8, 0x8, 0, 0)/(0x0, 0x7, 0x8, 0, 0)/' "$temp/wctype-gap/table.rs"
 ! cmp -s "$temp/wctype-gap/table.rs" crates/velc-wctype/src/table.rs
-if rustc --crate-name velc_wctype --crate-type lib --edition 2024 -C panic=abort --emit=obj \
+if velc-with rustc --crate-name velc_wctype --crate-type lib --edition 2024 -C panic=abort --emit=obj \
    --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$temp/wctype-gap/standalone.rs" \
    -o "$temp/wctype-gap.o" >"$temp/wctype-gap.log" 2>&1; then exit 1; fi
 test ! -e "$temp/wctype-gap.o"

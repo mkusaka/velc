@@ -19,7 +19,7 @@ PY
     -c tests/complex80-atan/limits.c -o "$work/limits.o"
 ld -static -z noexecstack "$core/crt1.o" "$work/limits.o" "$core/libvelc.a" -o "$work/positive"
 "$work/positive" > "$work/positive.log"
-rustc --crate-name velc_x87round --crate-type lib --edition 2024 -Cpanic=abort \
+velc-with rustc --crate-name velc_x87round --crate-type lib --edition 2024 -Cpanic=abort \
     -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings \
     --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" \
     "$src/standalone.rs" -o "$work/x87round.o"

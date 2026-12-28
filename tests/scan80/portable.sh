@@ -6,7 +6,7 @@ if [[ -n ${VELC_ENV:-} ]]; then source "$VELC_ENV"; else source "$root/tools/env
 elf=$(realpath "${VELC_ELF_DIR:-$root/target/velc}")
 musl=${MUSL_PREFIX:?Set MUSL_PREFIX}
 cc="$musl/bin/musl-gcc"
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 for name in scan strtod strtod-ieee; do
@@ -17,9 +17,9 @@ for name in scan strtod strtod-ieee; do
     # The bodies that scan trusts are named in static.py, which allows no other.
     strict=(--no-cheating); if [[ $name == scan ]]; then strict=(); fi
     verus "${strict[@]}" --output-json --compile "${cfg[@]}" "${flags[@]}" -o "$name.o" >"$name.json"
-    rustc "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
+    velc-with rustc "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
     cmp "$name.o" "$name-rustc.o"
-    clippy-driver "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -Dwarnings
+    velc-with clippy-driver "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -Dwarnings
     if [[ $name != strtod-ieee ]]; then
         cp "$elf/$name.o" "$name-archive.o"
         cmp "$name.o" "$name-archive.o"

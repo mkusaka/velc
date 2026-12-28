@@ -8,7 +8,7 @@ elf=$(realpath "${VELC_ELF_DIR:-$root/target/velc}")
 musl=${MUSL_PREFIX:?Set MUSL_PREFIX}
 tests=${LIBC_TEST_ROOT:-${VELC_REFS:-$root/.refs}/libc-test}/src
 sdk=$(realpath "${VELC_SDK_HEADERS:-$root/abi/musl/include}")
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 cc=$musl/bin/musl-gcc
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out";cd "$out"
@@ -17,9 +17,9 @@ for name in musl ieee; do
     cfg=()
     if [[ $name == ieee ]]; then cfg+=(--cfg velc_fp_exact_ieee); fi
     verus --no-cheating --output-json --compile "${cfg[@]}" "${flags[@]}" -o "$name.o" >"$name.json"
-    rustc "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
+    velc-with rustc "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-rustc.o"
     cmp "$name.o" "$name-rustc.o"
-    clippy-driver "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -Dwarnings
+    velc-with clippy-driver "${cfg[@]}" "${flags[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$name-clippy.o" -Dwarnings
 done
 objs=(musl.o)
 if [[ ${VELC_FP_IN_ARCHIVE:-1} == 1 ]]; then

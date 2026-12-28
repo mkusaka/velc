@@ -11,8 +11,8 @@ opts=(--crate-name velc_cryptmd5 --crate-type lib --edition 2024 -Cpanic=abort
       -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings)
 deps=(--extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR")
 rustfmt --edition 2024 --check "$p"
-clippy-driver "${opts[@]}" "${deps[@]}" "$p" -o "$scratch/clippy.o"
-rustc "${opts[@]}" "${deps[@]}" "$p" -o "$scratch/ordinary.o"
+velc-with clippy-driver "${opts[@]}" "${deps[@]}" "$p" -o "$scratch/clippy.o"
+velc-with rustc "${opts[@]}" "${deps[@]}" "$p" -o "$scratch/ordinary.o"
 verus --output-json --compile "${opts[@]}" "$p" -o "$scratch/verified.o" >"$scratch/verification.json"
 cmp "$scratch/ordinary.o" "$scratch/verified.o"
 readelf -sW "$scratch/verified.o" | grep -Eq 'FUNC[[:space:]]+GLOBAL[[:space:]]+DEFAULT.* __crypt_md5$'

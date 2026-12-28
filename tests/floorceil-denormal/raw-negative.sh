@@ -24,7 +24,7 @@ cc="$MUSL_PREFIX/bin/musl-gcc"
 ld -static -z noexecstack "$native/crt1.o" "$d/test.o" "$native/libvelc.a" -o "$d/actual"
 "$d/actual"
 cp "$native/libvelc-units.a" "$d/libvelc.a"
-rustc --crate-name velc --crate-type lib --emit obj --edition 2021 -Ccodegen-units=1 -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ctarget-cpu=x86-64 -Cforce-unwind-tables=no --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$d/src/crates/velc-ffi/src/lib.rs" -o "$d/velc.o"
+velc-with rustc --crate-name velc --crate-type lib --emit obj --edition 2021 -Ccodegen-units=1 -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ctarget-cpu=x86-64 -Cforce-unwind-tables=no --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$d/src/crates/velc-ffi/src/lib.rs" -o "$d/velc.o"
 (cd "$d";ar rcsD libvelc.a velc.o)
 ld -static -z noexecstack "$native/crt1.o" "$d/test.o" "$d/libvelc.a" -o "$d/mutant"
 if "$d/mutant" >"$d/mutant.log";then exit 1;fi

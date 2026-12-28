@@ -10,15 +10,15 @@ M=${MUSL_PREFIX:?Set MUSL_PREFIX}
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out"; cd "$out"
 cc=${CC:-cc}
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 f=(--edition 2024 --crate-name velc_strtod --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$src/standalone.rs")
 for p in compat exact; do
     x=()
     if [[ $p == exact ]];then x=(--cfg velc_fp_exact_ieee);fi
     verus --no-cheating --output-json --compile "${f[@]}" "${x[@]}" -o "$p.o" >"$p.verus.json"
-    rustc "${f[@]}" "${x[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$p-normal.o"
+    velc-with rustc "${f[@]}" "${x[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o "$p-normal.o"
     cmp "$p.o" "$p-normal.o"
-    clippy-driver "${f[@]}" "${x[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -D warnings -o "$p-lint.o"
+    velc-with clippy-driver "${f[@]}" "${x[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -D warnings -o "$p-lint.o"
 done
 cp "$elf/strtod.o" member.o
 cmp member.o compat.o

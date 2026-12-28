@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# velc-with COMPILER ARGUMENT...: run rustc, clippy-driver or a verus with the crates below the units.
+#
+# For tests that compile a unit, or a changed copy of one, themselves. tools/env.sh puts this folder first in the
+# PATH of all tests, where `verus` is this too, so that they need not know that a unit imports something. The crates
+# come from the source as it is, by the same way as in the build: `tools/crates.py --imports`.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+: "${VERUS_DIR:?directory of the verifier; source tools/env.sh}"
+# crates.py starts compilers itself.
+export PATH=${PATH//"$root/tools/with-crates:"/}
+chain=rustc
+if [[ ${1##*/} == verus ]]; then chain=verus; fi
+at=$root/target/with-crates
+crates=(python3 "$root/tools/crates.py" --out "$at" --verus "$VERUS_DIR")
+if ! imports=$("${crates[@]}" --imports "$chain" 2>/dev/null); then
+    mkdir -p "$at.lock"
+    exec {lock}>"$at.lock/held"
+    flock "$lock"
+    # Another test may have made them meanwhile.
+    if ! imports=$("${crates[@]}" --imports "$chain" 2>/dev/null); then
+        "${crates[@]}" >"$at.lock/log" 2>&1 || { cat "$at.lock/log" >&2; exit 2; }
+        imports=$("${crates[@]}" --imports "$chain")
+    fi
+    exec {lock}>&-
+fi
+mapfile -t options <<<"$imports"
+exec "$1" "${options[@]}" "${@:2}"

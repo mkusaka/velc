@@ -30,7 +30,7 @@ flags=(--crate-name velc_inotify --crate-type lib --edition 2024 -Cpanic=abort -
 cfg=(--cfg velc_inotify_fixture)
 verus --output-json --compile "${flags[@]}" "${cfg[@]}" -o "$d/inject.o" "$src" >"$d/inject.json"
 python3 verification/static.py inotify "$d/inject.json"
-rustc "${flags[@]}" "${cfg[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/normal.o" "$src"
+velc-with rustc "${flags[@]}" "${cfg[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/normal.o" "$src"
 cmp "$d/inject.o" "$d/normal.o"
 "$m" -O2 -fPIE -Wall -Wextra -Werror -c tests/inotify/fallback.c -o "$d/fallback.o"
 ld -static -z noexecstack "$r/crt1.o" "$d/fallback.o" "$d/inject.o" "$r/libvelc.a" -o "$d/fallback"

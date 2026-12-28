@@ -9,14 +9,14 @@ musl=${MUSL_PREFIX:?Set MUSL_PREFIX}
 suite=${LIBC_TEST_ROOT:-${VELC_REFS:-$root/.refs}/libc-test}
 sdk=$(realpath "${VELC_SDK_HEADERS:-$root/abi/musl/include}")
 cc=$musl/bin/musl-gcc
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 out=${VELC_TEST_OUT:-$(mktemp -d)}
 mkdir -p "$out";cd "$out"
 f=(--edition 2024 --crate-name velc_strptime --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj "$src/standalone.rs")
 verus --no-cheating --output-json --compile "${f[@]}" -o strptime.o >strptime.json
-rustc "${f[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
+velc-with rustc "${f[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o normal.o
 cmp strptime.o normal.o
-clippy-driver "${f[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o lint.o -D warnings
+velc-with clippy-driver "${f[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o lint.o -D warnings
 obj=(strptime.o)
 if [[ ${VELC_STRPTIME_IN_ARCHIVE:-1} == 1 ]];then
     cp "$elf/strptime.o" archive.o

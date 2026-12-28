@@ -20,7 +20,7 @@ text = path.read_text()
 assert text.count(old) == 1, old
 path.write_text(text.replace(old, new))
 PY
-    if "$verus/verus" --verify-only-module "$module" --verify-function "$function" --crate-name velc_regex \
+    if VERUS_DIR=$verus "$root/tools/with-crates/verus" --verify-only-module "$module" --verify-function "$function" --crate-name velc_regex \
         --crate-type lib --edition 2024 "$dir/crates/velc-regex/src/standalone.rs" >"$dir/log" 2>&1; then
         echo "accepted a wrong $module::$function" >&2
         exit 1

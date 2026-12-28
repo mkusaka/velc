@@ -5,11 +5,11 @@ r=$(cd ../.. && pwd); source "$r/tools/env.sh"
 r=${VELC_ROOT:-$r}
 tools=${MUSL_PREFIX:?}/bin/musl-gcc
 elf=${VELC_ELF_DIR:-$r/target/velc}
-v=$(dirname "$(realpath "$(command -v verus)")")
+v=$VERUS_DIR
 mkdir -p bench
 o=(--crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj "${VELC_FP_SOURCE:-$r/crates/velc-strtod/src}/standalone.rs")
 verus --no-cheating --compile "${o[@]}" -o bench/fast.o
-rustc "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o bench/rustc.o
+velc-with rustc "${o[@]}" --extern "vstd=$v/libvstd.rlib" -L"dependency=$v" -o bench/rustc.o
 cmp bench/fast.o bench/rustc.o
 cp "${VELC_FP_BASE_OBJECT:?set to pre-fast-path scanner-only verified object}" bench/base.o
 "$tools" -O2 -fno-builtin -fno-pie -c benchmark.c -o bench/main.o

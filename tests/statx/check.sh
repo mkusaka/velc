@@ -45,7 +45,7 @@ PYFIX
 opts=(--crate-name velc_posix --crate-type lib --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -D warnings)
 verus --output-json --compile "${opts[@]}" -o "$d/legacy.o" "$legacy/standalone.rs" >"$d/legacy.json"
 python3 verification/static.py posix "$d/legacy.json"
-rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/legacy-rustc.o" "$legacy/standalone.rs"
+velc-with rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$d/legacy-rustc.o" "$legacy/standalone.rs"
 cmp "$d/legacy.o" "$d/legacy-rustc.o"
 "$m" -O2 -fPIE -Wall -Wextra -Werror -DVELC_TEST_LEGACY -c tests/statx/smoke.c -o "$d/legacy-fixture.o"
 ld -static -z noexecstack "$r/crt1.o" "$d/legacy-fixture.o" "$d/legacy.o" "$r/libvelc.a" -o "$d/legacy-velc"
