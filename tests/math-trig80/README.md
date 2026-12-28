@@ -31,8 +31,11 @@ dyadic quantization: `sinl` 223/300 exact, `cosl` 245/300 exact, and
 maximum observed distance one encoding step for either. These are
 held-out numerical diagnostics, not a global precision bound.
 Unnormal operands (integer bit clear with nonzero finite exponent) and
-unsupported all-ones encodings are not claimed bit/flag-compatible;
-the large path prevents passing invalid chunks. Neither IEEE hardware
+unsupported all-ones encodings are not claimed bit/flag-compatible.
+For an unnormal with an exponent field of 0x4019 or more musl reduces the
+raw bits and gives a number; velc gives a NaN and invalid (`unnormal.c`).
+No instruction looks at the integer bit for that: x87 makes the indefinite
+integer of such an operand, and the reducer refuses it as a chunk. Neither IEEE hardware
 arithmetic/fenv semantics nor unmasked traps are formally proved.
 
 The shared x87 kernels keep their immutable rounded square and other

@@ -7,12 +7,12 @@
 .text
 .type .Lvelc_trial_rem_pio2l,@function
 .Lvelc_trial_rem_pio2l:
-    // Only the pinned large range. Reject noncanonical private inputs.
+    // Only the pinned large range. An operand without its integer bit needs no
+    // look here: x87 makes the indefinite integer of it, which is no chunk, so
+    // the reducer refuses it and .Lprivate_arithmetic gives the NaN.
     movzx eax,word ptr [rsp+16]
     and eax,0x7fff
     mov rcx,qword ptr [rsp+8]
-    test rcx,rcx
-    jns .Lprivate_domain
     cmp eax,0x7ffe
     ja .Lprivate_domain
     shl eax,16

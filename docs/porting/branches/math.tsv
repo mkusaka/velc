@@ -160,7 +160,7 @@ math/cosf.c:cosf	crates/velc-trig32/src/standalone.rs:cosf	14	same	tests/math-ed
 math/cosh.c:cosh	crates/velc-hyper/src/standalone.rs:cosh	3	same	tests/math-edges/edges.c	
 math/coshf.c:coshf	crates/velc-hyper/src/standalone.rs:coshf	3	same	tests/math-edges/edges.c	
 math/coshl.c:coshl	crates/velc-quad/src/exponential.rs:coshl crates/velc-hyper80/src/hyper80.S:coshl	7	same	tests/math-edges/edges.c	
-math/cosl.c:cosl	crates/velc-quad/src/trig.rs:cosl crates/velc-trig80/src/outer.S:cosl	7	intended: for the x86-64 unnormal 0x7ffe:1 velc gives a NaN and invalid as x87 does, musl a sine of 2^353	tests/math-edges/edges.c	
+math/cosl.c:cosl	crates/velc-quad/src/trig.rs:cosl crates/velc-trig80/src/outer.S:cosl	7	intended: for an x86-64 unnormal with an exponent field from 0x4019 velc gives a NaN and invalid as x87 does, musl a number	tests/math-edges/edges.c	
 math/erf.c:erfc1	crates/velc-erf/src/standalone.rs:erf	0	same	tests/math-edges/edges.c	
 math/erf.c:erfc2	crates/velc-erf/src/standalone.rs:erf	2	same	tests/math-edges/edges.c	
 math/erf.c:erf	crates/velc-erf/src/standalone.rs:erf	5	same	tests/math-edges/edges.c	
@@ -361,12 +361,12 @@ math/significandf.c:significandf	crates/velc-significand/src/standalone.rs:signi
 math/sin.c:sin	crates/velc-trig/src/standalone.rs:sin	7	same	tests/math-edges/edges.c	
 math/sincos.c:sincos	crates/velc-trig/src/standalone.rs:sincos	8	same	tests/math-edges/edges.c	
 math/sincosf.c:sincosf	crates/velc-trig32/src/standalone.rs:sincosf	18	same	tests/math-edges/edges.c	
-math/sincosl.c:sincosl	crates/velc-quad/src/trig.rs:sincosl crates/velc-trig80/src/outer.S:sincosl	8	intended: for the x86-64 unnormal 0x7ffe:1 velc gives a NaN and invalid as x87 does, musl a sine of 2^353	tests/math-edges/edges.c	
+math/sincosl.c:sincosl	crates/velc-quad/src/trig.rs:sincosl crates/velc-trig80/src/outer.S:sincosl	8	intended: for an x86-64 unnormal with an exponent field from 0x4019 velc gives a NaN and invalid as x87 does, musl a number	tests/math-edges/edges.c	
 math/sinf.c:sinf	crates/velc-trig32/src/standalone.rs:sinf	15	same	tests/math-edges/edges.c	
 math/sinh.c:sinh	crates/velc-hyper/src/standalone.rs:sinh	4	same	tests/math-edges/edges.c	
 math/sinhf.c:sinhf	crates/velc-hyper/src/standalone.rs:sinhf	4	same	tests/math-edges/edges.c	
 math/sinhl.c:sinhl	crates/velc-quad/src/exponential.rs:sinhl crates/velc-hyper80/src/hyper80.S:sinhl	6	same	tests/math-edges/edges.c	
-math/sinl.c:sinl	crates/velc-quad/src/trig.rs:sinl crates/velc-trig80/src/outer.S:sinl	8	intended: for the x86-64 unnormal 0x7ffe:1 velc gives a NaN and invalid as x87 does, musl a sine of 2^353	tests/math-edges/edges.c	
+math/sinl.c:sinl	crates/velc-quad/src/trig.rs:sinl crates/velc-trig80/src/outer.S:sinl	8	intended: for an x86-64 unnormal with an exponent field from 0x4019 velc gives a NaN and invalid as x87 does, musl a number	tests/math-edges/edges.c	
 math/sqrt.c:mul32	-	0	same	none: not built	both targets have their own version
 math/sqrt.c:mul64	-	0	same	none: not built	both targets have their own version
 math/sqrt.c:sqrt	-	7	same	none: not built	both targets have their own version
@@ -392,7 +392,7 @@ math/tanf.c:tanf	crates/velc-trig32/src/tanf.rs:tanf	12	same	tests/math-edges/ed
 math/tanh.c:tanh	crates/velc-hyper/src/standalone.rs:tanh	5	same	tests/math-edges/edges.c	
 math/tanhf.c:tanhf	crates/velc-hyper/src/standalone.rs:tanhf	5	same	tests/math-edges/edges.c	
 math/tanhl.c:tanhl	crates/velc-quad/src/exponential.rs:tanhl crates/velc-hyper80/src/hyper80.S:tanhl	8	same	tests/math-edges/edges.c	
-math/tanl.c:tanl	crates/velc-quad/src/trig.rs:tanl crates/velc-trig80/src/outer.S:tanl	4	intended: for the x86-64 unnormal 0x7ffe:1 velc gives a NaN and invalid as x87 does, musl a sine of 2^353	tests/math-edges/edges.c	
+math/tanl.c:tanl	crates/velc-quad/src/trig.rs:tanl crates/velc-trig80/src/outer.S:tanl	4	intended: for an x86-64 unnormal with an exponent field from 0x4019 velc gives a NaN and invalid as x87 does, musl a number	tests/math-edges/edges.c	
 math/tgamma.c:sinpi	crates/velc-gamma/src/standalone.rs:tgamma	4	same	tests/math-edges/edges.c	
 math/tgamma.c:tgamma	crates/velc-gamma/src/standalone.rs:tgamma	11	same	tests/math-edges/edges.c	
 math/tgammaf.c:tgammaf	crates/velc-gamma/src/standalone.rs:tgammaf	0	same	tests/math-edges/edges.c	

@@ -29,6 +29,9 @@ ln -sfn "$c/libc.so" "$d/provider"
 timeout 45 "$d/pie" | cmp - <(gzip -dc "$d/ref.gz")
 echo 'PASS trig80 native: 792000 raw rows in each of four native runs'
 gzip -dc "$d/ref.gz" | sha256sum
+"$cc" "${ccflags[@]}" -frounding-math -c tests/math-trig80/unnormal.c -o "$d/unnormal.o"
+ld -static -z noexecstack "$c/crt1.o" "$d/unnormal.o" "$c/libvelc.a" -o "$d/unnormal"
+timeout 45 "$d/unnormal"
 "$cc" "${ccflags[@]}" -DORACLE -c tests/math-trig80/strict.c -o "$d/oracle.o"
 ld -static -z noexecstack "$c/crt1.o" "$d/oracle.o" "$c/libvelc.a" -o "$d/oracle"
 timeout 45 "$d/oracle" | python3 tests/math-trig80/oracle.py

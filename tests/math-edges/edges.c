@@ -313,7 +313,7 @@ int main(int argc, char **argv)
 	if (argc == 1) { for (size_t i = 0; i < n; i++) if (MANT == 64 || strcmp(tests[i].name, "fmal")) puts(tests[i].name); return 0; }
 	if (argc == 4) wantmode = atoi(argv[2]), wantblock = strtoul(argv[3], 0, 10);
 	points();
-	// The reduction of a large unnormal gives a sine of 2^353 in musl. velc gives
+	// The reduction of a large unnormal gives a number in musl. velc gives
 	// a NaN and invalid, as x87 does for such an operand (tests/math-trig80/README.md).
 	if (MANT == 64 && strstr("sinl cosl tanl sincosl", argv[1]))
 		for (size_t i = 0; i < nL; i++) if ((bL(xL[i]) & ~((bits)1 << 79)) == ((bits)0x7ffe << 64 | 1)) xL[i] = 1;

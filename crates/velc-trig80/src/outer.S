@@ -120,16 +120,13 @@
     fstp tbyte ptr [rsp+48]
 .endif
     // The pinned medium cutoff is a 15-bit exponent plus top 16 mantissa
-    // bits. A clear explicit integer bit outside the canonical domain has
-    // no meaningful large reduction; return invalid x87 below.
+    // bits. Of a number without its integer bit large.S makes an invalid NaN.
     movzx eax,word ptr [rsp+56]
     shl eax,16
     movzx ecx,word ptr [rsp+54]
     or eax,ecx
     cmp eax,0x4018c90e
     jbe .Lmedium\@
-    cmp qword ptr [rsp+48],0
-    jns .Lraw_invalid\@
 .if \kind == 1
     pass1 48
 .else
@@ -230,8 +227,6 @@
     fchs
     jmp .Lret\@
 .endif
-.Lraw_invalid\@:
-    fld tbyte ptr [rsp+128]
 .Linvalid\@:
     fld st(0)
     fsubrp st(1),st(0)
