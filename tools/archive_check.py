@@ -138,10 +138,12 @@ class Elf:
             elif h[1] in (9, 17, 18):
                 raise Wrong(f"{label}: unsupported section {self.sections[i].name}")
         self.loaded = [i for i, s in enumerate(self.sections) if s.flags & ALLOC and s.name != ".eh_frame"]
+        self.spare = collections.defaultdict(list)  # {section: the zero bytes at the end of each of its records}
         self.unwind = self.records()
 
     def records(self):
-        """{section: [(record without its pointer to the common one, relocations, the common one, its relocations)]}"""
+        """{section: [(record, relocations, the common one, its relocations)]}. The record comes without its size, its
+        pointer to the common one, and the zero bytes at its end, which do nothing: see padded()."""
         found = collections.defaultdict(list)
         for i, s in enumerate(self.sections):
             if s.name != ".eh_frame":
@@ -160,8 +162,9 @@ class Elf:
                     if len(first) != 1 or at + 4 - back not in common:
                         raise Wrong(f"{self.label}: unwind record of nothing")
                     used.add(at + 4 - back)
-                    found[self.symbols[first[0]].shndx].append(
-                        (s.data[at:at + 4] + s.data[at + 8:end], inside, *common[at + 4 - back]))
+                    record, to = s.data[at + 8:end], self.symbols[first[0]].shndx
+                    found[to].append((record.rstrip(b"\0"), inside, *common[at + 4 - back]))
+                    self.spare[to].append(len(record) - len(record.rstrip(b"\0")))
                 at = end
             if used != set(common):
                 raise Wrong(f"{self.label}: unused unwind record")
@@ -244,6 +247,21 @@ def paired(whole, parts, entries, hooks):
             return left, right
 
 
+def padded(whole, parts):
+    """What is wrong with the unwind tables as a whole. A linker that joins two of them fills the gap up to the
+    alignment with zero bytes, and a zero word is the end of the table."""
+    shapes = {(s.type, s.flags, s.align, s.entsize) for s in whole.sections if s.name == ".eh_frame"}
+    bad = []
+    for f in (whole, *parts):
+        for s in f.sections:
+            if s.name == ".eh_frame":
+                if (s.type, s.flags, s.align, s.entsize) not in shapes:
+                    bad.append(f"{f.label}: other alignment, type or flags of .eh_frame: {s.align}, {s.type}, {s.flags}")
+                if s.size % max(s.align, 1):
+                    bad.append(f"{f.label}: the size {s.size} of .eh_frame is no multiple of its alignment {s.align}")
+    return bad
+
+
 def seen(f, number):
     """The symbols of a section, as they have to be in the archive."""
     rows = []
@@ -256,7 +274,7 @@ def seen(f, number):
 
 def one_unit(unit, whole, parts, overridden, copies, places):
     """Compare the members of a unit with its object. places gets the members of each section."""
-    bad = []
+    bad = padded(whole, parts)
     strong_places = {s.shndx for s in whole.symbols if s.bind == GLOBAL}
     defaults = {s.name for s in whole.symbols if s.bind == WEAK and s.shndx and s.shndx not in strong_places
                 and whole.sections[s.shndx].flags & EXEC and (s.name in overridden or s.name.startswith("__velc_"))}
@@ -287,6 +305,11 @@ def one_unit(unit, whole, parts, overridden, copies, places):
             lost += ours
             more += theirs
             continue
+        # A record may only have got the zero bytes that its table needed.
+        for f, i in theirs:
+            old, new = whole.spare[ours[0][1]], f.spare[i]
+            if [r[0] for r in whole.unwind[ours[0][1]]] != [r[0] for r in f.unwind[i]] or any(not 0 <= b - a < 8 for a, b in zip(old, new, strict=True)):
+                bad.append(f"{f.label}: the unwind records of {f.sections[i].name} end with {new} zero bytes, not {old}")
         attributes = {whole.sections[i][2:5:2] for _, i in ours}
         for f, i in theirs:
             s = f.sections[i]

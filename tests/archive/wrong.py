@@ -234,6 +234,34 @@ def main():
         failed.append("the cutter: a hook that nothing loads")
     except ValueError:
         pass
+    # The unwind table of a member. Without its padding a linker would put the end of the table behind it.
+    def table(edit):
+        def new(blob):
+            o = split_unit.Object(blob)
+            k = next(i for i, s in enumerate(o.sections) if s.name == ".eh_frame")
+            data, at = bytearray(o.sections[k].data), 0
+            while (end := at + 4 + struct.unpack_from("<I", data, at)[0]) < len(data):
+                at = end
+            data, align = edit(data, at, o.sections[k].align)
+            o.sections[k] = o.sections[k]._replace(data=bytes(data), size=len(data), align=align)
+            return split_unit.without(o, ())
+        return new
+
+    def longer(count):
+        def edit(data, at, align):
+            data = data + bytes(count) if count > 0 else data[:count]
+            struct.pack_into("<I", data, at, len(data) - at - 4)
+            return data, align
+        return edit
+    tables = [(k, s.data) for k, (n, b) in enumerate(rows) for s in check.Elf(b, n).sections if s.name == ".eh_frame"]
+    k = next(k for k, data in tables if data.endswith(bytes(4)))
+    for title, edit, about in (
+            ("an unwind table of another alignment", lambda data, at, align: (data, 4), "other alignment"),
+            ("an unwind table without its padding", longer(-4), "no multiple of its alignment"),
+            ("an unwind table with more padding", longer(8), "zero bytes, not"),
+            ("another instruction in an unwind table", lambda data, at, align: (data[:-1] + b"\x2d", align), "sections of the object")):
+        name, blob = rows[k]
+        attempt(title, [*rows[:k], (name, table(edit)(blob)), *rows[k + 1:]], about=about)
     answer = check.NEEDS.pop("__velc_syslog_fork_gate")
     attempt("a hook that nobody thought about", rows, about="not in NEEDS")
     check.NEEDS["__velc_syslog_fork_gate"] = answer
