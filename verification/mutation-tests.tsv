@@ -154,7 +154,6 @@ msg	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}
 net	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 netdb	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 pie	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-posix	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 procfd	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 random	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 regex	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

@@ -9,18 +9,14 @@ use core::{
 use vstd::prelude::*;
 
 use gate::{error, raw, set_errno};
-use velc_base::gate;
+use velc_base::{
+    clock::{self, Timespec},
+    gate,
+};
 
 const ENOENT: i32 = 2;
 const PATH_MAX: usize = 4096;
-#[repr(C)]
-struct Time {
-    sec: i64,
-    nsec: i64,
-}
 unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__clock_gettime")]
-    fn clock_gettime(id: i32, time: *mut Time) -> i32;
     fn strdup(s: *const c_char) -> *mut c_char;
 }
 
@@ -46,10 +42,10 @@ fn joined(dir: usize, prefix: usize) -> (r: Option<usize>)
 }
 
 fn fill(name: &mut [u8]) {
-    let mut now = Time { sec: 0, nsec: 0 };
+    let mut now = Timespec { sec: 0, nsec: 0 };
     // SAFETY: valid output; gettid has no arguments.
     let tid = unsafe {
-        clock_gettime(0, &mut now);
+        clock::gettime(0, &mut now);
         raw(186, [0; 6]) as u64
     };
     let mut seed = (now.sec as u64)

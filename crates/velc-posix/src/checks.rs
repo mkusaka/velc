@@ -133,17 +133,6 @@ pub fn valid_or_special(ns: i64) -> (r: i32)
 }
 
 #[inline(always)]
-#[allow(clippy::manual_range_contains)] // Keep the Verus-mode range formula explicit.
-pub fn nanos_from_micros(us: i64) -> (r: Option<i64>)
-    ensures
-        if 0 <= us < 1_000_000 { exists |v:i64| r == Some(v) && v as int == us as int * 1000
-            && 0 <= v < 1_000_000_000 }
-        else { r == None },
-{
-    if 0 <= us && us < 1_000_000 { Some(us * 1000) } else { None }
-}
-
-#[inline(always)]
 pub fn error_raw(err: i32) -> (r: usize)
     requires 1 <= err <= 4095,
     ensures r >= ERR_START, r as int + err as int == usize::MAX as int + 1,

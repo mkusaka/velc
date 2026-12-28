@@ -830,7 +830,7 @@
     "classification": "checked-logic",
     "anchors": [
       "posix::checks::raw_errno",
-      "posix::checks::nanos_from_micros"
+      "base::clock::nanos_from_micros"
     ],
     "property": "Raw errno conversion and bounded microsecond-to-nanosecond conversion on fallback.",
     "trust": "Clock source, syscall success and timestamps; no vDSO equivalence.",

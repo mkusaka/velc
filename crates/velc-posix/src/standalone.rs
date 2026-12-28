@@ -5,7 +5,6 @@ use velc_base::arch;
 use velc_base::caller;
 mod checks;
 mod posix;
-mod vdso;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/posix.rs"]

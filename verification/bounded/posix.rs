@@ -1,5 +1,6 @@
 //! See `calls.rs`.
 use crate::posix::*;
+use velc_base::clock::Timespec;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;

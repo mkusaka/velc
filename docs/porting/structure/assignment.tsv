@@ -193,18 +193,10 @@ name crates/velc-rt/src/lib.rs:pipe2	velc-os	2	8		plain calls of the kernel; the
 name crates/velc-rt/src/lib.rs:fsync	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_open	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_openat	velc-os	2	8		plain calls of the kernel; the start code does not use them
-file crates/velc-posix/src/vdso.rs	velc-base	1	1		timed waits need the clock below the threads
 name crates/velc-rt/src/startup_checks.rs:aux_update	velc-base	1	1		used by auxv.rs
 name crates/velc-rt/src/startup_checks.rs:empty_aux	velc-base	1	1		used by auxv.rs
 name crates/velc-rt/src/startup_checks.rs:aux_field	velc-base	1	1		used by auxv.rs
 name crates/velc-rt/src/lib.rs:current_tp	velc-base	1	1		errno is at a place from the thread pointer
-name crates/velc-posix/src/posix.rs:__clock_gettime	velc-base	1	1		as vdso.rs
-name crates/velc-posix/src/posix.rs:raw_cgt	velc-base	1	1		as vdso.rs
-name crates/velc-posix/src/posix.rs:ret	velc-base	1	1		as vdso.rs
-name crates/velc-posix/src/posix.rs:sys4	velc-base	1	1		as vdso.rs
-name crates/velc-posix/src/posix.rs:sys5	velc-base	1	1		as vdso.rs
-name crates/velc-posix/src/posix.rs:raw_error	velc-base	1	1		as vdso.rs
-name crates/velc-posix/src/posix.rs:errno	velc-base	1	1		as vdso.rs
 file crates/velc-net/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
 file crates/velc-net/src/sockmark.rs	velc-os	2	9		as sockets.rs
 file crates/velc-thread_meta/src/nice.rs	velc-os	2	9		a call for the process, beside getpriority

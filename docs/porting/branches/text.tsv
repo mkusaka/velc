@@ -23,8 +23,8 @@ src/time/asctime_r.c:__asctime_r	velc-civil/src/standalone.rs:__asctime_r	1	fixe
 src/time/clock.c:clock	velc-cpuclock/src/standalone.rs:clock	3	same	tests/aarch64/gaps/clocks.c	
 src/time/clock_getcpuclockid.c:clock_getcpuclockid	velc-cpuclock/src/standalone.rs:clock_getcpuclockid	2	same	tests/aarch64/gaps/clocks.c	
 src/time/clock_getres.c:clock_getres	velc-posix/src/posix.rs:clock_getres	3	same	tests/aarch64/gaps/clocks.c	
-src/time/clock_gettime.c:cgt_time32_wrap	velc-posix/src/vdso.rs	2	intended: not compiled for 64-bit targets	tests/aarch64/gaps/clocks.c	
-src/time/clock_gettime.c:cgt_init	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
+src/time/clock_gettime.c:cgt_time32_wrap	velc-base/src/vdso.rs	2	intended: not compiled for 64-bit targets	tests/aarch64/gaps/clocks.c	
+src/time/clock_gettime.c:cgt_init	velc-base/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
 src/time/clock_gettime.c:__clock_gettime	velc-posix/src/posix.rs:__clock_gettime	11	same	tests/aarch64/gaps/clocks.c	
 src/time/clock_nanosleep.c:__clock_nanosleep	velc-posix/src/posix.rs:__clock_nanosleep	12	same	tests/aarch64/gaps/clocks.c	
 src/time/clock_settime.c:clock_settime	velc-posix/src/posix.rs:clock_settime	5	same	tests/aarch64/gaps/clocks.c	
@@ -420,9 +420,9 @@ src/internal/procfdname.c:__procfdname	velc-procfd/src/standalone.rs:__procfdnam
 src/internal/shgetc.c:__shlim	velc-scan/src/lib.rs	2	same	tests/aarch64/scan/cases.c	
 src/internal/shgetc.c:__shgetc	velc-scan/src/lib.rs	6	same	tests/aarch64/scan/cases.c	
 src/internal/syscall_ret.c:__syscall_ret	velc-base/src/gate.rs	1	same	none: used by the functions of other rows	
-src/internal/vdso.c:checkver	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
-src/internal/vdso.c:count_syms_gnu	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
-src/internal/vdso.c:__vdsosym	velc-posix/src/vdso.rs	27	same	tests/aarch64/gaps/clocks.c	
+src/internal/vdso.c:checkver	velc-base/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
+src/internal/vdso.c:count_syms_gnu	velc-base/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
+src/internal/vdso.c:__vdsosym	velc-base/src/vdso.rs	27	same	tests/aarch64/gaps/clocks.c	
 src/internal/version.c	velc-rt/src/lib.rs	0	same	none: data	
 src/stdlib/atof.c:atof	velc-strtod/src/floatscan_aarch64.rs:atof	0	same	tests/aarch64/strtonum/cases.c	read for aarch64; binary80.rs of x86-64 not read
 src/stdlib/atoi.c:atoi	velc-intparse/src/standalone.rs:atoi	5	same	tests/aarch64/strtonum/cases.c	

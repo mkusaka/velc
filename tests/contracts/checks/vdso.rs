@@ -1,4 +1,4 @@
-//! hooks: posix crates/velc-posix/src/vdso.rs
+//! hooks: velc-base crates/velc-base/src/vdso.rs
 use super::*;
 use crate::pbt::*;
 

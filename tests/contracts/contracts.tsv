@@ -46,6 +46,7 @@ crates/velc-base/src/caller.rs:slice_of	common	8ef9fb710b39	velc-base/slices_and
 crates/velc-base/src/heap.rs:obtain	common	2ce94fbad24a	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
+crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte	
 crates/velc-cat/src/gettext.rs:Block::bytes	common	325d313e2aa3	cat/owned_block	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	d71198682110	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	
@@ -226,7 +227,6 @@ crates/velc-pie/src/standalone.rs:program	common	223812b45bff	pie/pie_loads
 crates/velc-pie/src/standalone.rs:publish	common	e622420c02a4	pie/pie_stores	
 crates/velc-pie/src/standalone.rs:relocation	common	c685335e4b96	pie/pie_loads	
 crates/velc-pie/src/standalone.rs:seal	common	83ef52fd0083	pie/pie_seal	
-crates/velc-posix/src/vdso.rs:load	common	ad50343af5f8	posix/vdso_byte	
 crates/velc-procfd/src/standalone.rs:places	common	10f66fc26809	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:target	common	59870871d33c	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:terminal	common	6a14376b942c	procfd/descriptor_facts	

@@ -57,6 +57,7 @@ crates/velc-base/src/caller.rs:slice_of	pbt	velc-base/slices_and_cells	ok
 crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok	
 crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
+crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_byte	ok	no ensures; the check follows the words beside the function
 crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	pbt	cat/owned_block	ok	
@@ -265,7 +266,6 @@ crates/velc-pie/src/standalone.rs:program	pbt	pie/pie_loads	ok	no ensures; the c
 crates/velc-pie/src/standalone.rs:publish	pbt	pie/pie_stores	ok	no ensures; the check follows the words beside the function
 crates/velc-pie/src/standalone.rs:relocation	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
 crates/velc-pie/src/standalone.rs:seal	pbt	pie/pie_seal	ok	no ensures; the check follows the words beside the function
-crates/velc-posix/src/vdso.rs:load	pbt	posix/vdso_byte	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:places	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:target	pbt	procfd/descriptor_facts	ok	
 crates/velc-procfd/src/standalone.rs:terminal	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function

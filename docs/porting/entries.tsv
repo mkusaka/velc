@@ -21,8 +21,8 @@ __asctime_r	aarch64	civil	code	asctime_r	__errno_location
 __asctime_r	x86_64	civil	code	asctime_r	__errno_location
 __assert_fail	aarch64	signal	code	-	abort fprintf stderr
 __assert_fail	x86_64	signal	code	-	abort fprintf stderr
-__clock_gettime	aarch64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
-__clock_gettime	x86_64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
+__clock_gettime	aarch64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
+__clock_gettime	x86_64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 __clock_nanosleep	aarch64	posix	code	clock_nanosleep	__velc_syscall_cp
 __clock_nanosleep	x86_64	posix	code	clock_nanosleep	__velc_syscall_cp
 __crypt_blowfish	aarch64	crypt	code	-	velc_crypt::blowfish::hash velc_crypt::blowfish_tables::INITIAL_P
@@ -281,8 +281,8 @@ __progname	aarch64	runtime	data	program_invocation_short_name	-
 __progname	x86_64	runtime	data	program_invocation_short_name	-
 __progname_full	aarch64	runtime	data	program_invocation_name	-
 __progname_full	x86_64	runtime	data	program_invocation_name	-
-__pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
-__pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
+__pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
+__pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
 __pthread_create	aarch64	thread	code	pthread_create	!system-call velc_thread::create
 __pthread_create	x86_64	thread	code	pthread_create	!system-call velc_thread::create
 __pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_lock::vm::WORDS velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task
@@ -733,8 +733,8 @@ __velc_syscall_return	aarch64	linux	code	-	__errno_location
 __velc_syscall_return	x86_64	linux	code	-	__errno_location
 __velc_syslog_fork_gate	aarch64	process	code	-	-
 __velc_syslog_fork_gate	x86_64	stdio	code	-	!system-call velc_stdio::syslog::LOCK
-__velc_temp_letters	aarch64	tmpname	code	-	!system-call __clock_gettime
-__velc_temp_letters	x86_64	tmpname	code	-	!system-call __clock_gettime
+__velc_temp_letters	aarch64	tmpname	code	-	!system-call velc_base::clock::gettime
+__velc_temp_letters	x86_64	tmpname	code	-	!system-call velc_base::clock::gettime
 __velc_thread_abandon	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
 __velc_thread_abandon	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
 __velc_thread_allocate	aarch64	runtime	code	-	!system-call _Exit memcpy velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::drop_images velc_runtime::runtime::populate_at
@@ -1111,8 +1111,8 @@ clock_getcpuclockid	aarch64	cpuclock	code	-	!system-call
 clock_getcpuclockid	x86_64	cpuclock	code	-	!system-call
 clock_getres	aarch64	posix	code	-	!system-call __errno_location
 clock_getres	x86_64	posix	code	-	!system-call __errno_location
-clock_gettime	aarch64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
-clock_gettime	x86_64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
+clock_gettime	aarch64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
+clock_gettime	x86_64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 clock_nanosleep	aarch64	posix	code	__clock_nanosleep	__velc_syscall_cp
 clock_nanosleep	x86_64	posix	code	__clock_nanosleep	__velc_syscall_cp
 clock_settime	aarch64	posix	code	-	!system-call __errno_location
@@ -1866,8 +1866,8 @@ gettext	aarch64	textdomain	code	-	dgettext
 gettext	x86_64	textdomain	code	-	dgettext
 gettid	aarch64	linux	code	-	!system-call __errno_location
 gettid	x86_64	linux	code	-	!system-call __errno_location
-gettimeofday	aarch64	posix	code	-	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
-gettimeofday	x86_64	posix	code	-	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
+gettimeofday	aarch64	posix	code	-	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
+gettimeofday	x86_64	posix	code	-	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 getuid	aarch64	dirfd	code	-	!system-call
 getuid	x86_64	dirfd	code	-	!system-call
 getusershell	aarch64	accounts	code	-	fmemopen fopen getline velc_accounts::SHELL_CURSOR
@@ -2338,8 +2338,8 @@ mkstemp	aarch64	temp	code	-	!system-call velc_temp::tempfile::create
 mkstemp	x86_64	temp	code	-	!system-call velc_temp::tempfile::create
 mkstemps	aarch64	temp	code	-	!system-call velc_temp::tempfile::create
 mkstemps	x86_64	temp	code	-	!system-call velc_temp::tempfile::create
-mktemp	aarch64	tmpname	code	-	!system-call __clock_gettime __errno_location strlen
-mktemp	x86_64	tmpname	code	-	!system-call __clock_gettime __errno_location strlen
+mktemp	aarch64	tmpname	code	-	!system-call __errno_location strlen velc_base::clock::gettime
+mktemp	x86_64	tmpname	code	-	!system-call __errno_location strlen velc_base::clock::gettime
 mktime	aarch64	timezone	code	-	!system-call __errno_location __gmtime_r __velc_tm_seconds velc_timezone::resolve
 mktime	x86_64	timezone	code	-	!system-call __errno_location __gmtime_r __velc_tm_seconds velc_timezone::resolve
 mlock	aarch64	memadvice	code	-	!system-call __errno_location
@@ -2682,8 +2682,8 @@ pthread_cond_init	aarch64	wait	code	-	-
 pthread_cond_init	x86_64	wait	code	-	-
 pthread_cond_signal	aarch64	wait	code	-	!system-call velc_wait::signal
 pthread_cond_signal	x86_64	wait	code	-	!system-call velc_wait::signal
-pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
-pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
+pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
+pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
 pthread_cond_wait	aarch64	wait	code	-	__pthread_cond_timedwait
 pthread_cond_wait	x86_64	wait	code	-	__pthread_cond_timedwait
 pthread_condattr_destroy	aarch64	pattr	code	-	-
@@ -3486,8 +3486,8 @@ tee	aarch64	filexfer	code	-	!system-call __errno_location
 tee	x86_64	filexfer	code	-	!system-call __errno_location
 telldir	aarch64	dirfd	code	-	-
 telldir	x86_64	dirfd	code	-	-
-tempnam	aarch64	tmpname	code	-	!system-call __clock_gettime __errno_location memcpy memset strdup strlen
-tempnam	x86_64	tmpname	code	-	!system-call __clock_gettime __errno_location memcpy memset strdup strlen
+tempnam	aarch64	tmpname	code	-	!system-call __errno_location memcpy memset strdup strlen velc_base::clock::gettime
+tempnam	x86_64	tmpname	code	-	!system-call __errno_location memcpy memset strdup strlen velc_base::clock::gettime
 textdomain	aarch64	textdomain	code	-	!system-call __errno_location __velc_gettext_lock malloc memcpy memmove strlen velc_lock::sleeping::wait velc_textdomain::DOMAIN
 textdomain	x86_64	textdomain	code	-	!system-call __errno_location __velc_gettext_lock malloc memcpy memmove strlen velc_lock::sleeping::wait velc_textdomain::DOMAIN
 tfind	aarch64	avl	code	-	!pointer-call
@@ -3514,8 +3514,8 @@ thrd_sleep	aarch64	thread	code	-	__velc_syscall_cp
 thrd_sleep	x86_64	thread	code	-	__velc_syscall_cp
 thrd_yield	aarch64	thread	code	-	!system-call
 thrd_yield	x86_64	thread	code	-	!system-call
-time	aarch64	posix	code	-	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
-time	x86_64	posix	code	-	!pointer-call !system-call __errno_location velc_posix::vdso::CLOCK velc_posix::vdso::init
+time	aarch64	posix	code	-	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
+time	x86_64	posix	code	-	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 timegm	aarch64	civil	code	-	__errno_location __velc_tm_seconds velc_civil::tm_at
 timegm	x86_64	civil	code	-	__errno_location __velc_tm_seconds velc_civil::tm_at
 timer_create	aarch64	postimer	code	-	!pointer-call !system-call __errno_location pthread_attr_init pthread_attr_setdetachstate pthread_create velc_postimer::callback::own
@@ -3542,8 +3542,8 @@ timezone	aarch64	timezone	data	__timezone	-
 timezone	x86_64	timezone	data	__timezone	-
 tmpfile	aarch64	tmpfile	code	-	!system-call __errno_location __fdopen __velc_temp_letters
 tmpfile	x86_64	tmpfile	code	-	!system-call __errno_location __fdopen __velc_temp_letters
-tmpnam	aarch64	tmpname	code	-	!system-call __clock_gettime velc_tmpname::tmpnam::SHARED
-tmpnam	x86_64	tmpname	code	-	!system-call __clock_gettime velc_tmpname::tmpnam::SHARED
+tmpnam	aarch64	tmpname	code	-	!system-call velc_base::clock::gettime velc_tmpname::tmpnam::SHARED
+tmpnam	x86_64	tmpname	code	-	!system-call velc_base::clock::gettime velc_tmpname::tmpnam::SHARED
 toascii	aarch64	core	code	-	-
 toascii	x86_64	core	code	-	-
 tolower	aarch64	core	code	-	-

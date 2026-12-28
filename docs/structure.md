@@ -159,7 +159,7 @@ The layers need more moves than the cycles, because other edges went upwards too
 | What | To | Reason |
 |---|---|---|
 | errno, plain `read`/`open`/`close`, `getenv`, auxiliary vector | `velc-base` | used below the threads |
-| `vdso.rs`, `__clock_gettime` | `velc-base` | timed waits |
+| `vdso.rs` and what `__clock_gettime` does (done) | `velc-base` | timed waits. The C entry stays in `velc-posix` until `velc-c` is there |
 | words of the locks on maps and threads (done) | `velc-lock` | a word stands with its protocol |
 | the mode of identity changes (`threads::MODE`, done) | `velc-lock` | a flag without a protocol: no proof reads it. It stands with the list of threads, whose creation sets it |
 | `read`, `write`, `close`, `dup`, ... of `runtime` | `velc-os` | start code does not need them |

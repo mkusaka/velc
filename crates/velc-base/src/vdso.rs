@@ -1,5 +1,6 @@
 //! The clock function of the vDSO, found as musl does. The image comes from the
 //! kernel, but every offset taken from it is still checked before it is read.
+use crate::clock::Timespec;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use vstd::prelude::*;
 
@@ -237,7 +238,7 @@ fn init() -> usize {
 
 /// The kernel's result, or None if only a system call can answer.
 #[inline(always)]
-pub(crate) fn clock_gettime(clock: i32, out: *mut crate::posix::Timespec) -> Option<i32> {
+pub(crate) fn clock_gettime(clock: i32, out: *mut Timespec) -> Option<i32> {
     let mut entry = CLOCK.load(Ordering::Relaxed);
     if entry <= NONE {
         if entry == 0 {
@@ -247,7 +248,7 @@ pub(crate) fn clock_gettime(clock: i32, out: *mut crate::posix::Timespec) -> Opt
             return None;
         }
     }
-    type Clock = unsafe extern "C" fn(i32, *mut crate::posix::Timespec) -> i32;
+    type Clock = unsafe extern "C" fn(i32, *mut Timespec) -> i32;
     // SAFETY: init found this function of the kernel, which has this signature.
     let call: Clock =
         unsafe { core::mem::transmute(core::ptr::with_exposed_provenance::<()>(entry)) };

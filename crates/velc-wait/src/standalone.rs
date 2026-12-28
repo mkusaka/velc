@@ -10,6 +10,7 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::clock;
 use vstd::prelude::*;
 
 use cond::Until;
@@ -86,8 +87,6 @@ const _: () = assert!(
 );
 
 unsafe extern "C" {
-    #[cfg_attr(not(test), link_name = "__clock_gettime")]
-    fn clock_gettime(clock: i32, now: *mut Timespec) -> i32;
     fn __pthread_testcancel();
     fn __pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
     fn __velc_syscall_cp(
@@ -318,7 +317,7 @@ fn wait_point(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: 
     if !ts.is_null() {
         let mut now = Timespec { sec: 0, ns: 0 };
         // SAFETY: a live deadline and a live output.
-        let (end, failed) = unsafe { (&*ts, clock_gettime(clock as i32, &raw mut now)) };
+        let (end, failed) = unsafe { (&*ts, clock::gettime(clock as i32, (&raw mut now).cast())) };
         if failed != 0 {
             return 22;
         }

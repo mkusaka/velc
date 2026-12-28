@@ -347,9 +347,9 @@ units = {
         "output_bounds": ("append nul_at decimal_step star_width width_padding int_padding "
                           "signed_magnitude effective_precision render_digits digits_in decimal_scan str_len io_count mode_scan raw_mode_flags cached_line read_line"),
     }),
-    "posix": (58, {"posix": "normalize_stat hand_over", "vdso": "get same gnu_count version find",
+    "posix": (41, {"posix": "normalize_stat hand_over",
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
-                   "micros nanos_from_micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
+                   "micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
     "wintparse": (48, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
     "intparse": (58, {
@@ -449,7 +449,7 @@ trust = {
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
-    ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
+    ("base", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("base", "heap"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
     ("regex", "object"): {"fields", "kept", "lent"},  # the regex_t of the C caller, before and after regcomp
     ("regex", "room"): {"lend"},  # an array of the C caller
@@ -586,8 +586,11 @@ WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b
 crate_words = {
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
-    # malloc, realloc and free of C with their promises, and the arrays in their blocks
     "velc-base/src/gate.rs": {"unsafe": 7, "extern": 1, "asm!": 1},  # one instruction, and errno
+    # The clock: the memory of the caller, and the image and the function of the kernel.
+    "velc-base/src/clock.rs": {"unsafe": 7},
+    "velc-base/src/vdso.rs": {"unsafe": 44, "extern": 2, "verifier::external_body": 1, "transmute": 1},
+    # malloc, realloc and free of C with their promises, and the arrays in their blocks
     "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
@@ -627,8 +630,8 @@ BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::arra
 BYTES = "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ENTRIES = "wchar::wmemchr wchar::wmemcmp"
-crate_proofs = {("velc-base", "aarch64"): (98, "arch::valist::register_step arch::valist::quad_padding gate::error gate::word " + CALLER + " " + BLOCKS),
-                ("velc-base", "x86_64"): (96, "gate::error gate::word " + CALLER + " " + BLOCKS),
+crate_proofs = {("velc-base", "aarch64"): (115, "arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
+                ("velc-base", "x86_64"): (113, "clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS),
                 **{("velc-bytes", m): (11, BYTES) for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (2, ENTRIES) for m in ("aarch64", "x86_64")}}

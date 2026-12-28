@@ -6,6 +6,7 @@ use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::mem::{MaybeUninit, align_of, offset_of, size_of};
 use core::ptr;
+use velc_base::clock::{self, Timespec};
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
@@ -25,12 +26,6 @@ fn hand_over(mut out: Room<'_, u8>, name: &checks::Name)
     requires name.count <= 65, out.all().len() == name.count,
 {
     out.copy(head(&name.bytes, name.count));
-}
-#[derive(Default)]
-#[repr(C)]
-pub struct Timespec {
-    sec: i64,
-    nsec: i64,
 }
 // The reference's native struct stat and Linux native kernel stat layout
 // agree on all data fields. The libc result explicitly normalizes reserved
@@ -601,35 +596,11 @@ pub unsafe extern "C" fn adjtime(input: *const Timeval, output: *mut Timeval) ->
     0
 }
 
-#[inline(always)]
-fn raw_cgt(clock: c_int, out: *mut Timespec) -> usize {
-    // Some vDSOs answer an error for a clock that the system call supports.
-    if let Some(r @ (0 | -22)) = crate::vdso::clock_gettime(clock, out) {
-        return r as usize;
-    }
-    let r = sys4(228, clock as usize, out as usize, 0, 0);
-    if checks::raw_errno(r) != checks::ENOSYS {
-        return r;
-    }
-    if clock != checks::CLOCK_REALTIME {
-        return raw_error(checks::EINVAL);
-    }
-    // Native x86-64 timespec/timeval layout is two signed long fields.
-    let r = sys4(96, out as usize, 0, 0, 0);
-    if checks::raw_errno(r) == 0 {
-        let Some(ns) = checks::nanos_from_micros(unsafe { (*out).nsec }) else {
-            return raw_error(5);
-        };
-        unsafe { (*out).nsec = ns };
-    }
-    r
-}
-
 /// # Safety
 /// out points to a writable native timespec.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __clock_gettime(clock: c_int, out: *mut Timespec) -> c_int {
-    ret(raw_cgt(clock, out)) as c_int
+    ret(unsafe { clock::raw(clock, out) }) as c_int
 }
 /// # Safety
 /// out is null or points to a writable native timespec.
@@ -681,7 +652,7 @@ pub unsafe extern "C" fn gettimeofday(out: *mut Timeval, _tz: *mut c_void) -> c_
         return 0;
     }
     let mut ts = Timespec { sec: 0, nsec: 0 };
-    let result = ret(raw_cgt(checks::CLOCK_REALTIME, &raw mut ts));
+    let result = ret(unsafe { clock::raw(checks::CLOCK_REALTIME, &raw mut ts) });
     if result < 0 {
         return -1;
     }
@@ -698,7 +669,7 @@ pub unsafe extern "C" fn gettimeofday(out: *mut Timeval, _tz: *mut c_void) -> c_
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn time(out: *mut i64) -> i64 {
     let mut ts = Timespec { sec: 0, nsec: 0 };
-    if ret(raw_cgt(checks::CLOCK_REALTIME, &raw mut ts)) < 0 {
+    if ret(unsafe { clock::raw(checks::CLOCK_REALTIME, &raw mut ts) }) < 0 {
         return -1;
     }
     if !out.is_null() {
