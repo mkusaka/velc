@@ -40,7 +40,7 @@ mod integer;
 mod path;
 
 #[cfg_attr(test, allow(dead_code))]
-#[path = "../../velc-math/src/lib.rs"]
+#[path = "../../velc-math/src/core.rs"]
 mod math;
 
 #[path = "../../velc-fnmatch/src/lib.rs"]

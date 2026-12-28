@@ -637,6 +637,21 @@ crate_words = {
     # the two words and the futex call
     "velc-lock/src/vm.rs": {"unsafe": 2, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
     # the atomic operations, for each type of word
+    # The shared math folder: only bits is compiled both ways.
+    "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
+    "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
+    "velc-math/src/core.rs": {"unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/decomp.rs": {"unsafe": 26, "no_mangle": 10, "extern": 10, "asm!": 13},
+    "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
+    "velc-math/src/inverse.rs": {"unsafe": 4, "asm!": 2, "no_mangle": 2, "extern": 2},
+    "velc-math/src/inverse32.rs": {"unsafe": 8, "asm!": 6, "no_mangle": 2, "extern": 2},
+    "velc-math/src/logbase.rs": {"unsafe": 9, "asm!": 5, "no_mangle": 4, "extern": 4},
+    "velc-math/src/near.rs": {"unsafe": 10, "asm!": 6, "no_mangle": 4, "extern": 4},
+    "velc-math/src/rounding.rs": {"unsafe": 28, "asm!": 8, "no_mangle": 16, "extern": 16, "link_section": 4},
+    "velc-math/src/rounding_aarch64.rs": {"unsafe": 3, "no_mangle": 2, "extern": 2, "link_section": 1},
+    "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
+    "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
+    "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
     "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4},
 }
 # Of each crate and machine: how many items are proved at least, and some of them.
@@ -674,6 +689,7 @@ crate_proofs = {("velc-base", "aarch64"): (134, "alone::Raw::clone arch::valist:
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
+                **{("velc-math", m): (10, "bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

@@ -95,8 +95,8 @@ math/__cosdf.c:__cosdf	crates/velc-trig32/src/standalone.rs:kern_c	0	same	tests/
 math/__cosl.c:__cosl	crates/velc-quad/src/trig.rs:kernel_cos crates/velc-trig80/src/kernels.S:__velc_lgammal_cos	0	same	tests/math-edges/edges.c	
 math/__expo2.c:__expo2	crates/velc-hyper/src/standalone.rs:large64	0	same	tests/math-edges/edges.c	
 math/__expo2f.c:__expo2f	crates/velc-hyper/src/standalone.rs:large32	0	same	tests/math-edges/edges.c	
-math/__fpclassify.c:__fpclassify	crates/velc-math/src/lib.rs:__fpclassify	4	same	tests/math-edges/edges.c	
-math/__fpclassifyf.c:__fpclassifyf	crates/velc-math/src/lib.rs:__fpclassifyf	4	same	tests/math-edges/edges.c	
+math/__fpclassify.c:__fpclassify	crates/velc-math/src/core.rs:__fpclassify	4	same	tests/math-edges/edges.c	
+math/__fpclassifyf.c:__fpclassifyf	crates/velc-math/src/core.rs:__fpclassifyf	4	same	tests/math-edges/edges.c	
 math/__fpclassifyl.c:__fpclassifyl	crates/velc-quad/src/basic.rs:__fpclassifyl crates/velc-c/src/binary80.S:__fpclassifyl	12	same	tests/math-edges/edges.c	
 math/__invtrigl.c:__invtrigl_R	crates/velc-quad/src/inverse.rs:ratio	0	same	tests/math-edges/edges.c	AArch64 only
 math/__math_divzero.c:__math_divzero	-	1	same	tests/math-edges/edges.c	written out in every caller
@@ -116,8 +116,8 @@ math/__rem_pio2.c:__rem_pio2	crates/velc-trig/src/standalone.rs:medium	20	fixed 
 math/__rem_pio2_large.c:__rem_pio2_large	crates/velc-trig/src/standalone.rs:large	45	same	tests/math-edges/edges.c	
 math/__rem_pio2f.c:__rem_pio2f	crates/velc-trig32/src/standalone.rs:medium	5	same	tests/math-edges/edges.c	
 math/__rem_pio2l.c:__rem_pio2l	crates/velc-quad/src/reduce.rs:rem_pio2 crates/velc-trig80/src/medium.S:medium	10	same	tests/math-edges/edges.c	
-math/__signbit.c:__signbit	crates/velc-math/src/lib.rs:__signbit	0	same	tests/math-edges/edges.c	
-math/__signbitf.c:__signbitf	crates/velc-math/src/lib.rs:__signbitf	0	same	tests/math-edges/edges.c	
+math/__signbit.c:__signbit	crates/velc-math/src/core.rs:__signbit	0	same	tests/math-edges/edges.c	
+math/__signbitf.c:__signbitf	crates/velc-math/src/core.rs:__signbitf	0	same	tests/math-edges/edges.c	
 math/__signbitl.c:__signbitl	crates/velc-quad/src/abi.rs:__signbitl crates/velc-c/src/binary80.S:__signbitl	0	same	tests/math-edges/edges.c	
 math/__sin.c:__sin	crates/velc-trig/src/standalone.rs:kernel_sin	1	same	tests/math-edges/edges.c	
 math/__sindf.c:__sindf	crates/velc-trig32/src/standalone.rs:kern_s	0	same	tests/math-edges/edges.c	
@@ -152,8 +152,8 @@ math/cbrtl.c:cbrtl	crates/velc-quad/src/basic.rs:cbrtl crates/velc-cbrt80/src/cb
 math/ceil.c:ceil	crates/velc-math/src/rounding.rs:ceil	6	same	tests/math-edges/edges.c	x86-64 only
 math/ceilf.c:ceilf	crates/velc-math/src/rounding.rs:ceilf	6	same	tests/math-edges/edges.c	x86-64 only
 math/ceill.c:ceill	crates/velc-quad/src/basic.rs:ceill	6	fixed fix(quad): raise invalid in ceill and floorl for a signaling NaN	tests/math-edges/edges.c	AArch64 only
-math/copysign.c:copysign	crates/velc-math/src/lib.rs:copysign	0	same	tests/math-edges/edges.c	
-math/copysignf.c:copysignf	crates/velc-math/src/lib.rs:copysignf	0	same	tests/math-edges/edges.c	
+math/copysign.c:copysign	crates/velc-math/src/core.rs:copysign	0	same	tests/math-edges/edges.c	
+math/copysignf.c:copysignf	crates/velc-math/src/core.rs:copysignf	0	same	tests/math-edges/edges.c	
 math/copysignl.c:copysignl	crates/velc-quad/src/soft.rs:copysignl crates/velc-c/src/binary80.S:copysignl	0	same	tests/math-edges/edges.c	
 math/cos.c:cos	crates/velc-trig/src/standalone.rs:cos	6	same	tests/math-edges/edges.c	
 math/cosf.c:cosf	crates/velc-trig32/src/standalone.rs:cosf	14	same	tests/math-edges/edges.c	
@@ -199,8 +199,8 @@ math/fabsl.c:fabsl	crates/velc-quad/src/soft.rs:fabsl	0	same	tests/math-edges/ed
 math/fdim.c:fdim	crates/velc-math/src/selection_aarch64.rs:fdim crates/velc-math/src/selection.rs:fdim	3	same	tests/math-edges/edges.c	
 math/fdimf.c:fdimf	crates/velc-math/src/selection_aarch64.rs:fdimf crates/velc-math/src/selection.rs:fdimf	3	same	tests/math-edges/edges.c	
 math/fdiml.c:fdiml	crates/velc-quad/src/basic.rs:fdiml crates/velc-select80/src/select80.S:fdiml	3	same	tests/math-edges/edges.c	
-math/finite.c:finite	crates/velc-math/src/lib.rs:finite	0	same	tests/math-edges/edges.c	
-math/finitef.c:finitef	crates/velc-math/src/lib.rs:finitef	0	same	tests/math-edges/edges.c	
+math/finite.c:finite	crates/velc-math/src/core.rs:finite	0	same	tests/math-edges/edges.c	
+math/finitef.c:finitef	crates/velc-math/src/core.rs:finitef	0	same	tests/math-edges/edges.c	
 math/floor.c:floor	crates/velc-math/src/rounding.rs:floor	6	same	tests/math-edges/edges.c	x86-64 only
 math/floorf.c:floorf	crates/velc-math/src/rounding.rs:floorf	6	same	tests/math-edges/edges.c	x86-64 only
 math/floorl.c:floorl	crates/velc-quad/src/basic.rs:floorl	6	fixed fix(quad): raise invalid in ceill and floorl for a signaling NaN	tests/math-edges/edges.c	AArch64 only
@@ -403,8 +403,8 @@ math/truncf.c:truncf	crates/velc-math/src/rounding.rs:truncf	3	same	tests/math-e
 math/truncl.c:truncl	crates/velc-quad/src/basic.rs:truncl	5	same	tests/math-edges/edges.c	AArch64 only
 math/aarch64/ceil.c:ceil	crates/velc-math/src/rounding_aarch64.rs:ceil	0	same	tests/math-edges/edges.c	
 math/aarch64/ceilf.c:ceilf	crates/velc-math/src/rounding_aarch64.rs:ceilf	0	same	tests/math-edges/edges.c	
-math/aarch64/fabs.c:fabs	crates/velc-math/src/lib.rs:fabs	0	same	tests/math-edges/edges.c	
-math/aarch64/fabsf.c:fabsf	crates/velc-math/src/lib.rs:fabsf	0	same	tests/math-edges/edges.c	
+math/aarch64/fabs.c:fabs	crates/velc-math/src/core.rs:fabs	0	same	tests/math-edges/edges.c	
+math/aarch64/fabsf.c:fabsf	crates/velc-math/src/core.rs:fabsf	0	same	tests/math-edges/edges.c	
 math/aarch64/floor.c:floor	crates/velc-math/src/rounding_aarch64.rs:floor	0	same	tests/math-edges/edges.c	
 math/aarch64/floorf.c:floorf	crates/velc-math/src/rounding_aarch64.rs:floorf	0	same	tests/math-edges/edges.c	
 math/aarch64/fma.c:fma	crates/velc-fma64/src/standalone.rs:fma	0	same	tests/math-edges/edges.c	
@@ -441,8 +441,8 @@ math/x86_64/exp2l.s:expm1l	crates/velc-exp80/src/exp80.S:expm1l	7	same	tests/mat
 math/x86_64/exp2l.s:exp2l	crates/velc-exp80/src/exp80.S:exp2l	7	same	tests/math-edges/edges.c	the count is that of the file
 math/x86_64/expl.s:expl	crates/velc-exp80/src/exp80.S:expl	3	same	tests/math-edges/edges.c	
 math/x86_64/expm1l.s:*	-	0	same	none: empty file	in exp2l.s
-math/x86_64/fabs.c:fabs	crates/velc-math/src/lib.rs:fabs	0	same	tests/math-edges/edges.c	
-math/x86_64/fabsf.c:fabsf	crates/velc-math/src/lib.rs:fabsf	0	same	tests/math-edges/edges.c	
+math/x86_64/fabs.c:fabs	crates/velc-math/src/core.rs:fabs	0	same	tests/math-edges/edges.c	
+math/x86_64/fabsf.c:fabsf	crates/velc-math/src/core.rs:fabsf	0	same	tests/math-edges/edges.c	
 math/x86_64/fabsl.c:fabsl	crates/velc-x87round/src/x87round.S:fabsl	0	same	tests/math-edges/edges.c	
 math/x86_64/floorl.s:floorl	crates/velc-x87round/src/x87round.S:floorl	0	same	tests/math-edges/edges.c	the count is that of the file
 math/x86_64/floorl.s:ceill	crates/velc-x87round/src/x87round.S:ceill	0	same	tests/math-edges/edges.c	the count is that of the file
