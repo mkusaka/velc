@@ -6,6 +6,7 @@
 #include <wchar.h>
 #include "fuzz.h"
 #define HEX_ONCE(changed) instead("hex-twice", changed)
+#define HEX_RANGE(silent) 0 /* velc leaves errno alone there as well */
 #include "../../strtod/hex-once.h"
 
 const char *const fuzz_words[] = {"%d", "%i", "%u", "%x", "%o", "%hhd", "%hd", "%ld", "%lld", "%jd", "%zu", "%td", "%f", "%lf", "%Lf", "%a", "%s", "%5s", "%ls", "%S", "%c", "%3c", "%lc", "%[a-z]", "%[^]]", "%[]-a]", "%l[^,]",

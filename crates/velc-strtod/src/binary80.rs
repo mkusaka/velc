@@ -206,8 +206,11 @@ fn reference_hex<const W: usize>(
     let e = (a.scale + bits as i64 - 1) as i32;
     let (x, t, b, up) = hex_shape(e, a.negative, first, tail);
     let mut r = unsafe { __velc_hex80_stage(x, t, b, e - 31 - up, a.negative) };
-    let err = if r.se >> 16 != 0 { 34 } else { 0 };
+    let zero = r.se >> 16 != 0;
     r.se &= 0xffff;
+    // musl says nothing of overflow here (M105).
+    let overflow = e > EMAX || r.se & 0x7fff == 0x7fff;
+    let err = if zero || overflow && !a.scan { 34 } else { 0 };
     (r, err, 0)
 }
 // A finite unsigned word has an exact representation at x87 precision.

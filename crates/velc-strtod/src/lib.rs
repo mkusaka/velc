@@ -3270,6 +3270,8 @@ struct Num<const N: usize = LIMBS> {
     scale: i64,
     sticky: bool,
     hex: bool,
+    /// For `scanf`, where a hexadecimal number leaves errno alone as in musl.
+    scan: bool,
     #[cfg(not(velc_fp_exact_ieee))]
     hex_early: bool,
     digits: usize,
@@ -3378,6 +3380,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
             scale: 0,
             sticky: false,
             hex: true,
+            scan: strict,
             #[cfg(not(velc_fp_exact_ieee))]
             hex_early: false,
             digits: 0,
@@ -3410,6 +3413,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
         scale,
         sticky,
         hex,
+        scan: strict,
         #[cfg(not(velc_fp_exact_ieee))]
         hex_early: (N == 16 || N == 24)
             && hex
@@ -3548,7 +3552,9 @@ fn wide_result(
     let near_tiny_nonzero = v != 0;
     let hex_bias_nonzero =
         a.hex && !early && (near_tiny_nonzero || mode == 0 && (!a.n.power_of_two() || a.sticky));
-    let err = if MUSL_COMPAT && a.hex && !early && (overflow || hex_bias_nonzero) {
+    // musl says nothing of a hexadecimal number that is only a little too large (M105).
+    let silent = if overflow { a.scan } else { hex_bias_nonzero };
+    let err = if MUSL_COMPAT && a.hex && !early && silent {
         0
     } else {
         34

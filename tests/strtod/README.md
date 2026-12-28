@@ -25,9 +25,10 @@ A hexadecimal number is rounded once in both modes, unlike in musl 1.2.6
 in FE_UPWARD, binary32 0x3b93caf1 is the smallest representable value
 above the exact input; musl gives 0x3b93caf2. On such a number the
 comparisons give musl another one with the same answer, which it rounds
-once (hex-once.h). Policy conflict families include signed zero from intermediate cancellation, decimal
+once (hex-once.h). Overflow of a hexadecimal number sets ERANGE also where musl
+leaves errno alone (M105); the same header sets it for musl. Policy conflict families include signed zero from intermediate cancellation, decimal
 guard distances near negative subnormal halfway values, errno
-signaling on hexadecimal over/underflow, and flags set by an
+signaling on hexadecimal underflow, and flags set by an
 intermediate x87 stage rather than by one exact rounding.
 
 ## Reproduction and integration

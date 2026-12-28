@@ -3,7 +3,7 @@
 //! The conversion follows musl 1.2.6 src/internal/floatscan.c operation by
 //! operation, so results, end positions, errno and exceptions agree in every
 //! rounding mode. Only `hexfloat` differs: it rounds once, and to the
-//! right side of a tie (M27). `long double` is the software binary128 type `Q`. Decimal
+//! right side of a tie (M27), and overflow always sets errno (M105). `long double` is the software binary128 type `Q`. Decimal
 //! numbers first go through `scaled`, which is not from musl; its results are
 //! those of musl because both round the exact value once.
 //!
@@ -219,7 +219,8 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32) ->
 }
 
 /// The value of a hexadecimal number.
-fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32) -> Q {
+fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
+    let emax = -emin - bits + 3;
     let mut x = number.first;
     let e2 = number.exponent;
     if e2 > i64::from(-emin) {
@@ -267,7 +268,10 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32) -> Q {
         bias + whole + unit * y
     };
     y = y - bias;
-    if y.is_zero() {
+    // musl looks at the exponent only, before the shift, and so leaves errno alone for
+    // numbers that are a little too large (M105). `scanf` does as musl.
+    let width = 32 + i32::from(y.abs() >= Q::pow2(32));
+    if y.is_zero() || pok && e2 + width > emax {
         set_errno(ERANGE);
     }
     y.scalbn(e2)
@@ -293,7 +297,7 @@ fn floatscan<S: Source>(f: &mut Reader<S>, precision: Precision, pok: bool) -> Q
         Number::Infinity if negative => -Q::INFINITY,
         Number::Infinity => Q::INFINITY,
         Number::Nan => Q::NAN,
-        Number::Hexadecimal(number) => hexfloat(&number, bits, emin, sign),
+        Number::Hexadecimal(number) => hexfloat(&number, bits, emin, sign, pok),
         Number::Decimal(number) => decfloat(number, bits, emin, sign, pok),
     }
 }

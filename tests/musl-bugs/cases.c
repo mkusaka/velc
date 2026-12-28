@@ -223,6 +223,32 @@ static int M27_quad(void)
 }
 #endif
 
+static int range(int right)
+{
+	int error = errno;
+	errno = 0;
+	return right && error == ERANGE;
+}
+static int M105(void)
+{
+	errno = 0;
+	return range(strtof("0x1p128", 0) == HUGE_VALF) && range(strtof("-0x1.ffffffp127", 0) == -HUGE_VALF) && range(strtof("0x1p177", 0) == HUGE_VALF);
+}
+static int M105_double(void)
+{
+	errno = 0;
+	return range(strtod("0x1p1024", 0) == HUGE_VAL) && range(strtod("0x1p1102", 0) == HUGE_VAL);
+}
+static int M105_long(void)
+{
+	errno = 0;
+	return range(strtold("0x1p16384", 0) == HUGE_VALL) && range(strtold("-0x1p16473", 0) == -HUGE_VALL);
+}
+static int M105_wide(void)
+{
+	errno = 0;
+	return range(wcstof(L"0x1p128", 0) == HUGE_VALF) && range(wcstod(L"0x1p1024", 0) == HUGE_VAL) && range(wcstold(L"0x1p16384", 0) == HUGE_VALL);
+}
 static int M36(void)
 {
 	translate(0, 128);
@@ -581,6 +607,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 #if LDBL_MANT_DIG == 113
 	{"M27", M27_quad},
 #endif
+	C(M105), {"M105", M105_double}, {"M105", M105_long}, {"M105", M105_wide},
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104),

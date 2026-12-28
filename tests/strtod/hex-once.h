@@ -8,9 +8,14 @@
  * one. If the first digit is 1, that is the half of the result. Twice the number has
  * one more bit in 29 digits, so there it is only less than the half.
  *
- * With this header strtof and its relatives do that in a library that rounds twice.
- * tests/musl-bugs shows that velc is not such a library. A test that knows its
- * library defines HEX_ONCE(changed) to say whether the other number is used. */
+ * musl also leaves errno alone for a hexadecimal number that overflows, unless its
+ * exponent without the digits is too large already (M105). hex_silent finds these.
+ *
+ * With this header strtof and its relatives take the other number in a library that
+ * rounds twice, and set ERANGE in one that leaves errno alone. tests/musl-bugs shows
+ * that velc is not such a library. A test that knows its library defines
+ * HEX_ONCE(changed) to say whether the other number is used, and HEX_RANGE(silent)
+ * to say whether errno is set. */
 #ifndef HEX_ONCE_H
 #define HEX_ONCE_H
 #include <errno.h>
@@ -23,7 +28,9 @@
 #include <wchar.h>
 #include <wctype.h>
 
-struct hex_once { char text[64]; size_t end; int mode, open; };
+/* After hex_once also what musl looks at for overflow: its exponent, and that of the
+ * highest bit. There are no digits if the text is no hexadecimal number, or zero. */
+struct hex_once { char text[64]; size_t end; int mode, open; long long digits, exponent, top; };
 
 static int hex_digit(int c)
 {
@@ -50,7 +57,7 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 	long long count = 0, point = 0, e = 0, top, precision;
 	int negative, radix = 0, more = 0, behind = 0, width = 1, d;
 	h->mode = fegetround();
-	h->open = 0;
+	h->open = 0, h->digits = 0;
 	while (*p == ' ' || (*p >= '\t' && *p <= '\r')) p++;
 	negative = *p == '-';
 	if (*p == '+' || *p == '-') p++;
@@ -81,6 +88,7 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 	for (; count < 9; count++) v *= 16;
 	while (v >> (32 + width)) width++;
 	top = e + 4 * point - 5 + width;
+	h->digits = count, h->exponent = e + 4 * point - 32, h->top = top;
 	if (top >= LDBL_MAX_EXP) return 0;
 	precision = top - emin + 1 < bits ? top - emin + 1 : bits;
 	if (LDBL_MANT_DIG == 113 && precision == 113 && width == 1 && h->mode == FE_TONEAREST && count > 29) {
@@ -99,8 +107,15 @@ static __attribute__((unused)) int hex_once_wide(struct hex_once *h, const wchar
 {
 	static char s[40000];
 	size_t n = 0;
+	h->digits = 0;
 	do s[n] = iswspace(w[n]) ? ' ' : w[n] >= 0 && w[n] < 128 ? w[n] : '?'; while (w[n] && ++n < sizeof s);
 	return n < sizeof s && hex_once(h, s, bits, emin);
+}
+
+/* Whether the number overflows and musl leaves errno alone. */
+static __attribute__((unused)) int hex_silent(const struct hex_once *h, int bits, int emin, int infinite)
+{
+	return h->digits && h->exponent <= -emin && (infinite || h->top >= 3 - emin - bits);
 }
 
 /* The same for an item of scanf, which fails without the digits of an exponent. */
@@ -122,17 +137,32 @@ static __attribute__((constructor)) void find_rounds_twice(void)
 #define HEX_ONCE(changed) ((changed) && rounds_twice)
 #endif
 
+#ifndef HEX_RANGE
+static int leaves_errno;
+static __attribute__((constructor)) void find_leaves_errno(void)
+{
+	errno = 0;
+	leaves_errno = strtof("0x1p128", 0) == __builtin_inff() && errno != ERANGE;
+	errno = 0;
+	feclearexcept(FE_ALL_EXCEPT);
+}
+#define HEX_RANGE(silent) ((silent) && leaves_errno)
+#endif
+
 #define HEX_ONCE_ONE(type, name, bits, emin) \
 static __attribute__((unused)) type once_##name(const char *s, char **end) \
 { \
 	struct hex_once h; \
 	int changed = hex_once(&h, s, bits, emin); \
-	if (!HEX_ONCE(changed)) return name(s, end); \
-	int mode = fegetround(); \
-	fesetround(h.mode); \
-	type x = name(h.text, 0); \
-	fesetround(mode); \
-	if (end) *end = (char *)s + h.end; \
+	type x; \
+	if (HEX_ONCE(changed)) { \
+		int mode = fegetround(); \
+		fesetround(h.mode); \
+		x = name(h.text, 0); \
+		fesetround(mode); \
+		if (end) *end = (char *)s + h.end; \
+	} else x = name(s, end); \
+	if (HEX_RANGE(hex_silent(&h, bits, emin, __builtin_isinf(x)))) errno = ERANGE; \
 	return x; \
 }
 #define HEX_ONCE_WIDE(type, name, bits, emin) \
@@ -141,13 +171,16 @@ static __attribute__((unused)) type once_##name(const wchar_t *s, wchar_t **end)
 	struct hex_once h; \
 	wchar_t w[sizeof h.text]; \
 	int changed = hex_once_wide(&h, s, bits, emin); \
-	if (!HEX_ONCE(changed)) return name(s, end); \
-	int mode = fegetround(); \
-	for (size_t i = 0; i < sizeof h.text; i++) w[i] = (unsigned char)h.text[i]; \
-	fesetround(h.mode); \
-	type x = name(w, 0); \
-	fesetround(mode); \
-	if (end) *end = (wchar_t *)s + h.end; \
+	type x; \
+	if (HEX_ONCE(changed)) { \
+		int mode = fegetround(); \
+		for (size_t i = 0; i < sizeof h.text; i++) w[i] = (unsigned char)h.text[i]; \
+		fesetround(h.mode); \
+		x = name(w, 0); \
+		fesetround(mode); \
+		if (end) *end = (wchar_t *)s + h.end; \
+	} else x = name(s, end); \
+	if (HEX_RANGE(hex_silent(&h, bits, emin, __builtin_isinf(x)))) errno = ERANGE; \
 	return x; \
 }
 HEX_ONCE_ONE(float, strtof, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)
