@@ -37,7 +37,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-setxid/src/standalone.rs": "initgroups",
     "crates/velc-termios/src/standalone.rs": "__ptsname_r",
     "crates/velc-linux/src/path.rs": "getcwd realpath",
-    "crates/velc-dup/src/standalone.rs": "strdup strndup",
+    "crates/velc-c/src/string.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "crates/velc-wintparse/src/standalone.rs": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
