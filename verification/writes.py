@@ -74,6 +74,7 @@ WRITES = {
                                      "insert": ["self.0.first.store Relaxed"], "remove": ["self.0.first.store Relaxed"]},
         EXTRA: {"begin_once": ["unsigned::exchange(a) Acquire", "unsigned::exchange(a) Relaxed"], "leave_once": ["unsigned::swap(a) Release"]},
     },
+    "the child of a fork, which is alone": {"velc-lock/src/vm.rs": {"reset": ["word.store Relaxed"]}},
     "the number of the threads and the mode, which no proof has": {
         "velc-lock/src/threads.rs": {
             "join": ["self.0.try_update AcqRel Acquire"], "leave": ["self.0.try_update AcqRel Acquire"], "undo": ["self.0.fetch_sub AcqRel"],
@@ -110,13 +111,8 @@ WRITES = {
         SEM: {"place": ["a pointer(raw (*p).value)", "a pointer(raw (*p).waiters)"]},
     },
 }
-STATICS = {"__velc_vm_lock": {
-    # The definition is here.
-    "velc-lock/src/vm.rs": ["", "", "words"],
-    # The import, and the child of a fork, which is alone.
-    "velc-rt/src/lib.rs": ["", "reset_thread_after_fork_or_start"],
-}}
-# Outside of a function there are only names of symbols.
+# It is private: the definition, the child of a fork, which is alone, and the proof.
+STATICS = {"WORDS": {"velc-lock/src/vm.rs": ["", "reset", "words"]}}
 CALL, POINTER = "a system call, which gets the address of a word", "reads the record of the thread"
 ASSEMBLY = {
     "velc-lock/src/sleeping.rs": {"futex": CALL},
@@ -379,7 +375,7 @@ WRONG = [
     ("velc-wait/src/owner.rs", "    m.waiters.store(u32::MAX, SeqCst);", "    m.waiters.store(u32::MAX, SeqCst);\n    m.held.store(0, Relaxed);"),
     (WAIT, "struct Waiter {", "struct Other {\n    word: AtomicU32,\n}\nstruct Waiter {"),
     (SEM, "    waiters: PAtomicU32,", "    waiters: PAtomicU32,\n    other: AtomicU32,"),
-    ("velc-rt/src/lib.rs", 'unsafe extern "C" fn __velc_tls_drop() {', 'unsafe extern "C" fn __velc_tls_drop() {\n    __velc_vm_lock[0].store(0, Relaxed);'),
+    ("velc-lock/src/vm.rs", "static WORDS: ", "fn other() {\n    let _ = &WORDS;\n}\nstatic WORDS: "),
     ("velc-cancel/src/gate_x86_64.S", ".text", ".text\n    lock incl (%rdi)"),
 ]
 

@@ -12,8 +12,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use velc_lock::{
     alone::{Alone, Raw, Settled},
-    threads,
-    vm::__velc_vm_lock,
+    threads, vm,
 };
 use vstd::prelude::*;
 
@@ -703,7 +702,6 @@ unsafe extern "C" fn __velc_after_fork() {
 }
 
 unsafe fn reset_thread_after_fork_or_start(alone: &mut Alone) {
-    use core::sync::atomic::Ordering;
     let tp = current_tp();
     let cell = unsafe { tp.add(checks::CLEARTID_OFFSET).cast::<i32>() };
     unsafe {
@@ -725,11 +723,11 @@ unsafe fn reset_thread_after_fork_or_start(alone: &mut Alone) {
         ptr::with_exposed_provenance_mut::<isize>(offset).write(0);
         ptr::with_exposed_provenance_mut::<usize>(pending).write(0);
     }
-    for word in &__velc_vm_lock {
-        word.store(0, Ordering::Relaxed);
+    // SAFETY: what is kept of the parent does not use the list any more, and is not counted.
+    unsafe {
+        vm::reset(alone);
+        threads::reset(alone);
     }
-    // SAFETY: what is kept of the parent does not use the list any more.
-    unsafe { threads::reset(alone) };
 }
 
 use super::dynamic_tls as dynamic;

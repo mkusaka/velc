@@ -615,7 +615,7 @@ crate_words = {
     # the list of the threads, their number and the mode, which no proof has
     "velc-lock/src/threads.rs": {"unsafe": 8},
     # the two words and the futex call
-    "velc-lock/src/vm.rs": {"unsafe": 2, "no_mangle": 1, "global_asm!": 1, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
+    "velc-lock/src/vm.rs": {"unsafe": 2, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
     # the atomic operations, for each type of word
     "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4},
 }

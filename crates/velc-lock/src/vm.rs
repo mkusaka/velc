@@ -10,6 +10,7 @@
 //! inside or a wakeup is on its way. Trusted are the atomic words, the futex calls, and
 //! that the two words are used by this file only (`words`).
 use super::{
+    alone::Alone,
     proof::{Queue, Share, futex},
     seen::{Comer, Eyes, Present, add_one, latest, read, subtract_one},
 };
@@ -23,7 +24,10 @@ use super::{
     },
     seen::{calls, came, no_looser, wider},
 };
-use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
+use core::sync::atomic::{
+    AtomicU32,
+    Ordering::{Relaxed, SeqCst},
+};
 #[cfg(verus_keep_ghost)]
 use guests::*;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
@@ -42,11 +46,21 @@ pub mod guests {
 #[cfg(not(verus_keep_ghost))]
 use guests::*;
 
-/// The threads that are counted, and the threads that wait for them. Public only for
-/// velc-rt, which clears it in the child of a fork.
-#[unsafe(no_mangle)]
-pub static __velc_vm_lock: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
-core::arch::global_asm!(".hidden __velc_vm_lock");
+/// The threads that are counted, and the threads that wait for them.
+static WORDS: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
+
+/// The first values again, for the start of a program and the child of a fork.
+///
+/// # Safety
+/// Nobody who came in before this leaves after it: what a thread was doing in the parent is
+/// forgotten.
+#[inline(always)]
+pub unsafe fn reset(alone: &mut Alone) {
+    let _ = alone;
+    for word in &WORDS {
+        word.store(0, Relaxed);
+    }
+}
 
 futex::kernel_calls! {
     unsigned, AtomicU32, u32;
@@ -71,7 +85,7 @@ fn words() -> (r: (&'static AtomicU32, &'static AtomicU32, Tracked<&'static Coun
     ensures
         r.2@.constant() == names(), names().inside == unsigned::id(r.0), names().waiting == unsigned::id(r.1),
 {
-    let [inside, waiting] = &__velc_vm_lock;
+    let [inside, waiting] = &WORDS;
     (inside, waiting, Tracked::assume_new())
 }
 
