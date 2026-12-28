@@ -226,11 +226,11 @@ unsafe fn slot<'a>(record: *mut u8, i: usize) -> &'a AtomicPtr<u8> {
     unsafe { &*record.add(SLOTS_OFFSET + slot_offset(i)).cast() }
 }
 
-/// The caller has the lock of the keys, so no other thread makes the key again meanwhile.
+/// The caller has the lock of the keys, so no other thread makes the key again meanwhile,
+/// and every signal but 34 blocked.
 fn forget_everywhere(i: usize) {
     // The list is empty until there is a second thread.
     if threads::first().load(Relaxed) != 0 {
-        let old = gate::block(u64::MAX);
         threads::lock();
         let mut at = threads::first().load(Relaxed);
         while at != 0 {
@@ -241,7 +241,6 @@ fn forget_everywhere(i: usize) {
             };
         }
         threads::unlock();
-        gate::restore(old);
     }
     // SAFETY: a thread has its own record.
     unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);
@@ -261,7 +260,13 @@ pub unsafe extern "C" fn __pthread_key_create(out: *mut Key, dtor: Option<Dtor>)
 
 #[unsafe(no_mangle)]
 pub extern "C" fn __pthread_key_delete(key: Key) -> i32 {
-    retire(&STATE, key)
+    // A handler that forks needs the lock of the keys too. Signal 34 stays open: a
+    // change for all threads can have the list, and then the thread with the lock of the
+    // keys waits for that change, which waits for this thread.
+    let old = gate::block(!(1 << 33));
+    let r = retire(&STATE, key);
+    gate::restore(old);
+    r
 }
 
 #[unsafe(no_mangle)]

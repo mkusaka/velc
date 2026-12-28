@@ -1,7 +1,8 @@
 /* Thread-specific data: signal handlers that use keys while the interrupted
  * code creates, sets and deletes them, reuse of a key, other threads, values that
  * no function gets, fork while other threads create keys, values that a delete
- * makes null in every thread, and a key that is not in use. */
+ * makes null in every thread, a key that is not in use, handlers that fork while
+ * the interrupted code deletes keys, and setuid meanwhile. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <pthread.h>
@@ -10,6 +11,7 @@
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <threads.h>
+#include <time.h>
 #include <unistd.h>
 static pthread_key_t fixed;
 static volatile int wrong, ticks;
@@ -121,6 +123,68 @@ static void unused(void) {
 	pthread_key_delete(k);
 	printf("gone %d\n", !pthread_getspecific(k));
 }
+static timer_t shot;
+static volatile int forks, unforked;
+static void fire(int s) {
+	int status = 1;
+	pid_t p = fork();
+	(void)s;
+	if (!p) _exit(0);
+	if (waitpid(p, &status, 0) != p || status) unforked++;
+	forks++;
+	struct itimerspec next = {{0, 0}, {0, 20000 + forks * 7919 % 50000}};
+	timer_settime(shot, 0, &next, 0);
+}
+static void *sleeper(void *arg) { for (;;) pause(); return arg; }
+/* Signals are open in the deletes only: in musl a handler that forks during
+ * pthread_key_create waits for ever too. */
+static int forking(void) {
+	pthread_key_t k[64];
+	pthread_t t;
+	sigset_t set;
+	struct sigevent how = {.sigev_notify = SIGEV_SIGNAL, .sigev_signo = SIGUSR1};
+	struct itimerspec first = {{0, 0}, {0, 50000}};
+	sigemptyset(&set);
+	sigaddset(&set, SIGUSR1);
+	sigprocmask(SIG_BLOCK, &set, 0);
+	signal(SIGUSR1, fire);
+	if (timer_create(CLOCK_MONOTONIC, &how, &shot)) return 1;
+	timer_settime(shot, 0, &first, 0);
+	for (int part = 1; part <= 2; part++) {
+		while (forks < 400 * part) {
+			for (int i = 0; i < 64; i++) if (pthread_key_create(k + i, 0)) return 2;
+			sigprocmask(SIG_UNBLOCK, &set, 0);
+			for (int i = 0; i < 64; i++) if (pthread_key_delete(k[i])) return 3;
+			sigprocmask(SIG_BLOCK, &set, 0);
+		}
+		/* From now on there is a list of threads. */
+		if (part == 1 && pthread_create(&t, 0, sleeper, 0)) return 4;
+	}
+	return unforked != 0;
+}
+/* A fork that waits blocks the signals, so an alarm would not end it. */
+static void handler_forks(void) {
+	int status = -1, left = 2000;
+	pid_t p = fork();
+	if (!p) _exit(forking());
+	while (left && waitpid(p, &status, WNOHANG) != p) { usleep(10000); left--; }
+	if (!left) { kill(p, SIGKILL); waitpid(p, &status, 0); }
+	printf("handlers that fork: hangs %d status %d\n", !left, status);
+}
+/* A change for all threads has the list while two threads delete keys: one waits for the
+ * list with the lock of the keys, the other for that lock. */
+static void identities(void) {
+	pthread_t t[2];
+	int bad = 0;
+	stop = 0;
+	pthread_create(t, 0, maker, 0);
+	pthread_create(t + 1, 0, maker, 0);
+	for (int i = 0; i < 3000; i++) bad += setuid(getuid()) != 0;
+	__atomic_store_n(&stop, 1, __ATOMIC_SEQ_CST);
+	pthread_join(t[0], 0);
+	pthread_join(t[1], 0);
+	printf("setuid failed=%d\n", bad);
+}
 int main(void) {
 	pthread_key_t k, all[200];
 	int n = 0, stale = 0, bad = 0;
@@ -173,6 +237,10 @@ int main(void) {
 	printf("the next key is another %d\n", k != emptied);
 	again();
 	unused();
+	fflush(stdout);
+	identities();
+	fflush(stdout);
+	handler_forks();
 	while (!pthread_key_create(all + n, 0)) n++;
 	printf("limit %d\n", n);
 	printf("tss %d %d\n", tss_set(all[0], &a) == thrd_success, tss_get(all[0]) == &a);

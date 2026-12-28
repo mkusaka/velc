@@ -4,7 +4,7 @@
 //! thread is there since the first `pthread_create`.
 //!
 //! The component has a function `raw` for system calls. Who holds the lock has
-//! every signal blocked.
+//! every signal blocked, or every one but 34, which only a holder of the lock sends.
 use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering::*};
 
 unsafe extern "C" {
@@ -39,7 +39,7 @@ fn mask(all: u64) {
     call(14, [2, (&raw const all).expose_provenance(), 0, 8, 0, 0]);
 }
 
-/// The caller has every signal blocked. While it waits, signal 34 can come: the
+/// The caller has every signal blocked, or every one but 34. While it waits, signal 34 can come: the
 /// holder may need this thread.
 pub(crate) fn lock() {
     if word().compare_exchange(0, 1, Acquire, Relaxed).is_ok() {
