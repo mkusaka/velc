@@ -32,8 +32,9 @@ Kani gives nothing to safety and termination here.
 every argument, property tests and fuzzing count for nothing here.
 
 The calls come from the source by name, too many rather than too few, and
-between units by symbol. A method counts for every type that has one of this name,
-so some functions seem to call each other in a circle that do not.
+between units by symbol. A method whose receiver is unclear counts for every
+plausible type in scope. A circle means a path back to the same function in
+this conservative graph, not necessarily recursion at run time.
 Where nothing is found that could go on for ever, the instructions of the objects must have no
 system call and no call of a pointer either. What a symbol is comes from docs/porting/entries.tsv,
 which entries.py makes from the built libraries. That the proofs pass is the
@@ -190,6 +191,30 @@ class Unit:
                        for keys in self.made.values() for k in keys if k in self.there and "$" not in everything.function(k)["name"]]
         self.hidden = [(k, kind[0]) for k, kind in self.hidden if kind]
         self.edges, self.guessed = {}, set()
+        self.modules = {}
+        self.structs = collections.defaultdict(set)
+        self.forward = collections.defaultdict(set)
+        self.ghost = set()
+        self.imports = collections.defaultdict(lambda: collections.defaultdict(set))
+        for p in self.files:
+            file = pathlib.PurePath(p)
+            module = file.parent.name if file.stem == "mod" else file.stem
+            self.modules[p] = {module, *source.names.mounted[p]}
+            for name in re.findall(r"\bstruct\s+(\w+)", everything.plain[p]):
+                self.structs[name].add(p)
+            for f in source.facts[p]["functions"]:
+                if f["ghost"]:
+                    for home in self.modules[p] | {f["path"].rpartition("::")[0]}:
+                        self.ghost.add((home, f["name"]))
+            for alias, full in source.facts[p]["imports"]:
+                # Both `use a::{self}` and `use a::{self as b}` import a module.
+                full = full.removesuffix("::self")
+                self.imports[p][full.split("::")[-1] if alias == "self" else alias].add(full)
+                if file.stem == "mod" and "::" in full:
+                    self.forward[module, alias].add(tuple(full.split("::")[-2:]))
+        self.visible = functools.cache(self.visible)
+        self.reachable_types = functools.cache(self.reachable_types)
+        self.field_type = functools.cache(self.field_type)
         # A macro makes the name of a function: the words that its uses have in that place, or all of their words.
         self.macro = collections.defaultdict(set)
         for (path, i) in (k for n, keys in self.by_name.items() if "$" in n for k in keys):
@@ -209,13 +234,176 @@ class Unit:
                         if (name := re.match(r"\w+", part)[0]) not in names:
                             self.unread[name] += part
 
+    def owner(self, k):
+        """The enclosing type or inline module, not a macro that makes a free function."""
+        parent = self.all.function(k)["path"].rpartition("::")[0]
+        return parent.split("::")[-1] if not parent.endswith("!") else ""
+
+    def in_module(self, key, module):
+        """A type's module can be inline or a file mounted under another name."""
+        parent = self.all.function(key)["path"].split("::")[:-2]
+        return module == parent[-1] if parent else module in self.modules[key[0]]
+
+    def reachable_types(self, path):
+        """Types a file can use without naming: returned values and their fields.
+
+        For example, `ERROR.lock.hold()` needs the method of Lock even when
+        only ERROR, not File or Lock, is imported. Follow type aliases too.
+        """
+        if not hasattr(self, "type_links"):
+            self.type_links = collections.defaultdict(set)
+            for p in self.files:
+                for name, types in self.all.declarations(p):
+                    self.type_links[name].update(types)
+        text = self.all.plain[path]
+        names = set(re.findall(r"\b[A-Z]\w*|(?<=::)\w+", text)) | set(self.imports[path])
+        names.update(name for name, _ in self.all.declarations(path))
+        todo = list(names & self.type_links.keys())
+        while todo:
+            for name in self.type_links.get(todo.pop(), ()):
+                if name not in names:
+                    names.add(name)
+                    todo.append(name)
+        return names
+
+    def visible(self, p, q, owner):
+        """A receiver may come through a module, a glob or an imported value, too."""
+        if p == q or " as " in owner:
+            return True
+        text = self.all.plain[p]
+        modules = self.modules[q] - {"lib", "standalone"}
+        if any(re.search(rf"\b{re.escape(m)}\s*::", text) for m in modules):
+            return True
+        if owner in self.reachable_types(p):
+            return True
+        for paths in self.imports[p].values():
+            for full in paths:
+                if full.split("::")[0] in LIBRARIES:
+                    continue
+                parts = full.split("::")
+                if modules.intersection(parts) or parts[-1] in (owner, "*"):
+                    return True
+        return False
+
+    def field_type(self, p, owner, field):
+        """A simple named field or the first field of a tuple struct."""
+        text = self.all.plain[p]
+        definition = re.search(rf"\bstruct\s+{re.escape(owner)}\b(?:\s*<[^;{{]*?>)?\s*([({{])", text)
+        if not definition:
+            return None
+        fields = closed(text, definition.end() - 1)[1:-1]
+        if definition[1] == "(":
+            if field != "0":
+                return None
+            start = r"^\s*(?:pub(?:\([^)]*\))?\s+)?"
+        else:
+            start = rf"\b{field}\s*:\s*"
+        match = re.search(start + r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)", fields)
+        return match[1] if match else None
+
+    def receiver_types(self, key, receiver, text):
+        """Read a simple binding, optionally followed by a field like `c.head`."""
+        name, dot, field = receiver.partition(".")
+        if name == "self":
+            types = {self.owner(key)}
+        else:
+            # A pattern can shadow a parameter even in `let (mut x, y) = ...`.
+            if re.search(rf"\b(?:let|for)\s+(?:\([^;=]*?)?(?:mut\s+)?\b{name}\b(?!\s*:)", text):
+                return set()
+            types = set(re.findall(rf"\b{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)", text))
+        if not dot:
+            return types
+        return {kind for path in types for owner in [path.split("::")[-1]] for p in self.structs[owner]
+                if (kind := self.field_type(p, owner, field))}
+
+    def methods(self, key, short, text):
+        """Only methods take a receiver. Narrow each occurrence separately."""
+        p = key[0]
+        candidates = [k for k in self.by_name[short] if self.all.function(k)["types"][:1] == ["self"]]
+        if not candidates:
+            return set()
+        possible = {k for k in candidates if self.visible(p, k[0], self.owner(k))}
+        result = set()
+        for m in re.finditer(rf"(?:(?<![.\w])(\w+\.\w+|\w+)\s*)?\.\s*{re.escape(short)}\s*(?:::<[^()]*?>\s*)?\(", text):
+            kinds = self.receiver_types(key, m[1], text) if m[1] else set()
+            paths = {full for kind in kinds for full in self.imports[p].get(kind, {kind})}
+            if paths and all(full.split("::")[0] in LIBRARIES - {"Self"} or full == "*" for full in paths):
+                # A trait in scope can still extend an external type.
+                result.update(k for k in possible if " as " in self.owner(k))
+                continue
+            kinds.update(full.split("::")[-1] for full in paths)
+            typed = {k for k in candidates if self.owner(k) in kinds or
+                     any(self.owner(k).startswith(f"<{kind} as ") for kind in kinds)}
+            qualified = {k for k in typed for full in paths if "::" in full and self.in_module(k, full.split("::")[-2])}
+            if m[1] == "self":
+                qualified = {k for k in typed if k[0] == p and self.all.function(k)["path"].split("::")[:-1] ==
+                             self.all.function(key)["path"].split("::")[:-1]}
+            result |= qualified or typed or possible
+        return result
+
+    def resolve(self, key, word):
+        """Keep the qualifier. A module's free function is not an impl in its file."""
+        p = key[0]
+        source = self.all.source
+        module, _, short = word.rpartition("::")
+        if not module:
+            local = {self.all.function(key)["name"], self.owner(key)}
+            paths = self.imports[p].get(short, ())
+            # Imports in the ledger include both targets. A local definition
+            # on one target can replace an import on the other.
+            nearby = {k for k in self.by_name[short] if k[0] == p and (not self.owner(k) or
+                      self.owner(k) in local and self.owner(k)[:1].islower())}
+            if paths and all("::" in full for full in paths):
+                return nearby.union(*(self.resolve(key, full) for full in paths))
+            return nearby | {k for k in source.meant(self.by_name, p, word) if k[0] != p and not self.owner(k)}
+        root, *rest = module.split("::")
+        prefixes = self.imports[p].get(root, {root})
+        paths = [full.split("::") + rest for full in prefixes if full.split("::")[0] not in LIBRARIES - {"Self"}]
+        if not paths:
+            return set()
+        found = set()
+        for parts in paths:
+            home = parts[-1]
+            if home == "Self":
+                parent = self.all.function(key)["path"].rpartition("::")[0]
+                found.update(k for k in self.by_name[short] if k[0] == p and self.all.function(k)["path"] == f"{parent}::{short}")
+                continue
+            found.update(k for k in self.macro.get(short, ()) if home in self.modules[k[0]])
+            ways = [(home, short), *self.forward[home, short]]
+            for mod, name in source.passed_on(ways):
+                for k in self.by_name.get(name, ()):
+                    q = k[0]
+                    owner = self.owner(k)
+                    if owner:
+                        if owner.startswith("$"):
+                            maker = self.all.function(k)["path"].partition("!")[0]
+                            if mod in self.all.given(q, maker):
+                                found.add(k)
+                        elif owner == mod or owner.endswith(f" as {mod}>"):
+                            if len(parts) == 1 or self.in_module(k, parts[-2]) or parts[-2] in ("self", "super", "crate") or (parts[-2], mod) in self.forward:
+                                found.add(k)
+                    elif mod in self.modules[q] or mod == "self" and q == p or mod in ("super", "crate") and k in source.meant(self.by_name, p, word):
+                        found.add(k)
+        if not found and all((parts[-1], short) in self.ghost or
+                             parts[-1] in ("Seq", "Map") and "vstd::prelude::*" in self.imports[p].get("*", ()) for parts in paths):
+            return set()
+        if not found and self.by_name.get(short):
+            # Generated modules and aliases the ledger cannot expand. Keep all
+            # candidates rather than silently losing a possible edge.
+            self.guessed.add((p, word))
+            return set(self.by_name[short])
+        return found
+
     def calls(self, key):
         """Functions of the unit, and names of functions of others, that this function may call."""
         if key not in self.edges:
             source, (path, index) = self.all.source, key
             text = on(self.all.body(key), self.arch)
             # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
-            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", text) and (k[0] == path or source.named(path, k[0], kind, text))}
+            found = {k for k, kind in self.hidden if " as " in self.owner(k) and re.search(rf"\b{kind}\b", text)
+                     and (k[0] == path or source.named(path, k[0], kind, text))}
+            # The type in an operator's own signature does not call that operator.
+            found.discard(key)
             macros = " ".join(self.expansions(key))
             used = self.all.used(key, macros, self.arch)
             given = set()
@@ -230,29 +418,18 @@ class Unit:
                 places = [self.all.passed(path, maker, name) for name in params - set(made)]
                 given = self.all.given(path, maker) if None in places else set().union(*places)
                 used |= given
-            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
-                short = re.split(r"\.|::", word)[-1]
-                if ("." if word.startswith(".") else "") + short in used:
-                    found.update(source.meant(self.by_name, path, word) or (self.macro.get(short, ()) if re.search(rf"(?<!\.)\b{short}\s*\(", text) else ()))
-            # `self.field.f()` in a method `f` is of the type of the field, which is not its own type.
-            f = self.all.function(key)
-            others = re.sub(rf"\bself\.\w+\.{f['name']}\(", "", text)
-            if key in found and "::" in f["path"] and not re.search(rf"(?:\.|::){f['name']}\s*(?:::<[^>()]*>)?\(", others):
-                found.discard(key)
-            # An entry `wmemcpy` that says only `wmem::wmemcpy` calls that one, not itself.
-            here = {"self", "super", "crate", pathlib.PurePath(path).stem, *source.names.mounted[path]}
-            if key in found and "::" not in f["path"] and (said := re.findall(rf"(?:(\w+)::)?\b{f['name']}\b", re.sub(rf"\bfn\s+{f['name']}\b", "", text))) \
-                    and all(module and module not in here for module in said):
-                found.discard(key)
-            # A path that leads nowhere may be any function of this name, unless it is one of a library.
-            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", on(self.all.body(key, whole=False), self.arch) + macros):
-                parts = path_.split("::")[:-1]
-                roots = {parts[0], *(full.split("::")[0] for alias, full in source.facts[path]["imports"] if alias == parts[0])}
-                if short in self.by_name and not roots & LIBRARIES and not source.meant(self.by_name, path, f"{parts[-1]}::{short}"):
-                    found.update(self.by_name[short])
-                    self.guessed.add((path, path_ + short))
+            for word in used:
+                short = word.split("::")[-1]
+                if word.startswith("."):
+                    found.update(self.methods(key, word[1:], text + " " + macros))
+                elif short in self.by_name or short in self.imports[path] or short in self.macro:
+                    targets = self.resolve(key, word)
+                    if not targets and short == word and re.search(rf"(?<!\.)\b{re.escape(short)}\s*\(", text):
+                        targets = self.macro.get(short, ())
+                    found.update(targets)
             # A name without a source here is that of another unit, if it is declared so.
-            far = {word for word in used if word in self.linked or word in given and (word, self.arch) in self.all.entries}
+            far = {word for use in used for word in [use.split("::")[-1]]
+                   if word in self.linked or word in given and (word, self.arch) in self.all.entries}
             self.edges[key] = [*sorted(found), *sorted(word for word in far if not source.meant(self.by_name, path, word))]
         return self.edges[key]
 
@@ -294,6 +471,7 @@ class Everything:
         self.pointers = functools.cache(self.pointers)
         self.given = functools.cache(self.given)
         self.passed = functools.cache(self.passed)
+        self.declarations = functools.cache(self.declarations)
         notes = (ROOT / ledger.NOTES).read_text()
         rows = ledger.ledger(self.source.facts, self.source.units, notes=notes)
         notes = notes.splitlines(keepends=True)
@@ -316,6 +494,16 @@ class Everything:
                 self.macros[path][m[1]].append(closed(text, m.end() - 1))
         self.entries = {(r["function"], r["arch"]): r for r in entries}
         self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
+
+    def declarations(self, path):
+        """Overapproximate types exposed by values in one file, once for all units."""
+        text = self.plain[path]
+        items = [(f["name"], f["types"][-1]) for f in self.source.facts[path]["functions"] if not f["ghost"]]
+        items += re.findall(r"\bstatic\s+(?:mut\s+)?(\w+)\s*:\s*([^=;]+)", text)
+        items += re.findall(r"\btype\s+(\w+)[^;={]*=\s*([^;]+)", text)
+        for m in re.finditer(r"\b(?:enum|struct)\s+(\w+)\b[^;{(]*[({]", text):
+            items.append((m[1], closed(text, m.end() - 1)))
+        return [(name, re.findall(r"\b[A-Z]\w*", types)) for name, types in items]
 
     def function(self, key):
         return self.source.facts[key[0]]["functions"][key[1]]
@@ -389,11 +577,25 @@ class Everything:
     def used(self, key, more, arch):
         """The names that are called in a function, or stand where a value does: `f(`, `.f(`, `g(f)`, `[f, h]`."""
         def names(text):
-            return {dot + name for dot, name in re.findall(r"(\.?)\b([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)}
+            # The ledger's mentions include the signature and keep only the last
+            # qualifier. Read paths at the actual use, including in macro bodies.
+            text = re.sub(r"::<[^(){};]*?>::", "::", text)
+            text = re.sub(r"\s*::\s*", "::", text)
+            text = re.sub(r"(?<!\.)\.\s+(?=\w)", ".", text)
+            return set(re.findall(r"(?:\.|(?:\b\w+::)*)\b[A-Za-z_]\w*(?=\s*(?:::<[^()]*?>\s*)?(?:[(,);\]}]|as\b))", text))
         text = on(self.body(key, whole=False), arch)
         # A variable is no function: a name that is never called and that `let` introduces before any other use.
         own = {m[1] for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)\b([^;]*)", text)
                if not re.search(rf"\b{m[1]}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{m[1]}\s*(?:::|\()", text)}
+        # Parameters and tuple bindings used as values are not function items.
+        signature = self.body(key).partition("(")[2]
+        for name in re.findall(r"(?:^|,)\s*(?:mut\s+)?(\w+)\s*:(?!:)", signature.partition(")")[0]):
+            if not re.search(rf"\b{name}\s*\(", text):
+                own.add(name)
+        for m in re.finditer(r"\blet\s*\(([\w,\s]+)\)\s*=([^;]*);", text):
+            for name in re.findall(r"\w+", m[1]):
+                if not re.search(rf"\b{name}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{name}\s*\(", text):
+                    own.add(name)
         return names(text) - own | names(more)
 
     def start(self, symbol, arch, seen=()):
@@ -691,9 +893,69 @@ def summary(rows):
     return "\n".join(lines) + "\n"
 
 
+def resolution_test(rows):
+    """Plant collisions in two modules that the same unit ships."""
+    here, there = (f"crates/velc-base/src/{name}.rs" for name in ("auxv", "alone"))
+    plants = {
+        here: """
+use crate::alone::{self as other, Far, planted as imported};
+struct Near;
+impl Near {
+    fn make() -> Self { Self::again() }
+    fn again() -> Self { Near }
+    fn check(&self) {}
+}
+fn planted() {}
+fn by_path() { other::planted(); }
+fn by_alias() { imported(); }
+fn by_name() { planted(); }
+fn by_type() { Far::make(); }
+fn by_receiver(x: &Near) { x.check(); }
+fn ambiguous(x: impl Probe) { x.check(); }
+fn both(x: &Near, y: &Far) { x.check(); y.check(); }
+mod left { pub struct Same; impl Same { pub fn make() {} pub fn probe(&self) {} } }
+mod right { pub struct Same; impl Same { pub fn make() {} pub fn probe(&self) {} } }
+fn nested(x: &right::Same) { left::Same::make(); x.probe(); }
+struct Wrapper { child: Far }
+fn field(w: &Wrapper) { w.child.check(); }
+fn shadow(x: &Near) { let (x, _) = source(); x.check(); }
+fn cycle() { return_path(); }
+fn return_path() { cycle(); }
+fn outside() { cycle(); }
+""",
+        there: """
+pub struct Far;
+impl Far {
+    pub fn make() -> Self { Far }
+    pub fn again() -> Self { Far }
+    pub fn check(&self) {}
+}
+pub fn planted() {}
+"""}
+    changed = {p: (ROOT / p).read_text() + addition for p, addition in plants.items()}
+    all_ = Everything(rows, changed=changed)
+    unit = all_.unit("runtime", "aarch64")
+    cases = {"by_path": {(there, "planted")}, "by_alias": {(there, "planted")}, "by_name": {(here, "planted")},
+             "by_type": {(there, "Far::make")}, "Near::make": {(here, "Near::again")},
+             "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
+    cases["both"] = cases["shadow"] = cases["ambiguous"]
+    cases["field"] = {(there, "Far::check")}
+    cases["nested"] = {(here, "left::Same::make"), (here, "right::Same::probe")}
+    keys = {all_.function(k)["path"]: k for k in unit.there if k[0] == here}
+    for name, want in cases.items():
+        got = {(k[0], all_.function(k)["path"]) for k in unit.calls(keys[name])}
+        if got != want:
+            raise SystemExit(f"--test: {name} reaches {got}, wanted {want}")
+    edges = {keys[name]: unit.calls(keys[name]) for name in ("cycle", "return_path", "outside")}
+    if circles(edges) != [{keys["cycle"], keys["return_path"]}]:
+        raise SystemExit("--test: only the two functions with a way back form a circle")
+    print(f"{len(cases)} planted calls resolve and the circle excludes its caller")
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
+    resolution_test(rows)
     source, doc = (ROOT / integer).read_text(), (ROOT / ASSUMPTIONS).read_text()
 
     def edit(right, bad):
