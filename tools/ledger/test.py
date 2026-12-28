@@ -229,6 +229,23 @@ fn f(p: *const u8) {
         for module, users in {"lib": {"one", "two", "three"}, "a": {"one"}, "b": {"one", "three"}, "c": {"two"}, "d": set()}.items():
             self.assertEqual({unit for unit, *_ in ways[f"crates/velc-lib/src/{module}.rs"]}, every | users, module)
 
+    def test_a_module_that_the_root_passes_on_comes_alone(self):
+        for deep, users in (("pub fn g() {}", {"velc-lib", "two"}), ("pub fn g() { super::h() }", {"velc-lib", "one", "two"})):
+            files = {"velc-lib/src/lib.rs": "pub mod a; pub use a::deep;", "velc-lib/src/a.rs": "pub mod deep; pub fn h() {}",
+                     "velc-lib/src/a/deep.rs": deep, "velc-one/src/standalone.rs": "use velc_lib::deep;",
+                     "velc-two/src/standalone.rs": "use velc_lib::{a, deep};"}
+            units = [(n, f"crates/velc-{n}/src/standalone.rs", BOTH) for n in ("one", "two")] + [("velc-lib", "crates/velc-lib/src/lib.rs", BOTH)]
+            with tempfile.TemporaryDirectory() as root:
+                root = pathlib.Path(root)
+                for name, text in files.items():
+                    path = root / "crates" / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+                facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
+                ways, _ = ledger.reach(facts, units, root, imported=True)
+            self.assertEqual({unit for unit, *_ in ways["crates/velc-lib/src/a.rs"]}, users)
+            self.assertEqual(sorted(unit for unit, *_ in ways["crates/velc-lib/src/a/deep.rs"]), ["one", "two", "velc-lib"])
+
     def test_unknown_cfg_and_missing_module(self):
         with self.assertRaises(SystemExit):
             one("#[cfg(feature = \"x\")] fn f(p: *const u8) { unsafe { p.read(); } }")

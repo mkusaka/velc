@@ -193,6 +193,15 @@ def reach(facts, unit_list, root, imported=False):
         todo = [(source, str(pathlib.PurePath(source).parent), (), None)]
         # Of each crate that is imported: the modules of its root that nobody has named yet.
         waiting = {}
+        # What the unit has of the modules inside those.
+        inner = set()
+
+        def once(item):
+            """Two ways may lead to one of these."""
+            if item[0] not in inner:
+                inner.add(item[0])
+                todo.append(item)
+
         while todo:
             path, home, cfg, library = todo.pop()
             if path not in facts:
@@ -225,11 +234,24 @@ def reach(facts, unit_list, root, imported=False):
                         waiting[asked] = {m[0]: m for m in root_fact["modules"]}
                         todo.append((asked, str(pathlib.PurePath(asked).parent), cfg, asked))
                     children, passed = {m[0] for m in root_fact["modules"]}, dict(root_fact["imports"])
-                    named = set()
+                    named, alone = set(), False
                     # From outside the first name counts. Inside, `super` may stand for the root, so any of them may be a module.
                     for name_ in rest if asked == library else rest[:1]:
-                        named |= {name_} & children or {passed.get(name_, "").split("::")[0]} & children
-                    if whole or (asked != library and not named):
+                        way = passed.get(name_, "").split("::")
+                        if name_ in children or way[0] not in children:
+                            named |= {name_} & children
+                            continue
+                        # The root passes it on from a module, or it is a module inside of that one, which comes alone.
+                        _, at, around, conditions = next(m for m in root_fact["modules"] if m[0] == way[0])
+                        outer, home_, conditions, _ = child(asked, str(pathlib.PurePath(asked).parent), way[0], at, around, (*cfg, *conditions), asked)
+                        inside = next((m for m in facts[outer]["modules"] if way[1:] == [m[0]]), None)
+                        item = inside and child(outer, home_, inside[0], inside[1], inside[2], (*conditions, *inside[3]), asked)
+                        if not item or not (root / item[0]).exists() or re.search(r"(?<![\w:])super::", (root / item[0]).read_text()):
+                            named.add(way[0])  # It may need what is around it.
+                        else:
+                            alone = True
+                            once(item)
+                    if whole or (asked != library and not named and not alone):
                         named = children
                     for module in sorted(named & set(waiting[asked])):
                         _, at, around, conditions = waiting[asked].pop(module)
@@ -238,7 +260,8 @@ def reach(facts, unit_list, root, imported=False):
                 continue  # Its modules come when they are named.
             here = str(pathlib.PurePath(path).parent)
             for module, at, around, conditions in fact["modules"]:
-                todo.append(child(path, home, module, at, around, (*cfg, *conditions), library))
+                item = child(path, home, module, at, around, (*cfg, *conditions), library)
+                once(item) if library else todo.append(item)
             for at, conditions in fact["includes"]:
                 todo.append((os.path.normpath(os.path.join(here, at)), home, (*cfg, *conditions), library))
     return ways, mounted
