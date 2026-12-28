@@ -1,0 +1,56 @@
+# The archive of the library
+
+`tools/split_unit.py` cuts the object of each unit into members, one for each section that
+code or data has. `tools/archive_check.py` compares the result with the objects. It shares
+no code with the cutter.
+
+| | |
+|---|---|
+| `wrong.py` | wrong archives and units, which the checker has to refuse |
+| `hooks.py` | links one program for each function that needs an optional function |
+| `needs.py`, `needs.c` | run programs that need an optional function, and compare them with musl and with the whole units |
+| `foreign.py` | names of Rust in the members |
+| `size.py`, `sizes.json` | the size of small programs |
+
+`wrong.py`, `hooks.py` and `needs.py` make their wrong archives with functions of the cutter.
+Only the checker, the linker and musl judge them.
+
+## Optional functions
+
+Some units call a function only if the program has it. They bring a weak default that does
+nothing, and another unit has the strong function, the hook. The linker loads the hook only
+if something else asks for its member, so a program that needs it and does not get it is
+wrong without any message.
+
+The cutter puts a hook together with the state of its unit that it can write. That is
+enough if each function which gives the hook something to do uses the same state. It is not
+enough if the hook gets it through a pointer, an argument or the record of the thread. For
+each hook the question is whether this can happen:
+
+| hook | default in | what gives it something to do | can it arrive in another way? |
+|---|---|---|---|
+| `__velc_lctrans` (mb) | core, regex, getopt, netdb, strftime | a locale with a file, made by `newlocale` or `setlocale` | **Yes.** `strerror_l` gets the locale as an argument, `strerror` after `uselocale` from the thread. The state of the hook is only the global locale. So `locale_map::find`, the one place that maps a file, refers to the hook. musl has both in one file |
+| `__velc_stdio_exit` (stdio) | runtime | a stream with text to write, or to give back | A stream is an argument, but each stream comes from a function that puts it into the list of streams, or is `stdin`, `stdout` or `stderr`. The hook uses this list and these three |
+| `__velc_stdio_fork_gate` (stdio) | process | a lock that another thread has: of the list or of a stream | As above. The gate finds the streams by the list |
+| `__velc_aio_close` (aio) | runtime | an operation on the descriptor | The control block is an argument, but only `aio_read`, `aio_write`, `aio_fsync` and `lio_listio` start an operation, and they count it in the state of the hook |
+| `__gettextdomain` (textdomain) | cat | the name given to `textdomain` | No. It is in one variable, and the hook returns that |
+| `__velc_gettext_fork_gate` (cat) | process | the lock of the catalogues | No. The lock is known by its name, also in textdomain |
+| `__velc_locale_fork_gate` (mb) | process | the lock of the list of locales | No. A locale has no lock of its own |
+| `__velc_mntent_fork_gate` (mntent) | process | the lock of the buffer of `getmntent` | No. The stream is an argument, but the lock is not in it |
+| `__velc_syslog_fork_gate` (stdio) | process | the lock of the connection | No |
+| `__velc_timezone_fork_gate` (timezone) | process | the lock of the rules | No. `localtime_r` writes to its argument, but the rules are in the unit |
+| `__velc_abort_fork_gate` (signal) | process | the lock of `abort` and `sigaction` | No |
+
+The end of a thread needs the most from elsewhere: the destructors of `pthread_key_create`
+and `tss_create`, the list of robust mutexes, the memory for thread-local variables and the
+text of `dlerror`. What they work on is in the record of the thread, so the rule of the
+cutter would not be enough for them. But none of them is optional today: `pthread_exit`
+refers to `__velc_tsd_destructors`, `__velc_robust_cleanup` and `__velc_tls_drop` by strong
+names, so each program with threads has them. Who makes one of them optional has to answer
+the question of the table first. The checker asks for it, since it refuses a hook without
+a line in `NEEDS`.
+
+`NEEDS` in `tools/archive_check.py` has the functions of the third column. The checker
+follows the undefined names from each of them, and from each piece of state of the hook, and
+the hook has to be among what is loaded. The list itself is read from the source: nobody
+proves that a function which is missing there needs no hook.
