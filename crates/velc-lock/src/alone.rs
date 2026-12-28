@@ -33,9 +33,7 @@ pub struct Raw<T>(pub *mut T);
 
 impl<T> Clone for Raw<T> {
     #[inline(always)]
-    fn clone(&self) -> (r: Self)
-        ensures r == *self,
-    {
+    fn clone(&self) -> Self {
         *self
     }
 }
