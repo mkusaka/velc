@@ -223,7 +223,34 @@ int main(int argc, char **argv)
 	_exit(0);
 }
 
-#elif defined THREAD /* the end of a thread. Nothing of it is optional today */
+#elif defined HELD /* a stream that an ended thread had, for a later thread with the same number */
+static FILE *f;
+static int number;
+static void *owner(void *p)
+{
+	number = gettid();
+#if HELD == 0
+	flockfile(f);
+#else
+	if (ftrylockfile(f)) say("not free");
+#endif
+	return 0;
+}
+int main(int argc, char **argv)
+{
+	pthread_t t;
+	f = fopen("/dev/null", "r");
+	pthread_create(&t, 0, owner, 0);
+	pthread_join(t, 0);
+	/* The number of a thread is the first word of its record that has it. */
+	int *own = (void *)pthread_self();
+	while (*own != gettid()) own++;
+	*own = number;
+	say(ftrylockfile(f) ? "locked" : "taken");
+	_exit(0);
+}
+
+#elif defined THREAD /* the end of a thread. This is not optional */
 static pthread_key_t key;
 static tss_t tss;
 static pthread_mutex_t m;
