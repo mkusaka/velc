@@ -2,6 +2,7 @@
 #include "record.h"
 #include <wchar.h>
 #include <locale.h>
+#include "../../strtod/hex-once.h"
 
 static const char *const fixed[] = {
 	"", " ", "+", "-", ".", "0", "-0", "0.", ".0", "-.0e5", "+.e1", "1", "-1", "9", "123456789",

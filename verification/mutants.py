@@ -2669,6 +2669,11 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
+    # One rounding of a hexadecimal long double: the tail is a bit below the integer part.
+    ("strtod", "binary80.rs", "hex_shape", "{(2*first+1,0,bias,up)}", "{(2*first,0,bias,up)}"),
+    ("strtod", "binary80.rs", "hex_shape", "{(2*first+1,0,bias,up)}", "{(2*first+1,tail,bias,up)}"),
+    ("strtod", "binary80.rs", "hex_shape", "as u16+up as u16)", "as u16)"),
+    ("strtod", "binary80.rs", "hex_shape", "if p<32 && tail!=0", "if p<32 && first%2==0 && tail!=0"),
     ("core", MEM + "compare.rs", "read_mask64/2", "let r = !((lo as u64) | ((hi as u64) << 32));",
      "let r = !((hi as u64) | ((lo as u64) << 32));"),
     ("core", MEM + "compare.rs", "read_mask64/2", "joined(m0, m1, m2, m3)", "joined(m1, m0, m2, m3)"),

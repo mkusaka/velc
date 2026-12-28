@@ -308,12 +308,6 @@ fn scan_flags(flags:i32,narrow:bool,early:bool)->(r:i32)
 {if narrow||early{flags}else{flags&32}}
 
 #[inline(always)]
-fn split_round(mode:u32,negative:bool,precision:i32,low_bit:bool,tail:bool)->(r:bool)
-    ensures r==((mode==1&&negative || mode==2&&!negative)&&
-                 -1<=precision<32 && low_bit&&tail)
-{(mode==1&&negative || mode==2&&!negative)&&-1<=precision&&precision<32&&low_bit&&tail}
-
-#[inline(always)]
 fn half_carry_policy(negative:bool,mode:u32,q:u64,upper:bool,lower:bool,x87_tie:bool)->(r:u8)
     ensures r==if negative&&mode==0&&q<=1&&upper&&x87_tie {1u8}
        else if !negative&&mode!=0&&q==0&&lower&&x87_tie {2u8}else{0u8}
@@ -332,17 +326,6 @@ fn guard_shape(negative:bool,mode:u32,q:u64,comparison:i32)->(r:(u32,bool))
     let width=if negative&&mode==0&&comparison>=0{3-q as u32}else{1};
     (width,negative&&mode==0&&q==0)
 }
-
-// Two separate nearest additions with an x87 bias. A 31-bit
-// target has a two-unit normalized grid; once the integer part
-// ties to even, the remaining <1-unit tail cannot trigger a
-// second nearest addition. The initial oddification makes the
-// low quotient bit the complete tie decision for this stage.
-#[inline(always)]
-fn nearest_split(mode:u32,precision:i32,tail:bool,odd_q:bool,fallback:bool)->(r:bool)
-    ensures r==if mode==0&&precision==31&&tail{odd_q}else{fallback}
-{if mode==0&&precision==31&&tail{odd_q}else{fallback}}
-
 
 pub(super) open spec fn cut_word(d:Seq<u64>,whole:int)->u64 {
     if 0<=whole<d.len() {d[whole]} else {0}
@@ -2931,7 +2914,22 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
             assert(q==x/y && q>=0x8000000000000000u64 && tail==residual_cell(x%y,y,false));
             assert(tail<=3);
         }
-        Compact80Plan::Ready{negative,end,e,q,tail,_witness:Ghost((start,digits.p,digits.fraction,exp,scale))}
+        let ghost w=(start,digits.p,digits.fraction,exp,scale);
+        // The contract in its own terms. Without this the proof depends on what else is in the file.
+        proof {
+            let image=src.decimal_view();
+            let a=dec_prefix_value(image,start as int,digits.p as int)*vstd::arithmetic::power::pow(5,if scale>0 {scale as nat}else{0});
+            let d=vstd::arithmetic::power::pow(5,if scale<0 {(-scale) as nat}else{0});
+            let floor=e as int-scale as int;
+            let x=sig63_a(a,floor);
+            let y=sig63_d(d,floor);
+            assert(floor==_floor as int);
+            assert(ratio_ge(a,d,floor) && !ratio_ge(a,d,floor+1));
+            assert(q==x/y);
+            assert(tail==residual_cell(x%y,y,false));
+            assert(w.0==start && w.1==digits.p && w.2==digits.fraction && w.3==exp && w.4==scale);
+        }
+        Compact80Plan::Ready{negative,end,e,q,tail,_witness:Ghost(w)}
     }else{
         Compact80Plan::Fallback
     }
@@ -3535,37 +3533,12 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         x87_tie,
     );
     let ieee_up = half != 1 && up(mode, a.negative, inexact, cmp, a.sticky, q & 1 != 0);
-    let precision = (e as i64 - min_sub + 1).min(f.frac as i64 + 1) as i32;
-    let parts = if MUSL_COMPAT && a.hex && a.n.bits() > 32 {
-        let (odd, tail) = a.n.cut_bits((a.n.bits() - 32) as usize);
-        Some((odd, tail || a.sticky))
-    } else {
-        None
-    };
-    let round_up = if let Some((_, tail)) = parts {
-        nearest_split(mode, precision, tail, q & 1 != 0, ieee_up)
-    } else {
-        ieee_up
-    };
-    if round_up {
-        q += 1;
-    }
-    // For finite hex input the reference can round the integer part
-    // and its nonzero fractional tail separately. Preserve that only
-    // under the explicit pinned-musl policy, not the IEEE gate.
-    let intermediate_staged = if let Some((odd, tail)) = parts {
-        split_round(mode, a.negative, precision, odd, tail)
-    } else {
-        false
-    };
-    if intermediate_staged && precision >= 0 {
+    if ieee_up {
         q += 1;
     }
     let mut en = e.max(f.emin);
     if q >= (2u64 << f.frac) {
-        // An odd value was rounded twice, away from zero. The reference
-        // rounds it once more to the wider step of the next exponent.
-        q = (q >> 1) | (q & 1);
+        q >>= 1;
         en += 1;
     }
     if en > f.emax {
@@ -3573,8 +3546,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     }
     let mant = 1u64 << f.frac;
     if q < mant {
-        let tiny_away = !intermediate_staged
-            && q == 1
+        let tiny_away = q == 1
             && cmp < 0
             && ((mode == 1 && a.negative) || (mode == 2 && !a.negative))
             && (e as i64) < min_sub;
@@ -3582,7 +3554,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         let hex_bias_zero =
             a.hex && (e as i64) < min_sub - 1 && mode == 0 && a.n.power_of_two() && !a.sticky;
         let hex_narrow_zero = a.hex && (e as i64) < min_sub - 1 && tiny_nearest && !hex_bias_zero;
-        let renormalized = !a.hex && round_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
+        let renormalized = !a.hex && ieee_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
         let range = if if MUSL_COMPAT {
             (q == 0 || !a.hex) && inexact && !hex_narrow_zero && !renormalized
         } else {

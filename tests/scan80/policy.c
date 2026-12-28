@@ -30,7 +30,7 @@ int main(void){
         if(fesetround(FE_UPWARD)||feclearexcept(FE_ALL_EXCEPT))return 2;
         errno=91;
         const int got=kind?fscanf(file,"%Lf%n",&out,&n):sscanf(edge,"%Lf%n",&out,&n);
-        if(got!=1||n!=(int)sizeof(edge)-2||!cell(&out,EXACT_POLICY?1:2,0)) return 3;
+        if(got!=1||n!=(int)sizeof(edge)-2||!cell(&out,1,0)) return 3;
         for(unsigned j=10;j<16;j++)if(bytes[j]!=0x58)return 4;
         if(errno!=(EXACT_POLICY?ERANGE:91))return 5;
         if(kind && (fgetc(file)!='!'||fclose(file)))return 6;

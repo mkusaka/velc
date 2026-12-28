@@ -11,7 +11,7 @@ for t in carry hexadecimal; do
     cp "$src/"{standalone.rs,lib.rs,binary80.rs,binary80.S,decimal_workspace.rs,wide_source.rs,limbs.rs} "$out/$t/"
     case "$t" in
     carry) old='else if q==u64::MAX {(J,true)}'; new='else if q==u64::MAX {(0,true)}';;
-    hexadecimal) old='(first+1,0,bias)'; new='(first,0,bias)';;
+    hexadecimal) old='(2*first+1,0,bias,up)'; new='(2*first,0,bias,up)';;
     esac
     python3 - "$out/$t/binary80.rs" "$old" "$new" <<'PY'
 from pathlib import Path

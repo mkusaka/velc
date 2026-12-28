@@ -56,24 +56,25 @@ fn infinity80(mode:u32,negative:bool)->(out:bool)
     ensures out==(mode==0||mode==1&&negative||mode==2&&!negative)
 {mode==0||mode==1&&negative||mode==2&&!negative}
 
+/// Integer part, tail and exponent of the bias for the two additions of the stage,
+/// and how many places the first two moved up. If fewer than 32 bits are wanted, the
+/// tail becomes one bit below the integer part, so that only one addition rounds.
+/// musl adds a tail behind an odd integer part on its own, and rounds twice.
 #[inline(always)]
-#[allow(clippy::manual_is_multiple_of)]
-fn hex_shape(e:i32,negative:bool,first:u64,tail:u64)->(r:(u64,u64,u16))
+fn hex_shape(e:i32,negative:bool,first:u64,tail:u64)->(r:(u64,u64,u16,i32))
     requires 0x80000000<=first<=0xffffffff,tail<0x2000000000
-    ensures 0x80000000<=r.0<=0xffffffff,r.1<0x2000000000,
-        (e+16446<32 && tail>0 && first%2==0)
-            ==> r.0==first+1 && r.1==0,
-        !(e+16446<32 && tail>0 && first%2==0)
-            ==> r.0==first && r.1==tail,
-        e+16446>=64 ==> r.2==0
+    ensures
+        (e+16446<32 && tail>0) ==> r.0==2*first+1 && r.1==0 && r.3==1,
+        !(e+16446<32 && tail>0) ==> r.0==first && r.1==tail && r.3==0,
+        r.2==if e+16446>=64 {0int} else {
+            16383+95+r.3-(if e+16446<0 {0int} else {e+16446})+if negative {0x8000int} else {0int}
+        }
 {
     let quantum=e as i64+16446;
     let p=if quantum<0{0}else{quantum};
-    let bias=if p>=64{0}else{sign_exp(negative,(16383+95-p) as u16)};
-    if p<32 && tail!=0 && first%2==0 {
-        assert(first!=0xffffffff);
-        (first+1,0,bias)
-    }else{(first,tail,bias)}
+    let up:i32=if p<32 && tail!=0 {1} else {0};
+    let bias=if p>=64{0}else{sign_exp(negative,(16383+95-p) as u16+up as u16)};
+    if up==1 {(2*first+1,0,bias,up)} else {(first,tail,bias,up)}
 }
 
 #[inline(always)]
@@ -203,8 +204,8 @@ fn reference_hex<const W: usize>(
     let first = (norm >> 37) as u64;
     let tail = (norm as u64) & ((1u64 << 37) - 1);
     let e = (a.scale + bits as i64 - 1) as i32;
-    let (x, t, b) = hex_shape(e, a.negative, first, tail);
-    let mut r = unsafe { __velc_hex80_stage(x, t, b, e - 31, a.negative) };
+    let (x, t, b, up) = hex_shape(e, a.negative, first, tail);
+    let mut r = unsafe { __velc_hex80_stage(x, t, b, e - 31 - up, a.negative) };
     let err = if r.se >> 16 != 0 { 34 } else { 0 };
     r.se &= 0xffff;
     (r, err, 0)

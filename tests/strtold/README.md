@@ -22,7 +22,8 @@ normal and very tiny decimal conversions and both locale entry points.
 
 Independent gates:
 - The default uses explicit staged x87 reference arithmetic, including
-  separate guarded prefix/tail operations for hex, native binary80
+  separate guarded prefix/tail operations for hex (one rounding only, unlike
+  musl, see ../strtod/hex-once.h), native binary80
   scaling, and pinned deep decimal normalization near capped dyadic
   boundaries. Compare exact result bits, all fenv flags, errno and
   consumed bytes with the pinned x86-64 musl reference.

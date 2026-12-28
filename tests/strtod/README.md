@@ -13,18 +13,19 @@ The single policy switch is MUSL_COMPAT, true by default. The optional
 separate build --cfg velc_fp_exact_ieee uses rational rounding rather
 than pinned C-library quirks. Do not enable the alternate mode when
 claiming musl ABI behavior. The default native implementation models
-reference-specific staged directed hex rounding, exact x87
+reference-specific exact x87
 guard-boundary/cancellation around the first two subnormal intervals,
 and matching errno/status conventions. These rules classify numeric
 states and thresholds, not fixture strings. Full proofs that they
 reproduce all internal musl/x87 cases are not supplied.
 
-The difference is substantive. For
+A hexadecimal number is rounded once in both modes, unlike in musl 1.2.6
+(M27 in docs/porting/musl-differences.tsv). For
 0x1279.5e13638c14da0d939b5d6819020b1e93e23fc159d65eeea03bc32b73a7ep-20
 in FE_UPWARD, binary32 0x3b93caf1 is the smallest representable value
-above the exact input (IEEE-mode result). The musl 1.2.6 result is
-0x3b93caf2, which the default mode reproduces. Other policy conflict
-families include signed zero from intermediate cancellation, decimal
+above the exact input; musl gives 0x3b93caf2. On such a number the
+comparisons give musl another one with the same answer, which it rounds
+once (hex-once.h). Policy conflict families include signed zero from intermediate cancellation, decimal
 guard distances near negative subnormal halfway values, errno
 signaling on hexadecimal over/underflow, and flags set by an
 intermediate x87 stage rather than by one exact rounding.
@@ -34,7 +35,7 @@ intermediate x87 stage rather than by one exact rounding.
 Run bash check.sh. One compiled C caller object is linked independently
 with pinned musl, the default velc static modules, and the alternate
 velc object. compare.py is the strict default gate: result bits, end
-pointer, errno and standard exception flags; no skips. oracle.py is
+pointer, errno and standard exception flags; no skips, but see hex-once.h. oracle.py is
 the independent exact Fraction rounding gate: binary bits, all modes
 and both precisions, including signed zero. It is not an errno oracle.
 The current corpus covers 158,336 exact default calls against musl,

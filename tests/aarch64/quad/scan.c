@@ -1,5 +1,6 @@
 /* Floating input items of sscanf, which use the __velc_scan_float* entries. */
 #include "record.h"
+#include "../../strtod/hex-once.h"
 
 /* scan.o also refers to the wide-stream hooks of the stdio unit. sscanf never
  * reaches them, so the test does not need that unit. */
@@ -35,18 +36,20 @@ int main(int argc, char **argv)
 			sprintf(text, "0x%llx.%llxp%d", (unsigned long long)next(), (unsigned long long)next(),
 				(int)(next() % 300) * (i % 3 ? 1 : -56) - 60);
 		for (mode = 0; mode < 4; mode++) {
-#define SCAN(name, type, format, ...) do { \
-	struct record r = {.in = {i}}; type x = 0; int used = -1; begin(); \
-	int got = sscanf(s, format, __VA_ARGS__ &used); r.extra = got * 1000 + used; \
+#define SCAN(name, type, whole, bits, emin, format, ...) do { \
+	struct record r = {.in = {i}}; type x = 0; int used = -1; struct hex_once h; begin(); \
+	int changed = whole && hex_once_item(&h, s, bits, emin); changed = HEX_ONCE(changed); \
+	if (changed) fesetround(h.mode); \
+	int got = sscanf(changed ? h.text : s, format, __VA_ARGS__ &used); if (changed) used = h.end; r.extra = got * 1000 + used; \
 	memcpy(r.out, &x, sizeof x); finish(&r, name); } while (0)
 #define A &x,
 #define NONE
-			SCAN("scan-f", float, "%f%n", A);
-			SCAN("scan-lf", double, "%lf%n", A);
-			SCAN("scan-Lf", long double, "%Lf%n", A);
-			SCAN("scan-5Lf", long double, "%5Lf%n", A);
-			SCAN("scan-*f", float, "%*f%n", NONE);
-			SCAN("scan-*Lf", float, "%*Lf%n", NONE);
+			SCAN("scan-f", float, 1, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG, "%f%n", A);
+			SCAN("scan-lf", double, 1, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG, "%lf%n", A);
+			SCAN("scan-Lf", long double, 1, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG, "%Lf%n", A);
+			SCAN("scan-5Lf", long double, 0, 0, 0, "%5Lf%n", A);
+			SCAN("scan-*f", float, 0, 0, 0, "%*f%n", NONE);
+			SCAN("scan-*Lf", float, 0, 0, 0, "%*Lf%n", NONE);
 		}
 	}
 	return fclose(stream) != 0;

@@ -5,10 +5,13 @@
 #include <aio.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <fenv.h>
+#include <float.h>
 #include <fnmatch.h>
 #include <limits.h>
 #include <locale.h>
 #include <malloc.h>
+#include <math.h>
 #include <nl_types.h>
 #include <pthread.h>
 #include <regex.h>
@@ -173,6 +176,45 @@ static int translate(uint32_t n, size_t size)
 	textdomain("d");
 	return 0;
 }
+static int M27(void)
+{
+	/* The next float above is the first one, and musl gives the second. */
+	float up, down;
+	fesetround(FE_UPWARD);
+	up = strtof("0x1ffffff0f", 0);
+	fesetround(FE_DOWNWARD);
+	down = strtof("-0x1ffffff0f", 0);
+	fesetround(FE_TONEAREST);
+	return up == 0x1p33f && down == -0x1p33f;
+}
+
+static int M27_users(void)
+{
+	float wide, item;
+	fesetround(FE_UPWARD);
+	wide = wcstof(L"0x1ffffff0f", 0);
+	int n = sscanf("0x1ffffff0f", "%f", &item);
+	fesetround(FE_TONEAREST);
+	return wide == 0x1p33f && n == 1 && item == 0x1p33f;
+}
+
+static int M27_double(void)
+{
+	/* 31 bits are left: 0x40000000.c and 0x40000001.4 of the last one, to nearest. */
+	return strtod("0x80000001.8p-1075", 0) == 0x40000001 * 0x1p-1074 && strtod("0x80000002.8p-1075", 0) == 0x40000001 * 0x1p-1074;
+}
+
+static int M27_long(void)
+{
+	char s[40];
+	int low = LDBL_MIN_EXP - LDBL_MANT_DIG;
+	long double want = scalbnl(0x40000001, low);
+	snprintf(s, sizeof s, "0x80000001.8p%d", low - 1);
+	if (strtold(s, 0) != want) return 0;
+	snprintf(s, sizeof s, "0x80000002.8p%d", low - 1);
+	return strtold(s, 0) == want;
+}
+
 static int M36(void)
 {
 	translate(0, 128);
@@ -459,6 +501,7 @@ static int M93(void)
 static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
+	C(M27), {"M27", M27_users}, {"M27", M27_double}, {"M27", M27_long},
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99),

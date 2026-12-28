@@ -129,6 +129,9 @@ Chosen differences:
   program can replace some of them.
 - `mkstemp` and its relatives take their names from the kernel's random source.
 - `fmal` is correctly rounded where musl's binary128 version is not.
+- `strtof` and its relatives round a hexadecimal number once. musl rounds twice
+  where fewer than 32 bits are wanted, so that `0x1ffffff0f` with `FE_UPWARD`
+  becomes `0x1.000002p+33` instead of `0x1p+33`.
 - `iconv` follows the standard for the four-byte characters of GB18030. musl
   gives other characters after U+D7FF, for example U+3404C for U+10000.
 - `iconv` refuses an unknown escape in ISO-2022-JP with `EILSEQ`. musl adds the
@@ -142,8 +145,6 @@ Chosen differences:
 
 - Some mathematical functions may differ from the exact value as musl does. The
   suites compare with musl, not with exact values, except for `fmal`.
-- `strtof` and its relatives round a hexadecimal number twice, as musl does. With
-  `FE_UPWARD`, `0x1ffffff0f` becomes `0x1.000002p+33` instead of `0x1p+33`.
 - `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
 - `pthread_setspecific` and `pthread_getspecific` check that the key was not
   deleted, which musl does not, and take a little longer.

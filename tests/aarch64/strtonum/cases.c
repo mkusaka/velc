@@ -10,6 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include "../../strtod/hex-once.h"
+
+static double by_atof(const char *s, char **end) { (void)end; return atof(s); }
+HEX_ONCE_ONE(double, by_atof, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG)
 
 static uint64_t state;
 static uint64_t next(void)
@@ -155,7 +159,7 @@ static void reals(void)
 	fesetround(MODES[below(4)]);
 	switch (below(8)) {
 	case 0: end = 0; RUN("null", double, 8, strtod(text, 0)); break;
-	case 1: end = 0; RUN("atof", double, 8, atof(text)); break;
+	case 1: end = 0; RUN("atof", double, 8, once_by_atof(text, 0)); break;
 	case 2: if (used < 255) { widen(); RUNW("wcstod", double, 8, wcstod(wide, &wend)); } break;
 	case 3: if (used < 255) { widen(); RUNW("wcstold", long double, 16, wcstold(wide, &wend)); } break;
 	case 4: if (used < 255) { widen(); RUNW("wcstof", float, 4, wcstof(wide, &wend)); } break;
@@ -166,9 +170,16 @@ static void reals(void)
 		static const unsigned char kinds[] = {0, 1, 2, 3, 3, 3, 0, 1, 2, 3, 3};
 		int k = below(11), n = -1, r;
 		float f = 7; double d = 7; long double l = 7;
+		struct hex_once h;
+		int changed = k == 0 ? hex_once_item(&h, text, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)
+			: k == 1 ? hex_once_item(&h, text, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG)
+			: k == 2 ? hex_once_item(&h, text, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG) : 0;
+		const char *s = text;
+		if ((changed = HEX_ONCE(changed))) { s = h.text; fesetround(h.mode); }
 		errno = 0; feclearexcept(FE_ALL_EXCEPT);
-		r = kinds[k] == 0 ? sscanf(text, forms[k], &f, &n) : kinds[k] == 1 ? sscanf(text, forms[k], &d, &n)
-			: kinds[k] == 2 ? sscanf(text, forms[k], &l, &n) : sscanf(text, forms[k], &n);
+		r = kinds[k] == 0 ? sscanf(s, forms[k], &f, &n) : kinds[k] == 1 ? sscanf(s, forms[k], &d, &n)
+			: kinds[k] == 2 ? sscanf(s, forms[k], &l, &n) : sscanf(s, forms[k], &n);
+		if (changed) n = h.end;
 		note(forms[k], &r, 4, n);
 		note("f", &f, 4, 0); note("d", &d, 8, 0); note("L", &l, 16, 0);
 	} }

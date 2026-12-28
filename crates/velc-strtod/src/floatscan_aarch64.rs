@@ -2,7 +2,8 @@
 //!
 //! The conversion follows musl 1.2.6 src/internal/floatscan.c operation by
 //! operation, so results, end positions, errno and exceptions agree in every
-//! rounding mode. `long double` is the software binary128 type `Q`. Decimal
+//! rounding mode. Only `hexfloat` rounds once where musl rounds twice.
+//! `long double` is the software binary128 type `Q`. Decimal
 //! numbers first go through `scaled`, which is not from musl; its results are
 //! those of musl because both round the exact value once.
 //!
@@ -257,11 +258,14 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32) -> Q {
     if bits < MANT_DIG {
         bias = Q::pow2(32 + MANT_DIG - bits - 1).copysign(unit);
     }
-    if bits < 32 && !y.is_zero() && x & 1 == 0 {
-        x += 1;
-        y = Q::ZERO;
-    }
-    y = bias + unit * Q::from_u64(u64::from(x)) + unit * y;
+    let whole = unit * Q::from_u64(u64::from(x));
+    y = if bits < 32 && !y.is_zero() {
+        // The wanted bit is above those of `y`, so for the rounding `y` is like one
+        // half. musl adds `x` and `y` one after the other, and rounds twice.
+        bias + (whole + unit * HALF)
+    } else {
+        bias + whole + unit * y
+    };
     y = y - bias;
     if y.is_zero() {
         set_errno(ERANGE);

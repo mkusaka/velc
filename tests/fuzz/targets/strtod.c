@@ -6,6 +6,13 @@
 #include <stdlib.h>
 #include <wchar.h>
 #include "fuzz.h"
+#define HEX_ONCE(changed) instead("hex-twice", changed)
+#include "../../strtod/hex-once.h"
+
+static float in_locale(const char *s, char **end) { return strtof_l(s, end, (locale_t)0); }
+static double by_atof(const char *s, char **end) { (void)end; return atof(s); }
+HEX_ONCE_ONE(float, in_locale, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)
+HEX_ONCE_ONE(double, by_atof, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG)
 
 const char *const fuzz_words[] = {"0x", "0X1.", "p", "p-1074", "p+1023", "e", "e-308", "e+308", "e-4951", "e4932", "inf", "INFINITY", "nan", "nan(", "NaN(a_1)", "-", "+", ".",
 	"000000000", "999999999", "4.9406564584124654", "2.2250738585072011e-308", "1.7976931348623157e308", "3.4028235677973366e38", "1.40129846e-45",
@@ -31,8 +38,8 @@ void fuzz_one(void)
 	case 0: f = strtof(s, &end); break;
 	case 1: d = strtod(s, &end); break;
 	case 2: l.value = strtold(s, &end); break;
-	case 3: d = atof(s); break;
-	case 4: d = strtod(s, 0); f = strtof_l(s, &end, (locale_t)0); break;
+	case 3: d = once_by_atof(s, 0); break;
+	case 4: d = strtod(s, 0); f = once_in_locale(s, &end); break;
 	case 5: f = wcstof(w, &wend); break;
 	case 6: d = wcstod(w, &wend); break;
 	case 7: l.value = wcstold(w, &wend); break;

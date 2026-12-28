@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <wchar.h>
 #include <wctype.h>
+#include "../strtod/hex-once.h"
 
 _Static_assert(sizeof(wchar_t)==4&&sizeof(long double)==16&&LDBL_MANT_DIG==64,"SysV x86_64 binary80");
 struct Result { uint32_t id;uint8_t mode,which;uint16_t se;uint64_t mant;int32_t used,err,flags,reserved; };

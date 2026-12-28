@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <fenv.h>
+#include "hex-once.h"
 static uint64_t buf[4096];static unsigned used;
 static void flush(void){size_t n=used*sizeof *buf;char *p=(char*)buf;while(n){ssize_t k=write(1,p,n);if(k<=0)_exit(18);p+=k;n-=(size_t)k;}used=0;}
 static void out(uint64_t x){buf[used++]=x;if(used==4096)flush();}
