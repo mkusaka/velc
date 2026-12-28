@@ -649,8 +649,9 @@ class Crate(Unit):
 def limits():
     # A wrong allocator or loop must not take the machine.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    # gaps/formats.c writes files of 2 GiB, the longest output that printf can count.
-    resource.setrlimit(resource.RLIMIT_FSIZE, (3 << 30, 3 << 30))
+    # gaps/formats.c writes files of 2 GiB, the longest output that printf can count,
+    # and vector/smoke.c a few bytes behind the first 4 GiB.
+    resource.setrlimit(resource.RLIMIT_FSIZE, (5 << 30, 5 << 30))
 
 
 def quiet(command, limit):

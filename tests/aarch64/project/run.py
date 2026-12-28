@@ -54,7 +54,7 @@ MORE = {
     "tests/thread/wait.c": ["wait-run.c"],
 }
 # Statuses of success that the scripts give in another form.
-SUCCESS = {"tests/pshared-barrier/smoke.c": 71}
+SUCCESS = {"tests/fsmeta/smoke.c": 31, "tests/pshared-barrier/smoke.c": 71, "tests/xattr/smoke.c": 65}
 # execpath makes links to its own argv[0] in other directories.
 OWN_NAME = {"tests/execpath/smoke.c": "/proc/self/cwd/test"}
 # Programs whose comparison says nothing on AArch64.

@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 _Static_assert(sizeof(sigset_t) == 128 && _Alignof(sigset_t) == 8, "musl sigset ABI");
 #define APPBITS 0xfffffffc7fffffffUL
@@ -20,16 +21,8 @@ static int tail(const sigset_t *s) {
 #define CHK(p) do { if (!(p)) { (void)write(1, "failed:" #p "\n", sizeof("failed:" #p "\n")-1); return 19; } } while (0)
 static volatile sig_atomic_t seen;
 static void catch(int n) { if (n == SIGUSR1) ++seen; }
-static pid_t mypid(void) {
-    long n = 39;
-    __asm__ volatile("syscall": "+a"(n): : "rcx","r11","memory");
-    return (pid_t)n;
-}
 static long raw_mask(const sigset_t *set, sigset_t *old) {
-    long n = 14;
-    register long count __asm__("r10") = 8;
-    __asm__ volatile("syscall": "+a"(n):"D"((long)SIG_SETMASK),"S"(set),"d"(old),"r"(count):"rcx","r11","memory");
-    return n;
+    return syscall(SYS_rt_sigprocmask, SIG_SETMASK, set, old, 8);
 }
 
 int main(void) {
@@ -83,9 +76,9 @@ int main(void) {
     CHK(sigprocmask(SIG_SETMASK,&old,0) == 0 && seen == 1);
     CHK(sigpending(&pending) == 0 && !sigismember(&pending,SIGUSR1));
 
-    CHK(kill(mypid(),0) == 0);
-    CHK(kill(mypid(),SIGUSR1) == 0 && seen == 2);
-    CHK(kill(mypid(),65) == -1 && errno == EINVAL);
+    CHK(kill((int)syscall(SYS_getpid),0) == 0);
+    CHK(kill((int)syscall(SYS_getpid),SIGUSR1) == 0 && seen == 2);
+    CHK(kill((int)syscall(SYS_getpid),65) == -1 && errno == EINVAL);
     CHK(raise(65) == -1 && errno == EINVAL);
     CHK(raise(0) == 0 && seen == 2);
     CHK(raise(SIGUSR1) == 0 && seen == 3);
