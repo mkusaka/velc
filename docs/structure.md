@@ -149,6 +149,7 @@ The layers need more moves than the cycles, because other edges went upwards too
 | errno, plain `read`/`open`/`close`, `getenv`, auxiliary vector | `velc-base` | used below the threads |
 | `vdso.rs`, `__clock_gettime` | `velc-base` | timed waits |
 | words of the locks on maps and threads | `velc-lock` | a word stands with its protocol |
+| `__velc_xid_mode` | `velc-lock` | a flag without a protocol: no proof reads it. It stands with the list of threads, whose creation sets it |
 | `read`, `write`, `close`, `dup`, ... of `runtime` | `velc-os` | start code does not need them |
 | `sockets.rs` | `velc-os` | `syslog` and `mq_notify` need sockets, not the resolver |
 | `getdate`, `initgroups` | `velc-misc` | they read files |
@@ -227,6 +228,14 @@ A shared folder is included by up to 80 units, too many for one step. So its cra
 change from `#[path]` to the import in groups. Until the last one, the folder is compiled both ways. `shared` in `crates.tsv`
 names it: `tools/crates.py` counts its files as those of the crate, `verification/static.py` records what they trust, and `map.py check` lists the units that
 still include it. If there are none any more, the check fails until the files are in the crate.
+
+The folder may already be that of the crate, as with `velc-lock`. A file compiled both ways must not define a static: the
+library would have two, and two threads could take two different locks for one. `map.py check` refuses it, so the
+five words of `velc-lock` come last. A `Lock` of a unit and one of the crate are two types; no proof about one speaks of
+the other.
+
+A function that makes a right from nothing, such as `live_signed`, is `pub` in `velc-lock` because units call it.
+`static.py --makers` lists the files that name one and refuses any other.
 
 `tools/structure/moved.py source REVISION` lists every item that a commit moved, marked, changed, added or removed.
 `moved.py objects BEFORE AFTER` compares the unit objects, function by function. Both belong to the review of a move.

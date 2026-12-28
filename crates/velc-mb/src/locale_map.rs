@@ -366,6 +366,6 @@ pub(super) fn title(map: Option<&'static Map>) -> [u8; NAME_ROOM] {
     map.map_or_else(|| field(b"C"), |map| map.name)
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use sleeping::Lock;

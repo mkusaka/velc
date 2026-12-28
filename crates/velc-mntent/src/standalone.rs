@@ -13,7 +13,7 @@ mod caller;
 mod errno;
 #[path = "../../velc-lock/src/locked.rs"]
 mod locked;
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use alone::Raw;
 use caller::{at, at_mut, filled};

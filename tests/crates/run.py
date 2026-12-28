@@ -284,6 +284,36 @@ for crate in real.uses:
                     expect(f"{crate} on {machine}, {what}: refused", False)
                 except SystemExit:
                     expect(f"{crate} on {machine}, {what}: refused", True)
+# Who makes a right from nothing is recorded for all units and crates, however the maker is named.
+everything = out / "everything"
+shutil.copytree(root / "crates", everything)
+
+
+def named():
+    try:
+        static.check_makers(everything)
+    except SystemExit as error:
+        return str(error)
+    return None
+
+
+expect("the makers are named where it is recorded", named() is None, named())
+for what, text in {
+    "a call": "fn planted(a: &AtomicI32) { let t = velc_lock::proof::live_signed(a); }",
+    "a call after an import": "use velc_lock::seen::comer;",
+    "another name for it": "use velc_lock::{alone, seen::{Comer, comer as other}};",
+    "the function as a value": "const PLANTED: unsafe fn() -> Alone = velc_lock::alone::Alone::claim;",
+    "a method": "fn planted(l: &Lock) { unsafe { l.reopen() } }",
+    "a trusted function out of the macro": "velc_lock::kernel_calls! { signed }",
+    "two lines": "fn planted(a: &AtomicU32) { proof::\n    live_marked\n    (a); }",
+}.items():
+    for name in ("velc-fnmatch/src/lib.rs", "velc-base/src/arch/mod.rs", "velc-wait/src/standalone.rs"):
+        path = everything / name
+        right = path.read_text()
+        path.write_text(f"{right}\n{text}\n")
+        expect(f"{what} in {name}: refused", named() is not None)
+        path.write_text(right)
+expect("the makers again", named() is None, named())
 # The build itself asks: with one of them it proves nothing, and no unit gets the crate.
 crate = next(iter(real.uses))
 path = copy / f"crates/{crate}/src/lib.rs"

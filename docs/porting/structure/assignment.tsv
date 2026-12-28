@@ -205,7 +205,7 @@ name crates/velc-rt/src/lib.rs:__velc_vm_lock	velc-lock	1	2		the words of a prot
 name crates/velc-rt/src/lib.rs:__velc_threads_lock	velc-lock	1	2		the words of a protocol stand with its proof
 name crates/velc-rt/src/lib.rs:__velc_threads_first	velc-lock	1	2		the words of a protocol stand with its proof
 name crates/velc-rt/src/lib.rs:__velc_live_threads	velc-lock	1	2		the words of a protocol stand with its proof
-name crates/velc-rt/src/lib.rs:__velc_xid_mode	velc-lock	1	2		the words of a protocol stand with its proof
+name crates/velc-rt/src/lib.rs:__velc_xid_mode	velc-lock	1	2		a flag without a protocol, with the list of threads
 file crates/velc-posix/src/vdso.rs	velc-base	1	1		timed waits need the clock below the threads
 name crates/velc-rt/src/startup_checks.rs:aux_update	velc-base	1	1		used by auxv.rs
 name crates/velc-rt/src/startup_checks.rs:empty_aux	velc-base	1	1		used by auxv.rs

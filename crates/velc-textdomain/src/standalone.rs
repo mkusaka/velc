@@ -87,6 +87,6 @@ pub unsafe extern "C" fn ngettext(
     unsafe { dngettext(core::ptr::null(), key, plural, n) }
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use sleeping::Lock;

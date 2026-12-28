@@ -1,6 +1,6 @@
 musl	velc	branches	result	test	notes
-src/thread/__lock.c:__lock	velc-lock/src/lib.rs:Lock::acquire	9	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
-src/thread/__lock.c:__unlock	velc-lock/src/lib.rs:Lock::release	2	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
+src/thread/__lock.c:__lock	velc-lock/src/sleeping.rs:Lock::acquire	9	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
+src/thread/__lock.c:__unlock	velc-lock/src/sleeping.rs:Lock::release	2	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
 src/thread/__set_thread_area.c:__set_thread_area	velc-rt/src/lib.rs:init_tls	0	same	every program	
 src/thread/x86_64/__set_thread_area.s:__set_thread_area	velc-rt/src/lib.rs:init_tls	0	same	every program	x86-64 only, not run here
 src/thread/__syscall_cp.c:sccp	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	

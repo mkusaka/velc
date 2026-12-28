@@ -142,6 +142,6 @@ pub unsafe extern "C" fn pthread_atfork(pre: Handler, par: Handler, child: Handl
     }
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use sleeping::Lock;

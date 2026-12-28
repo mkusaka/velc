@@ -11,7 +11,7 @@ use vstd::prelude::*;
 verus! {
 
 /// What each owner of the lock leaves for the next one.
-pub(crate) trait Rule: Send {
+pub trait Rule: Send {
     spec fn good(self) -> bool where Self: Sized;
 }
 
@@ -20,7 +20,7 @@ pub(crate) trait Rule: Send {
 struct Inside<T>(UnsafeCell<T>);
 
 #[verifier::reject_recursive_types(T)]
-pub(crate) struct Locked<T> {
+pub struct Locked<T> {
     lock: Lock,
     inside: Inside<T>,
 }
@@ -40,14 +40,14 @@ impl<'a, T> Seat<'a, T> {
 /// The state, for the owner of the lock. Without `leave` nobody gets the lock again.
 #[must_use]
 #[verifier::reject_recursive_types(T)]
-pub(crate) struct Held<'a, T> {
+pub struct Held<'a, T> {
     state: &'a mut T,
     seat: Seat<'a, T>,
 }
 
 impl<T: Rule> Locked<T> {
     #[verifier::external_body]
-    pub(crate) const fn new(state: T) -> Self
+    pub const fn new(state: T) -> Self
         requires state.good(),
     {
         Self { lock: Lock::new(), inside: Inside(UnsafeCell::new(state)) }
@@ -67,7 +67,7 @@ impl<T: Rule> Locked<T> {
 
     /// Get the lock, and with it the state.
     #[inline(always)]
-    pub(crate) fn enter(&self) -> (r: Held<'_, T>)
+    pub fn enter(&self) -> (r: Held<'_, T>)
         ensures r.state().good(),
     {
         let key = self.lock.acquire();
@@ -77,11 +77,11 @@ impl<T: Rule> Locked<T> {
 
 impl<T> Held<'_, T> {
     #[inline(always)]
-    pub(crate) closed spec fn state(self) -> T { *self.state }
+    pub closed spec fn state(self) -> T { *self.state }
 
     /// The state, as long as the lock is not given back.
     #[inline(always)]
-    pub(crate) fn state_mut(&mut self) -> (r: &mut T)
+    pub fn state_mut(&mut self) -> (r: &mut T)
         ensures *r == old(self).state(), *final(r) == final(self).state(),
     {
         &mut *self.state
@@ -91,7 +91,7 @@ impl<T> Held<'_, T> {
 impl<T: Rule> Held<'_, T> {
     /// Release the lock. The next owner relies on the state.
     #[inline(always)]
-    pub(crate) fn leave(self)
+    pub fn leave(self)
         requires self.state().good(),
     {
         let seat = self.seat;
@@ -108,13 +108,13 @@ unsafe impl<T: Send> Sync for Locked<T> {}
 impl<T> Locked<T> {
     /// Get the lock before a fork and keep it.
     #[inline(always)]
-    pub(crate) fn close(&self) {
+    pub fn close(&self) {
         self.lock.close();
     }
     /// # Safety
     /// As for `Lock::reopen`.
     #[inline(always)]
-    pub(crate) unsafe fn reopen(&self) {
+    pub unsafe fn reopen(&self) {
         // SAFETY: the promise of the caller.
         unsafe { self.lock.reopen() };
     }

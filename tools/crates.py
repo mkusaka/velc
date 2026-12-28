@@ -24,8 +24,8 @@ checks and what not is in docs/assumptions.md; tests/crates/run.py tries to get 
 Before a crate is proved, its files may trust only what verification/static.py records, and afterwards the
 report has to name what is recorded there.
 
-While the files of velc-base move there, some of them are still in shared folders that units include
-as well. The column `shared` of crates.tsv names these folders; they count as files of the crate.
+While files move into crates, some folders have files that units still include and compile again. The column
+`shared` of crates.tsv names these folders, and they count as files of the crate. It may be the crate's own folder.
 """
 import argparse
 import csv
@@ -117,7 +117,7 @@ class Crates:
 
     def homes(self, crate):
         """The folders of its files."""
-        return [self.root / f"crates/{folder}/src" for folder in (crate, *self.shared.get(crate, ()))]
+        return [self.root / f"crates/{folder}/src" for folder in dict.fromkeys((crate, *self.shared.get(crate, ())))]
 
     def outputs(self, crate, chain):
         name = self.name(crate)

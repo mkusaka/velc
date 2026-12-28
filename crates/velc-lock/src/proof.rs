@@ -13,22 +13,22 @@ use core::sync::atomic::{AtomicI32, AtomicU32};
 use vstd::prelude::*;
 
 #[cfg(verus_keep_ghost)]
-pub(crate) mod crowd;
+pub mod crowd;
 #[cfg(verus_keep_ghost)]
-pub(crate) mod crowd_steps;
-pub(crate) mod futex;
+pub mod crowd_steps;
+pub mod futex;
 #[cfg(verus_keep_ghost)]
-pub(crate) mod history;
+pub mod history;
 #[cfg(verus_keep_ghost)]
-pub(crate) mod ledger;
+pub mod ledger;
 #[cfg(verus_keep_ghost)]
-pub(crate) mod shared;
+pub mod shared;
 #[cfg(verus_keep_ghost)]
-pub(crate) mod steps;
-pub(crate) mod word;
+pub mod steps;
+pub mod word;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
-pub(crate) mod shared {
+pub mod shared {
     pub struct Shared;
     pub struct SharedCrowd;
     pub struct Share;
@@ -38,17 +38,19 @@ pub(crate) mod shared {
 }
 // Not every component needs all.
 #[allow(unused_imports)]
-pub(crate) use futex::{crowd_parking, dozing, kernel_calls, parking};
+pub use futex::{crowd_parking, dozing, kernel_calls, parking};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
+// Two of these have steps of the same name, which nobody calls through here.
+#[allow(ambiguous_glob_reexports)]
 #[cfg(verus_keep_ghost)]
-pub(crate) use {
+pub use {
     crowd::*, crowd_steps::*, futex::*, history::*, ledger::*, shared::*, steps::*,
     vstd::open_atomic_invariant_in_proof, word::Permission,
 };
 #[cfg(not(verus_keep_ghost))]
 #[allow(unused_imports)]
-pub(crate) use {
+pub use {
     futex::Queue,
     shared::{Crowd, Meaning, Past, Share, Shared, SharedCrowd},
 };

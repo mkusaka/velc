@@ -53,7 +53,7 @@ verus! {
 /// The markers are the reason that these do not go to another thread, and that `bare`
 /// refuses what has them.
 #[verifier::external_body]
-pub(crate) tracked struct Eyes {
+pub tracked struct Eyes {
     no_copy: NoCopy,
     thread: core::marker::PhantomData<*mut ()>,
     mark: core::marker::PhantomPinned,
@@ -74,12 +74,12 @@ impl Eyes {
 /// Only for a type whose values every thread may use. An invariant is one if its
 /// content may go from thread to thread.
 #[inline(always)]
-pub(crate) proof fn everywhere<T: Sync>() {}
+pub proof fn everywhere<T: Sync>() {}
 
 /// The same question for the content of an invariant that has raw pointers. These are
 /// not `Send` either, but every type is `Unpin` that has no `Eyes` in it.
 #[inline(always)]
-pub(crate) proof fn bare<T: Unpin>() {}
+pub proof fn bare<T: Unpin>() {}
 
 /// Where the threads of the system are, by their number.
 #[inline(always)]
@@ -105,7 +105,7 @@ pub open spec fn calls(p: Present) -> bool { p.id() == callers() && 0 < p.key() 
 /// The right of one call of one thread to give back what the thread owns (`owner.rs` of
 /// `velc-wait`). The marker is the reason that it does not go to another thread.
 #[verifier::external_body]
-pub(crate) tracked struct Hand { no_copy: NoCopy, thread: core::marker::PhantomData<*mut ()> }
+pub tracked struct Hand { no_copy: NoCopy, thread: core::marker::PhantomData<*mut ()> }
 
 impl Hand {
     /// The number of the thread, as Linux gives it.
@@ -116,17 +116,17 @@ impl Hand {
 /// What a thread needs in a call that waits for no other thread on an object. The first is
 /// at the count of `vm.rs` while the thread is there, the last in a `Look` while the thread
 /// gives something back.
-pub(crate) tracked struct Body { pub call: Option<Present>, pub eyes: Eyes, pub hand: Option<Hand> }
+pub tracked struct Body { pub call: Option<Present>, pub eyes: Eyes, pub hand: Option<Hand> }
 
 /// What a thread has when it comes from C.
-pub(crate) tracked struct Comer { pub who: Present, pub body: Body }
+pub tracked struct Comer { pub who: Present, pub body: Body }
 
 #[inline(always)]
-pub(crate) open spec fn fit(b: Body) -> bool { b.call is Some && calls(b.call->0) && moored(b.eyes) }
+pub open spec fn fit(b: Body) -> bool { b.call is Some && calls(b.call->0) && moored(b.eyes) }
 #[inline(always)]
-pub(crate) open spec fn able(b: Body) -> bool { fit(b) && b.hand is Some }
+pub open spec fn able(b: Body) -> bool { fit(b) && b.hand is Some }
 #[inline(always)]
-pub(crate) open spec fn came(c: Comer) -> bool { present(c.who) && able(c.body) }
+pub open spec fn came(c: Comer) -> bool { present(c.who) && able(c.body) }
 
 /// The one source of `Present`, `Eyes` and `Hand`, for an entry from C.
 ///
@@ -139,7 +139,7 @@ pub(crate) open spec fn came(c: Comer) -> bool { present(c.who) && able(c.body) 
 #[verifier::external_body]
 #[inline(always)]
 #[allow(dead_code)]
-pub(crate) unsafe fn comer() -> (r: Tracked<Comer>)
+pub unsafe fn comer() -> (r: Tracked<Comer>)
     ensures came(r@),
 {
     Tracked::assume_new()
@@ -191,7 +191,7 @@ pub open spec fn passes(a: Permission, b: Permission, before: Eyes, after: Eyes,
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+pub fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Result<u32, u32>)
     requires old(p).id() == unsigned::id(a), ready(*old(eyes), unsigned::id(a), from as int, order),
     ensures
@@ -209,7 +209,7 @@ pub(crate) fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Track
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn exchange_weak(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+pub fn exchange_weak(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Result<u32, u32>)
     requires old(p).id() == unsigned::id(a), ready(*old(eyes), unsigned::id(a), from as int, order),
     ensures
@@ -226,7 +226,7 @@ pub(crate) fn exchange_weak(a: &AtomicU32, from: u32, to: u32, order: Ordering, 
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn swap(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+pub fn swap(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
     requires old(p).id() == unsigned::id(a), gives(order),
     ensures
@@ -242,7 +242,7 @@ pub(crate) fn swap(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+pub fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires old(p).id() == unsigned::id(a), old(p).value() < u32::MAX,
     ensures
         final(p).id() == old(p).id(), changed(*old(p), *final(p), old(p).value() + 1),
@@ -257,7 +257,7 @@ pub(crate) fn add_one(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Track
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn subtract_one(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+pub fn subtract_one(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
     requires old(p).id() == unsigned::id(a), old(p).value() > 0, gives(order),
     ensures
         r == old(p).value(), final(p).id() == old(p).id(), changed(*old(p), *final(p), r - 1),
@@ -273,7 +273,7 @@ pub(crate) fn subtract_one(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn latest(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
+pub fn latest(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
     requires old(p).id() == unsigned::id(a),
     ensures
         r == old(p).value(), final(p).id() == old(p).id(), changed(*old(p), *final(p), r as int),
@@ -289,7 +289,7 @@ pub(crate) fn latest(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracke
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+pub fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     -> (r: (u32, Ghost<int>))
     requires p.id() == unsigned::id(a), order is Relaxed || gets(order) && !(order is AcqRel),
     ensures
@@ -312,7 +312,7 @@ pub(crate) fn read(a: &AtomicU32, order: Ordering, Tracked(p): Tracked<&Permissi
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
-pub(crate) fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
+pub fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1,
         order is Release,

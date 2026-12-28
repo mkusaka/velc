@@ -435,6 +435,6 @@ pub unsafe extern "C" fn shm_unlink(name: *const c_char) -> i32 {
     shm_finish(path(name).map(|p| unlink(&p)))
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use sleeping::Lock;

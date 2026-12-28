@@ -25,7 +25,7 @@ use vstd::prelude::*;
 
 macro_rules! word {
     ($module:ident, $atomic:ident, $value:ident) => {
-        pub(crate) mod $module {
+        pub mod $module {
             use super::*;
             verus! {
 

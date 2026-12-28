@@ -30,10 +30,10 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 
 #[cfg(verus_keep_ghost)]
 #[path = "guests.rs"]
-pub(crate) mod guests;
+pub mod guests;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
-pub(crate) mod guests {
+pub mod guests {
     pub struct Count;
     pub struct Empty;
     pub struct Guest;
@@ -82,7 +82,7 @@ fn words() -> (r: (&'static AtomicU32, &'static AtomicU32, Tracked<&'static Coun
 /// The eyes are those of the call: this can be in the middle of it.
 #[inline(always)]
 #[allow(dead_code)] // Some units only wait.
-pub(crate) fn enter(Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Guest>)
+pub fn enter(Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Guest>)
     requires calls(call),
     ensures r@.id() == names().guests, wider(*old(eyes), *final(eyes)), no_looser(*old(eyes), *final(eyes)),
 {
@@ -100,7 +100,7 @@ pub(crate) fn enter(Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut
 
 #[inline(always)]
 #[allow(dead_code)]
-pub(crate) fn leave(Tracked(guest): Tracked<Guest>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Present>)
+pub fn leave(Tracked(guest): Tracked<Guest>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Present>)
     requires guest.id() == names().guests,
     ensures calls(r@), wider(*old(eyes), *final(eyes)), no_looser(*old(eyes), *final(eyes)),
 {
@@ -181,7 +181,7 @@ fn look(inside: &AtomicU32, Tracked(inv): Tracked<&'static Count>, Tracked(eyes)
 /// Returns when no thread is inside that came before the call.
 #[inline(always)]
 #[allow(dead_code)] // Some units only enter.
-pub(crate) fn wait(Tracked(comer): Tracked<Comer>) -> (r: Tracked<Empty>)
+pub fn wait(Tracked(comer): Tracked<Comer>) -> (r: Tracked<Empty>)
     requires came(comer),
     ensures r@.place() >= comer.body.eyes.sees(names().inside),
 {

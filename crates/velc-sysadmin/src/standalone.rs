@@ -266,7 +266,7 @@ pub unsafe extern "C" fn pthread_setaffinity_np(
     }
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use sleeping::Lock;
 

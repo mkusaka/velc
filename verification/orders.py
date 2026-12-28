@@ -34,7 +34,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
-LOCK, STREAM, NORMAL = "velc-lock/src/lib.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
+LOCK, STREAM, NORMAL = "velc-lock/src/sleeping.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
 WORD, VM = "velc-lock/src/word.rs", "velc-lock/src/vm.rs"
 ALLOC, POOL = "velc-alloc/src/allocator.rs", "velc-alloc/src/pool.rs"

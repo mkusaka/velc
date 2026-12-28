@@ -14,7 +14,7 @@ use vstd::prelude::*;
 mod alone;
 #[path = "../../velc-lock/src/locked.rs"]
 mod locked;
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use locked::{Locked, Rule};
 

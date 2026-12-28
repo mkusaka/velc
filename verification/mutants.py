@@ -41,7 +41,7 @@ import crates  # noqa: E402
 # includes. The unit velc-NAME is a crate that units import, with its shared folders.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 CRYPT = "velc-crypt/src/"
-LOCK, VM = "velc-lock/src/lib.rs", "velc-lock/src/vm.rs"
+LOCK, VM = "velc-lock/src/sleeping.rs", "velc-lock/src/vm.rs"
 ENTRY, HEAP = "velc-contract/src/lib.rs", "velc-contract/src/heap.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"

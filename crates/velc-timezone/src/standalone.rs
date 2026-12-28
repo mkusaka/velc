@@ -1140,5 +1140,5 @@ extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
     }
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;

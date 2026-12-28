@@ -611,7 +611,7 @@ extern "C" fn dgettext(k: *const c_char, a: *const c_char) -> *mut c_char {
 
 #[path = "../../velc-pleval/src/grammar.rs"]
 mod grammar;
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 #[path = "../../velc-pleval/src/value.rs"]
 mod value;

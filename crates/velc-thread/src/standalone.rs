@@ -845,7 +845,7 @@ unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
     }
 }
 
-#[path = "../../velc-lock/src/lib.rs"]
+#[path = "../../velc-lock/src/sleeping.rs"]
 mod sleeping;
 use sleeping::{Lock, proof};
 #[path = "../../velc-lock/src/seen.rs"]

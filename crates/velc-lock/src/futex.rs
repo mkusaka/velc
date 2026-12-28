@@ -130,6 +130,7 @@ pub uninterp spec fn word_at(address: usize) -> int;
 /// The ordinary compiler gets a function without the contract, because the macro
 /// `verus` cannot erase `atomically`. Both objects must be equal, so the two
 /// cannot differ in what they do.
+#[macro_export]
 macro_rules! kernel_calls {
     ($module:ident, $atomic:ident, $value:ident;
      wait($a:ident, $op:ident, $seen:ident, $time:ident) if $can:expr => $wait:block
@@ -182,10 +183,11 @@ macro_rules! kernel_calls {
         }
     };
 }
-pub(crate) use kernel_calls;
+pub use kernel_calls;
 
 /// The two futex calls of a lock that wakes one thread, made of `kernel_wait` and
 /// `kernel_wake`: each thing that the kernel does is a step of `steps.rs`.
+#[macro_export]
 macro_rules! parking {
     ($module:ident, $atomic:ident, $value:ident; wake($act:ident) if $given:expr) => {
         verus! {
@@ -259,10 +261,11 @@ macro_rules! parking {
         }
     };
 }
-pub(crate) use parking;
+pub use parking;
 
 /// The two futex calls of a lock whose release wakes all, in the same way with the
 /// steps of `crowd_steps.rs`.
+#[macro_export]
 macro_rules! crowd_parking {
     ($module:ident, $atomic:ident, $value:ident; wake($at:ident: $place:ty => $id:path)) => {
         verus! {
@@ -329,13 +332,14 @@ macro_rules! crowd_parking {
         }
     };
 }
-pub(crate) use crowd_parking;
+pub use crowd_parking;
 
 /// The futex wait of an object with an invariant of its own. The component names
 /// the type of the invariant and where its state has the word and the line. It
 /// also has `place`, `sleeps_at`, `awaits`, `dozes`, `on_sleep` and `on_return`, which
 /// say when a thread may sleep, what it has before, while and after it does so, and
 /// that each thing that the kernel does is a step.
+#[macro_export]
 macro_rules! dozing {
     ($module:ident, $atomic:ident, $value:ident; $inv:ty; $c:ident => $word:expr, $queue:expr) => {
         verus! {
@@ -392,4 +396,4 @@ macro_rules! dozing {
         }
     };
 }
-pub(crate) use dozing;
+pub use dozing;

@@ -12,7 +12,7 @@ verus! {
 /// No other thread of the process runs, and none starts, as long as this exists.
 #[verifier::external_body]
 #[must_use]
-pub(crate) struct Alone(core::marker::PhantomData<*mut ()>);
+pub struct Alone(core::marker::PhantomData<*mut ()>);
 
 impl Alone {
     /// # Safety
@@ -21,7 +21,7 @@ impl Alone {
     /// program runs.
     #[verifier::external_body]
     #[inline(always)]
-    pub(crate) unsafe fn claim() -> Self {
+    pub unsafe fn claim() -> Self {
         Self(core::marker::PhantomData)
     }
 }
@@ -29,7 +29,7 @@ impl Alone {
 /// The address of something that other threads know too. To use the memory takes a
 /// right of its own.
 #[repr(transparent)]
-pub(crate) struct Raw<T>(pub(crate) *mut T);
+pub struct Raw<T>(pub *mut T);
 
 impl<T> Clone for Raw<T> {
     #[inline(always)]
@@ -46,17 +46,17 @@ impl<T> Copy for Raw<T> {}
 #[verifier::external_body]
 #[verifier::reject_recursive_types(T)]
 #[repr(transparent)]
-pub(crate) struct Settled<T>(UnsafeCell<T>);
+pub struct Settled<T>(UnsafeCell<T>);
 
 impl<T: Copy + Send + Sync> Settled<T> {
     #[verifier::external_body]
-    pub(crate) const fn new(value: T) -> Self {
+    pub const fn new(value: T) -> Self {
         Self(UnsafeCell::new(value))
     }
 
     #[verifier::external_body]
     #[inline(always)]
-    pub(crate) fn get(&self) -> T {
+    pub fn get(&self) -> T {
         // SAFETY: `set` runs while there is no other thread, and gives no reference
         // away.
         unsafe { *self.0.get() }
@@ -64,7 +64,7 @@ impl<T: Copy + Send + Sync> Settled<T> {
 
     #[verifier::external_body]
     #[inline(always)]
-    pub(crate) fn set(&self, alone: &mut Alone, value: T) {
+    pub fn set(&self, alone: &mut Alone, value: T) {
         let _ = alone;
         // SAFETY: nobody else reads now, since the caller is the only thread.
         unsafe { *self.0.get() = value }

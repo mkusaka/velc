@@ -3,6 +3,7 @@
 
 usage: static.py UNIT REPORT        an x86-64 report, and the source of the unit
        static.py --source UNIT...   only what the sources trust, for any target
+       static.py --makers           only who makes a right from nothing, in all units and crates
 
 tools/crates.py asks here about each crate that units import, before and after its proof: `check_crate` and
 `check_proofs`. tests/crates/run.py plants what they have to refuse.
@@ -11,6 +12,8 @@ import json
 from pathlib import Path
 import re
 import sys
+
+CRATES = Path(__file__).resolve().parents[1] / "crates"
 units = {
     "cancel": (3, {"": "bypass interrupted terminates"}),
     "cryptmd5": (107, {"legacy": "padding_position step crypt formatted value healthy __crypt_md5", "common": "encode Line::push Line::append Line::digits Line::close Line::groups", "digest": "clear"}),
@@ -373,7 +376,7 @@ units = {
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
     ("contract", "errno"): 1,
-    ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
+    ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
@@ -399,7 +402,7 @@ trust = {
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
     ("lock", "word"): {"exchange", "exchange_weak", "swap", "recalled", "Permission"},
     ("lock", "proof"): {"live_signed", "live_marked"},
-    ("lock", "lib"): {"pause"},
+    ("lock", "sleeping"): {"pause"},
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.
     ("lock", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
@@ -566,6 +569,32 @@ trust = {
 }
 
 
+# All functions of velc-lock with a proof, but no `spec fn` and nothing that is trusted.
+LOCKS = (
+    "alone::Raw::clone locked::Held::leave locked::Held::state_mut locked::Locked::enter seen::bare "
+    "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
+    "sleeping::give_back sleeping::park sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
+    "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
+    "sleeping::proof::crowd::on_crowd_return sleeping::proof::crowd::on_crowd_sleep "
+    "sleeping::proof::crowd::on_crowd_wake sleeping::proof::crowd::on_enter sleeping::proof::crowd::on_exit "
+    "sleeping::proof::crowd::open_crowd sleeping::proof::crowd::recall "
+    "sleeping::proof::crowd_steps::crowd_stays_calm sleeping::proof::crowd_steps::done_for_ever "
+    "sleeping::proof::futex::ticket sleeping::proof::history::History::begin "
+    "sleeping::proof::history::History::follow sleeping::proof::history::History::remember "
+    "sleeping::proof::ledger::Entry::associative sleeping::proof::ledger::Entry::commutative "
+    "sleeping::proof::ledger::Entry::op_unit sleeping::proof::ledger::Entry::unit_valid "
+    "sleeping::proof::ledger::Entry::valid_op sleeping::proof::ledger::new_book sleeping::proof::ledger::no_share "
+    "sleeping::proof::ledger::settle sleeping::proof::shared::advance sleeping::proof::shared::on_claim "
+    "sleeping::proof::shared::on_release sleeping::proof::shared::on_return sleeping::proof::shared::on_sleep "
+    "sleeping::proof::shared::on_take sleeping::proof::shared::on_wake sleeping::proof::shared::open_lock "
+    "sleeping::proof::shared::restock sleeping::proof::steps::step_is_sound sleeping::proof::told "
+    "sleeping::proof::word::signed::glance sleeping::proof::word::signed::observe "
+    "sleeping::proof::word::unsigned::glance sleeping::proof::word::unsigned::observe sleeping::queue "
+    "sleeping::unpark sleeping::wait vm::enter vm::guests::for_all_threads vm::guests::on_come vm::guests::on_count "
+    "vm::guests::on_counted vm::guests::on_empty vm::guests::on_enter vm::guests::on_go vm::guests::on_inside "
+    "vm::guests::on_leave vm::guests::on_nobody vm::guests::on_rest vm::guests::on_rise vm::guests::on_wake "
+    "vm::guests::open_count vm::leave vm::look vm::rest vm::tell vm::wait vm::wait_for "
+)
 # The crates that units import, and the shared folders that they have for now. All of these words have to be
 # recorded for each file, so that nothing trusted comes in with a move or later; a file without a row has none.
 WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
@@ -575,9 +604,28 @@ crate_words = {
     "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
+    # the right of the only thread, and what is written with it
+    "velc-lock/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
+    # the line of the kernel and its two calls, which a unit makes with a macro
+    "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
+    # the state behind a lock
+    "velc-lock/src/locked.rs": {"verifier::external_body": 3, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 4},
+    # the one state of a word that is a lock
+    "velc-lock/src/proof.rs": {"verifier::external_body": 2, "assume_new": 2},
+    # what a thread has seen, the thread itself, and the atomic operations that say so
+    "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 6, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
+    # a pause, the futex call, and a lock that stays closed beyond a call
+    "velc-lock/src/sleeping.rs": {"verifier::external_body": 1, "verifier::exec_allows_no_decreases_clause": 1, "unsafe": 4, "assume_new": 1, "asm!": 2},
+    # the list of the threads, which no proof has
+    "velc-lock/src/threads.rs": {"unsafe": 9, "extern": 1, "global_asm!": 1},
+    # the two words of the runtime and the futex call
+    "velc-lock/src/vm.rs": {"unsafe": 3, "extern": 1, "global_asm!": 1, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
+    # the atomic operations, for each type of word
+    "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4},
 }
 # Of each crate and machine: how many items are proved at least, and some of them.
-crate_proofs = {("velc-base", "aarch64"): (2, "arch::valist::register_step arch::valist::quad_padding"), ("velc-base", "x86_64"): (0, "")}
+crate_proofs = {("velc-base", "aarch64"): (2, "arch::valist::register_step arch::valist::quad_padding"), ("velc-base", "x86_64"): (0, ""),
+                ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS)}
 
 
 def check_crate(crate, homes):
@@ -616,6 +664,73 @@ def check_proofs(crate, machine, report):
 # `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
 COMERS = {("thread", "release")}
+
+
+# These functions of velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
+# trusted functions. The crate has to export them, so every place in the units and crates that names one is recorded.
+# A function of the same name in another file is there too: nobody has to know which one is meant.
+MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "from_word", "recalled", "kernel_calls")
+makers = {
+    "velc-alloc/src/guarded.rs": {"reopen": 1},
+    "velc-alloc/src/pool.rs": {"reopen": 2},
+    "velc-cat/src/gettext.rs": {"reopen": 1},
+    "velc-dl/src/standalone.rs": {"claim": 1},
+    "velc-linux/src/linux.rs": {"comer": 3},
+    "velc-lock/src/futex.rs": {"kernel_calls": 1},
+    "velc-lock/src/locked.rs": {"reopen": 1},
+    "velc-lock/src/proof.rs": {"kernel_calls": 1},
+    "velc-lock/src/sleeping.rs": {"live_signed": 2, "kernel_calls": 1},
+    "velc-lock/src/vm.rs": {"kernel_calls": 1},
+    "velc-mb/src/locale_map.rs": {"reopen": 1},
+    "velc-mntent/src/standalone.rs": {"reopen": 1},
+    "velc-namedsem/src/standalone.rs": {"reopen": 1},
+    "velc-process/src/atfork.rs": {"reopen": 1},
+    "velc-process/src/standalone.rs": {"reopen": 1},
+    "velc-random/src/standalone.rs": {"reopen": 1},
+    "velc-rt/src/lib.rs": {"claim": 2},
+    "velc-rt/src/loaded.rs": {"claim": 4},
+    "velc-scan/src/text.rs": {"claim": 2},
+    "velc-stdio/src/sink.rs": {"claim": 1},
+    "velc-stdio/src/stream_lock.rs": {"live_marked": 4, "kernel_calls": 1},
+    "velc-stdio/src/streams.rs": {"reopen": 1},
+    "velc-sync/src/standalone.rs": {"kernel_calls": 1},
+    "velc-sysadmin/src/standalone.rs": {"from_word": 1},
+    "velc-thread/src/standalone.rs": {"comer": 2, "from_word": 2},
+    "velc-thread_meta/src/standalone.rs": {"from_word": 1},
+    "velc-thread_sync_extra/src/standalone.rs": {"comer": 5, "recalled": 1, "kernel_calls": 1},
+    "velc-timezone/src/standalone.rs": {"reopen": 1},
+    "velc-tsd/src/standalone.rs": {"reopen": 1},
+    "velc-wait/src/cond.rs": {"recalled": 1, "kernel_calls": 2},
+    "velc-wait/src/gate.rs": {"kernel_calls": 2},
+    "velc-wait/src/normal.rs": {"kernel_calls": 2},
+    "velc-wait/src/robust.rs": {"comer": 1, "claim": 2},
+    "velc-wait/src/standalone.rs": {"comer": 8},
+}
+
+
+def named_makers(source):
+    """{maker: how often it is called, named with a path or imported}"""
+    found = {}
+    for name in MAKERS:
+        n = len(re.findall(rf"(?<!fn )(?<!macro_rules! )\b{name}\s*(?:::\s*<[^()]*>\s*)?[(!]|::\s*{name}\b(?!\s*[(!:])", source))
+        n += sum(len(re.findall(rf"(?<!::)\b{name}\b", use)) for use in re.findall(r"\buse\s[^;]*;", source))
+        if n:
+            found[name] = n
+    return found
+
+
+def check_makers(crates):
+    """All files of the units and crates name the makers where it is recorded, and nowhere else."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/structure"))
+    import moved
+    found = {}
+    for path in sorted(crates.rglob("*.rs")):
+        source = path.read_text()
+        if any(name in source for name in MAKERS) and (names := named_makers(moved.bare(source, marks=True))):
+            found[str(path.relative_to(crates))] = names
+    if found != makers:
+        wrong = {p: found.get(p) for p in sorted({*found, *makers}) if found.get(p) != makers.get(p)}
+        raise SystemExit(f"review who makes a right from nothing: {wrong}")
 
 
 def check_comers(owner, path, source):
@@ -723,7 +838,11 @@ def main():
     if sys.argv[1] == "--source":
         for name in sys.argv[2:]:
             check_source(name)
+        check_makers(CRATES)
         print(f"{len(sys.argv) - 2} units trust only what is recorded")
+    elif sys.argv[1:] == ["--makers"]:
+        check_makers(CRATES)
+        print(f"{len(makers)} files make rights from nothing, as recorded")
     else:
         unit, output = sys.argv[1:]
         check_source(unit)

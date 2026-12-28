@@ -65,7 +65,7 @@ WRITES = {
         "velc-lock/src/word.rs": {"exchange": ["a.compare_exchange order Relaxed"], "exchange_weak": ["a.compare_exchange_weak order Relaxed"], "swap": ["a.swap order"]},
     },
     "the only word of its object: the lock, once, and the lock of the list of threads": {
-        "velc-lock/src/lib.rs": {"attempt": ["signed::exchange(a) Acquire"], "queue": ["signed::swap(a) Acquire"], "give_back": ["signed::swap(a) Release"],
+        "velc-lock/src/sleeping.rs": {"attempt": ["signed::exchange(a) Acquire"], "queue": ["signed::swap(a) Acquire"], "give_back": ["signed::swap(a) Release"],
                                  "reset": ["self.0.store Release"], "acquire": ["attempt(self.0)"], "try_acquire": ["attempt(self.0)"],
                                  "release": ["give_back(self.0)"]},
         "velc-lock/src/threads.rs": {"lock": ["word().compare_exchange Acquire Relaxed", "word().swap Acquire"], "unlock": ["word().swap Release"],
@@ -109,7 +109,7 @@ STATICS = {"__velc_vm_lock": {
 # Outside of a function there are only names of symbols.
 CALL, POINTER = "a system call, which gets the address of a word", "reads the record of the thread"
 ASSEMBLY = {
-    "velc-lock/src/lib.rs": {"futex": CALL},
+    "velc-lock/src/sleeping.rs": {"futex": CALL},
     "velc-lock/src/vm.rs": {"call": CALL},
     SEM: {"futex": CALL},
     EXTRA: {"futex_addr": CALL},
