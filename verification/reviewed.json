@@ -2265,7 +2265,7 @@
     "sha256": "8f1cb0a8fcfb9f497ae48200575b062b76c15074f805b10292bb1c0fb0684b73"
   },
   "crates/velc-lock/src/lib.rs": {
-    "sha256": "3886470bdb7d3208ce362bceed74af4140c09ba5ae264418b05678ecbda3334e"
+    "sha256": "01dac9726f7d6112806001e9b00a2ffa3f0208761ec7db2ccd3826784dab9985"
   },
   "crates/velc-lock/src/locked.rs": {
     "external_bodies": [
@@ -2329,7 +2329,7 @@
     "sha256": "a6db0d559336b43001640f8c5cbbd3f04e0827da605844be151f60ed3cf89afe"
   },
   "crates/velc-lock/src/threads.rs": {
-    "sha256": "6785f6dd2b1b9a4139b08762d057564204fad179ebfccf5f8599ef462031d93f"
+    "sha256": "9aaf581a4196908d0258030a0188d0301f0942a72cbc12ccc8bc781b54e81b3a"
   },
   "crates/velc-lock/src/vm.rs": {
     "erased_view_construction_sites": 1,
@@ -3323,7 +3323,7 @@
     "linker_only": [
       "initgroups"
     ],
-    "sha256": "fbbe20a43f7dd36758d0c41f67af9e3c7433d988f15c429133c72a524929d958"
+    "sha256": "b15302e057cc9b33468e38151a9d0a7fa54467187f1f0dec51b0fea7e9f4ca49"
   },
   "crates/velc-shadow/src/standalone.rs": {
     "sha256": "256546d1e95dc32b8695d4e21cc8579c10e6de95474ee4e59f15d3ab0d81331b"
@@ -3861,7 +3861,7 @@
     "sha256": "0397257aec3e534385665652d60ad43c2e45187b7b210812a93b7a0d3a206239"
   },
   "crates/velc-thread/src/cancel_lease.rs": {
-    "sha256": "ffe01b3cc1439f196231db35410e32d3aa2df8c2b1082e1381288ca53586e8cb"
+    "sha256": "994b740f4c38c798443f2d0311b0810689bd9a40e9ddaf934bfa9003d2df689c"
   },
   "crates/velc-thread/src/cancel_modes.rs": {
     "sha256": "92e491e881250d7864ebb46c03b958238703d8ae3924dcad24c0b68bb2cd494b"
@@ -3879,7 +3879,7 @@
     "sha256": "569faa5bdc0977d578837fd0d52b7c4ab32f47cddd846fe37809eef2d722e2a2"
   },
   "crates/velc-thread/src/standalone.rs": {
-    "sha256": "164688f313367f2875bd81eee3d4581d9e4c308d24c4eadb5bef76f8aef84450"
+    "sha256": "f454ac281e7c122a4da957f55d151f63e2aec91704897b9cda0df89022aa7d66"
   },
   "crates/velc-thread/src/state.rs": {
     "sha256": "72ca1a245b8856b48ac411631b591f493b59e204ca94682cc6c292afeddb2c95"
@@ -4017,7 +4017,7 @@
       "value"
     ],
     "external_type": "struct Place",
-    "sha256": "0dbc1ab7409e62743faaf0f0ce29849130daf36c7f6fafff333d9f6b059487b2"
+    "sha256": "4b9af7f380b01d9bbec5300b4a7955b021a98d516e3f6de958ded6a5a05213de"
   },
   "crates/velc-vector/src/checks.rs": {
     "sha256": "c72e0f4fd83db1a75a6b9d0cd22986dd566db1612b832c8c9b971616c0eedbec"
@@ -7427,7 +7427,7 @@
     "sha256": "6bf1e990428e6f7ad09ac5ecebf1c168faf3c32c00a017dcdc3fef7e5581b27a"
   },
   "tests/search/smoke.c": {
-    "sha256": "1966fd4cbef171fc217299eb33e37821dbfb3b6bb71a3d0c26609a729c27e287"
+    "sha256": "56c1e5f567b9827171b45898979d516eb214bfbe38ea05a042c82d0ef115afc3"
   },
   "tests/seek-identity/README.md": {
     "sha256": "01d4cc846928f8bbaf9f8db1c9960aac0fc3c6b201ba637ab28e91fe483e3974"
@@ -8858,7 +8858,7 @@
     "sha256": "6d2acbb5d77023e8de3835600e2337285240e2001603f53074c3321f33684035"
   },
   "tools/structure/map.py": {
-    "sha256": "3353dd8f3566b5b968009df143a6fa8571309b1ef813cb01680c3f193b8f309a"
+    "sha256": "ee942f8844c376eafe970be4e857d87f06d88a1a8dee75e019288a65d7f7ce5b"
   },
   "tools/structure/moved.py": {
     "sha256": "7a0f0cedc83b7c989f803195939ba53d5644d7440fa0e984bb50571ded5fa75d"
@@ -9094,7 +9094,7 @@
     "sha256": "440682d339b64453804e306c88bca5ce14827a0ad9190a2cf06976ff50dcc7cc"
   },
   "verification/proof_map.py": {
-    "sha256": "c1488600f028a3a8e6dc43c85a75b16e86fa56a542930c44d5459d0a66db424c"
+    "sha256": "92a03cca601f64b6b4ffc0d9ddfc6c6f2907c3882d14470608f183bdec82f1a1"
   },
   "verification/real-math/README.md": {
     "sha256": "4cc05dfe7248bc76b7a4ab9831742cb3339188c83db7ffc7116661bc6a90fbaf"
@@ -9121,7 +9121,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "fca83df6136335f9b3ed70c63fbaed2cb290c7e0f85c44e5f9dd1e98e00050e9"
+    "sha256": "17de4cd04472ad0eee88cf157a344d6176e67ff016ba31de5f066eb94dd429f1"
   },
   "verification/symbol_origins.py": {
     "sha256": "8eb8495b76ba2498552f37fcdc230fe68684c5a5b6f371b5fcd3ace120b729dc"
