@@ -41,6 +41,7 @@ result of verify.py and build.sh, not of this script.
 """
 import collections
 import csv
+import functools
 import json
 import pathlib
 import re
@@ -170,6 +171,7 @@ class Unit:
 
     def __init__(self, everything, name, arch):
         self.all, self.name, self.arch = everything, name, arch
+        self.expansions = functools.cache(self.expansions)
         source = everything.source
         self.files = sorted(p for p in source.names.members[name] if arch in source.shipped(p).get(name, ()))
         by_name, self.made = source.index(self.files)
@@ -287,6 +289,11 @@ class Unit:
 class Everything:
     def __init__(self, entries, whole=frozenset(WHOLE), changed=None, assumptions=None):
         self.source = contracts.Source(ledger, changed)
+        # Keep caches local to this snapshot, including the altered inputs of --test.
+        self.named = functools.cache(self.named)
+        self.pointers = functools.cache(self.pointers)
+        self.given = functools.cache(self.given)
+        self.passed = functools.cache(self.passed)
         notes = (ROOT / ledger.NOTES).read_text()
         rows = ledger.ledger(self.source.facts, self.source.units, notes=notes)
         notes = notes.splitlines(keepends=True)
@@ -300,9 +307,9 @@ class Everything:
                 self.rows[row["_function"]].append(row)
         self.known, self.places = places((ROOT / ASSUMPTIONS).read_text() if assumptions is None else assumptions)
         self.whole, self.units, self.bodies = whole, {}, {}
-        self.macros = {}
+        self.macros, self.plain = {}, {}
         for path, text in self.source.text.items():
-            text = contracts.plain_text(text)
+            self.plain[path] = text = contracts.plain_text(text)
             # The way that is taken is not known, so all ways of a macro count.
             self.macros[path] = collections.defaultdict(list)
             for m in re.finditer(r"macro_rules!\s*(\w+)\s*\{", text):
@@ -334,7 +341,7 @@ class Everything:
 
     def given(self, path, macro):
         """The words in all uses of a macro in a file."""
-        text = contracts.plain_text(self.source.text[path])
+        text = self.plain[path]
         return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
 
     def passed(self, path, macro, name):
@@ -363,7 +370,7 @@ class Everything:
             if any(not re.fullmatch(r"\$\w+\s*:\s*\w+", part) for part in inner):
                 return None
             rows.append((bool(many), [re.match(r"\$\w+", part)[0] for part in inner]))
-        text = contracts.plain_text(self.source.text[path])
+        text = self.plain[path]
         for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text):
             use = closed(text, m.end() - 1)[1:-1]
             fits = False
