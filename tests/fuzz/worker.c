@@ -137,11 +137,11 @@ void put_at(const char *label, const void *p, const void *base)
 	put_int(label, p ? (const char *)p - (const char *)base : LLONG_MIN);
 }
 
-static void mark(const char *name)
+static void mark(const char *name, uint32_t flag)
 {
 	struct result *r = &S->result[side][now];
 	unsigned i;
-	r->flags |= UNCOMPARED;
+	r->flags |= flag;
 	if (side != VELC) return;
 	for (i = 0; i < NAMES - 1 && S->names[i][0] && strcmp(S->names[i], name); i++);
 	if (!S->names[i][0]) strncpy(S->names[i], name, sizeof S->names[i] - 1);
@@ -149,13 +149,17 @@ static void mark(const char *name)
 }
 int uncompared(const char *name, int condition)
 {
-	if (condition) mark(name);
+	if (condition) mark(name, UNCOMPARED);
 	return condition && side == MUSL;
 }
 int undefined(const char *name, int condition)
 {
-	if (condition) mark(name);
+	if (condition) mark(name, UNCOMPARED);
 	return condition;
+}
+void endless(const char *name, int condition)
+{
+	if (condition) mark(name, ENDLESS);
 }
 
 static void wake(unsigned state)

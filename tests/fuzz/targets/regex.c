@@ -31,6 +31,22 @@ static unsigned long copies(const unsigned char *p, size_t n)
 	return product * n;
 }
 
+/* Whether a back reference stands in the group that it names, and something is repeated. */
+static int refers_to_itself(const unsigned char *p, size_t n, int cflags)
+{
+	int extended = !!(cflags & REG_EXTENDED), itself = 0, repeat = 0;
+	size_t open[200], depth = 0, groups = 0;
+	for (size_t i = 0; i < n; i++) {
+		int plain = p[i] != '\\' || i + 1 == n;
+		i += !plain;
+		repeat |= p[i] == '*' ? plain : (p[i] == '+' || p[i] == '{') && plain == extended;
+		if (p[i] == '(' && plain == extended && depth < 200) open[depth++] = ++groups;
+		if (p[i] == ')' && plain == extended && depth) depth--;
+		if (!plain && p[i] >= '1' && p[i] <= '9') for (size_t k = 0; k < depth; k++) itself |= open[k] == p[i] - '0';
+	}
+	return itself && repeat;
+}
+
 /* How long a subject may be for a pattern with back references. Both matchers try every way through
  * it: about k to the power of the length if a group is repeated that has a repeat or an alternative.
  * With REG_ICASE a bracket is one transition for each letter besides that for its range. */
@@ -77,6 +93,7 @@ void fuzz_one(void)
 		int high = 0;
 		for (size_t i = 0; i < left(); i++) high |= rest()[i] > 127;
 		if (uncompared("regex-wide-reference", back && utf && high)) goto out;
+		endless("regex-endless", back && refers_to_itself(pattern, n, cflags));
 		char *s = text(rest(), left());
 		regmatch_t *m = room(count * sizeof *m);
 		status = CALL("regexec", int, regexec(&re, s, count, m, eflags));

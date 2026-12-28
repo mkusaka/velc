@@ -15,12 +15,12 @@ enum {
 	WORDS = 1 << 14,
 	VELC = 0, MUSL = 1,
 };
-enum { UNCOMPARED = 1, DIED = 2, LATE = 4, FRESH = 8 };
+enum { UNCOMPARED = 1, DIED = 2, LATE = 4, FRESH = 8, ENDLESS = 16 };
 enum { ASLEEP = 0, WORK = 1, DEAD = 2, QUIT = 3 };
 
 struct result {
 	uint32_t flags, size;       /* size of the output, also of what was not kept */
-	uint32_t name;              /* of the exclusion if UNCOMPARED */
+	uint32_t name;              /* of the exclusion if UNCOMPARED or ENDLESS */
 	uint32_t signal;            /* if DIED */
 	uint64_t pc, address, rest; /* rest: hash of the output behind OUTPUT_MAX */
 	uint64_t nanoseconds;

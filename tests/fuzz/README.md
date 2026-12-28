@@ -27,6 +27,7 @@ same `--work`, nor two `table` at all.
 | `exclusions.tsv` | every predicate that takes an input out of the comparison, the place in musl and the reason |
 
 `uncompared` still runs velc, which must not die; `undefined` runs neither.
+`endless` runs and compares both, but it is no finding if musl does not end and velc does.
 A class of inputs gets a predicate only for an error or undefined behaviour in
 musl that somebody has read there, or for a difference that docs/aarch64.md names,
 never because the results differ.

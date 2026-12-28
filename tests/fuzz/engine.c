@@ -157,6 +157,7 @@ static int verdict(unsigned i, char key[128])
 	else if (v->flags & LATE && !(m->flags & LATE)) snprintf(key, 128, "velc does not end");
 	else if (v->flags & UNCOMPARED) return 0;
 	else if (m->flags & DIED) snprintf(key, 128, "musl dies (signal %u)", m->signal);
+	else if (m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS) return 0;
 	else if (m->flags & LATE && !(v->flags & LATE)) snprintf(key, 128, "musl does not end");
 	else if (v->flags & LATE) return 0;
 	else if (v->size != m->size || v->rest != m->rest || memcmp(S->out[VELC][i], S->out[MUSL][i], v->size < OUTPUT_MAX ? v->size : OUTPUT_MAX)) {
@@ -373,9 +374,11 @@ static void look(struct input *batch, unsigned count, unsigned char *fresh)
 	for (unsigned i = 0; i < count; i++) {
 		const struct result *v = &S->result[VELC][i], *m = &S->result[MUSL][i];
 		bad += verdict(i, wrong[i]);
-		if (v->flags & UNCOMPARED) excluded[v->name]++;
+		/* An input that takes musl the whole limit is not kept either. */
+		int waited = m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS;
+		if (v->flags & UNCOMPARED || waited) excluded[v->name]++;
 		died += !!(v->flags & DIED), late += !!(v->flags & m->flags & LATE);
-		if (fresh) fresh[i] = v->flags & FRESH && !(v->flags & (DIED | LATE)) && !*wrong[i];
+		if (fresh) fresh[i] = v->flags & FRESH && !(v->flags & (DIED | LATE)) && !waited && !*wrong[i];
 	}
 	for (unsigned i = 0; i < count; i++) if (S->result[MUSL][i].nanoseconds) {
 		uint64_t v = S->result[VELC][i].nanoseconds, m = S->result[MUSL][i].nanoseconds;

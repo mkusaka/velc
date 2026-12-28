@@ -207,6 +207,21 @@ static int M41_outside(void)
 	return !regcomp(&r, "\\(a\\{1,\\}\\)\\1\\+", 0) && regexec(&r, s, 1, &m, 0) == REG_NOMATCH;
 }
 
+static int M99(void)
+{
+	/* A reference in the group that it names: the same empty match again and again. */
+	static const struct { const char *pattern, *text; int all, group; } cases[] = {
+		{"\\(a\\1\\+\\)\\1\\+", "aa", 2, 1}, {"\\(\\(a\\)\\1\\+\\)\\1\\+", "aa", 2, 1}, {"\\(\\(\\2\\)a\\)*", "a", 1, 1},
+	};
+	for (int i = 0; i < 3; i++) {
+		regex_t r;
+		regmatch_t m[2];
+		if (regcomp(&r, cases[i].pattern, 0) || regexec(&r, cases[i].text, 2, m, 0)) return 0;
+		if (m[0].rm_so || m[0].rm_eo != cases[i].all || m[1].rm_so || m[1].rm_eo != cases[i].group) return 0;
+		regfree(&r);
+	}
+	return 1;
+}
 static int M43(void)
 {
 	return fnmatch("a\xff", "ab", FNM_PATHNAME) == FNM_NOMATCH;
@@ -428,7 +443,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
-	C(M80), C(M93),
+	C(M80), C(M93), C(M99),
 };
 
 int main(int argc, char **argv)

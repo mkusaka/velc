@@ -41,9 +41,11 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address);
 
 /* Exclusions; exclusions.tsv has the reason of each name.
  * uncompared: only velc runs the call, and nothing of the input is compared.
- * undefined: the caller breaks the contract of C; nobody runs the call. */
+ * undefined: the caller breaks the contract of C; nobody runs the call.
+ * endless: musl may not end here. Both run the call, and only that is no finding. */
 int uncompared(const char *name, int condition);
 int undefined(const char *name, int condition);
+void endless(const char *name, int condition);
 
 /* The length of the UTF-8 character at s, or 0 if there is none. */
 static inline size_t character(const unsigned char *s, size_t n)

@@ -302,7 +302,7 @@ impl<'a> Subject<'a> {
 }
 
 /// The reading position of a matcher: between `prev` and `next`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Cursor {
     pub prev: u32,
     pub next: u32,
