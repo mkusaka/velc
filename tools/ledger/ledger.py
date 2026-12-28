@@ -170,15 +170,31 @@ def scan(root, files, binary=None):
 def reach(facts, unit_list, root, imported=False):
     """For every file: unit, targets and the cfg on the way to it; and its names from #[path].
 
-    A unit has the files that it compiles, and if asked also those of the crates that it imports."""
+    A unit has the files that it compiles, and if asked also those that it imports: the root of a crate, the modules
+    there that the unit names, and those that these name. If it names anything else of the root, it gets all."""
     libraries = {pathlib.PurePath(source).parts[1].replace("-", "_"): source for name, source, _ in unit_list if name.startswith("velc-")}
     ways, mounted = collections.defaultdict(list), collections.defaultdict(set)
+
+    def child(path, home, module, at, around, conditions, library):
+        """A module of a file, for the list below."""
+        place = os.path.join(str(pathlib.PurePath(path).parent) if at and not around else home, *around)
+        if at:
+            target = os.path.normpath(os.path.join(place, at))
+            mounted[target].add(module)
+            return target, os.path.dirname(target), conditions, library
+        flat, deep = os.path.join(place, module + ".rs"), os.path.join(place, module, "mod.rs")
+        target = next((t for t in (flat, deep) if t in facts), None)
+        if target is None:
+            raise Stop(f"{path}: module {module} was not found")
+        return target, os.path.join(place, module), conditions, library
+
     for name, source, arches in unit_list:
-        # Path, directory of its child modules, conditions.
-        todo = [(source, str(pathlib.PurePath(source).parent), ())]
-        inside = {source}
+        # Path, directory of its child modules, conditions, and the root of the imported crate that it is in.
+        todo = [(source, str(pathlib.PurePath(source).parent), (), None)]
+        # Of each crate that is imported: the modules of its root that nobody has named yet.
+        waiting = {}
         while todo:
-            path, home, cfg = todo.pop()
+            path, home, cfg, library = todo.pop()
             if path not in facts:
                 if not path.startswith("crates/"):
                     if not (root / path).exists():
@@ -191,26 +207,40 @@ def reach(facts, unit_list, root, imported=False):
             if imported:
                 # By `use`, or by a whole path in the code.
                 code = re.sub(r"//.*", "", (root / path).read_text()) if (root / path).exists() else ""
-                for full in ({full.split("::")[0] for _, full in fact["imports"]} | set(re.findall(r"(?<![\w:])(\w+)::", code))) & set(libraries):
-                    if (library := libraries[full]) not in inside:
-                        inside.add(library)
-                        todo.append((library, str(pathlib.PurePath(library).parent), cfg))
+                paths = {full for _, full in fact["imports"]}
+                if path == library:
+                    # What the root only passes on counts for who names it.
+                    paths, code = set(), re.sub(r"\buse\s[^;]*;", "", code)
+                paths |= set(re.findall(r"(?<![\w:])\w+(?:::\w+)+", code))
+                for full in sorted(paths):
+                    first, *rest = full.split("::")
+                    if first in libraries and libraries[first] != source:
+                        asked, whole = libraries[first], not rest
+                    elif library:
+                        asked, rest, whole = library, full.split("::"), False
+                    else:
+                        continue
+                    root_fact = facts[asked]
+                    if asked not in waiting:
+                        waiting[asked] = {m[0]: m for m in root_fact["modules"]}
+                        todo.append((asked, str(pathlib.PurePath(asked).parent), cfg, asked))
+                    children, passed = {m[0] for m in root_fact["modules"]}, dict(root_fact["imports"])
+                    named = set()
+                    # From outside the first name counts. Inside, `super` may stand for the root, so any of them may be a module.
+                    for name_ in rest if asked == library else rest[:1]:
+                        named |= {name_} & children or {passed.get(name_, "").split("::")[0]} & children
+                    if whole or (asked != library and not named):
+                        named = children
+                    for module in sorted(named & set(waiting[asked])):
+                        _, at, around, conditions = waiting[asked].pop(module)
+                        todo.append(child(asked, str(pathlib.PurePath(asked).parent), module, at, around, (*cfg, *conditions), asked))
+            if path == library:
+                continue  # Its modules come when they are named.
             here = str(pathlib.PurePath(path).parent)
             for module, at, around, conditions in fact["modules"]:
-                place = os.path.join(here if at and not around else home, *around)
-                conditions = (*cfg, *conditions)
-                if at:
-                    mounted[os.path.normpath(os.path.join(place, at))].add(module)
-                    target = os.path.normpath(os.path.join(place, at))
-                    todo.append((target, os.path.dirname(target), conditions))
-                    continue
-                flat, deep = os.path.join(place, module + ".rs"), os.path.join(place, module, "mod.rs")
-                target = next((t for t in (flat, deep) if t in facts), None)
-                if target is None:
-                    raise Stop(f"{path}: module {module} was not found")
-                todo.append((target, os.path.join(place, module), conditions))
+                todo.append(child(path, home, module, at, around, (*cfg, *conditions), library))
             for at, conditions in fact["includes"]:
-                todo.append((os.path.normpath(os.path.join(here, at)), home, (*cfg, *conditions)))
+                todo.append((os.path.normpath(os.path.join(here, at)), home, (*cfg, *conditions), library))
     return ways, mounted
 
 

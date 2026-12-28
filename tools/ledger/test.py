@@ -208,6 +208,27 @@ fn f(p: *const u8) {
                 ways, _ = ledger.reach(facts, units, root, imported=imported)
                 self.assertEqual({unit for unit, *_ in ways["crates/velc-lib/src/lib.rs"]}, users)
 
+    def test_an_import_brings_only_the_modules_that_are_named(self):
+        files = {"velc-lib/src/lib.rs": "pub mod a; pub mod b; pub mod c; pub mod d; pub use c::deep; pub fn f() {}",
+                 "velc-lib/src/a.rs": "use super::b::g; pub fn h() { g() }", "velc-lib/src/b.rs": "// super::d\npub fn g() {}",
+                 "velc-lib/src/c.rs": "pub mod deep { }", "velc-lib/src/d.rs": "",
+                 "velc-one/src/standalone.rs": "use velc_lib::a::h;", "velc-two/src/standalone.rs": "use velc_lib::deep;",
+                 "velc-three/src/standalone.rs": "fn g() { velc_lib::b::g() }", "velc-four/src/standalone.rs": "use velc_lib::{b, f};",
+                 "velc-five/src/standalone.rs": "use velc_lib::*;", "velc-six/src/standalone.rs": "use velc_lib as l; fn g() { l::d::x() }"}
+        units = [(n, f"crates/velc-{n}/src/standalone.rs", BOTH) for n in ("one", "two", "three", "four", "five", "six")]
+        units.append(("velc-lib", "crates/velc-lib/src/lib.rs", BOTH))
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root)
+            for name, text in files.items():
+                path = root / "crates" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
+            ways, _ = ledger.reach(facts, units, root, imported=True)
+        every = {"velc-lib", "four", "five", "six"}
+        for module, users in {"lib": {"one", "two", "three"}, "a": {"one"}, "b": {"one", "three"}, "c": {"two"}, "d": set()}.items():
+            self.assertEqual({unit for unit, *_ in ways[f"crates/velc-lib/src/{module}.rs"]}, every | users, module)
+
     def test_unknown_cfg_and_missing_module(self):
         with self.assertRaises(SystemExit):
             one("#[cfg(feature = \"x\")] fn f(p: *const u8) { unsafe { p.read(); } }")
