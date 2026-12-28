@@ -213,7 +213,7 @@ core and thirteen expanded cases to build, link, bind and pass on both
 musl v1.2.6 and velc. This runner does not trust the upstream Makefile exit
 status or count a missing, skipped, failed or timed-out case as passed.
 `make thread-tests` compares native threads, mutex/conditions, once/barriers,
-unnamed semaphores, FILE locking, TSD and concurrent TLS for the tested
+unnamed semaphores, FILE locking, TSD, concurrent TLS and the dynamic linker for the tested
 settings. Cancellation, robust and priority-inheritance mutexes follow musl.
 These are finite tests; atomics, the Linux kernel and assembly
 remain trust boundaries rather than end-to-end concurrency proofs.
