@@ -32,6 +32,7 @@ pub ghost struct Line {
 pub tracked struct Queue {}
 
 impl Queue {
+    #[inline(always)]
     pub uninterp spec fn view(&self) -> Line;
 }
 
@@ -41,9 +42,11 @@ pub uninterp spec fn has_private() -> bool;
 
 /// Whether the operations with this flag do anything. Otherwise the kernel
 /// answers ENOSYS.
+#[inline(always)]
 pub open spec fn understood(flag: u32) -> bool { flag == 0 || has_private() }
 
 /// A wakeup for up to `n` threads takes them out of the line.
+#[inline(always)]
 pub open spec fn woke(a: Line, b: Line, n: u32) -> bool {
     let w = if a.asleep <= n { a.asleep } else { n as nat };
     b == Line { asleep: (a.asleep - w) as nat, woken: a.woken + w, ..a }
@@ -59,6 +62,7 @@ pub ghost enum End {
     Woken,
 }
 
+#[inline(always)]
 pub open spec fn ended(a: Line, b: Line, end: End) -> bool {
     match end {
         End::Out => b == a,
@@ -68,11 +72,13 @@ pub open spec fn ended(a: Line, b: Line, end: End) -> bool {
 }
 
 /// The kernel compared the word and put the thread in the line.
+#[inline(always)]
 pub open spec fn enters(a: Line, b: Line, value: int, seen: int) -> bool {
     value == seen && understood(a.flag) && b == Line { asleep: a.asleep + 1, ..a }
 }
 
 /// A signal took the thread out of the line, and its call goes on.
+#[inline(always)]
 pub open spec fn leaves(a: Line, b: Line) -> bool { ended(a, b, End::Left) }
 
 /// Whether a call of a thread has it in the line now.
@@ -83,10 +89,13 @@ pub tracked struct Ticket {
 
 impl Ticket {
     /// Another ticket cannot be shown to have the same one.
+    #[inline(always)]
     pub closed spec fn id(self) -> int { self.id }
+    #[inline(always)]
     pub closed spec fn inside(self) -> bool { self.inside }
 }
 
+#[inline(always)]
 pub proof fn ticket() -> (tracked out: Ticket)
     ensures !out.inside(),
 {

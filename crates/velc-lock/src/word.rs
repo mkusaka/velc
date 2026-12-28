@@ -29,6 +29,7 @@ macro_rules! word {
             use super::*;
             verus! {
 
+            #[inline(always)]
             pub uninterp spec fn id(a: &$atomic) -> int;
 
             #[verifier::external_body]
@@ -123,26 +124,35 @@ verus! {
 pub tracked struct Permission { no_copy: NoCopy }
 
 impl Permission {
+    #[inline(always)]
     pub uninterp spec fn id(self) -> int;
+    #[inline(always)]
     pub uninterp spec fn value(self) -> int;
     /// All values that the word had, with the present one.
+    #[inline(always)]
     pub uninterp spec fn past(self) -> Set<int>;
     /// The values among them that a write without a release put there. A thread that finds
     /// one of them knows nothing about when that was.
+    #[inline(always)]
     pub uninterp spec fn relaxed(self) -> Set<int>;
 }
 
+#[inline(always)]
 pub open spec fn gives(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
+#[inline(always)]
 pub open spec fn gets(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
 
 /// What a write with this order, after which the word has the value of `b`, does to `relaxed`.
+#[inline(always)]
 pub open spec fn noted(a: Permission, b: Permission, order: Ordering) -> bool {
     b.relaxed() == if gives(order) { a.relaxed() } else { a.relaxed().insert(b.value()) }
 }
 
 /// All values that were written to the word, in their order.
+#[inline(always)]
 pub uninterp spec fn log(p: Permission) -> Seq<int>;
 
+#[inline(always)]
 pub open spec fn changed(a: Permission, b: Permission, new: int) -> bool {
     b.value() == new && b.past() == a.past().insert(new) && log(b) == log(a).push(new)
 }

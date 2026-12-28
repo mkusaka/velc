@@ -56,13 +56,16 @@ pub(crate) use {
 verus! {
 
 /// Words with the values 0, 1 and 2 of `steps.rs`.
+#[inline(always)]
 pub open spec fn plain() -> spec_fn(int) -> int { |v: int| v }
 
+#[inline(always)]
 pub open spec fn of_crowd(a: &AtomicU32, inv: &SharedCrowd, view: spec_fn(int) -> Meaning, flag: int) -> bool {
     &&& inv.constant().word == unsigned::id(a)
     &&& inv.constant().view == view && inv.constant().flag == flag
 }
 
+#[inline(always)]
 pub open spec fn owns(share: Share, inv: &SharedCrowd, c: Counts) -> bool { share.has(inv.constant().book, c) }
 
 /// A thread that comes to such a lock has and owes nothing.
@@ -74,22 +77,27 @@ pub fn arrive_in_crowd(Tracked(inv): Tracked<&SharedCrowd>) -> (r: Tracked<Share
 }
 
 /// Words that are 0 or name an owner, and have the mark in the highest bit.
+#[inline(always)]
 pub open spec fn marked() -> spec_fn(int) -> int {
     |v: int| if v == 0 { free() } else if v >= 0x8000_0000 { awaited() } else { owned() }
 }
 
+#[inline(always)]
 pub open spec fn of_signed(a: &AtomicI32, inv: &Shared) -> bool {
     &&& inv.constant().word == signed::id(a)
     &&& inv.constant().view == plain() && inv.constant().flag == 128
 }
 
+#[inline(always)]
 pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int, flag: int) -> bool {
     &&& inv.constant().word == unsigned::id(a)
     &&& inv.constant().view == view && inv.constant().flag == flag
 }
 
+#[inline(always)]
 pub open spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
 
+#[inline(always)]
 pub open spec fn may_owe(share: Share, inv: &Shared) -> bool { duty(share, inv.constant()) }
 
 /// A thread that comes to a lock has and owes nothing.

@@ -11,9 +11,9 @@ crates/velc-aio/src/list.rs:sleep	common	5fe60b53217f	aio/list_operations
 crates/velc-alloc/src/allocator.rs:Drawer::empty	common	da89290c6565	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::take	common	3ce0bf8c7d65	allocator/drawer	
-crates/velc-alloc/src/block.rs:remap	common	ee8609fc100d	allocator/remapped_block	
-crates/velc-alloc/src/guarded.rs:Guarded::new	common	87657e7ff701	allocator/guarded_state	
-crates/velc-alloc/src/guarded.rs:Guarded::open	common	12c1d4bb8c82	allocator/guarded_state	
+crates/velc-alloc/src/block.rs:remap	common	7eae3ffcf474	allocator/remapped_block	
+crates/velc-alloc/src/guarded.rs:Guarded::new	common	55e0ffbb800b	allocator/guarded_state	
+crates/velc-alloc/src/guarded.rs:Guarded::open	common	3896936a17f5	allocator/guarded_state	
 crates/velc-alloc/src/memory.rs:copy	common	e3b2f7773d9e	allocator/zero_and_copy	
 crates/velc-alloc/src/memory.rs:map	common	2a8004b912d4	allocator/mapping	
 crates/velc-alloc/src/memory.rs:unmap	common	46390ebc92f5	allocator/mapping	
@@ -21,7 +21,7 @@ crates/velc-alloc/src/memory.rs:zero	common	e9a3dd0c0b59	allocator/zero_and_copy
 crates/velc-alloc/src/pool.rs:Berth::fill	common	87bd6a2ff44f	allocator/berths	
 crates/velc-alloc/src/pool.rs:Berth::look	common	dc0068309161	allocator/berths	
 crates/velc-alloc/src/pool.rs:Tier::new	common	18cce6e9d898	allocator/berths	
-crates/velc-alloc/src/pool.rs:address	common	8a053c4ab0de	allocator/class_address	
+crates/velc-alloc/src/pool.rs:address	common	cebc885b35b4	allocator/class_address	
 crates/velc-alloc/src/pool.rs:task	common	66427f6abd5f	allocator/kernel_task	
 crates/velc-avl/src/order.rs:Calls::visit	common	e0765c05bfb0	avl/caller_functions	
 crates/velc-avl/src/order.rs:Heir::take	common	15c178be2880	avl/caller_functions	
@@ -69,7 +69,7 @@ crates/velc-crypt/src/des.rs:stored	common	35b908062b99	crypt/crypt_block_key
 crates/velc-crypt/src/standalone.rs:elsewhere	common	66c1097f52fa	crypt/crypt_elsewhere	
 crates/velc-crypt/src/standalone.rs:shared	common	544191f1b698	crypt/crypt_shared	
 crates/velc-dirfd/src/io.rs:entries	common	ebc0bdbab90b	dirfd/dirfd_entries	
-crates/velc-dirfd/src/names.rs:Copied::free	common	7dad72d7a6a4	dirfd/copied_record	
+crates/velc-dirfd/src/names.rs:Copied::free	common	baf3ce1c71a8	dirfd/copied_record	
 crates/velc-dirfd/src/names.rs:Copied::new	common	6b7d7a4946ea	dirfd/copied_record	
 crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_choice	
 crates/velc-dup/src/standalone.rs:allocate	common	6ff6603d4b62	dup/dup_allocate	
@@ -133,7 +133,7 @@ crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places
 crates/velc-ldso/src/tables.rs:image	common	1c95325161d1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	common	3227605a87a5		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:string	common	1dddffb84848		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-linux/src/path.rs:ask_directory	common	da87ba063b75	linux/path_calls	
+crates/velc-linux/src/path.rs:ask_directory	common	c2d2779d68c4	linux/path_calls	
 crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers	
 crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	
 crates/velc-linux/src/path.rs:part	common	54ea3c4c28f8	linux/path_buffers	
@@ -145,32 +145,32 @@ crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	runtime/settled_v
 crates/velc-lock/src/alone.rs:Settled::get	common	a1713327f340	runtime/settled_value	
 crates/velc-lock/src/alone.rs:Settled::new	common	6fec4051db4e	runtime/settled_value	
 crates/velc-lock/src/alone.rs:Settled::set	common	420d09c22bfb	runtime/settled_value	
-crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	3e5b0f21f340		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
-crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	3be59bd7acae		its contract is only about the ghost queue of the kernel
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	d50133f17e37		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/lib.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	random/locked_state	
-crates/velc-lock/src/locked.rs:Locked::open	common	28f8b9bc2e82	random/locked_state	
-crates/velc-lock/src/proof.rs:live_marked	common	3e7fbe57076b		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/proof.rs:live_signed	common	a59b7bbe8e91		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/seen.rs:add_one	common	5af72bdd6b5e	wait/seen_word	
-crates/velc-lock/src/seen.rs:comer	common	a23b8d094e75		only ghost state: there is no code
-crates/velc-lock/src/seen.rs:exchange	common	f02e46d8a359	wait/seen_word	
-crates/velc-lock/src/seen.rs:exchange_weak	common	10ebadf1fa9c	wait/seen_word	
-crates/velc-lock/src/seen.rs:latest	common	fcfcd700b7de	wait/seen_word	
-crates/velc-lock/src/seen.rs:read	common	4294747ebe21	wait/seen_word	
-crates/velc-lock/src/seen.rs:subtract_one	common	a3b51c189582	wait/seen_word	
-crates/velc-lock/src/seen.rs:swap	common	363f459f92df	wait/seen_word	
-crates/velc-lock/src/seen.rs:write	common	225463690434	wait/seen_word	
-crates/velc-lock/src/vm.rs:words	common	e269eb54bc74	wait/vm_words	
-crates/velc-lock/src/word.rs:word!::$module::exchange	common	59a8318e508f	allocator/signed_word allocator/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	6aee1f8a4d2f	allocator/signed_word allocator/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::recalled	common	f36e9edaa1ea	allocator/signed_word allocator/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::swap	common	3b35611a3c6c	allocator/signed_word allocator/unsigned_word	
-crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	5d93e5edfd21	mb/marks_of_odd_bytes	
-crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	786172b19156	mb/widen_16	
-crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	82cd2d7d2824	mb/widen_two_4	
-crates/velc-mb/src/wide16_aarch64.rs:widen8	aarch64	a5c404f98e89	mb/widen_two_8	
-crates/velc-mb/src/wide16_aarch64.rs:zero_marks	aarch64	1d1b30d83aa8	mb/marks_of_zeros	
+crates/velc-lock/src/locked.rs:Locked::open	common	3b8b6600ec04	random/locked_state	
+crates/velc-lock/src/proof.rs:live_marked	common	ed31b25e52df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/proof.rs:live_signed	common	03acf5d443f7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	wait/seen_word	
+crates/velc-lock/src/seen.rs:comer	common	bd252f1ca64c		only ghost state: there is no code
+crates/velc-lock/src/seen.rs:exchange	common	8907c9dce3a1	wait/seen_word	
+crates/velc-lock/src/seen.rs:exchange_weak	common	f22b806e7086	wait/seen_word	
+crates/velc-lock/src/seen.rs:latest	common	b541ec6bceac	wait/seen_word	
+crates/velc-lock/src/seen.rs:read	common	6281f70f316b	wait/seen_word	
+crates/velc-lock/src/seen.rs:subtract_one	common	7a7ffdc8a5d1	wait/seen_word	
+crates/velc-lock/src/seen.rs:swap	common	4009847d658e	wait/seen_word	
+crates/velc-lock/src/seen.rs:write	common	25bc6924d6ef	wait/seen_word	
+crates/velc-lock/src/vm.rs:words	common	683dd5e67095	wait/vm_words	
+crates/velc-lock/src/word.rs:word!::$module::exchange	common	545e8a8d61e9	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	bde8ac7715d9	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::recalled	common	387a5484aff2	allocator/signed_word allocator/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::swap	common	9df68180c317	allocator/signed_word allocator/unsigned_word	
+crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	f4a3f03af0e3	mb/marks_of_odd_bytes	
+crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	b2c0eeac8af6	mb/widen_16	
+crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	b7dc671469a5	mb/widen_two_4	
+crates/velc-mb/src/wide16_aarch64.rs:widen8	aarch64	cfe3ecacc0bd	mb/widen_two_8	
+crates/velc-mb/src/wide16_aarch64.rs:zero_marks	aarch64	5ea623f2e2fa	mb/marks_of_zeros	
 crates/velc-mem/src/compare.rs:equal_group	common	ebc9fccc7705	core/group128	
 crates/velc-mem/src/compare.rs:group_absent	aarch64	2ca210edd449	core/group_without	
 crates/velc-mem/src/compare.rs:key_marks	aarch64	f383a1bca62b	core/aligned_key	
@@ -302,11 +302,11 @@ crates/velc-search/src/table.rs:lend	common	ae43644655a8		only ghost state: ther
 crates/velc-search/src/table.rs:zeroed	common	80de80c779f4	search/table_slots	
 crates/velc-sem/src/standalone.rs:caller	common	f34997d06d76		only ghost state: there is no code
 crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cancel	
-crates/velc-sem/src/standalone.rs:cancellation_point	common	c583dee5a86d	sem/sem_cancel	
+crates/velc-sem/src/standalone.rs:cancellation_point	common	0cf9e4320e32	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:deadline	common	c331c8b9d25c	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:fresh	common	566c193d8285	sem/sem_objects	
-crates/velc-sem/src/standalone.rs:kernel_wait	common	010894e8d8a3		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
-crates/velc-sem/src/standalone.rs:kernel_wake	common	28993c9453a9	sem/sem_objects	
+crates/velc-sem/src/standalone.rs:kernel_wait	common	7dafff65dc00		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
+crates/velc-sem/src/standalone.rs:kernel_wake	common	fd5a6e61f508	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:live	common	514698aa75fa	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-sem/src/standalone.rs:place	common	c17358d687ee	sem/sem_objects	
@@ -343,16 +343,16 @@ crates/velc-stdio/src/arguments.rs:Args::word	common	51f12a79ee08	stdio/argument
 crates/velc-stdio/src/arguments.rs:error_text	common	6ce66ad4a700	stdio/argument_error_text	
 crates/velc-stdio/src/arguments.rs:promised	common	5f73f15c035a		proof only: the body does nothing, and the ensures repeats what the caller promised
 crates/velc-stdio/src/buffer.rs:Reader::call	common	117040b4fe40	stdio/stdio_reader	
-crates/velc-stdio/src/buffer.rs:copy	common	122b9957506d	stdio/stdio_copies	
-crates/velc-stdio/src/buffer.rs:copy_within	common	bfe1785e2180	stdio/stdio_copies	
+crates/velc-stdio/src/buffer.rs:copy	common	ac5cf473a413	stdio/stdio_copies	
+crates/velc-stdio/src/buffer.rs:copy_within	common	3a8df38be9d2	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:given	common	25da635ba2c3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/buffer.rs:kernel_read	common	b9d4dfc1a7c4	stdio/stdio_kernel	
-crates/velc-stdio/src/buffer.rs:kernel_readv	common	b809a8177ba1	stdio/stdio_kernel	
-crates/velc-stdio/src/buffer.rs:kernel_writev	common	9f588b04b53b	stdio/stdio_kernel	
+crates/velc-stdio/src/buffer.rs:kernel_read	common	cca51026bfc8	stdio/stdio_kernel	
+crates/velc-stdio/src/buffer.rs:kernel_readv	common	86c9bc1d2b35	stdio/stdio_kernel	
+crates/velc-stdio/src/buffer.rs:kernel_writev	common	e40bafc677ac	stdio/stdio_kernel	
 crates/velc-stdio/src/buffer.rs:lend	common	6556785145da		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/buffer.rs:lent	common	759bf8bc0534	stdio/stdio_copies	
+crates/velc-stdio/src/buffer.rs:lent	common	1f515dd9d9ef	stdio/stdio_copies	
 crates/velc-stdio/src/buffer.rs:valued	common	1a76fc02f225	stdio/stdio_copies	
-crates/velc-stdio/src/buffer.rs:zero	common	8831b66a621a	stdio/stdio_copies	
+crates/velc-stdio/src/buffer.rs:zero	common	2eb93a09b128	stdio/stdio_copies	
 crates/velc-stdio/src/float_fmt.rs:raise80_invalid	aarch64	f7367484f7c7	stdio/float_exceptions	
 crates/velc-stdio/src/float_fmt.rs:raise80_invalid	x86_64	f7367484f7c7	stdio/float_exceptions	
 crates/velc-stdio/src/float_fmt.rs:raise_hex_flags_masked	aarch64	8b896dea38ae	stdio/float_exceptions	
@@ -363,7 +363,7 @@ crates/velc-stdio/src/float_fmt.rs:wide_signaling_load	x86_64	0dbeb901588c	stdio
 crates/velc-stdio/src/memstream.rs:allocate	common	5b59323619a4	stdio/memstream_blocks	
 crates/velc-stdio/src/memstream.rs:resize	common	62d760a9d640	stdio/memstream_blocks	
 crates/velc-stdio/src/narrow_wide.rs:last_error	common	2d1046d110f0	stdio/narrow_character	
-crates/velc-stdio/src/narrow_wide.rs:letters	common	2c3000052706		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:letters	common	edf0ac2f02b2		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:locale	common	b42be9c31b08		proof only: the promise that the locale stays; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:write_char	common	444440d38305	stdio/narrow_character	
 crates/velc-stdio/src/pos_printf.rs:has_dollar	common	e0d3113fb00d	stdio/narrow_dollar	
@@ -372,7 +372,7 @@ crates/velc-stdio/src/reads.rs:Stream::by_lines	common	af122775d53e	stdio/stream
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::send	common	e102def2082f	stdio/stream_output	
-crates/velc-stdio/src/reads.rs:Stream::start	common	7bc026243a37	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::start	common	21b2eb5879ec	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::underflow	common	99b9bef8745c	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:block	common	6ab6d493cb9f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/reads.rs:pull	common	71ba0e2db203	stdio/stream_pull	
@@ -392,7 +392,7 @@ crates/velc-stdio/src/wide_positional.rs:has_dollar	common	0d570dba1f1a	stdio/wi
 crates/velc-stdio/src/wide_print.rs:collected	common	e14eeb4758cf	stdio/wide_collected	
 crates/velc-stdio/src/wide_print.rs:decode	common	1e8d4fc56c73	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:encodable	common	5c0dfe12f049	stdio/wide_encodable	
-crates/velc-stdio/src/wide_print.rs:letter	common	f8c5c9caa4b1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/wide_print.rs:letter	common	74e76a8e3498		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:letters	common	61766d5ae472		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:no_pointer	common	bfd043130b25	stdio/wide_constants	
 crates/velc-stdio/src/wide_print.rs:single	common	04f2291f7bbe	stdio/wide_decode	
@@ -433,20 +433,20 @@ crates/velc-string/src/verified_scan.rs:quiet_marks	aarch64	32a3fc77ee8e	core/ze
 crates/velc-string/src/verified_scan.rs:stop_marks	aarch64	da72144e121f	core/stop	
 crates/velc-string/src/wide.rs:move4	aarch64	261142cb06df	core/four_words	
 crates/velc-string/src/wide.rs:zero_marks	aarch64	bac3fef56a98	core/zero_words	
-crates/velc-sync/src/standalone.rs:address	common	7c1e4033a1f6	sync/rwlock_objects	
+crates/velc-sync/src/standalone.rs:address	common	186a57b5684b	sync/rwlock_objects	
 crates/velc-sync/src/standalone.rs:deadline_of	common	44f688896414	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:live	common	ad2117ef469a	sync/rwlock_objects	
+crates/velc-sync/src/standalone.rs:live	common	2e80a34a647f	sync/rwlock_objects	
 crates/velc-sync/src/standalone.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-temp/src/entropy.rs:kernel_fill	common	996360d0305f	temp/kernel_entropy	
 crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt	
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
 crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal_number	
 crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
-crates/velc-thread_sync_extra/src/standalone.rs:call	common	30ad3baa06c4	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:call	common	717cf02dae1c	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
-crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	7547a843998a	thread_sync_extra/extra_objects	
-crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	6596130e1512	thread_sync_extra/extra_objects	
-crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	b46dc39090e5	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	7899d7a157b9	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
@@ -454,24 +454,24 @@ crates/velc-tsd/src/standalone.rs:Place::empty	common	4a215dcb5674	tsd/own_slots
 crates/velc-tsd/src/standalone.rs:Place::generation	common	8af042642e0d	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:Place::set_generation	common	8ecbe1250cf6	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:Place::set_value	common	50a6927c8fd9	tsd/own_slots	
-crates/velc-tsd/src/standalone.rs:Place::value	common	ef3a5de8ce32	tsd/own_slots	
-crates/velc-tsd/src/standalone.rs:owner	common	8068cdeae560	tsd/owners	
+crates/velc-tsd/src/standalone.rs:Place::value	common	897d2ae9cad9	tsd/own_slots	
+crates/velc-tsd/src/standalone.rs:owner	common	8027f5920a38	tsd/owners	
 crates/velc-tsd/src/standalone.rs:place	common	1e4cbf0c3300	tsd/own_slots	
 crates/velc-tsd/src/standalone.rs:set_owner	common	909a353046e3	tsd/owners	
-crates/velc-wait/src/cond.rs:store_at	common	f5bac4e4c878	wait/words_of_a_waiter	
-crates/velc-wait/src/cond.rs:subtract_at	common	c43ff4683364	wait/words_of_a_waiter	
-crates/velc-wait/src/gate.rs:live	common	29d7cfcfd463	wait/condition_edges	
-crates/velc-wait/src/normal.rs:address	common	b6a38c47ff7c	wait/mutex_word	
-crates/velc-wait/src/normal.rs:forget	common	2081de149eb1	wait/robust_list wait/pi_forget	
-crates/velc-wait/src/normal.rs:live	common	00e888bbe6a7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-wait/src/cond.rs:store_at	common	ad6e40220042	wait/words_of_a_waiter	
+crates/velc-wait/src/cond.rs:subtract_at	common	4186e649fa6f	wait/words_of_a_waiter	
+crates/velc-wait/src/gate.rs:live	common	e9094bc83753	wait/condition_edges	
+crates/velc-wait/src/normal.rs:address	common	a21dc4dfc6cf	wait/mutex_word	
+crates/velc-wait/src/normal.rs:forget	common	9fd8f990b09d	wait/robust_list wait/pi_forget	
+crates/velc-wait/src/normal.rs:live	common	8ae60a5d8564		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-wait/src/normal.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-wait/src/normal.rs:thread	common	7a038a693c86	wait/mutex_word	
-crates/velc-wait/src/owner.rs:depth	common	c5fa92b52eb4	wait/owner_looks	
-crates/velc-wait/src/owner.rs:look	common	7c80485dd3a0	wait/owner_looks	
-crates/velc-wait/src/owner.rs:me	common	6b0eb4e8eb71	wait/owner_looks	
-crates/velc-wait/src/pi.rs:hand_over	common	809ba2a43dbb	wait/pi_hand_over	
-crates/velc-wait/src/robust.rs:address	common	77e6f7fd6f3c	wait/robust_steps	
-crates/velc-wait/src/robust.rs:announce	common	8211a2020cf4	wait/robust_steps	
-crates/velc-wait/src/robust.rs:call	common	2b23bb1ffd44	wait/robust_steps	
-crates/velc-wait/src/robust.rs:hand_over	common	b47b76bef8c3	wait/robust_hand_over wait/special_unlocks	
+crates/velc-wait/src/owner.rs:depth	common	441e6363df53	wait/owner_looks	
+crates/velc-wait/src/owner.rs:look	common	12605ee0e4ad	wait/owner_looks	
+crates/velc-wait/src/owner.rs:me	common	67aa3cf86deb	wait/owner_looks	
+crates/velc-wait/src/pi.rs:hand_over	common	a73cf71c85d4	wait/pi_hand_over	
+crates/velc-wait/src/robust.rs:address	common	6c09e66eeb87	wait/robust_steps	
+crates/velc-wait/src/robust.rs:announce	common	66952d508395	wait/robust_steps	
+crates/velc-wait/src/robust.rs:call	common	33cadf705cf6	wait/robust_steps	
+crates/velc-wait/src/robust.rs:hand_over	common	abfe3230c49d	wait/robust_hand_over wait/special_unlocks	
 crates/velc-wait/src/robust.rs:own_list	common	3ec0801dd59f	wait/robust_steps	

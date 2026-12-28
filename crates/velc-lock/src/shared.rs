@@ -33,6 +33,7 @@ pub tracked struct State {
 }
 
 /// `taken` is no more than a count of steps, so only the history has it.
+#[inline(always)]
 pub open spec fn room(k: Names, s: State) -> Room {
     let t = totals(s.book);
     Room { v: (k.view)(s.word.value()), asleep: s.queue@.asleep, one: t.one, awake: t.awake, held: t.held,
@@ -59,17 +60,23 @@ impl InvariantPredicate<Names, State> for Rule {
 pub type Shared = AtomicInvariant<Names, State, Rule>;
 
 /// The thread owns the lock. There is one such share at a time.
+#[inline(always)]
 pub open spec fn owner() -> Counts { Counts { held: 1, ..nothing() } }
 /// It was woken and has to look at the word again.
+#[inline(always)]
 pub open spec fn woken() -> Counts { returning(1) }
 /// It released the lock and has to wake a thread.
+#[inline(always)]
 pub open spec fn owing() -> Counts { Counts { one: 1, ..nothing() } }
 /// `n` threads that were woken.
+#[inline(always)]
 pub open spec fn returning(n: nat) -> Counts { Counts { awake: n, ..nothing() } }
 
+#[inline(always)]
 pub open spec fn duty(share: Share, k: Names) -> bool { share.has(k.book, nothing()) || share.has(k.book, woken()) }
 
 /// A new lock: nobody uses it and nobody sleeps.
+#[inline(always)]
 pub proof fn open_lock(tracked word: Permission, tracked queue: Queue, view: spec_fn(int) -> int) -> (tracked out: Shared)
     requires
         view(word.value()) == free(),
@@ -86,11 +93,13 @@ pub proof fn open_lock(tracked word: Permission, tracked queue: Queue, view: spe
 }
 
 /// Only the word may differ, as after an atomic operation on it.
+#[inline(always)]
 pub open spec fn same_but_word(a: State, b: State) -> bool {
     b == State { word: b.word, ..a } && b.word.id() == a.word.id()
 }
 
 /// Only the kernel's line may differ, as after a futex call.
+#[inline(always)]
 pub open spec fn same_but_queue(a: State, b: State) -> bool {
     b == State { queue: b.queue, ..a } && b.queue@.at == a.queue@.at && b.queue@.flag == a.queue@.flag
 }
@@ -135,6 +144,7 @@ proof fn restock(tracked s: &mut State, k: Names, had: nat, gets: nat, total: Co
 }
 
 /// The thread got the free lock at its first attempt.
+#[inline(always)]
 pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, nothing()),
@@ -149,6 +159,7 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, befo
 
 /// The thread left the mark: in the free lock, which it has now, or in the
 /// owned one.
+#[inline(always)]
 pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_word(before, *old(s)), duty(share, k),
@@ -167,6 +178,7 @@ pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, bef
 }
 
 /// The owner made the lock free.
+#[inline(always)]
 pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, owner()),
@@ -184,6 +196,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, b
 }
 
 /// The kernel compared the word and put the thread in the line.
+#[inline(always)]
 pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), duty(share, k),
@@ -199,6 +212,7 @@ pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, bef
 }
 
 /// The call of a thread that slept is over.
+#[inline(always)]
 pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, before: State, end: End) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, nothing()),
@@ -223,6 +237,7 @@ pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, be
 }
 
 /// The kernel did the wakeup that the thread owes.
+#[inline(always)]
 pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, owing()),

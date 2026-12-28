@@ -16,6 +16,7 @@ pub trait Model: Sized {
 }
 
 /// All states so far, each one step after the last.
+#[inline(always)]
 pub open spec fn history<M: Model>(h: Seq<M>) -> bool {
     &&& h.len() > 0
     &&& h[0].start()
@@ -29,10 +30,14 @@ pub tracked struct History<M> {
 
 impl<M: Model> History<M> {
     /// Another history cannot be shown to have the same one.
+    #[inline(always)]
     pub closed spec fn id(self) -> int { self.id }
+    #[inline(always)]
     pub closed spec fn all(self) -> Seq<M> { self.h }
+    #[inline(always)]
     pub open spec fn now(self) -> M { self.all().last() }
 
+    #[inline(always)]
     pub proof fn begin(first: M) -> (tracked out: Self)
         requires first.start(),
         ensures out.all() == seq![first], history(out.all()),
@@ -40,6 +45,7 @@ impl<M: Model> History<M> {
         History { h: seq![first], id: arbitrary() }
     }
 
+    #[inline(always)]
     pub proof fn follow(tracked &mut self, next: M)
         requires history(old(self).all()), old(self).now().step(next),
         ensures
@@ -50,6 +56,7 @@ impl<M: Model> History<M> {
     }
 
     /// Evidence of one of the states.
+    #[inline(always)]
     pub proof fn remember(tracked &self, i: int) -> (tracked out: Past<M>)
         requires 0 <= i < self.all().len(),
         ensures out.id() == self.id(), out.state() == self.all()[i],
@@ -65,7 +72,9 @@ pub tracked struct Past<M> {
 }
 
 impl<M: Model> Past<M> {
+    #[inline(always)]
     pub closed spec fn id(self) -> int { self.id }
+    #[inline(always)]
     pub closed spec fn state(self) -> M { self.state }
 }
 
