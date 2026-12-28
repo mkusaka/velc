@@ -29,7 +29,9 @@ def case_search_order(b):
             ([*nested, "./plain"], {}), ([*nested, "./main"], {}),
             ([*nested, "--library-path", "ROOT/env1", "./main"], {}),
             ([*nested, "--library-path=ROOT/env2", "--", "./main"], {"LD_LIBRARY_PATH": "ROOT/env1"}),
-            (["./main"], {"LD_LIBRARY_PATH": "ROOT/main"}), (["./main"], {"LD_LIBRARY_PATH": "/" + "x" * 600})]
+            (["./main"], {"LD_LIBRARY_PATH": "ROOT/main"}), (["./main"], {"LD_LIBRARY_PATH": "/" + "x" * 600}),
+            # The file with the search list gets the descriptor zero.
+            (["/bin/sh", "-c", "exec ROOT/sys/lib/ld.so ./plain <&-"], {})]
 
 
 def case_origin(b):
@@ -499,7 +501,7 @@ class Elf:
         return self
 
 
-PT_LOAD, PT_DYNAMIC, PT_TLS = 1, 2, 7
+PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_TLS = 1, 2, 3, 7
 OPENER = """int main(int c, char **v) { for (int i = 1; i < c; i++) { void *h = dlopen(v[i], RTLD_NOW);
   int (*f)(void) = h ? dlsym(h, "sum") : 0; if (f) say("%s: %d", v[i], f()); else say("%s", why()); } return 0; }"""
 
@@ -726,32 +728,170 @@ def case_segments_only(b):
       say("bad %d", bad); return 0; }""")
 
 
-def case_packed_library(b):
-    # The linker of AArch64 may not know packed relocations, so the one relocation is packed here.
-    hidden = '__attribute__((visibility("hidden"))) '
-    b.so("libplain.so", f"{hidden}int seven = 7; {hidden}int *at = &seven; int sum(void) {{ return *at; }}", "-Wl,-z,norelro", crt=False)
-    data = bytearray((b.root / "libplain.so").read_bytes())
+def dynamic_section(data):
+    """A reader of words, the place in the file of an address, and the place of each tag."""
     word = lambda at: struct.unpack_from("<Q", data, at)[0]
     heads = [struct.unpack_from("<IIQQQQQQ", data, word(32) + 56 * i) for i in range(struct.unpack_from("<H", data, 56)[0])]
     place = lambda v: next(v - h[3] + h[2] for h in heads if h[0] == PT_LOAD and h[3] <= v < h[3] + h[5])
-    dynamic = next(h[2] for h in heads if h[0] == PT_DYNAMIC)
+    at = next(h[2] for h in heads if h[0] == PT_DYNAMIC)
     tags = {}
-    while word(dynamic):
-        tags[word(dynamic)] = dynamic
-        dynamic += 16
+    while word(at):
+        tags[word(at)] = at
+        at += 16
+    return word, place, tags
+
+
+def case_packed_library(b):
+    # The linker of AArch64 may not know packed relocations, so the one relocation is packed here. In a table
+    # of the other kind its addend is in the place too.
+    hidden = '__attribute__((visibility("hidden"))) '
+    b.so("libplain.so", f"{hidden}int seven = 7; {hidden}int *at = &seven; int sum(void) {{ return *at; }}", "-Wl,-z,norelro", crt=False)
+    plain = (b.root / "libplain.so").read_bytes()
+    word, place, tags = dynamic_section(plain)
     table = place(word(tags[7] + 8))
     offset, info, addend = (word(table + 8 * i) for i in range(3))
     if word(tags[8] + 8) != 24 or info != (8 if X86 else 1027):
         raise RuntimeError("one relative relocation was expected")
-    struct.pack_into("<Q", data, place(offset), addend)
-    struct.pack_into("<QQQ", data, table, offset, 0, 0)
-    for old, tag, value in (7, 36, None), (8, 35, 8), (9, 37, 8):
-        struct.pack_into("<Q", data, tags[old], tag)
-        if value:
-            struct.pack_into("<Q", data, tags[old] + 8, value)
-    (b.root / "libpacked.so").write_bytes(data)
+    for name, entry, changes in (("packed", (offset, 0, 0), ((7, 36, None), (8, 35, 8), (9, 37, 8))),
+                                 ("places", (offset, info, 0), ((7, 17, None), (8, 18, 16), (9, 19, 16)))):
+        data = bytearray(plain)
+        struct.pack_into("<Q", data, place(offset), addend)
+        struct.pack_into("<QQQ", data, table, *entry)
+        for old, tag, value in changes:
+            struct.pack_into("<Q", data, tags[old], tag)
+            if value:
+                struct.pack_into("<Q", data, tags[old] + 8, value)
+        (b.root / f"lib{name}.so").write_bytes(data)
     b.exe(OPENER)
-    return [(["./main", "./libplain.so", "./libpacked.so"], {})]
+    return [(["./main", "./libplain.so", "./libpacked.so", "./libplaces.so"], {})]
+
+
+def case_bind_now(b):
+    # Each of the three ways to refuse late imports is enough.
+    b.so("libboth.so", "int later(void); int call(void) { return later(); }", "-Wl,-z,now,--allow-shlib-undefined")
+    both = (b.root / "libboth.so").read_bytes()
+    word, _, tags = dynamic_section(both)
+    old, flags, more = 24, 30, 0x6ffffffb
+    if old in tags or word(tags[flags] + 8) != 8 or word(tags[more] + 8) != 1:
+        raise RuntimeError("other flags were expected")
+    for name, changes in {"tag": ((flags, old, 1), (more, more, 0)), "flags": ((more, more, 0),), "more": ((flags, flags, 0),),
+                          "none": ((flags, flags, 0), (more, more, 0))}.items():
+        data = bytearray(both)
+        for tag, new, value in changes:
+            struct.pack_into("<QQ", data, tags[tag], new, value)
+        (b.root / f"lib{name}.so").write_bytes(data)
+    b.exe("""int main(int c, char **v) { for (int i = 1; i < c; i++) { void *h = dlopen(v[i], RTLD_LAZY); say("%s %d %s", v[i], h != 0, why()); } return 0; }""")
+    return [(["./main", *(f"./lib{n}.so" for n in ("both", "tag", "flags", "more", "none"))], {})]
+
+
+def case_startup_state(b):
+    # What a program finds when it starts: no old error, and its own name, also if the path says nothing.
+    b.so("lib/libhere.so", WHO % "here")
+    b.exe('const char *who(void); int main(void) { int e = errno; say("%d %s", e, who()); return 0; }', "-Wl,-rpath," + str(b.root / "lib"),
+          libs=["lib/libhere.so"])
+    b.exe('int main(void) { Dl_info i = {0}; dladdr(main, &i); say("%s", i.dli_fname); return 0; }', name="named")
+    b.exe("""int main(int c, char **v) { char path[40], *own[] = {"shown", 0}, *none[] = {0}; int fd = open(v[1], O_RDONLY);
+      sprintf(path, "/proc/self/fd/%d", fd); execve(path, own, none); say("%s", strerror(errno)); return 1; }""".replace(
+          "int main", "#include <fcntl.h>\nint main"), name="launch")
+    return [(["./main"], {"LD_LIBRARY_PATH": "ROOT/none"}), (["./named"], {}), (["./launch", "./named"], {})]
+
+
+def case_bases(b):
+    # Where the objects of the start are, and what they are called.
+    code = """static void show(const char *s, void *p) { Dl_info i = {0}; int r = dladdr(p, &i);
+      say("%s %d %s %d", s, r, r ? i.dli_fname : "", r && !memcmp(i.dli_fbase, "\177ELF", 4)); }
+      static int cb(struct dl_phdr_info *i, size_t n, void *d) { say("[%s] %zu", i->dlpi_name, i->dlpi_tls_modid); return 0; }
+      int main(void) { show("main", main); show("code", dlsym(RTLD_DEFAULT, "printf")); show("data", stdout); dl_iterate_phdr(cb, 0); return 0; }"""
+    b.exe(code)
+    b.exe(code, "-fno-pie", "-no-pie", name="fixed")
+    # The address of the path is zero, so the C library keeps the name that it gave itself.
+    b.exe(code, name="nameless")
+    elf = Elf((b.root / "nameless").read_bytes())
+    (b.root / "nameless").write_bytes(bytes(elf.change(PT_INTERP, vaddr=0).data))
+    return [(["./main"], {}), (["./fixed"], {}), (["./nameless"], {}), (["./interpreter", "./main"], {})]
+
+
+def case_small_tls(b):
+    # Thread data of one byte, and the last block of the start for a library that comes later.
+    b.exe("""_Thread_local char only = 'q'; int main(void) { say("%c", only); return 0; }""", "-ftls-model=local-exec")
+    b.so("libv.so", "__thread int v = 5; int *at(void) { return &v; }")
+    b.so("libuse.so", "extern __thread int v; int get(void) { return v; }", "-ftls-model=initial-exec", libs=["libv.so"])
+    b.exe("""int *at(void); int main(void) { *at() += 1; void *h = dlopen("./libuse.so", RTLD_NOW); int (*f)(void) = h ? dlsym(h, "get") : 0;
+      say("%d %s", f ? f() : -1, why()); return 0; }""", "-Wl,-rpath,$ORIGIN", name="last", libs=["libv.so"])
+    return [(["./main"], {}), (["./last"], {})]
+
+
+def case_protections(b):
+    # What may be done with the pages of a library after its relocations.
+    b.so("libsealed.so", "int x; int *const sealed[1024] = {[0 ... 1023] = &x}; void *middle(void) { return (void *)(sealed + 512); }")
+    b.so("libtext.so", 'int x; __asm__(".text\\n.balign 8\\n.globl inside\\ninside: .quad x\\n"); extern int *inside; '
+         "void *middle(void) { return &inside; }", "-Wl,-z,notext")
+    b.exe("""int main(int c, char **v) { for (int i = 1; i < c; i++) { char l[600], r[5] = ""; unsigned long from, to; void *h = dlopen(v[i], RTLD_NOW);
+      void *(*f)(void) = h ? dlsym(h, "middle") : 0; if (!f) { say("%s", why()); continue; } FILE *m = fopen("/proc/self/maps", "r");
+      while (fgets(l, sizeof l, m)) { char now[5]; if (sscanf(l, "%lx-%lx %4s", &from, &to, now) == 3 && from <= (unsigned long)f() && (unsigned long)f() < to) strcpy(r, now); }
+      fclose(m); say("%s %s %d", v[i], r, **(int **)f()); } return 0; }""")
+    return [(["./main", "./libsealed.so", "./libtext.so"], {})]
+
+
+def case_descriptors_closed(b):
+    # No way out of dlopen keeps the file open.
+    b.so("d/libone.so", "int one(void) { return 1; }")
+    b.so("libneeds.so", "int none(void); int two(void) { return none(); }", "-Wl,-z,now,--allow-shlib-undefined")
+    (b.root / "libtext.so").write_text("not an object" * 90)
+    b.exe("""static int next(void) { int fd = dup(1); close(fd); return fd; } int main(int c, char **v) { int before = next();
+      for (int i = 1; i < c; i++) { void *h = dlopen(v[i], RTLD_NOW); say("%s %d %d %s", v[i], h != 0, next() - before, why()); } return 0; }""")
+    return [(["./main", "./d/libone.so", "d/../d/libone.so", "libone.so", "./libneeds.so", "./libtext.so", "./d"], {"LD_LIBRARY_PATH": "ROOT/d"})]
+
+
+def case_forgotten_memory(b):
+    # What a refused library had is given back once, and what was never its own is not.
+    count = 400
+    b.so("libblocks.so", "extern int nowhere; int *at = &nowhere; " + "".join(f"__thread int t{i};" for i in range(count))
+         + "long sum(void) { return 0" + "".join(f" + (long)&t{i}" for i in range(count)) + "; }", DESCRIPTORS, "-Wl,--allow-shlib-undefined")
+    b.so("gone/libgone.so", "int gone(void) { return 1; }")
+    needs = "int gone(void); int go(void) { return gone(); }"
+    b.so("libshort.so", needs, "-Wl,-rpath,/nowhere", libs=["gone/libgone.so"])
+    b.so("liblong.so", needs, "-Wl,-rpath,$ORIGIN/" + "x" * 9000, libs=["gone/libgone.so"])
+    (b.root / "gone/libgone.so").unlink()
+    b.exe("""static long pages(void) { long n = 0; FILE *f = fopen("/proc/self/statm", "r"); if (fscanf(f, "%ld", &n) != 1) _exit(9); fclose(f); return n * sysconf(_SC_PAGESIZE); }
+      int main(int c, char **v) { for (int i = 1; i < c; i++) { long before = 0; int good = 0; for (int k = 0; k < 300; k++) { if (k == 20) before = pages();
+      good += dlopen(v[i], RTLD_NOW) != 0; if (!k) say("%s", why()); } say("%s %d %d", v[i], good, pages() - before > 1 << 20); } return 0; }""")
+    return [(["./main", "./libblocks.so", "./libshort.so", "./liblong.so"], {})]
+
+
+def case_no_memory(b):
+    # There is no memory for the program headers.
+    b.so("libgood.so", "int good(void) { return 1; }")
+    elf = Elf((b.root / "libgood.so").read_bytes())
+    (b.root / "libmany.so").write_bytes(bytes(elf.moved(extra=0xffff - elf.get("phnum")).data))
+    b.exe("""#include <sys/resource.h>
+      int main(void) { long n = 0; FILE *f = fopen("/proc/self/statm", "r"); say("%d", fscanf(f, "%ld", &n)); fclose(f);
+      struct rlimit now, less; getrlimit(RLIMIT_AS, &now); less = now; less.rlim_cur = n * sysconf(_SC_PAGESIZE) + (1 << 20); setrlimit(RLIMIT_AS, &less);
+      void *h = dlopen("./libmany.so", RTLD_NOW); setrlimit(RLIMIT_AS, &now); say("%d %s", h != 0, why());
+      h = dlopen("./libmany.so", RTLD_NOW); say("%d %s", h != 0, why()); return 0; }""")
+
+
+def case_waiting(b):
+    # While a load waits for its file, the list of objects belongs to it, and dladdr waits too.
+    # So does pthread_create, and the thread that asks is there before.
+    b.exe("""#include <fcntl.h>
+      #include <sys/stat.h>
+      #include <sys/syscall.h>
+      static volatile int thread, go, answered; static void *load(void *p) { thread = gettid(); void *h = dlopen("./pipe", RTLD_NOW); return (void *)(long)(h != 0); }
+      static void *ask(void *p) { Dl_info i; while (!go) usleep(1000); int r = dladdr(stdout, &i); answered = 1; return (void *)(long)r; }
+      static int opening(void) { char n[60], l[200] = ""; sprintf(n, "/proc/self/task/%d/syscall", thread); FILE *f = fopen(n, "r"); if (!f) _exit(9);
+        fgets(l, sizeof l, f); fclose(f); return l[0] >= '0' && l[0] <= '9' && atoi(l) != SYS_futex && atoi(l) != SYS_gettid; }
+      int main(void) { pthread_t a, q; void *r; mkfifo("pipe", 0600); pthread_create(&q, 0, ask, 0); pthread_create(&a, 0, load, 0);
+      while (!thread || !opening()) usleep(1000); go = 1; usleep(200000); say("answered %d", answered); close(open("pipe", O_WRONLY)); pthread_join(a, &r); say("loaded %ld", (long)r);
+      pthread_join(q, &r); say("found %ld", (long)r); return 0; }""")
+
+
+def case_listed_nowhere(b):
+    # musl reads the name of the interpreter where the header says that it is, and dies.
+    b.exe("int main(void) { return 0; }", "-fno-pie", "-no-pie", name="fixed")
+    elf = Elf((b.root / "fixed").read_bytes())
+    (b.root / "fixed").write_bytes(bytes(elf.change(PT_INTERP, vaddr=-1).data))
+    return [(["/bin/sh", "-c", "./interpreter --list ./fixed 2>&1; echo $?"], {}, "./interpreter: ./fixed: Not a valid dynamic program\n1\n")]
 
 
 def case_list_library(b):
@@ -820,8 +960,9 @@ def case_secure(b):
     for place in ("env", "good"):
         b.so(f"{place}/libw.so", WHO % place)
     b.so("pre.so", '__attribute__((constructor)) static void c(void) { say("preloaded"); }')
-    b.so("good/libdeep.so", "int deep(void) { return 6; }")
-    b.so("good/libmid.so", "int deep(void); int mid(void) { return deep(); }", "-Wl,-rpath,$ORIGIN", libs=["good/libdeep.so"])
+    # Only the path of libmid itself leads there.
+    b.so("good/more/libdeep.so", "int deep(void) { return 6; }")
+    b.so("good/libmid.so", "int deep(void); int mid(void) { return deep(); }", "-Wl,-rpath,$ORIGIN/more", libs=["good/more/libdeep.so"])
     more = """void *h = dlopen("libw.so", 2); say("bare %d %s", h != 0, why()); h = dlopen(getenv("AT"), 2);
       say("mid %d %s", h != 0, why()); say("%d %d", getegid() != getgid(), getenv("LD_LIBRARY_PATH") != 0); return 0; }"""
     b.exe('const char *who(void); int main(void) { say("%s", who());' + more, "-Wl,-rpath," + str(b.root / "good"), libs=["good/libw.so"])

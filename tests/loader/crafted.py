@@ -137,6 +137,8 @@ def cases(f, driver, checked):
     yield "a debugger's entry", [f.make("debug", tags=[(21, 0)], program=True)], 42, True
     yield "a debugger's entry that is read-only", [f.make("sealed", tags=[(21, 0)], second=4, program=True)], 42, False
 
+    yield "a debugger's entry that is code", [f.make("code", tags=[(21, 0)], second=5, program=True)], 42, False
+
     missing = symbol(1, GLOBAL, 0, 0, 0)
     slot = symbol(3, GLOBAL | OBJECT, 1, DATA + 0x100, 8)
     late = [rela(DATA + 0x100, m["glob"], 1)]
