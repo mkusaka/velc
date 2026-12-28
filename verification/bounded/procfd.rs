@@ -6,11 +6,11 @@ mod calls;
 #[path = "numbers.rs"]
 mod numbers;
 
-calls! { all, crate::arch::native_syscall, crate::__errno_location:
+calls! { all, crate::arch::native_syscall, crate::errno::__errno_location:
     call flock(d, o) => flock [d, o];
     call setpriority(k, w, p) => setpriority [k, w, p];
 }
-flows! { [crate::arch::native_syscall = calls::kernel, crate::__errno_location = calls::errno]
+flows! { [crate::arch::native_syscall = calls::kernel, crate::errno::__errno_location = calls::errno]
     priority_from_kernel {
         let (which, who): (i32, u32) = (kani::any(), kani::any());
         // The kernel gives 1 to 40.

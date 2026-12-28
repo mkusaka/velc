@@ -8,7 +8,7 @@ mod calls;
 mod numbers;
 
 const HERE: i32 = -100;
-calls! { all, crate::arch::native_syscall, crate::io::__errno_location:
+calls! { all, crate::arch::native_syscall, crate::errno::__errno_location:
     plain getuid() => getuid [];
     plain getgid() => getgid [];
     plain geteuid() => geteuid [];
@@ -27,7 +27,7 @@ calls! { all, crate::arch::native_syscall, crate::io::__errno_location:
     call __velc_ioctl(f, r, a) => ioctl [f, r, a];
 }
 
-flows! { [crate::arch::native_syscall = calls::kernel, crate::io::__errno_location = calls::errno]
+flows! { [crate::arch::native_syscall = calls::kernel, crate::errno::__errno_location = calls::errno]
     third_descriptor {
         let (old, new, flags): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());
         // The kernel refuses equal descriptors itself, with the same error.
