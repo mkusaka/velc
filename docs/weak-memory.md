@@ -90,6 +90,29 @@ The last two do not hold for a store without a release: an acquire of the same w
 take the value from it while no other thread has it. So `write` asks for a release.
 This is an argument on paper about the model, and `litmus.py` is a test of it.
 
+### How far the test goes
+
+`litmus.py` makes the programs of a given size that keep `calm`, each with the weakest
+orders that `calm` permits, since a stronger one allows no more executions. It lists all
+executions that the model of AArch64 allows and looks for one without a single order. It finds none. So
+the rule is supported by an exhaustive search within the bounds below. It is not proved:
+nothing is shown for larger programs but by the argument above.
+
+| threads | operations in each | words | kinds of operation | programs | run |
+|---:|---:|---:|---|---:|---|
+| 2 | 2 | 2 | load, store, exchange | 990 | always |
+| 2 | 3 | 3 | exchange | 6216 | always |
+| 3 | 2 | 3 | load, exchange | 27720 | always |
+| 2 | 3 | 2 | load, store, exchange | 57970 | `--long` |
+| 3 | 2 | 3 | load, store, exchange | 198485 | `--long` |
+| 2 | 4 | 2 | exchange | 4656 | `--long` |
+| 4 | 2 | 3 | load, exchange | 395010 | `--long` |
+
+Each row ran twice, with acquires that are LDAR, LDAXR, CASA or SWPA and, for loads only,
+with LDAPR. For four weaker rules, and for
+LDAPR also in exchanges, the first size is enough to find a program without one order. The model has no
+fences and no dependencies between operations; both could only forbid more.
+
 ### What the test left out until a review
 
 `litmus.py` did not look at executions in which a plain store came after a write that its
