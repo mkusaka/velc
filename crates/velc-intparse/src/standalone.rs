@@ -6,9 +6,8 @@
 use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use errno::set_errno;
 use velc_base::caller;
+use velc_base::errno;
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 mod scanner;
 use caller::{Room, string};
 #[cfg(verus_keep_ghost)]

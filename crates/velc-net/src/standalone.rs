@@ -12,8 +12,7 @@
 use velc_base::arch;
 use velc_base::caller;
 mod checks;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 mod ether;
 mod ether_checked;
 mod ip;

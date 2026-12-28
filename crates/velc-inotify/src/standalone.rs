@@ -95,8 +95,7 @@ pub extern "C" fn inotify_rm_watch(fd: i32, wd: i32) -> i32 {
     finish(raw(Op::Remove, word(fd), word(wd), 0))
 }
 
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/inotify.rs"]

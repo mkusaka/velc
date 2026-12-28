@@ -8,7 +8,7 @@ mod numbers;
 
 point!(crate::arch::syscall);
 
-calls! { all, crate::arch::native_syscall, crate::errno::__errno_location, crate::sockets::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location, crate::sockets::__velc_syscall_cp:
     point connect(d, a, n) => connect [d, a, n, 0, 0, 0];
     call bind(d, a, n) => bind [d, a, n, 0, 0, 0];
     point accept(d, a, n) => accept [d, a, n, 0, 0, 0];
@@ -35,7 +35,7 @@ fn flags(m: &mut calls::Musl, fd: isize, kind: i32) {
         m.call(numbers::fcntl, &[fd as usize, 4, NO_WAIT as usize]);
     }
 }
-flows! { [crate::arch::native_syscall = calls::kernel, crate::errno::__errno_location = calls::errno,
+flows! { [crate::arch::native_syscall = calls::kernel, velc_base::errno::__errno_location = calls::errno,
           crate::sockets::__velc_syscall_cp = point]
     new_socket {
         let (d, t, p): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());

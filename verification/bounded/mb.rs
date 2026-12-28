@@ -175,7 +175,7 @@ fn source(s: Option<&[u8]>) -> (*const u8, usize) {
 }
 
 #[kani::proof]
-#[kani::stub(crate::errno::__errno_location, error)]
+#[kani::stub(velc_base::errno::__errno_location, error)]
 #[kani::stub(mode, utf)]
 #[kani::unwind(7)]
 fn read_character() {
@@ -206,7 +206,7 @@ fn read_character() {
 }
 
 #[kani::proof]
-#[kani::stub(crate::errno::__errno_location, error)]
+#[kani::stub(velc_base::errno::__errno_location, error)]
 #[kani::stub(mode, utf)]
 fn write_character() {
     let mut errno = setup();
@@ -220,7 +220,7 @@ fn write_character() {
 }
 
 #[kani::proof]
-#[kani::stub(crate::errno::__errno_location, error)]
+#[kani::stub(velc_base::errno::__errno_location, error)]
 #[kani::stub(mode, utf)]
 #[kani::unwind(7)]
 fn read_utf16() {
@@ -277,7 +277,7 @@ fn read_utf16() {
 }
 
 #[kani::proof]
-#[kani::stub(crate::errno::__errno_location, error)]
+#[kani::stub(velc_base::errno::__errno_location, error)]
 #[kani::stub(mode, utf)]
 fn write_utf16() {
     let mut errno = setup();

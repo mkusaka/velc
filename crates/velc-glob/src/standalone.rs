@@ -8,10 +8,9 @@ use core::{
     ptr,
 };
 use velc_base::caller;
-use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 use velc_base::heap;
+use vstd::prelude::*;
 mod lists;
 mod path;
 mod system;

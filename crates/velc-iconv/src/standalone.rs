@@ -6,8 +6,7 @@ use core::{
 };
 use vstd::prelude::*;
 mod cells;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 #[path = "../../velc-contract/src/heap.rs"]
 mod heap;
 mod name_proof;

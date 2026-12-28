@@ -6,5 +6,4 @@ mod multibyte;
 
 use velc_base::caller;
 
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
