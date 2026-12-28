@@ -4861,7 +4861,7 @@
     "sha256": "7dd4548f95c26ec828920b24bfdcecc4a5a444cea8056b3c103a3107bc4385d8"
   },
   "tests/default-stdio/fixture.c": {
-    "sha256": "959b9c46dadb9512f570d0d5c7c4046c448c52c117e793b969ab8ce303a399b3"
+    "sha256": "40ac2f09fb0feb83ab1f7282185ca8c86fb04f89834d2e136685632922b615ee"
   },
   "tests/dictionary/abi.py": {
     "sha256": "c793382285d19406a11ac5b74ce7d50bd5f90164c5f7d62033883b47771ec862"
