@@ -630,7 +630,9 @@ class Bench:
         """The first test that fails twice, or None."""
         try:
             self.install(blob)
-        except (subprocess.CalledProcessError, SystemExit) as e:
+        except (subprocess.CalledProcessError, SystemExit, ValueError) as e:
+            # split() refuses an object, for instance if nothing would load a hook. The build of the library
+            # stops there too. The unchanged object went through install() before, outside of this handler.
             return f"linking: {e}"[:80]
         for c in self.commands:
             code = self.quiet(c, self.limit[c], m)[0]
