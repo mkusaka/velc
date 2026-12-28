@@ -8,6 +8,8 @@ use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     sync::atomic::{AtomicU32, Ordering::*},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
 #[path = "../../velc-lock/src/proof.rs"]
@@ -1072,10 +1074,6 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
     if answer { -1 } else { 0 }
 }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/thread_sync_extra.rs"]

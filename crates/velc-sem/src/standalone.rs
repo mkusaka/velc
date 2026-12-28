@@ -8,6 +8,8 @@ use core::{
     sync::atomic::{AtomicU32, Ordering::Relaxed},
 };
 use errno::set_errno;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::{
     atomic::{PAtomicU32, PermissionU32},
     invariant::open_atomic_invariant,
@@ -935,7 +937,3 @@ pub unsafe extern "C" fn sem_wait(p: *mut Sem) -> (r: i32)
     unsafe { sem_timedwait(p, ptr::null()) }
 }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

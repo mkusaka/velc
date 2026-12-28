@@ -8,6 +8,8 @@ use core::{
     ptr,
     sync::atomic::{AtomicU32, AtomicUsize, Ordering::*},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 #[path = "../../velc-lock/src/proof.rs"]
@@ -855,10 +857,6 @@ mod seen;
 mod vm;
 
 mod pi;
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/wait.rs"]
