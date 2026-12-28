@@ -456,6 +456,21 @@ fn mixed() { unsafe { core::arch::asm!("svc 0"); go(1) } }
         found = [r for r in rows if r["function"] == "measured" and r["kind"] == "unsafe-block"]
         self.assertEqual([r["operations"] for r in found], ["unsafe fn Text::bytes; asm"])
 
+    def test_a_local_type_is_not_its_namesake_in_another_module(self):
+        local = """
+mod other;
+verus! {
+struct Text;
+impl Text { unsafe fn bytes(n: usize) requires n > 0 {} }
+fn measured() { unsafe { Text::bytes(1); } }
+}
+"""
+        for method in ("spec fn bytes(self) -> bool { true }", "fn bytes(n: usize) {}"):
+            other = "verus! { struct Text; impl Text { " + method + " } }"
+            rows = rows_of({"velc-one/src/standalone.rs": local, "velc-one/src/other.rs": other})
+            blocks = [r for r in rows if r["kind"] == "unsafe-block" and r["function"] == "measured"]
+            self.assertEqual(brief(blocks, "operations", "verus"), [("unsafe fn Text::bytes", ledger.PROVEN)])
+
     def test_all_definitions_of_a_wrapper_have_to_be_one(self):
         good = 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }\n'
         both = '#[cfg(target_arch = "aarch64")]\n' + good + '#[cfg(target_arch = "x86_64")]\n'
