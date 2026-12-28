@@ -98,6 +98,6 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 
 | tool | ok | found | survived | equal | undecided | not-executable | functions | shipped rows in functions that ran |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fuzz | 1085 | 0 | 0 | 0 | 0 | 0 | 1085 | 646 |
+| fuzz | 1295 | 0 | 0 | 0 | 0 | 0 | 1295 | 802 |
 | mutation | 16 | 0 | 57 | 0 | 0 | 0 | 73 | 48 |
 | pbt | 409 | 0 | 0 | 0 | 0 | 124 | 533 | 929 |
