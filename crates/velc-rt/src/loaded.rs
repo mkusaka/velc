@@ -600,6 +600,11 @@ unsafe extern "C" fn __velc_ld_module(
     if entry.is_null() {
         return false;
     }
+    // Read without a lock, and enough parts all the same. The loader holds `STARTING`
+    // until the module is visible, and the whole of `pthread_create`, its failures
+    // too, is inside the same gate, so the number can only fall. A thread that
+    // is not counted any more is ending with its signals blocked: it runs no
+    // code of the program and asks for no part. A later one gets its image from its creator.
     let threads = super::__velc_live_threads.load(Acquire) as usize;
     let Some(mut images) = Reserve::new(d.mapping, threads) else {
         return false;

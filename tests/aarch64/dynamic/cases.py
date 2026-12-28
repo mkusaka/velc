@@ -214,6 +214,15 @@ static void *use(void *p) { sem_post(&done); sem_wait(&go); long s = 0;
 static int wait_for(pthread_t *t, int n) { void *r; for (int i = 0; i < n; i++) sem_post(&go);
   for (int i = 0; i < n; i++) { pthread_join(t[i], &r); say("used %ld", (long)r); } return 0; }
 """
+# main and four threads read every image, and none ends before all have: a stack that is gone is room again.
+TOGETHER = LIMIT + """
+static pthread_barrier_t all;
+static void *old(void *p) { void *r = use(p); pthread_barrier_wait(&all); return r; }
+static void start(pthread_t *t) { sem_init(&go, 0, 0); sem_init(&done, 0, 0); pthread_barrier_init(&all, 0, 5);
+  for (int i = 0; i < 4; i++) { pthread_create(t + i, 0, old, 0); sem_wait(&done); } }
+static int together(pthread_t *t) { long v = 0; limit(65536); for (int i = 0; i < count; i++) v += ++*at[i]();
+  for (int i = 0; i < 4; i++) sem_post(&go); pthread_barrier_wait(&all); wait_for(t, 4); say("main %ld", v); return 0; }
+"""
 
 
 def case_reserved_tls(b):
@@ -229,12 +238,11 @@ def case_reserved_tls(b):
     for i in range(40):
         b.so(f"m/lib{i}.so", f"__thread int v{i} = {i}; __thread char pad{i}[70000]; int *get{i}(void) {{ return &v{i}; }}")
     b.so("m/broken.so", "__thread int gone = 4; extern int absent; int *f(void) { return &gone + absent; }")
-    b.exe(LIMIT + """int main(void) { char n[32]; pthread_t t[4]; sem_init(&go, 0, 0); sem_init(&done, 0, 0);
-      for (int i = 0; i < 4; i++) { pthread_create(t + i, 0, use, 0); sem_wait(&done); }
+    b.exe(TOGETHER + """int main(void) { char n[32]; pthread_t t[4]; start(t);
       for (int i = 0; i < 40; i++) { if (i % 8 == 1) say("%d %s", !!dlopen("m/broken.so", RTLD_NOW), why());
         sprintf(n, "m/lib%d.so", i); void *h = dlopen(n, RTLD_NOW); if (!h) say("%s", why());
         sprintf(n, "get%d", i); at[i] = dlsym(h, n); }
-      count = 40; limit(65536); wait_for(t, 4); return 0; }""", name="many")
+      count = 40; return together(t); }""", name="many")
     b.exe(LIMIT + """static void *spin(void *p) { for (int i = 0; i < 300; i++) { pthread_t x;
         if (pthread_create(&x, 0, use, 0)) _exit(3); sem_post(&go); pthread_join(x, 0); } return 0; }
       int main(void) { char n[32]; pthread_t t[4]; sem_init(&go, 0, 0); sem_init(&done, 0, 0);
@@ -243,7 +251,19 @@ def case_reserved_tls(b):
         sprintf(n, "get%d", i); at[i] = dlsym(h, n); __atomic_store_n(&count, i + 1, __ATOMIC_SEQ_CST); usleep(500); }
       for (int i = 0; i < 4; i++) pthread_join(t[i], 0); long s = 0; for (int i = 0; i < 40; i++) s += *at[i]();
       say("%ld", s); return 0; }""", name="race")
-    return [(["./main"], {}), (["./many"], {}), (["./race"], {})]
+    # Every short thread lives until a later load is over and reads all images. Whoever started
+    # unseen by a load takes the part of a thread that only reads at the end, without memory.
+    b.exe(TOGETHER + """static int now(void) { return __atomic_load_n(&count, __ATOMIC_SEQ_CST); }
+      static void *brief(void *p) { int n = now(); while (n < 40 && now() == n) sched_yield(); n = now();
+        for (int i = n; i-- > 0;) if (++*at[i]() != i + 1) _exit(4); return 0; }
+      static void *spin(void *p) { while (now() < 40) { pthread_t x[2]; for (int i = 0; i < 2; i++)
+        if (pthread_create(x + i, 0, brief, 0)) _exit(3); for (int i = 0; i < 2; i++) pthread_join(x[i], 0); } return 0; }
+      int main(void) { char n[32]; pthread_t t[4], s[4]; start(t);
+      for (int i = 0; i < 4; i++) pthread_create(s + i, 0, spin, 0);
+      for (int i = 0; i < 40; i++) { sprintf(n, "m/lib%d.so", i); void *h = dlopen(n, RTLD_NOW); if (!h) say("%s", why());
+        sprintf(n, "get%d", i); at[i] = dlsym(h, n); __atomic_store_n(&count, i + 1, __ATOMIC_SEQ_CST); }
+      for (int i = 0; i < 4; i++) pthread_join(s[i], 0); return together(t); }""", name="counted")
+    return [(["./main"], {}), (["./many"], {}), (["./race"], {}), (["./counted"], {})]
 
 
 # Puts a pattern into all registers, asks for v and counts what changed. Only
