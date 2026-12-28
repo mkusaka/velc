@@ -337,6 +337,32 @@ unsafe extern "C" fn by_first_byte(a: *const c_void, b: *const c_void) -> c_int 
     unsafe { *a.cast::<u8>() as c_int - *b.cast::<u8>() as c_int }
 }
 
+unsafe extern "C" fn unwanted(_: *const c_void, _: *const c_void) -> c_int {
+    put_errno(-1);
+    0
+}
+
+// Arrays that C cannot have, and no table. musl looks at the elements and at the table.
+check!(search_refuses, 5000, |d| {
+    let size = d.size(1, isize::MAX as usize);
+    let n = d.size(isize::MAX as usize / size + 1, usize::MAX);
+    let at = d.place(0, 8, 8);
+    let mut count = n;
+    d.remember();
+    put_errno(0);
+    ensure!(lfind(at.cast(), at.cast(), &mut count, size, unwanted).is_null() && errno_now() == 75 && count == n);
+    // One element more is too many here.
+    count = n - d.size(0, 1);
+    let before = count;
+    put_errno(0);
+    ensure!(lsearch(at.cast(), at.cast(), &mut count, size, unwanted).is_null() && errno_now() == 75 && count == before);
+    let mut table = Table([0; 2]);
+    let mut found = at.cast::<Entry>();
+    put_errno(0);
+    let r = hsearch_r(Entry { key: c"key".as_ptr().cast(), data: NULL }, d.bool() as c_int, &mut found, &mut table);
+    ensure!(r == 0 && found.is_null() && errno_now() == 22 && d.kept(at, 0));
+});
+
 // Elements of any size at the end of the readable bytes; the second byte tells who wrote it.
 check!(array_steps, 5000, |d| {
     let size = d.size(2, 40);

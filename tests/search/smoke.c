@@ -20,11 +20,13 @@ int main(void){
  static char k[8][7]={"AaAaAa","AaAaBB","AaBBAa","AaBBBB","BBAaAa","BBAaBB","BBBBAa","BBBBBB"};
  struct hsearch_data t={0},other={0};
  ENTRY *r=0;
- C(hcreate_r(1,&t) && hcreate_r(1,&other),101);
+ C(hcreate_r(1,&t)==1 && hcreate_r(1,&other)==1,101);
+ inject=1; /* Six of eight slots are used before the table grows. */
  for(int i=0;i<6;i++){
   C(hsearch_r((ENTRY){k[i],(void *)(uintptr_t)(i+10)},ENTER,&r,&t) && r && r->key==k[i],102);
  }
- inject=1;errno=0;
+ C(!failed,123);
+ errno=0;
  C(!hsearch_r((ENTRY){k[6],(void *)1},ENTER,&r,&t) && !r && errno==ENOMEM && failed==1,103);
  inject=0;
  C(!hsearch_r((ENTRY){k[6],0},FIND,&r,&t) && !r,104);
@@ -35,6 +37,7 @@ int main(void){
  C(hsearch_r((ENTRY){k[6],(void *)99},ENTER,&r,&t) && r->data==(void *)18,107);
  C(!hsearch_r((ENTRY){k[0],0},FIND,&r,&other),108);
  hdestroy_r(&t);hdestroy_r(&other);
+ C(!t.__tab && !other.__tab,124);hdestroy_r(&t);
  errno=0;C(!hcreate_r((size_t)-1,&t) && errno==ENOMEM,109);hdestroy_r(&t);
  C(hcreate(1) && hsearch((ENTRY){k[0],(void *)7},ENTER)->data==(void *)7,110);
  C(hsearch((ENTRY){k[0],0},FIND)->data==(void *)7 && !hsearch((ENTRY){k[7],0},FIND),111);
