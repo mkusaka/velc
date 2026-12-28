@@ -7733,7 +7733,7 @@
     "sha256": "c944d9199bd073567109aef1d8960d8ee6eef70ae41e6fcbadae92669711cbc8"
   },
   "tests/static.sh": {
-    "sha256": "5571e8babefb19135071f7809ac2487a958fa00154ae0dafd965a1a2aee1540c"
+    "sha256": "0a5f31498bec203a724cd9ba3b30cf10ea398865f977826d2a9b71ad32f25d84"
   },
   "tests/statx/README.md": {
     "sha256": "678fed3199a502cbf9d059d46249913a055e5b8a018ae6af147dc1b3663f791b"
