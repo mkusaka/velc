@@ -3075,7 +3075,7 @@
     "sha256": "83063c66cbd7c44832f7c92ca630777b68e969ccd8a0c2c8ac9bed8e90bdd778"
   },
   "crates/velc-rt/src/check.sh": {
-    "sha256": "4c4d10fa2b7fb6ec8765f5cde21576d07e0a13b76fef6da07e304fd6b9a7f84d"
+    "sha256": "5f42d354625343ab9cbcdb66fbd2064d81566af83b110c5363eff2db4ec38abe"
   },
   "crates/velc-rt/src/crt1.S": {
     "sha256": "fd87d34dedff29c657932a879fe5bf7e7b15d4651c281ecb5e9da3660581f61d"
