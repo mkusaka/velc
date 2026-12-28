@@ -814,7 +814,7 @@ def check_file(owner, path, prefix):
             funcs = [name for _, name in pairs]
         exports = {
             "alloc": "malloc free",
-            "velc-c": "wmemchr wmemcmp",
+            "velc-c": {"wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
