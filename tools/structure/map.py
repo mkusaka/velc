@@ -457,6 +457,9 @@ def calls_by_name(path, function, name):
     """The function in this file calls the C function by its public name, and not a Rust function that is called the same."""
     if path.endswith(".S"):
         body = re.search(rf"(?ms)^entry {re.escape(function)}$(.*?)^done {re.escape(function)}$", code(path))
+        if not body:
+            label = re.escape(function)
+            body = re.search(rf"(?ms)^{label}:[ \t]*$(.*?)^[ \t]*\.size[ \t]+{label},", code(path))
         return bool(body and re.search(rf"\b(?:jmp|call|bl?)\s+{re.escape(name)}\b", body[1]))
     given = any(made == function and re.search(rf"\b{re.escape(name)}\b", rest) for _, made, rest in by_macro(path))
     return declares(path, name) and (given or function in sayers(path, name, True))
@@ -685,6 +688,8 @@ def planted(symbols, source):
         ("velc-misc may not use velc-c: glob -> velc-c: strndup", call("new", "strndup", place="crates/velc-regex/src/room.rs")),
         ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),
         ("no such call any more, remove the row: crates/velc-scale/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
+        ("no such call any more, remove the row: crates/velc-fma80/src/fma80.S: fmal calls scalbn",
+         call("fma", "scalbn", place="crates/velc-fma80/src/fma80.S", function="fmal")),
         ("no such call any more, remove the row: crates/velc-scalb/src/standalone.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),
         ("either musl makes the call or it is there until a unit moves: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{until: "dup"})),
         ("src/string/wcslen of musl has no such function: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{"musl source": "src/string/wcslen"})),
