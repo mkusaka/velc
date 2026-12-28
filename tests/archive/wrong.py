@@ -127,6 +127,20 @@ def odd(machine):
             "two sections that look the same": unit(second=".text.first")}
 
 
+def crate(machine, again=False):
+    """A crate with a function, and a unit that calls it. With `again` the unit has the function too, as when it still
+    includes the file of the crate."""
+    def text(name):
+        return split_unit.Section(name, 1, 6, 0, 0, 16, 0, 0, 16, 0, bytes(16))
+    name, call = "_RNvC4velc4wait", {62: 4, 183: 283}[machine]
+    note = (split_unit.Section(".note.GNU-stack", 1, 0, 0, 0, 0, 0, 0, 1, 0, b""), [])
+    made = split_unit.emit(machine, 0, [(text(".text.wait"), []), note], {"wait": split_unit.Symbol(name, 1, 2, 0, 1, 0, 16)})
+    symbols = {"wait": split_unit.Symbol(name, 1, 2, 0, 2, 0, 16) if again else split_unit.Symbol(name, 1, 0, 0, 0, 0, 0),
+               "f": split_unit.Symbol("f", 1, 2, 0, 1, 0, 16)}
+    more = [(text(".text.wait"), [])] if again else []
+    return {"velc_crate": made, "part": split_unit.emit(machine, 0, [(text(".text.f"), [split_unit.Rela(4, "wait", call, 0)]), *more, note], symbols)}
+
+
 def main():
     where, archive, *names = sys.argv[1:]
     where = pathlib.Path(where)
@@ -278,6 +292,19 @@ def main():
         # The cutter names what it cuts by its number, so it can tell two sections apart that look the same.
         if refused != (title not in ("a right unit", "two sections that look the same")):
             failed.append(f"the cutter: {title}")
+    whole = crate(machine)
+    cut = split_unit.archive(whole)
+    attempt("a crate and a unit that calls it", cut, good=True, units=whole)
+    attempt("a crate that is not in the archive", [r for r in cut if not r[0].startswith("velc_crate")], units=whole)
+    attempt("a member of a crate that is not in the list", cut, units={"part": whole["part"]})
+    double = crate(machine, again=True)
+    attempt("a function that a crate and a unit have", [r for u, b in double.items() for r in split_unit.split(u, b).items()], units=double,
+            about="is defined 2 times")
+    try:
+        split_unit.archive(double)
+        failed.append("the cutter: a function that a crate and a unit have")
+    except ValueError:
+        pass
     good = write(rows)
     k = good.index(b"\0puts\0")
     stale = good[:k] + b"\0outs\0" + good[k + 6:]

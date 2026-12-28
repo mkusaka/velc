@@ -2,7 +2,7 @@
 
 `tools/split_unit.py` cuts the object of each unit into members, one for each section that
 code or data has. `tools/archive_check.py` compares the result with the objects. It shares
-no code with the cutter.
+no code with the cutter. A crate that the units import, such as `velc_base`, is cut and compared like a unit.
 
 | | |
 |---|---|

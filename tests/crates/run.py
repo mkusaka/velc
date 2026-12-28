@@ -175,7 +175,36 @@ for chain, name in (("verus", "lower.vir"), ("verus", "liblower.rmeta"), ("verus
         expect(f"{what} {name} of {chain}: refused for a unit", options(chain) is None)
         path.write_bytes(right)
     expect(f"the right {name} of {chain} is taken again", options(chain) is not None)
+# The libraries get the objects that are sealed.
+linked = out / "linked"
+
+
+def placed(plain):
+    """The objects for the libraries, or None."""
+    shutil.rmtree(linked, ignore_errors=True)
+    linked.mkdir()
+    try:
+        build.objects(linked, plain)
+    except crates.Stale:
+        return None
+    return sorted(p.name for p in linked.iterdir())
+
+
+expect("the object of rustc for the libraries", placed(True) == ["lower.o", "upper.o"], placed(True))
+expect("the object of Verus with what shows that it is the right one", placed(False) == [
+    f"{c}{e}" for c in ("lower", "upper") for e in ("-rustc.o", "-verification.json", ".o")], placed(False))
+expect("and it is that object", (linked / "lower.o").read_bytes() == (out / "sealed/verus/lower.o").read_bytes())
+for chain, plain in (("verus", False), ("rustc", False), ("rustc", True)):
+    path = out / "sealed" / chain / "lower.o"
+    right = path.read_bytes()
+    for what, instead in (("another", (path.parent / "upper.o").read_bytes()), ("no", None)):
+        path.unlink()
+        if instead:
+            path.write_bytes(instead)
+        expect(f"{what} object of {chain}: refused for the libraries{' without proofs' if plain else ''}", placed(plain) is None)
+        path.write_bytes(right)
 put("lower", lower + "// changed\n")
+expect("objects of an older source: refused for the libraries", placed(True) is None and placed(False) is None)
 expect("libraries of an older source: refused for a unit", options("verus") is None and options("rustc") is None)
 put("upper", FRAME % (HERE / "bad/precondition.rs").read_text())
 put("lower", lower)

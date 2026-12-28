@@ -27,7 +27,9 @@ thread as ten crates); other units may differ.
 1. Dependencies go down. An `import` in Rust connects crates, never a C name; `extern "C"` is only in
    `velc-c`, with the exceptions below.
 2. One object for each crate, and a member of the archive for each section. The bytes stay those that Verus
-   emitted, and rustc has to emit the same for every crate.
+   emitted, and rustc has to emit the same for every crate. `tools/crates.py --objects` puts the sealed object of
+   a crate beside those of the units, and from there on the archive, `libc.so` and all checks of them have it like
+   a unit, under the name `velc_base`. A function that a crate and a unit both define is refused.
 3. All crates get `-Cmetadata=velc`. Without it a crate of the same name in a program can replace ours without
    an error **[P]**.
 4. The narrowest visibility. Public `spec` and `proof` functions are `#[inline(always)]` and public ghost
