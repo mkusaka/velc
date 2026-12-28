@@ -9,6 +9,7 @@ no code with the cutter.
 | `wrong.py` | wrong archives and units, which the checker has to refuse |
 | `hooks.py` | links one program for each function that needs an optional function |
 | `needs.py`, `needs.c` | run programs that need an optional function, and compare them with musl and with the whole units |
+| `relink.sh`, `throw.cc` | join members with `ld -r`, then a C++ program throws and catches with them |
 | `foreign.py` | names of Rust in the members |
 | `size.py`, `sizes.json` | the size of small programs |
 

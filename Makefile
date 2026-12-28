@@ -125,6 +125,7 @@ static-tests: build fallback libc-test-source
 	source tools/env.sh; python3 tests/archive/hooks.py target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/hooks.py --wrong target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/foreign.py target/velc
+	source tools/env.sh; bash tests/archive/relink.sh "$$MUSL_PREFIX" target/velc
 	source tools/env.sh; python3 tests/archive/size.py "$$MUSL_PREFIX" target/velc
 	source tools/env.sh; python3 tests/archive/needs.py "$$MUSL_PREFIX" target/velc target/velc $$(python3 verification/components.py units)
 	source tools/env.sh; python3 tests/archive/needs.py --wrong "$$MUSL_PREFIX" target/velc target/velc $$(python3 verification/components.py units)

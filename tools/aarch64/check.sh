@@ -58,6 +58,7 @@ for group; do
         suite hooks sh -c 'python3 tests/archive/hooks.py "$@" && python3 tests/archive/hooks.py --wrong "$@"' hooks "$work/objs" "$lib"
         suite needs sh -c 'python3 tests/archive/needs.py "$@" && python3 tests/archive/needs.py --wrong "$@"' needs "$musl" "$work/objs" "$lib"
         suite foreign python3 tests/archive/foreign.py "$lib"
+        suite relink bash tests/archive/relink.sh "$musl" "$lib"
         suite size python3 tests/archive/size.py "$musl" "$lib"
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
     verify)
