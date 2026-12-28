@@ -33,10 +33,17 @@ static unsigned long copies(const unsigned char *p, size_t n)
 
 /* How long a subject may be for a pattern with back references. A repeat of a repeat takes about
  * k to the power of the length in both libraries, where k grows with the number of repeats. */
-static size_t bearable(const unsigned char *p, size_t n)
+static size_t bearable(const unsigned char *p, size_t n, int extended)
 {
 	size_t repeats = 0, nested = 0, length = 0;
-	for (size_t i = 0; i < n; i++) if (p[i] && strchr("*+?{", p[i])) repeats++, nested += i && p[i - 1] && strchr("*+?})", p[i - 1]);
+	/* In a basic expression these operators and ends have a backslash. */
+	for (size_t i = 0, end = 0; i < n; i++) {
+		int plain = p[i] != '\\' || i + 1 == n;
+		i += !plain;
+		int repeat = p[i] == '*' ? plain : p[i] && strchr("+?{", p[i]) && plain == extended;
+		repeats += repeat, nested += repeat && end;
+		end = repeat || ((p[i] == ')' || p[i] == '}') && plain == extended);
+	}
 	if (!nested || repeats < 2) return 24;
 	size_t k = repeats > 2 ? repeats + 1 : 2;
 	for (unsigned long steps = k; steps <= 1u << 20 && length < 24; steps *= k) length++;
@@ -60,7 +67,7 @@ void fuzz_one(void)
 		put_int("re_nsub", re.re_nsub);
 		int back = 0;
 		for (size_t i = 0; i + 1 < n; i++) back |= pattern[i] == '\\' && pattern[i + 1] >= '1' && pattern[i + 1] <= '9';
-		if (undefined("regex-backtracking", back && left() > bearable(pattern, n))) goto out;
+		if (undefined("regex-backtracking", back && left() > bearable(pattern, n, cflags & REG_EXTENDED))) goto out;
 		char *s = text(rest(), left());
 		regmatch_t *m = room(count * sizeof *m);
 		status = CALL("regexec", int, regexec(&re, s, count, m, eflags));
