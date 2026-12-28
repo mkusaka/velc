@@ -10,8 +10,8 @@ assembly that go to one. The source does not always say which, because macros
 make names; the objects do. For each name, public, hidden or of assembly inside one
 object, a row has the unit, all symbols at its place, and the symbols that the
 code there names. `!system-call` and `!pointer-call` are among these if the code there, or
-Rust code of the object that it reaches, has such an instruction. proof_map.py follows them. On AArch64 give the objects of the
-units, because the library has a member for each function. Needs readelf, objdump
+Rust code of the object that it reaches, has such an instruction. proof_map.py follows them. Give the objects of the
+units, or an archive of them, because the library has a member for each function. Needs readelf, objdump
 and c++filt of binutils, and with --check also cc, for a small object with known rows.
 """
 import collections

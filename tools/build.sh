@@ -70,7 +70,7 @@ for mode in "${modes[@]}"; do
     # The crates that the units will be: docs/structure.md. The profiles have the same names.
     [[ $mode != "${modes[0]}" ]] || python3 tools/structure/map.py check "$stage"
     # What is behind each name is what the table of proofs says.
-    if [[ $mode == default ]]; then python3 verification/entries.py x86_64 --check "$stage/libvelc.a" "$stage/ldso.o"; fi
+    if [[ $mode == default ]]; then python3 verification/entries.py x86_64 --check "$stage/libvelc-units.a" "$stage/ldso.o"; fi
     # Every member must close over the other members without a host runtime.
     echo 'int main(void) { return 0; }' | "${CC:-cc}" -c -x c -ffreestanding -fno-pie -o "$stage/closure-main.o" -
     ld -static -z noexecstack -o "$stage/closure" "$stage/crt1.o" "$stage/closure-main.o" --whole-archive "$stage/libvelc.a" --no-whole-archive
