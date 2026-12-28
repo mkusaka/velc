@@ -221,6 +221,21 @@ static int M47(void)
 	setenv("TZ", tz, 1);
 	return zone();
 }
+static int M47_line(void)
+{
+	/* The last line of a file that fills its page begins a name with < and does not end it.
+	 * musl goes on in the memory behind the file, and the name shows it. */
+	size_t page = sysconf(_SC_PAGESIZE), chars = page - 44 - 7 - 44 - 6 - 3;
+	unsigned char *b = calloc(1, page), *second = b + 44 + 7;
+	memcpy(b, "TZif2", 5), b[39] = b[43] = 1;
+	memcpy(second, "TZif2", 5), second[39] = 1, second[42] = chars >> 8, second[43] = chars, second[41] = chars >> 16;
+	memcpy(b + page - 3, "\n<\n", 3);
+	put("open", b, page);
+	char tz[PATH_MAX + 8];
+	snprintf(tz, sizeof tz, ":%s/open", getcwd(0, 0));
+	setenv("TZ", tz, 1);
+	return zone() && !*tzname[0];
+}
 static int M49(void)
 {
 	setenv("TZ", "AAA0BBB,M2000000000.1.0,M10.1.0", 1);
@@ -401,7 +416,7 @@ static int M93(void)
 static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
-	C(M36), C(M38), C(M41), C(M43), C(M47), C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
+	C(M36), C(M38), C(M41), C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93),
 };

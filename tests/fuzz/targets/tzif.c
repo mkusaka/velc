@@ -6,6 +6,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "fuzz.h"
+#include "rule.h"
 
 const char *const fuzz_words[] = {"TZif2", "TZif3", "TZif\0", "\nCET-1CEST,M3.5.0,M10.5.0/3\n", "\nUTC0\n", "\n\n", "CET", 0};
 const size_t fuzz_max = 600;
@@ -61,9 +62,10 @@ static int good(const unsigned char *b, size_t n)
 	if (b[4] == '1') return end == n;
 	if (b[4] < '2' || !(end = block(b, n, end, 8))) return 0;
 	if (n - end < 2 || b[end] != '\n' || b[n - 1] != '\n' || memchr(b + end + 1, '\n', n - end - 2) || memchr(b + end, 0, n - end)) return 0;
-	int digits = 0;         /* the last line is a TZ string; target tz tries those that are wrong */
-	for (size_t i = end; i < n; i++) if ((digits = b[i] >= '0' && b[i] <= '9' ? digits + 1 : 0) > 3 || b[i] == 'M') return digits <= 3 && memmem(b + end, n - end, "M3.5.0,M10.5.0/3\n", 17);
-	return 1;
+	char line[700];
+	size_t length = n - end - 2;
+	memcpy(line, b + end + 1, length), line[length] = 0;
+	return !judge(line) && !open_name(line);
 }
 /* A file that is right, made from the input: numbers, types, names, times. */
 static size_t put32(unsigned char *b, uint32_t v) { b[0] = v >> 24, b[1] = v >> 16, b[2] = v >> 8, b[3] = v; return 4; }

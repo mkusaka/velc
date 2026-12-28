@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include "fuzz.h"
+#include "rule.h"
 
 const char *const fuzz_words[] = {"CET-1CEST,M3.5.0,M10.5.0/3", "<+03>-3", "<-0330>", "EST5EDT", ",M3.2.0/2:00:00", ",J60/25", ",0/-1", ",365/167", "UTC", "GMT", ":", "/", "/24", "-24:59:59", "167", "M12.5.6", 0};
 const size_t fuzz_max = 90;
@@ -12,25 +13,6 @@ static void show(const struct tm *t)
 {
 	const int parts[] = {t->tm_sec, t->tm_min, t->tm_hour, t->tm_mday, t->tm_mon, t->tm_year, t->tm_wday, t->tm_yday, t->tm_isdst};
 	put("tm", parts, sizeof parts), put_int("gmtoff", t->tm_gmtoff), put_text("zone", t->tm_zone);
-}
-/* 0: fine, 1: a month that does not exist, 2: the string ends inside of a rule */
-static int digits_of(const char **s) { int n = 0; while (**s >= '0' && **s <= '9') (*s)++, n++; return n; }
-static int judge(const char *s)
-{
-	int commas = 0;
-	for (; *s; s++) {
-		commas += *s == ',';
-		if (commas && *s == 'M') {
-			const char *p = s + 1;
-			/* Digits only, as getint reads them: "M 1" is month 0. */
-			unsigned m = 0;
-			for (const char *q = p; *q >= '0' && *q <= '9'; q++) m = m * 10 + *q - '0';
-			if (m < 1 || m > 12) return 1;
-			if (digits_of(&p), !*p++) return 2;
-			if (digits_of(&p), !*p++) return 2;
-		}
-	}
-	return 0;
 }
 void fuzz_one(void)
 {

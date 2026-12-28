@@ -17,7 +17,7 @@ scanf-end	uncompared	src/stdio/vfscanf.c:vfscanf	undefined: a format of a narrow
 scanf-wide-bytes	undefined	src/stdio/vfwscanf.c:vfwscanf	the harness: wide() joins bytes above 0x7f, so the judged format is another one
 tz-path	undefined	src/time/__tz.c:do_tzset	the harness: a path would open a file of the machine; target tzif has files
 tz-month	uncompared	src/time/__tz.c:rule_to_secs	undefined: a month outside 1 to 12, or without digits, which counts as 0 ("M 1"), is an index outside the table of __month_to_secs
-tzif-malformed	uncompared	src/time/__tz.c:do_tzset	undefined: counts, indexes and the last line of a file are used without a check; velc uses UTC (docs/porting/branches/text.tsv)
+tzif-malformed	uncompared	src/time/__tz.c:do_tzset	undefined: counts and indexes of a file are used without a check, where velc uses UTC (docs/porting/branches/text.tsv); of the last line, which no 0 ends, a month outside 1 to 12 is an index outside a table, and a name without > or a rule that stops early is read behind the end of the file (targets/rule.h)
 glob-outside	undefined	src/regex/glob.c:glob	the harness: the pattern leaves the tree of the test for files of the machine
 glob-size	undefined	src/regex/glob.c:glob	no difference is known: the number of wildcards bounds the time
 wordexp-process	undefined	src/misc/wordexp.c:wordexp	the harness: the number of a process differs from run to run
