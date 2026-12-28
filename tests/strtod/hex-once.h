@@ -9,13 +9,15 @@
  * one more bit in 29 digits, so there it is only less than the half.
  *
  * musl also leaves errno alone for a hexadecimal number that overflows, unless its
- * exponent without the digits is too large already (M105). hex_silent finds these.
+ * exponent without the digits is too large already (M105), and for most of those with
+ * a result below the smallest normal number that is not the number itself (M106).
+ * hex_silent and hex_underflow find these.
  *
  * With this header strtof and its relatives take the other number in a library that
  * rounds twice, and set ERANGE in one that leaves errno alone. tests/musl-bugs shows
  * that velc is not such a library. A test that knows its library defines
  * HEX_ONCE(changed) to say whether the other number is used, and HEX_RANGE(silent)
- * to say whether errno is set. */
+ * and HEX_TINY(underflow) to say whether errno is set. */
 #ifndef HEX_ONCE_H
 #define HEX_ONCE_H
 #include <errno.h>
@@ -25,12 +27,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <wchar.h>
 #include <wctype.h>
 
-/* After hex_once also what musl looks at for overflow: its exponent, and that of the
- * highest bit. There are no digits if the text is no hexadecimal number, or zero. */
-struct hex_once { char text[64]; size_t end; int mode, open; long long digits, exponent, top; };
+/* After hex_once also what musl looks at for overflow: its exponent, and those of
+ * the highest and the lowest bit. There are no digits if the text is no hexadecimal number, or zero. */
+struct hex_once { char text[64]; size_t end; int mode, open; long long digits, exponent, top, low; };
 
 static int hex_digit(int c)
 {
@@ -54,7 +57,7 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 {
 	const char *p = s, *q;
 	unsigned __int128 v = 0, all = 0;
-	long long count = 0, point = 0, e = 0, top, precision;
+	long long count = 0, point = 0, e = 0, low = 0, top, precision;
 	int negative, radix = 0, more = 0, behind = 0, width = 1, d;
 	h->mode = fegetround();
 	h->open = 0, h->digits = 0;
@@ -67,6 +70,7 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 		if ((d = hex_digit((unsigned char)*p)) < 0) break;
 		if (!count && !d) { point -= radix; continue; }
 		if (count < 9) v = v * 16 + d; else more |= d != 0;
+		if (d) low = __builtin_ctz(d) - 4 * (count + 1);
 		if (count < 30) all = all * 16 + d; else behind |= d != 0;
 		count++;
 	}
@@ -88,7 +92,7 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 	for (; count < 9; count++) v *= 16;
 	while (v >> (32 + width)) width++;
 	top = e + 4 * point - 5 + width;
-	h->digits = count, h->exponent = e + 4 * point - 32, h->top = top;
+	h->digits = count, h->exponent = e + 4 * point - 32, h->top = top, h->low = e + 4 * point + low;
 	if (top >= LDBL_MAX_EXP) return 0;
 	precision = top - emin + 1 < bits ? top - emin + 1 : bits;
 	if (LDBL_MANT_DIG == 113 && precision == 113 && width == 1 && h->mode == FE_TONEAREST && count > 29) {
@@ -116,6 +120,17 @@ static __attribute__((unused)) int hex_once_wide(struct hex_once *h, const wchar
 static __attribute__((unused)) int hex_silent(const struct hex_once *h, int bits, int emin, int infinite)
 {
 	return h->digits && h->exponent <= -emin && (infinite || h->top >= 3 - emin - bits);
+}
+/* Whether the result is not the number and is below the smallest normal number `least`. */
+#define hex_underflow(h, type, x, bits, emin) ({ \
+	/* Bytes, since a comparison with a subnormal number can raise a flag. */ \
+	const type least = HEX_LEAST(bits), other = -least; \
+	const size_t size = (bits) == 64 ? 10 : sizeof least; \
+	hex_tiny(h, bits, emin, !memcmp(&x, &least, size) || !memcmp(&x, &other, size)); })
+#define HEX_LEAST(bits) ((bits) == FLT_MANT_DIG ? FLT_MIN : (bits) == DBL_MANT_DIG ? DBL_MIN : LDBL_MIN)
+static __attribute__((unused)) int hex_tiny(const struct hex_once *h, int bits, int emin, int rounded_up)
+{
+	return h->digits && h->top < emin + bits - 1 && h->low < emin && !rounded_up;
 }
 
 /* The same for an item of scanf, which fails without the digits of an exponent. */
@@ -147,6 +162,7 @@ static __attribute__((constructor)) void find_leaves_errno(void)
 	feclearexcept(FE_ALL_EXCEPT);
 }
 #define HEX_RANGE(silent) ((silent) && leaves_errno)
+#define HEX_TINY(underflow) ((underflow) && leaves_errno)
 #endif
 
 #define HEX_ONCE_ONE(type, name, bits, emin) \
@@ -163,6 +179,7 @@ static __attribute__((unused)) type once_##name(const char *s, char **end) \
 		if (end) *end = (char *)s + h.end; \
 	} else x = name(s, end); \
 	if (HEX_RANGE(hex_silent(&h, bits, emin, __builtin_isinf(x)))) errno = ERANGE; \
+	if (HEX_TINY(hex_underflow(&h, type, x, bits, emin))) errno = ERANGE; \
 	return x; \
 }
 #define HEX_ONCE_WIDE(type, name, bits, emin) \
@@ -181,6 +198,7 @@ static __attribute__((unused)) type once_##name(const wchar_t *s, wchar_t **end)
 		if (end) *end = (wchar_t *)s + h.end; \
 	} else x = name(s, end); \
 	if (HEX_RANGE(hex_silent(&h, bits, emin, __builtin_isinf(x)))) errno = ERANGE; \
+	if (HEX_TINY(hex_underflow(&h, type, x, bits, emin))) errno = ERANGE; \
 	return x; \
 }
 HEX_ONCE_ONE(float, strtof, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)

@@ -3,7 +3,7 @@
 //! The conversion follows musl 1.2.6 src/internal/floatscan.c operation by
 //! operation, so results, end positions, errno and exceptions agree in every
 //! rounding mode. Only `hexfloat` differs: it rounds once, and to the
-//! right side of a tie (M27), and overflow always sets errno (M105). `long double` is the software binary128 type `Q`. Decimal
+//! right side of a tie (M27), and errno tells of every overflow (M105) and underflow (M106). `long double` is the software binary128 type `Q`. Decimal
 //! numbers first go through `scaled`, which is not from musl; its results are
 //! those of musl because both round the exact value once.
 //!
@@ -221,6 +221,7 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32) ->
 /// The value of a hexadecimal number.
 fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
     let emax = -emin - bits + 3;
+    let normal = emin + bits - 1;
     let mut x = number.first;
     let e2 = number.exponent;
     if e2 > i64::from(-emin) {
@@ -260,18 +261,20 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool
         bias = Q::pow2(32 + MANT_DIG - bits - 1).copysign(unit);
     }
     let whole = unit * Q::from_u64(u64::from(x));
+    let tail = unit * y;
     y = if bits < 32 && !y.is_zero() {
         // The wanted bit is above those of `y`, so for the rounding `y` is like one
         // half. musl adds `x` and `y` one after the other, and rounds twice.
         bias + (whole + unit * HALF)
     } else {
-        bias + whole + unit * y
+        bias + whole + tail
     };
     y = y - bias;
-    // musl looks at the exponent only, before the shift, and so leaves errno alone for
-    // numbers that are a little too large (M105). `scanf` does as musl.
-    let width = 32 + i32::from(y.abs() >= Q::pow2(32));
-    if y.is_zero() || pok && e2 + width > emax {
+    // musl looks at the exponent before the shift and at a result of zero, and so leaves
+    // errno alone for numbers that are a little too large (M105) and for other results
+    // that are too small to be exact (M106). `scanf` does as musl.
+    let top = e2 + 31 + i32::from(y.abs() >= Q::pow2(32));
+    if y.is_zero() || pok && (top >= emax || top < normal && y - whole != tail) {
         set_errno(ERANGE);
     }
     y.scalbn(e2)

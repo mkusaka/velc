@@ -3552,9 +3552,9 @@ fn wide_result(
     let near_tiny_nonzero = v != 0;
     let hex_bias_nonzero =
         a.hex && !early && (near_tiny_nonzero || mode == 0 && (!a.n.power_of_two() || a.sticky));
-    // musl says nothing of a hexadecimal number that is only a little too large (M105).
-    let silent = if overflow { a.scan } else { hex_bias_nonzero };
-    let err = if MUSL_COMPAT && a.hex && !early && silent {
+    // musl says nothing of a hexadecimal number that is only a little too large (M105)
+    // or too small (M106).
+    let err = if MUSL_COMPAT && a.scan && a.hex && !early && (overflow || hex_bias_nonzero) {
         0
     } else {
         34
@@ -3727,7 +3727,9 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         let hex_narrow_zero = a.hex && (e as i64) < min_sub - 1 && tiny_nearest && !hex_bias_zero;
         let renormalized = !a.hex && ieee_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
         let range = if if MUSL_COMPAT {
-            (q == 0 || !a.hex) && inexact && !hex_narrow_zero && !renormalized
+            // For a hexadecimal number musl only sees a result of zero (M106).
+            let silent = a.scan && a.hex && (q != 0 || hex_narrow_zero);
+            inexact && !silent && !renormalized
         } else {
             inexact
         } {

@@ -26,9 +26,10 @@ in FE_UPWARD, binary32 0x3b93caf1 is the smallest representable value
 above the exact input; musl gives 0x3b93caf2. On such a number the
 comparisons give musl another one with the same answer, which it rounds
 once (hex-once.h). Overflow of a hexadecimal number sets ERANGE also where musl
-leaves errno alone (M105); the same header sets it for musl. Policy conflict families include signed zero from intermediate cancellation, decimal
-guard distances near negative subnormal halfway values, errno
-signaling on hexadecimal underflow, and flags set by an
+leaves errno alone (M105), and so does a result below the smallest normal
+number that is not the number itself (M106); the same header sets it for musl,
+and underflow_errno.py for the rows of the binary80 tests. Policy conflict families include signed zero from intermediate cancellation, decimal
+guard distances near negative subnormal halfway values, and flags set by an
 intermediate x87 stage rather than by one exact rounding.
 
 ## Reproduction and integration

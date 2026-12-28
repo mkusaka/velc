@@ -249,6 +249,43 @@ static int M105_wide(void)
 	errno = 0;
 	return range(wcstof(L"0x1p128", 0) == HUGE_VALF) && range(wcstod(L"0x1p1024", 0) == HUGE_VAL) && range(wcstold(L"0x1p16384", 0) == HUGE_VALL);
 }
+/* A result that is the number itself does not underflow, and nor does one rounded up to
+ * the smallest normal number: errno stays. */
+static int stays(int right)
+{
+	return right && !errno;
+}
+static int M106(void)
+{
+	errno = 0;
+	return stays(strtof("0x1p-149", 0) == 0x1p-149f) && stays(strtof("-0x0.fffffep-126", 0) == -0x0.fffffep-126f) && stays(strtof("0x0.ffffffp-126", 0) == FLT_MIN)
+		&& range(strtof("0x1.8p-151", 0) == 0) && range(strtof("0x1.8p-150", 0) == 0x1p-149f) && range(strtof("-0x0.fffffe4p-126", 0) == -0x0.fffffep-126f);
+}
+static int M106_double(void)
+{
+	errno = 0;
+	return stays(strtod("0x1p-1074", 0) == 0x1p-1074) && stays(strtod("0x0.fffffffffffff8p-1022", 0) == DBL_MIN)
+		&& range(strtod("0x1.8p-1076", 0) == 0) && range(strtod("0x0.fffffffffffff4p-1022", 0) == 0x0.fffffffffffffp-1022);
+}
+static int M106_long(void)
+{
+	char s[40];
+	int low = LDBL_MIN_EXP - LDBL_MANT_DIG;
+	long double least = scalbnl(1, low);
+	errno = 0;
+	snprintf(s, sizeof s, "0x1p%d", low);
+	if (!stays(strtold(s, 0) == least)) return 0;
+	snprintf(s, sizeof s, "0x1.8p%d", low - 2);
+	if (!range(strtold(s, 0) == 0)) return 0;
+	snprintf(s, sizeof s, "0x3.4p%d", low);
+	return range(strtold(s, 0) == 3 * least);
+}
+static int M106_wide(void)
+{
+	errno = 0;
+	return stays(wcstod(L"0x1p-1074", 0) == 0x1p-1074) && range(wcstof(L"0x1.8p-151", 0) == 0) && range(wcstod(L"0x1.8p-1076", 0) == 0)
+		&& range(wcstold(L"0x1.8p-16500", 0) == 0);
+}
 static int M36(void)
 {
 	translate(0, 128);
@@ -608,6 +645,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	{"M27", M27_quad},
 #endif
 	C(M105), {"M105", M105_double}, {"M105", M105_long}, {"M105", M105_wide},
+	C(M106), {"M106", M106_double}, {"M106", M106_long}, {"M106", M106_wide},
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104),

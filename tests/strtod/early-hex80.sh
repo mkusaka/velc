@@ -34,17 +34,27 @@ if [[ -n $P ]];then
   ld -static -z noexecstack -o "$W/prior" "$P/crt1.o" "$W/check.o" "$P/libvelc.a"
   "$W/prior"|gzip -n >"$W/prior.gz"
 fi
-python3 - "$W" <<'PY'
+PYTHONPATH=tests/strtod python3 - "$W" <<'PY'
 import gzip,json,re,sys
 from pathlib import Path
+from underflow_errno import expected
 w=Path(sys.argv[1]); vals=json.loads((w/'values.json').read_text())
 old=(w/'prior.gz').exists()
-pinned=locked=prior_selected=pc64=changed=0
+def lossy(text):
+    """Whether a hexadecimal number has a bit below the smallest subnormal number."""
+    m=re.fullmatch(r'0[xX]([\da-fA-F]*)\.?([\da-fA-F]*)(?:[pP]([+-]?\d+))?',text)
+    n=int(m[1]+m[2],16) if m else 0
+    return n!=0 and int(m[3] or 0)-4*len(m[2])+(n&-n).bit_length()-1 < -16445
+pinned=locked=prior_selected=pc64=changed=silent=0
 for row in zip(*(gzip.open(w/(tag+'.gz'),'rt') for tag in (('ref','next','prior') if old else ('ref','next'))),strict=True):
     a,b,*p=row
     if a.startswith('rows='):
         assert all(a==r for r in row) and int(a[5:])==pinned+locked
         continue
+    # M106: musl leaves errno alone for most of the numbers that are not exact.
+    if lossy(vals[int(a.split(':')[3])]):
+        given,a=a,expected(a,5,9,10,17)
+        silent+=a!=given
     ra,rb=a.strip().split(':'),b.strip().split(':')
     assert ra[:7]==rb[:7],(a,b)
     if int(ra[1])!=1:
@@ -77,8 +87,8 @@ for row in zip(*(gzip.open(w/(tag+'.gz'),'rt') for tag in (('ref','next','prior'
     else:
         locked+=1
         if p: assert p[0]==b,(vals[cat],p[0],b)
-assert pc64==1664 and prior_selected==3328 and locked==39552
+assert pc64==1664 and prior_selected==3328 and locked==39552 and silent
 if old: assert changed==pc64
-print(f'PASS scoped early binary80 hex: {pinned} pinned exact ({pc64} full-PC, {prior_selected} reduced-PC), {locked} excluded'
+print(f'PASS scoped early binary80 hex: {pinned} pinned exact ({pc64} full-PC, {prior_selected} reduced-PC), {locked} excluded, {silent} rows with ERANGE where musl leaves errno alone'
       +(f' and prior-locked, {changed} PC64 bank-only rows corrected' if old else ''))
 PY

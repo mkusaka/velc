@@ -208,9 +208,16 @@ fn reference_hex<const W: usize>(
     let mut r = unsafe { __velc_hex80_stage(x, t, b, e - 31 - up, a.negative) };
     let zero = r.se >> 16 != 0;
     r.se &= 0xffff;
-    // musl says nothing of overflow here (M105).
+    // musl says nothing of overflow here (M105), nor of a subnormal result that is not
+    // the number itself (M106).
     let overflow = e > EMAX || r.se & 0x7fff == 0x7fff;
-    let err = if zero || overflow && !a.scan { 34 } else { 0 };
+    let lowest = a.scale + i64::from(a.n.bits()) - i64::from(a.n.significant());
+    let underflow = r.se & 0x7fff == 0 && (a.sticky || lowest < i64::from(QMIN));
+    let err = if zero || !a.scan && (overflow || underflow) {
+        34
+    } else {
+        0
+    };
     (r, err, 0)
 }
 // A finite unsigned word has an exact representation at x87 precision.
