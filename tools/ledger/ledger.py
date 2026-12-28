@@ -357,7 +357,10 @@ class Names:
             self.kernel = kernel
 
     def of(self, path):
-        near = frozenset(p for unit, *_ in self.ways.get(path, ()) for p in self.members[unit]) or frozenset([path])
+        units, own = {unit for unit, *_ in self.ways.get(path, ())}, pathlib.PurePath(path).parts[1]
+        # A crate is compiled alone: it does not see the units that import it.
+        units = {own} if own in units else units
+        near = frozenset(p for unit in units for p in self.members[unit]) or frozenset([path])
         if near not in self.cache:
             table = {"fn": collections.defaultdict(list), "static": set(), "extern": set(), "union": set(), "field": collections.defaultdict(set)}
             for p in sorted(near):

@@ -418,6 +418,16 @@ fn mixed() { unsafe { core::arch::asm!("svc 0"); go(1) } }
         self.assertEqual(len(notes.splitlines()), 3)
         self.assertEqual(self.users(text, notes), [("unknown", "unknown")])
 
+    def test_a_crate_does_not_see_the_units_that_import_it(self):
+        """A type of the same name in such a unit has no part in what the crate calls."""
+        crate = ("pub struct Text;\nimpl Text { pub unsafe fn bytes(p: *const u8) { unsafe { mystery(p) } } }\n"
+                 "pub fn measured() { unsafe { Text::bytes(P); core::arch::asm!(\"nop\") } }")
+        unit = "use velc_two::measured;\nstruct Text;\nimpl Text { fn bytes(p: *const u8) {} }\nfn user() { measured() }"
+        rows = rows_of({"velc-one/src/standalone.rs": unit, "velc-two/src/lib.rs": crate},
+                       [("one", "crates/velc-one/src/standalone.rs", BOTH), ("velc-two", "crates/velc-two/src/lib.rs", BOTH)])
+        found = [r for r in rows if r["function"] == "measured" and r["kind"] == "unsafe-block"]
+        self.assertEqual([r["operations"] for r in found], ["unsafe fn Text::bytes; asm"])
+
     def test_all_definitions_of_a_wrapper_have_to_be_one(self):
         good = 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }\n'
         both = '#[cfg(target_arch = "aarch64")]\n' + good + '#[cfg(target_arch = "x86_64")]\n'
