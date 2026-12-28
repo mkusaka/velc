@@ -8973,7 +8973,7 @@
     "sha256": "ed1af90ca56244f9f3da805af9b8f178566da739305baa0298c5daa85ad39c9d"
   },
   "verification/entries.py": {
-    "sha256": "5380939d4d952b68312f0a943b6b7cfe68babb2da38513a50793e3be6f06b943"
+    "sha256": "33f2fe73c9fde74a2747125ed31273d91c0b006de75039b3ac95d7819b9f01fe"
   },
   "verification/liveness.py": {
     "sha256": "e98ce933896005cb8cce22b9d6e97f494fd531ea434ba876f71039671583709f"
