@@ -52,20 +52,28 @@ static size_t alike(const unsigned char *p, size_t n, size_t *at)
 	return most + classes;
 }
 
-/* Whether a back reference stands in the group that it names, and something is repeated. */
-static int refers_to_itself(const unsigned char *p, size_t n, int cflags)
+/* Whether a back reference stands before the end of the group that it names while something is
+ * repeated, or two of them are repeated, each itself or with a group around it. */
+static int refers_without_end(const unsigned char *p, size_t n, int cflags)
 {
-	int extended = !!(cflags & REG_EXTENDED), itself = 0, repeat = 0;
-	size_t open[200], depth = 0, groups = 0;
-	for (size_t i = 0; i < n; i++) {
+	enum { DEEP = 200 };
+	int extended = !!(cflags & REG_EXTENDED), early = 0, repeat = 0;
+	unsigned char closed[DEEP + 1] = {0};
+	size_t name[DEEP], from[DEEP], depth = 0, groups = 0, once = 0, again = 0;
+	for (size_t i = 0, start = 0; i < n; i++) {
+		/* `once` references are not repeated so far, and the item that a repeat follows has those from `start`. */
 		int plain = p[i] != '\\' || i + 1 == n;
 		i += !plain;
-		repeat |= p[i] == '*' ? plain : (p[i] == '+' || p[i] == '{') && plain == extended;
-		if (p[i] == '(' && plain == extended && depth < 200) open[depth++] = ++groups;
-		if (p[i] == ')' && plain == extended && depth) depth--;
-		if (!plain && p[i] >= '1' && p[i] <= '9') for (size_t k = 0; k < depth; k++) itself |= open[k] == p[i] - '0';
+		if (p[i] == '*' ? plain : p[i] && strchr("+?{", p[i]) && plain == extended) {
+			repeat = 1, again += once - start, once = start;
+			continue;
+		}
+		start = once;
+		if (p[i] == '(' && plain == extended && depth < DEEP) from[depth] = once, name[depth++] = ++groups;
+		if (p[i] == ')' && plain == extended && depth) start = from[--depth], closed[name[depth]] = 1;
+		if (!plain && p[i] >= '1' && p[i] <= '9') once++, early |= !closed[p[i] - '0'];
 	}
-	return itself && repeat;
+	return (early && repeat) || again > 1;
 }
 
 /* How long a subject may be for a pattern with back references. Both matchers try every way through
@@ -137,7 +145,7 @@ void fuzz_one(void)
 		char *s = text(rest(), left());
 		int found = wide && ascii_search(&other, p, s, cflags);
 		if (uncompared("regex-wide-reference", wide && !found)) goto out;
-		endless("regex-endless", back && refers_to_itself(pattern, n, cflags));
+		endless("regex-endless", back && refers_without_end(pattern, n, cflags));
 		int replaced = instead("regex-wide", wide);
 		if (replaced) {
 			regfree(&re);

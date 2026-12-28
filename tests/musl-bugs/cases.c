@@ -299,6 +299,15 @@ static int M99(void)
 	}
 	return 1;
 }
+static int M99_valid(void)
+{
+	/* Nothing in this one is outside of POSIX: both groups are complete ahead of their references. */
+	regex_t r;
+	regmatch_t m[3];
+	if (regcomp(&r, "\\(b*\\)\\(a\\)\\1*\\2\\{1,\\}", 0) || regexec(&r, "aa", 3, m, 0)) return 0;
+	regfree(&r);
+	return !m[0].rm_so && m[0].rm_eo == 2 && !m[1].rm_so && !m[1].rm_eo && !m[2].rm_so && m[2].rm_eo == 1;
+}
 static int M43(void)
 {
 	return fnmatch("a\xff", "ab", FNM_PATHNAME) == FNM_NOMATCH;
@@ -574,7 +583,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 #endif
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
-	C(M80), C(M93), C(M99), C(M101), C(M104),
+	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104),
 	{"M100", M100_repeat}, {"M100", M100_end}, {"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
 };
 
