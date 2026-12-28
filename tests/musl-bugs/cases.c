@@ -215,6 +215,14 @@ static int M27_long(void)
 	return strtold(s, 0) == want;
 }
 
+#if LDBL_MANT_DIG == 113
+static int M27_quad(void)
+{
+	/* Behind the last bit there is less than its half, and once more than that. */
+	return strtold("0x1.000000000000000000000000000100001p0", 0) == 1 + 0x1p-112L && strtold("0x1.0000000000000000000000000002c", 0) == 1 + 0x3p-112L;
+}
+#endif
+
 static int M36(void)
 {
 	translate(0, 128);
@@ -502,6 +510,9 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
 	C(M27), {"M27", M27_users}, {"M27", M27_double}, {"M27", M27_long},
+#if LDBL_MANT_DIG == 113
+	{"M27", M27_quad},
+#endif
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99),

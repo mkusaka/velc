@@ -131,7 +131,8 @@ Chosen differences:
 - `fmal` is correctly rounded where musl's binary128 version is not.
 - `strtof` and its relatives round a hexadecimal number once. musl rounds twice
   where fewer than 32 bits are wanted, so that `0x1ffffff0f` with `FE_UPWARD`
-  becomes `0x1.000002p+33` instead of `0x1p+33`.
+  becomes `0x1.000002p+33` instead of `0x1p+33`. `strtold` also looks at every
+  digit, where musl takes all behind the 29th for one half.
 - `iconv` follows the standard for the four-byte characters of GB18030. musl
   gives other characters after U+D7FF, for example U+3404C for U+10000.
 - `iconv` refuses an unknown escape in ISO-2022-JP with `EILSEQ`. musl adds the

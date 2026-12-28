@@ -110,8 +110,10 @@ impl<S:Source> Again<S> {
 }
 /// Decimal digits that always fit in a word.
 pub(super) const WORD_DIGITS:u32=19;
-/// Digits after the first eight that a hexadecimal number needs.
-pub(super) const TAIL:u32=21;
+/// Digits after the first eight that a hexadecimal number needs. All of them have at
+/// least 117 bits, so what is behind them is below the half of a 113-bit result. musl
+/// keeps one less, and with a first digit of 1 it takes everything behind for the half.
+pub(super) const TAIL:u32=22;
 pub(super) open spec fn ten(n:int)->int
     decreases n
 {if n<=0{1}else{10*ten(n-1)}}

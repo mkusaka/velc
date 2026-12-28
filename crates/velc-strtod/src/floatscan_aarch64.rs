@@ -2,8 +2,8 @@
 //!
 //! The conversion follows musl 1.2.6 src/internal/floatscan.c operation by
 //! operation, so results, end positions, errno and exceptions agree in every
-//! rounding mode. Only `hexfloat` rounds once where musl rounds twice.
-//! `long double` is the software binary128 type `Q`. Decimal
+//! rounding mode. Only `hexfloat` differs: it rounds once, and to the
+//! right side of a tie (M27). `long double` is the software binary128 type `Q`. Decimal
 //! numbers first go through `scaled`, which is not from musl; its results are
 //! those of musl because both round the exact value once.
 //!

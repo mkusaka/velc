@@ -17,6 +17,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wchar.h>
+#define HEX_ONCE(changed) 0
+#include "../../strtod/hex-once.h"
 
 static uint64_t state;
 static unsigned rnd(unsigned n)
@@ -452,6 +454,17 @@ static void scan(FILE *f, int kind)
 	if (verbose) SAY("\n");
 }
 
+/* Whether musl rounds a hexadecimal number of the input wrongly (M27). */
+static int rounds_wrongly(void)
+{
+	struct hex_once h;
+	const char *s = (const char *)input;
+	for (size_t i = 0; i + 1 < length; i++)
+		if (s[i] == '0' && (s[i + 1] | 32) == 'x' && (hex_once(&h, s + i, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG)
+			|| hex_once(&h, s + i, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG))) return 1;
+	return 0;
+}
+
 static void one(unsigned long long n, const char *dir)
 {
 	char path[300];
@@ -484,6 +497,7 @@ static void one(unsigned long long n, const char *dir)
 	}
 	if (rnd(2)) damage();
 	input[length] = 0;
+	if (rounds_wrongly()) SAY(" M27");
 	extent = (4 * length + 143) / 16 * 16 + 64;
 	dump("input", input, length);
 	FILE *f = 0;

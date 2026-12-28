@@ -5,6 +5,10 @@ One object is linked with each library. A range that stops early counts every
 case it did not print as different. Formats that are undefined in musl are
 replaced, and counted by reason. long.c does the same for long double items
 with thousands of digits.
+
+Where the input has a hexadecimal number that musl rounds wrongly (M27), the stored
+values are not compared, but the rest of the line is. ../quad/scan.c and ../strtonum
+judge the values of such numbers.
 """
 import argparse
 import collections
@@ -12,10 +16,13 @@ import itertools
 import json
 import pathlib
 import platform
+import re
 import subprocess
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+# The hash of the memory behind the result, errno and the flags of a scan.
+STORED = re.compile(r"( -?\d+,\d+,[0-9a-f]+,)[0-9a-f]+(,-?\d+)")
 MODE = {"musl": "substitute", "velc": "exact"}
 WRAP = ["-Wl,--wrap=malloc,--wrap=realloc,--wrap=free"]
 
@@ -82,6 +89,7 @@ def main():
             codes.update(((side, n), job.wait()) for n, job in enumerate(running))
         if any(code for (side, _), code in codes.items() if side == "musl"):
             raise SystemExit(f"musl run incomplete: {codes}")
+        unjudged = 0
         different, where, seen, reasons = [], collections.Counter(), collections.Counter(), collections.Counter()
         for n in range(a.jobs):
             with open(work / f"musl{n}/out", errors="replace") as left, open(work / f"velc{n}/out", errors="replace") as right:
@@ -94,7 +102,9 @@ def main():
                         raise SystemExit("velc printed more cases than musl")
                     number, kind, *_ = one.split(" ", 2)
                     seen[kind] += 1
-                    if one != two:
+                    if one != two and " M27 " in one and STORED.sub(r"\1-\2", one) == STORED.sub(r"\1-\2", two):
+                        unjudged += 1
+                    elif one != two:
                         where[kind] += 1
                         different.append(int(number))
         for n in different[:a.show]:
@@ -106,7 +116,7 @@ def main():
     print(f"long items: {count}, blocks different: {wrong}")
     print("cases:", dict(sorted(seen.items())))
     print("formats replaced:", dict(reasons))
-    print("different:", dict(where))
+    print("different:", dict(where), "values not judged (M27):", unjudged)
     bad = {f"{side}{n}": code for (side, n), code in codes.items() if code}
     print(f"{total - len(different)}/{total} cases same from {a.first}", f"exit {bad}" if bad else "")
     if a.out:

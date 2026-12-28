@@ -4,6 +4,10 @@
  * all that is dropped. For 31 bits to nearest, those 32 are one too few, but the
  * half and what is behind it are known, so the direction is.
  *
+ * In binary128 musl also takes all that is behind 29 digits for the half of the last
+ * one. If the first digit is 1, that is the half of the result. Twice the number has
+ * one more bit in 29 digits, so there it is only less than the half.
+ *
  * With this header strtof and its relatives do that in a library that rounds twice.
  * tests/musl-bugs shows that velc is not such a library. A test that knows its
  * library defines HEX_ONCE(changed) to say whether the other number is used. */
@@ -42,9 +46,9 @@ static void hex_write(struct hex_once *h, int negative, unsigned __int128 v, int
 static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 {
 	const char *p = s, *q;
-	unsigned __int128 v = 0;
+	unsigned __int128 v = 0, all = 0;
 	long long count = 0, point = 0, e = 0, top, precision;
-	int negative, radix = 0, more = 0, width = 1, d;
+	int negative, radix = 0, more = 0, behind = 0, width = 1, d;
 	h->mode = fegetround();
 	h->open = 0;
 	while (*p == ' ' || (*p >= '\t' && *p <= '\r')) p++;
@@ -56,6 +60,7 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 		if ((d = hex_digit((unsigned char)*p)) < 0) break;
 		if (!count && !d) { point -= radix; continue; }
 		if (count < 9) v = v * 16 + d; else more |= d != 0;
+		if (count < 30) all = all * 16 + d; else behind |= d != 0;
 		count++;
 	}
 	if (!count) return 0;
@@ -78,6 +83,11 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 	top = e + 4 * point - 5 + width;
 	if (top >= LDBL_MAX_EXP) return 0;
 	precision = top - emin + 1 < bits ? top - emin + 1 : bits;
+	if (LDBL_MANT_DIG == 113 && precision == 113 && width == 1 && h->mode == FE_TONEAREST && count > 29) {
+		if (!(all & 15) && !behind) return 0;
+		hex_write(h, negative, (all | behind) * 2, 30, e + 4 * point - 121);
+		return 1;
+	}
 	if (precision > 31 || !(more || v & ((1 << width) - 1))) return 0;
 	v >>= width;
 	if (precision == 31 && h->mode == FE_TONEAREST)
