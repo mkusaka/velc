@@ -362,9 +362,9 @@ crates/velc-stdio/src/float_fmt.rs:wide_signaling_load	x86_64	0dbeb901588c	stdio
 crates/velc-stdio/src/memstream.rs:allocate	common	5b59323619a4	stdio/memstream_blocks	
 crates/velc-stdio/src/memstream.rs:resize	common	62d760a9d640	stdio/memstream_blocks	
 crates/velc-stdio/src/narrow_wide.rs:last_error	common	2d1046d110f0	stdio/narrow_character	
-crates/velc-stdio/src/narrow_wide.rs:letters	common	c3a5173cd957		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-stdio/src/narrow_wide.rs:locale	common	f71561aa96b1		proof only: the promise that the locale stays; no value to compare
-crates/velc-stdio/src/narrow_wide.rs:write_char	common	483639bc7037	stdio/narrow_character	
+crates/velc-stdio/src/narrow_wide.rs:letters	common	2c3000052706		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:locale	common	b42be9c31b08		proof only: the promise that the locale stays; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:write_char	common	444440d38305	stdio/narrow_character	
 crates/velc-stdio/src/pos_printf.rs:has_dollar	common	e0d3113fb00d	stdio/narrow_dollar	
 crates/velc-stdio/src/reads.rs:Stream::buffer	common	01536b7423f0	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::by_lines	common	af122775d53e	stdio/stream_output	

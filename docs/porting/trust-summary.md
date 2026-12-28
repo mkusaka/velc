@@ -10,19 +10,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 63 | 276 | 68 | 281 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 500 | 20 | 12 | 520 | 512 |
+| external-body | 501 | 20 | 12 | 521 | 513 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
-| ghost-assume-new | 87 | 0 | 0 | 87 | 87 |
+| ghost-assume-new | 86 | 0 | 0 | 86 | 86 |
 | global-asm | 136 | 23 | 71 | 159 | 207 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 44 | 0 | 0 | 44 | 44 |
-| tracked-assume-new | 202 | 0 | 1 | 202 | 203 |
+| tracked-assume-new | 203 | 0 | 1 | 203 | 204 |
 | unchecked-attribute | 109 | 0 | 0 | 109 | 109 |
 | unsafe-block | 2872 | 196 | 309 | 3068 | 3181 |
 | unsafe-extern | 172 | 11 | 8 | 183 | 180 |
 | unsafe-fn | 1520 | 109 | 71 | 1629 | 1591 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5661 | 423 | 748 | 6084 | 6409 |
+| **all** | 5662 | 423 | 748 | 6085 | 6410 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -38,8 +38,8 @@ Not in a shipped object: ghost, external-body: 6; ghost, external-spec: 1; test,
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 411 | 32 | 0 | 0 | 26 | 50 | 0 | 0 | 28 | 1 | 2 | 5 | 358 | 0 | 913 |
-| partly | 5 | 2 | 0 | 0 | 2 | 7 | 0 | 0 | 2 | 0 | 2 | 1 | 133 | 0 | 154 |
+| body proven | 411 | 32 | 0 | 0 | 26 | 50 | 0 | 0 | 28 | 1 | 2 | 5 | 351 | 0 | 906 |
+| partly | 5 | 2 | 0 | 0 | 2 | 7 | 0 | 0 | 2 | 0 | 2 | 1 | 140 | 0 | 161 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 31 | 82 | 0 | 0 | 9 | 11 | 1 | 6 | 317 | 0 | 464 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -52,7 +52,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 526 | 12 | 0 | 48 | 0 | 177 | 763 |
 | other | 3 | 4 | 4 | 83 | 0 | 731 | 825 |
-| boundary | 384 | 138 | 2 | 333 | 0 | 2444 | 3301 |
+| boundary | 377 | 145 | 2 | 333 | 0 | 2444 | 3301 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 Provable with Verus and not proven: 237.
@@ -61,8 +61,8 @@ Provable with Verus and not proven: 237.
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 359 | 32 | 0 | 0 | 26 | 50 | 0 | 0 | 28 | 1 | 2 | 5 | 360 | 0 | 863 |
-| partly | 5 | 2 | 0 | 0 | 2 | 8 | 0 | 0 | 2 | 0 | 2 | 1 | 135 | 0 | 157 |
+| body proven | 359 | 32 | 0 | 0 | 26 | 50 | 0 | 0 | 28 | 1 | 2 | 5 | 353 | 0 | 856 |
+| partly | 5 | 2 | 0 | 0 | 2 | 8 | 0 | 0 | 2 | 0 | 2 | 1 | 142 | 0 | 164 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 31 | 82 | 0 | 0 | 9 | 11 | 1 | 6 | 304 | 0 | 451 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -75,7 +75,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 473 | 12 | 0 | 48 | 0 | 171 | 704 |
 | other | 3 | 5 | 4 | 83 | 0 | 749 | 844 |
-| boundary | 387 | 140 | 2 | 320 | 0 | 2564 | 3413 |
+| boundary | 380 | 147 | 2 | 320 | 0 | 2564 | 3413 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 Provable with Verus and not proven: 231.
@@ -100,4 +100,4 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | fuzz | 1086 | 0 | 0 | 0 | 0 | 0 | 1086 | 647 |
 | mutation | 41 | 0 | 9 | 6 | 1 | 0 | 57 | 22 |
-| pbt | 413 | 0 | 0 | 0 | 0 | 121 | 534 | 939 |
+| pbt | 413 | 0 | 0 | 0 | 0 | 122 | 535 | 939 |

@@ -376,7 +376,7 @@ conjured = {
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("caller", "lib"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
-    ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 1, ("stdio", "wide_print"): 2,
+    ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
@@ -530,7 +530,7 @@ trust = {
     # The wide string of %ls and the multibyte one of %s, each while the precision asks
     # for more; wctomb, mbrtowc, wcrtomb, btowc, strchr and wcschr; errno; and
     # numbers on their way to a stream.
-    ("stdio", "narrow_wide"): {"locale", "letters", "write_char", "last_error"},
+    ("stdio", "narrow_wide"): {"Here", "locale", "letters", "write_char", "last_error"},
     # The block of a line, realloc, and the stream: ungetc, flags and errno, the backend.
     ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "start", "by_lines", "send", "refuse", "to_read", "pull"},
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of

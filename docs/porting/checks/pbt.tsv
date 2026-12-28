@@ -411,6 +411,7 @@ crates/velc-stdio/src/float_fmt.rs:rounding	pbt	stdio/float_rounding	ok	no ensur
 crates/velc-stdio/src/float_fmt.rs:wide_signaling_load	pbt	stdio/float_exceptions	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/memstream.rs:allocate	pbt	stdio/memstream_blocks	ok	
 crates/velc-stdio/src/memstream.rs:resize	pbt	stdio/memstream_blocks	ok	
+crates/velc-stdio/src/narrow_wide.rs:Here	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/narrow_wide.rs:last_error	pbt	stdio/narrow_character	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/narrow_wide.rs:letters	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:locale	pbt		not-executable	proof only: the promise that the locale stays; no value to compare

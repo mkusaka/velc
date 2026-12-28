@@ -18,8 +18,7 @@ use super::vararg_verified::gp_slot;
 use super::vararg_verified::narrow;
 use arguments::{Args, error_text, message, save_count, text_promised};
 use core::{ffi::c_void, ptr};
-#[cfg(verus_keep_ghost)]
-use narrow_wide::lasts;
+use narrow_wide::Here;
 use narrow_wide::locale;
 use vstd::prelude::*;
 use vstd::raw_ptr::expose_provenance;
@@ -477,11 +476,9 @@ fn is_float(conv:u8)->(r:bool)
 /// # Safety
 /// The arguments are of the kinds that the format names, and those that are
 /// pointers lead to the strings and objects that it names.
-unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Ghost(here):Ghost<int>)->Res
-    requires lasts(here),
+unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Tracked(here):Tracked<&Here<'_>>)->Res
 {
     loop
-        invariant lasts(here),
         decreases input.rest().len(),
     {
         let ghost before=input.rest();
@@ -520,12 +517,12 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Ghost(here)
         let kind=narrow_wide::route(sp.conv,sp.len);
         if kind==1 {
             let wc=unsafe{args.int()}?;
-            narrow_wide::character(&sp,out,wc,Ghost(here))?;
+            narrow_wide::character(&sp,out,wc,Tracked(here))?;
             continue;
         }
         if kind==2 {
             let p=unsafe{args.pointer()}?;
-            unsafe{narrow_wide::string(&sp,out,p as *const i32,Ghost(here))}?;
+            unsafe{narrow_wide::string(&sp,out,p as *const i32,Tracked(here))}?;
             continue;
         }
         if pos_printf::takes_errno(sp.conv,sp.len) {
@@ -596,10 +593,11 @@ unsafe fn write<'a>(target:Target<'a>,fmt:Input<'_>,args:&mut Args,plan:Plan)->(
     ensures r matches Ok(n) ==> n<=MAX,
 {
     let mut out=Out::new(target);
-    let Ghost(here)=unsafe{locale()};
+    let tracked mut call=();
+    let Tracked(here)=unsafe{locale(Tracked(&mut call))};
     let result=match plan {
-        Ok(Some(plan))=>unsafe{pos_printf::render(&mut out,fmt,args,plan,Ghost(here))},
-        Ok(None)=>unsafe{format(&mut out,fmt,args,Ghost(here))},
+        Ok(Some(plan))=>unsafe{pos_printf::render(&mut out,fmt,args,plan,Tracked(&here))},
+        Ok(None)=>unsafe{format(&mut out,fmt,args,Tracked(&here))},
         Err(e)=>Err(e),
     };
     let len=out.terminate();

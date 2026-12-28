@@ -902,8 +902,23 @@ ROWS = [
     # No byte is at the last address.
     ("stdio", "wide_print.rs", "narrow_string", "sp.prec==Some(0usize) || lendable(at as *mut u8,1),", "sp.prec==Some(0usize) || super::super::caller::aligned(at as *mut u8),"),
     ("stdio", "wide_print.rs", "convert", "unsafe{text_promised(p,Ghost(most))};", ""),
-    ("stdio", "stdio.rs", None, "", """unsafe fn anywhere(sp: &Spec, out: &mut Out<'_>, s: *const i32) -> Res { unsafe { narrow_wide::string(sp, out, s, Ghost(0)) } }"""),
-    ("stdio", "narrow_wide.rs", "encoded", "requires lasts(here),", ""),
+    # The locale is known only during the call, and a later call can have another one.
+    ("stdio", "narrow_wide.rs", None, "", """fn forever()->(r:Tracked<Here<'static>>) {
+    let tracked mut call=();
+    unsafe{locale(Tracked(&mut call))}
+}"""),
+    ("stdio", "narrow_wide.rs", None, "", """fn later(wc:i32)
+    requires !(0<=wc<128),
+{
+    let mut data=[0u8;4];
+    let tracked mut call=();
+    let Tracked(here)=unsafe{locale(Tracked(&mut call))};
+    let a=write_char(&mut data,wc,Tracked(&here));
+    let tracked mut next=();
+    let Tracked(now)=unsafe{locale(Tracked(&mut next))};
+    let b=write_char(&mut data,wc,Tracked(&now));
+    assert(a>=0 && b>=0 ==> a==b);
+}"""),
     ("stdio", "narrow_wide.rs", "string", "proof {if limit!=0 {fits_wide(s as *const u8);}}", ""),
     ("stdio", "buffer.rs", "replace", ", old(self).joins(buf, size as int),", ","),
     ("stdio", "buffer.rs", "new/2", "requires reachable(buf, UNGET as int, size as int),", ""),

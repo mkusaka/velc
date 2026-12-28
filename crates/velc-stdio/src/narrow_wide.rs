@@ -80,9 +80,15 @@ fn can_read(bytes:usize,limit:usize)->(r:bool)
     ensures r==(bytes<limit),
 {bytes<limit}
 
-/// This thread has the locale `here` until the printf returns. Each call has a number of
-/// its own for it, and nothing but `locale` tells that a number is one.
-pub(super) uninterp spec fn lasts(here:int)->bool;
+/// This thread keeps its locale while this is there. It ends with the printf that asked for
+/// it, as it borrows from a variable of that call, and it does not go to another thread.
+#[allow(dead_code)] // Only the proof has one.
+#[verifier::external_body]
+pub(super) tracked struct Here<'a> {no_copy:NoCopy,call:core::marker::PhantomData<(&'a mut &'a (),*mut ())>}
+impl Here<'_> {
+    /// The locale. It says nothing without a `Here`, for a later one can have another number.
+    pub(super) uninterp spec fn which(self)->int;
+}
 /// The bytes in that locale of a character that is not ASCII.
 uninterp spec fn encoding(here:int,c:i32)->int;
 /// The bytes of a character.
@@ -94,12 +100,10 @@ spec fn size_of_text(here:int,s:Seq<i32>)->int
 /// # Safety
 /// Nobody changes the locale of this thread during the printf that asks: no other thread
 /// calls `setlocale`, and what a stream calls while it is written does not change it.
-/// The number is not kept longer.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn locale()->(r:Ghost<int>)
-    ensures lasts(r@),
-{Ghost::assume_new()}
+pub(super) unsafe fn locale<'a>(Tracked(_call):Tracked<&'a mut ()>)->(r:Tracked<Here<'a>>)
+{Tracked::assume_new()}
 
 /// The wide string of an argument. It need not end if its characters have `limit`
 /// bytes before: an element is there as long as those in front of it have fewer
@@ -132,9 +136,9 @@ impl<'a> Letters<'a> {
 /// `at` is such a string, and nobody changes it during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn letters<'a>(at:*const i32,limit:usize,Ghost(here):Ghost<int>)->(r:Tracked<Letters<'a>>)
-    requires lasts(here),limit==0 || lendable(at as *mut i32,1),
-    ensures r@.at==at,r@.limit==limit,r@.locale==here,r@.whole(),
+unsafe fn letters<'a>(at:*const i32,limit:usize,Tracked(_here):Tracked<&'a Here<'_>>)->(r:Tracked<Letters<'a>>)
+    requires limit==0 || lendable(at as *mut i32,1),
+    ensures r@.at==at,r@.limit==limit,r@.locale==_here.which(),r@.whole(),
 {
     let _=(at,limit);
     Tracked::assume_new()
@@ -161,9 +165,9 @@ fn item(at:*const i32,i:usize,Tracked(s):Tracked<&Letters<'_>>)->(r:i32)
 /// `wctomb`.
 #[verifier::external_body]
 #[inline(always)]
-fn write_char(to:&mut [u8;4],wc:i32,Ghost(here):Ghost<int>)->(r:i32)
-    requires lasts(here),!(0<=wc<128),
-    ensures r>=0 ==> r==encoding(here,wc),
+fn write_char(to:&mut [u8;4],wc:i32,Tracked(_here):Tracked<&Here<'_>>)->(r:i32)
+    requires !(0<=wc<128),
+    ensures r>=0 ==> r==encoding(_here.which(),wc),
 {
     // SAFETY: no character has more bytes than this array.
     unsafe{wctomb(to.as_mut_ptr(),wc)}
@@ -175,20 +179,18 @@ fn last_error()->i32 {
     unsafe{*__errno_location()}
 }
 /// The bytes of a character.
-fn encoded(wc:i32,Ghost(here):Ghost<int>)->(r:Result<([u8;4],usize),i32>)
-    requires lasts(here),
-    ensures r matches Ok(x) ==> 1<=x.1<=4 && x.1==size_of_char(here,wc),
+fn encoded(wc:i32,Tracked(here):Tracked<&Here<'_>>)->(r:Result<([u8;4],usize),i32>)
+    ensures r matches Ok(x) ==> 1<=x.1<=4 && x.1==size_of_char(here.which(),wc),
 {
     if let Some(b)=ascii_byte(wc) {return Ok(([b,0,0,0],1));}
     let mut data=[0u8;4];
-    let n=write_char(&mut data,wc,Ghost(here));
+    let n=write_char(&mut data,wc,Tracked(here));
     if n<0 {return Err(last_error());}
     match length(n) {Some(n)=>Ok((data,n)),None=>Err(EILSEQ)}
 }
-pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32,Ghost(here):Ghost<int>)->Res
-    requires lasts(here),
+pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32,Tracked(here):Tracked<&Here<'_>>)->Res
 {
-    let (data,n)=encoded(wc,Ghost(here))?;
+    let (data,n)=encoded(wc,Tracked(here))?;
     // %lc of a zero wchar emits one NUL byte, not an empty string, and is counted first as %c.
     if wc==0 && !fits(sp.width,n,out.len()) {return Err(EOVERFLOW);}
     let pad=width_padding(sp.width,n);
@@ -199,14 +201,13 @@ pub(super) fn character(sp:&Spec,out:&mut Out<'_>,wc:i32,Ghost(here):Ghost<int>)
 
 /// # Safety
 /// `s` is null or as for `promised` and `letters`, with the precision as the limit.
-pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):Ghost<int>)->Res
-    requires lasts(here),
+pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Tracked(here):Tracked<&Here<'_>>)->Res
 {
     let limit=match sp.prec {Some(p)=>p,None=>usize::MAX};
     if s.addr()==0 && limit!=0 {return Err(EINVAL);}
     unsafe{promised(s as *const u8,Ghost(if limit==0 {BIG_L} else {PLAIN}))};
     proof {if limit!=0 {fits_wide(s as *const u8);}}
-    let Tracked(all)=unsafe{letters(s,limit,Ghost(here))};
+    let Tracked(all)=unsafe{letters(s,limit,Tracked(here))};
     let mut bytes:usize=0;
     let mut count:usize=0;
     proof {assert(all.text.take(0)=~=Seq::<i32>::empty());}
@@ -215,14 +216,14 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
     // a subsequent scalar (or even require it to be mapped).
     while can_read(bytes,limit)
         invariant
-            lasts(here),all.whole(),all.at==s,all.limit==limit,all.locale==here,count<=bytes<=2147483647,bytes<=limit,count<=all.text.len(),
-            size_of_text(here,all.text.take(count as int))==bytes,
+            all.whole(),all.at==s,all.limit==limit,all.locale==here.which(),count<=bytes<=2147483647,bytes<=limit,count<=all.text.len(),
+            size_of_text(here.which(),all.text.take(count as int))==bytes,
             forall |i:int| 0<=i<count ==> all.there(i),
         decreases 2147483647-bytes,
     {
         let c=item(s,count,Tracked(&all));
         if c==0 {break;}
-        let (_,n)=encoded(c,Ghost(here))?;
+        let (_,n)=encoded(c,Tracked(here))?;
         match project(bytes,count,n,limit) {
             Projection::Stop=>break,
             Projection::Overflow=>return Err(EOVERFLOW),
@@ -241,11 +242,11 @@ pub(super) unsafe fn string(sp:&Spec,out:&mut Out<'_>,s:*const i32,Ghost(here):G
     if sp.flags&LEFT==0 {out.repeat(b' ',pad)?;}
     let mut i=0;
     while i<count
-        invariant lasts(here),all.whole(),all.at==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
+        invariant all.whole(),all.at==s,i<=count,forall |i:int| 0<=i<count ==> all.there(i),
         decreases count-i,
     {
         let c=item(s,i,Tracked(&all));
-        let (data,n)=encoded(c,Ghost(here))?;
+        let (data,n)=encoded(c,Tracked(here))?;
         out.bytes(head(&data,n))?;
         i+=1;
     }

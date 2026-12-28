@@ -11,7 +11,7 @@ check!(narrow_character, 20000, |d| {
     d.fill(0);
     let to = d.place(0, 4, 1);
     d.remember();
-    let r = write_char(&mut *to.cast::<[u8; 4]>(), c, ghost());
+    let r = write_char(&mut *to.cast::<[u8; 4]>(), c, tracked());
     ensure!(d.kept(to, 4));
     match encoded(c, utf) {
         Some((bytes, n)) => ensure!(r == n as i32 && (0..n).all(|i| *to.add(i) == bytes[i])),
