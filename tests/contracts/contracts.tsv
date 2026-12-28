@@ -30,6 +30,10 @@ crates/velc-avl/src/tree.rs:given	common	bb9f4b368a41		ghost: it returns only th
 crates/velc-avl/src/tree.rs:kept	common	a94e6cdeea84		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-avl/src/tree.rs:lent	common	6a09b7c488cd		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-avl/src/tree.rs:seen	common	f4848d9cd827		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/alone.rs:Alone::claim	common	1043c6193609	velc-base/settled_value	
+crates/velc-base/src/alone.rs:Settled::get	common	a1713327f340	velc-base/settled_value	
+crates/velc-base/src/alone.rs:Settled::new	common	6fec4051db4e	velc-base/settled_value	
+crates/velc-base/src/alone.rs:Settled::set	common	420d09c22bfb	velc-base/settled_value	
 crates/velc-base/src/caller.rs:Room::array	common	eb5a000c56e0	velc-base/room_array	
 crates/velc-base/src/caller.rs:Room::over	common	9ffcab2756cf	velc-base/room_over	
 crates/velc-base/src/caller.rs:Text::first	common	b211efa786fb	velc-base/text_slices	
@@ -145,10 +149,6 @@ crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers
 crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers	
 crates/velc-linux/src/path.rs:read_link	common	ca7a77f30f56	linux/path_calls	
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
-crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	velc-lock/settled_value	
-crates/velc-lock/src/alone.rs:Settled::get	common	a1713327f340	velc-lock/settled_value	
-crates/velc-lock/src/alone.rs:Settled::new	common	6fec4051db4e	velc-lock/settled_value	
-crates/velc-lock/src/alone.rs:Settled::set	common	420d09c22bfb	velc-lock/settled_value	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	dd633cf5dd50		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	

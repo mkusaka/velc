@@ -1,4 +1,4 @@
-//! hooks: velc-lock crates/velc-lock/src/alone.rs
+//! hooks: velc-base crates/velc-base/src/alone.rs
 use super::*;
 use crate::pbt::*;
 

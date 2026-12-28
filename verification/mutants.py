@@ -119,7 +119,7 @@ ROWS = [
     let _ = held.state_mut();
 }"""),
     # The right of the only thread is used twice.
-    ("velc-lock", "alone.rs", None, "", """fn twice(alone: Alone, to: &Settled<u32>) {
+    ("velc-base", "alone.rs", None, "", """fn twice(alone: Alone, to: &Settled<u32>) {
     let mut one = alone;
     let mut two = alone;
     to.set(&mut one, 1);

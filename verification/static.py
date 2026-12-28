@@ -389,7 +389,7 @@ trust = {
     ("lock", "sleeping"): {"pause"},
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.
-    ("lock", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
+    ("base", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
     ("lock", "locked"): {"Inside", "new", "open"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
@@ -555,7 +555,7 @@ trust = {
 
 # All functions of velc-lock with a proof, but no `spec fn` and nothing that is trusted.
 LOCKS = (
-    "alone::Raw::clone locked::Held::leave locked::Held::state_mut locked::Locked::enter seen::bare "
+    "locked::Held::leave locked::Held::state_mut locked::Locked::enter seen::bare "
     "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
     "sleeping::give_back sleeping::park sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
     "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
@@ -587,6 +587,8 @@ crate_words = {
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
     "velc-base/src/gate.rs": {"unsafe": 7, "extern": 1, "asm!": 1},  # one instruction, and errno
+    # the right of the only thread, and what is written with it
+    "velc-base/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
     # The clock: the memory of the caller, and the image and the function of the kernel.
     "velc-base/src/clock.rs": {"unsafe": 7},
     "velc-base/src/vdso.rs": {"unsafe": 44, "extern": 2, "verifier::external_body": 1, "transmute": 1},
@@ -607,8 +609,6 @@ crate_words = {
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
-    # the right of the only thread, and what is written with it
-    "velc-lock/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
@@ -635,9 +635,9 @@ BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::giv
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ENTRIES = "string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
-crate_proofs = {("velc-base", "aarch64"): (115, "arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
-                ("velc-base", "x86_64"): (113, "clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
-                ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS),
+crate_proofs = {("velc-base", "aarch64"): (116, "alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
+                ("velc-base", "x86_64"): (114, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
+                ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 **{("velc-bytes", m): (27, BYTES) for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
@@ -680,7 +680,7 @@ def check_proofs(crate, machine, report):
 COMERS = {("thread", "release")}
 
 
-# These functions of velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
+# These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
 # trusted functions. The crate has to export them, so every place in the units and crates that names one is recorded.
 # A function of the same name in another file is there too: nobody has to know which one is meant.
 MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "from_word", "recalled", "kernel_calls")

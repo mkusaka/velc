@@ -41,6 +41,12 @@ crates/velc-avl/src/tree.rs:given	pbt		not-executable	ghost: it returns only the
 crates/velc-avl/src/tree.rs:kept	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-avl/src/tree.rs:lent	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-avl/src/tree.rs:seen	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/alone.rs:Alone	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-base/src/alone.rs:Alone::claim	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/alone.rs:Settled	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-base/src/alone.rs:Settled::get	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/alone.rs:Settled::new	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/alone.rs:Settled::set	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/caller.rs:Room::array	pbt	velc-base/room_array	ok	
 crates/velc-base/src/caller.rs:Room::over	pbt	velc-base/room_over	ok	
 crates/velc-base/src/caller.rs:Text::first	pbt	velc-base/text_slices	ok	
@@ -172,12 +178,6 @@ crates/velc-linux/src/path.rs:place	pbt	linux/path_buffers	ok
 crates/velc-linux/src/path.rs:put	pbt	linux/path_buffers	ok	
 crates/velc-linux/src/path.rs:read_link	pbt	linux/path_calls	ok	
 crates/velc-linux/src/path.rs:shift	pbt	linux/path_buffers	ok	
-crates/velc-lock/src/alone.rs:Alone	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/alone.rs:Alone::claim	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
-crates/velc-lock/src/alone.rs:Settled	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/alone.rs:Settled::get	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
-crates/velc-lock/src/alone.rs:Settled::new	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
-crates/velc-lock/src/alone.rs:Settled::set	pbt	velc-lock/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/futex.rs:Queue	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	pbt		not-executable	its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	pbt		not-executable	its contract is only about the ghost queue of the kernel
