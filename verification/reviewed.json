@@ -4957,7 +4957,7 @@
     "sha256": "6b46c5fedb26bda65fe23914d38a02b514d2b7665ce8280335077753bdbf90c3"
   },
   "tests/execpath/smoke.c": {
-    "sha256": "ba0572afc572a19280bb4df35f28d3cedaf2a0df3da2c56e0fa46a35995cca1d"
+    "sha256": "b40cb54f37c3ac45ceaeff58d05eb41e1de50028daed2802661c389bfc8b3183"
   },
   "tests/exit-registry/README.md": {
     "sha256": "8f9860eabb2735154c8b4535e5e06e98db10b8fd37dc098e9ac290903b16608a"
@@ -5332,7 +5332,7 @@
     "sha256": "3219a5d977e9336ec1228572635e317781a1eef79f8aaf177d89479eb6f4dbd5"
   },
   "tests/jump/registers.S": {
-    "sha256": "6af3bc37f3a6864951c205afd29928e1e1d8496013d1575e78dea0aa98c6bb98"
+    "sha256": "780132defaa1b1fee1865732b66362f829884290bf43355c820e61b1422ea92a"
   },
   "tests/jump/smoke.c": {
     "sha256": "1887a072d59afa386bebf43ff59d6495960f8e74f58b403de7fb6d898b2b895d"
@@ -7423,7 +7423,7 @@
     "sha256": "6bf1e990428e6f7ad09ac5ecebf1c168faf3c32c00a017dcdc3fef7e5581b27a"
   },
   "tests/search/smoke.c": {
-    "sha256": "2c05c25af5d1395db2f7c46102d671a6ed8b8a4057837b8d26161cbb3fd431c5"
+    "sha256": "1966fd4cbef171fc217299eb33e37821dbfb3b6bb71a3d0c26609a729c27e287"
   },
   "tests/seek-identity/README.md": {
     "sha256": "01d4cc846928f8bbaf9f8db1c9960aac0fc3c6b201ba637ab28e91fe483e3974"
@@ -7480,7 +7480,7 @@
     "sha256": "f3237367dd6d25a830500160d86d0a5596c7493943f0735ab31974d5c65ba014"
   },
   "tests/sigmask/smoke.c": {
-    "sha256": "d100caba588f944a251dc4cccd33dc7398bfa36d772388475928bd89c36d303f"
+    "sha256": "a582845192858ad4801eea313a3e98b5f0c8b9989805943cc0ded1d39c4da319"
   },
   "tests/signal/smoke.c": {
     "sha256": "1888cd4eaf31a29435258ca1a7c6e7bc57c1368556c5fd39f85b267dcaefbe69"
@@ -8212,7 +8212,7 @@
     "sha256": "5fb57f59313c961f77e2ce9914565ebe86af7ee4256d22972f9638e8eb6a2366"
   },
   "tests/sync/smoke.c": {
-    "sha256": "f68c2841ccfd7148aa0421baba4a38e209f02d704bb49fdefa5e0610efc307ba"
+    "sha256": "f89bdd85ccb8728202e43749332aa2c34b63d71508b2ba9a1dd1465d924f3817"
   },
   "tests/syncfs/check.sh": {
     "sha256": "beb65182b73ed9c74233ff890ee7b62a167d944434c8bb4d0ccfa7c7d7081844"
@@ -9069,7 +9069,7 @@
     "sha256": "a5f534a4d34b1509088fa44060dae2ecda7e1e84fa85824820c1b0e009a4a847"
   },
   "verification/mutation.py": {
-    "sha256": "4af06dad1ff5c2504bb5e6802b0d7eeeda28bf4653f9fc9836a1daeb58c868f1"
+    "sha256": "080526feaecafcc277317501c76705e53ea211819b1cc232721c4b4acf319362"
   },
   "verification/mutation_receipts.py": {
     "sha256": "4c9ac31400af337f8d50f8655a9bcb091d7c12337859bb250206f7cd8de4b628"
