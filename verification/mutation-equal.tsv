@@ -121,3 +121,27 @@ crates/velc-lock/src/seen.rs:write	requires drop	old(p).id() == unsigned::id(a) 
 crates/velc-lock/src/seen.rs:write	requires drop	old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1 -> true	1	f0acc3928c40088f	the caller's promise to a trusted body, so no proof can miss it; without it the store could stand before a write of another thread that this one has not seen, and `changed` would be false (M2 of docs/assumptions.md)
 crates/velc-lock/src/seen.rs:write	requires bound	old(eyes).sees(old(p).id()) -> (old(eyes).sees(old(p).id())) + 1	1	76fb9f5ef1a0bbe8	the caller's promise to a trusted body, so no proof can miss it; without it the store could stand before a write of another thread that this one has not seen, and `changed` would be false (M2 of docs/assumptions.md)
 crates/velc-lock/src/seen.rs:write	requires drop	order is Release -> true	1	ded0041dc187b183	the caller's promise to a trusted body, so no proof can miss it; without it a relaxed store would be the next write in the order of the steps (M8 of docs/assumptions.md)
+crates/velc-postimer/src/callback.rs:serve	exec const+1	0 -> 1	2	a813ae861c96f088	the second argument of the call; timer_delete has one, the timer
+crates/velc-postimer/src/callback.rs:serve	exec const+1	0 -> 1	3	6bd151a4fc15dc16	the third argument of the call; timer_delete has one, the timer
+crates/velc-postimer/src/callback.rs:serve	exec const+1	0 -> 1	4	05d59752e7449551	the fourth argument of the call; timer_delete has one, the timer
+crates/velc-postimer/src/callback.rs:serve	exec half	native_error(got) != 0 || info[2] != SI_TIMER -> (info[2] != SI_TIMER)	1	74b0d191956a6e75	a wait that fails writes nothing, and the zeros in `info` are not SI_TIMER
+crates/velc-postimer/src/callback.rs:create	exec const+1	0 -> 1	1	ceb9d45c3707c3a4	pthread_attr_init or the attributes of the caller replace every word
+crates/velc-postimer/src/callback.rs:create	exec const+1	0 -> 1	5	498962df6275742d	nobody reads the value of the signal: `serve` looks at its code only
+crates/velc-postimer/src/callback.rs:create	exec const+1	0 -> 1	7	58bbfb2da6e82df3	timer_create reads three arguments
+crates/velc-rt/src/loaded.rs:reset_images	exec compare	.. -> ..=	2	f5fc1f3a7f4404e5	a module gets images after it is published, so the slot of the next one is zero or missing
+crates/velc-rt/src/loaded.rs:reset_images	exec bool	false -> true	2	a6c9c9587f99eb9d	the thread has an image of the module, so its block is there and nothing is extended
+crates/velc-rt/src/loaded.rs:reset_images	exec bool	true -> false	1	3c93b38362787a64	the template of a dynamic program has `present` false, so `__velc_tls_reset` does nothing more
+crates/velc-rt/src/loaded.rs:reset_images	exec order	Acquire -> Relaxed	1	87214a33ba784c13	only modules with an image in this thread matter, and whoever stored that image read DYNAMIC with Acquire before: this thread itself (sequenced before) or its creator (before the start of the thread); a later read cannot be older
+crates/velc-rt/src/loaded.rs:reset_images	exec order	Acquire -> Relaxed	2	7990df6f50a4cc27	only the thread itself, sequenced before, or its creator, before the start of the thread, stores images in its slots, so the stores of the image happen before without this load
+crates/velc-postimer/src/callback.rs:serve	exec const+1	0i32 -> 1i32	1	2183e3db2beaf0e6	a wait that succeeds writes all 128 bytes, and after one that fails nobody reads them
+crates/velc-postimer/src/callback.rs:serve	exec const+1	32 -> 33	1	5b09bec8ff772b7c	the kernel writes 128 bytes; the word behind them is not read
+crates/velc-postimer/src/callback.rs:create	exec const+1	0u64 -> 1u64	1	d87d831d14c4d48a	the call to block the signals writes the old mask here before anybody reads it, and it cannot fail with these pointers
+crates/velc-postimer/src/callback.rs:create	exec const+1	0 -> 1	3	485eb234c1806975	where the old mask goes: the kernel sets the new one before it tries to write there, and nobody reads the result
+crates/velc-postimer/src/callback.rs:create	exec const+1	0 -> 1	6	fdb5bfaf609650ac	for SIGEV_THREAD_ID the kernel reads nothing of a sigevent behind the thread
+crates/velc-postimer/src/callback.rs:create	exec const+1	0i32 -> 1i32	1	6b5d1712294743b3	timer_create writes the id if it succeeds; if it fails, `id` is not read
+crates/velc-postimer/src/callback.rs:own	exec const+1	0 -> 1	1	78c26a7b11aa53d2	`create` stores the id before it answers CREATED, and after FAILED nobody reads it
+crates/velc-postimer/src/callback.rs:own	exec const+1	0 -> 1	2	a31c2569326a2bea	the first argument of the call; gettid has none
+crates/velc-postimer/src/callback.rs:own	exec const+1	0 -> 1	3	f983f9d2ec2b62f5	the second argument of the call; gettid has none
+crates/velc-postimer/src/callback.rs:own	exec const+1	0 -> 1	4	f455699479860386	the third argument of the call; gettid has none
+crates/velc-postimer/src/callback.rs:own	exec const+1	0 -> 1	5	77ff8e68a755cac8	the fourth argument of the call; gettid has none
+crates/velc-postimer/src/callback.rs:own	exec const+1	0 -> 1	6	ffc8df35d21c4bf7	`begin` stores the stack at the first call and reads it only in later ones
