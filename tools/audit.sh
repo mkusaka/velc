@@ -27,20 +27,12 @@ if (set(hosted["symbols"])!=pure or
         any(hosted["symbols"][n]!=dynamic.get(n) for n in pure)):
     raise SystemExit("hosted primitive subset does not match the owned interpreter")
 print(f"hosted primitive DSO: {len(pure)} matching public names")
-# Weak, so that a static program can replace some of the malloc family.
-weak=set("aligned_alloc calloc free malloc_usable_size memalign posix_memalign realloc reallocarray valloc".split())
-def only_weak(change):
-    old,new=change['reference'],change['candidate']
-    return [[r[0],'WEAK',*r[2:]] for r in old]==new and all(r[1]=='GLOBAL' for r in old)
 for mode in ('static','dynamic'):
     info=gaps["surfaces"][mode]
     names=set(candidate['surfaces'][mode]['symbols'])
     expected=set(Path(f'abi/musl/{mode}.txt').read_text().split())
     if expected != names:
         raise SystemExit(f"{mode}: expected but missing: {expected-names}, unexpected: {names-expected}")
-    if weak!={n for n,change in info['changed'].items() if n in weak and only_weak(change)}:
-        raise SystemExit(f"{mode}: the malloc family is not weak")
-    info['changed']={n:change for n,change in info['changed'].items() if n not in weak}
     if info['extra'] or info['changed'] or info.get('dynamic_metadata_changed'):
         raise SystemExit(f"{mode}: unexpected symbol/metadata mismatches: {info['extra']}, {info['changed']}, {info.get('dynamic_metadata_changed')}")
     n=info["candidate_symbols"]; ref=info["reference_symbols"]
