@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define CHECK(p) do { if (!(p)) { fprintf(stderr,"line %d\n",__LINE__); exit(97); } } while(0)
+#include "wide.h"
 static unsigned cases;
 static void check(const char *pat,const char *sub,int flags,int want,long lo,long hi)
 {
@@ -46,6 +47,7 @@ int main(void)
     check("^[à-ö]","áb",0,0,0,2);
     check("東京","一東京山",0,0,3,9);
     check(".","\377",0,REG_NOMATCH,-1,-1);
+    CHECK(!wide());
     regex_t r;
     CHECK(regcomp(&r,"\377",REG_EXTENDED)==REG_BADPAT);
     printf("regex C opaque bytes and C.UTF-8 differential: %u matches, invalid UTF-8 rejected\n",cases);

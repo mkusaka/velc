@@ -5,6 +5,7 @@
 #include <fnmatch.h>
 #include <locale.h>
 #include <regex.h>
+#include "../../regex-bytes/wide.h"
 
 static const char *only, *prefix;
 static unsigned long long sum;
@@ -113,5 +114,6 @@ int main(int argc, char **argv)
 			printf("%s %s: %ld cases %016llx\n", utf ? "utf-8" : "C", more[i], cases, sum);
 		}
 	}
+	if (!only) wide();
 	return 0;
 }
