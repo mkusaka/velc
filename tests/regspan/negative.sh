@@ -4,10 +4,8 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 if [[ -n ${VELC_ENV:-} ]];then source "$VELC_ENV";else source "$root/tools/env.sh";fi
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
-# The unit also uses the character translation of velc-mb.
-mkdir -p "$d/velc-regex" "$d/velc-mb"
+mkdir -p "$d/velc-regex"
 cp -a "$root/crates/velc-regex/src" "$d/velc-regex/"
-cp -a "$root/crates/velc-mb/src" "$d/velc-mb/"
 for target in finish window at_boundary slot; do
     module=capture; if [[ $target == window ]]; then module=bounds; fi
     cp "$root/crates/velc-regex/src/"{capture,bounds}.rs "$d/velc-regex/src/"

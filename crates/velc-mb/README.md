@@ -19,7 +19,7 @@ its name. An empty name reads LC_ALL, the category variable and LANG. A GNU MO
 file with the locale's name in a MUSL_LOCPATH directory translates library
 messages, day and month names and date formats; there is no other regional
 data. Other components reach the catalogue through the weak hook in
-src/translate.rs, so programs without locales do not link this module.
+velc-base/src/translate.rs, so programs without locales do not link this module.
 tests/aarch64/locale compares names, files and catalogues with musl. NULL-state conversion
 uses distinct static states and requires caller serialization.
 

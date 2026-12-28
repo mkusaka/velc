@@ -17,8 +17,9 @@ use vstd::prelude::*;
 #[path = "error_text.rs"]
 mod catalog;
 #[cfg(not(test))]
-#[path = "../../velc-mb/src/translate.rs"]
-mod translate;
+use velc_base::translate;
+#[cfg(not(test))]
+velc_base::untranslated!();
 #[cfg(not(test))]
 use translate::LC_MESSAGES;
 

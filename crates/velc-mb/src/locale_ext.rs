@@ -429,7 +429,7 @@ pub unsafe extern "C" fn __nl_langinfo_l(item: i32, loc: *mut Locale) -> *mut c_
 }
 
 /// Translate library text for one category; null is the calling thread's
-/// locale. See translate.rs for the weak definition other components carry.
+/// locale. See velc_base::translate for the weak definition other components carry.
 ///
 /// # Safety
 /// The message is a C string and the locale is null or a live object.

@@ -19,8 +19,8 @@ use vstd::raw_ptr::MemContents;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 use caller::{Room, Text, at, extent};
-#[path = "../../velc-mb/src/translate.rs"]
-mod translate;
+use velc_base::translate;
+velc_base::untranslated!();
 use translate::{LC_TIME, translated};
 
 verus! {

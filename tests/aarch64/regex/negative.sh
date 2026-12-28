@@ -10,9 +10,8 @@ export VERUS_Z3_PATH=$verus/z3
 check() {
     local module=$1 function=$2 from=$3 to=$4
     rm -rf "$dir/crates"
-    mkdir -p "$dir/crates/velc-mb/src"
+    mkdir -p "$dir/crates"
     cp -R "$root/crates/velc-regex" "$dir/crates/"
-    cp "$root/crates/velc-mb/src/translate.rs" "$dir/crates/velc-mb/src/"
     python3 - "$dir/crates/velc-regex/src/$module.rs" "$from" "$to" <<'PY'
 import pathlib, sys
 path, old, new = pathlib.Path(sys.argv[1]), *sys.argv[2:]

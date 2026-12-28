@@ -11,8 +11,8 @@ use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
 include!("signals.rs");
-#[path = "../../velc-mb/src/translate.rs"]
-mod translate;
+use velc_base::translate;
+velc_base::untranslated!();
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn getenv(n: *const c_char) -> *mut c_char;

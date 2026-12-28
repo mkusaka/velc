@@ -22,8 +22,8 @@ mod local;
 mod reference_empty;
 mod res_state;
 mod service;
-#[path = "../../velc-mb/src/translate.rs"]
-mod translate;
+use velc_base::translate;
+velc_base::untranslated!();
 #[cfg(verus_keep_ghost)]
 use caller::lendable;
 use caller::{Room, Text, at, at_mut, bytes};

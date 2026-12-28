@@ -265,9 +265,9 @@ src/multibyte/wcsrtombs.c:wcsrtombs	velc-mb/src/lib.rs:wcsrtombs	13	same	tests/a
 src/multibyte/wcstombs.c:wcstombs	velc-mb/src/lib.rs:wcstombs	0	same	tests/aarch64/gaps/multibyte.c	
 src/multibyte/wctob.c:wctob	velc-wctype/src/standalone.rs:wctob	3	same	tests/aarch64/gaps/characters.c	
 src/multibyte/wctomb.c:wctomb	velc-mb/src/lib.rs:wctomb	1	same	tests/aarch64/gaps/multibyte.c	
-src/locale/__lctrans.c:dummy	velc-mb/src/translate.rs	0	intended: empty default of a weak symbol	tests/aarch64/gaps/translations.c	
-src/locale/__lctrans.c:__lctrans	velc-mb/src/translate.rs	0	same	tests/aarch64/gaps/translations.c	
-src/locale/__lctrans.c:__lctrans_cur	velc-mb/src/translate.rs	0	same	tests/aarch64/gaps/translations.c	
+src/locale/__lctrans.c:dummy	velc-base/src/translate.rs	0	intended: empty default of a weak symbol	tests/aarch64/gaps/translations.c	
+src/locale/__lctrans.c:__lctrans	velc-base/src/translate.rs	0	same	tests/aarch64/gaps/translations.c	
+src/locale/__lctrans.c:__lctrans_cur	velc-base/src/translate.rs	0	same	tests/aarch64/gaps/translations.c	
 src/locale/__mo_lookup.c:swapc	velc-mo/src/standalone.rs	1	same	tests/aarch64/gaps/translations.c	
 src/locale/__mo_lookup.c:__mo_lookup	velc-mo/src/standalone.rs:__mo_lookup	14	fixed fix(gettext): take message files, headers and plural rules as musl does	tests/aarch64/gaps/translations.c	musl does not end for a file without strings
 src/locale/bind_textdomain_codeset.c:bind_textdomain_codeset	velc-cat/src/gettext.rs:bind_textdomain_codeset	2	same	tests/aarch64/gaps/translations.c	

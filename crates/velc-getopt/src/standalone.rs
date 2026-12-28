@@ -4,9 +4,9 @@ use core::{
     ffi::{CStr, c_char, c_int, c_void},
     ptr::{null, null_mut},
 };
+use velc_base::translate;
 use vstd::prelude::*;
-#[path = "../../velc-mb/src/translate.rs"]
-mod translate;
+velc_base::untranslated!();
 #[cfg(verus_keep_ghost)]
 use caller::pointing;
 use caller::{Text, at, at_mut};

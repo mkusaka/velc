@@ -151,7 +151,6 @@ shared sort	velc-bytes	1	3
 shared fnmatch	velc-text	3	16		
 file crates/velc-ffi/src/lanes.rs	velc-bytes	1	3		read by mb too
 file crates/velc-ffi/src/extent.rs	velc-bytes	1	3		arithmetic of lengths
-file crates/velc-mb/src/translate.rs	velc-base	1	1		the caller's side of the hook for translated messages
 file crates/velc-rt/src/auxv.rs	velc-base	1	1		the allocator and the locks need the page size before there are threads
 file crates/velc-rt/src/environment.rs	velc-base	1	1		getenv is used by eleven units
 file crates/velc-rt/src/program_name.rs	velc-base	1	1		data of the process, no code above needed

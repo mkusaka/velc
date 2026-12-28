@@ -592,6 +592,7 @@ crate_words = {
     "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
+    "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
     "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
     "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select

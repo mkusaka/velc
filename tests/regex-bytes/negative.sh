@@ -4,10 +4,8 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 if [[ -n ${VELC_ENV:-} ]]; then source "$VELC_ENV"; else source "$root/tools/env.sh"; fi
 cd "$root"
 t=$(mktemp -d); trap 'rm -rf -- "$t"' EXIT
-# The unit also uses the character translation of velc-mb.
-mkdir -p "$t/velc-regex" "$t/velc-mb"
+mkdir -p "$t/velc-regex"
 cp -a crates/velc-regex/src "$t/velc-regex/"
-cp -a crates/velc-mb/src "$t/velc-mb/"
 bounds=$t/velc-regex/src/bounds.rs
 compile() {
     verus --output-json --compile --crate-name velc_regex --crate-type lib --edition 2024 \

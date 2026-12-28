@@ -25,8 +25,8 @@ mod positions;
 mod room;
 mod tags;
 mod tnfa;
-#[path = "../../velc-mb/src/translate.rs"]
-mod translate;
+use velc_base::translate;
+velc_base::untranslated!();
 
 use buffer::Buf;
 use capture::{ABSENT, Span, begin, finish, publish};
