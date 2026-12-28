@@ -85,7 +85,8 @@ check!(vdso_image, 1, |d| {
     put!(128, 8, 8112);
     expect!(Some(4099));
     put!(104, 8, 8191);
-    expect!(Some(4098));
+    let short = find(base, NAME, VERSION).map(|(v, im)| (v, im.base, im.size));
+    ensure!(short == Some((4098, base, 8191)));
     put!(104, 8, 8192);
     put!(128, 8, 256);
     put!(718, 2, 256);
