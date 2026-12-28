@@ -125,6 +125,13 @@ class Source:
                 found.append((q, i))
         return found
 
+    def named(self, p, q, kind, text):
+        """Whether this text in a file names a type of another file: by an import, or with the module before it."""
+        ways = [(full.split("::")[-2:-1] or [""], full.split("::")[-1]) for alias, full in self.facts[p]["imports"] if alias == kind]
+        ways = [(home[0], last) for home, last in ways] + [(home, kind) for home in re.findall(rf"\b(\w+)::{kind}\b", text)]
+        homes = {pathlib.PurePath(q).stem, pathlib.PurePath(q).parent.name, *self.names.mounted[q]} - {"src"}
+        return any(last == kind and home in homes for home, last in self.passed_on(ways))
+
     def passed_on(self, ways):
         """With what the modules of these names import themselves: `arch::syscall` is `arch::syscall::syscall`."""
         ways, at = list(ways), 0

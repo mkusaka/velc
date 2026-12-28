@@ -160,6 +160,10 @@ class Unit:
             return any(context == "shipped" and () in on.get(arch, ()) for context, on in found)
         self.by_name = collections.defaultdict(list, {n: [k for k in keys if there(k)] for n, keys in by_name.items()})
         self.there = {k for keys in self.by_name.values() for k in keys}
+        # What an operator or the end of a scope calls, and its type.
+        self.hidden = [(k, re.findall(r"\w+", everything.function(k)["path"].rpartition("::")[0].split(" as ")[0])[-1:])
+                       for keys in self.made.values() for k in keys if k in self.there and "$" not in everything.function(k)["name"]]
+        self.hidden = [(k, kind[0]) for k, kind in self.hidden if kind]
         self.edges, self.guessed = {}, set()
         # A macro makes the name of a function: the words that its uses have in that place, or all of their words.
         self.macro = collections.defaultdict(set)
@@ -186,8 +190,7 @@ class Unit:
             source, (path, index) = self.all.source, key
             text = self.all.body(key)
             # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
-            kinds = {k: re.findall(r"\w+", self.all.function(k)["path"].rpartition("::")[0].split(" as ")[0]) for k in self.made[path] if k in self.there}
-            found = {k for k, names in kinds.items() if "$" not in self.all.function(k)["name"] and any(re.search(rf"\b{n}\b", text) for n in names[-1:])}
+            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", text) and (k[0] == path or source.named(path, k[0], kind, text))}
             macros = " ".join(self.expansions(key))
             used = self.all.used(key, macros)
             given = set()
@@ -674,6 +677,11 @@ def wrong():
     for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):
             raise SystemExit(f"--test: {name} should name {want}: {got}")
+    # Two files that import a type: what its operators, or the end of its life, call is in the file of the type.
+    for name, want in (("acosl", "<Q as Mul>::mul"), ("getgrouplist", "<Buf as Drop>::drop")):
+        edges = right.closure(name, "aarch64")[1]
+        if not any(right.function(k)["path"] == want and k[0] != at[1][0] for at, to in edges.items() for _, k in to):
+            raise SystemExit(f"--test: {name} should reach {want}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]
     cases = [
         ("a trusted entry", verdict("abs", 1, changed=edit(head, "#[verifier::external_body]\n" + head))),
