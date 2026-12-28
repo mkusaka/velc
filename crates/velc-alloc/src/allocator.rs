@@ -263,8 +263,8 @@ pub unsafe extern "C" fn free(at: *mut u8, Tracked(own): Tracked<Option<Own>>)
 
 }
 
-// Every public name is a weak alias, so a program may supply its own allocator.
-// As in musl the derived entries then go through the public names again.
+// Every public name is an alias, and a member of its own in the archive. So a program may supply its own
+// allocator, or a part of one, although only `malloc` is weak. As in musl the derived entries then go through the public names again.
 #[cfg(not(test))]
 mod public {
     use super::c_void;
@@ -276,7 +276,8 @@ mod public {
 }
 #[cfg(test)]
 use self as public;
-/// Whether another definition of `malloc` won over the weak alias.
+/// Whether another definition of `malloc` won over the weak alias. It must stay weak: only then the archive
+/// keeps both of its names on one function.
 #[inline(always)]
 fn replaced() -> bool {
     // The compiler may assume that two names never share one address.

@@ -89,6 +89,7 @@ for group; do
         suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so" &
         paired archive &
         suite archive-split bash tests/archive-split/check.sh &
+        suite malloc-names python3 tests/malloc-names/run.py --musl "$musl" --velc "$lib" --out "$work/malloc-names" &
         suite namespace python3 tests/namespace/own.py --musl "$musl" --velc "$lib" --out "$log/namespace.json" &
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)

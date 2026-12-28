@@ -125,8 +125,6 @@ Chosen differences:
 - If a private condition is signaled in favour of a thread whose deadline passes
   before it runs again, `pthread_cond_timedwait` returns 0. musl may return
   `ETIMEDOUT` there although the signal is used up.
-- The functions of the malloc family except `malloc` are weak, so that a static
-  program can replace some of them.
 - `mkstemp` and its relatives take their names from the kernel's random source.
 - `fmal` is correctly rounded where musl's binary128 version is not.
 - `strtof` and its relatives round a hexadecimal number once. musl rounds twice

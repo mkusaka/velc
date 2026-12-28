@@ -919,6 +919,9 @@ math-logb80-parity: build
 .PHONY: namespace-parity
 namespace-parity: build
 	source tools/env.sh; python3 tests/namespace/own.py --musl "$$MUSL_PREFIX" --velc target/velc
+	source tools/env.sh; for mode in velc sse2 avx2; do \
+	  python3 tests/malloc-names/run.py --musl "$$MUSL_PREFIX" --velc "target/$$mode" --out "target/tests/malloc-names-$$mode"; \
+	done
 
 quick-check: lint test build
 	bash tests/alloc/burst.sh target/velc

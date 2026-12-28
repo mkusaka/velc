@@ -13,13 +13,9 @@ import subprocess
 import sys
 
 STAGE = "a stage of musl's own loader, called only by itself"
-MALLOC = "weak so that a program can replace part of the family in a static link; a loader ignores the binding"
 EXPECTED = {
     "__dls2b": ("missing", STAGE),
     "__dls3": ("missing", STAGE),
-    **{name: ("binding", MALLOC) for name in (
-        "aligned_alloc", "calloc", "free", "malloc_usable_size", "memalign",
-        "posix_memalign", "realloc", "reallocarray", "valloc")},
 }
 Row = collections.namedtuple("Row", "type binding visibility size")
 
