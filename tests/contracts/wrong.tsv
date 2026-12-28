@@ -39,7 +39,8 @@ stdio/argument_list	crates/velc-stdio/src/arguments.rs	{self.0.word()}	{self.0.d
 stdio/stream_pull	crates/velc-stdio/src/reads.rs	f.0.pull(to, n)	f.0.pull(to, n + 1)	both
 stdio/wide_decode	crates/velc-stdio/src/wide_print.rs	{b<128}	{b<=128}	both
 stdio/scan_storage	crates/velc-stdio/src/wide_scan.rs	*cap=n;	*cap=n-1;	both
-stdio/printed_float	crates/velc-stdio/src/stdio.rs	sp.floating(out,bits,true)	sp.floating(out,bits^1,true)	both
+stdio/printed_float	crates/velc-stdio/src/stdio.rs	decimal64(sp,out,bits)	decimal64(sp,out,bits^1)	both
+stdio/printed_float	crates/velc-stdio/src/stdio.rs	decimal80(sp,out,sig,se)	decimal80(sp,out,sig,se^1)	both
 stdio/wide_encodable	stdio_streams.rs	0x1_0000..0x11_0000	0x1_0000..0x11_0001	both
 crypt/crypt_answers	crates/velc-crypt/src/common.rs	if star { c"x" }	if !star { c"x" }	both
 crypt/crypt_block_key	crates/velc-crypt/src/des.rs	(&raw mut BLOCK_KEY).write(key)	(&raw mut BLOCK_KEY).write(Schedule { l: key.l, r: key.l })	both

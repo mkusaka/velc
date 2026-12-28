@@ -151,6 +151,12 @@ def main():
     with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^(\w+)\ttest\tpython3 tests/contracts/run.py ", TESTS.read_text(), re.M))
     errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
     errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
+    for name, path, right, *_ in (l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]):
+        file = next((p for p in (ROOT / path, HERE / "checks" / path, HERE / path) if p.exists()), None)
+        if name not in exists and not name.startswith("sequences/"):
+            errors.append(f"wrong.tsv: no such check: {name}")
+        if file is None or file.read_text().count(right.encode().decode("unicode_escape")) != 1:
+            errors.append(f"wrong.tsv: {name}: {path} does not have this once: {right}")
     if not args.check:
         TABLE.write_text("".join("\t".join(l) + "\n" for l in [HEAD, *([*k, *v] for k, v in sorted(table.items()))]))
     text = result(table, source.types, source.contracts) if not table.keys() ^ source.contracts.keys() else ""
