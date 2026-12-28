@@ -19,6 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 sys.path.insert(1, str(ROOT / "tools"))
+import archive_check  # noqa: E402
 import build as objects  # noqa: E402
 import split_unit  # noqa: E402
 
@@ -78,7 +79,12 @@ def assemble(args, stage, present):
     lib.mkdir()
     for name, define in (("crt1.o", []), ("rcrt1.o", ["-DVELC_STATIC_PIE"])):
         run(args.cc, *define, "-c", START, "-o", lib / name)
-    split_unit.write(lib / "libc.a", [args.objects / f"{u}.o" for u in present if u != LINKER])
+    members = [u for u in present if u != LINKER]
+    split_unit.write(lib / "libc.a", [args.objects / f"{u}.o" for u in members])
+    bad, _ = archive_check.check({u: (args.objects / f"{u}.o").read_bytes() for u in members}, (lib / "libc.a").read_bytes(),
+                                 complete=len(members) == len(units()))
+    if bad:
+        raise SystemExit("\n".join(["libc.a differs from the units:", *bad[:20]]))
     run(args.cc, "-c", DYNAMIC_START, "-o", lib / "Scrt1.o")
     if LINKER in present:
         shared(args, lib / "libc.so", present)
