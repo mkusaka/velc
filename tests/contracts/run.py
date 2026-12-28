@@ -171,7 +171,7 @@ def summary(line, failures):
 
 
 def main():
-    global UNITS, HOOKS, CORE, PANIC, IMPORTS
+    global UNITS, HOOKS, CORE, PANIC, IMPORTS, CRATES
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--verus", type=pathlib.Path, required=True)
     parser.add_argument("--lib", type=pathlib.Path, required=True)
