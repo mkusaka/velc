@@ -5,7 +5,8 @@ usage: run.py OUT VERUS     VERUS has verus, z3 and libvstd.rlib
 
 `upper` uses each kind of thing that `lower` has. Each file in `bad` uses one wrongly and has
 to be refused. Then come false libraries, which Verus itself takes: tools/crates.py must
-refuse all of them, for a crate and for a unit that imports one. If Verus refuses one some day, this fails too, and the seal can do less.
+refuse all of them, for a crate and for a unit that imports one. The last part plants trusted code in
+the real crates and their shared folders, which verification/static.py has to refuse. If Verus refuses one some day, this fails too, and the seal can do less.
 """
 import os
 import pathlib
@@ -17,7 +18,9 @@ import sys
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
+sys.path.insert(0, str(HERE.parents[1] / "verification"))
 import crates
+import static
 
 out, tools = (pathlib.Path(p).resolve() for p in sys.argv[1:])
 shutil.rmtree(out, ignore_errors=True)
@@ -185,5 +188,83 @@ own = {"tools/crates.py", "tests/crates/run.py", "verification/liveness.py"}
 others = {str(p.relative_to(root)) for part in ("tools", "verification", "tests") for p in (root / part).rglob("*") if p.suffix in (".py", ".sh")
           and re.search(r"--import\b(?!s)", p.read_text(errors="replace"))} | {n for n in ("Makefile",) if "--import " in (root / n).read_text()}
 expect("only tools/crates.py passes a .vir to units", others == own, f"{sorted(others ^ own)}")
+
+# The real crates may trust only what is recorded, wherever it is planted. The rest of each file stays as it is.
+PLANTED = {
+    "assume": "proof fn planted() ensures false { assume(false); }",
+    "admit": "proof fn planted() ensures false { admit(); }",
+    "ghost state from nothing": "proof fn planted() -> (tracked r: Tracked<int>) { Tracked::assume_new() }",
+    "ghost state with a reason": "proof fn planted() { let tracked r = Tracked::<int>::assume_new_fallback(|| unreached()); }",
+    "external_body": "#[verifier::external_body]\nfn planted() ensures false { }",
+    "external_body in the old form": "#[verifier(external_body)]\nfn planted() ensures false { }",
+    "a type without a look inside": "#[verifier::external_body]\npub struct Planted { n: u8 }",
+    "assume_specification": "pub assume_specification[ super::planted ]() ensures false;",
+    "axiom": "broadcast axiom fn planted() ensures false;",
+    "a function without a meaning": "uninterp spec fn planted() -> bool;",
+    "a function that is left out": "#[verifier::external]\nfn planted() { }",
+    "a loop without an end": "#[verifier::exec_allows_no_decreases_clause]\nfn planted() ensures false { loop { } }",
+    "unsafe": "fn planted(p: *const u8) { unsafe { p.read(); } }",
+    "an unsafe function": "unsafe fn planted() { }",
+    "a foreign function": 'extern "C" { fn planted(); }',
+    "assembly": 'core::arch::global_asm!("nop");',
+    "a text of another kind": 'include!("planted.in");',
+}
+real = crates.of(root, out / "real", tools)
+copy = out / "copy"
+for crate in real.uses:
+    for home in real.homes(crate):
+        shutil.copytree(home, copy / home.relative_to(root))
+
+
+def recorded(crate):
+    """Why the crate of the copy is refused, or None."""
+    try:
+        static.check_crate(crate, [copy / home.relative_to(root) for home in real.homes(crate)])
+    except SystemExit as error:
+        return str(error)
+    return None
+
+
+for crate in real.uses:
+    expect(f"{crate} trusts what is recorded", recorded(crate) is None, recorded(crate))
+    for home in real.homes(crate):
+        here = copy / home.relative_to(root)
+        expect(f"{home.parent.name} has files", any(here.rglob("*.rs")))
+        taken = []
+        for path in sorted(here.rglob("*.rs")):
+            right = path.read_text()
+            for what, text in PLANTED.items():
+                path.write_text(right + f"\nverus! {{\n{text}\n}}\n")
+                if recorded(crate) is None:
+                    taken.append(f"{what} in {path.name}")
+            path.write_text(right)
+        expect(f"{len(PLANTED)} planted texts are refused in each file of {home.parent.name}", not taken, taken)
+        for name in ("planted.rs", "deep/planted.rs", "planted.in"):
+            path = here / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("fn f(p: *const u8) { unsafe { p.read(); } }\n")
+            expect(f"a new file {name} in {home.parent.name}: refused", recorded(crate) is not None)
+            path.unlink()
+    expect(f"{crate} again", recorded(crate) is None, recorded(crate))
+    for machine in ("aarch64", "x86_64"):
+        least, names = static.crate_proofs[crate, machine]
+        for what, count, there in (("one proof less", least - 1, names.split()), ("another function proved", least, names.split()[1:])):
+            if least:
+                try:
+                    static.check_proofs(crate, machine, {"verification-results": {"verified": count}, "func-details": {f"{real.name(crate)}::{n}": {} for n in there}})
+                    expect(f"{crate} on {machine}, {what}: refused", False)
+                except SystemExit:
+                    expect(f"{crate} on {machine}, {what}: refused", True)
+# The build itself asks: with one of them it proves nothing, and no unit gets the crate.
+crate = next(iter(real.uses))
+path = copy / f"crates/{crate}/src/lib.rs"
+path.write_text(path.read_text() + "verus! {\npub proof fn planted() ensures false { admit(); }\n}\n")
+false = crates.Crates(real.uses, copy, out / "copied", tools, shared=real.shared)
+failed = false.make()
+try:
+    false.imports("verus")
+except crates.Stale:
+    failed += 1
+expect("the build refuses a planted crate, and its .vir", failed >= 2, failed)
 print(f"{bad} wrong" if bad else "all as expected")
 sys.exit(bool(bad))

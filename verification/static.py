@@ -3,6 +3,9 @@
 
 usage: static.py UNIT REPORT        an x86-64 report, and the source of the unit
        static.py --source UNIT...   only what the sources trust, for any target
+
+tools/crates.py asks here about each crate that units import, before and after its proof: `check_crate` and
+`check_proofs`. tests/crates/run.py plants what they have to refuse.
 """
 import json
 from pathlib import Path
@@ -563,6 +566,53 @@ trust = {
 }
 
 
+# The crates that units import, and the shared folders that they have for now. All of these words have to be
+# recorded for each file, so that nothing trusted comes in with a move or later; a file without a row has none.
+WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
+                   r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
+crate_words = {
+    "velc-arch/src/lib.rs": {"unsafe": 3, "asm!": 2},  # a barrier, and the thread pointer
+    "velc-arch/src/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
+    "velc-arch/src/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
+    "velc-arch/src/valist.rs": {"unsafe": 9},  # the arguments of a C caller
+}
+# Of each crate and machine: how many items are proved at least, and some of them.
+crate_proofs = {("velc-base", "aarch64"): (2, "arch::valist::register_step arch::valist::quad_padding"), ("velc-base", "x86_64"): (0, "")}
+
+
+def check_crate(crate, homes):
+    """What the files of a crate trust is what is recorded. `homes` are its folders `src`."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/structure"))
+    import moved
+    for path in sorted(p for home in homes for p in home.rglob("*") if not p.is_dir()):
+        home = next(h for h in homes if path.is_relative_to(h))
+        folder, source = home.parent.name, path.read_text()
+        name = f"{folder}/src/{path.relative_to(home)}"
+        if path.suffix == ".rs":
+            check_file(folder.removeprefix("velc-"), path, crate)
+            source = moved.bare(source, marks=True)
+        elif path.suffix != ".S":
+            raise SystemExit(f"neither Rust nor assembly: {name}")
+        words = {}
+        for word in WORDS.findall(source):
+            words[word] = words.get(word, 0) + 1
+        if words != crate_words.get(name, {}):
+            raise SystemExit(f"review what {name} trusts: {words}, recorded {crate_words.get(name, {})}")
+    gone = [n for n in crate_words for home in homes if n.startswith(f"{home.parent.name}/") and not (home.parent.parent / n).exists()]
+    if gone:
+        raise SystemExit(f"recorded, but not there: {gone}")
+
+
+def check_proofs(crate, machine, report):
+    """The report of Verus has at least what is recorded."""
+    if (crate, machine) not in crate_proofs:
+        raise SystemExit(f"record what is proved in {crate} on {machine}")
+    least, names = crate_proofs[crate, machine]
+    missing = [n for n in names.split() if f"{crate.replace('-', '_')}::{n}" not in report["func-details"]]
+    if missing or report["verification-results"]["verified"] < least:
+        raise SystemExit(f"{crate}: {report['verification-results']['verified']} verified of {least}, missing: {missing}")
+
+
 # `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
 COMERS = {("thread", "release")}
@@ -614,61 +664,71 @@ def check_source(prefix):
     if any("velc-regex/src/heap.rs" in path.read_text() for _, path in files):
         files.append(("regex", crates / "velc-regex/src/heap.rs"))
     for owner, path in files:
-        source = re.sub(r"//[^\n]*", "", path.read_text())
-        if (owner, path.stem) == ("contract", "lib"):
-            # The caller's side of an entry; verification/contracts.py has the other one.
-            source = source.replace("pub assume_specification[ $name ]", "")
-        if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
-            raise SystemExit(f"unexpected proof assumption: {path}")
-        names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\((?:super|crate)\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:proof\s+)?(?:fn|const|(?:tracked )?struct)\s+(\w+)", source)
-        if (len(names) != source.count("verifier::external_body") or
-                set(names) != trust.get((owner, path.stem), set())):
-            raise SystemExit(f"review trust boundary {path}: {names}")
-        if source.count("Tracked::assume_new") != conjured.get((owner, path.stem), 0):
-            raise SystemExit(f"review ghost state from nothing: {path}")
-        check_comers(owner, path, source)
-        marker = "verifier::assume_unsupported_attributes"
-        if marker in source:
-            # Exact syntax/profile constraints are also checked by boundary.py.
-            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-            if owner in ("intparse", "wintparse", "pattr", "sync", "wait"):
-                pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
-                if any(label != name for label, name in pairs):
-                    raise SystemExit(f"entry section/name mismatch: {path}")
-                funcs = [name for _, name in pairs]
-            exports = {
-                "alloc": "malloc free",
-                "wmem": "wmemchr wmemcmp",
-                "random": "srandom initstate setstate random",
-                "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-                "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
-                "dup": "strdup strndup",
-                "setxid": "initgroups",
-                "termios": "__ptsname_r",
-                "linux": "getcwd realpath",
-                "cryptmd5": "__crypt_md5",
-                "cryptsha256": "__crypt_sha256",
-                "cryptsha512": "__crypt_sha512",
-                "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
-                          "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
-                "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
-                "jump": "__sigsetjmp_tail longjmp",
-                "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
-                "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
-                "wait": "mtx_destroy cnd_destroy",
-                "stdio": "contended",
-                "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
-                "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
-            }.get(prefix, "").split()
-            if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
-                raise SystemExit(f"review linker-only attributes in {path}")
+        check_file(owner, path, prefix)
 
 
-if sys.argv[1] == "--source":
-    for name in sys.argv[2:]:
-        check_source(name)
-    print(f"{len(sys.argv) - 2} units trust only what is recorded")
-else:
-    unit, output = sys.argv[1:]
-    check_source(unit)
-    check_report(unit, output)
+def check_file(owner, path, prefix):
+    """One file that the unit or crate `prefix` has."""
+    source = re.sub(r"//[^\n]*", "", path.read_text())
+    if (owner, path.stem) == ("contract", "lib"):
+        # The caller's side of an entry; verification/contracts.py has the other one.
+        source = source.replace("pub assume_specification[ $name ]", "")
+    if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):
+        raise SystemExit(f"unexpected proof assumption: {path}")
+    names = re.findall(r"#\[verifier::external_body\]\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\((?:super|crate)\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:proof\s+)?(?:fn|const|(?:tracked )?struct)\s+(\w+)", source)
+    if (len(names) != source.count("verifier::external_body") or
+            set(names) != trust.get((owner, path.stem), set())):
+        raise SystemExit(f"review trust boundary {path}: {names}")
+    if source.count("Tracked::assume_new") != conjured.get((owner, path.stem), 0):
+        raise SystemExit(f"review ghost state from nothing: {path}")
+    check_comers(owner, path, source)
+    marker = "verifier::assume_unsupported_attributes"
+    if marker in source:
+        # Exact syntax/profile constraints are also checked by boundary.py.
+        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
+        if owner in ("intparse", "wintparse", "pattr", "sync", "wait"):
+            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
+            if any(label != name for label, name in pairs):
+                raise SystemExit(f"entry section/name mismatch: {path}")
+            funcs = [name for _, name in pairs]
+        exports = {
+            "alloc": "malloc free",
+            "wmem": "wmemchr wmemcmp",
+            "random": "srandom initstate setstate random",
+            "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
+            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+            "dup": "strdup strndup",
+            "setxid": "initgroups",
+            "termios": "__ptsname_r",
+            "linux": "getcwd realpath",
+            "cryptmd5": "__crypt_md5",
+            "cryptsha256": "__crypt_sha256",
+            "cryptsha512": "__crypt_sha512",
+            "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
+                      "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
+            "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
+            "jump": "__sigsetjmp_tail longjmp",
+            "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
+            "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+            "wait": "mtx_destroy cnd_destroy",
+            "stdio": "contended",
+            "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
+            "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
+        }.get(prefix, "").split()
+        if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
+            raise SystemExit(f"review linker-only attributes in {path}")
+
+
+def main():
+    if sys.argv[1] == "--source":
+        for name in sys.argv[2:]:
+            check_source(name)
+        print(f"{len(sys.argv) - 2} units trust only what is recorded")
+    else:
+        unit, output = sys.argv[1:]
+        check_source(unit)
+        check_report(unit, output)
+
+
+if __name__ == "__main__":
+    main()

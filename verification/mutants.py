@@ -38,7 +38,7 @@ import crates  # noqa: E402
 # unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
 # The unit core is crates/velc-ffi, and its file names start with the crate of
 # the module. A name that starts with velc- is one of another crate that the unit
-# includes.
+# includes. The unit velc-NAME is a crate that units import, with its shared folders.
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 CRYPT = "velc-crypt/src/"
 LOCK, VM = "velc-lock/src/lib.rs", "velc-lock/src/vm.rs"
@@ -2885,6 +2885,9 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("mb", "lib.rs", "run", "if plain>2 {", "if plain>1 {"),
     ("mb", "lib.rs", "run", "bytes-used<=q.left as usize", "bytes-used<q.left as usize"),
     ("mb", "lib.rs", "run", "                    used+=16;\n                    made+=16;", "                    used+=17;\n                    made+=16;"),
+    ("velc-base", "velc-arch/src/valist.rs", "register_step", "if next <= 0 {", "if next < 0 {"),
+    ("velc-base", "velc-arch/src/valist.rs", "register_step", "if offset >= 0 {", "if offset > 0 {"),
+    ("velc-base", "velc-arch/src/valist.rs", "quad_padding", "16 - low", "15 - low"),
     ("mb", "wide16_aarch64.rs", "ascii", "odd_marks(src,i)", "zero_marks(src,i)"),
     ("mb", "wide16_aarch64.rs", "text", "zero_marks(src,i)", "odd_marks(src,i)"),
     # Two windows of 8 for 7 bytes, a gap between two windows, and one behind the end.
@@ -2953,7 +2956,8 @@ def module(root, path):
         for place, child in re.findall(r'^(?:#\[path ?= ?"([^"]+)"\]\n)?(?:#\[[^\n]*\]\n)*(?:pub(?:\([^)]*\))? )?mod (\w+);',
                                        file.read_text(), re.M):
             if place:
-                visit((file.parent / place).resolve(), [*name, child], file.parent)
+                there = (file.parent / place).resolve()
+                visit(there, [*name, child], there.parent)
             else:
                 here = beside if file == root or beside == file.parent else file.parent / file.stem
                 own = here / f"{child}.rs"
@@ -2999,14 +3003,17 @@ def proved(key, run):
 def check(row, command, below):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
-    # A wrong version of a file that is in a crate too changes only the unit that includes it.
-    command = [*command, *below.imports("verus")]
+    # A wrong version of a file that is in a crate too changes only the unit that includes it. A crate gets
+    # only what is below it.
+    whole = unit in below.uses
+    command = [*command, *below.imports("verus", unit if whole else None)]
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
         tree = pathlib.Path(scratch) / "crates"
         shutil.copytree(ROOT / "crates", tree)
         core = unit == "core"
-        path = tree / (file if core or file.startswith("velc-") else f"velc-{unit}/src/{file}")
-        root = tree / ("velc-ffi/src/lib.rs" if core else f"velc-{unit}/src/standalone.rs")
+        folder = unit if whole else f"velc-{unit}"
+        path = tree / (file if core or file.startswith("velc-") else f"{folder}/src/{file}")
+        root = tree / ("velc-ffi/src/lib.rs" if core else f"{folder}/src/{'lib' if whole else 'standalone'}.rs")
         text = path.read_text()
         if name is None and not right:
             path.write_text(text + "verus! {\n" + wrong + "\n}\n")
@@ -3023,7 +3030,7 @@ def check(row, command, below):
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
         target = pathlib.Path(scratch) / "mutant.o"
-        crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, f"velc_{unit}")
+        crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
         # First the changed function alone, which is the same question to the solver as in
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.

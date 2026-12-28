@@ -19,6 +19,9 @@ may rest only on crates whose seals agree with the files as they are now, and `C
 only way in which a unit gets one. The chain of rustc has seals too. What the seal
 checks and what not is in docs/assumptions.md; tests/crates/run.py tries to get around it.
 
+Before a crate is proved, its files may trust only what verification/static.py records, and afterwards the
+report has to name what is recorded there.
+
 While the files of velc-base move there, some of them are still in shared folders that units include
 as well. The column `shared` of crates.tsv names these folders; they count as files of the crate.
 """
@@ -93,7 +96,8 @@ class Crates:
 
     def __init__(self, uses, root, out, verus, machine=None, shared=None, more=()):
         self.uses, self.root, self.out, self.verus, self.shared = uses, root, out, verus, shared or {}
-        self.flags = [*flags(machine or os.uname().machine), *more]
+        self.machine = machine or os.uname().machine
+        self.flags = [*flags(self.machine), *more]
 
     def name(self, crate):
         return crate.replace("-", "_")
@@ -195,11 +199,12 @@ class Crates:
         except (OSError, ValueError, KeyError):
             return False
 
-    def imports(self, chain):
-        """The options with which a unit gets all crates. Ask before the unit is compiled and again after it."""
+    def imports(self, chain, of=None):
+        """The options with which a unit gets all crates, or a wrong version of a crate those below it. Ask before
+        the unit is compiled and again after it."""
         at = self.out / chain
         line = [f"-Ldependency={at}"]
-        for crate in self.uses:
+        for crate in self.uses if of is None else self.below(of):
             if not self.sealed(crate, chain):
                 raise Stale(f"{crate} in {at} is not {'proved' if chain == 'verus' else 'compiled'} as it is now")
             name = self.name(crate)
@@ -237,8 +242,25 @@ class Crates:
                 path.unlink(missing_ok=True)
             return 0, wrong
         new.rename(made[-1])
+        self.report(crate).write_text(run.stdout)
         self.close(crate, "verus", before)
         return verified, None
+
+    def report(self, crate):
+        return self.out / "verus" / f"{self.name(crate)}-verification.json"
+
+    def trusted(self, crate, proved=False):
+        """What it trusts, or after the proof what is proved, that is not recorded."""
+        sys.path.insert(0, str(ROOT / "verification"))
+        import static
+        try:
+            if proved:
+                static.check_proofs(crate, self.machine, json.loads(self.report(crate).read_text()))
+            else:
+                static.check_crate(crate, self.homes(crate))
+        except SystemExit as error:
+            return str(error)
+        return None
 
     def differences(self, crate):
         """The names of the sections that only one of the two objects has, or that differ."""
@@ -267,11 +289,15 @@ class Crates:
         failed = 0
         for crate in names or self.uses:
             start, verified = time.monotonic(), 0
-            wrong = self.compile(crate, lint)
+            wrong = None if plain else self.trusted(crate)
+            wrong = wrong or self.compile(crate, lint)
             if not wrong and not plain:
                 verified, wrong = self.verify(crate)
                 if not wrong and not self.same(crate):
                     wrong = f"the objects of Verus and rustc differ: {self.differences(crate)}"
+                wrong = wrong or self.trusted(crate, proved=True)
+                if wrong:
+                    self.seal(crate, "verus").unlink(missing_ok=True)
             failed += bool(wrong)
             state = "failed" if wrong else "compiled" if plain else f"{verified} verified, the same object"
             print(f"{crate}: {state}, {time.monotonic() - start:.1f} s" + (f"\n{wrong[-9000:]}" if wrong else ""), flush=True)

@@ -223,7 +223,7 @@ The seven long double names that are in `velc-bytes` on x86-64 and in `velc-math
 
 A shared folder is included by up to 80 units, too many for one step. So its crate includes it first, and the units
 change from `#[path]` to the import in groups. Until the last one, the folder is compiled both ways. `shared` in `crates.tsv`
-names it: `tools/crates.py` counts its files as those of the crate, and `map.py check` lists the units that
+names it: `tools/crates.py` counts its files as those of the crate, `verification/static.py` records what they trust, and `map.py check` lists the units that
 still include it. If there are none any more, the check fails until the files are in the crate.
 
 `tools/structure/moved.py source REVISION` lists every item that a commit moved, marked, changed, added or removed.
