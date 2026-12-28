@@ -85,6 +85,7 @@ thread_sync_extra	test	python3 tests/aarch64/upstream/run.py --mode static --tre
 sem	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/sem.c
 sem	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
 ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
+ldso	test	python3 -B tests/loader/crafted.py --cc {musl}/bin/musl-gcc --musl {musl}/lib/libc.so --velc {velc}/libc.so
 runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
 runtime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
 runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
