@@ -47,6 +47,7 @@ crates/velc-base/src/heap.rs:obtain	common	2ce94fbad24a	velc-base/blocks
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
 crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte	
+crates/velc-bytes/src/dup.rs:allocate	common	7162b49e3cbe	velc-bytes/dup_allocate	
 crates/velc-cat/src/gettext.rs:Block::bytes	common	325d313e2aa3	cat/owned_block	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	d71198682110	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	
@@ -76,7 +77,6 @@ crates/velc-dirfd/src/io.rs:entries	common	ebc0bdbab90b	dirfd/dirfd_entries
 crates/velc-dirfd/src/names.rs:Copied::free	common	6d6fd656d140	dirfd/copied_record	
 crates/velc-dirfd/src/names.rs:Copied::new	common	6b7d7a4946ea	dirfd/copied_record	
 crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_choice	
-crates/velc-dup/src/standalone.rs:allocate	common	7162b49e3cbe	dup/dup_allocate	
 crates/velc-env/src/decisions.rs:enlarge	common	c4d67fc4b031	env/environment_grows	
 crates/velc-env/src/decisions.rs:environment	common	a039a248df87		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	common	98692f88d225	execpath/exec_attempt	

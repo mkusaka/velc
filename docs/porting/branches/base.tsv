@@ -397,7 +397,7 @@ src/string/strchrnul.c:strchrnul	velc-string/src/lib.rs:strchrnul	8	same	tests/s
 src/string/strcmp.c:strcmp	velc-string/src/lib.rs:strcmp	2	same	tests/aarch64/gaps/ids.c	
 src/string/strcpy.c:strcpy	velc-string/src/lib.rs:strcpy	0	same	tests/aarch64/gaps/ids.c	
 src/string/strcspn.c:strcspn	velc-string/src/lib.rs:strcspn	6	same	tests/aarch64/gaps/ids.c	
-src/string/strdup.c:strdup	velc-dup/src/standalone.rs:strdup	1	same	tests/paths/smoke.c	
+src/string/strdup.c:strdup	velc-bytes/src/dup.rs:strdup	1	same	tests/paths/smoke.c	
 src/string/strerror_r.c:__xpg_strerror_r	velc-string/src/errors.rs:__xpg_strerror_r	2	same	tests/strings/errors.c	
 src/string/strerror_r.c:strerror_r	velc-string/src/errors.rs:strerror_r	2	same	tests/strings/errors.c	
 src/string/strlcat.c:strlcat	velc-string/src/extended.rs:strlcat	1	same	tests/aarch64/memstr/cases.c	
@@ -409,7 +409,7 @@ src/string/strncasecmp.c:strncasecmp_l	velc-string/src/extended.rs:strncasecmp_l
 src/string/strncat.c:strncat	velc-string/src/lib.rs:strncat	2	same	tests/aarch64/gaps/ids.c	
 src/string/strncmp.c:strncmp	velc-string/src/lib.rs:strncmp	5	same	tests/aarch64/gaps/ids.c	
 src/string/strncpy.c:strncpy	velc-string/src/lib.rs:strncpy	0	same	tests/strings/differential.c	
-src/string/strndup.c:strndup	velc-dup/src/standalone.rs:strndup	1	same	tests/paths/smoke.c	
+src/string/strndup.c:strndup	velc-bytes/src/dup.rs:strndup	1	same	tests/paths/smoke.c	
 src/string/strnlen.c:strnlen	velc-string/src/lib.rs:strnlen	1	same	tests/strings/differential.c	
 src/string/strpbrk.c:strpbrk	velc-string/src/lib.rs:strpbrk	1	same	tests/strings/differential.c	
 src/string/strrchr.c:strrchr	velc-string/src/lib.rs:strrchr	0	same	tests/aarch64/gaps/files.c	

@@ -1,4 +1,4 @@
-//! hooks: dup crates/velc-dup/src/standalone.rs
+//! hooks: velc-bytes crates/velc-bytes/src/dup.rs
 use super::*;
 use crate::pbt::*;
 

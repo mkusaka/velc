@@ -139,7 +139,6 @@ cat	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}
 core	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 crypt	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 dirfd	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-dup	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 env	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 execpath	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 execpath	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 sequences/exec_no_memory
@@ -184,7 +183,8 @@ velc-lock	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}
 velc-lock	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
 velc-lock	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 velc-base	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-velc-bytes	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wmem/
+velc-bytes	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wmem/ tests/paths/
 velc-bytes	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 bounds
-velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wmem/
+velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wmem/ tests/paths/
 velc-c	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 bounds
+velc-bytes	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

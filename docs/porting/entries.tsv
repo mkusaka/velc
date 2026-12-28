@@ -3330,8 +3330,8 @@ strcpy	aarch64	core	code	-	-
 strcpy	x86_64	core	code	-	-
 strcspn	aarch64	core	code	-	-
 strcspn	x86_64	core	code	-	-
-strdup	aarch64	dup	code	-	malloc memcpy
-strdup	x86_64	dup	code	-	malloc memcpy
+strdup	aarch64	velc_c	code	-	malloc memcpy
+strdup	x86_64	velc_c	code	-	malloc memcpy
 strerror	aarch64	core	code	-	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
 strerror	x86_64	core	code	-	__velc_lctrans velc::strings::errors::catalog::C_TEXT
 strerror_l	aarch64	core	code	__strerror_l	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
@@ -3362,8 +3362,8 @@ strncmp	aarch64	core	code	-	-
 strncmp	x86_64	core	code	-	-
 strncpy	aarch64	core	code	-	-
 strncpy	x86_64	core	code	-	-
-strndup	aarch64	dup	code	-	malloc memcpy
-strndup	x86_64	dup	code	-	malloc memcpy
+strndup	aarch64	velc_c	code	-	malloc memcpy
+strndup	x86_64	velc_c	code	-	malloc memcpy
 strnlen	aarch64	core	code	-	-
 strnlen	x86_64	core	code	-	-
 strpbrk	aarch64	core	code	-	-

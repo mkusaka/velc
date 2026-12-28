@@ -62,7 +62,7 @@ hypot	crates/velc-complex/src/standalone.rs
 malloc	crates/velc-accounts/src/nscd.rs
 malloc	crates/velc-alloc/src/allocator.rs
 malloc	crates/velc-dirfd/src/names.rs
-malloc	crates/velc-dup/src/standalone.rs
+malloc	crates/velc-bytes/src/dup.rs
 malloc	crates/velc-glob/src/standalone.rs
 malloc	crates/velc-base/src/heap.rs
 malloc	crates/velc-scan/src/text.rs

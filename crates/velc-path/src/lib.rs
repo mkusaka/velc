@@ -1,7 +1,7 @@
 //! Linux x86_64 musl-style libgen ABI.
 #![cfg_attr(test, allow(dead_code))]
 #![allow(clippy::cmp_null)] // Verus supports raw equality here.
-#[path = "scans.rs"]
+#[path = "../../velc-bytes/src/scans.rs"]
 mod scans;
 #[cfg(verus_keep_ghost)]
 use crate::caller::layouts;

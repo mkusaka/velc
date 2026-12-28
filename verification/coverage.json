@@ -2362,10 +2362,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "dup::strdup",
-      "dup::strndup",
-      "dup::duplicate",
-      "dup::write_duplicate"
+      "c::string::strdup",
+      "c::string::strndup",
+      "bytes::dup::strdup",
+      "bytes::dup::strndup",
+      "bytes::dup::duplicate",
+      "bytes::dup::write_duplicate"
     ],
     "property": "Bounded source length, allocation length and copy/terminator bounds. The actual byte-duplication loop now proves the entire successful (n+1)-byte allocation image from unobserved destination slots: n original bytes and exactly one initialized final NUL, using the checked bounded width.",
     "trust": "Caller-owned C byte view, raw address offsets, stores and literal storage. Allocator success, disjointness and ownership.",

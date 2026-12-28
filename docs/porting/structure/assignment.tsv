@@ -142,6 +142,7 @@ shared gate	velc-thread	2	5	cancel	a cancellation point needs the thread; the pl
 shared math	velc-math	3	11		
 shared mem	velc-bytes	1	3		
 shared string	velc-bytes	1	3		
+shared bytes	velc-bytes	1	3		
 shared path	velc-bytes	1	3		
 shared ctype	velc-bytes	1	3		
 shared integer	velc-bytes	1	3		

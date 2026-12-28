@@ -70,8 +70,7 @@ for module in $modules; do
         math|round|fnmatch|decomp|fenv|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        paths) obj=dup ;;
-        wmem) obj=velc_c ;;
+        paths|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=allocator; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"

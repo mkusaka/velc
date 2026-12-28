@@ -5,4 +5,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod dup;
+mod scans;
 pub mod wmem;
+
+use velc_base::caller; // scans.rs names it like the unit that still includes the file.

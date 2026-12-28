@@ -19,7 +19,7 @@ x86-64 (`tools/build.sh`) and the group `verify` for AArch64 (`tools/aarch64/che
 * a row puts something into `velc-misc` without a reason;
 * a call in `public-calls.tsv` is not in the function and file of its row any more, or the row is not of one of the two kinds.
 
-It also has to refuse 22 tables with one planted error each. So a new unit needs a row before it can be integrated.
+It also has to refuse 23 tables with one planted error each. So a new unit needs a row before it can be integrated.
 
 **[P]** marks what was measured with a prototype of five units (cancel, tsd, wait, thread_sync_extra and
 thread as ten crates); other units may differ.
@@ -123,9 +123,9 @@ It must not become the place for whatever is left. A unit goes there only with a
   changes nothing of that. Aliases (`.weak`, `.set`) stay in `global_asm!` beside the entry, outside `verus!`;
   they need the same object, so an alias is never in another crate than its target.
 * An entry calls another public name only where musl does so: a program with a function of this name reaches both,
-  as with musl. `public-calls.tsv` lists each pair: `wcsdup` calls `wcslen` and `wmemcpy`, and `ldexpl` calls
-  `scalbnl`. `tools/archive_check.py` refuses an entry that names any other public function, except the family of malloc
-  and the copies that the compiler makes, and one that does not call what the list says. `map.py` lets a unit below call an
+  as with musl. `public-calls.tsv` lists each pair: `wcsdup` calls `wcslen` and `wmemcpy`, `ldexpl` calls
+  `scalbnl`, and `tempnam` and `get_current_dir_name` call `strdup`. `tools/archive_check.py` refuses an entry that
+  names any other public function, except the family of malloc and the copies that the compiler makes, and one that does not call what the list says. `map.py` lets a unit below call an
   entry only by this list. In musl `ldexp` calls `scalbn` and `scalblnl` calls `scalbnl` too; ours never did, and only a
   program with a function of its own named like one of the library could see it, which C11 7.1.3 leaves undefined.
 * A unit may have made such a call where musl makes another. A move leaves it, and its row names the unit instead of the

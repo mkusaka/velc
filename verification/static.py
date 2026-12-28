@@ -237,7 +237,7 @@ units = {
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
     "sigmask": (29, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
-    "dup": (17, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "given read width fill_byte"}),
+    "dup": (1, {"": "wide_request"}),
     "net": (177, {
         "ether": "parse read_address write_address",
         "sockets": "ret install_flags connected",
@@ -365,7 +365,7 @@ conjured = {
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("base", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("base", "caller"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
+    ("stdio", "buffer"): 2, ("base", "caller"): 7, ("scan", "text"): 2, ("bytes", "dup"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
@@ -447,7 +447,7 @@ trust = {
                         "Here", "new", "go_back", "leave", "Callback", "visit"},
     ("jump", "standalone"): {"kernel_mask", "resume"},
     ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
-    ("dup","standalone"): {"allocate"},
+    ("bytes", "dup"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
     ("base", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
     ("base", "heap"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
@@ -599,9 +599,13 @@ crate_words = {
     "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
+    # malloc, and the string that is written into its block
+    "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
+    "velc-bytes/src/scans.rs": {"unsafe": 2},
     # C arrays of wide characters, with the copies that the compiler knows
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
+    "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     # the right of the only thread, and what is written with it
     "velc-lock/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
@@ -627,14 +631,15 @@ crate_words = {
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
 # Blocks of the C allocator, and the array that grows in one.
 BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
-BYTES = "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
+BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
+        "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
-ENTRIES = "wchar::wmemchr wchar::wmemcmp"
+ENTRIES = "string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
 crate_proofs = {("velc-base", "aarch64"): (115, "arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-base", "x86_64"): (113, "clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS),
-                **{("velc-bytes", m): (11, BYTES) for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (2, ENTRIES) for m in ("aarch64", "x86_64")}}
+                **{("velc-bytes", m): (27, BYTES) for m in ("aarch64", "x86_64")},
+                **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -814,11 +819,10 @@ def check_file(owner, path, prefix):
             funcs = [name for _, name in pairs]
         exports = {
             "alloc": "malloc free",
-            "velc-c": {"wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
+            "velc-c": {"string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
-            "dup": "strdup strndup",
             "setxid": "initgroups",
             "termios": "__ptsname_r",
             "linux": "getcwd realpath",

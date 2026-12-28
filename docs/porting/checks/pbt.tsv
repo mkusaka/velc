@@ -58,6 +58,7 @@ crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok
 crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
 crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_byte	ok	no ensures; the check follows the words beside the function
+crates/velc-bytes/src/dup.rs:allocate	pbt	velc-bytes/dup_allocate	ok	
 crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	pbt	cat/owned_block	ok	
@@ -94,7 +95,6 @@ crates/velc-dirfd/src/names.rs:Copied::free	pbt	dirfd/copied_record	ok	no ensure
 crates/velc-dirfd/src/names.rs:Copied::new	pbt	dirfd/copied_record	ok	no ensures; the check follows the words beside the function
 crates/velc-dirfd/src/scan.rs:Choice	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-dirfd/src/scan.rs:Choice::takes	pbt	dirfd/scandir_choice	ok	no ensures; the check follows the words beside the function
-crates/velc-dup/src/standalone.rs:allocate	pbt	dup/dup_allocate	ok	
 crates/velc-env/src/decisions.rs:enlarge	pbt	env/environment_grows	ok	
 crates/velc-env/src/decisions.rs:environment	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	pbt	execpath/exec_attempt	ok	no ensures; the check follows the words beside the function
