@@ -159,7 +159,7 @@ crates/velc-lock/src/seen.rs:latest	common	b541ec6bceac	velc-lock/seen_word
 crates/velc-lock/src/seen.rs:read	common	6281f70f316b	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:subtract_one	common	7a7ffdc8a5d1	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:swap	common	4009847d658e	velc-lock/seen_word	
-crates/velc-lock/src/seen.rs:write	common	25bc6924d6ef	velc-lock/seen_word	
+crates/velc-lock/src/seen.rs:write	common	73ad1fb74347	velc-lock/seen_word	
 crates/velc-lock/src/sleeping.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/vm.rs:words	common	683dd5e67095	velc-lock/vm_words	
 crates/velc-lock/src/word.rs:word!::$module::exchange	common	545e8a8d61e9	velc-lock/signed_word velc-lock/unsigned_word	

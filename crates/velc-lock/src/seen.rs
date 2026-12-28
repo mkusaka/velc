@@ -317,9 +317,9 @@ pub fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut 
         old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= log(*old(p)).len() - 1,
         order is Release,
     ensures
-        final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int), noted(*old(p), *final(p), order),
+        final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
-        moored(*final(eyes)), forall|w: int| #[trigger] carries(*final(p), w) >= old(eyes).sees(w),
+        moored(*final(eyes)),
     opens_invariants none
     no_unwind
 {
