@@ -6,7 +6,7 @@ MUSL is an install prefix, OBJECTS has the units, LIB has crt1.o and libc.a (or 
 
 An optional function (a hook, see README.md) has a default, and a program only gets the function if
 something loads it. If it does not, the program goes on without an error and does the wrong thing. Each
-case of programs/needs.c is linked with musl, with the archive and with an archive of the whole units,
+case of needs.c is linked with musl, with the archive and with an archive of the whole units,
 where each use of a unit loads all of it. All three have to print the same and end in the same way.
 
 --wrong cuts the objects without the rule for hooks, and without the reference from the code that finds
@@ -81,7 +81,7 @@ def main():
             hook, defines = case
             name = "-".join(f"{k}{v}" for k, v in defines.items())
             run("gcc", "-std=gnu11", "-O1", "-fno-builtin", "-fno-pie", "-w", "-nostdinc", "-isystem", a.musl / "include",
-                *(f"-D{k}={v}" for k, v in defines.items()), "-c", HERE / "programs/needs.c", "-o", work / f"{name}.o")
+                *(f"-D{k}={v}" for k, v in defines.items()), "-c", HERE / "needs.c", "-o", work / f"{name}.o")
             seen = {}
             for side, (first, libc, last) in sides.items():
                 program = work / f"{name}-{side}"

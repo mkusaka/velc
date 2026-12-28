@@ -151,6 +151,8 @@ int main(int argc, char **argv)
 	usleep(20000);
 	alarm(3);
 	close(p[0]);
+	/* musl ends the operation before it writes the result. */
+	for (int i = 0; i < 100 && aio_error(&c) == EINPROGRESS; i++) usleep(10000);
 	say(aio_error(&c) == ECANCELED ? "canceled" : aio_error(&c) == EINPROGRESS ? "goes on" : "ended");
 	return 0;
 }
