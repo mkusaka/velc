@@ -2852,8 +2852,8 @@ else:
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
-# Used twice, given to other threads, or without the promise that it asks for.
-MOVED = re.compile(r"^error\[(?:E0382\]|E0133\]|E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+# Used twice, for too long or from outside, given to other threads, or without the promise that it asks for.
+MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|0133|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
