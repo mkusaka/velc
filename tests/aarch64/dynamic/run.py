@@ -43,6 +43,7 @@ class Build:
 
     def __init__(self, root, musl):
         self.root, self.musl = root, musl
+        self.left = []  # what this machine cannot build; the summary names it
 
     def cc(self, name, code, *flags, libs=(), shared=True, crt=True):
         out = self.root / name
@@ -102,14 +103,14 @@ def one(job):
     name, function, args = job
     with tempfile.TemporaryDirectory(prefix="dyn-", dir=args.out) as store:
         root = pathlib.Path(store).resolve()
-        rows = []
-        for step in function(Build(root, args.musl)) or [(["./main"], {})]:
+        rows, build = [], Build(root, args.musl)
+        for step in function(build) or [(["./main"], {})]:
             command, env, *expected = step
             musl = [0, expected[0], ""] if expected else observe(root, args.musl / "lib", command, env)
             velc = observe(root, args.velc, command, env)
             rows.append({"command": [str(c) for c in command], "env": env, "musl": musl, "velc": velc,
                          "same": musl == velc and musl[0] != "timeout"})
-    return name, rows
+    return name, (rows, build.left)
 
 
 def main():
@@ -129,7 +130,11 @@ def main():
     if unknown := set(args.only) - {name for name, _, _ in jobs}:
         raise SystemExit(f"no such cases: {sorted(unknown)}")
     with futures.ThreadPoolExecutor(args.jobs) as pool:
-        results = dict(pool.map(one, jobs))
+        done = dict(pool.map(one, jobs))
+    results = {name: rows for name, (rows, _) in done.items()}
+    for name, (_, left) in done.items():
+        if left:
+            print(f"not run {name}: {', '.join(left)}")
     (args.out / "dynamic.json").write_text(json.dumps(results, indent=1) + "\n")
     bad = 0
     for name, rows in results.items():

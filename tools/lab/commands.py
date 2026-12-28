@@ -33,11 +33,13 @@ def run(c):
                            stdin=subprocess.DEVNULL, timeout=float(os.environ.get("LIMIT", 600)))
         code, tail = r.returncode, (r.stdout[-1500:] + r.stderr[-2500:])
         same = [x for x in r.stdout.splitlines() if x.startswith("same failure as musl:")]
+        # What a command that passes left out must be seen.
+        left = [x for x in r.stdout.splitlines() if x.startswith("not run ")]
     except subprocess.TimeoutExpired:
-        code, tail, same = "timeout", "", []
+        code, tail, same, left = "timeout", "", [], []
     with lock:
         done[c] = {"code": code, "seconds": round(time.time() - t, 1), "tail": tail if code else "", "same failure as musl": same}
-        print(code, done[c]["seconds"], c.replace("\n", " ")[:150], flush=True)
+        print(code, done[c]["seconds"], c.replace("\n", " ")[:150], *("\n    " + x for x in left), flush=True)
         json.dump(done, open(f"{out}.{os.getpid()}", "w"), indent=1); os.replace(f"{out}.{os.getpid()}", out)
 with cf.ThreadPoolExecutor(workers) as pool:
     list(pool.map(run, todo))

@@ -903,6 +903,7 @@ def case_link_variants(b):
     runs = []
     for tool in ("bfd", "gold", "lld", "mold"):
         if tool != "bfd" and not shutil.which("ld." + tool):
+            b.left.append(f"no linker {tool}")
             continue
         for name, flags in layouts.items():
             for kind, extra in (("pie", []), ("fixed", ["-fno-pie", "-no-pie"])):
@@ -913,6 +914,7 @@ def case_link_variants(b):
                     b.so(f"{place}/libs.so", lib, "-fuse-ld=" + tool, *flags)
                     b.exe(code, "-fuse-ld=" + tool, *flags, *extra, "-Wl,-rpath,$ORIGIN", name=f"{place}/main", libs=[f"{place}/libs.so"])
                 except RuntimeError:
+                    b.left.append(place)
                     continue
                 runs += [([f"{place}/main"], {}), (["./interpreter", f"{place}/main"], {})]
     return runs
