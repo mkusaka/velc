@@ -187,7 +187,7 @@ C caller and back. The proofs follow it, except in these places.
 | A6 | A reference to a class that lives for ever is the right to read it at its address | alloc (`address` in `pool.rs`) | none; it is what a reference is |
 | A7 | The runtime sets the thread register before anything allocates. The number found there may be any | alloc (`task` in `pool.rs`) | every program with threads |
 | A8 | `memcpy` and `memset` do what C says (as B6) | alloc (`copy`, `zero` in `memory.rs`) | `gaps/blocks.c`, `memstr` |
-| A9 | `__errno_location` gives the `errno` of the thread that calls it, which no other one uses. The right to use it (`Mine`) stays on the thread | the users of `velc-contract/src/errno.rs` (`place`, `load`, `store`) | `gaps/blocks.c`, `entry_errno` of `tests/contracts` |
+| A9 | `__errno_location` gives the `errno` of the thread that calls it, which no other one uses. The right to use it (`Mine`) stays on the thread | the users of `velc-base/src/errno.rs` (`place`, `load`, `store`) | `gaps/blocks.c`, `entry_errno` of `tests/contracts` |
 
 ## Calls between units
 

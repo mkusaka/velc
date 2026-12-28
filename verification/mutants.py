@@ -99,15 +99,15 @@ ROWS = [
 {
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
-    ("inotify", "velc-contract/src/errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
+    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
-    ("inotify", "velc-contract/src/errno.rs", None, "", """fn of_another(at: *mut i32)
+    ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
     requires words::own_errno(at),
 {
     let (_, Tracked(mine)) = place();
     store(at, 1, Tracked(&mine))
 }"""),
-    ("inotify", "velc-contract/src/errno.rs", None, "", "proof fn sent() { must_send::<Mine>(); }\nproof fn must_send<T: Send>() {}"),
+    ("velc-base", "errno.rs", None, "", "proof fn sent() { must_send::<Mine>(); }\nproof fn must_send<T: Send>() {}"),
     # The state behind a lock is left in a wrong condition, or used without the lock.
     ("random", "standalone.rs", "setstate", "Raw(p as *mut u8), n, i, j }", "Raw(p as *mut u8), n, i: 63, j }"),
     ("random", "standalone.rs", "ring", "payload_at(n - 1) + 4", "payload_at(n - 1) + 8"),

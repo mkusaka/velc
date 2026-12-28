@@ -9,9 +9,8 @@ use core::sync::atomic::{AtomicU32, Ordering::*};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 use velc_base::auxv;
+use velc_base::errno;
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 
 const KILL: usize = 9;
 const SETMASK: usize = 2;

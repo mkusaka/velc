@@ -7,7 +7,7 @@ mod calls;
 #[path = "numbers.rs"]
 mod numbers;
 
-calls! { all, crate::arch::native_syscall, crate::errno::__errno_location:
+calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location:
     call tcgetwinsize(d, p) => ioctl [d, 0x5413, p];
     call tcsetwinsize(d, p) => ioctl [d, 0x5414, p];
     call tcflow(d, a) => ioctl [d, 0x540a, a];
@@ -18,7 +18,7 @@ calls! { all, crate::arch::native_syscall, crate::errno::__errno_location:
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
-#[kani::stub(crate::errno::__errno_location, calls::errno)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn attributes() {
     use calls::Argument;
     let (d, action, p, before): (i32, i32, *mut Termios, i32) =
@@ -52,7 +52,7 @@ fn attributes() {
 }
 
 #[kani::proof]
-#[kani::stub(crate::errno::__errno_location, calls::errno)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn speeds() {
     const CBAUD: u32 = 0o10017;
     const CIBAUD: u32 = 0o2003600000;

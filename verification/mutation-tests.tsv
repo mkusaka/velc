@@ -146,7 +146,6 @@ jump	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out
 ldso	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 linux	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 mb	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-mntent	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 msg	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 net	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 netdb	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

@@ -1,6 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::unnecessary_cast)] // `c_char` has a sign on x86-64 only.
+use caller::Room;
+#[cfg(verus_keep_ghost)]
+use caller::layouts;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{
@@ -9,16 +12,12 @@ use core::{
     mem::{offset_of, size_of},
     ptr,
 };
+use errno::errno;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 use velc_base::caller;
+use velc_base::errno;
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
-use caller::Room;
-#[cfg(verus_keep_ghost)]
-use caller::layouts;
-use errno::errno;
 
 #[repr(C)]
 pub struct Termios {

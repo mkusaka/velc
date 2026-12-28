@@ -55,6 +55,9 @@ crates/velc-base/src/environment.rs:environ	common	1918ee3ee0b6		ghost: it retur
 crates/velc-base/src/environment.rs:read_byte	common	3e98a419667c	velc-base/start_strings	
 crates/velc-base/src/environment.rs:record	common	cd8293140852	velc-base/start_strings	
 crates/velc-base/src/environment.rs:string	common	6f62f458a661		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/errno.rs:load	common	8717d385620a	velc-base/entry_errno	
+crates/velc-base/src/errno.rs:place	common	c5647b569b6c	velc-base/entry_errno	
+crates/velc-base/src/errno.rs:store	common	c4be3bda3b57	velc-base/entry_errno	
 crates/velc-base/src/heap.rs:obtain	common	2ce94fbad24a	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
@@ -85,9 +88,6 @@ crates/velc-cat/src/standalone.rs:fill	common	553cc6f51e04	cat/cat_files
 crates/velc-cat/src/standalone.rs:open_file	common	7c93ba51e612	cat/cat_files	
 crates/velc-cat/src/standalone.rs:region	common	cfacd4c2408e	cat/cat_region	
 crates/velc-cat/src/standalone.rs:status	common	1dbfbc1fb1da	cat/cat_files	
-crates/velc-contract/src/errno.rs:load	common	8717d385620a	mntent/entry_errno	
-crates/velc-contract/src/errno.rs:place	common	c5647b569b6c	mntent/entry_errno	
-crates/velc-contract/src/errno.rs:store	common	c4be3bda3b57	mntent/entry_errno	
 crates/velc-crypt/src/common.rs:failed	common	254efa50007e	crypt/crypt_answers	
 crates/velc-crypt/src/des.rs:store	common	e916ca85be16	crypt/crypt_block_key	
 crates/velc-crypt/src/des.rs:stored	common	35b908062b99	crypt/crypt_block_key	

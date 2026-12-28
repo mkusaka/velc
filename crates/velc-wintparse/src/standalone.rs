@@ -4,9 +4,8 @@
 use core::ffi::{c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use errno::set_errno;
 use velc_base::caller;
+use velc_base::errno;
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 #[path = "../../velc-intparse/src/scanner.rs"]
 mod scanner;
 use caller::{Cells, Room, look, string};

@@ -342,7 +342,7 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("contract", "errno"): 1,
+    ("base", "errno"): 1,
     ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
@@ -357,7 +357,7 @@ conjured = {
 }
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
-    ("contract", "errno"): {"Mine", "place", "load", "store"},
+    ("base", "errno"): {"Mine", "place", "load", "store"},
     ("contract", "heap"): {"Rest"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
@@ -615,8 +615,8 @@ crate_words = {
     # the addresses of the classes and the number of the thread
     "velc-alloc/src/pool.rs": {"verifier::type_invariant": 1, "verifier::external_body": 6, "assume_new": 1, "uninterp": 1, "unsafe": 5, "asm!": 1,
                                "no_mangle": 1, "extern": 1, "global_asm!": 1},
-    # The contracts between units. velc-alloc includes three of these files, as units do.
-    "velc-contract/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
+    # The contracts between units. The base and allocator still include the declaration macros.
+    "velc-base/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
     "velc-contract/src/heap.rs": {"verifier::external_body": 1, "uninterp": 2, "unsafe": 1},
     "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
     "velc-contract/src/words.rs": {"uninterp": 2},

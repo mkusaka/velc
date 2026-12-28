@@ -1,17 +1,16 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::{at, at_mut, filled};
 use core::{
     ffi::{CStr, c_char, c_void},
     mem, ptr,
 };
+use errno::set_errno;
 use velc_base::caller;
+use velc_base::errno;
 use velc_lock::alone::Raw;
 use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
-use caller::{at, at_mut, filled};
-use errno::set_errno;
 verus! {
 #[repr(C)]
 pub struct Mnt {

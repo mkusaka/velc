@@ -1,4 +1,4 @@
-//! hooks: mntent crates/velc-contract/src/errno.rs
+//! hooks: velc-base crates/velc-base/src/errno.rs
 use super::*;
 use crate::pbt::*;
 

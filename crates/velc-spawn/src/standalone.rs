@@ -13,10 +13,9 @@ use vstd::prelude::*;
 mod actions;
 use velc_base::caller;
 mod child;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 use actions::{Actions, Order, Walk};
 use child::{Program, Strings, Wishes, close};
+use velc_base::errno;
 use velc_base::heap;
 
 type Sigset = [u64; 16];

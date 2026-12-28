@@ -5,6 +5,5 @@ use velc_base::arch;
 use velc_base::caller;
 mod checks;
 mod entropy;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 mod tempfile;

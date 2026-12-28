@@ -2,10 +2,10 @@
 #![allow(dead_code)]
 #[allow(clippy::duplicate_mod)] // Macros only, for each file that needs them.
 #[macro_use]
-#[path = "lib.rs"]
+#[path = "../../velc-contract/src/lib.rs"]
 mod contracts;
 #[allow(clippy::duplicate_mod)] // Another module of the unit may name the same words.
-#[path = "words.rs"]
+#[path = "../../velc-contract/src/words.rs"]
 mod words;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
