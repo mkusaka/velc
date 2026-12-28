@@ -11,13 +11,15 @@
  * musl also leaves errno alone for a hexadecimal number that overflows, unless its
  * exponent without the digits is too large already (M105), and for most of those with
  * a result below the smallest normal number that is not the number itself (M106).
- * hex_silent and hex_underflow find these.
+ * hex_silent and hex_underflow find these. Of a decimal number it says nothing if the
+ * result was rounded up to a power of two below the smallest normal number (M107):
+ * dec_underflow.
  *
  * With this header strtof and its relatives take the other number in a library that
  * rounds twice, and set ERANGE in one that leaves errno alone. tests/musl-bugs shows
  * that velc is not such a library. A test that knows its library defines
- * HEX_ONCE(changed) to say whether the other number is used, and HEX_RANGE(silent)
- * and HEX_TINY(underflow) to say whether errno is set. */
+ * HEX_ONCE(changed) to say whether the other number is used, and HEX_RANGE(silent),
+ * HEX_TINY(underflow) and DEC_TINY(underflow) to say whether errno is set. */
 #ifndef HEX_ONCE_H
 #define HEX_ONCE_H
 #include <errno.h>
@@ -107,13 +109,15 @@ static int hex_once(struct hex_once *h, const char *s, int bits, int emin)
 	hex_write(h, negative, (v | 1) << width, 9, e + 4 * point - 36);
 	return 1;
 }
+static char hex_text[40000];
 static __attribute__((unused)) int hex_once_wide(struct hex_once *h, const wchar_t *w, int bits, int emin)
 {
-	static char s[40000];
+	char *s = hex_text;
 	size_t n = 0;
 	h->digits = 0;
-	do s[n] = iswspace(w[n]) ? ' ' : w[n] >= 0 && w[n] < 128 ? w[n] : '?'; while (w[n] && ++n < sizeof s);
-	return n < sizeof s && hex_once(h, s, bits, emin);
+	do s[n] = iswspace(w[n]) ? ' ' : w[n] >= 0 && w[n] < 128 ? w[n] : '?'; while (w[n] && ++n < sizeof hex_text);
+	if (n == sizeof hex_text) *s = 0;
+	return *s && hex_once(h, s, bits, emin);
 }
 
 /* Whether the number overflows and musl leaves errno alone. */
@@ -125,12 +129,57 @@ static __attribute__((unused)) int hex_silent(const struct hex_once *h, int bits
 #define hex_underflow(h, type, x, bits, emin) ({ \
 	/* Bytes, since a comparison with a subnormal number can raise a flag. */ \
 	const type least = HEX_LEAST(bits), other = -least; \
-	const size_t size = (bits) == 64 ? 10 : sizeof least; \
+	const size_t size = HEX_SIZE(bits, least); \
 	hex_tiny(h, bits, emin, !memcmp(&x, &least, size) || !memcmp(&x, &other, size)); })
+#define HEX_SIZE(bits, x) ((bits) == 64 ? 10 : sizeof(x))
 #define HEX_LEAST(bits) ((bits) == FLT_MANT_DIG ? FLT_MIN : (bits) == DBL_MANT_DIG ? DBL_MIN : LDBL_MIN)
 static __attribute__((unused)) int hex_tiny(const struct hex_once *h, int bits, int emin, int rounded_up)
 {
 	return h->digits && h->top < emin + bits - 1 && h->low < emin && !rounded_up;
+}
+/* Whether the text is a decimal number other than x, which is a power of two below the
+ * smallest normal number: 2^-n has the digits of 5^n. */
+static __attribute__((unused)) int dec_underflow(const char *s, const void *x, size_t size, int bits, int emin)
+{
+	static uint32_t five[1300];
+	unsigned __int128 v = 0;
+	size_t used = 1, digits = 0, wanted, at = 0;
+	const char *p, *first = 0, *last = 0;
+	char block[10];
+	memcpy(&v, x, size);
+	v &= ~((unsigned __int128)1 << (8 * size - 1));
+	if (!v || v & (v - 1) || v >> (bits - 1)) return 0;
+	int n = -emin;
+	while (v >>= 1) n--;
+	while (*s == ' ' || (*s >= '\t' && *s <= '\r')) s++;
+	if (*s == '+' || *s == '-') s++;
+	if (s[0] == '0' && (s[1] | 32) == 'x') return 0;
+	for (p = s; (*p >= '0' && *p <= '9') || *p == '.'; p++) if (*p != '.') {
+		if (*p != '0') last = p;
+		if (last && !first) first = p;
+	}
+	if (!first) return 0;
+	for (p = first; p <= last; p++) digits += *p != '.';
+	/* 5^n has more than n * 0.69 digits. */
+	if (digits < n * 69ull / 100) return 1;
+	for (five[0] = 1; n--;) {
+		uint32_t carry = 0;
+		for (size_t i = 0; i < used; i++) {
+			uint64_t t = five[i] * 5ull + carry;
+			five[i] = t % 1000000000, carry = t / 1000000000;
+		}
+		if (carry) five[used++] = carry;
+	}
+	wanted = (used - 1) * 9;
+	for (uint32_t t = five[used - 1]; t; t /= 10) wanted++;
+	if (digits != wanted) return 1;
+	for (p = first; p <= last; p++) if (*p != '.') {
+		size_t place = wanted - 1 - at++, i = place % 9;
+		uint32_t t = five[place / 9];
+		for (int k = 0; k < 9; k++, t /= 10) block[k] = '0' + t % 10;
+		if (*p != block[i]) return 1;
+	}
+	return 0;
 }
 
 /* The same for an item of scanf, which fails without the digits of an exponent. */
@@ -163,6 +212,7 @@ static __attribute__((constructor)) void find_leaves_errno(void)
 }
 #define HEX_RANGE(silent) ((silent) && leaves_errno)
 #define HEX_TINY(underflow) ((underflow) && leaves_errno)
+#define DEC_TINY(underflow) ((underflow) && leaves_errno)
 #endif
 
 #define HEX_ONCE_ONE(type, name, bits, emin) \
@@ -180,6 +230,7 @@ static __attribute__((unused)) type once_##name(const char *s, char **end) \
 	} else x = name(s, end); \
 	if (HEX_RANGE(hex_silent(&h, bits, emin, __builtin_isinf(x)))) errno = ERANGE; \
 	if (HEX_TINY(hex_underflow(&h, type, x, bits, emin))) errno = ERANGE; \
+	if (DEC_TINY(dec_underflow(s, &x, HEX_SIZE(bits, x), bits, emin))) errno = ERANGE; \
 	return x; \
 }
 #define HEX_ONCE_WIDE(type, name, bits, emin) \
@@ -199,6 +250,7 @@ static __attribute__((unused)) type once_##name(const wchar_t *s, wchar_t **end)
 	} else x = name(s, end); \
 	if (HEX_RANGE(hex_silent(&h, bits, emin, __builtin_isinf(x)))) errno = ERANGE; \
 	if (HEX_TINY(hex_underflow(&h, type, x, bits, emin))) errno = ERANGE; \
+	if (DEC_TINY(dec_underflow(hex_text, &x, HEX_SIZE(bits, x), bits, emin))) errno = ERANGE; \
 	return x; \
 }
 HEX_ONCE_ONE(float, strtof, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)

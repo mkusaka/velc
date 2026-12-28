@@ -3,7 +3,8 @@
 //! The conversion follows musl 1.2.6 src/internal/floatscan.c operation by
 //! operation, so results, end positions, errno and exceptions agree in every
 //! rounding mode. Only `hexfloat` differs: it rounds once, and to the
-//! right side of a tie (M27), and errno tells of every overflow (M105) and underflow (M106). `long double` is the software binary128 type `Q`. Decimal
+//! right side of a tie (M27), and errno tells of every overflow (M105) and underflow (M106).
+//! For decimal numbers errno also tells of a subnormal power of two (M107). `long double` is the software binary128 type `Q`. Decimal
 //! numbers first go through `scaled`, which is not from musl; its results are
 //! those of musl because both round the exact value once.
 //!
@@ -109,12 +110,14 @@ fn decfloat<S: Source>(number: Decimal<S>, bits: i32, emin: i32, sign: i32, pok:
     }
     let power = point - i64::from(used);
     if let Some(r) = scaled(value, power, more, sign < 0, Format { bits, emin }) {
-        if r.tiny {
+        // musl says nothing of a subnormal result that it rounds up to a power of two
+        // (M107). `scanf` does as musl.
+        if r.tiny && (pok || !r.carried) {
             set_errno(ERANGE);
         }
         return r.value;
     }
-    limbs(digits, count, point, bits, emin, sign)
+    limbs(digits, count, point, bits, emin, sign, pok)
 }
 
 /// Early overflow and underflow.
@@ -138,6 +141,7 @@ fn limbs<S: Source>(
     bits: i32,
     emin: i32,
     sign: i32,
+    pok: bool,
 ) -> Q {
     let mut x = [0u32; LIMBS];
     let mut ring = Ring::new(&mut x, 0, 0);
@@ -152,12 +156,13 @@ fn limbs<S: Source>(
             ring.push(u32::from(c - b'0'));
         }
     }
-    round(ring, point as i32, bits, emin, sign)
+    round(ring, point as i32, bits, emin, sign, pok)
 }
 /// Round the digits of a ring that is not zero.
 #[inline(never)]
-fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32) -> Q {
+fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
     let emax = -emin - bits + 3;
+    let normal = emin + bits - 1;
     let mut scaled = ring.scale(point, &TOP);
     let x = ring.x;
     let a = scaled.first;
@@ -206,7 +211,9 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32) ->
     if (e2 + MANT_DIG) & i32::MAX > emax - 5 {
         if y.abs() >= Q::pow2(MANT_DIG) {
             if denormal && bits == MANT_DIG + e2 - emin {
-                denormal = false;
+                // The result is a power of two, for which musl leaves errno alone also if
+                // it is subnormal (M107). `scanf` does as musl.
+                denormal = pok && e2 + MANT_DIG < normal;
             }
             y = y * HALF;
             e2 += 1;
@@ -488,7 +495,7 @@ pub unsafe extern "C" fn __velc_scan_limbs(
     let emin = -16494;
     let y = extreme(point, emin, sign).unwrap_or_else(|| {
         let ring = Ring::new(unsafe { &mut *x }, limbs, digits);
-        round(ring, point as i32, MANT_DIG, emin, sign)
+        round(ring, point as i32, MANT_DIG, emin, sign, false)
     });
     unsafe { out.write([y.0 as u64, (y.0 >> 64) as u64]) };
 }

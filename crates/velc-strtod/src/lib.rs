@@ -3270,7 +3270,7 @@ struct Num<const N: usize = LIMBS> {
     scale: i64,
     sticky: bool,
     hex: bool,
-    /// For `scanf`, where a hexadecimal number leaves errno alone as in musl.
+    /// For `scanf`, where errno is that of musl: M105, M106 and M107 are not repaired.
     scan: bool,
     #[cfg(not(velc_fp_exact_ieee))]
     hex_early: bool,
@@ -3727,9 +3727,14 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         let hex_narrow_zero = a.hex && (e as i64) < min_sub - 1 && tiny_nearest && !hex_bias_zero;
         let renormalized = !a.hex && ieee_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
         let range = if if MUSL_COMPAT {
-            // For a hexadecimal number musl only sees a result of zero (M106).
-            let silent = a.scan && a.hex && (q != 0 || hex_narrow_zero);
-            inexact && !silent && !renormalized
+            // Of a hexadecimal number musl only sees a result of zero (M106), and of others
+            // not those that it rounds up to a power of two (M107).
+            let silent = if a.hex {
+                q != 0 || hex_narrow_zero
+            } else {
+                renormalized
+            };
+            inexact && !(a.scan && silent)
         } else {
             inexact
         } {

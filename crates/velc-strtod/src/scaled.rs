@@ -156,8 +156,10 @@ pub(super) struct Format {
 /// A rounded result.
 pub(super) struct Rounded {
     pub(super) value: Q,
-    /// Subnormal and inexact, unless it was rounded up to a power of two.
+    /// Subnormal and inexact.
     pub(super) tiny: bool,
+    /// Rounded up to a power of two.
+    pub(super) carried: bool,
 }
 
 /// `w * 10^q`, or a little more than it if `more`, rounded in the current
@@ -260,7 +262,8 @@ pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) ->
     };
     Some(Rounded {
         value: Q(u128::from(negative) << 127 | value),
-        tiny: tiny && inexact && carried == 0,
+        tiny: tiny && inexact,
+        carried: carried != 0,
     })
 }
 /// Whether `x * 2^k` is `w / 10^q` for some k.

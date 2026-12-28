@@ -21,10 +21,11 @@ for suite in s64-divisor s64-divisor-stack;do
  "$W/pair"|cmp <(zcat "$W/next.gz") -
  "$M/libc.so" "$W/pair"|cmp <(zcat "$W/ref.gz") -
  if [[ $suite == s64-divisor-stack ]]; then cmp "$W/ref.gz" "$W/next.gz";zcat "$W/ref.gz";continue;fi
- python3 - "$W" <<'PY'
+ PYTHONPATH=tests/strtod python3 - "$W" <<'PY'
 import gzip,sys
 from pathlib import Path
 from itertools import zip_longest
+from underflow_errno import expected
 p=Path(sys.argv[1]); old=(p/'old.gz').is_file()
 x=y=fix=0
 cols=['ref','next']+(['old'] if old else [])
@@ -36,7 +37,7 @@ for row in zip_longest(*(gzip.open(p/(f+'.gz'),'rt') for f in cols)):
     continue
  t=r.split(':'); selected=int(t[1]) in (0,2) and int(t[4])<192
  if selected:
-    assert r==c,(r,c)
+    assert expected(r)==c,(r,c)
     x+=1
     if old:fix+=c!=row[2]
  else:

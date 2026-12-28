@@ -286,6 +286,24 @@ static int M106_wide(void)
 	return stays(wcstod(L"0x1p-1074", 0) == 0x1p-1074) && range(wcstof(L"0x1.8p-151", 0) == 0) && range(wcstod(L"0x1.8p-1076", 0) == 0)
 		&& range(wcstold(L"0x1.8p-16500", 0) == 0);
 }
+/* The same for decimal numbers, where the result is a power of two. */
+static int M107(void)
+{
+	char s[200];
+	errno = 0;
+	snprintf(s, sizeof s, "%.149f", 0x1p-149);
+	return stays(strtof(s, 0) == 0x1p-149f) && stays(strtof("1.17549432e-38", 0) == FLT_MIN)
+		&& range(strtof("1.1e-45", 0) == 0x1p-149f) && range(strtof("-2.5e-45", 0) == -0x1p-148f) && range(strtof("5.8774714e-39", 0) == 0x1p-127f);
+}
+static int M107_others(void)
+{
+	/* 0.75 of the smallest number, in digits enough for each. */
+	long double least = scalbnl(1, LDBL_MIN_EXP - LDBL_MANT_DIG);
+	errno = 0;
+	return range(strtod("3.7e-324", 0) == 0x1p-1074) && range(wcstof(L"1.1e-45", 0) == 0x1p-149f) && range(wcstod(L"3.7e-324", 0) == 0x1p-1074)
+		&& range(strtold(LDBL_MANT_DIG == 64 ? "2.8e-4951" : "5e-4966", 0) == least)
+		&& range(wcstold(LDBL_MANT_DIG == 64 ? L"2.8e-4951" : L"5e-4966", 0) == least);
+}
 static int M36(void)
 {
 	translate(0, 128);
@@ -645,7 +663,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	{"M27", M27_quad},
 #endif
 	C(M105), {"M105", M105_double}, {"M105", M105_long}, {"M105", M105_wide},
-	C(M106), {"M106", M106_double}, {"M106", M106_long}, {"M106", M106_wide},
+	C(M106), {"M106", M106_double}, {"M106", M106_long}, {"M106", M106_wide}, C(M107), {"M107", M107_others},
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104),

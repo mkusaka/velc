@@ -79,7 +79,7 @@ int main(void) {
             ||munmap(a,3*PAGE)||munmap(b,3*PAGE)) return 4;
         for(unsigned i=0;i<4;i++) {
             if(k==1 && !(probe.out[i].flags&FE_UNDERFLOW)) return 5;
-            printf("%u:%d:%02x:",k,probe.out[i].err,probe.out[i].flags);
+            printf("%u:%u:%d:%02x:",k,i,probe.out[i].err,probe.out[i].flags);
             for(unsigned j=0;j<10;j++) printf("%02x",probe.out[i].b[j]);
             puts("");
         }

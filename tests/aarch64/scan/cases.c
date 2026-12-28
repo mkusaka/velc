@@ -20,6 +20,7 @@
 #define HEX_ONCE(changed) 0
 #define HEX_RANGE(silent) 0
 #define HEX_TINY(underflow) 0
+#define DEC_TINY(underflow) 0
 #include "../../strtod/hex-once.h"
 
 static uint64_t state;

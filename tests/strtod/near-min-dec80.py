@@ -2,6 +2,7 @@
 from itertools import zip_longest
 import sys
 import gzip
+from underflow_errno import expected
 
 with gzip.open(sys.argv[1],"rt") as ref, gzip.open(sys.argv[2],"rt") as crt, gzip.open(sys.argv[3],"rt") as owned, gzip.open(sys.argv[4],"rt") as pinned:
     before=gzip.open(sys.argv[5],"rt") if len(sys.argv)==6 else None
@@ -20,7 +21,7 @@ with gzip.open(sys.argv[1],"rt") as ref, gzip.open(sys.argv[2],"rt") as crt, gzi
         pc,cat,case=int(x[1]),int(x[3]),int(x[4])
         if pc!=3 and cat<=4 and case<56:
             selected+=1
-            assert r==c, (r,c)
+            assert expected(r)==c, (r,c)
             # Normalized carry here is precision-dependent: check genuine
             # positive PC24 downward tiny-and-inexact underflow separately.
             if pc==0 and cat==0 and x[2]=='2' and x[6]=='0':

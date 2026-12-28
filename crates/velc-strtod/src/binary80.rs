@@ -250,7 +250,7 @@ fn reference_dec<const W: usize>(
         a.sticky,
     );
     if let Some((q, tail)) = cells {
-        native_dec_parts(q, tail, e, e - 63, a.negative)
+        native_dec_parts(q, tail, e, a.negative, a.scan)
     } else {
         far(a.negative, true, mode, early_over, a.hex)
     }
@@ -569,10 +569,14 @@ fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
 
 }
 
+/// Without `scan`, errno also tells of a subnormal result that was rounded up to a power
+/// of two, where musl says nothing (M107).
 #[inline(always)]
-fn call_dec80_stage(plan: &Dec80Stage) -> (Result80, i32, i32) {
+fn call_dec80_stage(plan: &Dec80Stage, scan: bool) -> (Result80, i32, i32) {
     let mut r = unsafe { __velc_dec80_stage(plan) };
-    let err = if r.se >> 16 != 0 { 34 } else { 0 };
+    let lost = plan.frac.mant | plan.tail.mant != 0;
+    let underflow = !scan && lost && r.se & 0x7fff == 0;
+    let err = if r.se >> 16 != 0 || underflow { 34 } else { 0 };
     r.se &= 0xffff;
     (r, err, 0)
 }
@@ -625,7 +629,7 @@ fn masked_hex80_x87_precision() -> bool {
     masked_hex80_pc_word(cw)
 }
 
-fn native_dec_parts(q: u64, tail: u64, e: i32, scale: i32, negative: bool) -> (Result80, i32, i32) {
+fn native_dec_parts(q: u64, tail: u64, e: i32, negative: bool, scan: bool) -> (Result80, i32, i32) {
     let (bulk, fraction, chop) = dec_shape(e, q);
     let bias = if chop != 0 {
         Result80::from_parts(J, (16446 + chop) as u16, negative)
@@ -641,10 +645,10 @@ fn native_dec_parts(q: u64, tail: u64, e: i32, scale: i32, negative: bool) -> (R
         frac: integer80(fraction, negative),
         bias,
         tail: t,
-        scale,
+        scale: e - 63,
         chop,
     };
-    call_dec80_stage(&plan)
+    call_dec80_stage(&plan, scan)
 }
 
 fn scale_five<const W: usize>(a: &mut Big<W>, mut power: i64) {
@@ -881,7 +885,7 @@ fn convert80_compact(
                     // Keep the existing RC and PC during x87 arithmetic.
                     image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, negative) };
                 }
-                let (ret, err, flags) = call_dec80_stage(&image);
+                let (ret, err, flags) = call_dec80_stage(&image, strict);
                 return Some((ret, err, end, flags));
             }
         }
@@ -1047,7 +1051,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Resu
                     __velc_dec80_near_min_split(&raw mut image);
                 }
             }
-            return call_dec80_stage(&image);
+            return call_dec80_stage(&image, a.scan);
         }
         if floor_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
             && masked_reduced_x87_precision()
@@ -1058,7 +1062,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Resu
                 image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
                 __velc_dec80_floor_split(&raw mut image, &divisor);
             }
-            return call_dec80_stage(&image);
+            return call_dec80_stage(&image, a.scan);
         }
         if deeper_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
             && masked_reduced_x87_precision()
@@ -1069,7 +1073,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Resu
                 image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
                 __velc_dec80_deeper_split(&raw mut image, divisor);
             }
-            return call_dec80_stage(&image);
+            return call_dec80_stage(&image, a.scan);
         }
         if staged_overflow
             || (bounded_reduced_admitted(mant, tail, e, dpos, a.digits, a.sticky)
@@ -1078,9 +1082,9 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Resu
             let mut image = compact_dec_image(mant, tail, e, neg);
             let (high, middle, low) = radix_seed_cells(mant);
             image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
-            return call_dec80_stage(&image);
+            return call_dec80_stage(&image, a.scan);
         }
-        return native_dec_parts(mant, tail, e, e - 63, neg);
+        return native_dec_parts(mant, tail, e, neg, a.scan);
     }
     let inc = up(mode, neg, inexact, order, sticky, mant & 1 != 0);
     let (q, carry) = round_carry(mant, inc);
@@ -1122,7 +1126,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
         return far(neg, true, mode, point > 8222, false);
     }
     if MUSL_COMPAT {
-        return native_dec_parts(q, tail, e, e - 63, neg);
+        return native_dec_parts(q, tail, e, neg, true);
     }
     // Quarters of the last place that a subnormal number keeps.
     let drop = (EMIN - e).clamp(0, 66) as u32;

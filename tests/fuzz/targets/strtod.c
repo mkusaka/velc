@@ -9,6 +9,7 @@
 #define HEX_ONCE(changed) instead("hex-twice", changed)
 #define HEX_RANGE(silent) instead("hex-overflow", silent)
 #define HEX_TINY(underflow) instead("hex-underflow", underflow)
+#define DEC_TINY(underflow) instead("dec-underflow", underflow)
 #include "../../strtod/hex-once.h"
 
 static float in_locale(const char *s, char **end) { return strtof_l(s, end, (locale_t)0); }

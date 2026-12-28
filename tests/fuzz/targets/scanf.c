@@ -8,6 +8,7 @@
 #define HEX_ONCE(changed) instead("hex-twice", changed)
 #define HEX_RANGE(silent) 0 /* velc leaves errno alone there as well */
 #define HEX_TINY(underflow) 0
+#define DEC_TINY(underflow) 0
 #include "../../strtod/hex-once.h"
 
 const char *const fuzz_words[] = {"%d", "%i", "%u", "%x", "%o", "%hhd", "%hd", "%ld", "%lld", "%jd", "%zu", "%td", "%f", "%lf", "%Lf", "%a", "%s", "%5s", "%ls", "%S", "%c", "%3c", "%lc", "%[a-z]", "%[^]]", "%[]-a]", "%l[^,]",

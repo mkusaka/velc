@@ -1,6 +1,7 @@
 """Strict for admitted normal strata; optional baseline lock for excluded rows."""
 from itertools import zip_longest
 import sys
+from underflow_errno import expected
 
 with open(sys.argv[1]) as pinned, open(sys.argv[2]) as native, open(sys.argv[3]) as owned, open(sys.argv[4]) as pinned_pie:
     before = open(sys.argv[5]) if len(sys.argv) > 5 else None
@@ -17,7 +18,7 @@ with open(sys.argv[1]) as pinned, open(sys.argv[2]) as native, open(sys.argv[3])
         assert len(a) == len(b) == 11 and a[:6] == b[:6] and a[-1] == b[-1]
         pc,cat = int(a[1]),int(a[3])
         if cat < 4 or pc == 3 or a[-1] in ("1e241", "-1e241", "1e-241", "-1e-241"):
-            assert n == r, (r,n)
+            assert n == expected(r, 5, 7, 8, 9), (r,n)
             normal += 1
         else:
             excluded += 1

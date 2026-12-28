@@ -51,9 +51,10 @@ for suite in s65-floor s65-floor-stack;do
  "$W/pair"|cmp <(zcat "$W/next.gz") -
  "$M/libc.so" "$W/pair"|cmp <(zcat "$W/ref.gz") -
  if [[ $suite == s65-floor-stack ]]; then cmp "$W/ref.gz" "$W/next.gz";zcat "$W/ref.gz";continue;fi
- python3 - "$W" <<'PY'
+ PYTHONPATH=tests/strtod python3 - "$W" <<'PY'
 import gzip,sys
 from itertools import zip_longest
+from underflow_errno import expected
 from pathlib import Path
 p=Path(sys.argv[1])
 old=(p/'old.gz').is_file()
@@ -66,7 +67,7 @@ for row in zip_longest(*(gzip.open(p/(f+'.gz'),'rt') for f in tags)):
  t=r.split(':'); i=int(t[4]); new_selection=int(t[1]) in (0,2) and i<32 and i%16 in (0,12,13)
  selected=new_selection or (int(t[1]) in (0,2) and i<32 and i%16 in (2,3,5,6,8,9))
  if selected:
-    assert r==c,(r,c); x+=1; new+=new_selection
+    assert expected(r)==c,(r,c); x+=1; new+=new_selection
     if old:fix+=c!=row[2]
  else:
     if old:assert c==row[2],(c,row[2])
