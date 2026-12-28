@@ -4478,7 +4478,7 @@
     "sha256": "15cf846504d94f6918cadecdf94a6d1d85541fac2b701434e706a0e933814117"
   },
   "tests/atof/matrix.c": {
-    "sha256": "8d79d718b29dc8068663ff944e507870d47b558f65d0a722c8d61ea3ab7d59ab"
+    "sha256": "e3604891ce999a221aa35ae8dc45c0bf4dd17eaf3d229962d54ab582fca92e8c"
   },
   "tests/atof/sdk.c": {
     "sha256": "65eaaf1260438a5997326c3149f8bd5d939678870dced9dbc9ee3e06be0e7998"
