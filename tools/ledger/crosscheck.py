@@ -11,12 +11,14 @@ rustc compiles every unit with its lint `unsafe_code`, which reports unsafe
 blocks, functions, implementations and extern blocks and global_asm! after macros and cfg are
 resolved. It shares no code with the parser of the ledger. Units are compiled
 as shipped and once more for each build flag that a row needs. The lint says
-nothing about asm! and the marks of Verus.
+nothing about asm! and the marks of Verus, and nothing about what a macro of
+another crate becomes; expansions() shows it these macros by themselves.
 """
 import collections
 import concurrent.futures as futures
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -71,6 +73,16 @@ def compile_one(job):
     return found, other
 
 
+def expansions(out):
+    """A source for every file of a crate with macros that other crates use without arguments. rustc says
+    nothing about what a macro of another crate becomes, so here each is used beside its own text."""
+    for source in sorted(p for c in crates.graph(ROOT) for p in (ROOT / "crates" / c / "src").rglob("*.rs")):
+        if names := re.findall(r"#\[macro_export\]\s*macro_rules! (\w+) \{\s*\(\) =>", source.read_text()):
+            at = pathlib.Path(out) / f"{len(list(pathlib.Path(out).iterdir()))}.rs"
+            at.write_text(f'#![no_std]\n#[macro_use]\n#[path = "{source}"]\nmod text;\n' + "".join(f"{n}!();\n" for n in names))
+            yield "macros of " + str(source.relative_to(ROOT / "crates")), str(at)
+
+
 def compiled(rows, verus, arch, jobs):
     needed = collections.defaultdict(set)
     for r in rows:
@@ -81,6 +93,8 @@ def compiled(rows, verus, arch, jobs):
     imports = crates.made(ROOT, scratch.name, verus).imports("rustc")
     work = [(name, source, flags, verus, imports) for name, source, arches in ledger.units() if arch in arches
             for flags in [(), *sorted(needed[name])]]
+    macros = tempfile.TemporaryDirectory(prefix="velc-macros-")
+    work += [(name, source, (), verus, imports) for name, source in expansions(macros.name)]
     found, other = set(), collections.Counter()
     with futures.ThreadPoolExecutor(jobs) as pool:
         for n, (one, more) in enumerate(pool.map(compile_one, work), 1):
