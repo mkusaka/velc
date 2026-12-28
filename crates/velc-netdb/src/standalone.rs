@@ -16,8 +16,7 @@ use velc_base::caller;
 mod errno;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod hostent;
 mod local;
 mod reference_empty;

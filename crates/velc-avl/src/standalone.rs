@@ -2,9 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Native x86-64 musl-compatible tsearch family; see LICENSE-MIT and README.
 use core::{ffi::c_void, ptr::null_mut};
+use velc_base::heap;
 use vstd::prelude::*;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
 mod order;
 mod tree;
 use order::{Calls, Cmp, Heir, Key, Order, Reclaim, Visit};

@@ -29,8 +29,7 @@ use velc_base::caller;
 mod files;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 
 use vstd::prelude::*;
 

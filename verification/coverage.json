@@ -4706,7 +4706,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::heap::give_back",
+      "base::heap::give_back",
       "regex::object::Owned::free",
       "regex::object::Owned::take"
     ],
@@ -12320,13 +12320,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::heap::fresh",
-      "regex::heap::give_back",
-      "regex::block::grow",
+      "base::heap::fresh",
+      "base::heap::give_back",
+      "base::block::grow",
       "regex::bounds::accum",
       "regex::bounds::char_advance",
       "regex::bounds::gap",
-      "regex::bounds::grown",
+      "base::block::grown",
       "regex::bounds::regex_range",
       "regex::bounds::wins",
       "regex::bounds::window",
@@ -12345,10 +12345,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::heap::give_back",
-      "regex::block::grow",
+      "base::heap::give_back",
+      "base::block::grow",
       "regex::bounds::char_advance",
-      "regex::bounds::grown",
+      "base::block::grown",
       "regex::bounds::regex_range",
       "regex::bounds::wins",
       "regex::capture::at_boundary",
@@ -12373,7 +12373,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "regex::bounds::grown",
+      "base::block::grown",
       "regex::bounds::take_result_len",
       "regex::room::cut"
     ],

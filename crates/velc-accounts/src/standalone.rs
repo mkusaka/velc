@@ -11,17 +11,9 @@ use core::{
 use velc_base::arch;
 use vstd::prelude::*;
 
-#[path = "../../velc-regex/src/block.rs"]
-mod block;
-#[path = "../../velc-regex/src/bounds.rs"]
-#[allow(dead_code)]
-mod bounds;
-#[path = "../../velc-regex/src/buffer.rs"]
-#[allow(dead_code)]
-mod buffer;
+use velc_base::buffer;
 use velc_base::caller;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod nscd;
 mod records;
 mod utmp;
@@ -29,8 +21,6 @@ use caller::{Room, extent, measured};
 use records::{Group, Groups, Line, Passwd, Team, User};
 
 verus! {
-/// ENOMEM, for `Buf`.
-pub const SPACE: i32 = 12;
 type Ch = *mut c_char;
 #[repr(C)]
 pub struct Pw {

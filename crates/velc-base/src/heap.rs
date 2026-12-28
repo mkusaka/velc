@@ -1,9 +1,7 @@
-//! Blocks of the C allocator and the ghost right to use and free them. Other units
-//! include this file by its path.
+//! Blocks of the C allocator and the ghost right to use and free them.
 //!
 //! `obtain`, `resize` and `release` are `malloc`, `realloc` and `free` with the
 //! promises of the C allocator, and the only trusted functions here.
-#![allow(dead_code)]
 use core::{ffi::c_void, ptr::NonNull};
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::{mul::*, power2::is_pow2};
@@ -36,20 +34,24 @@ pub tracked struct Block<T> {
     pub tracked right: Option<Dealloc>,
 }
 
+#[inline(always)]
 pub open spec fn width<T>() -> int {
     vstd::layout::size_of::<T>() as int
 }
 
+#[inline(always)]
 pub open spec fn grain<T>() -> int {
     vstd::layout::align_of::<T>() as int
 }
 
 /// The address of element `i`.
+#[inline(always)]
 pub open spec fn place<T>(data: *mut T, i: int) -> *mut T {
     ptr_mut_from_data(PtrData { addr: (data@.addr + i * width::<T>()) as usize, ..data@ })
 }
 
 /// The right to free the `size` bytes at `data`.
+#[inline(always)]
 pub open spec fn frees<T>(right: Dealloc, data: *mut T, size: int) -> bool {
     right@ == (DeallocData {
         addr: data@.addr, size: size as nat, align: ALIGNMENT as nat, provenance: data@.provenance })
@@ -59,6 +61,7 @@ pub open spec fn frees<T>(right: Dealloc, data: *mut T, size: int) -> bool {
 impl<T> Block<T> {
     /// This is the whole block at `data`, with `cap` elements, or nothing if
     /// `cap` is zero.
+    #[inline(always)]
     pub open spec fn owns(self, data: *mut T, cap: int) -> bool {
         &&& 0 <= cap && cap * width::<T>() <= isize::MAX
         &&& data@.addr as int % grain::<T>() == 0
@@ -72,10 +75,12 @@ impl<T> Block<T> {
     }
 
     /// The first `len` elements have a value.
+    #[inline(always)]
     pub open spec fn filled(self, len: int) -> bool {
         forall|i: int| 0 <= i < len ==> (#[trigger] self.items[i]).is_init()
     }
 
+    #[inline(always)]
     pub proof fn nothing() -> (tracked block: Self)
         ensures block.items == Map::<int, PointsTo<T>>::empty(), block.right is None,
     {
@@ -86,6 +91,9 @@ impl<T> Block<T> {
 /// C `realloc`, or `malloc` if there is no block yet. A failure gives null and
 /// keeps the old block. Otherwise the old block is gone, the new one has its
 /// contents and the alignment of `malloc`, and the rest of it has no value.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[verifier::external_body]
 #[inline(always)]
 pub unsafe fn resize<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&mut Block<T>>)
@@ -118,6 +126,7 @@ pub unsafe fn resize<T>(from: *mut T, size: usize, Ghost(cap): Ghost<int>, Track
 pub type Fresh<M> = Option<(M, Dealloc)>;
 
 /// This is all of the `size` bytes at `data`, and the right to free them.
+#[inline(always)]
 pub open spec fn owned(own: Fresh<PointsToRaw>, data: *mut u8, size: int) -> bool {
     &&& own is Some && frees((own->0).1, data, size)
     &&& (own->0).0.is_range(data@.addr as int, size)
@@ -125,6 +134,9 @@ pub open spec fn owned(own: Fresh<PointsToRaw>, data: *mut u8, size: int) -> boo
 }
 
 /// Frees a block of bytes.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[inline(always)]
 pub unsafe fn discard(data: *mut u8, Ghost(size): Ghost<int>, Tracked(own): Tracked<Fresh<PointsToRaw>>)
     requires owned(own, data, size),
@@ -201,6 +213,9 @@ pub fn array<T>(n: usize) -> (r: Option<(*mut T, Tracked<Items<T>>)>)
 }
 
 /// C `free`. It takes all bytes of the block, so none can be used afterwards.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[verifier::external_body]
 #[inline(always)]
 pub unsafe fn release<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<PointsToRaw>,
@@ -217,6 +232,7 @@ pub unsafe fn release<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): 
 }
 
 /// Elements `from` to `to` of a block whose bytes have no value yet.
+#[inline(always)]
 pub proof fn elements<T>(tracked bytes: PointsToRaw, data: *mut T, from: int, to: int)
     -> (tracked items: Map<int, PointsTo<T>>)
     requires
@@ -275,6 +291,7 @@ proof fn placed<T>(addr: int, i: int)
 }
 
 /// The alignment of `malloc` is enough for every type that needs no more.
+#[inline(always)]
 pub proof fn aligned(addr: int, align: int)
     requires addr % ALIGNMENT as int == 0, is_pow2(align), align <= ALIGNMENT,
     ensures addr % align == 0,
@@ -298,6 +315,7 @@ pub fn byte()
 }
 
 /// All bytes of the first `cap` elements. Their values are lost.
+#[inline(always)]
 pub proof fn bytes<T>(tracked items: Map<int, PointsTo<T>>, data: *mut T, cap: int) -> (tracked bytes: PointsToRaw)
     requires
         0 <= cap, data@.addr + cap * width::<T>() <= usize::MAX + 1,
@@ -346,6 +364,9 @@ pub fn at<T>(data: *mut T, i: usize) -> (p: *mut T)
 }
 
 /// Frees the block of a buffer that has one.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[inline(always)]
 pub unsafe fn give_back<T>(data: NonNull<T>, cap: &mut usize, Tracked(block): Tracked<&mut Block<T>>)
     requires old(block).owns(data.as_ptr(), *old(cap) as int), *old(cap) != 0,
@@ -368,6 +389,9 @@ pub unsafe fn give_back<T>(data: NonNull<T>, cap: &mut usize, Tracked(block): Tr
 }
 
 /// Stores a value in element `i`.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[inline(always)]
 pub unsafe fn write<T>(data: NonNull<T>, i: usize, value: T, Ghost(cap): Ghost<int>,
     Tracked(block): Tracked<&mut Block<T>>)
@@ -388,6 +412,9 @@ pub unsafe fn write<T>(data: NonNull<T>, i: usize, value: T, Ghost(cap): Ghost<i
 }
 
 /// The value of element `i`.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[inline(always)]
 pub unsafe fn read<T: Copy>(data: NonNull<T>, i: usize, Ghost(cap): Ghost<int>, Tracked(block): Tracked<&Block<T>>)
     -> (value: T)
@@ -402,6 +429,7 @@ pub unsafe fn read<T: Copy>(data: NonNull<T>, i: usize, Ghost(cap): Ghost<int>, 
 }
 
 /// A block has fewer elements than bytes.
+#[inline(always)]
 pub proof fn few<T>(block: Block<T>, data: *mut T, cap: int)
     requires block.owns(data, cap),
     ensures cap <= isize::MAX,

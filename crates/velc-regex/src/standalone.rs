@@ -11,14 +11,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 mod ast;
 mod backtrack;
-mod block;
 mod bounds;
 mod bracket;
 mod buffer;
 mod capture;
 mod chars;
 mod expand;
-mod heap;
 mod matching;
 mod object;
 mod parallel;
@@ -41,6 +39,7 @@ use matching::{Mode, UNSET, submatches};
 use object::{Blank, Owned};
 use tnfa::Tnfa;
 use translate::{LC_MESSAGES, translated};
+use velc_base::block::{self, SPACE};
 
 // SAFETY: velc defines it with this type.
 unsafe extern "C" {
@@ -58,9 +57,6 @@ const EPAREN: i32 = 8;
 const EBRACE: i32 = 9;
 const BADBR: i32 = 10;
 const ERANGE: i32 = 11;
-vstd::prelude::verus! {
-pub const SPACE: i32 = 12;
-}
 const BADRPT: i32 = 13;
 
 const EXTENDED: i32 = 1;

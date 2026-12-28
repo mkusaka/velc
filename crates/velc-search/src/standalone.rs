@@ -5,8 +5,7 @@ use vstd::prelude::*;
 mod array;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod table;
 use array::{Cmp, Test};
 use table::{Entry, Hdata};

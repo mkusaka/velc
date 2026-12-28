@@ -51,7 +51,7 @@ HARNESSES = {
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
             "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
             "exponent_as_number parts kind_and_sign largest_and_smallest",
-    "regex": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
+    "velc-base": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
     "rng": "seeds numbers48 numbers",
     "rt": "all closing second_descriptor write_at",
     "search": "queue_links linear_search table_of_any_keys table_grows",
@@ -191,10 +191,10 @@ ROWS = [
      "add_special"),
     ("quad", "soft.rs", "round_pack(self.sign(), e - BIAS + bias, m", "round_pack(self.sign(), e - BIAS + bias + 1, m", "to_double"),
     ("quad", "soft.rs", "if v.sign() { -magnitude }", "if v.sign() { magnitude }", "compare"),
-    ("regex", "buffer.rs", "if need <= self.cap {", "if need <= self.cap + 1 {", "buffer::grow_a_block"),
-    ("regex", "block.rs", "new * size_of::<T>()", "new", "buffer::grow_from_nothing"),
-    ("regex", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink"),
-    ("regex", "block.rs", "let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;\n    *cap = new;",
+    ("velc-base", "buffer.rs", "if need <= self.cap {", "if need <= self.cap + 1 {", "buffer::grow_a_block"),
+    ("velc-base", "block.rs", "new * size_of::<T>()", "new", "buffer::grow_from_nothing"),
+    ("velc-base", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink"),
+    ("velc-base", "block.rs", "let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;\n    *cap = new;",
      "*cap = new;\n    let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;", "buffer::grow_a_block"),
     ("search", "standalone.rs", "(*next).prev = item;", "", "queue_links"),
     ("search", "table.rs", "enter(Ghost(to), Ghost(new), at, e, Ghost(x.text), Ghost(n), Ghost(i), Tracked(&mut *slots));", "", "table_grows"),
@@ -318,9 +318,11 @@ unexpected_cfgs = "allow"
 
 
 def crate(place, tree, unit, vstd):
-    """A package of the unit, and one of each crate that units import: Kani makes its own libraries of them."""
-    below = {}
-    for name, uses in crates.graph().items():
+    """A package of the unit, or of such a crate, and one of each crate that units import: Kani makes its own libraries of them."""
+    below, graph = {}, crates.graph()
+    for name, uses in graph.items():
+        if name == unit:
+            return package(place, place.name, f"{tree}/{name}/src/lib.rs", {u: below[u] for u in below if u.replace("_", "-") in uses}, vstd, "[workspace]\n")
         at = place / "below" / name
         package(at, name.replace("-", "_"), f"{tree}/{name}/src/lib.rs", {u: below[u] for u in below if u.replace("_", "-") in uses}, vstd)
         below[name.replace("-", "_")] = at
@@ -358,7 +360,7 @@ def main():
         shutil.rmtree(place, ignore_errors=True)
         for part in ("crates", "verification/bounded"):
             shutil.copytree(ROOT / part, place / part)
-        source = place / f"crates/velc-{unit}/src/{file}"
+        source = place / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
         text = source.read_text()
         if text.count(right) != 1:
             return row, f"stale row: text occurs {text.count(right)} times"

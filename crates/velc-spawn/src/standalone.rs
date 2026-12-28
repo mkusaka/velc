@@ -15,10 +15,9 @@ use velc_base::caller;
 mod child;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
 use actions::{Actions, Order, Walk};
 use child::{Program, Strings, Wishes, close};
+use velc_base::heap;
 
 type Sigset = [u64; 16];
 #[repr(C)]

@@ -8,8 +8,7 @@ use vstd::prelude::*;
 mod chain;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod path;
 mod system;
 use chain::{Chain, Place, Stat};

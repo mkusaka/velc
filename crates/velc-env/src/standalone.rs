@@ -3,8 +3,6 @@
 #![allow(unused_braces)] // `global` puts them there.
 use velc_base::caller;
 mod decisions;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
 use caller::Text;
 use core::{
     ffi::c_void,
@@ -12,6 +10,7 @@ use core::{
     ptr,
 };
 use decisions::{Name, Vector};
+use velc_base::heap;
 
 unsafe extern "C" {
     static mut __environ: *mut *mut u8;

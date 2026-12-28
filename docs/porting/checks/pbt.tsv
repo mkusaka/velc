@@ -54,6 +54,9 @@ crates/velc-base/src/caller.rs:own_string	pbt		not-executable	ghost: it returns 
 crates/velc-base/src/caller.rs:prefix	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:show	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	pbt	velc-base/slices_and_cells	ok	
+crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok	
+crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
 crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	pbt	cat/owned_block	ok	
@@ -269,9 +272,6 @@ crates/velc-procfd/src/standalone.rs:terminal	pbt	procfd/descriptor_facts	ok	no 
 crates/velc-random/src/standalone.rs:first	pbt	random/first_ring	ok	
 crates/velc-regex/src/chars.rs:class_of	pbt	regex/regex_class	ok	no ensures; the check follows the words beside the function
 crates/velc-regex/src/chars.rs:string	pbt	regex/regex_class	ok	
-crates/velc-regex/src/heap.rs:obtain	pbt	regex/regex_blocks	ok	
-crates/velc-regex/src/heap.rs:release	pbt	regex/regex_blocks	ok	no ensures; the check follows the words beside the function
-crates/velc-regex/src/heap.rs:resize	pbt	regex/regex_blocks	ok	
 crates/velc-regex/src/object.rs:fields	pbt	regex/regex_fields	ok	
 crates/velc-regex/src/object.rs:kept	pbt	regex/regex_fields	ok	
 crates/velc-regex/src/object.rs:lent	pbt	regex/regex_fields	ok	

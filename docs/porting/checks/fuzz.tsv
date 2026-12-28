@@ -1,4 +1,24 @@
 place	tool	check	result	note
+crates/velc-base/src/block.rs:grow	fuzz	tests/fuzz regex	ok	aarch64 2/6 regions
+crates/velc-base/src/block.rs:grown	fuzz	tests/fuzz regex	ok	aarch64 3/6 regions
+crates/velc-base/src/buffer.rs:<Buf as Deref>::deref	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/buffer.rs:<Buf as DerefMut>::deref_mut	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/buffer.rs:<Buf as Drop>::drop	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
+crates/velc-base/src/buffer.rs:Buf::extend	fuzz	tests/fuzz regex	ok	aarch64 2/4 regions
+crates/velc-base/src/buffer.rs:Buf::filled	fuzz	tests/fuzz regex	ok	aarch64 3/4 regions
+crates/velc-base/src/buffer.rs:Buf::new	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/buffer.rs:Buf::pop	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
+crates/velc-base/src/buffer.rs:Buf::push	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
+crates/velc-base/src/buffer.rs:Buf::reserve	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
+crates/velc-base/src/buffer.rs:Buf::truncate	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
+crates/velc-base/src/heap.rs:at	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/heap.rs:fresh	fuzz	tests/fuzz regex	ok	aarch64 1/2 regions
+crates/velc-base/src/heap.rs:give_back	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/heap.rs:obtain	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/heap.rs:read	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/heap.rs:release	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/heap.rs:resize	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
+crates/velc-base/src/heap.rs:write	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
 crates/velc-cat/src/gettext.rs:position	fuzz	tests/fuzz cat	ok	aarch64 3/3 regions
 crates/velc-cat/src/standalone.rs:Handle::bytes	fuzz	tests/fuzz cat	ok	aarch64 1/1 regions
 crates/velc-cat/src/standalone.rs:Handle::given	fuzz	tests/fuzz cat	ok	aarch64 1/1 regions
@@ -245,12 +265,10 @@ crates/velc-regex/src/backtrack.rs:Choices::push	fuzz	tests/fuzz regex	ok	aarch6
 crates/velc-regex/src/backtrack.rs:Search::back_reference	fuzz	tests/fuzz regex	ok	aarch64 1/2 regions
 crates/velc-regex/src/backtrack.rs:Search::repeat	fuzz	tests/fuzz regex	ok	aarch64 3/10 regions
 crates/velc-regex/src/backtrack.rs:run	fuzz	tests/fuzz regex	ok	aarch64 21/31 regions
-crates/velc-regex/src/block.rs:grow	fuzz	tests/fuzz regex	ok	aarch64 2/6 regions
 crates/velc-regex/src/bounds.rs:accum	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
 crates/velc-regex/src/bounds.rs:char_advance	fuzz	tests/fuzz regex	ok	aarch64 2/3 regions
 crates/velc-regex/src/bounds.rs:child	fuzz	tests/fuzz regex	ok	aarch64 3/3 regions
 crates/velc-regex/src/bounds.rs:gap	fuzz	tests/fuzz regex	ok	aarch64 3/3 regions
-crates/velc-regex/src/bounds.rs:grown	fuzz	tests/fuzz regex	ok	aarch64 3/6 regions
 crates/velc-regex/src/bounds.rs:regex_range	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
 crates/velc-regex/src/bounds.rs:take_result_len	fuzz	tests/fuzz regex	ok	aarch64 2/3 regions
 crates/velc-regex/src/bounds.rs:window	fuzz	tests/fuzz regex	ok	aarch64 1/3 regions
@@ -263,16 +281,6 @@ crates/velc-regex/src/bracket.rs:parse	fuzz	tests/fuzz regex	ok	aarch64 8/13 reg
 crates/velc-regex/src/bracket.rs:sort	fuzz	tests/fuzz regex	ok	aarch64 3/3 regions
 crates/velc-regex/src/bracket.rs:sort::exchange	fuzz	tests/fuzz regex	ok	aarch64 1/2 regions
 crates/velc-regex/src/bracket.rs:sort::sift	fuzz	tests/fuzz regex	ok	aarch64 5/5 regions
-crates/velc-regex/src/buffer.rs:<Buf as Deref>::deref	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/buffer.rs:<Buf as DerefMut>::deref_mut	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/buffer.rs:<Buf as Drop>::drop	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
-crates/velc-regex/src/buffer.rs:Buf::extend	fuzz	tests/fuzz regex	ok	aarch64 2/4 regions
-crates/velc-regex/src/buffer.rs:Buf::filled	fuzz	tests/fuzz regex	ok	aarch64 3/4 regions
-crates/velc-regex/src/buffer.rs:Buf::new	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/buffer.rs:Buf::pop	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
-crates/velc-regex/src/buffer.rs:Buf::push	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
-crates/velc-regex/src/buffer.rs:Buf::reserve	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
-crates/velc-regex/src/buffer.rs:Buf::truncate	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
 crates/velc-regex/src/buffer.rs:Range::between	fuzz	tests/fuzz regex	ok	aarch64 3/3 regions
 crates/velc-regex/src/buffer.rs:Range::indices	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
 crates/velc-regex/src/buffer.rs:Range::of	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
@@ -312,14 +320,6 @@ crates/velc-regex/src/chars.rs:upper	fuzz	tests/fuzz regex	ok	aarch64 1/1 region
 crates/velc-regex/src/expand.rs:Expander::copy	fuzz	tests/fuzz regex	ok	aarch64 15/26 regions
 crates/velc-regex/src/expand.rs:Expander::repeat	fuzz	tests/fuzz regex	ok	aarch64 9/15 regions
 crates/velc-regex/src/expand.rs:expand	fuzz	tests/fuzz regex	ok	aarch64 14/24 regions
-crates/velc-regex/src/heap.rs:at	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/heap.rs:fresh	fuzz	tests/fuzz regex	ok	aarch64 1/2 regions
-crates/velc-regex/src/heap.rs:give_back	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/heap.rs:obtain	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/heap.rs:read	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/heap.rs:release	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/heap.rs:resize	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/heap.rs:write	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
 crates/velc-regex/src/matching.rs:Mode::admits	fuzz	tests/fuzz regex	ok	aarch64 2/2 regions
 crates/velc-regex/src/matching.rs:Mode::classes	fuzz	tests/fuzz regex	ok	aarch64 4/4 regions
 crates/velc-regex/src/matching.rs:Mode::holds	fuzz	tests/fuzz regex	ok	aarch64 23/23 regions

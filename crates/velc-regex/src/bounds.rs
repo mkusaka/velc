@@ -1,25 +1,6 @@
 //! Verified index, range and ordering helpers of the engine.
 use vstd::prelude::*;
 verus! {
-/// The new capacity of a buffer that must hold `need` elements.
-pub fn grown(cap: usize, need: usize, limit: usize) -> (r: Option<usize>)
-    ensures
-        r.is_some() == (need <= limit),
-        r.is_some() ==> need <= r.unwrap() <= limit,
-        r.is_some() && cap <= limit / 2 ==> r.unwrap() >= 2 * cap,
-    opens_invariants none
-    no_unwind
-{
-    if need > limit {
-        return None;
-    }
-    let mut new = if cap > limit / 2 { limit } else { cap * 2 };
-    if new < 8 {
-        new = if limit < 8 { limit } else { 8 };
-    }
-    Some(if new < need { need } else { new })
-}
-
 /// The end of the `k` elements from `p` on, if they lie in `n`.
 pub fn window(p: usize, k: usize, n: usize) -> (r: Option<usize>)
     ensures

@@ -27,7 +27,6 @@ PY
     fi
     grep -Fq 'postcondition not satisfied' "$dir/log" || { cat "$dir/log" >&2; exit 1; }
 }
-check bounds grown 'new < need { need }' 'new < need { new }'
 check bounds gap 'min - 1)), max + 1)' 'min)), max + 1)'
 check bounds wins 'x > y } else { x < y }' 'x > y } else { x > y }'
 check bounds char_advance 'Some(p + w as usize)' 'Some(p)'

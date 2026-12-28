@@ -1,12 +1,12 @@
 place	target	contract	check	why not
 crates/velc-accounts/src/records.rs:Line::bytes	common	e5ff35184979	accounts/line_bytes	
-crates/velc-accounts/src/records.rs:given	common	f183612d7375		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-accounts/src/records.rs:given	common	4168d55235a4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-aio/src/list.rs:begin	common	5748bbae36e4	aio/list_operations	
-crates/velc-aio/src/list.rs:delegate	common	d30af2a68b8a	aio/batch_threads	
+crates/velc-aio/src/list.rs:delegate	common	778edee1e117	aio/batch_threads	
 crates/velc-aio/src/list.rs:notify	common	6fa5db0c6955	aio/list_notices	
-crates/velc-aio/src/list.rs:obtain	common	4e95fbbdecc9	aio/batch_blocks	
+crates/velc-aio/src/list.rs:obtain	common	a023428e2dd7	aio/batch_blocks	
 crates/velc-aio/src/list.rs:outcome	common	a4fba39ad487	aio/list_operations	
-crates/velc-aio/src/list.rs:release	common	9d288f4fccdf	aio/batch_blocks	
+crates/velc-aio/src/list.rs:release	common	54f3432441c2	aio/batch_blocks	
 crates/velc-aio/src/list.rs:sleep	common	5fe60b53217f	aio/list_operations	
 crates/velc-alloc/src/allocator.rs:Drawer::empty	common	da89290c6565	allocator/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	allocator/drawer	
@@ -23,13 +23,13 @@ crates/velc-alloc/src/pool.rs:Berth::look	common	dc0068309161	allocator/berths
 crates/velc-alloc/src/pool.rs:Tier::new	common	18cce6e9d898	allocator/berths	
 crates/velc-alloc/src/pool.rs:address	common	cebc885b35b4	allocator/class_address	
 crates/velc-alloc/src/pool.rs:task	common	66427f6abd5f	allocator/kernel_task	
-crates/velc-avl/src/order.rs:Calls::visit	common	e0765c05bfb0	avl/caller_functions	
+crates/velc-avl/src/order.rs:Calls::visit	common	a5ec341ea3c1	avl/caller_functions	
 crates/velc-avl/src/order.rs:Heir::take	common	15c178be2880	avl/caller_functions	
-crates/velc-avl/src/order.rs:Order::compare	common	94bbc46de19d	avl/caller_functions avl/caller_order	
-crates/velc-avl/src/tree.rs:given	common	464a55892662		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-avl/src/tree.rs:kept	common	35819529a8c1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-avl/src/tree.rs:lent	common	3c3cec849161		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-avl/src/tree.rs:seen	common	aa4593f91099		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-avl/src/order.rs:Order::compare	common	e7e3a091f8bc	avl/caller_functions avl/caller_order	
+crates/velc-avl/src/tree.rs:given	common	bb9f4b368a41		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-avl/src/tree.rs:kept	common	a94e6cdeea84		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-avl/src/tree.rs:lent	common	6a09b7c488cd		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-avl/src/tree.rs:seen	common	f4848d9cd827		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:Room::array	common	eb5a000c56e0	velc-base/room_array	
 crates/velc-base/src/caller.rs:Room::over	common	9ffcab2756cf	velc-base/room_over	
 crates/velc-base/src/caller.rs:Text::first	common	b211efa786fb	velc-base/text_slices	
@@ -43,6 +43,9 @@ crates/velc-base/src/caller.rs:own_string	common	d6849b9c59df		ghost: it returns
 crates/velc-base/src/caller.rs:prefix	common	3b9c302e4006		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:show	common	7573c0e70a0f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	common	8ef9fb710b39	velc-base/slices_and_cells	
+crates/velc-base/src/heap.rs:obtain	common	2ce94fbad24a	velc-base/blocks	
+crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
+crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
 crates/velc-cat/src/gettext.rs:Block::bytes	common	325d313e2aa3	cat/owned_block	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	d71198682110	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	
@@ -77,9 +80,9 @@ crates/velc-env/src/decisions.rs:enlarge	common	c4d67fc4b031	env/environment_gro
 crates/velc-env/src/decisions.rs:environment	common	a039a248df87		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	common	98692f88d225	execpath/exec_attempt	
 crates/velc-ffi/src/extent.rs:element	common	f15ab30d9125	core/address_of_element	
-crates/velc-ftw/src/system.rs:Callback::visit	common	797bcdeecd18	ftw/caller_function	
+crates/velc-ftw/src/system.rs:Callback::visit	common	9b81b76a6af9	ftw/caller_function	
 crates/velc-ftw/src/system.rs:Dir::close	common	12f43b23db58	ftw/directory_stream	
-crates/velc-ftw/src/system.rs:Dir::open	common	fb14f58d6be8	ftw/directory_stream	
+crates/velc-ftw/src/system.rs:Dir::open	common	9a8c098f820b	ftw/directory_stream	
 crates/velc-ftw/src/system.rs:Dir::read	common	07520e74982b	ftw/directory_stream	
 crates/velc-ftw/src/system.rs:Dir::seek	common	9ed255319892	ftw/directory_stream	
 crates/velc-ftw/src/system.rs:Dir::status	common	4cb165293fc4	ftw/directory_stream	
@@ -87,19 +90,19 @@ crates/velc-ftw/src/system.rs:Dir::tell	common	5c060a2ad163	ftw/directory_stream
 crates/velc-ftw/src/system.rs:Here::go_back	common	5a718d5f0511	ftw/current_directory	
 crates/velc-ftw/src/system.rs:Here::leave	common	878eaf245d25	ftw/current_directory	
 crates/velc-ftw/src/system.rs:Here::new	common	390477370348	ftw/current_directory	
-crates/velc-ftw/src/system.rs:enter	common	92cf5d196825	ftw/current_directory	
+crates/velc-ftw/src/system.rs:enter	common	eee969276806	ftw/current_directory	
 crates/velc-ftw/src/system.rs:enter_root	common	5033314d52e7	ftw/current_directory	
-crates/velc-ftw/src/system.rs:look	common	613200286122	ftw/file_facts	
+crates/velc-ftw/src/system.rs:look	common	96bb51ab696d	ftw/file_facts	
 crates/velc-glob/src/standalone.rs:wordfree_release_slot	common	65d07984d3fe	glob/word_slot	
 crates/velc-glob/src/system.rs:Dir::close	common	12f43b23db58	glob/glob_directory	
-crates/velc-glob/src/system.rs:Dir::open	common	539574045120	glob/glob_directory	
+crates/velc-glob/src/system.rs:Dir::open	common	88b74b5375ec	glob/glob_directory	
 crates/velc-glob/src/system.rs:Dir::read	common	3de4138f2467	glob/glob_directory	
-crates/velc-glob/src/system.rs:Handler::ask	common	f4da7be318fe	glob/glob_handler	
+crates/velc-glob/src/system.rs:Handler::ask	common	58e7f85f3eb7	glob/glob_handler	
 crates/velc-glob/src/system.rs:Pattern::free	common	6d6fd656d140	glob/glob_pattern	
 crates/velc-glob/src/system.rs:Pattern::matches	common	088065894fb2	glob/glob_pattern	
 crates/velc-glob/src/system.rs:Pattern::new	common	0abadd8235ff	glob/glob_pattern	
-crates/velc-glob/src/system.rs:mode	common	de56a33b9fd5	glob/glob_status	
-crates/velc-glob/src/system.rs:there	common	bcfe017efec5	glob/glob_status	
+crates/velc-glob/src/system.rs:mode	common	b94f1eb9d5c9	glob/glob_status	
+crates/velc-glob/src/system.rs:there	common	8d7bc8152f4d	glob/glob_status	
 crates/velc-jump/src/standalone.rs:kernel_mask	common	555e11068c84	jump/jump_mask	
 crates/velc-jump/src/standalone.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-ldso/src/audit.rs:Memory::row	x86_64	e8cce1b18c17		a proof function: there is no code
@@ -230,18 +233,15 @@ crates/velc-procfd/src/standalone.rs:terminal	common	6a14376b942c	procfd/descrip
 crates/velc-random/src/standalone.rs:first	common	e8e3b94db8df	random/first_ring	
 crates/velc-regex/src/chars.rs:class_of	common	c48b5bc3c10e	regex/regex_class	
 crates/velc-regex/src/chars.rs:string	common	83b4dd99298f	regex/regex_class	
-crates/velc-regex/src/heap.rs:obtain	common	ebd5d1ae9a4d	regex/regex_blocks	
-crates/velc-regex/src/heap.rs:release	common	3d585daae6ab	regex/regex_blocks	
-crates/velc-regex/src/heap.rs:resize	common	b09731725f95	regex/regex_blocks	
 crates/velc-regex/src/object.rs:fields	common	c3ba54cddfca	regex/regex_fields	
-crates/velc-regex/src/object.rs:kept	common	527ebb3114fa	regex/regex_fields	
-crates/velc-regex/src/object.rs:lent	common	1a05ed3608a5	regex/regex_fields	
-crates/velc-regex/src/room.rs:lend	common	2983b0154a1f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-regex/src/object.rs:kept	common	96a24bb83f57	regex/regex_fields	
+crates/velc-regex/src/object.rs:lent	common	20319e4c313a	regex/regex_fields	
+crates/velc-regex/src/room.rs:lend	common	5fdd90bc1379		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-resolver/src/conf.rs:index_of	common	2c1e029d246c	resolver/literal_addresses	
 crates/velc-resolver/src/conf.rs:read_ipv4	common	d8adac3f8912	resolver/literal_addresses	
 crates/velc-resolver/src/conf.rs:read_ipv6	common	c59ddca6886e	resolver/literal_addresses	
-crates/velc-resolver/src/hostent.rs:by_address	common	1f4b22cb32e1	resolver/host_of_loopback	
-crates/velc-resolver/src/hostent.rs:by_name	common	b42462905809	resolver/host_buffers	
+crates/velc-resolver/src/hostent.rs:by_address	common	bfb57656b4f3	resolver/host_of_loopback	
+crates/velc-resolver/src/hostent.rs:by_name	common	f4a369c9c695	resolver/host_buffers	
 crates/velc-resolver/src/kernel.rs:bind_to	common	0def94dd1c8e	resolver/resolver_sockets	
 crates/velc-resolver/src/kernel.rs:cancelability	common	f1b6f98e13ee	resolver/resolver_errno	
 crates/velc-resolver/src/kernel.rs:clock	common	347566a3db81	resolver/resolver_errno	
@@ -296,10 +296,10 @@ crates/velc-scan/src/text.rs:give_back	common	8b4c16489671	scan/scan_storage
 crates/velc-search/src/array.rs:Test::matches	common	f274f2b2b631	search/array_elements	
 crates/velc-search/src/array.rs:Test::store	common	ff67e1eb06e1	search/array_store	
 crates/velc-search/src/table.rs:field	common	976846424194	search/table_field	
-crates/velc-search/src/table.rs:kept	common	253cfd3c5479	search/table_field	
+crates/velc-search/src/table.rs:kept	common	7a3f1c81c721	search/table_field	
 crates/velc-search/src/table.rs:key	common	748d3aa7dfee	search/table_key	
 crates/velc-search/src/table.rs:lend	common	ae43644655a8		only ghost state: there is no code
-crates/velc-search/src/table.rs:zeroed	common	80de80c779f4	search/table_slots	
+crates/velc-search/src/table.rs:zeroed	common	6230c64b2421	search/table_slots	
 crates/velc-sem/src/standalone.rs:caller	common	f34997d06d76		only ghost state: there is no code
 crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:cancellation_point	common	7e1b22bbfab3	sem/sem_cancel	
@@ -321,10 +321,10 @@ crates/velc-sort/src/lib.rs:raw_compare	common	d692a5f130a8	core/sort_callback
 crates/velc-sort/src/lib.rs:raw_search_compare	common	d6cd359147b6	core/search_callback	
 crates/velc-sort/src/lib.rs:swap_bytes	common	3c64b67051c9	core/swap_window	
 crates/velc-spawn/src/actions.rs:field	common	a403019257d2	spawn/action_field	
-crates/velc-spawn/src/actions.rs:kept	common	6183f17bb92d	spawn/action_field	
-crates/velc-spawn/src/actions.rs:lent	common	54502182e2a8	spawn/action_field	
-crates/velc-spawn/src/actions.rs:obtain	common	b51aeafce93b	spawn/action_blocks	
-crates/velc-spawn/src/actions.rs:release	common	b85f022da513	spawn/action_blocks	
+crates/velc-spawn/src/actions.rs:kept	common	1dc42a5cec16	spawn/action_field	
+crates/velc-spawn/src/actions.rs:lent	common	ec592a42056d	spawn/action_field	
+crates/velc-spawn/src/actions.rs:obtain	common	d32fde01c626	spawn/action_blocks	
+crates/velc-spawn/src/actions.rs:release	common	759b474e3b84	spawn/action_blocks	
 crates/velc-spawn/src/child.rs:ask	common	bf4ac84e48d4	spawn/number_calls	
 crates/velc-spawn/src/child.rs:chdir	common	5f9ed737e543	spawn/child_files	
 crates/velc-spawn/src/child.rs:execute	common	83a5601613d4	spawn/program_start	

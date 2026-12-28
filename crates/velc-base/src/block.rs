@@ -1,6 +1,5 @@
 //! The growth of a block of a buffer.
 pub use crate::heap::*;
-use crate::{SPACE, bounds::grown};
 use core::ptr::NonNull;
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::mul::*;
@@ -8,7 +7,33 @@ use vstd::prelude::*;
 
 verus! {
 
+/// What a buffer answers if there is no room: ENOMEM, which is also REG_ESPACE.
+pub const SPACE: i32 = 12;
+
+/// The new capacity of a buffer that must hold `need` elements.
+#[inline]
+pub fn grown(cap: usize, need: usize, limit: usize) -> (r: Option<usize>)
+    ensures
+        r.is_some() == (need <= limit),
+        r.is_some() ==> need <= r.unwrap() <= limit,
+        r.is_some() && cap <= limit / 2 ==> r.unwrap() >= 2 * cap,
+    opens_invariants none
+    no_unwind
+{
+    if need > limit {
+        return None;
+    }
+    let mut new = if cap > limit / 2 { limit } else { cap * 2 };
+    if new < 8 {
+        new = if limit < 8 { limit } else { 8 };
+    }
+    Some(if new < need { need } else { new })
+}
+
 /// Makes room for `need` elements, or changes nothing.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
 #[inline(always)]
 pub unsafe fn grow<T>(data: &mut NonNull<T>, cap: &mut usize, need: usize, Tracked(block): Tracked<&mut Block<T>>)
     -> (r: Result<(), i32>)

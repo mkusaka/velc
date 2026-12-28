@@ -11,5 +11,5 @@ doctest = false
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(verus_keep_ghost)", "cfg(verus_keep_ghost_body)", "cfg(verus_verify_core)", "cfg(verus_no_vstd)", "cfg(velc_sse2)", "cfg(velc_avx2_max)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(verus_keep_ghost)", "cfg(verus_keep_ghost_body)", "cfg(verus_verify_core)", "cfg(verus_no_vstd)", "cfg(velc_sse2)", "cfg(velc_avx2_max)"] }
 

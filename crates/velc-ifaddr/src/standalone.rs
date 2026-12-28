@@ -11,17 +11,9 @@ use vstd::prelude::*;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 use gate::{errno, point, publish, raw, set_errno, word};
-#[path = "../../velc-regex/src/block.rs"]
-mod block;
-#[path = "../../velc-regex/src/bounds.rs"]
-#[allow(dead_code)]
-mod bounds;
-#[path = "../../velc-regex/src/buffer.rs"]
-#[allow(dead_code)]
-mod buffer;
+use velc_base::buffer;
 use velc_base::caller;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod lists;
 use caller::{Room, Text};
 use lists::{Entry, IfAddrs, Lists, NameIndex, Names, Part};
@@ -41,7 +33,6 @@ const HEADER: usize = 16;
 verus! {
 pub const IFNAMSIZ: usize = 16;
 const HASH: usize = 64;
-pub const SPACE: i32 = 12;
 /// Largest socket address stored: a packet address with 24 address bytes.
 type Any = [u32; 9];
 

@@ -6,4 +6,7 @@ verus! {}
 
 #[cfg(target_arch = "aarch64")]
 pub mod arch;
+pub mod block;
+pub mod buffer;
 pub mod caller;
+pub mod heap;

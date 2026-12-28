@@ -11,8 +11,7 @@ use velc_base::caller;
 use vstd::prelude::*;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod lists;
 mod path;
 mod system;

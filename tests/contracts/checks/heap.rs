@@ -1,8 +1,8 @@
-//! hooks: regex crates/velc-regex/src/heap.rs
+//! hooks: velc-base crates/velc-base/src/heap.rs
 use super::*;
 use crate::pbt::*;
 
-check!(regex_blocks, 10000, |d| {
+check!(blocks, 10000, |d| {
     let (mut p, mut cap) = (core::ptr::null_mut::<u32>(), 0);
     if d.bool() {
         cap = d.size(1, 60);

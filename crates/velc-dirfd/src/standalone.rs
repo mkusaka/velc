@@ -7,8 +7,7 @@ mod checks;
 mod directory;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-regex/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod io;
 mod lifecycle;
 mod names;

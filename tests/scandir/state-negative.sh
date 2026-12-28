@@ -4,7 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
 t=$(mktemp -d); trap 'rm -rf -- "$t"' EXIT
 for mutation in reservation callback; do
     mkdir "$t/$mutation"
-    cp -r crates/velc-{contract,dirfd,lock,regex} "$t/$mutation/"
+    cp -r crates/velc-{contract,dirfd,lock} "$t/$mutation/"
     p=$t/$mutation/velc-dirfd/src
     case $mutation in
         reservation) f=names.rs; sed -i 's/self.cap=new;/self.cap=new; self.len=new;/' "$p/$f" ;;

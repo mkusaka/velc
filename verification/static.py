@@ -40,12 +40,12 @@ units = {
     "confquery": (7, {"": "path_value conf_kind conf_budget page_size table_limit answer"}),
     "postimer": (12, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
-    "ftw": (77, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
+    "ftw": (59, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
                       "visit_after metadata enter_parent call resume next child leave arrive iterate unwind walk"),
                   "path": "Path::new Path::end Path::slash Path::append Path::cut Path::mend root_base is_dot",
                   "chain": "Chain::new Chain::empty Chain::push Chain::place Chain::single Chain::state Chain::seen Chain::pop"}),
     "xattr": (5, {"": "number int_word errno_word"}),
-    "glob": (86, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
+    "glob": (68, {"": "layout fm keep descend clear slot wordfree_end wordfree_step wordfree_reset wordfree_range",
         "path": "fits char_of prefix suffix component user_end Path::new Path::first Path::put Path::end Path::write",
         "lists": ("block plain Match::whole Matches::new Matches::append Matches::link Matches::discard Matches::publish "
                   "Stack::new Stack::empty Stack::push Stack::top Stack::pop"),
@@ -55,10 +55,10 @@ units = {
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
     "random": (36, {"": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
-    "avl": (75, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
+    "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
-    "search": (73, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
+    "search": (55, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
                     "array": "Array::at first find enter"}),
@@ -77,11 +77,10 @@ units = {
                    "blowfish": ("cost subtype value character State::round State::encrypt State::rekey expand salt_words digest "
                                 "hash healthy __crypt_blowfish"),
                    "common": "encode Line::push Line::append Line::digits Line::close"}),
-    "ifaddr": (85, {
+    "ifaddr": (31, {
         "": "aligned extent mask_byte",
-        "lists": "fit part Last::tie Chain::append Named::text grows table cut give",
-        "buffer": "Buf::new Buf::reserve Buf::push Buf::drop"}),
-    "resolver": (237, {"": "Address::new Address::empty Address::wide",
+        "lists": "fit part Last::tie Chain::append Named::text grows table cut give"}),
+    "resolver": (219, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -94,16 +93,13 @@ units = {
                    "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
-        "heap": "obtain elements byte array",
         "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
-    "aio": (42, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit",
-                  "heap": "elements bytes"}),
+    "aio": (24, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (3, {"": "message_arrived"}),
-    "netdb": (123, {
+    "netdb": (105, {
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
              "terminated names build_sock allocate fill sock_of append_num append_scope hand_out describe reachable without "
              "address_config name_info"),
-        "heap": "obtain elements byte",
         "service": ("number decimal buffer fits swap port_next open_name_errno space at_token has_name clean field by_name by_port alias_list "
                     "publish name_port"),
         "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
@@ -124,12 +120,9 @@ units = {
     "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
     "wmem": (11, {"": "span first cmp uniform fill wmemchr wmemcmp"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
-    "regex": (89, {
-        "heap": "obtain resize release elements byte bytes array at fresh give_back write read",
-        "block": "grow",
-        "buffer": ("Buf::new Buf::filled Buf::reserve Buf::push Buf::extend Buf::pop Buf::truncate Buf::is_a_slice Buf::drop "
-                   "Range::between Range::of Stack::rebase Stack::push Stack::pop"),
-        "bounds": "grown window char_advance regex_range accum take_result_len gap child wins",
+    "regex": (57, {
+        "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
+        "bounds": "window char_advance regex_range accum take_result_len gap child wins",
         "capture": "begin finish extent at_boundary checked slot publish",
         "chars": "class_named Subject::new Subject::byte Subject::load Subject::len Subject::is_a_slice",
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
@@ -137,7 +130,7 @@ units = {
     }),
     "strtod": (240, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower prefix strict_exp strict_infinity scan_flags fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
-    "accounts": (124, {"records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
+    "accounts": (70, {"records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
     "sqrt": (4, {"":"unchanged32 unchanged64"}),
     "trig32": (14, {"":"route split_large grow sincosf_div sincosf_quadrant sincosf_phase", "tanf":"odd_quadrant shortcut"}),
     "float32": (26, {"":"exp_scale exp_usual exp_route log_usual log_route log_split exp2f_class", "powf":"log_split_pow parity special pow_exponent scale_key"}),
@@ -181,7 +174,7 @@ units = {
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (35, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
-    "spawn": (70, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
+    "spawn": (52, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread": (126, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
@@ -240,11 +233,10 @@ units = {
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
     "pie": (24, {"": ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
                       "relocate_value apply relro bootstrap")}),
-    "env": (46, {
+    "env": (28, {
         "decisions": ("name matches keep retain allocation append_size load put place Vector::new Vector::get Vector::count "
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
-                      "Assembled::publish"),
-        "heap": "obtain elements byte array"}),
+                      "Assembled::publish")}),
     "sigmask": (29, {"": "__libc_current_sigrtmin __libc_current_sigrtmax empty_word app_signals status_signal mutable_signal signal_index insert remove contains public_word valid_how unite intersect is_empty status_code errno_code queue_head queue_word queue_args group_target"}),
     "dup": (17, {"": "write_duplicate duplicate strdup strndup wide_request", "scans": "given read width fill_byte"}),
     "net": (177, {
@@ -264,7 +256,7 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (79, {
+    "dirfd": (61, {
         "io": "break_query",
         "directory": "next", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
         "scan": "get_plan selected finish_error collect",
@@ -372,7 +364,7 @@ conjured = {
     ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
-    ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
+    ("base", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("base", "caller"): 7, ("scan", "text"): 2, ("dup", "standalone"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
@@ -459,7 +451,7 @@ trust = {
     ("dup","standalone"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
     ("posix", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
-    ("regex", "heap"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
+    ("base", "heap"): {"obtain", "resize", "release"},  # C malloc, realloc and free with the promises of the allocator
     ("regex", "object"): {"fields", "kept", "lent"},  # the regex_t of the C caller, before and after regcomp
     ("regex", "room"): {"lend"},  # an array of the C caller
     ("regex", "chars"): {"string", "class_of"},  # the subject of the C caller, and wctype
@@ -595,6 +587,10 @@ WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b
 crate_words = {
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
+    # malloc, realloc and free of C with their promises, and the arrays in their blocks
+    "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
+    "velc-base/src/block.rs": {"unsafe": 2},
+    "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
     "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
@@ -621,8 +617,10 @@ crate_words = {
 # Of each crate and machine: how many items are proved at least, and some of them.
 # The memory of a C caller, which the entries of most units use.
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
-crate_proofs = {("velc-base", "aarch64"): (64, "arch::valist::register_step arch::valist::quad_padding " + CALLER),
-                ("velc-base", "x86_64"): (62, CALLER),
+# Blocks of the C allocator, and the array that grows in one.
+BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
+crate_proofs = {("velc-base", "aarch64"): (96, "arch::valist::register_step arch::valist::quad_padding " + CALLER + " " + BLOCKS),
+                ("velc-base", "x86_64"): (94, CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS)}
 
 
@@ -773,9 +771,6 @@ def check_source(prefix):
             files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
     if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
         files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
-    # So do the users of blocks of the C allocator.
-    if any("velc-regex/src/heap.rs" in path.read_text() for _, path in files):
-        files.append(("regex", crates / "velc-regex/src/heap.rs"))
     for owner, path in files:
         check_file(owner, path, prefix)
 
