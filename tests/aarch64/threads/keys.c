@@ -1,11 +1,15 @@
 /* Thread-specific data: signal handlers that use keys while the interrupted
- * code creates, sets and deletes them, reuse of a key, and other threads. */
+ * code creates, sets and deletes them, reuse of a key, other threads, values that
+ * no function gets, and fork while other threads create keys. */
 #define _GNU_SOURCE
+#include <limits.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <sys/time.h>
+#include <sys/wait.h>
 #include <threads.h>
+#include <unistd.h>
 static pthread_key_t fixed;
 static volatile int wrong, ticks;
 static int a, b;
@@ -35,9 +39,39 @@ static void *worker(void *arg) {
 	pthread_setspecific(own, &one);
 	return (void *)(long)bad;
 }
+static int calls, ones;
+static void called(void *p) { calls++; ones += p == (void *)1; }
+static pthread_key_t emptied, one;
+static void *leaver(void *arg) {
+	pthread_setspecific(emptied, &a);
+	pthread_setspecific(emptied, 0);
+	pthread_setspecific(one, (void *)1);
+	return arg;
+}
+static int stop, twice, used[PTHREAD_KEYS_MAX];
+static void *maker(void *arg) {
+	pthread_key_t own;
+	while (!__atomic_load_n(&stop, __ATOMIC_SEQ_CST)) {
+		if (pthread_key_create(&own, 0)) continue;
+		if (__atomic_exchange_n(used + own, 1, __ATOMIC_SEQ_CST)) __atomic_fetch_add(&twice, 1, __ATOMIC_SEQ_CST);
+		__atomic_store_n(used + own, 0, __ATOMIC_SEQ_CST);
+		pthread_key_delete(own);
+	}
+	return arg;
+}
+static int child(void) {
+	pthread_key_t own;
+	alarm(20);
+	if (pthread_key_create(&own, 0) || pthread_setspecific(own, &a) || pthread_getspecific(own) != &a) return 1;
+	return pthread_key_delete(own) != 0;
+}
 int main(void) {
 	pthread_key_t k, all[200];
 	int n = 0, stale = 0, bad = 0;
+	pthread_key_create(&k, 0);
+	pthread_setspecific(k, &a);
+	pthread_key_delete(k);
+	printf("deleted first %d\n", pthread_getspecific(k) == 0);
 	pthread_key_create(&fixed, 0);
 	pthread_setspecific(fixed, &a);
 	struct sigaction act = {.sa_handler = tick};
@@ -60,8 +94,31 @@ int main(void) {
 	for (int i = 0; i < 4; i++) pthread_create(t + i, 0, worker, 0);
 	for (int i = 0; i < 4; i++) { void *r; pthread_join(t[i], &r); bad += (long)r; }
 	printf("threads bad=%d destroyed=%d\n", bad, destroyed);
+	pthread_create(t, 0, maker, 0);
+	pthread_create(t + 1, 0, maker, 0);
+	int failed = 0;
+	for (int i = 0; i < 2000; i++) {
+		int status = 1;
+		pid_t p = fork();
+		if (!p) _exit(child());
+		if (waitpid(p, &status, 0) != p || status) failed++;
+	}
+	__atomic_store_n(&stop, 1, __ATOMIC_SEQ_CST);
+	pthread_join(t[0], 0);
+	pthread_join(t[1], 0);
+	printf("fork failed=%d twice=%d\n", failed, twice);
+	pthread_key_create(&emptied, called);
+	pthread_key_create(&one, called);
+	pthread_create(t, 0, leaver, 0);
+	pthread_join(t[0], 0);
+	printf("called %d %d\n", calls, ones);
+	pthread_key_delete(emptied);
+	pthread_key_create(&k, 0);
+	printf("the next key is another %d\n", k != emptied);
 	while (!pthread_key_create(all + n, 0)) n++;
 	printf("limit %d\n", n);
 	printf("tss %d %d\n", tss_set(all[0], &a) == thrd_success, tss_get(all[0]) == &a);
+	pthread_key_delete(all[0]);
+	printf("deleted %d\n", pthread_getspecific(all[0]) == 0);
 	return 0;
 }
