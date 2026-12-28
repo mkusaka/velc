@@ -42,6 +42,14 @@ int main(void){
  struct rlimit little={64<<20,64<<20};
  C(!setrlimit(RLIMIT_AS,&little),118);
  for(int i=0;i<2000;i++){C(hcreate_r(4000,&t),119);hdestroy_r(&t);} /* More than there is, if one stays. */
+ static char many[3000][5];
+ for(int i=0;i<3000;i++)for(int k=0,n=i;k<4;k++,n/=10)many[i][k]='0'+n%10;
+ for(int j=0;j<800;j++){ /* The same for the tables that it grows out of. */
+  C(hcreate_r(1,&t),120);
+  for(int i=0;i<3000;i++)C(hsearch_r((ENTRY){many[i],many[i]},ENTER,&r,&t),121);
+  C(hsearch_r((ENTRY){many[2999],0},FIND,&r,&t) && r->data==many[2999],122);
+  hdestroy_r(&t);
+ }
  int arr[6]={2,1,3},n2=3,n4=4;size_t n=3;
  C(lsearch(&n2,arr,&n,sizeof(int),cmp)==arr+2 && n==3,112);
  C(!lfind(&n4,arr,&n,sizeof(int),cmp) && n==3,113);

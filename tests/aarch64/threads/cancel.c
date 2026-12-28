@@ -129,6 +129,16 @@ static void *masked(void *p) {
 	printf("masked read=%d %s old=%d\n", r, strerror(e), old);
 	return (void *)7;
 }
+/* The same for a semaphore. A disabled thread keeps waiting until the token comes. */
+static void *semaphore(void *state) {
+	int old = -1;
+	pthread_setcancelstate((int)(long)state, 0);
+	errno = 0;
+	int r = sem_wait(&sem), e = errno;
+	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &old);
+	printf("semaphore state=%ld wait=%d %s old=%d\n", (long)state, r, strerror(e), old);
+	return (void *)7;
+}
 /* Buffered streams are not cancellation points in musl. */
 static void *streams(void *p) {
 	(void)p;
@@ -207,6 +217,30 @@ int main(void) {
 	/* Nothing above may have consumed a token, a child, or the idle thread. */
 	int value; sem_post(&sem); sem_getvalue(&sem, &value);
 	printf("sem=%d wait=%d\n", value, sem_wait(&sem));
+	/* A pending request comes before a token that is there. */
+	for (int timed = 0; timed < 2; timed++) {
+		struct job j = {timed ? p_semtimed : p_sem, 1}; void *r = 0;
+		sem_post(&sem);
+		cleaned = reached = 0;
+		pthread_create(&t, 0, body, &j);
+		while (sem_wait(&entered)) ;
+		pthread_cancel(t); sem_post(&go); pthread_join(t, &r);
+		sem_getvalue(&sem, &value);
+		printf("token canceled=%d cleaned=%d reached=%d value=%d\n", r == PTHREAD_CANCELED, cleaned, reached, value);
+		while (!sem_trywait(&sem)) ;
+	}
+	for (long state = PTHREAD_CANCEL_DISABLE; state <= PTHREAD_CANCEL_MASKED; state++) {
+		void *r = 0;
+		pthread_create(&t, 0, semaphore, (void *)state);
+		usleep(20000);
+		pthread_cancel(t);
+		usleep(20000);
+		sem_post(&sem);
+		int k = pthread_join(t, &r);
+		sem_getvalue(&sem, &value);
+		printf("semaphore join=%d canceled=%d value=%d\n", k, r == PTHREAD_CANCELED, value);
+		while (!sem_trywait(&sem)) ;
+	}
 	struct sigaction act; sigaction(SIGINT, 0, &act);
 	printf("system rc=%d\n", system("exit 3"));
 	pending_then_block(disabled, "disabled"); pending_then_block(masked, "masked"); pending_then_block(streams, "streams");
