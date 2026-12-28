@@ -3,13 +3,20 @@
 #![allow(clippy::missing_safety_doc)]
 use core::{
     ffi::c_void,
-    mem, ptr,
-    sync::atomic::{AtomicUsize, Ordering},
+    ptr,
+    sync::atomic::{AtomicPtr, Ordering::Relaxed},
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
+
+#[path = "../../velc-gate/src/lib.rs"]
+mod gate;
+use gate::raw;
+#[allow(dead_code)] // This unit only reads the list.
+#[path = "../../velc-lock/src/threads.rs"]
+mod threads;
 
 type Key = u32;
 type Dtor = unsafe extern "C" fn(*mut c_void);
@@ -20,53 +27,35 @@ const EAGAIN: i32 = 11;
 verus! {
 const EINVAL: i32 = 22;
 
-fn find_free(live: &[bool; 128], generations: &[usize; 128], first: usize) -> (r: Option<usize>)
+fn find_free(live: &[bool; 128], first: usize) -> (r: Option<usize>)
     requires first < 128
     ensures
-        r.is_some() ==> r.unwrap() < 128 && !live[r.unwrap() as int] && generations[r.unwrap() as int] < usize::MAX,
-        r.is_none() ==> forall |j: int| 0 <= j < 128 ==> #[trigger] live[j] || generations[j] == usize::MAX,
-        r.is_some() && r.unwrap() >= first ==> forall |j: int| first <= j < r.unwrap() ==> #[trigger] live[j] || generations[j] == usize::MAX,
-        r.is_some() && r.unwrap() < first ==> forall |j: int| (0 <= j < r.unwrap() || first <= j < 128) ==> #[trigger] live[j] || generations[j] == usize::MAX,
+        r.is_some() ==> r.unwrap() < 128 && !live[r.unwrap() as int],
+        r.is_none() ==> forall |j: int| 0 <= j < 128 ==> #[trigger] live[j],
+        r.is_some() && r.unwrap() >= first ==> forall |j: int| first <= j < r.unwrap() ==> #[trigger] live[j],
+        r.is_some() && r.unwrap() < first ==> forall |j: int| (0 <= j < r.unwrap() || first <= j < 128) ==> #[trigger] live[j],
 {
     let mut i = first;
     while i < 128
         invariant first <= i <= 128, first < 128,
-            forall |j: int| first <= j < i ==> #[trigger] live[j] || generations[j] == usize::MAX,
+            forall |j: int| first <= j < i ==> #[trigger] live[j],
         decreases 128 - i
     {
-        if usable(live[i], generations[i]) { return Some(i); }
+        if !live[i] { return Some(i); }
         i += 1;
     }
     i = 0;
     while i < first && i < 128
         invariant i <= first < 128,
-            forall |j: int| 0 <= j < i ==> #[trigger] live[j] || generations[j] == usize::MAX,
-            forall |j: int| first <= j < 128 ==> #[trigger] live[j] || generations[j] == usize::MAX,
+            forall |j: int| 0 <= j < i ==> #[trigger] live[j],
+            forall |j: int| first <= j < 128 ==> #[trigger] live[j],
         decreases first - i
     {
-        if usable(live[i], generations[i]) { return Some(i); }
+        if !live[i] { return Some(i); }
         i += 1;
-    }
-    assert forall |j:int| 0 <= j < 128 implies #[trigger] live[j] || generations[j] == usize::MAX by {
-        if j < first { assert(live[j] || generations[j] == usize::MAX); }
-        else { assert(live[j] || generations[j] == usize::MAX); }
     }
     None
 }
-
-fn bump(g: usize) -> (r: Option<usize>)
-    ensures r.is_some() <==> g < usize::MAX,
-            r.is_some() ==> r.unwrap() > g && r.unwrap() == g + 1,
-{ g.checked_add(1) }
-
-fn usable(live: bool, g: usize) -> (r: bool)
-    ensures r <==> !live && g < usize::MAX
-{ !live && g != usize::MAX }
-
-/// An owner is the generation of a live key, or zero.
-fn current(local: usize, owner: usize) -> (r: bool)
-    ensures r <==> local == owner && owner != 0
-{ owner != 0 && local == owner }
 
 fn key_index(k: u32) -> (r: Option<usize>)
     ensures r.is_some() <==> k < 128, r.is_some() ==> r.unwrap() == k && r.unwrap() < 128
@@ -74,9 +63,9 @@ fn key_index(k: u32) -> (r: Option<usize>)
 
 fn slot_offset(index: usize) -> (r: usize)
     requires index < 128
-    ensures r == index * 16, r + 16 <= 2048, r % 8 == 0
-{ assert((index * 16) % 8 == 0) by (nonlinear_arith);
-  index * 16 }
+    ensures r == index * 8, r + 8 <= 1024, r % 8 == 0
+{ assert((index * 8) % 8 == 0) by (nonlinear_arith);
+  index * 8 }
 
 fn keep_round(round: usize, made_call: bool) -> (r: bool)
     ensures r <==> round < 4 && made_call
@@ -85,7 +74,6 @@ fn keep_round(round: usize, made_call: bool) -> (r: bool)
 /// The keys of the process. `D` is the function that a key has for its values.
 struct Table<D> {
     next: usize,
-    generations: [usize; 128],
     live: [bool; 128],
     dtors: [Option<D>; 128],
 }
@@ -95,77 +83,40 @@ impl<D: Send> Rule for Table<D> {
     closed spec fn good(self) -> bool { self.next < 128 }
 }
 
-/// The generation of a live key, else zero.
+/// The value that the calling thread has for a key. Its signal handlers use it too,
+/// and the thread that deletes the key makes it null.
 #[verifier::external_body]
-#[inline(always)]
-fn owner(i: usize) -> usize
-    requires i < 128,
-{
-    OWNERS[i].load(Ordering::Relaxed)
-}
-
-#[verifier::external_body]
-#[inline(always)]
-fn set_owner(i: usize, generation: usize)
-    requires i < 128,
-{
-    OWNERS[i].store(generation, Ordering::Relaxed);
-}
-
-/// A slot of the calling thread. Only this thread and its signal handlers use it.
-#[verifier::external_body]
-struct Place(*mut Slot);
+struct Place(&'static AtomicPtr<u8>);
 
 #[verifier::external_body]
 #[inline(always)]
 fn place(i: usize) -> Place
     requires i < 128,
 {
-    // SAFETY: the record of the thread has 128 slots there.
-    Place(unsafe { slots().cast::<u8>().add(slot_offset(i)).cast() })
+    // SAFETY: a thread has its own record as long as it runs, and no `Place` leaves the thread.
+    Place(unsafe { slot(record(), i) })
 }
 
 impl Place {
     #[verifier::external_body]
     #[inline(always)]
-    fn generation(&self) -> usize {
-        // SAFETY: `place` made the address, and the slot lives as long as the thread.
-        unsafe { (&raw const (*self.0).generation).read_volatile() }
-    }
+    fn value(&self) -> *mut u8 { self.0.load(Relaxed) }
 
     #[verifier::external_body]
     #[inline(always)]
-    fn value(&self) -> *mut u8 {
-        // SAFETY: as above.
-        unsafe { (&raw const (*self.0).value).read_volatile() }
-    }
+    fn set_value(&self, value: *mut u8) { self.0.store(value, Relaxed) }
+}
 
-    #[verifier::external_body]
-    #[inline(always)]
-    fn set_generation(&self, generation: usize) {
-        // SAFETY: as above.
-        unsafe { (&raw mut (*self.0).generation).write_volatile(generation) }
-    }
-
-    #[verifier::external_body]
-    #[inline(always)]
-    fn set_value(&self, value: *mut u8) {
-        // SAFETY: as above.
-        unsafe { (&raw mut (*self.0).value).write_volatile(value) }
-    }
-
-    /// Take what is in the slot.
-    #[verifier::external_body]
-    #[inline(always)]
-    fn empty(&self) -> (usize, *mut u8) {
-        // SAFETY: as above.
-        let s = unsafe { self.0.replace(EMPTY) };
-        (s.generation, s.value)
-    }
+/// Make the value of a key null in every thread.
+#[verifier::external_body]
+#[inline(always)]
+fn forget(i: usize)
+    requires i < 128,
+{
+    forget_everywhere(i)
 }
 
 /// A new key, or none if all are in use.
-#[allow(clippy::collapsible_if)]
 #[inline(always)]
 fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)
     ensures r matches Some(key) ==> key < 128,
@@ -173,70 +124,51 @@ fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)
     let mut held = state.enter();
     let table = held.state_mut();
     let mut made = None;
-    if let Some(i) = find_free(&table.live, &table.generations, table.next) {
-        if let Some(generation) = bump(table.generations[i]) {
-            table.generations[i] = generation;
-            table.live[i] = true;
-            table.dtors[i] = dtor;
-            table.next = i;
-            set_owner(i, generation);
-            made = Some(i as Key);
-        }
+    if let Some(i) = find_free(&table.live, table.next) {
+        table.live[i] = true;
+        table.dtors[i] = dtor;
+        table.next = i;
+        made = Some(i as Key);
     }
     held.leave();
     made
 }
 
+/// The values go before the key is free for a new use.
 #[inline(always)]
 fn retire<D: Send>(state: &Locked<Table<D>>, key: Key) -> (r: i32)
-    ensures key >= 128 ==> r == EINVAL,
+    ensures key < 128 ==> r == 0, key >= 128 ==> r == EINVAL,
 {
     let Some(i) = key_index(key) else {
         return EINVAL;
     };
     let mut held = state.enter();
     let table = held.state_mut();
-    let live = table.live[i];
-    if live {
-        set_owner(i, 0);
-        table.live[i] = false;
-        table.dtors[i] = None;
-    }
+    forget(i);
+    table.live[i] = false;
+    table.dtors[i] = None;
     held.leave();
-    if live { 0 } else { EINVAL }
+    0
 }
 
+/// As in musl, nobody looks whether the key is in use: a program that uses another
+/// one finds what it put there. A key that no table has is refused.
 #[inline(always)]
 fn look(key: Key) -> *mut u8 {
-    let Some(i) = key_index(key) else {
-        return ptr::null_mut();
-    };
-    let place = place(i);
-    let owner = owner(i);
-    if current(place.generation(), owner) { place.value() } else { ptr::null_mut() }
+    match key_index(key) {
+        Some(i) => place(i).value(),
+        None => ptr::null_mut(),
+    }
 }
 
 #[inline(always)]
 fn keep(key: Key, value: *mut u8) -> (r: i32)
-    ensures key >= 128 ==> r == EINVAL,
+    ensures key < 128 ==> r == 0, key >= 128 ==> r == EINVAL,
 {
     let Some(i) = key_index(key) else {
         return EINVAL;
     };
-    let owner = owner(i);
-    if owner == 0 {
-        return EINVAL;
-    }
-    let place = place(i);
-    if place.generation() == owner {
-        place.set_value(value);
-    } else {
-        // A handler that runs between the writes sees no value instead of one of an
-        // older key.
-        place.set_generation(0);
-        place.set_value(value);
-        place.set_generation(owner);
-    }
+    place(i).set_value(value);
     0
 }
 
@@ -248,8 +180,10 @@ fn take<D: Send + Copy>(state: &Locked<Table<D>>, i: usize) -> Option<(D, *mut u
 {
     let mut held = state.enter();
     let table = held.state_mut();
-    let (generation, value) = place(i).empty();
-    let dtor = if current(generation, owner(i)) && value.addr() != 0 { table.dtors[i] } else { None };
+    let place = place(i);
+    let value = place.value();
+    place.set_value(ptr::null_mut());
+    let dtor = if value.addr() != 0 { table.dtors[i] } else { None };
     held.leave();
     match dtor {
         Some(dtor) => Some((dtor, value)),
@@ -260,43 +194,57 @@ fn take<D: Send + Copy>(state: &Locked<Table<D>>, i: usize) -> Option<(D, *mut u
 
 static STATE: Locked<Table<Dtor>> = Locked::new(Table {
     next: 0,
-    generations: [0; KEYS],
     live: [false; KEYS],
     dtors: [None; KEYS],
 });
-/// The generation of each live key, else zero. Written under the lock and read
-/// without it, so that a signal handler can use a key at any time. Whatever hands
-/// a key to another thread also orders these relaxed accesses.
-static OWNERS: [AtomicUsize; KEYS] = [const { AtomicUsize::new(0) }; KEYS];
-
-#[derive(Clone, Copy)]
-#[repr(C)]
-struct Slot {
-    generation: usize,
-    value: *mut u8,
-}
-const EMPTY: Slot = Slot {
-    generation: 0,
-    value: ptr::null_mut(),
-};
-const _: () = assert!(mem::size_of::<Slot>() == 16 && mem::align_of::<Slot>() == 8);
-
 /// The value of `key_table` in velc-rt.
 const SLOTS_OFFSET: usize = 320;
 
-/// The slots of this thread, without a call.
+/// The record of this thread, without a call.
 #[inline(always)]
-unsafe fn slots() -> *mut c_void {
+fn record() -> *mut u8 {
     let record: *mut u8;
     #[cfg(target_arch = "x86_64")]
+    // SAFETY: the first word of the record is its address.
     unsafe {
         core::arch::asm!("mov {}, fs:[0]", out(reg) record, options(nostack, readonly, preserves_flags));
     }
     #[cfg(target_arch = "aarch64")]
+    // SAFETY: a thread of this library has a record.
     unsafe {
         record = arch::thread_record();
     }
-    unsafe { record.add(SLOTS_OFFSET).cast() }
+    record
+}
+
+/// # Safety
+/// The record belongs to a thread, which stays while the result is in use, and `i` is
+/// less than `KEYS`.
+#[inline(always)]
+unsafe fn slot<'a>(record: *mut u8, i: usize) -> &'a AtomicPtr<u8> {
+    // SAFETY: a record has 128 pointers there, which only this file uses.
+    unsafe { &*record.add(SLOTS_OFFSET + slot_offset(i)).cast() }
+}
+
+/// The caller has the lock of the keys, so no other thread makes the key again meanwhile.
+fn forget_everywhere(i: usize) {
+    // The list is empty until there is a second thread.
+    if threads::first().load(Relaxed) != 0 {
+        let old = gate::block(u64::MAX);
+        threads::lock();
+        let mut at = threads::first().load(Relaxed);
+        while at != 0 {
+            // SAFETY: a thread leaves the list before it ends, and needs this lock for it.
+            at = unsafe {
+                slot(ptr::with_exposed_provenance_mut(at), i).store(ptr::null_mut(), Relaxed);
+                threads::link(at, threads::NEXT).read()
+            };
+        }
+        threads::unlock();
+        gate::restore(old);
+    }
+    // SAFETY: a thread has its own record.
+    unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);
 }
 
 #[unsafe(no_mangle)]

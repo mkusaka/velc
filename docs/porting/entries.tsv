@@ -291,10 +291,10 @@ __pthread_join	aarch64	thread	code	pthread_join	!system-call __velc_cancel_check
 __pthread_join	x86_64	thread	code	pthread_join	!system-call __velc_cancel_checkpoint velc_thread::finish
 __pthread_key_atfork	aarch64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::STATE
 __pthread_key_atfork	x86_64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::STATE
-__pthread_key_create	aarch64	tsd	code	pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-__pthread_key_create	x86_64	tsd	code	pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-__pthread_key_delete	aarch64	tsd	code	pthread_key_delete	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-__pthread_key_delete	x86_64	tsd	code	pthread_key_delete	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
+__pthread_key_create	aarch64	tsd	code	pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::STATE
+__pthread_key_create	x86_64	tsd	code	pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::STATE
+__pthread_key_delete	aarch64	tsd	code	pthread_key_delete	!system-call __velc_threads_first __velc_threads_lock velc_lock::sleeping::wait velc_tsd::STATE
+__pthread_key_delete	x86_64	tsd	code	pthread_key_delete	!system-call __velc_threads_first __velc_threads_lock velc_lock::sleeping::wait velc_tsd::STATE
 __pthread_mutex_lock	aarch64	wait	code	pthread_mutex_lock	!system-call velc_wait::mutex_lock
 __pthread_mutex_lock	x86_64	wait	code	pthread_mutex_lock	!system-call velc_wait::mutex_lock
 __pthread_mutex_timedlock	aarch64	wait	code	pthread_mutex_timedlock	!system-call velc_wait::mutex_lock
@@ -771,10 +771,10 @@ __velc_tm_seconds	aarch64	civil	code	-	-
 __velc_tm_seconds	x86_64	civil	code	-	-
 __velc_tryjoin	aarch64	thread	code	pthread_tryjoin_np	!system-call __velc_cancel_checkpoint velc_thread::finish
 __velc_tryjoin	x86_64	thread	code	pthread_tryjoin_np	!system-call __velc_cancel_checkpoint velc_thread::finish
-__velc_tsd_destructors	aarch64	tsd	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-__velc_tsd_destructors	x86_64	tsd	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-__velc_tsd_get	aarch64	tsd	code	pthread_getspecific tss_get	velc_tsd::OWNERS
-__velc_tsd_get	x86_64	tsd	code	pthread_getspecific tss_get	velc_tsd::OWNERS
+__velc_tsd_destructors	aarch64	tsd	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_tsd::STATE
+__velc_tsd_destructors	x86_64	tsd	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_tsd::STATE
+__velc_tsd_get	aarch64	tsd	code	pthread_getspecific tss_get	-
+__velc_tsd_get	x86_64	tsd	code	pthread_getspecific tss_get	-
 __velc_tsd_slots	aarch64	runtime	code	-	-
 __velc_tsd_slots	x86_64	runtime	code	-	-
 __velc_ulimit	aarch64	procfd	code	-	getrlimit setrlimit
@@ -2726,14 +2726,14 @@ pthread_getname_np	aarch64	thread_meta	code	-	!system-call _Exit __errno_locatio
 pthread_getname_np	x86_64	thread_meta	code	-	!system-call _Exit __errno_location __velc_self velc_lock::sleeping::wait velc_thread_meta::comm_path
 pthread_getschedparam	aarch64	thread_meta	code	-	!system-call _Exit __velc_self velc_lock::sleeping::wait
 pthread_getschedparam	x86_64	thread_meta	code	-	!system-call _Exit __velc_self velc_lock::sleeping::wait
-pthread_getspecific	aarch64	tsd	code	__velc_tsd_get tss_get	velc_tsd::OWNERS
-pthread_getspecific	x86_64	tsd	code	__velc_tsd_get tss_get	velc_tsd::OWNERS
+pthread_getspecific	aarch64	tsd	code	__velc_tsd_get tss_get	-
+pthread_getspecific	x86_64	tsd	code	__velc_tsd_get tss_get	-
 pthread_join	aarch64	thread	code	__pthread_join	!system-call __velc_cancel_checkpoint velc_thread::finish
 pthread_join	x86_64	thread	code	__pthread_join	!system-call __velc_cancel_checkpoint velc_thread::finish
-pthread_key_create	aarch64	tsd	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-pthread_key_create	x86_64	tsd	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-pthread_key_delete	aarch64	tsd	code	__pthread_key_delete	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-pthread_key_delete	x86_64	tsd	code	__pthread_key_delete	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
+pthread_key_create	aarch64	tsd	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::STATE
+pthread_key_create	x86_64	tsd	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_tsd::STATE
+pthread_key_delete	aarch64	tsd	code	__pthread_key_delete	!system-call __velc_threads_first __velc_threads_lock velc_lock::sleeping::wait velc_tsd::STATE
+pthread_key_delete	x86_64	tsd	code	__pthread_key_delete	!system-call __velc_threads_first __velc_threads_lock velc_lock::sleeping::wait velc_tsd::STATE
 pthread_kill	aarch64	thread	code	-	!system-call velc_thread::send
 pthread_kill	x86_64	thread	code	-	!system-call velc_thread::send
 pthread_mutex_consistent	aarch64	wait	code	-	!system-call
@@ -2820,8 +2820,8 @@ pthread_setschedparam	aarch64	thread_meta	code	-	!system-call _Exit velc_lock::s
 pthread_setschedparam	x86_64	thread_meta	code	-	!system-call _Exit velc_lock::sleeping::wait
 pthread_setschedprio	aarch64	thread_meta	code	-	!system-call _Exit velc_lock::sleeping::wait
 pthread_setschedprio	x86_64	thread_meta	code	-	!system-call _Exit velc_lock::sleeping::wait
-pthread_setspecific	aarch64	tsd	code	-	velc_tsd::OWNERS
-pthread_setspecific	x86_64	tsd	code	-	velc_tsd::OWNERS
+pthread_setspecific	aarch64	tsd	code	-	-
+pthread_setspecific	x86_64	tsd	code	-	-
 pthread_sigmask	aarch64	sigmask	code	-	!system-call
 pthread_sigmask	x86_64	sigmask	code	-	!system-call
 pthread_spin_destroy	aarch64	thread_sync_extra	code	-	-
@@ -3582,14 +3582,14 @@ truncl	aarch64	quad	code	-	-
 truncl	x86_64	x87round	code	-	velc_x87round::__velc_x87word
 tsearch	aarch64	avl	code	-	!pointer-call velc_avl::insert
 tsearch	x86_64	avl	code	-	!pointer-call velc_avl::insert
-tss_create	aarch64	tsd	code	-	__pthread_key_create
-tss_create	x86_64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-tss_delete	aarch64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-tss_delete	x86_64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::OWNERS velc_tsd::STATE
-tss_get	aarch64	tsd	code	__velc_tsd_get pthread_getspecific	velc_tsd::OWNERS
-tss_get	x86_64	tsd	code	__velc_tsd_get pthread_getspecific	velc_tsd::OWNERS
-tss_set	aarch64	tsd	code	-	velc_tsd::OWNERS
-tss_set	x86_64	tsd	code	-	velc_tsd::OWNERS
+tss_create	aarch64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::STATE
+tss_create	x86_64	tsd	code	-	!system-call velc_lock::sleeping::wait velc_tsd::STATE
+tss_delete	aarch64	tsd	code	-	__pthread_key_delete
+tss_delete	x86_64	tsd	code	-	__pthread_key_delete
+tss_get	aarch64	tsd	code	__velc_tsd_get pthread_getspecific	-
+tss_get	x86_64	tsd	code	__velc_tsd_get pthread_getspecific	-
+tss_set	aarch64	tsd	code	-	-
+tss_set	x86_64	tsd	code	-	-
 ttyname	aarch64	makeshim	code	-	__errno_location ttyname_r velc_makeshim::TTY
 ttyname	x86_64	makeshim	code	-	__errno_location ttyname_r velc_makeshim::TTY
 ttyname_r	aarch64	procfd	code	-	__errno_location fstat isatty readlink stat velc_procfd::proc_path

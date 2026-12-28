@@ -3819,9 +3819,9 @@
       "tsd::take",
       "tsd::keep_round"
     ],
-    "property": "Key index, generation selection and destructor round bound. The table of keys is used under its lock only, and every place in it and in the slots is inside.",
-    "trust": "The place of the slots in the record of the thread, the order of the atomics, the destructors of the C caller and the exit path of a thread.",
-    "remaining": "That a slot, the table and the generations agree in every interleaving with a signal handler is shown by reading."
+    "property": "Key index, the search for a free key and the destructor round bound, for every value of a key. The table of keys is used under its lock only, and every place in it and in the record of a thread is inside.",
+    "trust": "The place of the values in the record of a thread, the list of the threads and its lock, the order of the atomics, the destructors of the C caller and the exit path of a thread.",
+    "remaining": "That a deleted key has no value in any thread before it is free again is shown by reading."
   },
   {
     "symbols": [

@@ -40,12 +40,7 @@ crates/velc-sem/src/standalone.rs:wait_for_token	exec const+1	0 -> 1	3	5697ccd89
 crates/velc-sem/src/standalone.rs:wait_for_token	exec statement	pause(); ->	1	f4d694d111cad477	only how long a thread looks before it sleeps: the loop reads, changes nothing, ends after `spins` rounds and gives no value to the code after it
 crates/velc-sem/src/standalone.rs:pause	exec statement	#[cfg(target_arch = "aarch64")] arch::pause(); ->	1	9f61fc07559b260d	only how long a thread looks before it sleeps: the loop reads, changes nothing, ends after `spins` rounds and gives no value to the code after it
 crates/velc-sem/src/standalone.rs:pause	exec statement	#[cfg(not(target_arch = "aarch64"))] core::hint::spin_loop(); ->	1	c3d806db83172f97	only how long a thread looks before it sleeps: the loop reads, changes nothing, ends after `spins` rounds and gives no value to the code after it
-crates/velc-tsd/src/standalone.rs:find_free	exec const-1	128 -> 127	2	ee02680512670ad9	the loop also ends at `first`, which is below 128, so `i` is at most 126 in it
-crates/velc-tsd/src/standalone.rs:retire	exec statement	table.dtors[i] = None; ->	1	5bca1503e8676fe0	`take` reads the function of a key only if the key has an owner, and `make` writes it before it gives one
-crates/velc-tsd/src/standalone.rs:look	exec swap	place.generation(), owner -> owner, place.generation()	1	f45de9e01b063899	`current` is symmetric: it says that both are the same and not 0
-crates/velc-tsd/src/standalone.rs:keep	exec statement	place.set_generation(0); ->	1	d888733931c619a9	the branch is taken only if the generation of the slot is not the owner of its key, so a handler sees no value with the old generation either
-crates/velc-tsd/src/standalone.rs:keep	exec const+1	0 -> 1	2	fd79f0f0f536bf74	1 can be the owner only if the generation of the slot is 0, and such a slot has no value for a handler to see
-crates/velc-tsd/src/standalone.rs:take	exec swap	generation, owner(i) -> owner(i), generation	1	713e771d17a132e4	`current` is symmetric: it says that both are the same and not 0
+crates/velc-tsd/src/standalone.rs:find_free	exec const-1	128 -> 127	2	375673db3e81ad44	the loop also ends at `first`, which is below 128, so `i` is at most 126 in it
 crates/velc-tsd/src/standalone.rs:__velc_tsd_destructors	exec bool	false -> true	1	05da06a641d01c0b	as without the early end: a round after one without a call finds no value either
 crates/velc-tsd/src/standalone.rs:__velc_tsd_destructors	exec guard	if !keep_round(round, called) { break; } ->	1	d55463e74a621904	the loop ends after the same four rounds, and a round after one without a call finds no value either
 crates/velc-execpath/src/standalone.rs:raw	exec const+1	0 -> 1	1	67a909cbfcbc01e1	no call of this file has a fifth or sixth argument

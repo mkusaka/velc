@@ -147,6 +147,4 @@ Chosen differences:
 - Some mathematical functions may differ from the exact value as musl does. The
   suites compare with musl, not with exact values, except for `fmal`.
 - `sys/kd.h`, `sys/vt.h` and `sys/soundcard.h` need kernel headers, as in musl.
-- `pthread_setspecific` and `pthread_getspecific` check that the key was not
-  deleted, which musl does not, and take a little longer.
 - Speed has not been brought to musl's level everywhere; see the benchmarks.

@@ -70,8 +70,8 @@ linux/path_calls	crates/velc-linux/src/path.rs	to.as_mut_ptr().expose_provenance
 termios/terminal_number	crates/velc-termios/src/standalone.rs	Err(e) } else { Ok(value) }	Err(e) } else { Ok(value + 1) }	both
 termios/terminal_number	crates/velc-termios/src/standalone.rs	from_raw_parts(name.as_ptr(), n)	from_raw_parts(name.as_ptr(), 20)	both
 tsd/own_slots	crates/velc-tsd/src/standalone.rs	const SLOTS_OFFSET: usize = 320;	const SLOTS_OFFSET: usize = 328;	both
-tsd/own_slots	crates/velc-tsd/src/standalone.rs	        (s.generation, s.value)	        (s.value.addr(), s.value)	both
-tsd/owners	crates/velc-tsd/src/standalone.rs	OWNERS[i].store(generation, Ordering::Relaxed);	OWNERS[i / 2].store(generation, Ordering::Relaxed);	both
+tsd/own_slots	crates/velc-tsd/src/standalone.rs	self.0.store(value, Relaxed)	self.0.store(value.wrapping_add(1), Relaxed)	both
+tsd/forgotten	crates/velc-tsd/src/standalone.rs	    forget_everywhere(i)	    forget_everywhere(i / 2)	both
 spawn/program_start	crates/velc-spawn/src/child.rs	raw(59, p.file as usize, p.argv as usize, p.env as usize, 0)	raw(59, p.file as usize, p.argv as usize, p.argv as usize, 0)	both
 ldso/loader_shelf	crates/velc-ldso/src/shelf.rs	from_raw_parts_mut(self.at, self.room)	from_raw_parts_mut(self.at, self.used)	both
 ldso/loader_shelf	crates/velc-ldso/src/shelf.rs	unsafe { release(at) }	let _ = at;	both

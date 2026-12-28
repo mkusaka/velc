@@ -1,6 +1,7 @@
 /* Thread-specific data: signal handlers that use keys while the interrupted
  * code creates, sets and deletes them, reuse of a key, other threads, values that
- * no function gets, and fork while other threads create keys. */
+ * no function gets, fork while other threads create keys, values that a delete
+ * makes null in every thread, and a key that is not in use. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <pthread.h>
@@ -65,6 +66,61 @@ static int child(void) {
 	if (pthread_key_create(&own, 0) || pthread_setspecific(own, &a) || pthread_getspecific(own) != &a) return 1;
 	return pthread_key_delete(own) != 0;
 }
+static pthread_key_t shared;
+static pthread_barrier_t turn;
+static void *holder(void *arg) {
+	void *seen[3];
+	pthread_setspecific(shared, arg);
+	seen[0] = pthread_getspecific(shared);
+	pthread_barrier_wait(&turn);
+	pthread_barrier_wait(&turn);
+	seen[1] = pthread_getspecific(shared);
+	pthread_setspecific(shared, arg);
+	seen[2] = pthread_getspecific(shared);
+	return (void *)(long)(seen[0] == arg && !seen[1] && seen[2] == arg);
+}
+/* The key gets a new use while other threads have values of the old one. */
+static void again(void) {
+	pthread_t t[3];
+	int one = 1, good = 0, rounds = 0;
+	pthread_barrier_init(&turn, 0, 4);
+	destroyed = 0;
+	for (int i = 0; i < 200; i++) {
+		pthread_key_t old, k;
+		pthread_key_create(&shared, gone);
+		old = shared;
+		pthread_setspecific(shared, &one);
+		for (int j = 0; j < 3; j++) pthread_create(t + j, 0, holder, &one);
+		pthread_barrier_wait(&turn);
+		pthread_key_delete(shared);
+		do pthread_key_create(&k, gone); while (k != old && !pthread_key_delete(k) && ++rounds < 100000);
+		good += k == old && !pthread_getspecific(k);
+		pthread_barrier_wait(&turn);
+		for (int j = 0; j < 3; j++) { void *r; pthread_join(t[j], &r); good += (long)r; }
+		pthread_key_delete(k);
+	}
+	printf("again good=%d destroyed=%d\n", good, destroyed);
+}
+static void *late(void *k) { static int one = 1; printf("set %d\n", pthread_setspecific(*(pthread_key_t *)k, &one)); return 0; }
+/* What a key that is not in use does is undefined in POSIX. musl does not look. */
+static void unused(void) {
+	pthread_key_t k;
+	pthread_t t;
+	destroyed = 0;
+	pthread_key_create(&k, gone);
+	pthread_setspecific(k, &a);
+	printf("delete %d %d", pthread_key_delete(k), !pthread_getspecific(k));
+	printf(" %d\n", pthread_key_delete(k));
+	printf("set %d", pthread_setspecific(k, &b));
+	printf(" %d", pthread_getspecific(k) == &b);
+	printf(" %d", tss_set(k, &a) == thrd_success);
+	printf(" %d\n", tss_get(k) == &a);
+	pthread_create(&t, 0, late, &k);
+	pthread_join(t, 0);
+	printf("destroyed %d\n", destroyed);
+	pthread_key_delete(k);
+	printf("gone %d\n", !pthread_getspecific(k));
+}
 int main(void) {
 	pthread_key_t k, all[200];
 	int n = 0, stale = 0, bad = 0;
@@ -115,6 +171,8 @@ int main(void) {
 	pthread_key_delete(emptied);
 	pthread_key_create(&k, 0);
 	printf("the next key is another %d\n", k != emptied);
+	again();
+	unused();
 	while (!pthread_key_create(all + n, 0)) n++;
 	printf("limit %d\n", n);
 	printf("tss %d %d\n", tss_set(all[0], &a) == thrd_success, tss_get(all[0]) == &a);

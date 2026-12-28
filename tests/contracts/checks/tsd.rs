@@ -3,40 +3,33 @@ use super::*;
 use crate::pbt::*;
 
 unsafe extern "C" {
-    /// The slots as the runtime names them.
+    /// The values as the runtime names them.
     fn __velc_tsd_slots() -> *mut c_void;
 }
 
 check!(own_slots, 1000, |d| {
     let (i, j) = (d.size(0, 127), d.size(0, 127));
-    let (g, h) = (d.size(1, 1 << 40), d.size(1, 1 << 40));
-    let (a, b) = ((g | 1 << 50) as *mut u8, (h | 1 << 51) as *mut u8);
-    let slots = __velc_tsd_slots().cast::<[usize; 2]>();
-    let before = [place(i).empty(), place(j).empty()];
-    place(i).set_generation(g);
+    let (a, b) = (d.size(1, 1 << 40) as *mut u8, d.size(1, 1 << 40) as *mut u8);
+    let slots = __velc_tsd_slots().cast::<*mut u8>();
+    let before = [place(i).value(), place(j).value()];
+    place(j).set_value(b);
     place(i).set_value(a);
-    ensure!(slots.add(i).read_volatile() == [g, a.addr()]);
+    ensure!(slots.add(i).read_volatile() == a && place(i).value() == a);
     if i != j {
-        ensure!(slots.add(j).read_volatile() == [0, 0]);
-        place(j).set_value(b);
-        place(j).set_generation(h);
-        ensure!(place(j).generation() == h && place(j).value() == b);
+        ensure!(slots.add(j).read_volatile() == b && place(j).value() == b);
     }
-    ensure!(place(i).generation() == g && place(i).value() == a);
-    ensure!(place(i).empty() == (g, a) && place(i).empty() == (0, core::ptr::null_mut()));
-    for (k, (g, v)) in [(j, before[1]), (i, before[0])] {
-        place(k).set_generation(g);
-        place(k).set_value(v);
-    }
+    place(j).set_value(before[1]);
+    place(i).set_value(before[0]);
 });
 
-check!(owners, 1000, |d| {
+check!(forgotten, 1000, |d| {
     let (i, j) = (d.size(0, 127), d.size(0, 127));
-    let before = (owner(i), owner(j));
-    let g = d.size(0, usize::MAX);
-    set_owner(j, 7);
-    set_owner(i, g);
-    ensure!(owner(i) == g && (i == j || owner(j) == 7));
-    set_owner(j, before.1);
-    set_owner(i, before.0);
+    let (a, b) = (d.size(1, 1 << 40) as *mut u8, d.size(1, 1 << 40) as *mut u8);
+    let before = [place(i).value(), place(j).value()];
+    place(j).set_value(b);
+    place(i).set_value(a);
+    forget(i);
+    ensure!(place(i).value().is_null() && (i == j || place(j).value() == b));
+    place(j).set_value(before[1]);
+    place(i).set_value(before[0]);
 });

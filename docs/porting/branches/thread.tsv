@@ -128,7 +128,7 @@ src/thread/pthread_join.c:__pthread_join	velc-thread/src/standalone.rs:__pthread
 src/thread/pthread_key_create.c:__pthread_key_atfork	velc-tsd/src/standalone.rs:__pthread_key_atfork	2	same	tests/aarch64/threads/keys.c	
 src/thread/pthread_key_create.c:__pthread_key_create	velc-tsd/src/standalone.rs:pthread_key_create	4	same	tests/aarch64/threads/keys.c	
 src/thread/pthread_key_create.c:__pthread_tsd_run_dtors	velc-tsd/src/standalone.rs:__velc_tsd_destructors	6	same	tests/aarch64/threads/keys.c	
-src/thread/pthread_key_create.c:__pthread_key_delete	velc-tsd/src/standalone.rs:pthread_key_delete	1	intended: EINVAL for a key that is not in use, in musl 0	none: undefined for the caller	
+src/thread/pthread_key_create.c:__pthread_key_delete	velc-tsd/src/standalone.rs:pthread_key_delete	1	intended: EINVAL for a key from 128, with which musl writes beyond its table	none: undefined for the caller	
 src/thread/pthread_kill.c:pthread_kill	velc-thread/src/standalone.rs:pthread_kill	2	fixed fix(thread): send the signals 32 to 34 as musl does	tests/aarch64/gaps/locks.c	
 src/thread/pthread_mutex_consistent.c:pthread_mutex_consistent	velc-wait/src/robust.rs:pthread_mutex_consistent	4	same	tests/aarch64/gaps/locks.c	
 src/thread/pthread_mutex_destroy.c:pthread_mutex_destroy	velc-wait/src/standalone.rs:pthread_mutex_destroy	1	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: needs a thread that stops between two instructions	
@@ -161,7 +161,7 @@ src/thread/pthread_setattr_default_np.c:pthread_getattr_default_np	velc-pattr/sr
 src/thread/pthread_setcancelstate.c:__pthread_setcancelstate	velc-thread/src/cancel_modes.rs:pthread_setcancelstate	2	same	tests/aarch64/threads/cancel.c	
 src/thread/pthread_setcanceltype.c:pthread_setcanceltype	velc-thread/src/cancel_modes.rs:pthread_setcanceltype	3	same	tests/aarch64/threads/cancel.c	
 src/thread/pthread_testcancel.c:__pthread_testcancel	velc-thread/src/cancel_modes.rs:pthread_testcancel	0	same	tests/aarch64/threads/cancel.c	
-src/thread/pthread_setspecific.c:pthread_setspecific	velc-tsd/src/standalone.rs:pthread_setspecific	1	intended: EINVAL for a key that is not in use, in musl 0	none: undefined for the caller	
+src/thread/pthread_setspecific.c:pthread_setspecific	velc-tsd/src/standalone.rs:pthread_setspecific	1	intended: EINVAL for a key from 128, with which musl writes beyond its table	none: undefined for the caller	
 src/thread/pthread_sigmask.c:pthread_sigmask	velc-sigmask/src/standalone.rs:pthread_sigmask	5	same	tests/aarch64/gaps/ids.c	
 src/thread/pthread_spin_destroy.c:pthread_spin_destroy	velc-thread_sync_extra/src/standalone.rs:pthread_spin_destroy	0	same	verification/orders.py	spin2, spin3
 src/thread/pthread_spin_init.c:pthread_spin_init	velc-thread_sync_extra/src/standalone.rs:pthread_spin_init	0	same	verification/orders.py	spin2, spin3
@@ -189,7 +189,7 @@ src/thread/thrd_yield.c:thrd_yield	velc-thread/src/standalone.rs:thrd_yield	0	sa
 src/thread/tls.c:__pthread_tsd_size	velc-rt/src/lib.rs:__velc_tsd_slots	0	same	tests/aarch64/threads/keys.c	
 src/thread/tss_create.c:tss_create	velc-tsd/src/standalone.rs:tss_create	1	same	tests/thread/tsd.c	
 src/thread/tss_delete.c:tss_delete	velc-tsd/src/standalone.rs:tss_delete	0	intended: as pthread_key_delete	none: undefined for the caller	
-src/thread/tss_set.c:tss_set	velc-tsd/src/standalone.rs:tss_set	1	intended: thrd_error for a key that is not in use	none: undefined for the caller	
+src/thread/tss_set.c:tss_set	velc-tsd/src/standalone.rs:tss_set	1	intended: thrd_error for a key from 128	none: undefined for the caller	
 src/thread/vmlock.c:__vm_wait	velc-lock/src/vm.rs:wait	1	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	used by munmap, mmap with MAP_FIXED, mremap with MREMAP_FIXED, the end of a thread, shared barriers and shared robust mutexes; also unmap2 in verification/orders.py
 src/thread/vmlock.c:__vm_lock	velc-lock/src/vm.rs:enter	0	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	used by munmap, mmap with MAP_FIXED, mremap with MREMAP_FIXED, the end of a thread, shared barriers and shared robust mutexes; also unmap2 in verification/orders.py
 src/thread/vmlock.c:__vm_unlock	velc-lock/src/vm.rs:leave	2	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	used by munmap, mmap with MAP_FIXED, mremap with MREMAP_FIXED, the end of a thread, shared barriers and shared robust mutexes; also unmap2 in verification/orders.py

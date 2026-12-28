@@ -423,7 +423,7 @@ pub(super) fn describe_static(count:usize,tls:usize)->(r:Option<(u16,usize)>)
 verus! {
 
 // The LP64 ABI prefix is 200 bytes. Private fields precede
-// independent thread-management slots and 128 (pointer,generation) cells and 34 DTV words.
+// independent thread-management slots, 256 words of which velc-tsd uses the first 128, and 34 DTV words.
 pub(super) const DTV_OFFSET: usize=2368;
 pub(super) const DTV_IMAGE:usize=2376;
 pub(super) const TID_OFFSET:usize=48;

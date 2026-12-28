@@ -519,14 +519,10 @@ crates/velc-thread_sync_extra/src/standalone.rs:relax	pbt		not-executable	a hint
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
 crates/velc-tsd/src/standalone.rs:Place	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-tsd/src/standalone.rs:Place::empty	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:Place::generation	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:Place::set_generation	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-tsd/src/standalone.rs:Place::set_value	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-tsd/src/standalone.rs:Place::value	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:owner	pbt	tsd/owners	ok	no ensures; the check follows the words beside the function
+crates/velc-tsd/src/standalone.rs:forget	pbt	tsd/forgotten	ok	no ensures; the check follows the words beside the function
 crates/velc-tsd/src/standalone.rs:place	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:set_owner	pbt	tsd/owners	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/cond.rs:store_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/cond.rs:subtract_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/gate.rs:Promise	pbt		not-executable	a type: it has no body and no contract of its own
