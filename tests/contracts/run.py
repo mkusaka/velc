@@ -65,6 +65,11 @@ def hooks():
     return found
 
 
+def foreign(file):
+    """Whether the name of a shipped file says that this architecture does not have it."""
+    return file.endswith({"aarch64": "_x86_64.rs", "x86_64": "_aarch64.rs"}[ARCH])
+
+
 def run(command, **more):
     return subprocess.run(command, text=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **more)
 
@@ -196,6 +201,9 @@ def main():
             for name in check.split():
                 expected[name.split("/")[0]].add(name.split("/")[1])
     chosen = [u for u in HOOKS if not args.only or u in {n.split("/")[0] for n in args.only}]
+    for unit in [u for u in chosen if HOOKS[u] and all(foreign(file) for file, _ in HOOKS[u])]:
+        print(f"{unit}: every check is about code of another architecture")
+        chosen.remove(unit)
     bad, ran = {}, 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for unit, lines, count in pool.map(lambda u: checks_of(u, expected, args), chosen):

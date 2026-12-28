@@ -23,6 +23,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 TABLE = HERE / "contracts.tsv"
 RESULT = ROOT / "docs/porting/checks/pbt.tsv"
+TESTS = ROOT / "verification/mutation-tests.tsv"
 HEAD = ["place", "target", "contract", "check", "why not"]
 NAME = re.compile(r"(\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
 
@@ -147,6 +148,9 @@ def main():
         name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
         errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
+    with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^(\w+)\ttest\tpython3 tests/contracts/run.py ", TESTS.read_text(), re.M))
+    errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
+    errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
     if not args.check:
         TABLE.write_text("".join("\t".join(l) + "\n" for l in [HEAD, *([*k, *v] for k, v in sorted(table.items()))]))
     text = result(table, source.types, source.contracts) if not table.keys() ^ source.contracts.keys() else ""
