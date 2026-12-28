@@ -10,20 +10,23 @@ models; it needs only Python.
 Verus lets a proof open an invariant around one atomic operation, as if all threads took
 turns. For relaxed operations that is an assumption: there has to be one order of all
 steps that keeps the order in each thread, the order of the writes to each word, and puts
-each read after the write that it reads. One word always has such an order (coherence).
+each read after the write that it reads. The kernel is in it, too: a thread sleeps only if the
+word has a value at that step (F1), so no later write to the word may come before. One word always has
+such an order (coherence).
 Several words need it if one proof ties them together. That is so if they are in one
 invariant, and also if ghost state goes from one invariant to another.
 
 | object | words | tied by | atomic steps in proofs | writes without a release |
 |---|---|---|---:|---:|
 | mutex | `held`, `waiters` | one invariant | 6 | 1 |
-| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 13 | 2 |
+| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 13 | 1 |
 | `vm.rs` | `inside`, `waiting` | one invariant | 6 | 0 |
 | condition | `gate`, and the words of each waiter and signal | the content of the gate and the shares, which go between three kinds of invariants | 10 | 1 |
 
 The first three were named by M8 before. The condition was not, since each of its invariants has
 one word. The other objects (lock, stream lock, reader-writer lock, once, spin lock) have
-one word each. The semaphore has two words and uses `SeqCst` only (M1).
+one word each, and need no rule: `litmus.py` tries them with the kernel and any orders. The semaphore has
+two words and uses `SeqCst` only (M1).
 
 ## What the models say
 
@@ -38,7 +41,7 @@ one word each. The semaphore has two words and uses `SeqCst` only (M1).
   rustc nor AArch64 keeps it: both may move a relaxed store in front of a relaxed load.
   A library with this rule as an axiom would prove M8 from something that is false here.
 - C11 without that rule gives the order only if all operations acquire and release.
-- AArch64 and x86-64 give it if each thread keeps a condition, `calm` below. So the
+- AArch64 and x86-64 give it if each thread keeps the rule below. So the
   condition comes from the machines and not from the language, and it also needs the
   compiler not to move operations over an acquire or a release. C11 forbids most of that,
   but not that an acquire comes before an earlier release of its thread to another word.
@@ -50,96 +53,132 @@ one word each. The semaphore has two words and uses `SeqCst` only (M1).
 M8 stated the condition for exchanges only until now. That was too weak: a relaxed load before a
 store to another word is enough to lose the order. `litmus.py` finds the example.
 
-The condition `calm`: an operation that reads a word without an acquire leaves this word
-*loose* for the thread, and so does each plain store, which has to release. While a word is
-loose, the thread writes to other words only with a release. An exchange with an acquire on
-the word ends this.
+The rule: a write *releases*, or it is an exchange with an acquire that finds a 0 while no
+other word is *adrift*. A word is adrift for a thread that loaded it without an acquire, until
+the thread makes a write with a release. And nobody asks the kernel to sleep while a word is 0.
 
-There is one more way: a word that is loose, but after which the thread made a write with a
-release, no longer stops an exchange with an acquire on another word. The release comes after
-the step on the loose word, and the acquire after the release. A word without such a release
-is *adrift*. A thread needs this as soon as its calls and the parts of a call share
-one pair of `Eyes`: it gives a mutex back with a release and takes the next one with an
-acquire. For an exchange that does not acquire the release is not enough; `litmus.py` finds
-the example.
+- A thread needs the second kind as soon as its calls and the parts of a call share one
+  pair of `Eyes`: it gives a mutex back with a release and takes the next one with an acquire.
+- The 0 is there for the kernel. AArch64 does the load of such an exchange before all later
+  steps, but others may see its store after them. Another thread that writes to the word comes after
+  the store all the same. The kernel only loads, so it may find the value from before the exchange. If
+  that is 0, no thread sleeps for it. Each lock here is free at 0, so taking it is
+  such an exchange.
+
+The stores to `arrived` at a barrier release more than the machine needs, since they are read after a later
+release only; that is kept, because a rule without an exception is worth more than the instruction.
 
 ### Why this is enough on AArch64
 
-Take a cycle in the order of each thread, the order of the writes to each word, and from
-each write to its reads. It goes from thread to thread by writes that another thread reads
-or writes over. So it is made of pieces in one thread that begin with a step `a`, which
-reads a write of another thread or comes after it, and end with a write `b`. If in each
-piece the store of `b` is ordered after that write in "ordered-before" of the architecture,
-the whole cycle is in there, which the architecture excludes.
+Take a cycle in the order of each thread, the order of the writes to each word, from each
+write to its reads, and from each compare of the kernel to the later writes to its word. It goes from
+thread to thread by a write that another thread reads or writes over, or by a compare that comes before
+the write of another thread. So it is made of pieces in one thread that begin with a step `a`, which comes after
+a step of another one, and end with a step `b`, which comes before one. If in each piece `b` is ordered after `a` in
+"ordered-before" of the architecture, the whole cycle is in there, which the architecture excludes.
 
+- `b` is a step of the kernel: Linux has a full barrier before the load, so it is after all steps of its thread.
+- `a` is a step of the kernel: after a compare Linux takes a lock or returns, and after a look for
+  sleepers later stores depend on what it found.
 - `b` releases: it is after all steps of its thread, `a` among them.
 - `b` is on the word of `a`: it comes later in the order of the writes to that word.
-- `b` is an exchange on another word, with an acquire. If `a` is an acquire, `b` is after
-  it. If not, `a` left its word loose, and as that is not adrift, there is a write with a
-  release at `a` or after it. `b` is after that one (this is where LDAPR would not do).
-- `b` is an exchange on another word, without an acquire. Then nothing is loose but its own
-  word, so there is an exchange `c` with an acquire in between that ended it, or `a` is an
-  acquire. `b` is after `c`. If `c` was allowed by a release, `c` is after `a` as above.
-  If `c` is on the word of `a`, it reads a write of another thread that is not older than
-  the one of `a`, or one of its own thread, which is an exchange or a store with a release.
-  An acquire is after both of these, and they are after the write of the other thread.
-- `a` is an exchange that comes after a write of another thread and reads a later one of its
-  own thread. Then the piece begins at that one.
+- `b` is an exchange on another word, with an acquire. If `a` acquires, or is a write with a release, `b`
+  is after it (the second is where LDAPR would not do). If `a` is a load without an acquire, its word is not
+  adrift, so there is a write with a release in between, and `b` is after that one.
+- `a` is an exchange with an acquire only, and comes after a write of another thread. Take the write whose
+  value `a` found. If it is of another thread, that comes before the load of `a`. If it is of this one, the
+  piece begins at that write: it released, or was an exchange, and the load of `a` is after both.
+- `a` is such an exchange and comes after a compare of the kernel in another thread. The compare
+  did not find the value that `a` found, which is 0. So there is a write between the two, the one that
+  `a` read or an earlier one, and the case is the one before.
 
-The last two do not hold for a store without a release: an acquire of the same word may
+A relaxed store would not do in the last two cases: an acquire of the same word may
 take the value from it while no other thread has it. So `write` asks for a release.
 This is an argument on paper about the model, and `litmus.py` is a test of it.
 
 ### How far the test goes
 
-`litmus.py` makes the programs of a given size that keep `calm`, each with the weakest
-orders that `calm` permits, since a stronger one allows no more executions. It lists all
+`litmus.py` makes the programs of a given size that keep the rule, each with the weakest
+orders that it permits, since a stronger one allows no more executions. It lists all
 executions that the model of AArch64 allows and looks for one without a single order. It finds none. So
 the rule is supported by an exhaustive search within the bounds below. It is not proved:
-nothing is shown for larger programs but by the argument above.
+nothing is shown for larger programs but by the argument above. Two programs that differ only in the names
+of the words or the order of the threads count once.
 
 | threads | operations in each | words | kinds of operation | programs | run |
 |---:|---:|---:|---|---:|---|
-| 2 | 2 | 2 | load, store, exchange | 990 | always |
-| 2 | 3 | 3 | exchange | 6216 | always |
-| 3 | 2 | 3 | load, exchange | 27720 | always |
-| 2 | 3 | 2 | load, store, exchange | 57970 | `--long` |
-| 3 | 2 | 3 | load, store, exchange | 198485 | `--long` |
-| 2 | 4 | 2 | exchange | 4656 | `--long` |
-| 4 | 2 | 3 | load, exchange | 395010 | `--long` |
+| 2 | 2 | 2 | load, store, exchange, sleep, wake | 5256 | always |
+| 2 | 3 | 2 | exchange, sleep | 11772 | always |
+| 2 | 3 | 2 | load, store, exchange, sleep, wake | 747360 | `--long` |
+| 3 | 2 | 3 | load, store, exchange, sleep, wake | 960396 | `--long` |
+| 2 | 3 | 3 | exchange, sleep | 44712 | `--long` |
+| 4 | 2 | 2 | exchange, sleep | 41211 | `--long` |
 
-Each row ran twice, with acquires that are LDAR, LDAXR, CASA or SWPA and, for loads only,
-with LDAPR. For four weaker rules, and for
-LDAPR also in exchanges, the first size is enough to find a program without one order. The model has no
-fences and no dependencies between operations; both could only forbid more.
+The first and the third row ran also with LDAPR for the loads with an acquire. In programs of exchanges alone that
+is the same computation, as an exchange never has it. With LDAPR in the exchanges, too, and for each of five
+weaker rules (relaxed exchanges, an acquire that finds any value, one with a word adrift, relaxed stores, loads
+left out) the first size is enough to find a program without one order.
 
-### What the test left out until a review
+Two more searches are for objects that do not use the rule: one word with any orders (325 programs, and 7875 and 2925 larger
+ones), and two words with SeqCst only, where a load says that it found the present value, as the
+proof of the semaphore does (1056, 65792 and 22880). The last one needs that a wake comes before a later load. The kernel
+branches on what it found and returns with ERET, which acts as an ISB.
+
+What the search leaves out:
+
+- An exchange that fails. It is a load that says nothing about others, so it can be
+  anywhere; but no program in the search has one.
+- Operations of different sizes on one word. The library has none on these words.
+- Fences and dependencies of the program itself. Both could only forbid more.
+- The inside of the kernel. A sleep is taken as Linux says: announce the waiter, full barrier, compare, all
+  under a lock that who finds the waiter takes, too.
+
+`herd7` agrees where it was asked, with the model of Arm itself: two exchanges `x` and `y` of one thread,
+and another one that loads `y` with an acquire and `x` behind a full barrier.
+
+| `x`, `y` | acquire, relaxed | acquire, acquire | SeqCst, relaxed | SeqCst, acquire | acquire, release |
+|---|---|---|---|---|---|
+| the new `y` and the old `x` | allowed | allowed | allowed | forbidden | forbidden |
+
+### What was wrong until two reviews
 
 `litmus.py` did not look at executions in which a plain store came after a write that its
 thread had not seen, because `write` asks for that, nor at those in which a load
-had left its word loose, because the contracts forbid what comes then. But the contracts are proved for
+had been late, because the contracts forbid what comes then. But the contracts are proved for
 steps that are in one order, so this took for granted what was to be shown. It hid three
 things that AArch64 does:
 
 - A thread stores to `x` and then writes to `y` without a release (or with only an
   acquire after a relaxed store). Another one takes `y` and exchanges `x`, and gets the old value.
-  `write` left nothing loose (`verification/counterexamples/plain_store.rs`).
+  `write` said nothing of that (`verification/counterexamples/plain_store.rs`).
 - A thread knows the value of `x`, loads it once more without an acquire, and writes to
-  `y`. The load may still find what somebody wrote who had seen `y`. `read` left nothing
-  loose if the value was no news (`late_load.rs`).
+  `y`. The load may still find what somebody wrote who had seen `y`. `read` did not call it
+  late if the value was no news (`late_load.rs`).
 - An exchange with an acquire made up for an earlier relaxed store to its word, as above.
 
 Verus accepted a false statement for each. No shipped proof was false by this: the words of the
 barrier with such stores are read only by threads that come after a later release. But no
-proof said so. Now the test leaves out nothing, and the three stores of a barrier release.
+proof said so.
+
+The second review found that the kernel was not in the test. The rule was wider then: an exchange with an acquire
+could find any value, and one without could follow it. A thread could make `x` 1 by an exchange with an acquire and
+then tell it by `y`. Another one that found `y` set asked the kernel to sleep while `x` is 0, and Verus proved that
+it never sleeps (`late_sleep.rs`). It may, by the table above. Again no shipped proof was false: every such exchange took a
+free lock, for which nobody sleeps, but for the mark at the gate of a barrier, whose thread writes
+nothing before it sleeps itself. Now:
+
+- `ready` in `seen.rs` is the rule above, and `kernel_wait` asks for a value that is not 0.
+- The door of a waiter at a condition was closed at 0 and open at 1. It is the other way around now.
+- The mark at the gate of a barrier releases. On AArch64 with 4 cores a round of 2 to 4 threads takes as
+  long as before (medians of 41 runs each: between 0.1 % less and 0.2 % more, inside the noise).
 
 ## What a library of views can take over
 
 | part of M8 | by views |
 |---|---|
-| each thread keeps the condition: at 7 writes without a release in 4 objects, read from the source until now | yes: what a thread left loose is a part of what `Eyes` say about it, and a requires clause asks for it |
+| each thread keeps the condition: at 7 writes without a release in 4 objects, read from the source until now | yes: what is adrift for a thread is a part of what `Eyes` say about it, and a requires clause asks for it |
 | a call keeps it as a whole, also where one part of it calls another | yes: `Eyes` come once in a call and go through all of it |
-| the condition holds from one call to the next | in part: that a call ends without a word adrift, on a barrier with none loose, is in the contracts. That the next one may begin so is a promise of the entry (`comer`, `comer_at_rest`) |
+| the condition holds from one call to the next | in part: that a call ends without a word adrift is in the contracts. That the next one may begin so is a promise of the entry (`comer`) |
 | if all threads keep it there is one order | no: this stays an assumption about the machines. Views only restate it |
 
 Beside M8, a view can also carry the right to plain memory from a release to an acquire
@@ -149,11 +188,11 @@ its last owner had seen.
 ## Trial 1: the condition as a requires clause
 
 `Eyes` of `velc-lock/src/seen.rs` got a second fact beside what a thread has seen: which
-words are `loose` for it. Each operation says what it does to that, and asks for `ready`
+words are `adrift` for it. Each operation says what it does to that, and asks for `ready`
 if it writes. It is in the shipped sources of the mutex, the barrier, the condition, the spin lock
 and `vm.rs`.
 
-- All writes without a release (7 then, 4 now) are checked by Verus and no longer by a
+- All writes without a release (7 then, 3 now) are checked by Verus and no longer by a
   reader. Of the 35 steps 32 have `Eyes`. The other 3 are at the words of a waiter: two
   counts that have to release and acquire, which their contracts ask
   for, and a load with an acquire. These cannot break the condition.
@@ -162,10 +201,10 @@ and `vm.rs`.
   the waiters, in the unlock of a mutex, and at the words of a waiter of a condition.
   Verus accepted every one of them before.
 - No axiom and no trusted function is new. The contracts of nine trusted ones say more,
-  so the trust in them grew by the meaning of `loose`. What is left of M8 is one
+  so the trust in them grew by the meaning of `adrift`. What is left of M8 is one
   sentence about the machines, with a test of the models, and the begin of a call.
 
-This was wrong until a review: `my_eyes` gave new `Eyes`, with nothing loose, to
+This was wrong until a review: `my_eyes` gave new `Eyes`, with nothing adrift, to
 any proof at any moment. So the clause could be passed by with one line, and a program with
 load buffering was proved never to do what AArch64 does
 (`verification/counterexamples/load_buffering.rs`). In the shipped code new eyes came in the
@@ -174,13 +213,9 @@ takes again. All writes there release or acquire, so no proof was false. Now:
 
 - The only source of `Eyes` is `comer`, which is `unsafe`: once in a call from C, together
   with the token that says that the thread is one (`Present`). `static.py` refuses a use
-  anywhere but in an entry, and a second one in a function. `comer` says that no word is adrift, and not
-  that none is loose, as the unlock of a mutex leaves its word loose.
-- The barrier marks its gate with a relaxed exchange, so it needs calm eyes at the begin.
-  It gets them from `comer_at_rest`, and its entry proves that a call ends with calm
-  eyes.
+  anywhere but in an entry, and a second one in a function. `comer` says that no word is adrift.
 - Not proved: that the code between two calls leaves nothing adrift on words of a proof
-  (all of these are changed only by functions with `Eyes`), and a handler of a signal that
+  (`verification/writes.py` finds a write to one that has no contract), and a handler of a signal that
   interrupts a call and makes another one, which begins as if the first one had ended.
   Of the functions above POSIX lets a handler call none.
 
