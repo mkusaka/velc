@@ -12,7 +12,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use velc_lock::{
     alone::{Alone, Raw, Settled},
-    threads::{__velc_live_threads, __velc_threads_first, __velc_threads_lock, __velc_xid_mode},
+    threads,
     vm::__velc_vm_lock,
 };
 use vstd::prelude::*;
@@ -698,10 +698,11 @@ static __velc_cancel_lease_fork_child: core::sync::atomic::AtomicU32 =
 unsafe extern "C" fn __velc_after_fork() {
     __velc_cancel_lease_fork_child.store(1, core::sync::atomic::Ordering::Release);
     loaded::after_fork();
-    unsafe { reset_thread_after_fork_or_start() };
+    // SAFETY: a fork leaves one thread in the child, and this is the only claim there.
+    unsafe { reset_thread_after_fork_or_start(&mut Alone::claim()) };
 }
 
-unsafe fn reset_thread_after_fork_or_start() {
+unsafe fn reset_thread_after_fork_or_start(alone: &mut Alone) {
     use core::sync::atomic::Ordering;
     let tp = current_tp();
     let cell = unsafe { tp.add(checks::CLEARTID_OFFSET).cast::<i32>() };
@@ -727,10 +728,8 @@ unsafe fn reset_thread_after_fork_or_start() {
     for word in &__velc_vm_lock {
         word.store(0, Ordering::Relaxed);
     }
-    __velc_threads_lock.store(0, Ordering::Relaxed);
-    __velc_threads_first.store(0, Ordering::Relaxed);
-    __velc_live_threads.store(1, Ordering::SeqCst);
-    __velc_xid_mode.store(0, Ordering::Release);
+    // SAFETY: what is kept of the parent does not use the list any more.
+    unsafe { threads::reset(alone) };
 }
 
 use super::dynamic_tls as dynamic;
@@ -893,7 +892,7 @@ unsafe fn init_tls(
     // All code before this point is audited to avoid loads from the record.
     unsafe {
         take_record(tp);
-        reset_thread_after_fork_or_start();
+        reset_thread_after_fork_or_start(alone);
     }
 }
 

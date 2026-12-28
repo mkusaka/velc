@@ -51,6 +51,8 @@ TYPES = {
     ("velc-wait/src/queue.rs", "Links"): {"left": TIED},
     ("velc-wait/src/cond.rs", "Visitor"): {"word": TIED},
     ("velc-wait/src/gate.rs", "Entrance"): {"gate": TIED},
+    # No proof has these, but each write to them stays in the list below.
+    ("velc-lock/src/threads.rs", "List"): {"word": TIED, "first": TIED},
     (EXTRA, "Barrier"): dict.fromkeys(("gate", "phase", "arrived", "leaving", "entering"), TIED),
     # vstd makes each operation on these SeqCst, and a proof has to give it the right.
     (SEM, "Sem"): {"value": TIED, "waiters": TIED},
@@ -68,9 +70,16 @@ WRITES = {
         "velc-lock/src/sleeping.rs": {"attempt": ["signed::exchange(a) Acquire"], "queue": ["signed::swap(a) Acquire"], "give_back": ["signed::swap(a) Release"],
                                  "acquire": ["attempt(self.0)"], "try_acquire": ["attempt(self.0)"],
                                  "release": ["give_back(self.0)"]},
-        "velc-lock/src/threads.rs": {"lock": ["word().compare_exchange Acquire Relaxed", "word().swap Acquire"], "unlock": ["word().swap Release"],
-                                     "insert": ["first().store Relaxed"], "remove": ["first().store Relaxed"]},
+        "velc-lock/src/threads.rs": {"lock": ["self.word.compare_exchange Acquire Relaxed", "self.word.swap Acquire"], "drop": ["self.0.word.swap Release"],
+                                     "insert": ["self.0.first.store Relaxed"], "remove": ["self.0.first.store Relaxed"]},
         EXTRA: {"begin_once": ["unsigned::exchange(a) Acquire", "unsigned::exchange(a) Relaxed"], "leave_once": ["unsigned::swap(a) Release"]},
+    },
+    "the number of the threads and the mode, which no proof has": {
+        "velc-lock/src/threads.rs": {
+            "join": ["self.0.try_update AcqRel Acquire"], "leave": ["self.0.try_update AcqRel Acquire"], "undo": ["self.0.fetch_sub AcqRel"],
+            "begin_threads": ["self.0.compare_exchange AcqRel Acquire"], "begin_change": ["self.0.compare_exchange AcqRel Acquire"],
+            "end_change": ["self.0.store Release"],
+            "reset": ["LIST.first.store Relaxed", "LIST.word.store Relaxed", "LIVE.0.store SeqCst", "MODE.0.store Release"]},
     },
     "a mutex with priority inheritance or a robust one: no proof has its words": {
         "velc-wait/src/pi.rs": {"lock": ["m.held.compare_exchange Acquire Relaxed", "m.waiters.store Release"]},
@@ -318,7 +327,7 @@ def look(sources):
         for group in WRITES.values():
             for who, all_ in group.get(name, {}).items():
                 listed[who] += all_
-        have = writes_of(text, frozenset(free), frozenset(tied or {"0"}), takers_of(home, name.split("/")[0]))
+        have = writes_of(text, frozenset(free), frozenset(tied | {"0"}), takers_of(home, name.split("/")[0]))
         for who in sorted(set(listed) | set(have)):
             if sorted(listed[who]) != have.get(who, []):
                 wrong.append(f"{name}: {who or 'no function'} writes by {have.get(who, [])}, the list has {sorted(listed[who])}")

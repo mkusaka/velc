@@ -216,30 +216,19 @@ impl Lock {
     }
 }
 }
-unsafe extern "C" {
-    /// THREADED from the first creation of a thread on, except in a child of
-    /// fork. It is set before the thread starts.
-    static __velc_xid_mode: AtomicU32;
-}
-const THREADED: u32 = 2;
+use velc_lock::threads::MODE;
 /// A lock was used while there were threads. A child of fork inherits this, so
 /// that it respects locks which threads of its parent hold.
 static SHARED: AtomicBool = AtomicBool::new(false);
-#[inline(always)]
-fn threaded() -> bool {
-    // SAFETY: the runtime defines it. The creation of a thread orders the store
-    // before everything the thread does, so no stronger load is needed.
-    unsafe { __velc_xid_mode.load(Ordering::Relaxed) == THREADED }
-}
 /// No lock is needed, as in musl: no thread was ever created. A stream that
 /// flockfile locks before that is still owned when the first thread starts.
 #[inline(always)]
 pub(super) fn alone() -> bool {
-    !threaded() && !SHARED.load(Ordering::Relaxed)
+    !MODE.threaded() && !SHARED.load(Ordering::Relaxed)
 }
 #[inline(always)]
 fn note_threads() {
-    if !SHARED.load(Ordering::Relaxed) && threaded() {
+    if !SHARED.load(Ordering::Relaxed) && MODE.threaded() {
         SHARED.store(true, Ordering::Release);
     }
 }
@@ -425,5 +414,5 @@ fn futex(word: &AtomicU32, op: i32, value: u32) {
 }
 core::arch::global_asm!(
     ".hidden __velc_stream_release, __velc_stream_contended, __velc_stream_kernel_tid",
-    ".hidden __velc_stream_enter, __velc_stream_leave, __velc_xid_mode"
+    ".hidden __velc_stream_enter, __velc_stream_leave"
 );

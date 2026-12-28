@@ -96,7 +96,8 @@ def main():
             file = str(path.relative_to(tree / "crates"))
             uses = [(m.start(), m[1]) for m in re.finditer(r"fs:\[([1-9]\d*)\]", text)]
             if re.search(BASE, whole):
-                uses += [(m.start(), m[1]) for m in re.finditer(NAMES + r"\s*\.(?:wrapping_|byte_)?add\(" + NUMBER + r"\)", text)]
+                # With an index after the constant, only the first place is looked at.
+                uses += [(m.start(), m[1]) for m in re.finditer(NAMES + r"\s*\.(?:wrapping_|byte_)?add\(" + NUMBER + r"(?:\)|\s*\+)", text)]
                 uses += [(m.start(), m[1]) for m in re.finditer(r"(?:thread_record|current_tp|__velc_self)\(\)\s*\.(?:wrapping_|byte_)?add\(" + NUMBER + r"\)", text)]
                 uses += [(m.start(), m[1]) for m in re.finditer(r"\b(?:tp|p\.record)\s*\+\s*" + NUMBER, text)]
                 uses += [(m.start(), m[1]) for m in re.finditer(r"\bSome\((160)\)", text)]

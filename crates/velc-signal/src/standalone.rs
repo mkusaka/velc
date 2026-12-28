@@ -211,8 +211,6 @@ unsafe extern "C" {
     fn __velc_sigreturn();
     fn fprintf(file: *mut c_void, fmt: *const c_char, ...) -> i32;
     static mut stderr: *mut c_void;
-    /// 2 when threads may exist.
-    static __velc_xid_mode: AtomicU32;
 }
 
 // Restorer stack pointer is supplied by the kernel. Do not use a Rust stack
@@ -220,7 +218,7 @@ unsafe extern "C" {
 global_asm!(
     ".p2align 4",
     ".hidden __velc_sigreturn",
-    ".hidden __velc_abort_fork_gate, __velc_xid_mode",
+    ".hidden __velc_abort_fork_gate",
     ".type __velc_sigreturn,@function",
     "__velc_sigreturn:",
     #[cfg(target_arch = "x86_64")]
@@ -336,9 +334,7 @@ const THREAD_SIGNALS: u64 = 3 << 32;
 /// pthread_create, with its first thread.
 fn open_thread_signals() {
     static DONE: AtomicU32 = AtomicU32::new(0);
-    // SAFETY: a static of the runtime.
-    let threads = unsafe { &__velc_xid_mode }.load(Relaxed) == 2;
-    if !threads && DONE.load(Relaxed) == 0 {
+    if !velc_lock::threads::MODE.threaded() && DONE.load(Relaxed) == 0 {
         let set = THREAD_SIGNALS;
         // SAFETY: the mask is a live kernel signal set.
         unsafe {

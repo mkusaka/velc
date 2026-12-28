@@ -16,6 +16,13 @@ no code with the cutter. A crate that the units import, such as `velc_base`, is 
 `wrong.py`, `hooks.py` and `needs.py` make their wrong archives with functions of the cutter.
 Only the checker, the linker and musl judge them.
 
+## A program that suddenly has 4096 to 4112 bytes more
+
+On AArch64 look first for `linker stubs` in the link map (`-Wl,-Map=FILE`). They are the workaround for an erratum of
+the Cortex-A53, which gcc asks `ld` for: an `adrp` at 0xff8 or 0xffc of a page can bring a page of stubs. Only the
+chance of the address decides, for musl too: 16 of 1024 shifted layouts of `programs/thread.c`, 8 to 20 with velc.
+`-mno-fix-cortex-a53-843419` links without it and shows the real size.
+
 ## Optional functions
 
 Some units call a function only if the program has it. They bring a weak default that does

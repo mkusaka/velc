@@ -12,7 +12,7 @@
 use core::{
     ffi::{c_char, c_void},
     ptr,
-    sync::atomic::{AtomicI32, AtomicPtr, AtomicU32, Ordering::*},
+    sync::atomic::{AtomicI32, AtomicPtr, Ordering::*},
 };
 use vstd::prelude::*;
 use vstd::raw_ptr::PointsToRaw;
@@ -24,12 +24,11 @@ mod heap;
 #[cfg(verus_keep_ghost)]
 use heap::{Own, Place};
 use heap::{free, malloc};
-use velc_lock::threads;
+use velc_lock::threads::{Held, LIST, MODE};
 
 core::arch::global_asm!(
     ".hidden __velc_synccall",
     ".hidden __velc_setxid",
-    ".hidden __velc_xid_mode",
     ".hidden __membarrier",
     ".weak membarrier",
     ".set membarrier, __membarrier",
@@ -48,8 +47,6 @@ core::arch::global_asm!(
 
 type Call = unsafe extern "C" fn(*mut c_void);
 unsafe extern "C" {
-    /// 0 single-threaded, 1 credential call in progress, 2 threads may exist.
-    static __velc_xid_mode: AtomicU32;
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
     fn getgrouplist(user: *const c_char, gid: u32, groups: *mut u32, count: *mut i32) -> i32;
     #[cfg(target_arch = "x86_64")]
@@ -260,36 +257,19 @@ fn catch(tid: i32) -> Catch {
     Catch::Held
 }
 
-/// Is this task in the list? The caller has its lock. The child of `vfork` and a task
+/// Is this task in the list? The child of `vfork` and a task
 /// of a plain `clone` are not: the threads there belong to another process.
-fn listed() -> bool {
+fn listed(list: &Held) -> bool {
     let me = gettid();
-    let mut at = threads::first().load(Relaxed);
-    while at != 0 {
-        // SAFETY: a record in the list stays while it is locked.
-        unsafe {
-            if (*threads::link(at, threads::TID).cast::<AtomicI32>()).load(Relaxed) == me {
-                return true;
-            }
-            at = threads::link(at, threads::NEXT).read();
-        }
-    }
-    false
+    list.records().any(|r| r.tid() == me)
 }
 
-/// Catch every other thread, and count those that are held. The caller has the
-/// lock of the list, so none comes or goes.
-fn collect(held_count: &mut usize) -> Result<(), Catch> {
+/// Catch every other thread, and count those that are held. The list is locked, so none comes
+/// or goes.
+fn collect(list: &Held, held_count: &mut usize) -> Result<(), Catch> {
     let me = gettid();
-    let mut at = threads::first().load(Relaxed);
-    while at != 0 {
-        // SAFETY: a record in the list stays while it is locked.
-        let (tid, next) = unsafe {
-            (
-                (*threads::link(at, threads::TID).cast::<AtomicI32>()).load(Relaxed),
-                threads::link(at, threads::NEXT).read(),
-            )
-        };
+    for record in list.records() {
+        let tid = record.tid();
         if tid != me {
             match catch(tid) {
                 Catch::Held => *held_count += 1,
@@ -297,7 +277,6 @@ fn collect(held_count: &mut usize) -> Result<(), Catch> {
                 other => return Err(other),
             }
         }
-        at = next;
     }
     Ok(())
 }
@@ -312,29 +291,21 @@ fn collect(held_count: &mut usize) -> Result<(), Catch> {
 pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
     // Two steps: a second caller must stay catchable while it waits.
     let old = gate::block(gate::APP_SIGNALS);
-    // SAFETY: the runtime defines this word for the whole process.
-    let mode = unsafe { &__velc_xid_mode };
-    loop {
-        match mode.compare_exchange(0, 1, AcqRel, Acquire) {
-            Ok(_) => {
-                // No other task exists and none can be created until 0.
-                gate::block(u64::MAX);
-                // SAFETY: the caller's contract.
-                unsafe { call(context) };
-                mode.store(0, Release);
-                gate::restore(old);
-                return;
-            }
-            Err(1) => core::hint::spin_loop(),
-            Err(_) => break,
-        }
-    }
-    gate::block(u64::MAX);
-    threads::lock();
-    if !listed() {
+    if MODE.begin_change() {
+        // No other task exists and none can be created until the end.
+        gate::block(u64::MAX);
         // SAFETY: the caller's contract.
         unsafe { call(context) };
-        threads::unlock();
+        MODE.end_change();
+        gate::restore(old);
+        return;
+    }
+    gate::block(u64::MAX);
+    let list = LIST.lock();
+    if !listed(&list) {
+        // SAFETY: the caller's contract.
+        unsafe { call(context) };
+        drop(list);
         gate::restore(old);
         return;
     }
@@ -349,7 +320,7 @@ pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
     loop {
         let mut count = 0;
         let outcome = if install(held as *const () as usize) {
-            collect(&mut count)
+            collect(&list, &mut count)
         } else {
             Err(Catch::Refused)
         };
@@ -381,7 +352,7 @@ pub unsafe extern "C" fn __velc_synccall(call: Call, context: *mut c_void) {
     }
     // SAFETY: restores the state read above.
     unsafe { pthread_setcancelstate(cancel, ptr::null_mut()) };
-    threads::unlock();
+    drop(list);
     gate::restore(old);
 }
 

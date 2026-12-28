@@ -932,8 +932,6 @@ crates/velc-stdio/src/stream_lock.rs:give_back	fuzz	tests/fuzz scanf	ok	aarch64 
 crates/velc-stdio/src/stream_lock.rs:note_threads	fuzz	tests/fuzz scanf	ok	aarch64 1/3 regions
 crates/velc-stdio/src/stream_lock.rs:owner_id	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/stream_lock.rs:remaining_depth	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-stdio/src/stream_lock.rs:threaded	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-stdio/src/stream_lock.rs:threaded	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
 crates/velc-stdio/src/stream_lock.rs:tid	fuzz	tests/fuzz scanf	ok	aarch64 3/3 regions
 crates/velc-stdio/src/stream_lock.rs:wake_needed	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::buffer	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions

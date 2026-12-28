@@ -9,7 +9,7 @@ use core::arch::{asm, global_asm};
 use core::ffi::c_void;
 use core::mem::{MaybeUninit, offset_of, size_of};
 use core::ptr;
-use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicI32, Ordering};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 mod cancel_lease;
@@ -17,7 +17,12 @@ mod cancel_modes;
 mod cancel_state;
 mod state;
 use state::*;
-use velc_lock::{seen, sleeping::Lock, threads, vm};
+use velc_lock::{
+    seen,
+    sleeping::Lock,
+    threads::{self, LIST, LIVE, MODE},
+    vm,
+};
 
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("clone.S"));
@@ -143,8 +148,6 @@ unsafe extern "C" {
     fn __velc_free(p: *mut c_void);
     #[cfg_attr(not(test), link_name = "__velc_attr_init")]
     fn pthread_attr_init(attr: *mut Attr) -> i32;
-    static __velc_live_threads: AtomicU32;
-    static __velc_xid_mode: AtomicU32;
     fn __velc_syscall_cp(
         op: usize,
         a: usize,
@@ -408,26 +411,16 @@ unsafe fn create_held(
         (*p).priority = attr.priority;
         // From here to the unlock no change of identity begins, and one that
         // is under way finishes first. The new thread gets its result.
-        threads::lock();
-        loop {
-            match __velc_xid_mode.compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire) {
-                Ok(_) => {
-                    threads::insert(current().expose_provenance());
-                    // The program can start with the signals of the library
-                    // blocked. Both threads open them.
-                    mask &= !(3 << 32);
-                    (*p).mask = mask;
-                    break;
-                }
-                Err(2) => break,
-                Err(_) => core::hint::spin_loop(),
-            }
+        let mut list = LIST.lock();
+        if MODE.begin_threads() {
+            list.insert(current().expose_provenance());
+            // The program can start with the signals of the library
+            // blocked. Both threads open them.
+            mask &= !(3 << 32);
+            (*p).mask = mask;
         }
-        if __velc_live_threads
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
-            .is_err()
-        {
-            threads::unlock();
+        if !LIVE.join() {
+            drop(list);
             abandon(p);
             restore(mask);
             return 11;
@@ -440,8 +433,8 @@ unsafe fn create_held(
             p,
         );
         if error(id) != 0 {
-            threads::unlock();
-            __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
+            drop(list);
+            LIVE.undo();
             abandon(p);
             restore(mask);
             return 11;
@@ -459,19 +452,19 @@ unsafe fn create_held(
                 ],
             ));
             if status != 0 {
-                threads::unlock();
+                drop(list);
                 open_gate(p, false);
                 if wait_kernel(&(*p).alive, ptr::null(), false) != 0 {
                     _Exit(127);
                 }
-                __velc_live_threads.fetch_sub(1, Ordering::AcqRel);
+                LIVE.undo();
                 abandon(p);
                 restore(mask);
                 return status;
             }
         }
-        threads::insert(p.expose_provenance());
-        threads::unlock();
+        list.insert(p.expose_provenance());
+        drop(list);
         out.write(p);
         // This release is the parent's last access. A detached child can
         // finish and free itself before the parent returns from here.
@@ -556,18 +549,11 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         }
         // The last thread runs the handlers of `exit`. It stays a thread that
         // counts and has a number, because they can use both.
-        if __velc_live_threads
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                (n != 1).then(|| n - 1)
-            })
-            .is_err()
-        {
+        if !LIVE.leave() {
             restore(old);
             exit(0);
         }
-        threads::lock();
-        threads::remove(p.expose_provenance());
-        threads::unlock();
+        LIST.lock().remove(p.expose_provenance());
         let guard = Lock::from_word(&(*p).signal_lock).guard();
         (*p).tid.store(0, Ordering::Release);
         drop(guard);

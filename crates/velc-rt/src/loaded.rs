@@ -507,7 +507,7 @@ unsafe fn enter(alone: &mut Alone, template: Template) -> bool {
     TLS_TEMPLATE.set(alone, Some(template));
     unsafe {
         take_record(record);
-        reset_thread_after_fork_or_start();
+        reset_thread_after_fork_or_start(alone);
     }
     true
 }
@@ -632,7 +632,7 @@ unsafe extern "C" fn __velc_ld_module(
     // too, is inside the same gate, so the number can only fall. A thread that
     // is not counted any more is ending with its signals blocked: it runs no
     // code of the program and asks for no part. A later one gets its image from its creator.
-    let threads = super::__velc_live_threads.load(Acquire) as usize;
+    let threads = velc_lock::threads::LIVE.number();
     let Some(mut images) = Reserve::new(d.mapping, threads) else {
         return false;
     };

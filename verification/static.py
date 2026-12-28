@@ -610,7 +610,7 @@ crate_words = {
     # a pause, the futex call, and a lock that stays closed beyond a call
     "velc-lock/src/sleeping.rs": {"verifier::external_body": 1, "verifier::exec_allows_no_decreases_clause": 1, "unsafe": 4, "assume_new": 1, "asm!": 2},
     # the list of the threads, their number and the mode, which no proof has
-    "velc-lock/src/threads.rs": {"unsafe": 10, "no_mangle": 4, "global_asm!": 1},
+    "velc-lock/src/threads.rs": {"unsafe": 8},
     # the two words and the futex call
     "velc-lock/src/vm.rs": {"unsafe": 2, "no_mangle": 1, "global_asm!": 1, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
     # the atomic operations, for each type of word
@@ -685,7 +685,7 @@ makers = {
     "velc-process/src/atfork.rs": {"reopen": 1},
     "velc-process/src/standalone.rs": {"reopen": 1},
     "velc-random/src/standalone.rs": {"reopen": 1},
-    "velc-rt/src/lib.rs": {"claim": 2},
+    "velc-rt/src/lib.rs": {"claim": 3},
     "velc-rt/src/loaded.rs": {"claim": 4},
     "velc-scan/src/text.rs": {"claim": 2},
     "velc-stdio/src/sink.rs": {"claim": 1},

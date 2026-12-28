@@ -11,7 +11,7 @@ use velc_base::arch;
 use velc_base::gate;
 use velc_lock::{
     locked::{Locked, Rule},
-    threads,
+    threads::LIST,
 };
 use vstd::prelude::*;
 
@@ -226,19 +226,13 @@ unsafe fn slot<'a>(record: *mut u8, i: usize) -> &'a AtomicPtr<u8> {
 /// The caller has the lock of the keys, so no other thread makes the key again meanwhile,
 /// and every signal but 34 blocked.
 fn forget_everywhere(i: usize) {
-    // The list may be empty only while there is one thread.
-    if threads::first().load(Relaxed) != 0 {
-        threads::lock();
-        let mut at = threads::first().load(Relaxed);
-        while at != 0 {
-            // SAFETY: pthread_exit takes the thread out of the list first, and needs this
-            // lock for it. After a raw exit the record stays in the list and mapped.
-            at = unsafe {
-                slot(ptr::with_exposed_provenance_mut(at), i).store(ptr::null_mut(), Relaxed);
-                threads::link(at, threads::NEXT).read()
-            };
+    if !LIST.is_empty_for_the_only_thread() {
+        for record in LIST.lock().records() {
+            // SAFETY: a record in the list stays: pthread_exit takes the thread out first, and needs
+            // the lock for it. After a raw exit the record stays in the list and mapped.
+            unsafe { slot(ptr::with_exposed_provenance_mut(record.address()), i) }
+                .store(ptr::null_mut(), Relaxed);
         }
-        threads::unlock();
     }
     // SAFETY: a thread has its own record.
     unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);
