@@ -3,6 +3,7 @@
 #include "gaps.h"
 #include <pthread.h>
 #include <semaphore.h>
+#include <sys/resource.h>
 #include <time.h>
 
 static sem_t done, go;
@@ -16,7 +17,8 @@ static pthread_t first;
 static void *place;
 static volatile int others, moved, dirty, state, type;
 
-static void destroy(void *p) { destroyed += (int)(intptr_t)p; }
+/* No call may find the type that a destructor leaves. */
+static void destroy(void *p) { destroyed += (int)(intptr_t)p; pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, 0); }
 static void undo(void *p) { unwound += (int)(intptr_t)p; }
 static void enter(union sigval v)
 {
@@ -36,6 +38,8 @@ static void enter(union sigval v)
 	pthread_setcanceltype(PTHREAD_CANCEL_DEFERRED, &old);
 	pthread_sigmask(SIG_BLOCK, 0, &s);
 	blocked = sigismember(&s, SIGUSR1) && sigismember(&s, SIGTERM);
+	/* The next call finds them blocked again. */
+	pthread_sigmask(SIG_UNBLOCK, &s, 0);
 	pthread_setspecific(key, (void *)1);
 	count++;
 }
@@ -117,6 +121,44 @@ static void repeat(const char *name, void (*f)(union sigval), pthread_attr_t *a)
 	R("delete", timer_delete(t));
 }
 
+/* Every timer leaves with its thread, its stack and its entry in the kernel, which
+   allows only a small number of them here. */
+static long pages(void)
+{
+	long n = 0;
+	FILE *f = fopen("/proc/self/statm", "r");
+	if (fscanf(f, "%ld", &n) != 1) exit(9);
+	fclose(f);
+	return n;
+}
+static void leftovers(void)
+{
+	struct sigevent e = {.sigev_notify = SIGEV_THREAD, .sigev_notify_function = plain};
+	struct rlimit old, few;
+	struct stat tasks;
+	pthread_attr_t a;
+	timer_t t;
+	int bad = 0;
+	puts("leftovers");
+	pthread_attr_init(&a);
+	pthread_attr_setstacksize(&a, (size_t)-1 / 8);
+	e.sigev_notify_attributes = &a;
+	R("no memory", timer_create(CLOCK_MONOTONIC, &e, &t));
+	pthread_attr_setstacksize(&a, 1 << 20);
+	getrlimit(RLIMIT_SIGPENDING, &old);
+	few = old, few.rlim_cur = 60;
+	setrlimit(RLIMIT_SIGPENDING, &few);
+	long before = pages();
+	for (int i = 0; i < 200 && !bad; i++) {
+		if (timer_create(CLOCK_MONOTONIC, &e, &t)) bad = errno;
+		else bad = timer_delete(t);
+		/* Two links and one for each thread. */
+		while (stat("/proc/self/task", &tasks), tasks.st_nlink > 3) nap(1);
+	}
+	printf("bad %d stacks %d\n", bad, (pages() - before) * sysconf(_SC_PAGESIZE) > 50 << 20);
+	setrlimit(RLIMIT_SIGPENDING, &old);
+}
+
 static volatile int caught;
 static void handler(int s, siginfo_t *i, void *c) { (void)c; caught = s * 1000 + i->si_value.sival_int * 10 + (i->si_code == SI_TIMER); }
 
@@ -139,10 +181,12 @@ int main(void)
 	pthread_attr_setstacksize(&a, 300000);
 	repeat("attributes", measured, &a);
 
+	leftovers();
+
 	puts("failures");
 	struct sigevent e = {.sigev_notify = SIGEV_THREAD, .sigev_notify_function = plain, .sigev_value.sival_int = 8};
 	/* With SIGEV_THREAD and a bad clock musl waits forever: its new thread is
-	   cancelled before it answers. */
+	   cancelled before it answers. threads/timer_async.c has that case. */
 	e.sigev_notify = SIGEV_NONE;
 	R("bad clock", timer_create(12345, &e, &t));
 	printf("untouched %d\n", t == (timer_t)(intptr_t)1234);

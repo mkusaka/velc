@@ -75,6 +75,7 @@ intparse	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} -
 wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/
 thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread
 thread	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
+thread	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads timer_async
 tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
 tsd	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
 tsd	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor

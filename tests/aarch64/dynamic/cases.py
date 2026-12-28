@@ -208,10 +208,11 @@ def case_timer_tls(b):
     for i in range(36):
         b.so(f"m/lib{i}.so", f"__thread int v{i} = {i}; __thread char pad{i}[{i * 7 + 1}]; "
              f"int *get{i}(void) {{ return pad{i}[{i * 7}]++ ? 0 : &v{i}; }}", crt=False)
+    b.so("m/full.so", "__thread char full[8000] = {1, [7999] = 2}; char *get(void) { return full; }", crt=False)
     b.exe("""#include <signal.h>
 #include <time.h>
-int *get0(void); static __thread int own = 5; static int *(*g[36])(void); static sem_t done; static int bad, calls;
-static void call(union sigval v) { bad += own++ != 5; int *p = get0(); bad += !p || (*p)++ != 0;
+int *get0(void); static __thread int own = 5; static int *(*g[36])(void); static char *(*full)(void); static sem_t done; static int bad, calls, idle = 2;
+static void call(union sigval v) { if (idle) { idle--; sem_post(&done); return; } char *f = full(); bad += f[0]++ != 1 || f[7999]++ != 2; bad += own++ != 5; int *p = get0(); bad += !p || (*p)++ != 0;
   for (int i = 1; i < 36; i += 1 + calls % 2) { p = g[i](); bad += !p || (*p)++ != i; }
   calls++; sem_post(&done); if (calls % 3 == 0) pthread_exit(0); }
 int main(void) { char n[32]; timer_t t; sem_init(&done, 0, 0);
@@ -219,7 +220,11 @@ int main(void) { char n[32]; timer_t t; sem_init(&done, 0, 0);
   say("%d", timer_create(CLOCK_MONOTONIC, &e, &t));
   for (int i = 1; i < 36; i++) { sprintf(n, "m/lib%d.so", i);
     void *h = dlopen(n, RTLD_NOW); if (!h) say("%s", why()); sprintf(n, "get%d", i); g[i] = dlsym(h, n); }
-  for (int i = 0; i < 12; i++) { timer_settime(t, 0, &(struct itimerspec){{0, 0}, {0, 1000000}}, 0); sem_wait(&done); }
+  // The first calls use no library. The image of this thread comes after that of the timer and stays as it is.
+  void *h = dlopen("m/full.so", RTLD_NOW); if (!h) say("%s", why()); full = dlsym(h, "get"); char *mine = 0;
+  for (int i = 0; i < 14; i++) { timer_settime(t, 0, &(struct itimerspec){{0, 0}, {0, 1000000}}, 0); sem_wait(&done);
+    if (i == 2) memset(mine = full(), 7, 8000); }
+  for (int i = 0; i < 8000; i++) bad += mine[i] != 7;
   say("bad %d calls %d", bad, calls); return 0; }""", "-Wl,-rpath,$ORIGIN/m", libs=["m/lib0.so"])
     return [(["./main"], {})]
 
