@@ -79,6 +79,7 @@ def file_for(name):
     if crate=="velc_stdio" and path[:1]==["streams"] and len(path)>2 and path[1] in {"popen","memstream","wide_streams","perror","stdio_ext","cookie","err"}: path.pop(0)
     if crate=="velc" and project=="string" and path[:2]==["wide","wide_ops"]: path.pop(0)
     if crate=="velc" and project=="string" and path[:2]==["wide","column_width"]: path[:2]=["width"]
+    if crate=="velc" and project=="path" and path[0]=="scans": project="bytes"
     module = path[0] if len(path) > 1 else ("lib" if crate == "velc" else "standalone")
     return f"crates/velc-{project}/src/{module}.rs"
 
@@ -117,7 +118,7 @@ def validate(known):
             # resolving addresses. Alias metadata is a separate ELF property.
             direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
                       and k.removeprefix("velc::").split("::")[:-1] in
-                      (["velc_sigmask"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_jump"], ["velc_dup"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
+                      (["velc_sigmask"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_jump"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
                 "named_adapter_in_verus": direct, "anchors": anchors,
