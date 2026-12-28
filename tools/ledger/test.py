@@ -123,6 +123,26 @@ load!(b, const u16);
                         "velc-one/src/other.rs": "macro_rules! load { () => { 1 } }\nfn f() { load!(); }"})
         self.assertEqual({r["arch"] for r in rows}, {"aarch64"})
 
+    # What crates/velc-contract does: the macro of an entry gets the name of the macro that it calls.
+    HANDED = '''
+macro_rules! linked { ($($name:ident)+) => { $($name! { declare })+ }; }
+macro_rules! defined { ($($name:ident)+) => { $($name! { compare })+ }; }
+macro_rules! declare { ($name:ident) => { unsafe extern "C" { fn $name(); } }; }
+macro_rules! compare { ($name:ident) => { unsafe fn as_agreed() { unsafe { $name() } } }; }
+macro_rules! entry { ($side:ident) => { $side! { entry } }; }
+linked! { entry }
+'''
+
+    def test_macro_by_a_handed_name(self):
+        rows = one(self.HANDED)
+        self.assertEqual(brief(rows, "kind", "context"),
+                         [("unsafe-extern", "shipped"), ("unsafe-fn", "unbuilt"), ("unsafe-block", "unbuilt")])
+        rows = one(self.HANDED + "defined! { entry }")
+        self.assertEqual({r["context"] for r in rows}, {"shipped"})
+        # Another name would take the rows out of every unit.
+        with self.assertRaises(SystemExit):
+            one(self.HANDED.replace("compare", "check"))
+
     def test_verus_inside_a_macro(self):
         rows = one('''
 macro_rules! word { ($m:ident) => { mod $m { verus! {

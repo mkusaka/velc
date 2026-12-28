@@ -537,12 +537,16 @@ def short(text, limit=240):
 
 
 # crates/velc-contract: an entry is a macro that calls the macro whose name it is given.
-HANDED = {"linked": "declare", "defined": "check"}
+HANDED = {"linked": "declare", "defined": "compare"}
 
 
 def expansions(facts):
     """Where each macro is used, under which conditions."""
     uses = collections.defaultdict(list)
+    for path, fact in facts.items():
+        # With another name in the source, the rows of an entry would belong to no unit.
+        if "linked" in fact["macros"] and (lost := {*HANDED, *HANDED.values()} - set(fact["macros"])):
+            raise SystemExit(f"{path}: no macro {' '.join(sorted(lost))}, which HANDED names")
     for path, fact in facts.items():
         for name, around, cfg in fact["uses"]:
             uses[name].append((path, around, cfg))

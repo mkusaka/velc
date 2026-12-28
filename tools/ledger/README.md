@@ -127,7 +127,7 @@ the external input of a component.
 ## Independent count
 
 `crosscheck.py` compiles every unit with the lint `unsafe_code` of rustc and
-compares places, not only numbers:
+compares places, not only numbers. The group `verify` of `tools/aarch64/check.sh` runs it:
 
 ```sh
 tools/ledger/ledger.py --json ROWS
