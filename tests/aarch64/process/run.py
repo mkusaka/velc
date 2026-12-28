@@ -165,6 +165,7 @@ def main():
     p.add_argument("--velc", type=pathlib.Path, required=True, help="directory with libc.a or libvelc.a, and crt1.o")
     p.add_argument("--out", type=pathlib.Path)
     a = p.parse_args()
+    a.musl, a.velc = a.musl.resolve(), a.velc.resolve()  # The programs run in another directory.
     if platform.machine() not in ("aarch64", "x86_64"):
         raise SystemExit("native aarch64 or x86_64 required")
     rows, bad = {}, 0

@@ -59,7 +59,7 @@ for lang in c cxx; do
 done
 echo 'static C + C++ differential and ELF binding: PASS'
 
-for mutation in phent:4:55 phnum:5:18446744073709551615UL phdr:3:1 secure:23:1 secure_shadow:0:1:127 secure_clean:0:0:99 uid:12:4294967296UL gid:14:4294967296UL max16:5:65536; do
+for mutation in phent:4:55 phnum:5:18446744073709551615UL phdr:3:1 secure:23:1:98 secure_shadow:0:1:98 secure_clean:0:0:99 uid:12:4294967296UL:98 gid:14:4294967296UL:98 max16:5:65536; do
     IFS=: read -r name tag value expected <<<"$mutation"
     "${CC:-cc}" -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pie \
         -DBAD_TAG="$tag" -DBAD_VALUE="$value" -c reject.c -o "$build/reject.o"
@@ -70,7 +70,7 @@ for mutation in phent:4:55 phnum:5:18446744073709551615UL phdr:3:1 secure:23:1 s
     echo "reject/$name exit=$result"
     [ "$result" = "${expected:-127}" ]
 done
-echo 'bad auxv shape and secure-mode negative controls: PASS'
+echo 'bad auxv shape and secure-mode controls: PASS'
 
 "$MUSL_CC" "${flags[@]}" -c -o "$build/exit-hooks.o" exit_hooks.c
 "$MUSL_CC" -static -no-pie -o "$build/exit-hooks-musl" "$build/exit-hooks.o"

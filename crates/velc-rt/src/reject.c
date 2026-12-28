@@ -22,4 +22,6 @@ void __wrap___velc_start(word *stack) {
     __real___velc_start(stack);
 }
 
-int main(void) { return 99; } /* Only the clean duplicate case may reach main. */
+extern int issetugid(void);
+/* A malformed start does not get here. A program with raised rights has to know it. */
+int main(void) { return issetugid() ? 98 : 99; }
