@@ -93,7 +93,7 @@ def build(work, musl, velc, name):
     commands = [["gcc", "-std=gnu11", "-O1", "-fno-builtin", "-fPIC", "-w", "-nostdinc", "-isystem", musl / "include",
                  "-c", HERE / f"{name}.c", "-o", obj]]
     for side, first, last in (("musl", [lib / "crt1.o", lib / "crti.o"], [lib / "crtn.o"]), ("velc", [velc / "crt1.o"], [])):
-        libc = (lib if side == "musl" else velc) / "libc.a"
+        libc = lib / "libc.a" if side == "musl" else next(p for p in (velc / "libc.a", velc / "libvelc.a") if p.exists())
         programs["static", side] = work / f"{name}-static-{side}"
         commands.append(["gcc", "-static", "-no-pie", "-nostdlib", "-o", programs["static", side], *first, obj,
                          "-Wl,--start-group", libc, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *last])
@@ -111,13 +111,13 @@ def build(work, musl, velc, name):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--musl", type=pathlib.Path, required=True, help="musl install prefix")
-    p.add_argument("--velc", type=pathlib.Path, required=True, help="lib directory made by sdk.py")
+    p.add_argument("--velc", type=pathlib.Path, required=True, help="lib directory made by sdk.py, or target/velc")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--out", type=pathlib.Path)
     p.add_argument("--show", type=int, default=10)
     a = p.parse_args()
-    if platform.machine() != "aarch64":
-        raise SystemExit("native aarch64 required")
+    if platform.machine() not in ("aarch64", "x86_64"):
+        raise SystemExit("native aarch64 or x86-64 required")
     with tempfile.TemporaryDirectory(prefix="velc-locale-") as work:
         work = pathlib.Path(work)
         path, text = locale_files(work), catalogues(work)

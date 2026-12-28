@@ -63,6 +63,21 @@ class Member:
         return next(i for i, s in enumerate(self.elf.sections) if wanted(s))
 
 
+def forget(blob, name, other):
+    """An object that refers to another symbol wherever it refers to `name`."""
+    m = Member(blob)
+    old, new = m.symbol(name), m.symbol(other)
+    changed = 0
+    for at, s in zip(m.at, m.elf.sections):
+        for k in range(at, at + s.size, 24) if s.type == 4 and not s.name.endswith(".eh_frame") else ():
+            info, = struct.unpack_from("<Q", m.blob, k + 8)
+            if info >> 32 == old:
+                struct.pack_into("<Q", m.blob, k + 8, new << 32 | info & 0xFFFFFFFF)
+                changed += 1
+    assert changed, f"nothing refers to {name}"
+    return bytes(m.blob)
+
+
 def moved(machine, kind):
     """A unit with a reference to the private symbol MIDDLE, 16 bytes behind the start of another section, and
     its members (right), and the members with a reference to the start of that section and 16 in the addend."""

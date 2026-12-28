@@ -57,6 +57,7 @@ for group; do
         suite archive-wrong python3 tests/archive/wrong.py "$work/objs" "$lib/libc.a"
         suite archive-split bash tests/archive-split/check.sh
         suite hooks sh -c 'python3 tests/archive/hooks.py "$@" && python3 tests/archive/hooks.py --wrong "$@"' hooks "$work/objs" "$lib"
+        suite needs sh -c 'python3 tests/archive/needs.py "$@" && python3 tests/archive/needs.py --wrong "$@"' needs "$musl" "$work/objs" "$lib"
         suite foreign python3 tests/archive/foreign.py "$lib"
         suite size python3 tests/archive/size.py "$musl" "$lib"
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
