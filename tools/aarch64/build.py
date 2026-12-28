@@ -15,9 +15,10 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "verification"))
+sys.path[:0] = [str(ROOT / "verification"), str(ROOT / "tools")]
 sys.dont_write_bytecode = True
 import components  # noqa: E402
+import crates  # noqa: E402
 
 # Outlined atomics would call libgcc helpers and a host getauxval.
 # -Cmetadata goes into the mangled names: a crate of a program that has the name of one of ours, such
@@ -47,21 +48,23 @@ def units(names):
         yield unit, f"crates/velc-{crate}/src/standalone.rs", f"velc_{crate}", "2024"
 
 
-def compile_one(item, out, verus):
+def compile_one(item, out, verus, below):
     unit, source, crate, edition = item
-    command = ["rustc", "--crate-name", crate, "--edition", edition, *FLAGS,
+    imports = below.imports("rustc")
+    command = ["rustc", "--crate-name", crate, "--edition", edition, *FLAGS, *imports,
                "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
                "--emit=obj", "-o", str(out / f"{unit}.o"), source]
     run = subprocess.run(command, cwd=ROOT, text=True, capture_output=True,
                          env={**os.environ, "RUSTC_BOOTSTRAP": "0"})
+    below.imports("rustc")
     (out / f"{unit}.log").write_text(run.stderr)
     return unit, run.returncode, run.stderr
 
 
-def lint_one(item, out, verus):
+def lint_one(item, out, verus, below):
     """Clippy and rustfmt. No object is written."""
     unit, source, crate, edition = item
-    command = ["clippy-driver", "--crate-name", crate, "--edition", edition, *FLAGS,
+    command = ["clippy-driver", "--crate-name", crate, "--edition", edition, *FLAGS, *below.imports("rustc"),
                "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
                "--emit=metadata", "-o", str(out / f"{unit}.rmeta"), source]
     run = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
@@ -82,11 +85,14 @@ def main():
     if platform.machine() != "aarch64" or platform.system() != "Linux":
         raise SystemExit("this lane requires native Linux aarch64")
     args.out.mkdir(parents=True, exist_ok=True)
+    below = crates.of(ROOT, args.out / "crates", args.verus)
+    if below.make(plain=True, lint=args.lint):
+        return 1
     selected = [u for u in units(None) if not args.only or u[0] in args.only]
     failed = {}
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for unit, code, log in pool.map(
-                lambda u: (lint_one if args.lint else compile_one)(u, args.out, args.verus), selected):
+                lambda u: (lint_one if args.lint else compile_one)(u, args.out, args.verus, below), selected):
             if code:
                 if not args.lint:
                     (args.out / f"{unit}.o").unlink(missing_ok=True)

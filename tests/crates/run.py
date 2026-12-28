@@ -5,7 +5,7 @@ usage: run.py OUT VERUS     VERUS has verus, z3 and libvstd.rlib
 
 `upper` uses each kind of thing that `lower` has. Each file in `bad` uses one wrongly and has
 to be refused. Then come false libraries, which Verus itself takes: tools/crates.py must
-refuse all of them. If Verus refuses one some day, this fails too, and the seal can do less.
+refuse all of them, for a crate and for a unit that imports one. If Verus refuses one some day, this fails too, and the seal can do less.
 """
 import os
 import pathlib
@@ -60,7 +60,7 @@ def proved(what, name):
 def refused(what, name, why):
     """For this reason, and nothing is left that another crate could use."""
     _, wrong = build.verify(name)
-    left = [p.name for p in (*build.outputs(name, "verus"), build.seal(name)) if p.exists()]
+    left = [p.name for p in (*build.outputs(name, "verus"), build.seal(name, "verus")) if p.exists()]
     expect(what, wrong is not None and re.search(why, wrong) and not left, f"{wrong}; left: {left}")
 
 
@@ -109,9 +109,9 @@ library = (sealed / "liblower.rmeta").read_bytes()
 (sealed / "liblower.rmeta").write_bytes((out / "other/liblower.rmeta").read_bytes())
 refused("another library beside the right .vir", "upper", UNPROVED)
 (sealed / "liblower.rmeta").write_bytes(library)
-build.seal("lower").rename(out / "lower.seal")
+build.seal("lower", "verus").rename(out / "lower.seal")
 refused("a lower crate without a seal", "upper", UNPROVED)
-(out / "lower.seal").rename(build.seal("lower"))
+(out / "lower.seal").rename(build.seal("lower", "verus"))
 put("lower", lower + "// changed\n")
 refused("an edit below that is not proved yet", "upper", UNPROVED)
 put("lower", lie)
@@ -130,5 +130,60 @@ put("lower", lower)
 put("upper", upper)
 proved("lower, proved again", "lower")
 proved("upper, proved again", "upper")
+
+# A unit imports the crates too. It is no crate of the build, so nothing but `imports` stands before it.
+unit = out / "unit.rs"
+unit.write_text("#![no_std]\nuse vstd::prelude::*;\nverus! {\n#[unsafe(no_mangle)]\n"
+                "#[verifier::assume_unsupported_attributes]\npub extern \"C\" fn unit() -> (r: u32) ensures r * 2 == 8 { lower::half(8) / 2 + 2 }\n}\n")
+
+
+def options(chain):
+    """What a tool gets for a unit, or None."""
+    try:
+        return build.imports(chain)
+    except crates.Stale:
+        return None
+
+
+def of_unit(chain):
+    """The object of the unit."""
+    made = out / f"unit-{chain}.o"
+    made.unlink(missing_ok=True)
+    line = [f"{tools}/verus", "--compile"] if chain == "verus" else ["rustc", "--extern", f"vstd={tools}/libvstd.rlib", f"-Ldependency={tools}"]
+    run = subprocess.run([*line, "--crate-name", "unit", *crates.flags(os.uname().machine), *build.imports(chain), "--emit=obj", "-o", str(made), str(unit)],
+                         text=True, capture_output=True, env={**os.environ, "VERUS_Z3_PATH": f"{tools}/z3", "RUSTC_BOOTSTRAP": "0"})
+    return (made.read_bytes() if run.returncode == 0 else None), run.stderr
+
+
+for name in ("lower", "upper"):
+    wrong = build.compile(name, lint=False)
+    expect(f"{name} compiles again", wrong is None, wrong)
+objects = [of_unit(chain) for chain in ("verus", "rustc")]
+expect("a unit that imports lower is the same object", objects[0][0] and objects[0][0] == objects[1][0], [log for _, log in objects])
+for chain, name in (("verus", "lower.vir"), ("verus", "liblower.rmeta"), ("verus", "lower.seal"), ("rustc", "liblower.rmeta"), ("rustc", "lower.seal")):
+    path = out / "sealed" / chain / name
+    right = path.read_bytes()
+    other_ = {"lower.vir": out / "lie/lower.vir", "liblower.rmeta": out / "other/liblower.rmeta",
+              "lower.seal": build.seal("lower", "rustc" if chain == "verus" else "verus")}[name].read_bytes()
+    for what, instead in (("another", other_), ("no", None)):
+        path.unlink()
+        if instead:
+            path.write_bytes(instead)
+        expect(f"{what} {name} of {chain}: refused for a unit", options(chain) is None)
+        path.write_bytes(right)
+    expect(f"the right {name} of {chain} is taken again", options(chain) is not None)
+put("lower", lower + "// changed\n")
+expect("libraries of an older source: refused for a unit", options("verus") is None and options("rustc") is None)
+put("upper", FRAME % (HERE / "bad/precondition.rs").read_text())
+put("lower", lower)
+expect("also if only the last crate is older", options("verus") is None and options("rustc") is None)
+put("upper", upper)
+expect("the sources of the libraries again", options("verus") is not None and options("rustc") is not None)
+# No other tool gives Verus a .vir. liveness.py has models only, and this file has the false ones.
+root = HERE.parents[1]
+own = {"tools/crates.py", "tests/crates/run.py", "verification/liveness.py"}
+others = {str(p.relative_to(root)) for part in ("tools", "verification", "tests") for p in (root / part).rglob("*") if p.suffix in (".py", ".sh")
+          and re.search(r"--import\b(?!s)", p.read_text(errors="replace"))} | {n for n in ("Makefile",) if "--import " in (root / n).read_text()}
+expect("only tools/crates.py passes a .vir to units", others == own, f"{sorted(others ^ own)}")
 print(f"{bad} wrong" if bad else "all as expected")
 sys.exit(bool(bad))

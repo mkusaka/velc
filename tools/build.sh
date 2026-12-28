@@ -24,18 +24,23 @@ tmp=$(mktemp -d target/.matrix-XXXXXXXX)
 trap 'rm -rf -- "$tmp"' EXIT
 stage="$tmp/common"
 mkdir "$stage"
+# The crates that the units import. Each unit asks for them again, and gets nothing that is not proved as it is now.
+export VELC_CRATES=$tmp/crates
+crates=(python3 tools/crates.py --out "$VELC_CRATES" --verus "$VERUS_DIR")
+"${crates[@]}"
 # The startup/TLS runtime is deliberately separated from the verified
 # memory object. It must never acquire FS ownership inside another libc.
 runtime=(--crate-name velc_runtime --crate-type lib --edition 2024 -Cpanic=abort
          -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit obj
          -D warnings crates/velc-rt/src/standalone.rs)
-verus --output-json --compile "${runtime[@]}" -o "$stage/runtime.o" >"$stage/runtime-verification.json"
+mapfile -t proved < <("${crates[@]}" --imports verus) && wait $!
+mapfile -t plain < <("${crates[@]}" --imports rustc) && wait $!
+verus --output-json --compile "${proved[@]}" "${runtime[@]}" -o "$stage/runtime.o" >"$stage/runtime-verification.json"
 python3 crates/velc-rt/src/verification_check.py "$stage/runtime-verification.json"
-rustc "${runtime[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$stage/runtime-rustc.o"
+rustc "${plain[@]}" "${runtime[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$stage/runtime-rustc.o"
 cmp "$stage/runtime.o" "$stage/runtime-rustc.o"
 "${CC:-cc}" -c crates/velc-rt/src/crt1.S -o "$stage/crt1.o"
 "${CC:-cc}" -DVELC_STATIC_PIE -c crates/velc-rt/src/crt1.S -o "$stage/rcrt1.o"
-python3 tools/crates.py --out "$tmp/crates" --verus "$VERUS_DIR"
 ./tools/static.sh "$stage"
 "${CC:-cc}" -c crates/velc-ldso/src/Scrt1_x86_64.S -o "$stage/Scrt1.o"
 for mode in "${modes[@]}"; do
@@ -52,13 +57,15 @@ for mode in "${modes[@]}"; do
           -C codegen-units=1 -C metadata=velc -C opt-level=3 -C panic=abort -C relocation-model=pic
           -C target-cpu=x86-64 -C force-unwind-tables=no
           "${cfg[@]}" crates/velc-ffi/src/lib.rs)
-    verus --output-json --compile "${opts[@]}" -o "$stage/verified.o" > "$stage/verification.json"
+    verus --output-json --compile "${proved[@]}" "${opts[@]}" -o "$stage/verified.o" > "$stage/verification.json"
     python3 verification/check.py "$stage/verification.json"
     # The ordinary compiler, using the identical no_std source with ghost code
     # erased, must emit byte-for-byte the same object as the verification path.
-    rustc "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$stage/normal.o"
+    rustc "${plain[@]}" "${opts[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$stage/normal.o"
     cmp "$stage/normal.o" "$stage/verified.o"
     cp "$stage/verified.o" "$stage/velc.o"
+    "${crates[@]}" --imports verus >/dev/null
+    "${crates[@]}" --imports rustc >/dev/null
     list=$(python3 verification/components.py members)
     read -r -a members <<< "$list"
     # libc.so is made of the whole units. A program gets a member for each function.

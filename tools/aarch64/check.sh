@@ -47,10 +47,9 @@ for group; do
     case $group in
     build)
         suite build python3 tools/aarch64/build.py --out "$work/objs" --verus "$verus" --jobs "$jobs"
-        suite crates python3 tools/crates.py --plain --out "$work/crates" --verus "$verus"
         suite lint python3 tools/aarch64/build.py --lint --out "$work/lint" --verus "$verus" --jobs "$jobs"
         suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk"
-        [[ ! -e $log/build.failed && ! -e $log/crates.failed && ! -e $log/sdk.failed ]] || exit 1
+        [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1
         suite linked python3 verification/contracts.py --archive "$lib/libc.a"
         suite names python3 verification/entries.py aarch64 --check "$work"/objs/*.o
         suite archive-same python3 tools/archive_check.py "$work/objs" "$lib/libc.a"
@@ -69,7 +68,6 @@ for group; do
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
         suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
-        suite crates-proof python3 tools/crates.py --out "$work/crates-proof" --verus "$verus"
         suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus"
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"

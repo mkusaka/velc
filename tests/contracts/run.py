@@ -26,7 +26,8 @@ import sys
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path[:0] = [str(HERE), str(ROOT / "tools/aarch64"), str(ROOT / "verification")]
+sys.path[:0] = [str(HERE), str(ROOT / "tools"), str(ROOT / "tools/aarch64"), str(ROOT / "verification")]
+import crates  # noqa: E402
 import table  # noqa: E402
 
 ARCH = platform.machine()
@@ -89,7 +90,7 @@ def compiled(unit, out, args):
     source, crate, edition, flags = UNITS[unit]
     done = run(["rustc", "--crate-name", crate, "--edition", edition, "--crate-type=lib", *FLAGS, *flags, "-Cpanic=abort",
                 "-Copt-level=3", "-Crelocation-model=pic", "-Ccodegen-units=1", "-Cforce-unwind-tables=no", "--cap-lints=allow",
-                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", "--emit=obj", "-o", str(out / f"{unit}.o"), source],
+                "--extern", f"vstd={args.verus}/libvstd.rlib", "-L", f"dependency={args.verus}", *IMPORTS, "--emit=obj", "-o", str(out / f"{unit}.o"), source],
                cwd=out)
     return done.stdout if done.returncode else None
 
@@ -169,7 +170,7 @@ def summary(line, failures):
 
 
 def main():
-    global UNITS, HOOKS, CORE, PANIC
+    global UNITS, HOOKS, CORE, PANIC, IMPORTS
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--verus", type=pathlib.Path, required=True)
     parser.add_argument("--lib", type=pathlib.Path, required=True)
@@ -186,6 +187,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "rust-toolchain.toml", args.out)  # units are compiled there, perhaps outside this tree
     UNITS, HOOKS, CORE, PANIC = units(), hooks(), core_library(), args.out / "panic.o"
+    IMPORTS = crates.made(args.tree, args.out / "crates", args.verus).imports("rustc")
     subprocess.run([os.environ.get("CC", "cc"), "-O1", "-ffreestanding", "-fno-stack-protector", "-c", str(HERE / "panic.c"), "-o", str(PANIC)], check=True)
     if args.wrong:
         rows = [l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]]

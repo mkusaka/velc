@@ -54,7 +54,7 @@ class Source:
         files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*.rs"))
         facts = ledger.scan(ROOT, files)
         units = ledger.units()
-        ways, mounted = ledger.reach(facts, units, ROOT)
+        ways, mounted = ledger.reach(facts, units, ROOT, imported=True)
         self.names = ledger.Names(facts, ways, mounted)
         self.contracts, self.types = {}, set()
         rows = [r for r in ledger.ledger(facts, units) if r["kind"] == "external-body"]

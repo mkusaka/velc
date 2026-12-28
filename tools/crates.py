@@ -2,6 +2,8 @@
 """Prove and compile the crates that import each other, in the order of their dependencies.
 
 usage: crates.py --out DIR --verus DIR [--plain] [CRATE...]
+       crates.py --out DIR --verus DIR --imports verus|rustc     print the options with which a unit gets them, one
+                                                                 for each line, if they are those of the source as it is
 
 The crates are those of docs/porting/structure/crates.tsv that are `built`, and a crate gets
 no other library than those that it `uses` there. --verus has verus, z3 and libvstd.rlib.
@@ -13,8 +15,12 @@ has to be the same in both. With --plain only the chain of rustc runs and nothin
 Verus believes every .vir that it gets, and writes one before it proves anything. So
 beside the outputs of a crate that is proved there is a seal: the digests of everything that went
 in (tools, flags, environment, sources, the seals below) and of everything that came out. A crate
-may rest only on crates whose seals agree with the files as they are now. What the seal
+may rest only on crates whose seals agree with the files as they are now, and `Crates.imports` is the
+only way in which a unit gets one. The chain of rustc has seals too. What the seal
 checks and what not is in docs/assumptions.md; tests/crates/run.py tries to get around it.
+
+While the files of velc-base move there, some of them are still in shared folders that units include
+as well. The column `shared` of crates.tsv names these folders; they count as files of the crate.
 """
 import argparse
 import csv
@@ -36,12 +42,20 @@ PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 KEPT = ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME", "TMPDIR")
 
 
+def built(root=ROOT):
+    with (root / "docs/porting/structure/crates.tsv").open() as table:
+        return {row["crate"]: row for row in csv.DictReader(table, delimiter="\t", quoting=csv.QUOTE_NONE) if row["built"]}
+
+
 def graph(root=ROOT):
     """Every crate that is there with the crates that it imports, each one after those."""
-    with (root / "docs/porting/structure/crates.tsv").open() as table:
-        rows = {row["crate"]: row for row in csv.DictReader(table, delimiter="\t", quoting=csv.QUOTE_NONE)}
-    built = [c for c, row in rows.items() if row["built"]]
-    return {c: [u for u in rows[c]["uses"].split() if u in built] for c in built}
+    rows = built(root)
+    return {c: [u for u in row["uses"].split() if u in rows] for c, row in rows.items()}
+
+
+def shared(root=ROOT):
+    """The folders outside of each crate that belong to it for now."""
+    return {c: (row.get("shared") or "").split() for c, row in built(root).items()}
 
 
 def flags(machine):
@@ -57,23 +71,29 @@ def sha(path):
 
 
 @functools.cache
-def tools(verus):
-    """The digests of what proves: the verifier, the solver, the library with its contracts, the compiler and core."""
+def tools(verus, chain):
+    """The digests of what proves: the verifier, the solver, the library with its contracts, the compiler and core.
+    rustc uses only the last three."""
     sysroot = subprocess.run(["rustc", "--print", "sysroot"], check=True, text=True, capture_output=True, cwd=ROOT).stdout.strip()
     lib = pathlib.Path(sysroot) / "lib"
     driver, core = list(lib.glob("librustc_driver-*")), list(lib.glob("rustlib/*/lib/libcore-*.rlib"))
     if not driver or not core:
         raise SystemExit(f"no compiler in {lib}")
-    return {name: sha(verus / name) for name in ("verus", "rust_verify", "z3", "libvstd.rlib", "vstd.vir")} \
+    names = ("verus", "rust_verify", "z3", "libvstd.rlib", "vstd.vir") if chain == "verus" else ("libvstd.rlib",)
+    return {name: sha(verus / name) for name in names} \
         | {str(p.relative_to(lib)): sha(p) for p in sorted(driver + core)}
+
+
+class Stale(SystemExit):
+    """A library is not the one of the source."""
 
 
 class Crates:
     """The crates of one tree and what was made of them."""
 
-    def __init__(self, uses, root, out, verus, machine=None):
-        self.uses, self.root, self.out, self.verus = uses, root, out, verus
-        self.flags = flags(machine or os.uname().machine)
+    def __init__(self, uses, root, out, verus, machine=None, shared=None, more=()):
+        self.uses, self.root, self.out, self.verus, self.shared = uses, root, out, verus, shared or {}
+        self.flags = [*flags(machine or os.uname().machine), *more]
 
     def name(self, crate):
         return crate.replace("-", "_")
@@ -88,6 +108,10 @@ class Crates:
 
     def source(self, crate):
         return f"crates/{crate}/src/lib.rs"
+
+    def homes(self, crate):
+        """The folders of its files."""
+        return [self.root / f"crates/{folder}/src" for folder in (crate, *self.shared.get(crate, ()))]
 
     def outputs(self, crate, chain):
         name = self.name(crate)
@@ -114,14 +138,20 @@ class Crates:
         """Files that the compiler read and that are no part of the crate."""
         text = (self.out / chain / f"{self.name(crate)}.d").read_text()
         text = "\n".join(line for line in text.splitlines() if not line.startswith("#")).replace("\\\n", " ")
-        home = (self.root / self.source(crate)).parent.resolve()
+        homes = [home.resolve() for home in self.homes(crate)]
         read = {p.replace("\\ ", " ") for rule in text.splitlines() for p in re.split(r"(?<!\\) +", rule.partition(": ")[2].strip()) if p}
-        return sorted(p for p in read if not (self.root / p).resolve().is_relative_to(home))
+        return sorted(p for p in read if not any((self.root / p).resolve().is_relative_to(home) for home in homes))
 
     def compile(self, crate, lint=True):
         """The chain of rustc. The answer is the log of an error."""
         (self.out / "rustc").mkdir(parents=True, exist_ok=True)
-        line = self.command(crate, "rustc")
+        made, seal = self.outputs(crate, "rustc"), self.seal(crate, "rustc")
+        for path in (*made, seal):
+            path.unlink(missing_ok=True)
+        for name in self.below(crate):
+            if not self.sealed(name, "rustc"):
+                return f"it rests on {name}, which is not compiled as it is now"
+        line, before = self.command(crate, "rustc"), self.inputs(crate, "rustc")
         if lint:
             form = self.run(["rustfmt", "--edition=2024", "--check", self.source(crate)])
             if form.returncode:
@@ -131,40 +161,62 @@ class Crates:
             if clippy.returncode:
                 return clippy.stderr
         run = self.run(["rustc", *line], RUSTC_BOOTSTRAP="0")
-        if run.returncode:
-            return run.stderr
-        if strange := self.strangers(crate, "rustc"):
-            return f"it includes files of others: {strange}"
+        wrong = run.stderr or "no result" if run.returncode else None
+        if not wrong and (strange := self.strangers(crate, "rustc")):
+            wrong = f"it includes files of others: {strange}"
+        if not wrong and self.inputs(crate, "rustc") != before:
+            wrong = "its files changed meanwhile"
+        if wrong:
+            for path in made:
+                path.unlink(missing_ok=True)
+            return wrong
+        self.close(crate, "rustc", before)
         return None
 
-    def inputs(self, crate):
-        files = sorted(p for p in (self.root / self.source(crate)).parent.rglob("*") if p.is_file())
-        return {"tools": tools(self.verus), "flags": self.flags, "uses": self.uses[crate],
+    def inputs(self, crate, chain):
+        files = sorted(p for home in self.homes(crate) for p in home.rglob("*") if p.is_file())
+        return {"tools": tools(self.verus, chain), "flags": self.flags, "uses": self.uses[crate],
                 "sources": {str(p.relative_to(self.root)): sha(p) for p in files},
-                "below": {name: sha(self.seal(name)) for name in self.below(crate)}}
+                "below": {name: sha(self.seal(name, chain)) for name in self.below(crate)}}
 
-    def seal(self, crate):
-        return self.out / "verus" / f"{self.name(crate)}.seal"
+    def seal(self, crate, chain):
+        return self.out / chain / f"{self.name(crate)}.seal"
 
-    def sealed(self, crate):
-        """Whether the outputs are those of a proof of what is there now."""
+    def close(self, crate, chain, before):
+        self.seal(crate, chain).write_text(json.dumps(
+            {"proved": chain == "verus", "in": before, "out": {p.name: sha(p) for p in self.outputs(crate, chain)}}, indent=1) + "\n")
+
+    def sealed(self, crate, chain):
+        """Whether the outputs are those of a proof, or for rustc of a compilation, of what is there now."""
         try:
-            seal = json.loads(self.seal(crate).read_text())
-            return seal["proved"] is True and seal["in"] == self.inputs(crate) and seal["out"] == {p.name: sha(p) for p in self.outputs(crate, "verus")}
+            seal = json.loads(self.seal(crate, chain).read_text())
+            return (seal["proved"] is (chain == "verus") and seal["in"] == self.inputs(crate, chain)
+                    and seal["out"] == {p.name: sha(p) for p in self.outputs(crate, chain)})
         except (OSError, ValueError, KeyError):
             return False
+
+    def imports(self, chain):
+        """The options with which a unit gets all crates. Ask before the unit is compiled and again after it."""
+        at = self.out / chain
+        line = [f"-Ldependency={at}"]
+        for crate in self.uses:
+            if not self.sealed(crate, chain):
+                raise Stale(f"{crate} in {at} is not {'proved' if chain == 'verus' else 'compiled'} as it is now")
+            name = self.name(crate)
+            line += ["--extern", f"{name}={at}/lib{name}.rmeta", *(["--import", f"{name}={at}/{name}.vir"] if chain == "verus" else [])]
+        return line
 
     def verify(self, crate):
         """The chain of Verus: how many functions were proved, and the log of an error. What a crate exports is
         there only if all of it is proved."""
         (self.out / "verus").mkdir(parents=True, exist_ok=True)
-        made, seal = self.outputs(crate, "verus"), self.seal(crate)
+        made, seal = self.outputs(crate, "verus"), self.seal(crate, "verus")
         for path in (*made, seal):
             path.unlink(missing_ok=True)
         for name in self.below(crate):
-            if not self.sealed(name):
+            if not self.sealed(name, "verus"):
                 return 0, f"it rests on {name}, which is not proved as it is now"
-        new, before = made[-1].with_suffix(".new"), self.inputs(crate)
+        new, before = made[-1].with_suffix(".new"), self.inputs(crate, "verus")
         run = self.run([str(self.verus / "verus"), "--output-json", "--compile", "--export", str(new), *self.command(crate, "verus")],
                        VERUS_Z3_PATH=str(self.verus / "z3"))
         verified, wrong = 0, run.stderr or "no result"
@@ -178,14 +230,14 @@ class Crates:
             pass
         if not wrong and (strange := self.strangers(crate, "verus")):
             wrong = f"it includes files of others: {strange}"
-        if not wrong and self.inputs(crate) != before:
+        if not wrong and self.inputs(crate, "verus") != before:
             wrong = "its files changed during the proof"  # Nobody knows which text was proved.
         if wrong:
             for path in (new, *made):
                 path.unlink(missing_ok=True)
             return 0, wrong
         new.rename(made[-1])
-        seal.write_text(json.dumps({"proved": True, "in": before, "out": {p.name: sha(p) for p in made}}, indent=1) + "\n")
+        self.close(crate, "verus", before)
         return verified, None
 
     def differences(self, crate):
@@ -207,32 +259,54 @@ class Crates:
         proved, plain = (self.outputs(crate, chain)[0].read_bytes() for chain in ("verus", "rustc"))
         return proved == plain
 
+    def make(self, names=None, plain=False, lint=True):
+        """Compile, prove and compare them. How many failed."""
+        if not names:
+            # A release starts from nothing, so no seal of an earlier build counts.
+            shutil.rmtree(self.out, ignore_errors=True)
+        failed = 0
+        for crate in names or self.uses:
+            start, verified = time.monotonic(), 0
+            wrong = self.compile(crate, lint)
+            if not wrong and not plain:
+                verified, wrong = self.verify(crate)
+                if not wrong and not self.same(crate):
+                    wrong = f"the objects of Verus and rustc differ: {self.differences(crate)}"
+            failed += bool(wrong)
+            state = "failed" if wrong else "compiled" if plain else f"{verified} verified, the same object"
+            print(f"{crate}: {state}, {time.monotonic() - start:.1f} s" + (f"\n{wrong[-9000:]}" if wrong else ""), flush=True)
+        return failed
+
+
+def of(root, out, verus, **more):
+    """The crates of a tree, for a tool that compiles units."""
+    root, out, verus = (pathlib.Path(p).resolve() for p in (root, out, verus))
+    return Crates(graph(root), root, out, verus, shared=shared(root), **more)
+
+
+def made(root, out, verus, plain=True, **more):
+    """The same, compiled and perhaps proved from nothing."""
+    crates = of(root, out, verus, **more)
+    if crates.make(plain=plain, lint=False):
+        raise SystemExit("the crates below the units are wrong")
+    return crates
+
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--out", type=pathlib.Path, required=True)
     cli.add_argument("--verus", type=pathlib.Path, required=True)
     cli.add_argument("--plain", action="store_true")
+    cli.add_argument("--imports", choices=("verus", "rustc"))
     cli.add_argument("crates", nargs="*")
     args = cli.parse_args()
-    crates = Crates(graph(), ROOT, args.out.resolve(), args.verus.resolve())
+    crates = of(ROOT, args.out, args.verus)
+    if args.imports:
+        print("\n".join(crates.imports(args.imports)))
+        return False
     if unknown := set(args.crates) - set(crates.uses):
         raise SystemExit(f"no such crates: {sorted(unknown)}")
-    if not args.crates:
-        # A release starts from nothing, so no seal of an earlier build counts.
-        shutil.rmtree(crates.out, ignore_errors=True)
-    failed = 0
-    for crate in args.crates or crates.uses:
-        start, verified = time.monotonic(), 0
-        wrong = crates.compile(crate)
-        if not wrong and not args.plain:
-            verified, wrong = crates.verify(crate)
-            if not wrong and not crates.same(crate):
-                wrong = f"the objects of Verus and rustc differ: {crates.differences(crate)}"
-        failed += bool(wrong)
-        state = "failed" if wrong else "compiled" if args.plain else f"{verified} verified, the same object"
-        print(f"{crate}: {state}, {time.monotonic() - start:.1f} s" + (f"\n{wrong[-9000:]}" if wrong else ""), flush=True)
-    return bool(failed)
+    return bool(crates.make(args.crates, args.plain))
 
 
 if __name__ == "__main__":

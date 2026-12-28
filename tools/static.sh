@@ -15,6 +15,14 @@ case "${2:-all}" in
     pleval-only) modules=(pleval) ;;
     *) echo "unknown static selection" >&2; exit 2 ;;
 esac
+# The crates that the units import, from build.sh or made here.
+if [[ -z ${VELC_CRATES:-} ]]; then
+    VELC_CRATES=$stage/crates
+    python3 tools/crates.py --out "$VELC_CRATES" --verus "$VERUS_DIR"
+fi
+crates=(python3 tools/crates.py --out "$VELC_CRATES" --verus "$VERUS_DIR")
+mapfile -t proved < <("${crates[@]}" --imports verus) && wait $!
+mapfile -t plain < <("${crates[@]}" --imports rustc) && wait $!
 # Every worker owns exactly one component's paths. Wait for *all* jobs in a
 # batch, in manifest order, before either publishing or discarding the stage.
 jobs=${VELC_VERIFY_JOBS:-3}
@@ -36,12 +44,12 @@ build_one() {
     fi
     opts=(--crate-name "velc_$module" "${flags[@]}" "${cfg[@]}" "$path")
     rustfmt --edition 2024 --check "$path"
-    clippy-driver "${opts[@]}" "${deps[@]}" -o "$stage/lint-$unit.o"
+    clippy-driver "${opts[@]}" "${plain[@]}" "${deps[@]}" -o "$stage/lint-$unit.o"
     local -a verify_mode=()
     if [[ $module == pleval ]]; then verify_mode+=(--no-cheating); fi
-    verus "${verify_mode[@]}" --output-json --compile "${opts[@]}" -o "$stage/$unit.o" >"$stage/$unit-verification.json"
+    verus "${verify_mode[@]}" --output-json --compile "${proved[@]}" "${opts[@]}" -o "$stage/$unit.o" >"$stage/$unit-verification.json"
     python3 verification/static.py "$module" "$stage/$unit-verification.json"
-    rustc "${opts[@]}" "${deps[@]}" -o "$stage/$unit-rustc.o"
+    rustc "${opts[@]}" "${plain[@]}" "${deps[@]}" -o "$stage/$unit-rustc.o"
     cmp "$stage/$unit.o" "$stage/$unit-rustc.o"
 }
 for ((first=0; first<${#modules[@]}; first+=jobs)); do
@@ -59,3 +67,6 @@ for ((first=0; first<${#modules[@]}; first+=jobs)); do
     done
     if ((failed)); then exit 1; fi
 done
+# Nothing below the units changed while they were compiled.
+"${crates[@]}" --imports verus >/dev/null
+"${crates[@]}" --imports rustc >/dev/null

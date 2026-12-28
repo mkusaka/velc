@@ -19,7 +19,9 @@ for old, new in (
         (r'-o "\$stage/runtime-rustc\.o"\ncmp "\$stage/runtime\.o" "\$stage/runtime-rustc\.o"', '-o "$stage/runtime.o"'),
         (r"    verus --output-json.*\n    python3 verification/check\.py.*\n", ""),
         (r'    cmp "\$stage/normal\.o" "\$stage/verified\.o"\n    cp "\$stage/verified\.o"', '    cp "$stage/normal.o"'),
-        (r"(tools/crates\.py) --out", r"\1 --plain --out"),
+        *(crates := ((r"(tools/crates\.py) --out", r"\1 --plain --out"),
+                     (r"mapfile -t proved .*\n", ""),
+                     (r' *"\$\{crates\[@\]\}" --imports verus.*\n', ""))),
         (r"\./tools/static\.sh", "bash tools/quick-static.sh"),
         (r"    python3 verification/coverage\.py.*\n", ""),
         # The table of names may be behind while work goes on.
@@ -34,6 +36,8 @@ for old, new in (
 pathlib.Path("tools/quick-build.sh").write_text(build)
 
 static = pathlib.Path("tools/static.sh").read_text()
+for old, new in crates:
+    static = change(static, old, new)
 static = change(static, r"    rustfmt .*\n    clippy-driver .*\n", "")
 static = change(static, r'    verus "\$\{verify_mode.*\n    python3 .*\n    rustc (.*) -o .*\n    cmp .*\n',
                 r'    rustc \1 -o "$stage/$unit.o"; cp "$stage/$unit.o" "$stage/$unit-rustc.o"\n')

@@ -17,7 +17,7 @@ use core::arch::asm;
 /// compute the address of every constant separately.
 #[inline(always)]
 #[allow(clippy::pointers_in_nomem_asm_block)] // Only the address passes.
-pub(crate) fn together<T>(table: &'static T) -> &'static T {
+pub fn together<T>(table: &'static T) -> &'static T {
     let mut p = core::ptr::from_ref(table);
     // SAFETY: the register keeps its value.
     unsafe {
@@ -29,7 +29,7 @@ pub(crate) fn together<T>(table: &'static T) -> &'static T {
 macro_rules! binary {
     ($name:ident, $t:ty, $ins:literal, $m:literal) => {
         #[inline(always)]
-        pub(crate) fn $name(x: $t, y: $t) -> $t {
+        pub fn $name(x: $t, y: $t) -> $t {
             let r;
             // SAFETY: A register-only scalar instruction.
             unsafe {
@@ -57,7 +57,7 @@ binary!(min32, f32, "fminnm", "s");
 macro_rules! unary {
     ($name:ident, $from:ty, $to:ty, $ins:literal, $f:literal, $t:literal) => {
         #[inline(always)]
-        pub(crate) fn $name(x: $from) -> $to {
+        pub fn $name(x: $from) -> $to {
             let r;
             // SAFETY: A register-only scalar instruction.
             unsafe {
@@ -91,7 +91,7 @@ unary!(nearbyint32, f32, f32, "frinti", "s", "s");
 macro_rules! to_integer {
     ($name:ident, $from:ty, $to:ty, $ins:literal, $f:literal, $t:literal) => {
         #[inline(always)]
-        pub(crate) fn $name(x: $from) -> $to {
+        pub fn $name(x: $from) -> $to {
             let r;
             // SAFETY: A register-only conversion. Out-of-range inputs saturate
             // and raise invalid, unlike the x86 integer-indefinite result.
@@ -116,7 +116,7 @@ macro_rules! fused {
     ($name:ident, $t:ty, $m:literal) => {
         /// `x * y + z` with one rounding.
         #[inline(always)]
-        pub(crate) fn $name(x: $t, y: $t, z: $t) -> $t {
+        pub fn $name(x: $t, y: $t, z: $t) -> $t {
             let r;
             // SAFETY: A register-only scalar instruction.
             unsafe {
@@ -134,7 +134,7 @@ fused!(fma32, f32, "s");
 macro_rules! compare {
     ($name:ident, $t:ty, $ins:literal, $m:literal, $cond:literal) => {
         #[inline(always)]
-        pub(crate) fn $name(x: $t, y: $t) -> bool {
+        pub fn $name(x: $t, y: $t) -> bool {
             let r: u32;
             // SAFETY: A register-only comparison; NZCV is declared clobbered.
             unsafe {
@@ -159,16 +159,16 @@ compare!(ge64, f64, "fcmpe", "d", "ge");
 compare!(ge32, f32, "fcmpe", "s", "ge");
 
 #[inline(always)]
-pub(crate) fn zero64(x: f64) -> bool {
+pub fn zero64(x: f64) -> bool {
     eq64(x, 0.0)
 }
 #[inline(always)]
-pub(crate) fn zero32(x: f32) -> bool {
+pub fn zero32(x: f32) -> bool {
     eq32(x, 0.0)
 }
 
 #[inline(always)]
-pub(crate) fn from_i64(x: i64) -> f64 {
+pub fn from_i64(x: i64) -> f64 {
     let r;
     // SAFETY: A register-only conversion, rounded in the active mode.
     unsafe {
@@ -179,18 +179,18 @@ pub(crate) fn from_i64(x: i64) -> f64 {
 }
 
 #[inline(always)]
-pub(crate) fn bits64(x: f64) -> u64 {
+pub fn bits64(x: f64) -> u64 {
     x.to_bits()
 }
 #[inline(always)]
-pub(crate) fn bits32(x: f32) -> u32 {
+pub fn bits32(x: f32) -> u32 {
     x.to_bits()
 }
 
 /// Hides an integer made from a number. LLVM may otherwise compare the number
 /// itself with zero, which is also true for a subnormal one if FPCR.FZ is set.
 #[inline(always)]
-pub(crate) fn hold(mut bits: u64) -> u64 {
+pub fn hold(mut bits: u64) -> u64 {
     // SAFETY: An empty body that only passes a register through.
     unsafe {
         asm!("/* {x} */", x = inout(reg) bits, options(pure, nomem, nostack, preserves_flags));
@@ -200,14 +200,14 @@ pub(crate) fn hold(mut bits: u64) -> u64 {
 
 /// Keeps the computation of `x`, and therefore its FPSR flags, alive.
 #[inline(always)]
-pub(crate) fn force64(x: f64) {
+pub fn force64(x: f64) {
     // SAFETY: An empty body that only consumes a register.
     unsafe {
         asm!("/* {x:d} */", x = in(vreg) x, options(nomem, nostack, preserves_flags));
     }
 }
 #[inline(always)]
-pub(crate) fn force32(x: f32) {
+pub fn force32(x: f32) {
     // SAFETY: An empty body that only consumes a register.
     unsafe {
         asm!("/* {x:s} */", x = in(vreg) x, options(nomem, nostack, preserves_flags));
@@ -216,7 +216,7 @@ pub(crate) fn force32(x: f32) {
 
 /// Reads the floating-point control register.
 #[inline(always)]
-pub(crate) fn fpcr() -> u64 {
+pub fn fpcr() -> u64 {
     let r;
     // SAFETY: FPCR is readable at EL0. Not `nomem`: it must not move across
     // operations the compiler treats as having side effects.
@@ -225,13 +225,13 @@ pub(crate) fn fpcr() -> u64 {
 }
 /// Writes the floating-point control register.
 #[inline(always)]
-pub(crate) fn set_fpcr(v: u64) {
+pub fn set_fpcr(v: u64) {
     // SAFETY: FPCR is writable at EL0; callers preserve reserved bits.
     unsafe { asm!("msr fpcr, {}", in(reg) v, options(nostack, preserves_flags)) };
 }
 /// Reads the accrued exception flags.
 #[inline(always)]
-pub(crate) fn fpsr() -> u64 {
+pub fn fpsr() -> u64 {
     let r;
     // SAFETY: FPSR is readable at EL0.
     unsafe { asm!("mrs {}, fpsr", out(reg) r, options(nostack, preserves_flags)) };
@@ -239,7 +239,7 @@ pub(crate) fn fpsr() -> u64 {
 }
 /// Writes the accrued exception flags.
 #[inline(always)]
-pub(crate) fn set_fpsr(v: u64) {
+pub fn set_fpsr(v: u64) {
     // SAFETY: FPSR is writable at EL0.
     unsafe { asm!("msr fpsr, {}", in(reg) v, options(nostack)) };
 }
@@ -247,7 +247,7 @@ pub(crate) fn set_fpsr(v: u64) {
 macro_rules! from_i32 {
     ($name:ident, $t:ty, $m:literal) => {
         #[inline(always)]
-        pub(crate) fn $name(x: i32) -> $t {
+        pub fn $name(x: i32) -> $t {
             let r;
             // SAFETY: A register-only conversion, rounded in the active mode.
             unsafe {
@@ -266,17 +266,17 @@ macro_rules! operand {
         // Operator syntax over the opaque instructions above, so a kernel can
         // be written like its C source without losing exceptions or rounding.
         #[derive(Clone, Copy)]
-        pub(crate) struct $name(pub(crate) $t);
+        pub struct $name(pub $t);
         impl $name {
-            pub(crate) const fn bits(x: $bits) -> Self {
+            pub const fn bits(x: $bits) -> Self {
                 Self(<$t>::from_bits(x))
             }
             #[inline(always)]
-            pub(crate) fn int(x: i32) -> Self {
+            pub fn int(x: i32) -> Self {
                 Self($int(x))
             }
             #[inline(always)]
-            pub(crate) fn abs(self) -> Self {
+            pub fn abs(self) -> Self {
                 Self::bits(self.0.to_bits() & (<$bits>::MAX >> 1))
             }
         }
@@ -330,7 +330,7 @@ macro_rules! opaque {
         /// otherwise rewrite calls such as `cos(|x|)` to `cos(x)`, which is
         /// not bit-neutral in the directed rounding modes.
         #[inline(always)]
-        pub(crate) fn $name(mut x: $t) -> $t {
+        pub fn $name(mut x: $t) -> $t {
             // SAFETY: An empty body that only passes a register through.
             unsafe {
                 asm!(concat!("/* {x:", $m, "} */"), x = inlateout(vreg) x,

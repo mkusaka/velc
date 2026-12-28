@@ -31,6 +31,10 @@ import tempfile
 import threading
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools"))
+import crates  # noqa: E402
+
 # unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
 # The unit core is crates/velc-ffi, and its file names start with the crate of
 # the module. A name that starts with velc- is one of another crate that the unit
@@ -2849,9 +2853,11 @@ def proved(key, run):
     return lock[1]
 
 
-def check(row, command):
+def check(row, command, below):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
+    # A wrong version of a file that is in a crate too changes only the unit that includes it.
+    command = [*command, *below.imports("verus")]
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
         tree = pathlib.Path(scratch) / "crates"
         shutil.copytree(ROOT / "crates", tree)
@@ -2916,7 +2922,8 @@ def main():
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth function from the Kth on")
     args = cli.parse_args()
-    command = [f"{args.verus}/verus"] if args.verus else ["verus"]
+    verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
+    command = [str(verus / "verus")]
     rows = [r for r in ROWS if not args.units or r[0] in args.units]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
@@ -2931,8 +2938,9 @@ def main():
     turns = [turn.update([r[:3]]) or turn[r[:3]] for r in rows]
     rows = [r for _, r in sorted(zip(turns, rows), key=lambda pair: pair[0])]
     failed = 0
-    with futures.ThreadPoolExecutor(args.jobs) as pool:
-        for label, problem in pool.map(lambda r: check(r, command), rows):
+    with tempfile.TemporaryDirectory(prefix="crates-") as made, futures.ThreadPoolExecutor(args.jobs) as pool:
+        below = crates.made(ROOT, made, verus, plain=False)
+        for label, problem in pool.map(lambda r: check(r, command, below), rows):
             if problem:
                 failed += 1
                 print(f"FAIL {label}\n     {problem}")

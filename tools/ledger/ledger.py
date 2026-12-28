@@ -167,12 +167,16 @@ def scan(root, files, binary=None):
     return {d["file"]: d for d in map(json.loads, run.stdout.splitlines())}
 
 
-def reach(facts, unit_list, root):
-    """For every file: unit, targets and the cfg on the way to it; and its names from #[path]."""
+def reach(facts, unit_list, root, imported=False):
+    """For every file: unit, targets and the cfg on the way to it; and its names from #[path].
+
+    A unit has the files that it compiles, and if asked also those of the crates that it imports."""
+    libraries = {pathlib.PurePath(source).parts[1].replace("-", "_"): source for name, source, _ in unit_list if name.startswith("velc-")}
     ways, mounted = collections.defaultdict(list), collections.defaultdict(set)
     for name, source, arches in unit_list:
         # Path, directory of its child modules, conditions.
         todo = [(source, str(pathlib.PurePath(source).parent), ())]
+        inside = {source}
         while todo:
             path, home, cfg = todo.pop()
             if path not in facts:
@@ -184,6 +188,11 @@ def reach(facts, unit_list, root):
             fact = facts[path]
             cfg = (*cfg, *fact["cfg"])
             ways[path].append((name, arches, cfg))
+            if imported:
+                for full in {full.split("::")[0] for _, full in fact["imports"]} & set(libraries):
+                    if (library := libraries[full]) not in inside:
+                        inside.add(library)
+                        todo.append((library, str(pathlib.PurePath(library).parent), cfg))
             here = str(pathlib.PurePath(path).parent)
             for module, at, around, conditions in fact["modules"]:
                 place = os.path.join(here if at and not around else home, *around)
@@ -544,7 +553,7 @@ def expansions(facts):
 
 def ledger(facts, unit_list, root=ROOT):
     ways, mounted = reach(facts, unit_list, root)
-    names, uses = Names(facts, ways, mounted), expansions(facts)
+    names, uses = Names(facts, *reach(facts, unit_list, root, imported=True)), expansions(facts)
 
     def places(path, cfg, macro, depth=0):
         """(unit, targets, all cfg) of every way in which code is compiled."""

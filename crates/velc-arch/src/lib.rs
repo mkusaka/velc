@@ -9,26 +9,26 @@
 #![allow(dead_code)]
 
 mod aarch64_numbers;
-pub(crate) mod fp;
+pub mod fp;
 mod syscall;
 mod valist;
 
 #[allow(unused_imports)] // Each component uses its own subset.
-pub(crate) use syscall::{Word, native_syscall, syscall, syscall_through};
+pub use syscall::{Word, native_syscall, syscall, syscall_through};
 #[allow(unused_imports)]
-pub(crate) use valist::VaList;
+pub use valist::VaList;
 
 /// Bytes of the private thread record that sits immediately below TPIDR_EL0.
 ///
 /// AArch64 uses TLS variant I: the static TLS image starts 16 bytes above the
 /// thread pointer. The shared runtime addresses its record upwards from a base
 /// pointer, so the record occupies `[TP - RECORD_BYTES, TP)`.
-pub(crate) const RECORD_BYTES: usize = 2640;
+pub const RECORD_BYTES: usize = 2640;
 
 /// A short pause between two looks at a word. `isb`, which the core library
 /// uses, takes longer than waking a thread is worth.
 #[inline(always)]
-pub(crate) fn pause() {
+pub fn pause() {
     // SAFETY: a barrier has no other effect.
     unsafe { core::arch::asm!("dmb ish", options(nostack, preserves_flags)) }
 }
@@ -38,7 +38,7 @@ pub(crate) fn pause() {
 /// # Safety
 /// The runtime must have installed the record of the calling thread.
 #[inline(always)]
-pub(crate) unsafe fn thread_record() -> *mut u8 {
+pub unsafe fn thread_record() -> *mut u8 {
     let tp: *mut u8;
     // SAFETY: TPIDR_EL0 is readable at EL0 and is owned by this runtime.
     unsafe {

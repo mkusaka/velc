@@ -14,6 +14,10 @@ import pathlib
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+import crates  # noqa: E402
+
 COMMON = ["--target=x86_64-unknown-linux-gnu", "--crate-type=lib", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
           "-Ccodegen-units=1", "-Cmetadata=velc", "--emit=obj", "-Dwarnings", "--error-format=short"]
 VARIANTS = {
@@ -35,11 +39,11 @@ def inventory(tree):
 
 
 def compile_one(job):
-    tree, out, verus, name, crate, crate_name, flags = job
+    tree, out, verus, name, crate, crate_name, flags, below = job
     root = "lib.rs" if crate == "ffi" else "standalone.rs"
     edition = "2021" if crate == "ffi" else "2024"
     run = subprocess.run(
-        ["rustc", "--crate-name", crate_name, "--edition", edition, *COMMON, *flags,
+        ["rustc", "--crate-name", crate_name, "--edition", edition, *COMMON, *flags, *below.imports("rustc"),
          "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
          "-o", str(out / f"{name}.o"), f"crates/velc-{crate}/src/{root}"],
         cwd=tree, capture_output=True, text=True, env={**os.environ, "RUSTC_BOOTSTRAP": "0"})
@@ -61,13 +65,14 @@ def main():
         out = (args.out / side).resolve()
         out.mkdir(parents=True, exist_ok=True)
         units = inventory(tree.resolve())
+        below = crates.made(tree, out / "crates", args.verus, machine="x86_64", more=COMMON[:1])
         names = []
         for unit, (crate, crate_name, flags) in units.items():
             for name, extra in VARIANTS.get(unit, [(unit, [])]):
                 names.append(name)
                 (out / f"{name}.o").unlink(missing_ok=True)
                 jobs.append((tree.resolve(), out, args.verus.resolve(), name, crate,
-                             crate_name, flags + extra))
+                             crate_name, flags + extra, below))
         if side == "base":
             expected = names
     with futures.ThreadPoolExecutor(args.jobs) as pool:

@@ -17,7 +17,7 @@ x86-64 (`tools/build.sh`) and the group `verify` for AArch64 (`tools/aarch64/che
 * two crates define the same name and it is no hook, or a hook has only one definition;
 * a row puts something into `velc-misc` without a reason.
 
-It also has to refuse 13 tables with one planted error each. So a new unit needs a row before it can be integrated.
+It also has to refuse 15 tables with one planted error each. So a new unit needs a row before it can be integrated.
 
 **[P]** marks what was measured with a prototype of five units (cancel, tsd, wait, thread_sync_extra and
 thread as ten crates); other units may differ.
@@ -218,6 +218,16 @@ changes behaviour.
 The seven long double names that are in `velc-bytes` on x86-64 and in `velc-math` on AArch64 (`scalbnl`,
 `copysignl`, ...) are joined after the moves, because that changes code. Until then their entries have a
 `cfg`.
+
+### A shared folder on its way
+
+A shared folder is included by up to 80 units, too many for one step. So its crate includes it first, and the units
+change from `#[path]` to the import in groups. Until the last one, the folder is compiled both ways. `shared` in `crates.tsv`
+names it: `tools/crates.py` counts its files as those of the crate, and `map.py check` lists the units that
+still include it. If there are none any more, the check fails until the files are in the crate.
+
+`tools/structure/moved.py source REVISION` lists every item that a commit moved, marked, changed, added or removed.
+`moved.py objects BEFORE AFTER` compares the unit objects, function by function. Both belong to the review of a move.
 
 ## Open until measured
 

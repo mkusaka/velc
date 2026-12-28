@@ -3502,9 +3502,9 @@ crates/velc-postimer/src/standalone.rs:timer_settime:unsafe-block:3220f5b4f1	3cb
 crates/velc-postimer/src/standalone.rs:timer_gettime:unsafe-block:3220f5b4f1	c6bcd697df	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
 crates/velc-postimer/src/standalone.rs:timer_getoverrun:unsafe-block:3220f5b4f1	37635489bc	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
 crates/velc-postimer/src/standalone.rs:timer_delete:unsafe-block:42c750f68e	92d669a904	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
-crates/velc-arch/src/fp.rs:together:unsafe-block:8490fef1f3	bd43f9adbe	B	verus: a contract of the called velc code states it			high	reading	the reference that came in, through a register that keeps it
-crates/velc-arch/src/syscall.rs:syscall:unsafe-block:8f89df7310	a859de36f6	D	boundary: kernel			high	reading	the system call that the caller asked for
-crates/velc-arch/src/syscall.rs:syscall_through:unsafe-fn:efbeaf03bf	dfdecc6df5	D	boundary: kernel			high	reading	the system call that the caller asked for
+crates/velc-arch/src/fp.rs:together:unsafe-block:8490fef1f3	e5f077aa80	B	verus: a contract of the called velc code states it			high	reading	the reference that came in, through a register that keeps it
+crates/velc-arch/src/syscall.rs:syscall:unsafe-block:8f89df7310	05420685ab	D	boundary: kernel			high	reading	the system call that the caller asked for
+crates/velc-arch/src/syscall.rs:syscall_through:unsafe-fn:efbeaf03bf	d2b739d5f6	D	boundary: kernel			high	reading	the system call that the caller asked for
 crates/velc-arch/src/syscall.rs:legacy:unsafe-block:7d2981c2dc	8fe820119b	D	boundary: kernel			high	reading	the time that the caller gave to a system call, which the kernel would read
 crates/velc-arch/src/valist.rs:VaList::general:unsafe-block:b76e3eae76	ba578f050c	D	boundary: C caller, whose promise the contract states			high	reading	the arguments of a variadic function; the step in the save area is proven
 crates/velc-arch/src/valist.rs:VaList::general:unsafe-block:5d9ace10cc	ba578f050c	D	boundary: C caller, whose promise the contract states			high	reading	the arguments of a variadic function; the step in the save area is proven

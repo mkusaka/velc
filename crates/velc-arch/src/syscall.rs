@@ -15,7 +15,7 @@ const ENOSYS: usize = 38;
 const EINVAL: usize = 22;
 
 /// One syscall register operand.
-pub(crate) trait Word {
+pub trait Word {
     fn word(self) -> usize;
 }
 macro_rules! integer_word {
@@ -43,7 +43,7 @@ impl<T> Word for *mut T {
 /// # Safety
 /// The arguments must satisfy the memory contract of the selected operation.
 #[inline(always)]
-pub(crate) unsafe fn native_syscall(
+pub unsafe fn native_syscall(
     number: usize,
     a: usize,
     b: usize,
@@ -66,7 +66,7 @@ pub(crate) unsafe fn native_syscall(
 /// # Safety
 /// The arguments must satisfy the memory contract of the selected operation.
 #[inline(always)]
-pub(crate) unsafe fn syscall(
+pub unsafe fn syscall(
     op: usize,
     a: usize,
     b: usize,
@@ -97,7 +97,7 @@ pub(crate) unsafe fn syscall(
 /// and `run` must issue exactly the syscall it is given.
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
-pub(crate) unsafe fn syscall_through(
+pub unsafe fn syscall_through(
     run: impl Fn(usize, usize, usize, usize, usize, usize, usize) -> usize,
     op: usize,
     a: usize,

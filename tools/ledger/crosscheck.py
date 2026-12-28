@@ -24,6 +24,8 @@ import tempfile
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 import ledger  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+import crates  # noqa: E402
 
 KINDS = {
     "usage of an `unsafe` block": "unsafe-block",
@@ -40,10 +42,10 @@ ATTRIBUTES = ("`no_mangle`", "`export_name`", "`link_section`", "`naked`")
 
 
 def compile_one(job):
-    name, source, flags, verus = job
+    name, source, flags, verus, imports = job
     edition = "2021" if name == "core" else "2024"
     command = ["rustc", "--crate-name", "check", "--crate-type=lib", "--edition", edition, "-Cpanic=abort",
-               "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}", "--error-format=json",
+               "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}", *imports, "--error-format=json",
                "-Aunexpected_cfgs", "-Wunsafe_code", "-Dunsafe_op_in_unsafe_fn", "-Dunused_unsafe",
                *(x for f in flags for x in ("--cfg", f)), "--emit=metadata", source]
     with tempfile.TemporaryDirectory() as out:
@@ -75,7 +77,9 @@ def compiled(rows, verus, arch, jobs):
         for flags in filter(None, r["flags"].split(" | ")):
             for unit in r["units"].split():
                 needed[unit.split("@")[0]].add(tuple(flags.split()))
-    work = [(name, source, flags, verus) for name, source, arches in ledger.units() if arch in arches
+    scratch = tempfile.TemporaryDirectory(prefix="velc-crates-")
+    imports = crates.made(ROOT, scratch.name, verus).imports("rustc")
+    work = [(name, source, flags, verus, imports) for name, source, arches in ledger.units() if arch in arches
             for flags in [(), *sorted(needed[name])]]
     found, other = set(), collections.Counter()
     with futures.ThreadPoolExecutor(jobs) as pool:
@@ -83,7 +87,7 @@ def compiled(rows, verus, arch, jobs):
             found |= one
             other += more
             print(f"{n}/{len(work)} {work[n - 1][0]}", file=sys.stderr)
-    return {"compilations": [[name, *flags] for name, _, flags, _ in work], "attributes": sum(other.values()),
+    return {"compilations": [[name, *flags] for name, _, flags, *_ in work], "attributes": sum(other.values()),
             "found": sorted(found)}
 
 

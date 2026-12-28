@@ -54,6 +54,7 @@ HERE = ROOT / "verification"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "tools/aarch64"), str(ROOT / "tools"), str(HERE)]
 import build  # noqa: E402
+import crates  # noqa: E402
 
 TABLE = ROOT / "docs/porting/checks/mutation.tsv"
 EQUAL = HERE / "mutation-equal.tsv"
@@ -213,7 +214,7 @@ class Unit:
         _, source, crate, edition = self.item
         run = subprocess.run(
             ["rustc", "--crate-name", crate, "--edition", edition, *FLAGS, "--extern", f"vstd={self.args.verus}/libvstd.rlib",
-             "-L", f"dependency={self.args.verus}", "--emit=obj", "-o", str(out), *extra, source],
+             "-L", f"dependency={self.args.verus}", *self.args.crates.imports("rustc"), "--emit=obj", "-o", str(out), *extra, source],
             cwd=tree.root, text=True, capture_output=True, env={**os.environ, "RUSTC_BOOTSTRAP": "0"})
         return (out.read_bytes() if run.returncode == 0 else None), run.stderr
 
@@ -239,7 +240,7 @@ class Unit:
         started = time.monotonic()
         run = subprocess.run(
             [f"{self.args.verus}/verus", "--output-json", "--error-format=json", "--crate-name", crate, "--edition", edition,
-             *FLAGS, "--num-threads", "2", source],
+             *FLAGS, *self.args.crates.imports("verus"), "--num-threads", "2", source],
             cwd=tree.root, text=True, capture_output=True,
             env={**os.environ, "VERUS_Z3_PATH": os.environ.get("VERUS_Z3_PATH", f"{self.args.verus}/z3")})
         self.spent["prove"] += time.monotonic() - started
@@ -869,6 +870,7 @@ def main():
     for name in ("verus", "objects", "sdk", "musl"):
         if getattr(args, name, None):
             setattr(args, name, getattr(args, name).resolve())
+    args.crates = crates.made(ROOT, args.work / "crates", args.verus, plain=args.what == "active")
     return active(args) if args.what == "active" else run(args)
 
 

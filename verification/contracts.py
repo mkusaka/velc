@@ -83,7 +83,7 @@ class Source:
                 self.facts.update(ledger.scan(pathlib.Path(scratch), sorted(changed)))
             self.text.update(changed)
         self.units = ledger.units()
-        self.ways, mounted = ledger.reach(self.facts, self.units, ROOT)
+        self.ways, mounted = ledger.reach(self.facts, self.units, ROOT, imported=True)
         self.names = ledger.Names(self.facts, self.ways, mounted)
 
     def shipped(self, path, cfg=()):

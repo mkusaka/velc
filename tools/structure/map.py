@@ -424,6 +424,13 @@ def table(name):
     return list(csv.DictReader((OUT / name).open(), delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
+def still(crates, source):
+    """{folder that a crate has already: the units that still include it, and compile it again}"""
+    _, _, member, *_ = source
+    return {f: sorted(u for u, paths in member.items() if any(p.startswith(f"crates/{f}/") for p in paths))
+            for c in crates for f in c["shared"].split()}
+
+
 def assignment(symbols, source, links, crates, rows, measure=False):
     """Every unit, shared crate and moved part has one crate, and nothing needs a crate that its own may not use.
     The answer is what is wrong, and the uses that nothing needs now."""
@@ -437,6 +444,7 @@ def assignment(symbols, source, links, crates, rows, measure=False):
         for used in uses[c["crate"]]:
             if order[used] >= order[c["crate"]] or layer[used] > layer[c["crate"]]:
                 wrong.append(f"{c['crate']} uses {used}, which is not below it")
+    wrong += [f"no unit includes {f} any more: move its files into the crate" for f, u in still(crates, source).items() if not u]
     place, step, module = {}, {}, {}
     for row in rows:
         if None in row or None in row.values():
@@ -575,9 +583,12 @@ def assignment(symbols, source, links, crates, rows, measure=False):
 
 
 def check(symbols, source, measure=False):
-    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], table("crates.tsv"), table("assignment.tsv"), measure)
+    crates = table("crates.tsv")
+    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], crates, table("assignment.tsv"), measure)
     print("\n".join(wrong) or "every part has one crate, and every edge goes down")
     print("uses without an edge now:", "; ".join(spare) or "none")
+    for folder, left in still(crates, source).items():
+        print(f"{len(left)} units still include {folder} and do not import it:", *left)
     return bool(wrong)
 
 
@@ -595,6 +606,7 @@ def planted(symbols, source):
         ("twice: unit sem", lambda crates, rows: rows.append(next(r for r in rows if r["what"] == "unit sem"))),
         ("no such crate and layer: unit sem", change("unit sem", layer="1")),
         ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
+        ("no unit includes velc-nothing any more", change("velc-base", shared="velc-arch velc-nothing")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
         ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
         # It calls fdopen by another name.

@@ -20,6 +20,9 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools"))
+import crates  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
     "aio": "answers",
@@ -297,20 +300,31 @@ def command(kani, tree, target, harness):
     return run.returncode, run.stdout + run.stderr
 
 
-def crate(place, crates, unit, vstd):
+def package(place, name, source, uses, vstd, more=""):
+    """uses: {name of a crate below: its directory}"""
     place.mkdir(parents=True, exist_ok=True)
+    below = "".join(f'{n} = {{ path = "{p}" }}\n' for n, p in uses.items())
     (place / "Cargo.toml").write_text(f"""[package]
-name = "{place.name}"
+name = "{name}"
 version = "0.0.0"
 edition = "2024"
 [lib]
-path = "{crates}/velc-{unit}/src/standalone.rs"
+path = "{source}"
 [dependencies]
 vstd = {{ path = "{vstd}", default-features = false }}
-[lints.rust]
+{below}[lints.rust]
 unexpected_cfgs = "allow"
-[workspace]
-""")
+{more}""")
+
+
+def crate(place, tree, unit, vstd):
+    """A package of the unit, and one of each crate that units import: Kani makes its own libraries of them."""
+    below = {}
+    for name, uses in crates.graph().items():
+        at = place / "below" / name
+        package(at, name.replace("-", "_"), f"{tree}/{name}/src/lib.rs", {u: below[u] for u in below if u.replace("_", "-") in uses}, vstd)
+        below[name.replace("-", "_")] = at
+    package(place, place.name, f"{tree}/velc-{unit}/src/standalone.rs", below, vstd, "[workspace]\n")
 
 
 def main():

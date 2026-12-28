@@ -4,6 +4,8 @@
 The proofs are checked against the AArch64 configuration of each source, and
 the object Verus compiles must equal the official rustc object byte for byte.
 A source without any ghost code is reported as unproven, not as verified.
+The crates that the units import are proved first, and a unit gets only
+those that are sealed; see tools/crates.py.
 This does not reuse any x86_64 result. A component that is not built, not
 verified or not reproducible is reported under its own category.
 """
@@ -19,19 +21,21 @@ import time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build  # noqa: E402
+import crates  # noqa: E402
 
 PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 
 
-def check(item, out, verus):
+def check(item, out, verus, below):
     unit, source, crate, edition = item
     target = out / f"{unit}.verus.o"
     flags = [f for f in build.FLAGS if not f.startswith("--error-format")]
     command = [f"{verus}/verus", "--output-json", "--compile", "--crate-name", crate,
-               "--edition", edition, *flags, "--emit=obj", "-o", str(target), source]
+               "--edition", edition, *flags, *below.imports("verus"), "--emit=obj", "-o", str(target), source]
     start = time.monotonic()
     run = subprocess.run(command, cwd=build.ROOT, text=True, capture_output=True,
                          env={**os.environ, "VERUS_Z3_PATH": f"{verus}/z3"})
+    below.imports("verus")
     seconds = round(time.monotonic() - start, 1)
     (out / f"{unit}.verus.log").write_text(run.stdout + run.stderr)
     row = {"seconds": seconds, "verified": 0, "errors": 0}
@@ -47,7 +51,7 @@ def check(item, out, verus):
         return unit, {**row, "state": "unproven"}
     if run.returncode or row["errors"] or not result.get("success"):
         return unit, {**row, "state": "failed"}
-    built, code, _ = build.compile_one(item, out, verus)
+    built, code, _ = build.compile_one(item, out, verus, below)
     if code:
         return unit, {**row, "state": "rejected-by-rustc"}
     if (out / f"{built}.o").read_bytes() != target.read_bytes():
@@ -63,10 +67,13 @@ def main():
     parser.add_argument("only", nargs="*")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    below = crates.of(build.ROOT, args.out / "crates", args.verus)
+    if below.make():
+        return 1
     selected = [u for u in build.units(None) if not args.only or u[0] in args.only]
     rows = {}
     with futures.ThreadPoolExecutor(args.jobs) as pool:
-        for unit, row in pool.map(lambda u: check(u, args.out, args.verus), selected):
+        for unit, row in pool.map(lambda u: check(u, args.out, args.verus, below), selected):
             rows[unit] = row
             if row["state"] != "verified":
                 print(f"{row['state']} {unit}: {row['verified']} verified, {row['errors']} errors")
@@ -80,8 +87,8 @@ def main():
     if states.get("verified", 0) != len(rows):
         return 1
     # An assumption that nobody recorded would make the proofs worthless.
-    crates = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
-    names = sorted(crates - {"ffi", "rt"})
+    checked = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
+    names = sorted(checked - {"ffi", "rt"})
     scans = (["verification/static.py", "--source", *names], ["verification/check.py", "--trust"])
     return max([subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans])
 

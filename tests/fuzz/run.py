@@ -111,12 +111,15 @@ class Build:
     def instrumented(self, names, kind, flags, debug=True):
         """Compile units of velc again, from the same source with the same cfg."""
         table = units()
+        sys.path.insert(0, str(ROOT / "tools"))
+        import crates
+        imports = crates.made(ROOT, self.work / f"crates-{kind}", self.args.verus).imports("rustc")
 
         def one(unit):
             source, crate, edition, base = table[unit]
             out = self.work / f"{unit}.{kind}.o"
             base = [f for f in base if f != "-Dwarnings"]
-            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", *(["-g"] if debug else []), *flags,
+            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", *(["-g"] if debug else []), *flags, *imports,
                  "--extern", f"vstd={self.args.verus}/libvstd.rlib", "-L", f"dependency={self.args.verus}",
                  "--emit=obj", "-o", out, source], cwd=ROOT)
             return out
