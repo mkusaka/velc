@@ -26,10 +26,10 @@ int main(void)
 	memset(buf, 0, sizeof buf); R("read", aio_read(&r)); DONE("read", &r); printf("data [%s]\n", buf[0]);
 	r.aio_offset = -1; R("read negative", aio_read(&r)); DONE("read negative", &r); r.aio_offset = 100; aio_read(&r); DONE("read end", &r);
 	r.aio_fildes = -1; R("read badfd", aio_read(&r)); printf("badfd error %d\n", aio_error(&r)); w.aio_fildes = 1000; R("write closed", aio_write(&w)); printf("closed error %d\n", aio_error(&w));
-	int ro = open("/dev/null", O_RDONLY); w.aio_fildes = ro; R("write ro", aio_write(&w)); DONE("write ro", &w); close(ro);
-	/* Appends keep their order. musl itself reports 0 here in about one run of
-	   60; velc has to report 1 always. */
-	int ap = open("/tmp", O_TMPFILE | O_RDWR | O_APPEND, 0600); struct aiocb a[64]; char digit[64]; memset(a, 0, sizeof a);
+	int ro = open("/dev/null", O_RDONLY); w.aio_fildes = ro; R("write ro", aio_write(&w)); DONE("write ro", &w);
+	/* Appends keep their order. The file must not get the number of the one that was closed: musl can
+	   take it for that one then (M104, tests/musl-bugs). */
+	int ap = open("/tmp", O_TMPFILE | O_RDWR | O_APPEND, 0600); close(ro); struct aiocb a[64]; char digit[64]; memset(a, 0, sizeof a);
 	for (int i = 0; i < 64; i++) { digit[i] = '0' + i; a[i].aio_fildes = ap; a[i].aio_buf = digit + i; a[i].aio_nbytes = 1; a[i].aio_sigevent.sigev_notify = SIGEV_NONE; if (aio_write(a + i)) printf("append %d failed %d\n", i, errno); }
 	struct aiocb sy = {.aio_fildes = ap, .aio_sigevent.sigev_notify = SIGEV_NONE}; R("fsync", aio_fsync(O_SYNC, &sy)); DONE("fsync", &sy);
 	int left = 0; for (int i = 0; i < 64; i++) left += aio_error(a + i) == EINPROGRESS; printf("pending after fsync %d\n", left); for (int i = 0; i < 64; i++) if (wait_for(a + i) || aio_return(a + i) != 1) printf("append result %d\n", i);

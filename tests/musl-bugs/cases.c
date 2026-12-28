@@ -538,6 +538,29 @@ static int M93(void)
 	return getenv("K") && !strcmp(getenv("K"), "value-value-value-value");
 }
 
+/* The end of an operation can be seen before its queue is gone, and `close` does not wait for that. A
+ * pipe with the number of the closed file is then read like that file, with a position. Not every
+ * round hits the gap, so there are many. */
+static int M104(void)
+{
+	time_t end = time(0) + 4;
+	do {
+		int fd = open("/dev/null", O_RDONLY), p[2];
+		char c = 0;
+		struct aiocb cb = {.aio_fildes = fd, .aio_buf = &c, .aio_nbytes = 1, .aio_sigevent.sigev_notify = SIGEV_NONE};
+		if (aio_read(&cb)) _exit(9);
+		while (aio_error(&cb) == EINPROGRESS);
+		close(fd);
+		if (pipe(p) || p[0] != fd || write(p[1], "x", 1) != 1) _exit(9);
+		if (aio_read(&cb)) _exit(9);
+		while (aio_error(&cb) == EINPROGRESS);
+		if (aio_error(&cb) || aio_return(&cb) != 1 || c != 'x') return 0;
+		close(p[0]);
+		close(p[1]);
+	} while (time(0) < end);
+	return 1;
+}
+
 static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
@@ -547,7 +570,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 #endif
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
-	C(M80), C(M93), C(M99), C(M101),
+	C(M80), C(M93), C(M99), C(M101), C(M104),
 	{"M100", M100_repeat}, {"M100", M100_end}, {"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
 };
 
