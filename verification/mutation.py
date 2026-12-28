@@ -3,6 +3,7 @@
 
 usage: mutation.py run --verus DIR --work DIR [--objects DIR --sdk DIR --musl DIR] [UNIT ...]
        mutation.py test --verus DIR --work DIR
+       mutation.py relink --verus DIR --work DIR --objects DIR --sdk DIR --musl DIR
        mutation.py active --verus DIR --work DIR --out FILE
        mutation.py report --work DIR [--write]
 
@@ -949,6 +950,32 @@ def test(args):
         unit.close()
 
 
+def relink(args):
+    """A loader that forgets what to protect: only a test that loads libc.so sees it, and its command does not say that it does."""
+    args.jobs, args.problems = 1, []
+    where, line = "crates/velc-ldso/src/load.rs", b"d.relro = survey.relro;"
+    text = (ROOT / where).read_bytes()
+    commands = [(k, c) for k, c in tests("ldso") if "crafted.py" in c]
+    if len(commands) != 1 or text.count(line) != 1:
+        print("wrong: the test or the line is not there")
+        return 1
+    unit = Unit("ldso", args)
+    try:
+        tree = unit.trees.get()
+        unit.original, errors = unit.compile(tree)
+        tree.put([(where, text.index(line), text.index(line) + len(line), "")])
+        blob, more = unit.compile(tree)
+        if not unit.original or not blob or blob == unit.original:
+            print("wrong: no other object", (errors + more)[:800])
+            return 1
+        bench = Bench(unit, commands)
+        right, found = bench.run(unit.original, None), bench.run(blob, None)
+        print(*args.problems, f"the right loader: {right}, the wrong one: {found}", sep="\n")
+        return bool(args.problems or right or not found)
+    finally:
+        unit.close()
+
+
 def report(args):
     found, stale = results(args.work)
     for name in stale:
@@ -1016,6 +1043,9 @@ def main():
     r = sub.add_parser("test")
     r.add_argument("--verus", type=pathlib.Path, required=True)
     r.add_argument("--work", type=pathlib.Path, required=True)
+    r = sub.add_parser("relink")
+    for name in ("--verus", "--work", "--objects", "--sdk", "--musl"):
+        r.add_argument(name, type=pathlib.Path, required=True)
     r = sub.add_parser("report")
     r.add_argument("--work", type=pathlib.Path, required=True)
     r.add_argument("--write", action="store_true", help="write " + str(TABLE.relative_to(ROOT)))
@@ -1032,6 +1062,8 @@ def main():
     args.crates = crates.made(ROOT, args.work / "crates", args.verus, plain=args.what == "active")
     if args.what == "test":
         return test(args)
+    if args.what == "relink":
+        return relink(args)
     return active(args) if args.what == "active" else run(args)
 
 

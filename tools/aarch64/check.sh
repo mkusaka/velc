@@ -101,7 +101,8 @@ for group; do
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic"
-        suite crafted python3 -B tests/loader/crafted.py --cc "$musl/bin/musl-gcc" --musl "$musl/lib/libc.so" --velc "$lib/libc.so" ;;
+        suite crafted python3 -B tests/loader/crafted.py --cc "$musl/bin/musl-gcc" --musl "$musl/lib/libc.so" --velc "$lib/libc.so"
+        suite mutation-relink python3 verification/mutation.py relink --verus "$verus" --work "$work/mutation-relink" --objects "$work/objs" --sdk "$work/sdk" --musl "$musl" ;;
     stdio)
         paired stdio
         paired scan
