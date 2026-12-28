@@ -189,7 +189,9 @@ def reach(facts, unit_list, root, imported=False):
             cfg = (*cfg, *fact["cfg"])
             ways[path].append((name, arches, cfg))
             if imported:
-                for full in {full.split("::")[0] for _, full in fact["imports"]} & set(libraries):
+                # By `use`, or by a whole path in the code.
+                code = re.sub(r"//.*", "", (root / path).read_text()) if (root / path).exists() else ""
+                for full in ({full.split("::")[0] for _, full in fact["imports"]} | set(re.findall(r"(?<![\w:])(\w+)::", code))) & set(libraries):
                     if (library := libraries[full]) not in inside:
                         inside.add(library)
                         todo.append((library, str(pathlib.PurePath(library).parent), cfg))

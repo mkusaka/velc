@@ -193,6 +193,21 @@ fn f(p: *const u8) {
             ("crates/velc-lib/src/deep.rs:1", "one", "x86_64", "shipped"),
             ("crates/velc-lib/src/lib.rs:1", "one@x86_64 two@aarch64", "common", "shipped")])
 
+    def test_an_import_brings_the_files_of_the_crate(self):
+        files = {"velc-lib/src/lib.rs": "pub fn f() {}", "velc-one/src/standalone.rs": "use velc_lib::f;",
+                 "velc-two/src/standalone.rs": "fn g() { velc_lib::f() }", "velc-three/src/standalone.rs": "// velc_lib::f\nfn g() {}"}
+        units = [(n, f"crates/velc-{n}/src/standalone.rs", BOTH) for n in ("one", "two", "three")] + [("velc-lib", "crates/velc-lib/src/lib.rs", BOTH)]
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root)
+            for name, text in files.items():
+                path = root / "crates" / name
+                path.parent.mkdir(parents=True)
+                path.write_text(text)
+            facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
+            for imported, users in ((True, {"velc-lib", "one", "two"}), (False, {"velc-lib"})):
+                ways, _ = ledger.reach(facts, units, root, imported=imported)
+                self.assertEqual({unit for unit, *_ in ways["crates/velc-lib/src/lib.rs"]}, users)
+
     def test_unknown_cfg_and_missing_module(self):
         with self.assertRaises(SystemExit):
             one("#[cfg(feature = \"x\")] fn f(p: *const u8) { unsafe { p.read(); } }")
