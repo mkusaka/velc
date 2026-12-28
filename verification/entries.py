@@ -12,7 +12,7 @@ object, a row has the unit, all symbols at its place, and the symbols that the
 code there names. `!system-call` and `!pointer-call` are among these if the code there, or
 Rust code of the object that it reaches, has such an instruction. proof_map.py follows them. On AArch64 give the objects of the
 units, because the library has a member for each function. Needs readelf, objdump
-and c++filt of binutils.
+and c++filt of binutils, and with --check also cc, for a small object with known rows.
 """
 import collections
 import pathlib
@@ -56,27 +56,42 @@ def marked(instruction):
 
 def read(path):
     """Rows of one object: name, kind, the names at its place and what the code there names."""
-    symbols, places = [], collections.defaultdict(list)
+    symbols, places, sizes = [], collections.defaultdict(list), {}
     for line in output("readelf", "-sW", path).splitlines():
         f = line.split()
         if len(f) == 8 and f[0].endswith(":") and f[6].isdigit() and f[3] in ("FUNC", "NOTYPE", "OBJECT", "TLS", "IFUNC") and not f[7].startswith(("$", ".L")):
             symbols.append((int(f[6]), int(f[1], 16), f[3], f[4], f[5], f[7]))
             places[int(f[6]), int(f[1], 16)].append(f[7])
-    code = {int(m[1]): m[2] for m in re.finditer(r"^\s*\[\s*(\d+)\] (\S+)\s+PROGBITS.*?\s[WAMSILOGTCxoEDlp]*X[WAMSILOGTCxoEDlp]*\s", output("readelf", "-SW", path), re.M)}
+            sizes[f[7]] = int(f[2], 0)
+    listing = output("readelf", "-SW", path)
+    code = {int(m[1]): m[2] for m in re.finditer(r"^\s*\[\s*(\d+)\] (\S+)\s+PROGBITS.*?\s[WAMSILOGTCxoEDlp]*X[WAMSILOGTCxoEDlp]*\s", listing, re.M)}
+    numbers = {m[2]: int(m[1]) for m in re.finditer(r"^\s*\[\s*(\d+)\] (\S+)", listing, re.M)}
     ends = collections.defaultdict(list)
     for section, at in places:
         ends[section].append(at)
     mine = [s for s in symbols if re.fullmatch(r"\w+", s[5]) and not s[5].startswith("_R") and (s[3] != "LOCAL" or s[0] in code)]
     if not mine:
         return []
-    # What the instructions name: `<symbol+0x10>` or a relocation.
+    hidden = {s[5] for s in symbols if s[3] == "LOCAL"}
+
+    def referred(kind, at, value, after):
+        """The symbol of a relocation. The assembler gives a local one as its section and an offset, which on
+        x86-64 counts from the next instruction if the address is relative."""
+        name, offset = re.fullmatch(r"(.*?)([-+]0x[0-9a-f]+)?", value).groups()
+        if name not in numbers:
+            return [name]
+        to = int(offset or "0", 16) + (after - at if re.match(r"R_X86_64_(?:PC|PLT|GOTPC)", kind) else 0)
+        start = max((e for e in ends[numbers[name]] if e <= to), default=None)
+        there = [n for n in places.get((numbers[name], start), []) if to == start or not sizes[n] or to < start + sizes[n]]
+        return sorted(there, key=lambda n: (n not in hidden, n))[:1]
+
+    # What the instructions name: a relocation, or `<symbol+0x10>` if there is none. With one, objdump
+    # writes the target without it, which is the next instruction or whatever has that address elsewhere.
     index, section, where, kept = {name: number for number, name in code.items()}, None, 0, {}
     lines = collections.defaultdict(list)
     for line in output("objdump", "-drw", "--no-show-raw-insn", path).splitlines():
         if m := re.match(r"Disassembly of section (\S+):", line):
             section = index.get(m[1])
-        elif m := re.match(r"\s*([0-9a-f]+):\s+(R_\w+)\s+(\S+)", line):
-            lines[section].append((int(m[1], 16), re.sub(r"[-+]0x[0-9a-f]+$", "", m[3])))
         elif m := re.match(r"\s*([0-9a-f]+):\t(.*)", line):
             where = int(m[1], 16)
             if (section, where) in places:
@@ -88,9 +103,14 @@ def read(path):
                     lines[section].append((where, mark))
             if (to := re.search(r",%(\w+)\s*(?:#|R_|$)", m[2])) and not re.match(r"cmp|test|ucomi|comi", m[2]):
                 kept[register(to[1])] = bool(re.match(r"mov\s.*\(%rip\)", m[2])) and "GOTPCREL" in m[2]
-            lines[section] += [(where, name) for name in re.findall(r"<([^>+]+)(?:\+0x[0-9a-f]+)?>", m[2])]
-            # objdump -w puts the relocation behind the instruction.
-            lines[section] += [(where, re.sub(r"[-+]0x[0-9a-f]+$", "", name)) for name in re.findall(r"\bR_\w+\s+(\S+)", m[2])]
+            # objdump -w puts the relocations behind the instruction.
+            if moved := re.findall(r"([0-9a-f]+): (R_\w+)\s+(\S+)", m[2]):
+                next_one = re.search(r"\b([0-9a-f]+) <", m[2])
+                for at, kind, value in moved:
+                    after = int(next_one[1], 16) if next_one else int(at, 16) + 4
+                    lines[section] += [(where, name) for name in referred(kind, int(at, 16), value, after)]
+            else:
+                lines[section] += [(where, name) for name in re.findall(r"<([^>+]+)(?:\+0x[0-9a-f]+)?>", m[2])]
     def names(section, at):
         end = min((e for e in ends[section] if e > at), default=1 << 62)
         return {n for w, n in lines[section] if at <= w < end} - set(places[section, at])
@@ -129,6 +149,38 @@ def rows(arch, files):
             for name, (unit, kind, same, code) in sorted(found.items())]
 
 
+def known(arch):
+    """An object whose rows are known: calls and data that have only a section in their relocation."""
+    jump, call, trap, load = {
+        "x86_64": ("jmp {}", "call {}", "syscall", "cmpl $1, {}(%rip)"),
+        "aarch64": ("b {}", "bl {}", "svc 0", "adrp x0, {0}\n ldr w0, [x0, :lo12:{0}]"),
+    }[arch]
+    made = {
+        # What objdump finds at the address of an unrelocated target.
+        "first": ("text.first", "ret\n .skip 60"),
+        "_R_inner": ("text.local", f"{trap}\n ret"),
+        "_R_second": ("text.local", "ret"),
+        "_R_middle": ("text.middle", jump.format("_R_inner")),
+        "tail": ("text.tail", jump.format("_R_inner")),
+        "through": ("text.through", jump.format("_R_middle")),
+        "behind": ("text.behind", f"{call.format('_R_second')}\n ret"),
+        "global": ("text.global", jump.format("first")),
+        "data": ("text.data", f"{load.format('_R_state')}\n ret"),
+    }
+    text = "".join(f'.section .{section},"ax",%progbits\n{"" if name.startswith("_R") else f".globl {name}"}\n'
+                   f".type {name},%function\n{name}:\n {body}\n.size {name}, .-{name}\n" for name, (section, body) in made.items())
+    text += '.section .data.state,"aw",%progbits\n' + "".join(f".type {n},%object\n{n}: .8byte 0\n.size {n}, 8\n" for n in ("_R_before", "_R_state"))
+    expected = {"first": [], "tail": ["!system-call", "_R_inner"], "through": ["!system-call", "_R_middle"],
+                "behind": ["_R_second"], "global": ["first"], "data": ["_R_state"]}
+    with tempfile.TemporaryDirectory() as scratch:
+        source, made = pathlib.Path(scratch, "known.s"), pathlib.Path(scratch, "known.o")
+        source.write_text(text)
+        subprocess.run(["cc", "-c", str(source), "-o", str(made)], check=True)
+        found = {name: names for name, _, _, names in read(made)}
+    if found != expected:
+        raise SystemExit(f"the object with known rows gives others: {found}")
+
+
 def main():
     arch, *rest = sys.argv[1:]
     mode = rest.pop(0) if rest[0].startswith("--") else ""
@@ -138,6 +190,7 @@ def main():
         return
     old = TABLE.read_text().splitlines()[1:] if TABLE.exists() else []
     if mode == "--check":
+        known(arch)
         kept = [line for line in old if line.split("\t")[1] == arch]
         if kept != new:
             raise SystemExit("\n".join([f"docs/porting/entries.tsv is out of date for {arch}", *sorted(set(kept) ^ set(new))[:20]]))
