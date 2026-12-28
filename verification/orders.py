@@ -61,7 +61,9 @@ ROWS = [
                 no_unwind
             {
                 a.load(Ordering::Relaxed)""", ["once2"]),
-    (EXTRA, "&b.phase, turned, Release", "&b.phase, turned, Relaxed", ["barrier2"]),
+    # All three stores of the last thread release, so this test needs all three wrong. Verus refuses each alone.
+    (EXTRA, ("&b.leaving, leaving, Release", "&b.entering, leaving, Release", "&b.phase, turned, Release"),
+            ("&b.leaving, leaving, Relaxed", "&b.entering, leaving, Relaxed", "&b.phase, turned, Relaxed"), ["barrier2"]),
     (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2"]),
     (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2"]),
     (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"]),
@@ -134,7 +136,7 @@ def sources(tree, row=None):
     def read(name):
         text = (ROOT / "crates" / name).read_text()
         if row and row[0] == name:
-            text = replace(text, (row[1], row[2]))
+            text = replace(text, *([row[1:3]] if isinstance(row[1], str) else zip(row[1], row[2])))
         return text.replace("core::sync::atomic", "loom::sync::atomic")
     tree.mkdir(parents=True)
     for name in ("proof", "word", "futex"):

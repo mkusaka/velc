@@ -320,6 +320,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next, Release", "&b.arrived, next, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving, Release", "&b.leaving, leaving, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving, Release", "&b.entering, leaving, Relaxed"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned, Release", "&b.phase, turned, Relaxed"),
     # A desk of another time, and two desks for one gate.
     ("thread_sync_extra", "standalone.rs", "meet", "        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));",
      """        let Tracked(new) = unsafe { seen::comer_at_rest() };
