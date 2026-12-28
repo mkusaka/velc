@@ -246,11 +246,6 @@ impl Lock {
     pub fn held(&self) -> bool {
         self.0.load(Ordering::Relaxed) != FREE
     }
-    /// Open the lock in a child of fork, where its owner may not exist.
-    #[inline(always)]
-    pub fn reset(&self) {
-        self.0.store(FREE, Ordering::Release);
-    }
 }
 
 pub struct Guard<'a> {

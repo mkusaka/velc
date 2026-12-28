@@ -66,7 +66,7 @@ WRITES = {
     },
     "the only word of its object: the lock, once, and the lock of the list of threads": {
         "velc-lock/src/sleeping.rs": {"attempt": ["signed::exchange(a) Acquire"], "queue": ["signed::swap(a) Acquire"], "give_back": ["signed::swap(a) Release"],
-                                 "reset": ["self.0.store Release"], "acquire": ["attempt(self.0)"], "try_acquire": ["attempt(self.0)"],
+                                 "acquire": ["attempt(self.0)"], "try_acquire": ["attempt(self.0)"],
                                  "release": ["give_back(self.0)"]},
         "velc-lock/src/threads.rs": {"lock": ["word().compare_exchange Acquire Relaxed", "word().swap Acquire"], "unlock": ["word().swap Release"],
                                      "insert": ["first().store Relaxed"], "remove": ["first().store Relaxed"]},
