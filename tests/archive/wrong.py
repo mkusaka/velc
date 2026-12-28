@@ -2,6 +2,9 @@
 """tools/archive_check.py has to refuse a wrong archive, and accept the right one.
 
 usage: wrong.py OBJECTS ARCHIVE [UNIT...], as archive_check.py. Nothing is linked or run.
+
+The wrong archives are made with emit() and split() of the cutter, which is under test too. Only the checker
+judges here, and it shares no code with the cutter.
 """
 import pathlib
 import struct
@@ -106,6 +109,24 @@ def apart(rows, unit):
     return [*rows[:k], (name, split_unit.without(whole, aliases)), ("stdio-alias.o", split_unit.without(whole, ["getc_unlocked"])), *rows[k + 1:]]
 
 
+def odd(machine):
+    """{what: a unit that the cutter and the checker have to refuse}. The first one is right."""
+    def text(name, flags=6):
+        return split_unit.Section(name, 1, flags, 0, 0, 16, 0, 0, 16, 0, bytes(16))
+
+    def unit(second=".text.second", flags=6, **more):
+        a = split_unit.Symbol("a", 0, 2, 0, 1, 0, 16)._replace(**more)
+        symbols = {"a": a, "b": split_unit.Symbol("b", 0, 2, 0, 2, 0, 16), "f": split_unit.Symbol("f", 1, 2, 0, 3, 0, 16),
+                   "g": split_unit.Symbol("g", 1, 2, 0, 4, 0, 16)}
+        kind = {62: 2, 183: 261}[machine]
+        return split_unit.emit(machine, 0, [(text(".text.first", flags), []), (text(second, flags), []), (text(".text.f"), [split_unit.Rela(4, "a", kind, 0)]),
+                                            (text(".text.g"), [split_unit.Rela(4, "b", kind, 0)]),
+                                            (split_unit.Section(".note.GNU-stack", 1, 0, 0, 0, 0, 0, 0, 1, 0, b""), [])], symbols)
+    return {"a right unit": unit(), "a symbol for thread-local storage": unit(type=6), "an indirect function": unit(type=10),
+            "a section for thread-local storage": unit(flags=0x403), "other bits beside the visibility": unit(other=0x80),
+            "two sections that look the same": unit(second=".text.first")}
+
+
 def main():
     where, archive, *names = sys.argv[1:]
     where = pathlib.Path(where)
@@ -124,11 +145,12 @@ def main():
     puts, state, exit_ = where["puts"], where["__velc_stdio_exit"], where["the default"]
     failed = []
 
-    def attempt(title, rows, good=False):
+    def attempt(title, rows, good=False, units=None, about=""):
         try:
-            bad, _ = check.check(objects, write(rows))
+            bad, _ = check.check(units or objects, write(rows))
         except check.Wrong as error:
             bad = [str(error)]
+        bad = [line for line in bad if about in line]
         print(f"{'ok ' if bool(bad) != good else 'BAD'} {title}: {bad[0][:170] if bad else 'accepted'}")
         if bool(bad) == good:
             failed.append(title)
@@ -188,6 +210,26 @@ def main():
     attempt("two public names of a function in two members", apart(rows, objects["stdio"]))
     attempt("a symbol of another size", change(puts, lambda m: m.put("puts", 16, 1)))
     attempt("a symbol of another type", change(puts, lambda m: m.put("puts", 4, 0x11)))
+    attempt("a cut without the rule for hooks", split_unit.archive(objects, serve=False), about="a program with stdout does not get the hook")
+    # Without the reference from newlocale() nothing in the objects says that it needs the function that translates.
+    unaware = {**objects, "mb": forget(objects["mb"], "__velc_lctrans", "__velc_locale_name")}
+    attempt("a locale without its translations", split_unit.archive(unaware, serve=False), units=unaware, about="a program with newlocale does not get")
+    answer = check.NEEDS.pop("__velc_syslog_fork_gate")
+    attempt("a hook that nobody thought about", rows, about="not in NEEDS")
+    check.NEEDS["__velc_syslog_fork_gate"] = answer
+    if (count := check.check(objects, write(rows))[1]["hooks"]) != len(check.NEEDS):
+        failed.append(f"NEEDS has {len(check.NEEDS)} hooks, the units {count}")
+    machine = check.Elf(objects["mb"], "mb").machine
+    for title, unit in odd(machine).items():
+        attempt(title, [("part.o", unit)], good=title == "a right unit", units={"part": unit})
+        try:
+            split_unit.split("part", unit)
+            refused = False
+        except ValueError:
+            refused = True
+        # The cutter names what it cuts by its number, so it can tell two sections apart that look the same.
+        if refused != (title not in ("a right unit", "two sections that look the same")):
+            failed.append(f"the cutter: {title}")
     good = write(rows)
     k = good.index(b"\0puts\0")
     stale = good[:k] + b"\0outs\0" + good[k + 6:]
