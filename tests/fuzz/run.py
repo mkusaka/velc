@@ -29,7 +29,7 @@ ROOT = HERE.parents[1]
 ARCH = platform.machine()
 TABLE = ROOT / "docs/porting/checks/fuzz.tsv"
 # Target: instrumented units, the crates whose functions it is about, and whether
-# it needs a namespace: resolver for its own /etc and network, wordexp because
+# it needs a namespace: resolver and accounts for their own /etc and network, wordexp because
 # it starts a shell, which must not see other processes. The target loader is a
 # dynamic program, whose libc.so is linked again with the instrumented unit. It
 # runs on x86-64 only: velc checks a mapped file there. On AArch64 it trusts one,
@@ -51,6 +51,7 @@ TARGETS = {
     "glob": (["glob"], ["glob"], False),
     "wordexp": (["wordexp"], ["wordexp"], True),
     "loader": (["ldso"], ["ldso"], False),
+    "accounts": (["accounts", "shadow", "mntent"], ["accounts", "shadow", "mntent"], True),
     "resolver": (["resolver", "netdb"], ["resolver", "netdb"], True),
 }
 HERE_TARGETS = [t for t in TARGETS if t != "loader" or ARCH == "x86_64"]
