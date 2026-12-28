@@ -31,6 +31,25 @@ static unsigned long copies(const unsigned char *p, size_t n)
 	return product * n;
 }
 
+/* How many items of a bracket have the same byte, at most, if each class has it. Moves *at from
+ * the [ to the ]. */
+static size_t alike(const unsigned char *p, size_t n, size_t *at)
+{
+	size_t count[256] = {0}, most = 0, classes = 0, i = *at + 1;
+	i += i < n && p[i] == '^';
+	for (size_t from = i; i < n && (p[i] != ']' || i == from); i++) {
+		if (p[i] == '[' && i + 1 < n && p[i + 1] == ':') {
+			for (classes++; i < n && p[i] != ']'; i++);
+			continue;
+		}
+		unsigned low = p[i], high = low;
+		if (i + 2 < n && p[i + 1] == '-' && p[i + 2] != ']') high = p[i += 2];
+		for (unsigned c = low; c <= high; c++) if (++count[c] > most) most = count[c];
+	}
+	*at = i;
+	return most + classes;
+}
+
 /* Whether a back reference stands in the group that it names, and something is repeated. */
 static int refers_to_itself(const unsigned char *p, size_t n, int cflags)
 {
@@ -49,11 +68,12 @@ static int refers_to_itself(const unsigned char *p, size_t n, int cflags)
 
 /* How long a subject may be for a pattern with back references. Both matchers try every way through
  * it: about k to the power of the length if a group is repeated that has a repeat or an alternative.
- * With REG_ICASE a bracket is one transition for each letter besides that for its range. */
+ * With REG_ICASE a bracket is one transition for each letter besides that for its range, and
+ * without it one for each item, also for the same character. */
 static size_t bearable(const unsigned char *p, size_t n, int cflags)
 {
 	int extended = !!(cflags & REG_EXTENDED), brackets = 0;
-	size_t repeats = 0, nested = 0, bars = 0, length = 0;
+	size_t repeats = 0, nested = 0, bars = 0, length = 0, same = 1;
 	/* In a basic expression these operators and ends have a backslash. */
 	for (size_t i = 0, end = 0; i < n; i++) {
 		int plain = p[i] != '\\' || i + 1 == n;
@@ -63,11 +83,16 @@ static size_t bearable(const unsigned char *p, size_t n, int cflags)
 		end = repeat || ((p[i] == ')' || p[i] == '}') && plain == extended);
 		bars += p[i] == '|' && plain == extended, brackets |= p[i] == '[' && plain;
 	}
+	for (size_t i = 0; repeats && i < n; i++) if (p[i] == '[') {
+		size_t items = alike(p, n, &i);
+		if (items > same) same = items;
+	}
 	brackets = brackets && repeats && cflags & REG_ICASE;
-	if (!nested && !brackets) return 24;
+	if (!nested && !brackets && same == 1) return 24;
 	size_t k = repeats > 2 ? repeats + 1 : 2;
 	if (k < bars + 1) k = bars + 1;
 	if (brackets && k < 4) k = 4;
+	if (same > 1) k = nested ? k * same : k > same + 1 ? k : same + 1;
 	for (unsigned long steps = k; steps <= 1u << 20 && length < 24; steps *= k) length++;
 	return length;
 }
