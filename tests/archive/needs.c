@@ -160,6 +160,7 @@ int main(int argc, char **argv)
 
 #elif defined FORK /* a lock that another thread has during fork() */
 static FILE *file[2];
+static void *block;
 static void op(int child)
 {
 	static time_t t = 86400;
@@ -186,6 +187,9 @@ static void op(int child)
 	setlocale(LC_ALL, "xx_YY");
 #elif FORK == 9
 	system(child ? "" : "sleep 0.01");
+#elif FORK == 10
+	/* The child needs the lock of this very class. malloc would take another one. */
+	free(child ? block : malloc(16));
 #endif
 }
 /* Whether the child ends in two seconds. It may block all signals while it waits, so no alarm() there. */
@@ -210,6 +214,9 @@ int main(int argc, char **argv)
 #endif
 #if FORK == 0
 	for (int i = 0; i < 200; i++) fopen("/dev/null", "r");
+#endif
+#if FORK == 10
+	block = malloc(16);
 #endif
 	pthread_create(&t, 0, again, 0);
 	usleep(1000);

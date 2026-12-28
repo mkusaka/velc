@@ -398,20 +398,20 @@ pub(super) fn bank_index(hot:usize,step:usize,count:usize)->(r:usize)
 pub(super) open spec fn bank_base(c:usize)->int {
  if c==0 {0} else if c==1 {32} else if c==2 {160} else {288+32*(c as int-3)}
 }
+#[cfg_attr(velc_mmap_only, allow(dead_code))]
 #[inline(always)]
-pub(super) fn fork_coordinate(step:usize,acquire:bool)->(r:Option<(usize,usize)>)
+pub(super) fn fork_coordinate(step:usize)->(r:Option<(usize,usize)>)
  ensures
   step>=480 ==> r.is_none(),
   step<480 ==> r.is_some() && r.unwrap().0<9 &&
     r.unwrap().1<(if r.unwrap().0==1 || r.unwrap().0==2 {128usize} else {32usize}) &&
-    bank_base(r.unwrap().0)+r.unwrap().1 as int==if acquire {step as int}else{479-step as int},
+    bank_base(r.unwrap().0)+r.unwrap().1 as int==step as int,
 {
  if step>=480 {return None;}
- let i=if acquire{step}else{479-step};
- if i<32{Some((0,i))}
- else if i<160{Some((1,i-32))}
- else if i<288{Some((2,i-160))}
- else{let j=i-288;Some((3+j/32,j%32))}
+ if step<32{Some((0,step))}
+ else if step<160{Some((1,step-32))}
+ else if step<288{Some((2,step-160))}
+ else{let j=step-288;Some((3+j/32,j%32))}
 }
 #[inline(always)]
 pub(super) fn trim_bank(bank:usize)->(r:bool)

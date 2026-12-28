@@ -100,6 +100,8 @@ NEEDS = {
     "__velc_syslog_fork_gate": ("syslog", "vsyslog", "openlog", "closelog", "setlogmask"),
     "__velc_timezone_fork_gate": ("tzset", "localtime", "localtime_r", "mktime"),
     "__velc_abort_fork_gate": ("abort", "sigaction"),
+    # A block. Later it is an argument.
+    "__velc_alloc_fork_gate": ("malloc", "calloc", "realloc", "aligned_alloc"),
 }
 
 

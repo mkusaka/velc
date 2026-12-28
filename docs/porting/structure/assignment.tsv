@@ -223,6 +223,7 @@ hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter
 hook __velc_fini_optional	velc-ldso	3			only libc.so has the interpreter
 hook __velc_ldso_atfork	velc-ldso	3			as above
 hook __velc_abort_fork_gate	velc-thread	2			fork takes a lock only if its owner is linked
+hook __velc_alloc_fork_gate	velc-alloc	2			fork closes the allocator only if it is there; musl has the same weak default
 hook __velc_locale_fork_gate	velc-text	3			as above
 hook __velc_gettext_fork_gate	velc-text	3			as above
 hook __velc_timezone_fork_gate	velc-text	3			as above

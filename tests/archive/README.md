@@ -49,6 +49,7 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | `__velc_mntent_fork_gate` (mntent) | process | the lock of the buffer of `getmntent` | No. The stream is an argument, but the lock is not in it |
 | `__velc_syslog_fork_gate` (stdio) | process | the lock of the connection | No |
 | `__velc_timezone_fork_gate` (timezone) | process | the lock of the rules | No. `localtime_r` writes to its argument, but the rules are in the unit |
+| `__velc_alloc_fork_gate` (velc_alloc) | process | the locks of the allocator | No. A block is an argument, but it comes from a function that uses the same table of classes |
 | `__velc_abort_fork_gate` (signal) | process | the lock of `abort` and `sigaction` | No |
 
 A reference to a hook by its name is not enough. If the linker already has a default from

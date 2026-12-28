@@ -56,6 +56,7 @@ macro_rules! default_gates {
 }
 default_gates! {
     "__velc_abort_fork_gate"
+    "__velc_alloc_fork_gate"
     "__velc_syslog_fork_gate"
     "__velc_gettext_fork_gate"
     "__velc_stdio_fork_gate"

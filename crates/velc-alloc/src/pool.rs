@@ -591,6 +591,9 @@ fn task() -> u32 {
 // No normal operation nests a Class lock inside another. Only fork holds the
 // publication lock and arbitrarily many classes. The child inherits those
 // locks owned by its sole surviving thread, with a complete stable inventory.
+// They open in the order in which they closed, so one loop serves both ways.
+// Without pools there is nothing to close, and the default of velc-process serves.
+#[cfg(not(velc_mmap_only))]
 #[inline(never)]
 fn visit(class: usize, bank: usize, acquire: bool) {
     let c = if bank == 0 {
@@ -610,16 +613,14 @@ fn visit(class: usize, bank: usize, acquire: bool) {
         }
     }
 }
+#[cfg(not(velc_mmap_only))]
 #[unsafe(no_mangle)]
 pub extern "C" fn __velc_alloc_fork_gate(acquire: bool) {
-    if cfg!(velc_mmap_only) {
-        return;
-    }
     if acquire {
         PUBLISH.close();
     }
     let mut step = 0;
-    while let Some((class, bank)) = pool_logic::fork_coordinate(step, acquire) {
+    while let Some((class, bank)) = pool_logic::fork_coordinate(step) {
         visit(class, bank, acquire);
         step += 1;
     }
@@ -628,6 +629,7 @@ pub extern "C" fn __velc_alloc_fork_gate(acquire: bool) {
         unsafe { PUBLISH.reopen() };
     }
 }
+#[cfg(not(velc_mmap_only))]
 core::arch::global_asm!(".hidden __velc_alloc_fork_gate");
 
 #[cfg(kani)]

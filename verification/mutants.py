@@ -2285,7 +2285,7 @@ spec"""),
     ("thread_meta", "standalone.rs", "count_byte", "\n    ((v>>0)&1)+", "\n    0u8+"),
     ("velc-alloc", "pool_logic.rs", "bank_index", "{x-count}", "{x-count+1}"),
     ("velc-alloc", "pool_logic.rs", "reset_idle", "if self.recycled!=self.issued {", "if self.recycled==self.issued {"),
-    ("velc-alloc", "pool_logic.rs", "fork_coordinate", "else{479-step};", "else{478-step};"),
+    ("velc-alloc", "pool_logic.rs", "fork_coordinate", "Some((1,step-32))", "Some((1,step-31))"),
     ("velc-alloc", "plan.rs", "requested_alignment", "n>=limit-slack", "n>limit-slack"),
     # The pointers of the allocator: what a block is, where it is and who has it.
     ("velc-alloc", "allocator.rs", "allocate", "base.addr() + place.data)", "base.addr() + place.data + 8)"),

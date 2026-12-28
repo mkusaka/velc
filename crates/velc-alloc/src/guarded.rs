@@ -124,6 +124,7 @@ unsafe impl Sync for Guarded {}
 impl Guarded {
     /// Close the lock before a fork.
     #[inline(always)]
+    #[cfg_attr(velc_mmap_only, allow(dead_code))]
     pub(super) fn close(&self) {
         #[cfg(velc_allocator_fork_probe)]
         if self.locked.held() {
@@ -134,6 +135,7 @@ impl Guarded {
     /// # Safety
     /// As for `Lock::reopen`.
     #[inline(always)]
+    #[cfg_attr(velc_mmap_only, allow(dead_code))]
     pub(super) unsafe fn reopen(&self) {
         unsafe { self.locked.reopen() };
     }

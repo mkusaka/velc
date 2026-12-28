@@ -428,8 +428,8 @@ __velc_aio_close	x86_64	runtime	code	-	-
 __velc_aio_return	x86_64	aio	code	-	!system-call
 __velc_aligned_alloc	aarch64	velc_alloc	code	aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
 __velc_aligned_alloc	x86_64	velc_alloc	code	aligned_alloc	!system-call __errno_location __velc_malloc malloc velc_alloc::allocator::allocate
-__velc_alloc_fork_gate	aarch64	velc_alloc	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
-__velc_alloc_fork_gate	x86_64	velc_alloc	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
+__velc_alloc_fork_gate	aarch64	process	code	-	-
+__velc_alloc_fork_gate	x86_64	process	code	-	-
 __velc_ascii_fnmatch	aarch64	core	code	-	strlen velc::fnmatch::part
 __velc_ascii_fnmatch	x86_64	core	code	-	velc::fnmatch::part
 __velc_attr_init	aarch64	pattr	code	-	velc_pattr::live_defaults

@@ -10,6 +10,8 @@ units() { (cd "$out/$1"; sha256sum -- *.o) | awk '{ unit = $2; sub(/\.o$/, "", u
 unpack velc
 code=0
 # PROFILE, then the units that are its purpose
+# direct: its allocator has no hook for fork, so split_unit.py leaves the default of `process` in a member of its own
+# instead of a copy beside fork. The object process.o is the same: tools/build.sh compares it.
 while read -r profile expected; do
     unpack "$profile"
     differs=$(comm -3 <(units velc) <(units "$profile") | awk '{ print $1 }' | sort -u | xargs)
@@ -21,6 +23,6 @@ while read -r profile expected; do
 done <<'P'
 sse2 velc
 avx2 velc
-direct velc_alloc
+direct process velc_alloc
 P
 exit "$code"
