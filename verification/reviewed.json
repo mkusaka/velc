@@ -4451,7 +4451,7 @@
     "sha256": "a6070cc188e82ec41ab05aef272fe863542553833c8dabfec3c5ba12508833f8"
   },
   "tests/apps/rust_linker.py": {
-    "sha256": "ec72eb011025dd3230e2e9d33f6c5a891366db11a756509ad364a6092ed3917a"
+    "sha256": "9e05640b97bd4707a5c18040543dd225f79fbef055cb7c4300b012a310150238"
   },
   "tests/apps/workload.rs": {
     "sha256": "3cad05d75c60cc6caf7111e252f4a3ac57930cc57f3692e5f43bd263961b7d8c"
@@ -7427,7 +7427,7 @@
     "sha256": "17a3b1eedb6175d2e8e837229c1c4961b3a379f22206789543b9126fa9077b7d"
   },
   "tests/sdk/check.sh": {
-    "sha256": "650b168e13e04b602d771609048566f685d5c1c6259ddc659282b9c35cde2946"
+    "sha256": "e10b426fbf515ae1521b313ca5c17a3fafcacb97daa96deff4d65ca36c226aec"
   },
   "tests/sdk/demo.c": {
     "sha256": "6d3fe482ce7c53828c0e835735806582e34734f3fda63d3bb830ad6882e0412d"
@@ -7730,7 +7730,7 @@
     "sha256": "c944d9199bd073567109aef1d8960d8ee6eef70ae41e6fcbadae92669711cbc8"
   },
   "tests/static.sh": {
-    "sha256": "414a90b1e62375a7bddb3a657532e683bdb728aabb52beb2695804695cc1bba5"
+    "sha256": "4712167e460303e08a14d8f46fd58fce753b016cd5b1b88c2c99df2d41350569"
   },
   "tests/statx/README.md": {
     "sha256": "678fed3199a502cbf9d059d46249913a055e5b8a018ae6af147dc1b3663f791b"
