@@ -54,6 +54,7 @@ for group; do
         suite names python3 verification/entries.py aarch64 --check "$work"/objs/*.o
         suite archive-same python3 tools/archive_check.py "$work/objs" "$lib/libc.a"
         suite archive-wrong python3 tests/archive/wrong.py "$work/objs" "$lib/libc.a"
+        suite early sh -c 'python3 tools/early.py "$1" && python3 tools/early.py "$1" --wrong' early "$work/objs"
         suite hooks sh -c 'python3 tests/archive/hooks.py "$@" && python3 tests/archive/hooks.py --wrong "$@"' hooks "$work/objs" "$lib"
         suite needs sh -c 'python3 tests/archive/needs.py "$@" && python3 tests/archive/needs.py --wrong "$@"' needs "$musl" "$work/objs" "$lib"
         suite foreign python3 tests/archive/foreign.py "$lib"

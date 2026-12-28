@@ -74,6 +74,7 @@ for mode in "${modes[@]}"; do
     (cd "$stage"; ar crsD libvelc-units.a "${members[@]}")
     python3 tools/split_unit.py "$stage/libvelc.a" "${members[@]/#/$stage/}"
     python3 tools/archive_check.py "$stage" "$stage/libvelc.a" "${members[@]%.o}"
+    python3 tools/early.py "$stage"
     # Calls between members reach the definition that was checked against their entry.
     python3 verification/contracts.py --archive "$stage/libvelc.a"
     # The crates that the units will be: docs/structure.md. The profiles have the same names.

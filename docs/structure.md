@@ -184,8 +184,8 @@ The layers need more moves than the cycles, because other edges went upwards too
 
 * `velc-boot` is a crate of its own because of this: its object must have no address to relocate and no
   undefined name except the start function, which is a simple check of one object.
-* `velc-ldso` is one because it is only in `libc.so`. Its stage 1 cannot be checked by crate. A check has to follow
-  the calls from `__velc_ld_relative`; it does not exist yet.
+* `velc-ldso` is one because it is only in `libc.so`. Its stage 1 cannot be checked by crate.
+* `tools/early.py` checks both: it follows the relocations from `__velc_relocate` and `__velc_ld_relative`.
 * The start of the process is not a crate. It makes the first thread with the code that makes the others.
 
 ## Inlining

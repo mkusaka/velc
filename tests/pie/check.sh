@@ -13,15 +13,9 @@ ld "${opts[@]}" -o "$out/musl" "$MUSL_PREFIX/lib/rcrt1.o" "$out/app.o" "$MUSL_PR
 ld "${opts[@]}" -Map="$out/velc.map" -o "$out/velc" "$core/rcrt1.o" "$out/app.o" "$core/libvelc.a"
 grep -Fq "$core/libvelc.a(pie-" "$out/velc.map"
 grep -Fq "$core/libvelc.a(runtime-" "$out/velc.map"
-# The bootstrap text and read-only local jump table have no external, GOT,
-# absolute or TLS references that would themselves require relocation.
-test -z "$(nm -u "$core/pie.o")"
-readelf -rW "$core/pie.o" >"$out/bootstrap-relocations.txt"
-awk '/R_X86/ && ($3!="R_X86_64_PC32" || $5!~/^\.(text|rodata)\.__velc_relocate(_interp)?$/){exit 1}' "$out/bootstrap-relocations.txt"
-objdump -drw "$core/pie.o" >"$out/bootstrap.txt"
-if grep -Eq '(%fs:|%gs:|[[:space:]]call[q]?[[:space:]])' "$out/bootstrap.txt"; then
-    echo "pre-relocation call or TLS access" >&2; exit 1
-fi
+# What runs before relocation needs none itself.
+python3 tools/early.py "$core"
+python3 tools/early.py "$core" --wrong
 inspect() {
     local exe=$1
     readelf -h "$exe" | grep -Eq 'Type:.*DYN'
