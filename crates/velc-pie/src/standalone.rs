@@ -7,8 +7,6 @@
 //! symbol-free relative relocations. Otherwise the loader accepts what a linker
 //! makes without special options, as musl does: headers in the text segment, two
 //! writable segments, no RELRO, lazy flags, RELR.
-//! When bootstrapping the owned interpreter, process only that RELATIVE
-//! prefix. Checked loader code handles the remaining data GOT and seal.
 #![no_std]
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
@@ -360,7 +358,7 @@ impl Tables {
 
 #[inline(always)]
 #[allow(clippy::question_mark)]
-unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
+unsafe fn table(base:usize, elf:&Image) -> (r:Option<Tables>)
     requires base>=PAGE, elf.valid(base)
     ensures r.is_some() ==> r.unwrap().valid(*elf)
 {
@@ -387,25 +385,12 @@ unsafe fn table(base:usize, elf:&Image, interpreter:bool) -> (r:Option<Tables>)
                 },
                 _ => return None,
             };
-            if !interpreter {
-                let none=match size {None => rel.is_none(), Some(n) => n==0};
-                if none {return Some(Tables{rela:None,relr});}
-            }
+            let none=match size {None => rel.is_none(), Some(n) => n==0};
+            if none {return Some(Tables{rela:None,relr});}
             let Some(rel)=rel else {return None;};
             let Some(size)=size else {return None;};
             let Some(entries)=map_at(base,rel,size) else {return None;};
             if !stride || !elf.ro.covers(entries) || size%24!=0 {return None;}
-            if interpreter {
-                // The GNU linker groups the relative prefix first. Validate
-                // and apply only that prefix in the pre-GOT entry. The second
-                // stage is responsible for every remaining data slot + seal.
-                let Some(n)=count else {return None;};
-                if n==0 || n>size/24 {return None;}
-                let Some(prefix)=map_at(base,rel,n*24) else {return None;};
-                if !elf.ro.covers(prefix) {return None;}
-                if relr.is_some() {return None;}
-                return Some(Tables{rela:Some(prefix),relr:None});
-            }
             match count {Some(n) if n!=size/24 => return None, _ => {}}
             return Some(Tables{rela:Some(entries),relr});
         } else if d.tag==36 && words.is_none() {
@@ -542,12 +527,12 @@ fn relro(locked:Window) -> (w:Window)
 
 #[inline(always)]
 #[allow(clippy::manual_is_multiple_of)]
-unsafe fn bootstrap(base:usize,interpreter:bool) -> bool {
+unsafe fn bootstrap(base:usize) -> bool {
     if base<PAGE || base%PAGE!=0 || base>usize::MAX-64 {return false;}
     let h=unsafe {header(base)};
     let Some(t)=headers(base,&h) else {return false;};
     let Some(elf)=(unsafe {image(base,t)}) else {return false;};
-    let Some(tables)=(unsafe {table(base,&elf,interpreter)}) else {return false;};
+    let Some(tables)=(unsafe {table(base,&elf)}) else {return false;};
     #[allow(clippy::collapsible_if)] // Verus has no let chains.
     if let Some(entries)=tables.rela {
         if !unsafe {apply(base,&elf,entries)} {return false;}
@@ -556,7 +541,6 @@ unsafe fn bootstrap(base:usize,interpreter:bool) -> bool {
     if let Some(entries)=tables.relr {
         if !unsafe {apply_packed(base,&elf,entries)} {return false;}
     }
-    if interpreter {return true;}
     let Some(locked)=elf.locked else {return true;};
     let w=relro(locked);
     // A kernel with larger pages can refuse this protection.
@@ -579,14 +563,5 @@ core::arch::global_asm!(".hidden __velc_relocate");
 /// linker-owned ELF header. Nothing may access relocated data concurrently.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __velc_relocate(base: usize) -> bool {
-    unsafe { bootstrap(base, false) }
-}
-
-core::arch::global_asm!(".hidden __velc_relocate_interp");
-/// # Safety
-/// The linker-owned interpreter is the current process' trusted, kernel-mapped
-/// native ET_DYN with no dependencies. Called once before reading the GOT.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_relocate_interp(base: usize) -> bool {
-    unsafe { bootstrap(base, true) }
+    unsafe { bootstrap(base) }
 }

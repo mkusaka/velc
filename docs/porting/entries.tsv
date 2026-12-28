@@ -650,8 +650,6 @@ __velc_reallocarray	aarch64	allocator	code	reallocarray	__errno_location realloc
 __velc_reallocarray	x86_64	allocator	code	reallocarray	__errno_location realloc
 __velc_relocate	aarch64	pie	code	-	!system-call
 __velc_relocate	x86_64	pie	code	-	!system-call
-__velc_relocate_interp	aarch64	pie	code	-	-
-__velc_relocate_interp	x86_64	pie	code	-	-
 __velc_reverse_name	aarch64	resolver	code	-	!system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_reverse_name	x86_64	resolver	code	-	!system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_robust_cleanup	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
