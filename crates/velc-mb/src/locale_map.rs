@@ -306,6 +306,10 @@ pub(super) fn find(category: usize, name: &[u8], _locked: &Guard) -> Option<&'st
     }
     // Without a file the map only records the name.
     let (data, size) = locale_file(name).unwrap_or((0, 0));
+    // The file may have translations. Other components have a weak function that translates nothing
+    // (translate.rs), and a locale reaches it as an argument or by the thread. So here the program gets the
+    // real one, as in musl, where both are in one file.
+    core::hint::black_box(super::locale_ext::__velc_lctrans as *const ());
     let new = keep(Map {
         data,
         size,

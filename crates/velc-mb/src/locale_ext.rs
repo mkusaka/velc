@@ -434,7 +434,7 @@ pub unsafe extern "C" fn __nl_langinfo_l(item: i32, loc: *mut Locale) -> *mut c_
 /// # Safety
 /// The message is a C string and the locale is null or a live object.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-unsafe extern "C" fn __velc_lctrans(
+pub(super) unsafe extern "C" fn __velc_lctrans(
     message: *const c_char,
     category: i32,
     loc: *const Locale,
