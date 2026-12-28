@@ -8801,7 +8801,7 @@
     "sha256": "0f024a2a4be28bc66893496e90192cb6bd1ce568b94e4b372a885322a48c3820"
   },
   "tools/audit.sh": {
-    "sha256": "69eb58e07917fd724ecc39dcfe0663fbfcc86d84c7fb7891d300af272d8654ef"
+    "sha256": "bd9cb19886adccae87af4b5b3ab96ecc9c6de86bd8dfed0fd9a16137af205e93"
   },
   "tools/bootstrap.sh": {
     "sha256": "b7348a2ade57e6e473ad3a4248262f2646ba20138495c7fa51a7965ae834d986"
