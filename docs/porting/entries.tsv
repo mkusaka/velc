@@ -569,7 +569,7 @@ __velc_lgamma_cosdf	aarch64	trig32	code	-	velc_trig32::C
 __velc_lgamma_cosdf	x86_64	trig32	code	-	-
 __velc_lgamma_sindf	aarch64	trig32	code	-	velc_trig32::S
 __velc_lgamma_sindf	x86_64	trig32	code	-	-
-__velc_lgammal_cos	x86_64	trig80	code	-	-
+__velc_lgammal_cos	x86_64	trig80	code	-	velc_trig80::refine80
 __velc_lgammal_r	aarch64	quad	code	__lgammal_r lgammal_r	<velc_quad::soft::Q>::narrow lgamma_r
 __velc_lgammal_sin	x86_64	trig80	code	-	-
 __velc_live_threads	aarch64	runtime	data	-	-
@@ -658,6 +658,7 @@ __velc_reverse_name	aarch64	resolver	code	-	!system-call __errno_location __velc
 __velc_reverse_name	x86_64	resolver	code	-	!system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_robust_cleanup	aarch64	wait	code	-	!system-call __velc_vm_lock
 __velc_robust_cleanup	x86_64	wait	code	-	!system-call __velc_vm_lock
+__velc_scale80	x86_64	scale	code	-	__velc_scale80_plan
 __velc_scale80_plan	x86_64	scale	code	-	-
 __velc_scan_float	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>
 __velc_scan_float	x86_64	strtod	code	-	velc_strtod::float_parse::conversion::<[u8]>
@@ -1178,13 +1179,13 @@ coshf	x86_64	hyper	code	-	expf expm1f
 coshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow cosh
 coshl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::cosh_route
 cosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
-cosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x170 tanl velc_trig80::quadrant80
+cosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 cpow	aarch64	cpow	code	-	cexp clog velc_cpow::recover64
 cpow	x86_64	cpow	code	-	cexp clog velc_cpow::recover64
 cpowf	aarch64	cpow	code	-	cexpf clogf velc_cpow::recover32
 cpowf	x86_64	cpow	code	-	cexpf clogf velc_cpow::recover32
 cpowl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::complex::exp velc_quad::complex::log
-cpowl	x86_64	x87round	code	-	cexpl clogl
+cpowl	x86_64	x87round	code	-	cexpl clean.part.0 clogl
 cproj	aarch64	complex	code	-	-
 cproj	x86_64	complex	code	-	-
 cprojf	aarch64	complex	code	-	-
@@ -1348,11 +1349,11 @@ erfc	x86_64	erf	code	-	exp
 erfcf	aarch64	erf	code	-	expf
 erfcf	x86_64	erf	code	-	expf
 erfcl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow erfc
-erfcl	x86_64	erf	code	-	-
+erfcl	x86_64	erf	code	-	expl fabsl
 erff	aarch64	erf	code	-	expf
 erff	x86_64	erf	code	-	expf
 erfl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow erf
-erfl	x86_64	erf	code	-	velc_erf::erf80_key
+erfl	x86_64	erf	code	-	expl fabsl velc_erf::erf80_key
 err	aarch64	stdio	code	-	verr
 err	x86_64	stdio	code	-	verr
 errx	aarch64	stdio	code	-	verrx
@@ -1379,11 +1380,11 @@ eventfd_read	aarch64	event	code	-	read
 eventfd_read	x86_64	event	code	-	read
 eventfd_write	aarch64	event	code	-	write
 eventfd_write	x86_64	event	code	-	write
-execl	aarch64	execpath	code	-	-
-execl	x86_64	execpath	code	-	execlp
-execle	aarch64	execpath	code	-	-
-execle	x86_64	execpath	code	-	execlp
-execlp	aarch64	execpath	code	-	-
+execl	aarch64	execpath	code	-	__velc_exec_list
+execl	x86_64	execpath	code	-	__velc_exec_list
+execle	aarch64	execpath	code	-	__velc_exec_list
+execle	x86_64	execpath	code	-	__velc_exec_list
+execlp	aarch64	execpath	code	-	__velc_exec_list
 execlp	x86_64	execpath	code	-	__velc_exec_list
 execv	aarch64	process	code	-	!system-call __environ __errno_location
 execv	x86_64	process	code	-	!system-call __environ __errno_location
@@ -1545,8 +1546,8 @@ flistxattr	aarch64	xattr	code	-	!system-call __errno_location
 flistxattr	x86_64	xattr	code	-	!system-call __errno_location
 flock	aarch64	procfd	code	-	!system-call __errno_location
 flock	x86_64	procfd	code	-	!system-call __errno_location
-flockfile	aarch64	stdio	code	-	!system-call __velc_xid_mode velc_stdio::stream_lock::SHARED
-flockfile	x86_64	stdio	code	-	!system-call __velc_xid_mode velc_stdio::stream_lock::SHARED
+flockfile	aarch64	stdio	code	-	!system-call __velc_stdio_thread_end __velc_xid_mode velc_stdio::stream_lock::SHARED
+flockfile	x86_64	stdio	code	-	!system-call __velc_stdio_thread_end __velc_xid_mode velc_stdio::stream_lock::SHARED
 floor	aarch64	core	code	-	-
 floor	x86_64	core	code	-	-
 floorf	aarch64	core	code	-	-
@@ -1665,8 +1666,8 @@ ftok	aarch64	ipc	code	-	stat
 ftok	x86_64	ipc	code	-	stat
 ftruncate	aarch64	posix	code	-	!system-call __errno_location
 ftruncate	x86_64	posix	code	-	!system-call __errno_location
-ftrylockfile	aarch64	stdio	code	-	!system-call __velc_xid_mode velc_stdio::stream_lock::SHARED
-ftrylockfile	x86_64	stdio	code	-	!system-call __velc_xid_mode velc_stdio::stream_lock::SHARED
+ftrylockfile	aarch64	stdio	code	-	!system-call __velc_stdio_thread_end __velc_xid_mode velc_stdio::stream_lock::SHARED
+ftrylockfile	x86_64	stdio	code	-	!system-call __velc_stdio_thread_end __velc_xid_mode velc_stdio::stream_lock::SHARED
 ftw	aarch64	ftw	code	-	!pointer-call velc_ftw::start
 ftw	x86_64	ftw	code	-	!pointer-call velc_ftw::start
 funlockfile	aarch64	stdio	code	-	!system-call
@@ -2120,11 +2121,11 @@ isxdigit_l	x86_64	core	code	__isxdigit_l	-
 j0	aarch64	bessel0	code	-	velc_bessel0::binary64_aarch64::kernel_j0
 j0	x86_64	bessel0	code	-	common fabs
 j0f	aarch64	bessel0	code	-	velc_bessel0::binary32_aarch64::kernel_j0
-j0f	x86_64	bessel0	code	-	fabsf
+j0f	x86_64	bessel0	code	-	cosf fabsf sinf sqrtf velc_bessel0::bessel0_band32
 j1	aarch64	bessel0	code	-	velc_bessel0::binary64_aarch64::kernel_j1
-j1	x86_64	bessel0	code	-	fabs
+j1	x86_64	bessel0	code	-	cos fabs sin sqrt velc_bessel0::bessel0_band velc_bessel0::bessel1_signed
 j1f	aarch64	bessel0	code	-	velc_bessel0::binary32_aarch64::kernel_j1
-j1f	x86_64	bessel0	code	-	fabsf
+j1f	x86_64	bessel0	code	-	cosf fabsf sinf sqrtf velc_bessel0::bessel0_band32 velc_bessel0::bessel1f_phase
 jn	aarch64	besseln	code	-	cos j0 j1 sin sqrt velc_besseln::binary64_aarch64::backward velc_besseln::binary64_aarch64::taylor
 jn	x86_64	besseln	code	-	cos fabs j0 j1 log sin sqrt velc_besseln::besseln_nm1 velc_besseln::besseln_phase
 jnf	aarch64	besseln	code	-	j0f j1f velc_besseln::binary32_aarch64::backward velc_besseln::binary32_aarch64::taylor
@@ -3006,13 +3007,13 @@ scalbln	x86_64	scale	code	-	-
 scalblnf	aarch64	scale	code	-	-
 scalblnf	x86_64	scale	code	-	-
 scalblnl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Mul>::mul
-scalblnl	x86_64	scale	code	-	__velc_scale80_plan
+scalblnl	x86_64	scale	code	-	__velc_scale80
 scalbn	aarch64	scale	code	-	-
 scalbn	x86_64	scale	code	-	-
 scalbnf	aarch64	scale	code	-	-
 scalbnf	x86_64	scale	code	-	-
 scalbnl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Mul>::mul
-scalbnl	x86_64	scale	code	-	scalblnl
+scalbnl	x86_64	scale	code	-	__velc_scale80
 scandir	aarch64	dirfd	code	-	!pointer-call !system-call __errno_location calloc close free malloc memcpy open qsort realloc velc_dirfd::directory::next
 scandir	x86_64	dirfd	code	-	!pointer-call !system-call __errno_location calloc close free malloc memcpy open qsort realloc velc_dirfd::directory::next
 scanf	aarch64	scan	code	__isoc99_scanf	vscanf
@@ -3254,7 +3255,7 @@ sincos	x86_64	trig	code	-	velc_trig::large velc_trig::medium
 sincosf	aarch64	trig32	code	-	velc_trig32::C velc_trig32::S velc_trig32::large velc_trig32::medium
 sincosf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
 sincosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
-sincosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x170 tanl velc_trig80::quadrant80
+sincosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 sinf	aarch64	trig32	code	-	velc_trig32::trig
 sinf	x86_64	trig32	code	-	velc_trig32::trig
 sinh	aarch64	hyper	code	-	exp expm1
@@ -3264,7 +3265,7 @@ sinhf	x86_64	hyper	code	-	expf expm1f
 sinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow sinh
 sinhl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::sinh_route
 sinl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
-sinl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x170 tanl velc_trig80::quadrant80
+sinl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 sleep	aarch64	posix	code	-	__errno_location __velc_syscall_cp
 sleep	x86_64	posix	code	-	__errno_location __velc_syscall_cp
 snprintf	aarch64	stdio	code	-	vsnprintf
@@ -3460,7 +3461,7 @@ tanhf	x86_64	hyper	code	-	expm1f
 tanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow tanh
 tanhl	x86_64	hyper80	code	-	expm1l velc_hyper80::tanh_route
 tanl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_tan
-tanl	x86_64	trig80	code	-	__velc_lgammal_sin-0x170 velc_trig80::refine80 velc_trig80::tan_odd80
+tanl	x86_64	trig80	code	-	__velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::reduce_chunks80 velc_trig80::tan_odd80
 tcdrain	aarch64	termios	code	-	__errno_location __velc_syscall_cp
 tcdrain	x86_64	termios	code	-	__errno_location __velc_syscall_cp
 tcflow	aarch64	termios	code	-	!system-call __errno_location
@@ -3502,7 +3503,7 @@ tgamma	x86_64	gamma	code	-	__velc_gamma_cos __velc_gamma_sin exp floor pow
 tgammaf	aarch64	gamma	code	-	tgamma
 tgammaf	x86_64	gamma	code	-	tgamma
 tgammal	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow tgamma
-tgammal	x86_64	gamma80	code	-	P Q S SN __fpclassifyl fabsl floorl sinl velc_gamma80::gamma80_degree
+tgammal	x86_64	gamma80	code	-	P Q S SN STIR __fpclassifyl expl fabsl floorl powl sinl velc_gamma80::gamma80_degree
 thrd_create	aarch64	thread	code	-	!system-call velc_thread::create
 thrd_create	x86_64	thread	code	-	!system-call velc_thread::create
 thrd_current	aarch64	thread	code	__velc_self pthread_self	-
@@ -3834,11 +3835,11 @@ wscanf	x86_64	stdio	code	__isoc99_wscanf	vwscanf
 y0	aarch64	bessel0	code	-	log velc_bessel0::binary64_aarch64::common0 velc_bessel0::binary64_aarch64::kernel_j0
 y0	x86_64	bessel0	code	-	common j0 log
 y0f	aarch64	bessel0	code	-	logf velc_bessel0::binary32_aarch64::common0 velc_bessel0::binary32_aarch64::kernel_j0
-y0f	x86_64	bessel0	code	-	j0f logf
+y0f	x86_64	bessel0	code	-	cosf j0f logf sinf sqrtf velc_bessel0::bessel0_band32
 y1	aarch64	bessel0	code	-	log velc_bessel0::binary64_aarch64::common1 velc_bessel0::binary64_aarch64::kernel_j1
-y1	x86_64	bessel0	code	-	j1 log
+y1	x86_64	bessel0	code	-	cos j1 log sin sqrt velc_bessel0::bessel0_band velc_bessel0::bessel1_signed
 y1f	aarch64	bessel0	code	-	logf velc_bessel0::binary32_aarch64::common1 velc_bessel0::binary32_aarch64::kernel_j1
-y1f	x86_64	bessel0	code	-	j1f logf
+y1f	x86_64	bessel0	code	-	cosf j1f logf sinf sqrtf velc_bessel0::bessel0_band32 velc_bessel0::bessel1f_phase
 yn	aarch64	besseln	code	-	cos sin sqrt y0 y1
 yn	x86_64	besseln	code	-	cos sin sqrt velc_besseln::besseln_nm1 velc_besseln::besseln_phase y0 y1
 ynf	aarch64	besseln	code	-	y0f y1f
