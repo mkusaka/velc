@@ -209,7 +209,8 @@ def split(unit, blob, hooks=frozenset(), serve=True):
             served |= new
             todo += new
         state = [k for k in served if o.sections[k].flags & WRITE and not o.sections[k].name.startswith(".data.rel.ro")]
-        if not state:
+        # Without such state a reference in the unit has to load it.
+        if serve and not state and not any(i in targets[k] for k in content if k != i):
             raise ValueError(f"{unit}: nothing would load the hook {defines[i][0].name}")
         for k in state if serve else ():
             join(i, k)

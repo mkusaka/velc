@@ -25,13 +25,15 @@ wrong without any message.
 The cutter puts a hook together with the state of its unit that it can write. That is
 enough if each function which gives the hook something to do uses the same state. It is not
 enough if the hook gets it through a pointer, an argument or the record of the thread. For
-each hook the question is whether this can happen:
+each hook the question is whether this can happen. If it can, the code that gives it something
+to do has to refer to the hook, and a hook without any state has to have such a reference:
 
 | hook | default in | what gives it something to do | can it arrive in another way? |
 |---|---|---|---|
 | `__velc_lctrans` (mb) | core, regex, getopt, netdb, strftime | a locale with a file, made by `newlocale` or `setlocale` | **Yes.** `strerror_l` gets the locale as an argument, `strerror` after `uselocale` from the thread. The state of the hook is only the global locale. So `locale_map::find`, the one place that maps a file, refers to the hook. musl has both in one file |
 | `__velc_stdio_exit` (stdio) | runtime | a stream with text to write, or to give back | A stream is an argument, but each stream comes from a function that puts it into the list of streams, or is `stdin`, `stdout` or `stderr`. The hook uses this list and these three |
 | `__velc_stdio_fork_gate` (stdio) | process | a lock that another thread has: of the list or of a stream | As above. The gate finds the streams by the list |
+| `__velc_stdio_thread_end` (stdio) | thread | a stream that the thread has by `flockfile` or `ftrylockfile` | **Yes.** The list of these streams is in the record of the thread, and the hook has no variable at all. So `hold`, which puts a stream into the list, refers to the hook |
 | `__velc_aio_close` (aio) | runtime | an operation on the descriptor | The control block is an argument, but only `aio_read`, `aio_write`, `aio_fsync` and `lio_listio` start an operation, and they count it in the state of the hook |
 | `__gettextdomain` (textdomain) | cat | the name given to `textdomain` | No. It is in one variable, and the hook returns that |
 | `__velc_gettext_fork_gate` (cat) | process | the lock of the catalogues | No. The lock is known by its name, also in textdomain |
@@ -47,14 +49,14 @@ the hook. So where a unit refers to its own hook, the cutter uses another, hidde
 the same place, which only the member of the hook defines. The checker follows only names
 that have one definition.
 
-The end of a thread needs the most from elsewhere: the destructors of `pthread_key_create`
-and `tss_create`, the list of robust mutexes, the memory for thread-local variables and the
-text of `dlerror`. What they work on is in the record of the thread, so the rule of the
-cutter would not be enough for them. But none of them is optional today: `pthread_exit`
-refers to `__velc_tsd_destructors`, `__velc_robust_cleanup` and `__velc_tls_drop` by strong
-names, so each program with threads has them. Who makes one of them optional has to answer
-the question of the table first. The checker asks for it, since it refuses a hook without
-a line in `NEEDS`.
+The end of a thread needs the most from elsewhere, and finds all of it by the record of the
+thread, so the rule of the cutter is not enough for it. Only the streams are optional, see
+the table. The destructors of `pthread_key_create` and `tss_create`, the list of robust
+mutexes, the memory for thread-local variables and the text of `dlerror` are not:
+`pthread_exit` refers to `__velc_tsd_destructors`, `__velc_robust_cleanup`,
+`__velc_tls_drop` and `__velc_free` by strong names, so each program with threads has them.
+Who makes one of them optional has to answer the question of the table first. The checker
+asks for it, since it refuses a hook without a line in `NEEDS`.
 
 `NEEDS` in `tools/archive_check.py` has the functions of the third column. The checker
 follows the undefined names from each of them, and from each piece of state of the hook, and

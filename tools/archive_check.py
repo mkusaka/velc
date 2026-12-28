@@ -82,6 +82,8 @@ NEEDS = {
     # A stream that may hold text. Later it is an argument.
     "__velc_stdio_exit": (*STREAMS, "stdin", "stdout", "stderr"),
     "__velc_stdio_fork_gate": (*STREAMS, "fclose", "system", "pclose"),
+    # A stream that the thread has by flockfile. The list is in the record of the thread.
+    "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),
     "__velc_aio_close": ("aio_read", "aio_write", "aio_fsync", "lio_listio"),
     "__gettextdomain": ("textdomain",),
     "__velc_gettext_fork_gate": ("textdomain", "bindtextdomain", "dcngettext", "gettext"),
@@ -394,11 +396,11 @@ def optional(whole, parts, places, complete):
                     reached.add(to)
                     todo.append(to)
         state = [i for i in reached if f.sections[i].flags & WRITE and not f.sections[i].name.startswith(".data.rel.ro")]
-        if not state:
-            bad.append(f"{hook} of {unit} has no state that could load it")
         starts = [(f"{f.sections[i].name} of {unit}", m) for i in state for m in places.get((unit, i), ())]
         if hook not in NEEDS:
             bad.append(f"{hook} of {unit} is not in NEEDS: can what it needs come through a pointer, an argument or the thread?")
+        elif not state and not NEEDS[hook]:
+            bad.append(f"{hook} of {unit} has no state that could load it, and no function in NEEDS")
         for name in NEEDS.get(hook, ()):
             if not named[name] and complete:
                 bad.append(f"{name}, which needs {hook}, is not in the archive")

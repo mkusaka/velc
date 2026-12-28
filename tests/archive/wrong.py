@@ -225,6 +225,15 @@ def main():
     attempt("a locale that asks for its translations by name", [(n, by_name(b) if n.startswith("mb-") else b) for n, b in cut],
             about="a program with newlocale does not get the hook __velc_lctrans")
     attempt("a locale with its translations", cut, good=True, about="a program with newlocale does not get the hook __velc_lctrans")
+    # This hook has no state at all, only the reference where a stream gets into the list of the thread.
+    unaware = {**objects, "stdio": forget(objects["stdio"], "__velc_stdio_thread_end", "__velc_stdio_exit")}
+    attempt("a locked stream without the end of its thread", split_unit.archive(unaware, serve=False), units=unaware,
+            about="a program with flockfile does not get the hook __velc_stdio_thread_end")
+    try:
+        split_unit.archive(unaware)
+        failed.append("the cutter: a hook that nothing loads")
+    except ValueError:
+        pass
     answer = check.NEEDS.pop("__velc_syslog_fork_gate")
     attempt("a hook that nobody thought about", rows, about="not in NEEDS")
     check.NEEDS["__velc_syslog_fork_gate"] = answer

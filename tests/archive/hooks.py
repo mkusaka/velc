@@ -129,8 +129,8 @@ def main():
         for hook, place in sorted(library.hooks.items()):
             state = library.written(library.reach(place))
             own = {q for q in state if q[0] == place[0]}
-            if not own:
-                bad.append(f"{hook} has no state in its unit; nothing can load it")
+            if not own and not check.NEEDS.get(hook):
+                bad.append(f"{hook} has no state in its unit and no function in NEEDS; nothing can load it")
             users = []
             for name, start in library.strong.items():
                 if start[0] != place[0] or name.startswith(("_R", "_ZN")) or name in library.hooks:
