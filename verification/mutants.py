@@ -2716,6 +2716,7 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "covers/1", " && n <= s.there - at", ""),
     ("ldso", "audit.rs", "fits", "p.vaddr % page != p.offset % page || ", ""),
     ("ldso", "audit.rs", "fits", " || used > size - p.offset", ""),
+    ("ldso", "audit.rs", "fits", "p.vaddr % page != 0 && p.offset >= size", "p.vaddr % page != 0 && p.offset > size"),
     ("ldso", "audit.rs", "fits", "if start < end { return false; }", ""),
     ("ldso", "audit.rs", "admits", "memory(m.base, table, m.opened,", "memory(m.base, table, true,"),
     ("ldso", "audit.rs", "usable_program", "if !fits(table, size, page) || ", "if "),

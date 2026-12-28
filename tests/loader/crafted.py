@@ -173,6 +173,11 @@ def cases(f, driver, checked):
     lib("shifted", [far], loads=[header(LOAD, 6, 0, 0x100, 0xF00), header(LOAD, 6, PAGE, PAGE, PAGE)],
         blobs=[(0x140, header(LOAD, 7, 0, 0x7000000, PAGE))])
     yield "a segment beside its place", [wants("shifted", ["libshifted.so"])], 127, False
+    # The segment has no bytes in the file, but the page in which it starts has to be cleared.
+    empty = lambda name, offset: f.place / lib(name, loads=[
+        header(LOAD, 4, 0, 0, PAGE), header(LOAD, 6, PAGE, PAGE, PAGE), header(LOAD, 6, offset, 2 * PAGE + 0x100, 0, PAGE)])
+    yield "an empty segment in the last page", [driver, "early", empty("last", 2 * PAGE + 0x100)], 0, True
+    yield "an empty segment behind the file", [driver, "refused", empty("behind", 3 * PAGE + 0x100), "Exec format error"], 0, False
     yield "a template longer than its memory", [f.make(
         "template", extra=[header(TLS, 4, 0, 0, PAGE, 8, 8)], program=True)], 127, False
     nowhere = f.make("nowhere", program=True, extra=[header(PATH, 4, INTERP, 0x6660000, 0x20, align=1)])

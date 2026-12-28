@@ -44,9 +44,10 @@ on first use, through `__tls_get_addr` or a TLS descriptor.
   * program headers that do not all lie in the bytes that were read for them.
 * x86-64 also refuses these before anything of the file runs. musl reads or writes
   outside of the object then, or goes on by luck:
-  * a file that ends before the bytes of a segment do, segments that share a page or
-    are not in order, a segment whose address and offset differ in the page, and one
-    larger than the address space (`ENOMEM`);
+  * a file that ends before the bytes of a segment do, or before the page in which a
+    writable segment without bytes starts (musl clears the rest of that page), segments
+    that share a page or are not in order, a segment whose address and offset differ in
+    the page, and one larger than the address space (`ENOMEM`);
   * symbol, string, hash and version tables that are not in a readable segment, whose
     chains do not end, or whose names are no strings;
   * a relocation that names no symbol, or writes outside of the writable segments or

@@ -358,7 +358,9 @@ pub open spec fn used(p: Phdr) -> int {
 
 /// The segments can be mapped from a file of `size` bytes, counted in whole pages,
 /// so that each of their bytes is there: a page of the file goes where the header
-/// has it, and no segment lies in a page of an earlier one.
+/// has it, and no segment lies in a page of an earlier one. A writable segment without
+/// bytes of the file starts in a page of it too, unless it starts with a page: the rest
+/// of that page is cleared.
 pub open spec fn arranged(h: Seq<Phdr>, size: int, page: int) -> bool {
     &&& page > 0
     &&& forall|i: int| 0 <= i < h.len() && (#[trigger] h[i]).kind == PT_LOAD ==> sits(h[i], size, page)
@@ -369,6 +371,7 @@ pub open spec fn arranged(h: Seq<Phdr>, size: int, page: int) -> bool {
 pub open spec fn sits(p: Phdr, size: int, page: int) -> bool {
     &&& p.vaddr + p.memsz <= usize::MAX
     &&& used(p) != 0 ==> p.vaddr as int % page == p.offset as int % page && p.offset + used(p) <= size
+    &&& used(p) == 0 && p.memsz != 0 && p.flags & 2 != 0 && p.vaddr as int % page != 0 ==> p.offset < size
 }
 
 pub open spec fn precedes(a: Phdr, b: Phdr, page: int) -> bool {
@@ -405,6 +408,7 @@ fn fits(table: &Table, size: usize, page: usize) -> (r: bool)
         end = stop;
         let used = if p.memsz < p.filesz { p.memsz } else { p.filesz };
         if used != 0 && (p.vaddr % page != p.offset % page || p.offset > size || used > size - p.offset) { return false; }
+        if used == 0 && p.memsz != 0 && p.flags & 2 != 0 && p.vaddr % page != 0 && p.offset >= size { return false; }
     }
     true
 }
