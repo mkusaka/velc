@@ -624,7 +624,7 @@ def planted(symbols, source):
         ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
         # It calls fdopen by another name.
         ("velc-os may not use velc-stdio", change("name crates/velc-tmpfile/src/standalone.rs:tmpfile", crate="velc-os", layer="2")),
-        ("step 2 needs something of step 5", change("name crates/velc-rt/src/lib.rs:__velc_vm_lock", step="5")),
+        ("step 3 needs something of step 9", change("shared path", step="9")),
         ("in velc-thread, thread may not use rwlock", change("unit wait", module="rwlock")),
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
         ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
