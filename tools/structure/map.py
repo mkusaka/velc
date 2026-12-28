@@ -360,6 +360,13 @@ def sayers(path, name, called):
         line, end = text[text.rfind("\n", 0, at) + 1:at], at + len(name)
         if re.search(r"\bfn $|\bstatic (mut )?$", line):
             continue
+        if line.endswith('link_name = "'):
+            # The source calls it by the name of the declaration below, which other files see if it is public.
+            other = re.compile(r'"\)?\]\s*(?:#\[.*\]\s*)*(pub\S* )?(?:safe |unsafe )?(?:fn|static(?: mut)?) (\w+)').match(text, end)
+            found |= other and other[2] != name and sayers(path, other[2], called) or {None}
+            if other and other[1]:
+                found.add(None)
+            continue
         if line.endswith(".") or called and (line.endswith("::") or text[end:end + 1] != "("):
             continue
         found.add(next((n for start, n in reversed(owners(path)) if start <= at), None))
@@ -590,6 +597,8 @@ def planted(symbols, source):
         ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
         ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
+        # It calls fdopen by another name.
+        ("velc-os may not use velc-stdio", change("name crates/velc-tmpfile/src/standalone.rs:tmpfile", crate="velc-os", layer="2")),
         ("step 2 needs something of step 5", change("name crates/velc-rt/src/lib.rs:__velc_vm_lock", step="5")),
         ("in velc-thread, thread may not use rwlock", change("unit wait", module="rwlock")),
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
