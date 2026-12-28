@@ -2198,6 +2198,23 @@ spec"""),
 {
     unsafe { release(data, Ghost(size), Tracked(bytes), Tracked(right)) }
 }"""),
+    # Bodies that break one clause of a contract that no proof needs, and only this one.
+    ("velc-base", "block.rs", "grown", "if need > limit {", "if need >= limit {"),
+    ("velc-base", "block.rs", "grown", "{ cap * 2 }", "{ if cap == 0 { 0 } else { cap * 2 - 1 } }"),
+    ("velc-base", "buffer.rs", "extend", "        self.reserve(self.len.checked_add(values.len()).ok_or(SPACE)?)?;", "        if values.len() > 0 { return Ok(()); }\n        self.reserve(self.len.checked_add(values.len()).ok_or(SPACE)?)?;"),
+    ("velc-base", "buffer.rs", "extend", "ok_or(SPACE)", "ok_or(1)"),
+    ("velc-base", "buffer.rs", "extend", "        self.reserve(self.len.checked_add(values.len()).ok_or(SPACE)?)?;", "        let Some(need) = self.len.checked_add(values.len()) else { self.truncate(0); return Err(SPACE); };\n        self.reserve(need)?;"),
+    ("velc-base", "caller.rs", "extent", "{ n } else", "{ 0 } else"),
+    ("velc-base", "caller.rs", "measured", "    text.slice()\n", "    &[0u8]\n"),
+    ("velc-base", "caller.rs", "limited", "    slice_of(at, r, cells)\n", "    if most > 0 { &[0u8] } else { &[] }\n"),
+    ("velc-base", "gate.rs", "error", "(usize::MAX - raw + 1) as i32", "1"),
+    ("velc-base", "gate.rs", "word", "{ v as usize }", "{ 0 }"),
+    ("velc-base", "gate.rs", "word", "usize::MAX - ((-1i64 - v as i64) as usize)", "0"),
+    ("velc-base", "heap.rs", None, "", """fn array_too_large<T>(n: usize)
+    requires 0 < width::<T>(), grain::<T>() <= ALIGNMENT, 0 < n, n * width::<T>() <= isize::MAX + 1,
+{
+    let _ = array::<T>(n);
+}"""),
     ("velc-base", "caller.rs", "extent", "if n <= isize::MAX as usize / 8 { n }", "if true { n }"),
     ("velc-base", "caller.rs", "length", "while i < most &&", "while"),
     ("velc-base", "caller.rs", "length", "        i += 1;\n", "        i += 2;\n"),
@@ -3031,6 +3048,15 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("mb", "lib.rs", "run", "bytes-used<=q.left as usize", "bytes-used<q.left as usize"),
     ("mb", "lib.rs", "run", "                    used+=16;\n                    made+=16;", "                    used+=17;\n                    made+=16;"),
     ("velc-base", "arch/valist.rs", "register_step", "if next <= 0 {", "if next < 0 {"),
+    ("velc-base", "arch/valist.rs", "register_step", "return (None, offset);", "return (None, 0);"),
+    ("velc-base", "arch/valist.rs", "register_step", "{ None }, next)", "{ None }, offset)"),
+    ("velc-base", "arch/valist.rs", "register_step", "{ Some(offset) }", "{ Some(next) }"),
+    ("velc-base", "arch/valist.rs", "quad_padding", "{ 0 }", "{ 16 }"),
+    ("velc-base", "arch/valist.rs", None, "", """fn padding_of_sixteen(low: u8)
+    requires low <= 16,
+{
+    let _ = quad_padding(low);
+}"""),
     ("velc-base", "arch/valist.rs", "register_step", "if offset >= 0 {", "if offset > 0 {"),
     ("velc-base", "arch/valist.rs", "quad_padding", "16 - low", "15 - low"),
     ("mb", "wide16_aarch64.rs", "ascii", "odd_marks(src,i)", "zero_marks(src,i)"),
