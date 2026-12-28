@@ -8867,7 +8867,7 @@
     "sha256": "da0737b69a12dd8f4ff3cbca15dc73a8f7d9d2088c6a95255f15c8c32b85b343"
   },
   "tools/with-crates/velc-with": {
-    "sha256": "281ae97d5b3ac8fc38ef8a85e52e56a77e19163e375b904708ad6a12789fc49e"
+    "sha256": "e7dc3f47b160718431e4fc0fe8146990efedc665139420c3b9d5600d0c8b1afc"
   },
   "tools/with-crates/verus": {
     "sha256": "31c3ac6feef9e9c84c81feb8748b2fd462ccc3b0ae629f4c098d169bdd14e00d"
