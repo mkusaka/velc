@@ -7,6 +7,7 @@
 #include <regex.h>
 #include <stdlib.h>
 #include "../../regex-bytes/wide.h"
+#include "../../regex-bytes/later.h"
 
 static const char *only, *prefix;
 static unsigned long long sum;
@@ -46,9 +47,10 @@ static void expressions(const char *p)
 		for (int i = 0; i < TEXTS; i++) {
 			/* musl is wrong here with a reference (M98); tests/aarch64/regex judges velc there. */
 			if (strstr(p, "\\1") && MB_CUR_MAX > 1 && *texts[i] == '\xc3') continue;
+			if (has_reference(p) && !later_known(p, texts[i])) continue;
 			regmatch_t m[4];
 			memset(m, 0x55, sizeof m);
-			r[0] = regexec(&re, texts[i], 4, m, 0);
+			r[0] = full_search(&re, p, texts[i], 4, m, flags, 0);
 			for (int j = 0; j < 4; j++) r[1 + 2 * j] = r[0] ? 0 : m[j].rm_so, r[2 + 2 * j] = r[0] ? 0 : m[j].rm_eo;
 			note("regexec", flags, p, texts[i], r, 9);
 		}

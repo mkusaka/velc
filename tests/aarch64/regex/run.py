@@ -9,7 +9,8 @@ match      both libraries print the same
 wide       musl counts wrong offsets with back references and multibyte characters
            (M98); velc gives musl's answer to the same search in ASCII, which
            cases.c prints in the next line and which judges velc if it is there
-unjudged   they differ there, and no such search in ASCII exists
+unjudged   they differ there, and no such search in ASCII exists, or musl may have given up
+           a later start (M100) and tests/regex-bytes/later.h cannot tell
 different  anything else
 undecided  the pattern was given up because a call took over a second on either
            side, or the reference crashed; its remaining lines are not compared

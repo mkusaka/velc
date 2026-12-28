@@ -306,7 +306,9 @@ pub fn run(
         if end >= 0 {
             return Ok(end);
         }
-        if search.at.next == 0 {
+        // The end of the subject was the last start. musl looks at the character where the
+        // last path stopped, and so loses matches (M100).
+        if start.next == 0 {
             return Err(NOMATCH);
         }
     }

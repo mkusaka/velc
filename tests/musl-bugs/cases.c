@@ -275,6 +275,15 @@ static int wide_reference(int i)
 }
 #define WIDE(i) static int M98_##i(void) { return wide_reference(i); }
 WIDE(0) WIDE(1) WIDE(2) WIDE(3) WIDE(4) WIDE(5)
+static int later_start(const char *pattern, const char *text, int from, int to)
+{
+	/* The first start fails at the end of the subject, and a later one matches. */
+	regex_t r;
+	regmatch_t m[2];
+	return !regcomp(&r, pattern, 0) && !regexec(&r, text, 2, m, 0) && m[0].rm_so == from && m[0].rm_eo == to;
+}
+static int M100_repeat(void) { return later_start("\\(.\\+\\)\\1", "abb", 1, 3); }
+static int M100_end(void) { return later_start("\\(a*\\)\\1$", "b", 1, 1); }
 static int M99(void)
 {
 	/* A reference in the group that it names: the same empty match again and again. */
@@ -516,7 +525,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99),
-	{"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
+	{"M100", M100_repeat}, {"M100", M100_end}, {"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
 };
 
 int main(int argc, char **argv)

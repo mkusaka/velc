@@ -37,6 +37,10 @@ what it has and returns `REG_ESPACE`.
   that it names, such as `\(a\1\+\)\1\+` on `aa`: the same empty match comes
   again and again. Here a path is given up when it comes to a reference where it was
   before with nothing changed. All other results stay those of musl.
+- With back references musl gives up all later starts if the last path that it tried
+  stopped at the end of the subject. So `\(.\+\)\1` does not match `abb`. Here every
+  start is tried. Tests judge this by musl's answers for the rest of the subject
+  (`tests/regex-bytes/later.h`).
 - TRE's code for non-greedy repeats is left out: musl has no syntax for them.
 - The syntax tree is walked without recursion, so the stack use of `regcomp`
   does not grow with the pattern.

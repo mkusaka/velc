@@ -3,6 +3,7 @@
 #include <regex.h>
 #include "fuzz.h"
 #include "../../regex-bytes/ascii.h"
+#include "../../regex-bytes/later.h"
 
 const char *const fuzz_words[] = {"(", ")", "\\(", "\\)", "|", "\\|", "*", "+", "?", "\\+", "\\?", "{", "}", "\\{", "\\}", "{2,3}", "{0}", "{,2}", "{1,}", "[", "]", "[^", "[]", "[^]", "[a-z]", "[[:alpha:]]", "[[:^",
 	"[[.a.]]", "[[=a=]]", ".", "^", "$", "\\1", "\\2", "\\9", "(a|ab)(c|bcd)(d*)", "\\w", "\\W", "\\s", "\\S", "\\d", "\\D", "\\b", "\\B", "\\<", "\\>", "\\t", "\\n", "\\x41", "\\x{e9}", "\\Q", "\\E", "()", "(|a)*",
@@ -98,6 +99,19 @@ static size_t bearable(const unsigned char *p, size_t n, int cflags)
 	return length;
 }
 
+/* What musl should say: see later.h. */
+static int answer(const regex_t *re, const char *p, const char *s, size_t count, regmatch_t *m, int cflags, int eflags, int back)
+{
+	int status = regexec(re, s, count, m, eflags);
+	if (!instead("regex-later", back && status == REG_NOMATCH)) return status;
+	if (later_known(p, s)) return later_search(re, s, count, m, cflags, eflags);
+	wchar_t c;
+	int n;
+	/* Without a match one of the starts comes to an invalid character. */
+	while ((n = mbtowc(&c, s, MB_CUR_MAX)) > 0) s += n;
+	return status;
+}
+
 void fuzz_one(void)
 {
 	static int before = -1;
@@ -131,7 +145,9 @@ void fuzz_one(void)
 			s = text(other.subject, strlen(other.subject));
 		}
 		regmatch_t *m = room(count * sizeof *m);
-		status = CALL("regexec", int, regexec(&re, s, count, m, eflags));
+		status = CALL("regexec", int, answer(&re, replaced ? other.pattern : p, s, count, m, cflags, eflags, back));
+		int offsets = count && !(cflags & REG_NOSUB);
+		if (uncompared("regex-later-unknown", back && !status && !(offsets && !m->rm_so) && !later_known(p, s))) goto out;
 		if (replaced && !status && !(cflags & REG_NOSUB)) for (size_t i = 0; i < count; i++) {
 			if (m[i].rm_so >= 0) m[i].rm_so = other.at[m[i].rm_so];
 			if (m[i].rm_eo >= 0) m[i].rm_eo = other.at[m[i].rm_eo];
