@@ -94,3 +94,12 @@ crates/velc-sync/src/state.rs:waited	exec compare	< -> <=	1	b23cc8c9ea026011	0 w
 crates/velc-sync/src/state.rs:waited	exec const+1	0 -> 1	3	80185baf5fe383cf	0 was taken before
 crates/velc-sem/src/standalone.rs:hold_cancellation	exec half	mode == 1 || mode == 2 -> (mode == 1)	1	c8e945c143c39e35	with mode 2 the state is already 2, for `cancel_state(2)` came before
 crates/velc-sem/src/standalone.rs:hold_cancellation	exec const-1	2 -> 1	2	2410fffbffa9fab8	with mode 2 the state is already 2, for `cancel_state(2)` came before
+crates/velc-thread_sync_extra/src/standalone.rs:__pthread_once	exec guard	if once_state(s).0 { assert(done(inv, _past)); return 0; } ->	1	14b158716d49c0c2	only a call more: `begin_once` looks at the word in the same way
+crates/velc-thread_sync_extra/src/standalone.rs:enter	exec bool	false -> true	1	56a41efce56a9ff0	the gate then says that others may sleep, so its owner makes a wake that perhaps nobody needs
+crates/velc-thread_sync_extra/src/standalone.rs:meet	exec guard	if barrier_route(word).0 == 0 { return (true, Tracked(share)); } ->	1	03371f7b70c2f750	`registered` and `told` give a round of one thread, which arrives at 0 of 0, the same answer; it is only slower
+crates/velc-thread_sync_extra/src/standalone.rs:pthread_barrier_destroy	exec statement	futex(&b.leaving, op, left); ->	1	f476dbb10cb8e811	only how the thread waits: the loop reads the count again and ends at 0 in both cases
+crates/velc-thread_sync_extra/src/standalone.rs:spin_wait	exec statement	relax(); ->	1	02c05b84295f1997	only a hint to the processor between two looks at the lock
+crates/velc-thread_sync_extra/src/standalone.rs:relax	exec statement	core::hint::spin_loop(); ->	1	aadeb9590a1076dc	only a hint to the processor between two looks at the lock
+crates/velc-thread_sync_extra/src/standalone.rs:futex_addr	exec const+1	0 -> 1	1	3abac2ecc8e9943b	neither a wait nor a wake reads the second address or the last argument
+crates/velc-thread_sync_extra/src/standalone.rs:futex_addr	exec const+1	0 -> 1	2	f6f72d82573f3fc8	neither a wait nor a wake reads the second address or the last argument
+crates/velc-thread_sync_extra/src/standalone.rs:rouse	exec limit	i32::MAX -> (i32::MAX - 1)	1	fcabde0c265e7eac	more threads than there can be
