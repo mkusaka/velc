@@ -25,6 +25,11 @@ What Verus never sees is not proven here either: a weaker `requires` of a truste
 body can only be noticed by a property test, and a weaker `ensures` that no
 proven function uses likewise. The report counts both apart.
 
+A crate that units import (crates.tsv, `built`) is one of the UNITs, by its name: velc-base. Its own object has
+almost nothing, since most of it is inlined. So the objects of a mutant are that of the crate and those of every unit
+that can use it, all compiled again, and its tests run against a library with all of these units.
+A contract that the crate can do without is tried in the proofs of the crates and units above it.
+
 This needs native Linux of the architecture; the code of the other one is left out.
 The tests need AArch64. A verdict of one architecture is enough for common code, so
 x86-64 takes the list of `active` there and only looks at what is not in it.
@@ -37,6 +42,7 @@ import hashlib
 import json
 import os
 import pathlib
+import pickle
 import platform
 import queue
 import re
@@ -76,8 +82,9 @@ OWNED = {"E0382", "E0499", "E0502", "E0503", "E0505", "E0506", "E0507", "E0277",
 
 
 def units():
-    """Unit name to its item of build.py."""
+    """Name of a unit or crate to its item of build.py."""
     out = {u[0]: u for u in build.units(None)}
+    out.update({c: (c, f"crates/{c}/src/lib.rs", c.replace("-", "_"), "2024") for c in crates.graph(ROOT)})
     if platform.machine() == "x86_64":
         del out["quad"]
         for crate, unit in build.components.STATIC.items():
@@ -88,11 +95,32 @@ def units():
 def sources(item):
     """The files whose home is this unit. A shared file belongs to one crate."""
     root = ROOT / item[1]
+    if item[0] in crates.graph(ROOT):
+        return sorted(root.parent.rglob("*.rs"))
     if item[0] != "core":
         return sorted(root.parent.glob("*.rs"))
     paths = re.findall(r'#\[path = "([^"]+)"\]', root.read_text())
-    crates = {(root.parent / p).resolve().parent for p in paths} | {root.parent}
-    return sorted(f for c in crates for f in c.glob("*.rs") if c.name not in ("velc-caller",))
+    folders = {(root.parent / p).resolve().parent for p in paths} | {root.parent}
+    return sorted(f for c in folders for f in c.glob("*.rs") if c.parent.name != "velc-caller")
+
+
+def users(crate):
+    """The units that can use a crate, as (item, text): a file in their folders, or in a folder that they include,
+    names it or a crate that rests on it."""
+    graph = crates.graph(ROOT)
+    names = "|".join(c.replace("-", "_") for c, uses in graph.items() if c == crate or crate in uses)
+    found = []
+    for item in units().values():
+        todo, seen, text = [pathlib.Path(item[1]).parts[1]], set(), ""
+        while todo and item[0] not in graph:
+            if (folder := todo.pop()) not in seen:
+                seen.add(folder)
+                here = "".join(f.read_text() for f in (ROOT / "crates" / folder).rglob("*.rs"))
+                todo += re.findall(r'"\.\./\.\./(velc-\w+)/', here)
+                text += here
+        if re.search(rf"\b(?:{names})::", text):
+            found.append((item, text))
+    return found
 
 
 class Function:
@@ -208,13 +236,23 @@ class Unit:
     def close(self):
         shutil.rmtree(self.work, ignore_errors=True)
 
-    def compile(self, tree, extra=()):
+    def imports(self, chain):
+        return self.args.crates.imports(chain)
+
+    def compile(self, tree):
+        return self.compile_unit(tree, self.item, self.imports("rustc"))
+
+    def objects(self, blob):
+        """What compile() gave, as {unit: object}."""
+        return {self.name: blob}
+
+    def compile_unit(self, tree, item, imports):
         out = tree.root / "out.o"
         out.unlink(missing_ok=True)
-        _, source, crate, edition = self.item
+        _, source, crate, edition = item
         run = subprocess.run(
             ["rustc", "--crate-name", crate, "--edition", edition, *FLAGS, "--extern", f"vstd={self.args.verus}/libvstd.rlib",
-             "-L", f"dependency={self.args.verus}", *self.args.crates.imports("rustc"), "--emit=obj", "-o", str(out), *extra, source],
+             "-L", f"dependency={self.args.verus}", *imports, "--emit=obj", "-o", str(out), source],
             cwd=tree.root, text=True, capture_output=True, env={**os.environ, "RUSTC_BOOTSTRAP": "0"})
         return (out.read_bytes() if run.returncode == 0 else None), run.stderr
 
@@ -224,12 +262,12 @@ class Unit:
         try:
             found = [f for f in self.functions if f.mode == "exec" and f.body is not None]
             tree.put([(f.file, f.body, f.body, f'compile_error!("active {i}");') for i, f in enumerate(found)])
-            _, errors = self.compile(tree)
+            made, errors = self.compile(tree)
             tree.reset()
             hit = {int(n) for n in re.findall(r"^error: active (\d+)$", errors, re.M)}
         finally:
             self.trees.put(tree)
-        if not hit:
+        if not hit and made is None:
             raise SystemExit(f"{self.name}: no function is compiled: {errors[:500]}")
         return {found[i].key for i in hit}
 
@@ -240,7 +278,7 @@ class Unit:
         started = time.monotonic()
         run = subprocess.run(
             [f"{self.args.verus}/verus", "--output-json", "--error-format=json", "--crate-name", crate, "--edition", edition,
-             *FLAGS, *self.args.crates.imports("verus"), "--num-threads", "2", source],
+             *FLAGS, *self.imports("verus"), "--num-threads", "2", source],
             cwd=tree.root, text=True, capture_output=True,
             env={**os.environ, "VERUS_Z3_PATH": os.environ.get("VERUS_Z3_PATH", f"{self.args.verus}/z3")})
         self.spent["prove"] += time.monotonic() - started
@@ -267,7 +305,8 @@ class Unit:
             errors.append((d["message"], (d.get("code") or {}).get("code"), hit))
         try:
             result = json.loads(run.stdout[run.stdout.index("{"):])["verification-results"]
-            done = result.get("verified", 0) > 0 and not result.get("encountered-vir-error")
+            # In a small crate every proof may have failed.
+            done = result.get("verified", 0) + result.get("errors", 0) > 0 and not result.get("encountered-vir-error")
         except (ValueError, KeyError):
             done = False
         if not done and not errors:
@@ -528,6 +567,85 @@ class Unit:
         return None, 1
 
 
+class Crate(Unit):
+    """A crate that units import."""
+
+    def __init__(self, name, args):
+        super().__init__(name, args)
+        self.users = users(name)
+
+    def imports(self, chain):
+        return self.args.crates.imports(chain, self.name)
+
+    def compile(self, tree):
+        below = crates.of(tree.root, tree.root / "with-crates", self.args.verus, more=["--cap-lints=allow"])
+        for crate in below.uses:
+            if wrong := below.compile(crate, lint=False):
+                return None, wrong
+        made = {}
+        # Its own object has this name in the libraries.
+        made[below.name(self.name)] = below.outputs(self.name, "rustc")[0].read_bytes()
+        imports = below.imports("rustc")
+        for item, _ in self.users:
+            made[item[0]], wrong = self.compile_unit(tree, item, imports)
+            if wrong and made[item[0]] is None:
+                return None, wrong
+        return pickle.dumps(sorted(made.items())), ""
+
+    def objects(self, blob):
+        return dict(pickle.loads(blob))
+
+    def prove(self, mutants):
+        """What the crate accepts is judged by the proofs above it, if it is a contract."""
+        def one(m):
+            if m.kind == "exec" or self.late(0.75):
+                return
+            tree = self.trees.get()
+            try:
+                tree.put([(m.function.file, m.start, m.end, m.to)])
+                asked, refused, broken = self.above(tree, m.function.name)
+            finally:
+                tree.reset()
+                self.trees.put(tree)
+            if refused:
+                self.settle(m, "refused", refused)
+            elif broken:
+                self.settle(m, "undecided", broken)
+            elif asked:
+                m.note = f"no proof of the crate or of {asked} above it needs it"
+
+        accepted = super().prove(mutants)
+        with futures.ThreadPoolExecutor(max(1, self.args.jobs // 2)) as pool:
+            list(pool.map(one, accepted))
+        return [m for m in accepted if m.verdict is None]
+
+    def above(self, tree, function):
+        """Prove the crates above and the units that name the function. How many were asked, which proof refused it,
+        and what went wrong otherwise."""
+        def judge(name, log):
+            said = re.findall(r"^error(?:\[E\d+\])?: (.*)", log, re.M) or [log[-100:]]
+            proof = [t for t in said if FAILED.search(t) and not GAVE_UP.search(t)]
+            return (asked, f"{proof[0][:80]} in {name}", None) if proof else (asked, None, f"verus: {said[0][:120]} in {name}")
+
+        callers = [item for item, text in self.users if re.search(rf"\b{function}\b", text)]
+        below, asked = crates.of(tree.root, tree.root / "with-crates", self.args.verus, more=["--cap-lints=allow"]), 0
+        for crate in below.uses:
+            _, wrong = below.verify(crate)
+            if wrong:
+                # A crate that is not proved gives nothing to those above it.
+                return judge(crate, wrong)
+            asked += self.name in below.below(crate)
+        for name, source, crate, edition in callers:
+            run = subprocess.run(
+                [f"{self.args.verus}/verus", "--crate-name", crate, "--edition", edition, *FLAGS, *below.imports("verus"), "--num-threads", "2", source],
+                cwd=tree.root, text=True, capture_output=True,
+                env={**os.environ, "VERUS_Z3_PATH": os.environ.get("VERUS_Z3_PATH", f"{self.args.verus}/z3")})
+            asked += 1
+            if run.returncode:
+                return judge(name, run.stderr)
+        return asked, None, None
+
+
 def limits():
     # A wrong allocator or loop must not take the machine.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -581,7 +699,7 @@ class Bench:
         self.names = {c: " ".join(raw.replace("python3 ", "").replace("tests/aarch64/", "").split(" --musl")[0].split()[:1]
                                   + [w for w in re.sub(r"--\S+ \S+", "", raw.partition(" --musl")[2]).split()[1:]])[:80]
                       for c, raw in zip(self.commands, [c for k, c in commands if k == "test"])}
-        self.limit = {}
+        self.limit, self.installed = {}, {}
         self.install(unit.original)
         for c in list(self.commands):
             started = time.monotonic()
@@ -609,13 +727,20 @@ class Bench:
             self.unit.trees.put(tree)
 
     def install(self, blob):
-        name = self.unit.name
+        new = {name: data for name, data in self.unit.objects(blob).items() if self.installed.get(name) != data}
         if self.shared:
-            (self.every / f"{name}.o").unlink()
-            (self.every / f"{name}.o").write_bytes(blob)
+            for name, data in new.items():
+                (self.every / f"{name}.o").unlink()
+                (self.every / f"{name}.o").write_bytes(data)
             self.shared()
-        if name == "ldso":
-            return
+        for name, data in new.items():
+            # If it is refused, nobody knows what the archive has.
+            self.installed.pop(name, None)
+            if name != "ldso":
+                self.replace(name, data)
+            self.installed[name] = data
+
+    def replace(self, name, blob):
         members = self.unit.work / "members"
         shutil.rmtree(members, ignore_errors=True)
         members.mkdir()
@@ -693,7 +818,7 @@ def active(args):
     args.jobs = 1
     with args.out.open("w") as out:
         for name in units():
-            unit = Unit(name, args)
+            unit = (Crate if name in args.crates.uses else Unit)(name, args)
             try:
                 out.writelines(f"{key}\n" for key in sorted(unit.active()))
             except SystemExit as e:
@@ -731,7 +856,7 @@ def run(args):
             continue
         if new:
             args.functions = new[name]
-        unit = Unit(name, args)
+        unit = (Crate if name in args.crates.uses else Unit)(name, args)
         if args.budget:
             unit.until = time.monotonic() + remains / (len(names) - number)
         try:

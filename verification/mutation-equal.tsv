@@ -16,3 +16,4 @@ crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	8	12c46141d24a5bba	mun
 crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	9	93a15644f020e4e1	munmap has two arguments; the kernel does not read the others
 crates/velc-pie/src/standalone.rs:ordinary	exec const-1	25 -> 24	1	adb0a4a8bd5b3279	24 is taken before by a comparison of its own
 crates/velc-mb/src/locale_map.rs:find	exec statement	core::hint::black_box(super::locale_ext::__velc_lctrans as *const ()); ->	1	4852b851a373faca	a second hold: setlocale and newlocale also use GLOBAL, with which the cut of the archive keeps the hook; tests/archive/wrong.py refuses an archive that has neither
+crates/velc-base/src/arch/valist.rs:VaList::quad	exec const-1	15 -> 14	1	f2c2bbc52b63e6ad	the procedure call standard keeps the stack at multiples of 8, so bit 0 of the address is never set
