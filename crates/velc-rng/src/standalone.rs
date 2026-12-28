@@ -1,6 +1,8 @@
 //! musl 1.2.6 deterministic RNG compatibility. Not cryptographic.
 #![no_std]
 use core::sync::atomic::{AtomicU64, Ordering};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 static STATE: AtomicU64 = AtomicU64::new(0);
@@ -276,10 +278,6 @@ pub unsafe extern "C" fn srand48(seed: i64) {
 pub unsafe extern "C" fn lcong48(p: *const u16) {
     unsafe { (&raw mut STATE48).write(p.cast::<[u16; 7]>().read()) };
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/rng.rs"]

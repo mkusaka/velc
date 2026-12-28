@@ -48,7 +48,10 @@ pub(super) type Significand = u64;
 #[cfg(target_arch = "aarch64")]
 pub(super) type Significand = u128;
 #[cfg(target_arch = "aarch64")]
-use super::arch::VaList;
+/// The cursor of velc-base, with what this unit reads from it.
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+struct VaList(super::arch::VaList);
 #[cfg(target_arch = "x86_64")]
 #[derive(Clone, Copy)]
 #[repr(C)]
@@ -112,15 +115,15 @@ impl VaList {
 impl VaList {
     fn long_double_bits(&mut self) -> (u128, u16) {
         // The C format promises a long double argument at this position.
-        let bits = unsafe { self.quad().cast::<u128>().read_unaligned() };
+        let bits = unsafe { self.0.quad().cast::<u128>().read_unaligned() };
         super::float128::unpack(bits)
     }
     fn slot(&mut self) -> Result<*const u8, i32> {
         // Real mapped vararg storage is the FFI call precondition.
-        Ok(unsafe { self.general() })
+        Ok(unsafe { self.0.general() })
     }
     fn double_bits(&mut self) -> Result<u64, i32> {
-        Ok(unsafe { self.double().cast::<u64>().read() })
+        Ok(unsafe { self.0.double().cast::<u64>().read() })
     }
 }
 #[cfg(target_arch = "x86_64")]

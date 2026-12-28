@@ -1,10 +1,10 @@
 #![no_std]
 //! Exact integer shift division with the pinned remainder/quotient ABI.
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::arch::global_asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp;
 use vstd::prelude::*;
 
 verus! {
@@ -355,7 +355,3 @@ global_asm!(
     ".weak dremf",
     ".set dremf, remainderf"
 );
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

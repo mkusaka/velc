@@ -6,6 +6,8 @@
 use core::arch::asm;
 use core::arch::global_asm;
 use core::ffi::c_char;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 #[repr(C)]
@@ -216,10 +218,6 @@ pub unsafe extern "C" fn mq_receive(
 ) -> isize {
     unsafe { mq_timedreceive(fd, msg, len, prio, core::ptr::null()) }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/posixmq.rs"]

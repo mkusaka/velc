@@ -7,6 +7,8 @@ use core::{
     ffi::{CStr, c_char, c_void},
     ptr, slice,
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 #[path = "../../velc-regex/src/block.rs"]
@@ -905,7 +907,3 @@ pub unsafe extern "C" fn getusershell() -> Ch {
 }
 mod caller_shadow;
 mod reference_empty;
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

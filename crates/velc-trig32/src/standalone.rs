@@ -11,6 +11,8 @@ use crate::arch::fp::{
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 mod tanf;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
@@ -628,7 +630,3 @@ extern "C" fn __velc_lgamma_sindf(x: f64) -> f32 {
 extern "C" fn __velc_lgamma_cosdf(x: f64) -> f32 {
     kern_c(x)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

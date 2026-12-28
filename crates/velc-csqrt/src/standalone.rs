@@ -1,13 +1,13 @@
 #![no_std]
 // Copyright (c) 2007 David Schultz <das@FreeBSD.ORG>.
 // See LICENSE-BSD-2 and REFERENCE.sha256. Native Rust/SSE2 scalar operations.
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
+use velc_base::arch::fp::{
     add64 as add, div32 as divf, div64 as div, ge32 as gef, ge64 as ge, mul64 as mul, narrow,
     sub32 as subf, sub64 as sub, widen, zero32 as zerof, zero64 as zero,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 use vstd::prelude::*;
 
 #[macro_use]
@@ -298,7 +298,3 @@ mod packed {
         }
     }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

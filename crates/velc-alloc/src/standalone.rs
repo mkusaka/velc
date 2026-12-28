@@ -1,6 +1,8 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)]
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
 mod contracts;
@@ -65,7 +67,3 @@ core::arch::global_asm!(
     ".type malloc_usable_size, @function",
     ".set malloc_usable_size, __velc_malloc_usable_size",
 );
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

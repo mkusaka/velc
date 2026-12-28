@@ -1,5 +1,7 @@
 //! IEEE binary32/binary64 representation operations.
 //! These functions do not perform floating-point arithmetic.
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp;
 use vstd::prelude::*;
 
 verus! {
@@ -174,10 +176,6 @@ pub extern "C" fn finitef(x: f32) -> i32 {
 pub extern "C" fn __fpclassifyf(x: f32) -> i32 {
     classify32(x.to_bits())
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/fp.rs"]
-mod fp;
 
 #[cfg(target_arch = "x86_64")]
 mod rounding;

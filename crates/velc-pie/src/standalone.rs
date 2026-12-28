@@ -10,6 +10,8 @@
 //! When bootstrapping the owned interpreter, process only that RELATIVE
 //! prefix. Checked loader code handles the remaining data GOT and seal.
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 verus! {
@@ -588,7 +590,3 @@ core::arch::global_asm!(".hidden __velc_relocate_interp");
 pub unsafe extern "C" fn __velc_relocate_interp(base: usize) -> bool {
     unsafe { bootstrap(base, true) }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

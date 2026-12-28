@@ -7,6 +7,8 @@ use core::{
     mem::{MaybeUninit, offset_of},
     ptr,
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 mod actions;
 #[path = "../../velc-caller/src/lib.rs"]
@@ -542,10 +544,6 @@ pub unsafe extern "C" fn posix_spawnp(
     // SAFETY: the contract.
     unsafe { spawn(out, program, actions, attr.as_ref()) }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/spawn.rs"]

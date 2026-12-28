@@ -12,6 +12,8 @@ use core::arch::global_asm;
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering};
 mod state;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
 #[path = "../../velc-lock/src/proof.rs"]
@@ -404,7 +406,3 @@ global_asm!(
     "weak_rw timedwrlock",
     "weak_rw unlock"
 );
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

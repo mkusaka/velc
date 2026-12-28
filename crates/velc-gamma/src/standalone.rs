@@ -3,12 +3,12 @@
 // derived from pinned musl src/math/tgamma.c and tgammaf.c. See the local
 // LICENSE-MUSL and REFERENCE.sha256. The stage links only to owned kernels.
 
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
-    add64 as add, div64 as div, mul64 as mul, narrow, sub64 as sub, widen as wide,
-};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{
+    add64 as add, div64 as div, mul64 as mul, narrow, sub64 as sub, widen as wide,
+};
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -260,7 +260,3 @@ const FACT: [f64; 23] = [
     f64::from_bits(0x4406283be9b5c620),
     f64::from_bits(0x444e77526159f06c),
 ];
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

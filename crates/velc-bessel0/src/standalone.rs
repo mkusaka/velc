@@ -1,4 +1,6 @@
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 verus! {
@@ -94,9 +96,6 @@ extern "C" fn bessel1f_phase(bits: u64, is_y: i32, negative: i32, phase: u32) ->
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("bessel1f.S"), band = sym bessel0_band32, sign = sym bessel1f_phase);
 
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 #[cfg(target_arch = "aarch64")]
 mod binary32_aarch64;
 #[cfg(target_arch = "aarch64")]

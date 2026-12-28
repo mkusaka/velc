@@ -1,4 +1,6 @@
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 mod auxv;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
@@ -14,10 +16,6 @@ mod startup_checks;
 mod tls_above;
 #[path = "../../velc-contract/src/words.rs"]
 mod words;
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/rt.rs"]

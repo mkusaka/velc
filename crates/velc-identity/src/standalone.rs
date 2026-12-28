@@ -3,6 +3,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_void};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -196,10 +198,6 @@ pub unsafe extern "C" fn capget(header: *mut c_void, data: *mut c_void) -> i32 {
         data.expose_provenance(),
     ))
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/identity.rs"]

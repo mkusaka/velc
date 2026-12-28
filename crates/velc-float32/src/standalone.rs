@@ -10,6 +10,8 @@ use crate::arch::fp::{
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 mod powf;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
@@ -322,7 +324,3 @@ pub extern "C" fn exp2f(x: f32) -> f32 {
     let y = add(mul(C2, r), 1.0);
     narrow(mul(add(mul(z, r2), y), scale))
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

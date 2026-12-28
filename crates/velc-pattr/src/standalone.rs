@@ -6,6 +6,8 @@ use core::{
     mem::{align_of, offset_of, size_of},
     sync::atomic::{AtomicI32, AtomicU64, Ordering},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 verus! {
@@ -774,10 +776,6 @@ pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32
     };
     update_word(unsafe { &mut *a }, WordAttr::Robust, n, probe)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/pattr.rs"]

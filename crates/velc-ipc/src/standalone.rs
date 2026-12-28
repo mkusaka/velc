@@ -8,6 +8,8 @@ use core::{
     mem::MaybeUninit,
     ptr,
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[repr(C)]
 struct Stat {
@@ -200,10 +202,6 @@ pub unsafe extern "C" fn ftok(p: *const c_char, id: i32) -> i32 {
     let st = unsafe { out.assume_init_ref() };
     key_bits(st.ino, st.dev, id as u32) as i32
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/ipc.rs"]

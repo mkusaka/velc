@@ -275,9 +275,5 @@ pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
 #[cfg(target_arch = "aarch64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
-    crate::arch::fp::fma64(x, y, z)
+    velc_base::arch::fp::fma64(x, y, z)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

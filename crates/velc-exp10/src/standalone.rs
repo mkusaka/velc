@@ -1,9 +1,9 @@
 #![no_std]
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{mul32, mul64, narrow as down, widen as up, zero32, zero64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::arch::global_asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{mul32, mul64, narrow as down, widen as up, zero32, zero64};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn exp2(x: f64) -> f64;
@@ -128,7 +128,3 @@ extern "C" fn exp10l_slot(n:i32)->(r:i32)
 }
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("exp10l.S"),slot=sym exp10l_slot);
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

@@ -5,9 +5,9 @@
 // The split centres in TAB2 only serve the unfused x86_64 reduction.
 #[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 mod table;
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{div64, fma64, mul64, sub64, together};
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{div64, fma64, mul64, sub64, together};
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
@@ -187,7 +187,3 @@ pub extern "C" fn log(x: f64) -> f64 {
     let a = |i: usize| bin(data.poly[i]);
     (lo + r2 * a(0) + r * r2 * (a(1) + r * a(2) + r2 * (a(3) + r * a(4)))) + hi
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

@@ -4,6 +4,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::c_char;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[cfg(velc_inotify_fixture)]
 unsafe extern "C" {
@@ -95,10 +97,6 @@ pub extern "C" fn inotify_rm_watch(fd: i32, wd: i32) -> i32 {
 
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/inotify.rs"]

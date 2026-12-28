@@ -3,6 +3,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{ffi::c_char, ptr};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -124,7 +126,3 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
     give(&mut unsafe { Room::new(out, r as usize) }, &loads);
     r
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

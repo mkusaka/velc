@@ -1,9 +1,9 @@
 #![no_std]
 //! Native Sun scalar error functions, pinned musl v1.2.6 algorithm.
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add32, add64, bits32, bits64, div32, div64, mul32, mul64, sub32, sub64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{add32, add64, bits32, bits64, div32, div64, mul32, mul64, sub32, sub64};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn exp(x: f64) -> f64;
@@ -861,7 +861,3 @@ extern "C" fn erf80_key(se:u16,m:u64)->(r:u32)
 }
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("erf80.S"),key=sym erf80_key);
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

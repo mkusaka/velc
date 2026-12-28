@@ -1,11 +1,11 @@
 //! Native inverse hyperbolic kernels for the pinned musl x86_64 profile.
 #![no_std]
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
-    add32, add64, bits32, bits64, div32, div64, mul32, mul64, narrow, sub32, sub64,
-};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{
+    add32, add64, bits32, bits64, div32, div64, mul32, mul64, narrow, sub32, sub64,
+};
 use vstd::prelude::*;
 unsafe extern "C" {
     #[link_name = "log"]
@@ -245,7 +245,3 @@ pub extern "C" fn atanhf(x: f32) -> f32 {
     };
     if sg { -y } else { y }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

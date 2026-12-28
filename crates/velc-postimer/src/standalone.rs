@@ -7,6 +7,8 @@ use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr,
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 mod callback;
 #[path = "../../velc-contract/src/errno.rs"]
@@ -216,10 +218,6 @@ pub unsafe extern "C" fn timer_delete(t: *mut c_void) -> i32 {
 pub unsafe extern "C" fn times(out: *mut Times) -> i64 {
     syscall(100, out as usize, 0, 0, 0) as i64
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/postimer.rs"]

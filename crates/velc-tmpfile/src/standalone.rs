@@ -6,6 +6,8 @@ use core::{
     ffi::{c_char, c_void},
     ptr,
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 type File = *mut c_void;
 const RDWR_CREAT_EXCL: usize = 0xc2;
@@ -120,10 +122,6 @@ pub extern "C" fn fchdir(fd: i32) -> i32 {
 pub unsafe extern "C" fn memfd_create(name: *const c_char, flags: u32) -> i32 {
     ret(raw(319, name as usize, flags as usize, 0))
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/tmpfile.rs"]

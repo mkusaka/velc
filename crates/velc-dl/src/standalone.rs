@@ -4,6 +4,8 @@
 //! A static program gets the static musl policy, never a host loader.
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[path = "../../velc-lock/src/alone.rs"]
 mod alone;
@@ -249,7 +251,3 @@ unsafe extern "C" fn __velc_dlsym(handle: usize, name: *const c_char, caller: us
     }
     0
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

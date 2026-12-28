@@ -1,4 +1,6 @@
 #![no_std]
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 verus! {
@@ -23,9 +25,6 @@ core::arch::global_asm!(include_str!("plain.S"));
 
 #[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(include_str!("plain_aarch64.S"));
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 #[cfg(target_arch = "aarch64")]
 mod binary32_aarch64;
 #[cfg(target_arch = "aarch64")]

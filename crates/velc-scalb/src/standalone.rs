@@ -1,8 +1,8 @@
 #![no_std]
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn rint(x: f64) -> f64;
@@ -138,7 +138,3 @@ make!(
     eq32,
     to_i32_32
 );
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

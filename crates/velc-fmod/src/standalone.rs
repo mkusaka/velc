@@ -1,10 +1,10 @@
 #![allow(clippy::manual_range_contains)] // Directly stating proved intervals.
 #![no_std]
 //! Exact binary remainder with checked modular arithmetic.
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{div32, div64, mul32, mul64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{div32, div64, mul32, mul64};
 use vstd::prelude::*;
 verus! {
 #[allow(unused_imports)] // Proof-only imports are erased from ordinary Rust.
@@ -712,7 +712,3 @@ pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
     };
     out
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

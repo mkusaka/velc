@@ -3,6 +3,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::{c_char, c_void};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -162,10 +164,6 @@ lister!(flistxattr, i32, Fd, int_word);
 remover!(removexattr, *const c_char, Follow, |p| p as usize);
 remover!(lremovexattr, *const c_char, NoFollow, |p| p as usize);
 remover!(fremovexattr, i32, Fd, int_word);
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/xattr.rs"]

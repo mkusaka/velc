@@ -3,13 +3,13 @@
 // See LICENSE-SUN for the complete upstream notice.
 //! Native binary64 sin/cos and the precision-1 Payne-Hanek reduction port.
 #![allow(clippy::manual_range_contains, clippy::needless_range_loop)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
+use velc_base::arch::fp::{
     add64 as add, div64 as div, mul64 as mul, sub64 as sub, to_i32_64 as to_int,
     to_i64_64 as wide_int,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 use vstd::prelude::*;
 
 verus! {
@@ -776,7 +776,3 @@ extern "C" fn __velc_gamma_sin(x: f64) -> f64 {
 extern "C" fn __velc_gamma_cos(x: f64) -> f64 {
     kernel_cos(x, 0.0)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

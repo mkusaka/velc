@@ -1,10 +1,12 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 // Adapted from musl v1.2.6 src/math/pow.c, Copyright (c) 2018 Arm Limited, MIT.
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add64 as add, div64 as div, fma64, mul64 as mul, sub64 as sub, together};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{
+    add64 as add, div64 as div, fma64, mul64 as mul, sub64 as sub, together,
+};
 use vstd::prelude::*;
 #[rustfmt::skip]
 mod table;
@@ -361,7 +363,3 @@ pub extern "C" fn pow(x: f64, y: f64) -> f64 {
     let elo = add(mul(y, lo), fma64(y, hi, flip(ehi)));
     exp_inline(ehi, elo, bias)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

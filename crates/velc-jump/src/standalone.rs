@@ -4,6 +4,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::mem::{align_of, offset_of, size_of};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("jump.S"), options(att_syntax));
@@ -129,7 +131,3 @@ pub unsafe extern "C" fn longjmp(jb: *mut u8, input: i32) -> ! {
     unsafe { resume(jb, reentry_value(input)) }
 }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

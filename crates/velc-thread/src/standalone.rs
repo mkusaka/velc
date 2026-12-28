@@ -10,6 +10,8 @@ use core::ffi::c_void;
 use core::mem::{MaybeUninit, offset_of, size_of};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 mod cancel_lease;
 mod cancel_modes;
 mod cancel_state;
@@ -842,10 +844,6 @@ unsafe extern "C" fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32) {
         }
     }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;

@@ -4,6 +4,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::mem::{align_of, size_of};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
@@ -468,10 +470,6 @@ pub extern "C" fn killpg(pgrp: i32, sig: i32) -> i32 {
         None => posix_result(22),
     }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/sigmask.rs"]

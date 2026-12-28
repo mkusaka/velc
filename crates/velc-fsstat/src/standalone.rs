@@ -7,6 +7,8 @@ use core::{
     ffi::c_char,
     mem::{align_of, offset_of, size_of},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 verus! {
@@ -217,10 +219,6 @@ pub unsafe extern "C" fn faccessat(fd: i32, path: *const c_char, mode: i32, flag
 pub unsafe extern "C" fn euidaccess(path: *const c_char, mode: i32) -> i32 {
     unsafe { faccessat(-100, path, mode, 0x200) }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/fsstat.rs"]

@@ -6,6 +6,8 @@ use core::ffi::{c_char, c_void};
 use core::mem::{MaybeUninit, align_of, offset_of, size_of};
 use core::ptr::{addr_of, addr_of_mut};
 use core::sync::atomic::{AtomicU32, Ordering::*};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
@@ -638,7 +640,3 @@ pub unsafe extern "C" fn __assert_fail(
     }
     abort()
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

@@ -9,6 +9,8 @@ use core::{
     mem::{offset_of, size_of},
     ptr,
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
@@ -596,10 +598,6 @@ pub unsafe extern "C" fn forkpty(
     unsafe { pm.write(m) };
     pid
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/termios.rs"]

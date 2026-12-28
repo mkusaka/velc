@@ -9,8 +9,7 @@
 #![allow(dead_code)]
 
 #[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
+use velc_base::arch;
 use vstd::prelude::*;
 
 unsafe extern "C" {

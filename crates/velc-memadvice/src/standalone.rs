@@ -3,6 +3,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{arch::global_asm, ffi::c_void};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -192,10 +194,6 @@ pub unsafe extern "C" fn remap_file_pages(
     }
     v
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/memadvice.rs"]

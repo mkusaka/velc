@@ -1,13 +1,13 @@
 //! Native musl-v1.2.6-compatible hyperbolic binary32/64 wrapper kernels.
 //! The only numeric calls are the already-owned velc exp and expm1 families.
 #![no_std]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
+use velc_base::arch::fp::{
     add32, add64, bits32, bits64, div32, div64, force32, force64, mul32, mul64, narrow, sub32,
     sub64,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 use vstd::prelude::*;
 
 #[macro_use]
@@ -292,7 +292,3 @@ pub extern "C" fn tanhf(x: f32) -> f32 {
     };
     if neg { -y } else { y }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

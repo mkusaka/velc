@@ -1,11 +1,11 @@
 #![no_std]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
+use velc_base::arch::fp::{
     add32 as a32, add64 as a64, mul32 as m32, mul64 as m64, quiet_gt32 as gt32, quiet_gt64 as gt64,
     sub32 as s32, sub64 as s64, unordered32 as nan32, unordered64 as nan64,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 use vstd::prelude::*;
 #[repr(C)]
 pub struct Pair {
@@ -276,7 +276,3 @@ mod packed {
         unpack(super::cpowf(pack(z), pack(w)))
     }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

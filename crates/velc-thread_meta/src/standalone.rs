@@ -9,6 +9,8 @@ use core::{
     ptr,
     sync::atomic::{AtomicI32, Ordering},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
@@ -687,10 +689,6 @@ pub unsafe extern "C" fn pthread_setschedprio(target: *mut Thread, prio: i32) ->
         })
     }
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[path = "../../velc-lock/src/lib.rs"]
 mod sleeping;

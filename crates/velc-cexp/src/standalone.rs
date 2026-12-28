@@ -3,6 +3,8 @@
 use crate::arch::fp::{mul32 as m32, mul64 as m64, sub32 as s32, sub64 as s64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn exp(x: f64) -> f64;
@@ -151,7 +153,3 @@ mod csinh;
 mod ctanh;
 #[cfg(target_arch = "aarch64")]
 mod packed;
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

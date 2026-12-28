@@ -8,6 +8,8 @@ use core::{
     mem::MaybeUninit,
 };
 use errno::{errno, set_errno};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -265,10 +267,6 @@ core::arch::global_asm!(
 pub extern "C" fn __velc_vfork_error(r: usize) -> i32 {
     ret(r)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;

@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: MIT
 //! Native Rust translation of musl v1.2.6's x86-64 binary64 exp.
 //! The native FP operation order is explicit; CPU FP behavior is trusted.
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add64 as add, mul64 as mul, sub64 as sub, together};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{add64 as add, mul64 as mul, sub64 as sub, together};
 use vstd::prelude::*;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
@@ -365,7 +365,3 @@ fn exp2_finite(x: f64, special: bool) -> f64 {
     let scale = f64::from_bits(bits);
     add(scale, mul(scale, correction))
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

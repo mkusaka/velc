@@ -6,13 +6,12 @@ use core::{
     mem, ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 #[path = "../../velc-lock/src/alone.rs"]
 mod alone;
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 #[path = "../../velc-lock/src/locked.rs"]
 mod locked;
 #[path = "../../velc-lock/src/lib.rs"]

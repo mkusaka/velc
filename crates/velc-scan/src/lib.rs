@@ -47,12 +47,15 @@ impl VaList {
     }
 }
 #[cfg(target_arch = "aarch64")]
-use super::arch::VaList;
+/// The cursor of velc-base, with what this unit reads from it.
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+pub struct VaList(super::arch::VaList);
 #[cfg(target_arch = "aarch64")]
 impl VaList {
     unsafe fn take(&mut self) -> *mut u8 {
         // SAFETY: the scan format promises another pointer argument.
-        unsafe { self.general().cast::<*mut u8>().read() }
+        unsafe { self.0.general().cast::<*mut u8>().read() }
     }
 }
 verus! {

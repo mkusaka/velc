@@ -14,6 +14,8 @@ use core::{
     arch::global_asm,
     sync::atomic::{AtomicU8, AtomicU32, AtomicUsize, Ordering::*},
 };
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 const PENDING: usize = 60;
@@ -178,7 +180,3 @@ extern "C" fn __velc_cancel() -> usize {
     own.disable.store(1, Relaxed);
     0usize.wrapping_sub(125)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

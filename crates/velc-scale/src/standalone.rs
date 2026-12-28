@@ -3,12 +3,12 @@
 #![cfg_attr(target_arch = "aarch64", allow(dead_code))]
 //! Binary scaling and extended floating representation. Algorithms adapted
 //! from pinned musl v1.2.6 (see REFERENCES.sha256 and LICENSE).
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{mul32 as multiply32, mul64 as multiply};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 #[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{mul32 as multiply32, mul64 as multiply};
 use vstd::prelude::*;
 verus! {
 fn narrow(n:i64)->(r:i32)
@@ -330,7 +330,3 @@ nanl:
     significand = const quiet80().0,
     sign_exponent = const quiet80().1,
 );
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
