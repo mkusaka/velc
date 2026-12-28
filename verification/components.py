@@ -1,5 +1,9 @@
 """One reviewed release-object inventory for build, proof attribution and evidence."""
+import pathlib
 import sys
+
+sys.path.append(str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+import crates  # noqa: E402
 
 # Ordered archive members, not a filesystem glob. New modules require review.
 STATIC = {
@@ -139,6 +143,9 @@ STATIC = {
     "aio": "aio",
     "mqnotify": "mqnotify",
 }
+# The crates that the units import: tools/crates.py puts their objects beside those of the units, and the
+# libraries have them as they have a unit.
+CRATES = [crate.replace("-", "_") for crate in crates.graph()]
 RELEASE = {
     "velc": ("verification.json", "verified.o", "normal.o", "velc.o"),
     "velc_runtime": ("runtime-verification.json", "runtime.o", "runtime-rustc.o", "runtime.o"),
@@ -146,6 +153,9 @@ RELEASE = {
                          unit + "-rustc.o", unit + ".o")
        for crate, unit in STATIC.items()},
 }
+if there := set(CRATES) & set(RELEASE):
+    raise ValueError(f"both a unit and a crate: {sorted(there)}")
+RELEASE |= {name: (name + "-verification.json", name + ".o", name + "-rustc.o", name + ".o") for name in CRATES}
 # The interpreter is a separate output. Never put its entry adapters or
 # strong lookup overrides into the ET_EXEC/static PIE archive.
 INTERPRETER={"velc_ldso": ("ldso-verification.json","ldso.o","ldso-rustc.o","ldso.o")}

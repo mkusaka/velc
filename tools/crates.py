@@ -2,6 +2,8 @@
 """Prove and compile the crates that import each other, in the order of their dependencies.
 
 usage: crates.py --out DIR --verus DIR [--plain] [CRATE...]
+       crates.py --out DIR --verus DIR [--plain] --objects TO    put the object of each beside those of the units, if
+                                                                 it is that of the source as it is
        crates.py --out DIR --verus DIR --imports verus|rustc     print the options with which a unit gets them, one
                                                                  for each line, if they are those of the source as it is
 
@@ -211,6 +213,23 @@ class Crates:
             line += ["--extern", f"{name}={at}/lib{name}.rmeta", *(["--import", f"{name}={at}/{name}.vir"] if chain == "verus" else [])]
         return line
 
+    def objects(self, to, plain=False):
+        """The objects for the libraries, as TO/NAME.o: what is linked is what is sealed, and nothing is compiled again.
+        If the crates are proved, they come from Verus, with that of rustc and the report beside them, as for a unit."""
+        for crate in self.uses:
+            name = self.name(crate)
+            for chain, as_name in (("rustc", f"{name}.o"),) if plain else (("verus", f"{name}.o"), ("rustc", f"{name}-rustc.o")):
+                made = self.outputs(crate, chain)[0]
+                blob = made.read_bytes() if made.exists() else b""
+                # The bytes that were read, not a file that somebody may change after the question.
+                if not self.sealed(crate, chain) or hashlib.sha256(blob).hexdigest() != json.loads(self.seal(crate, chain).read_text())["out"][made.name]:
+                    raise Stale(f"the object of {crate} in {made.parent} is not {'proved' if chain == 'verus' else 'compiled'} as it is now")
+                (to / as_name).write_bytes(blob)
+            if not plain:
+                if not self.same(crate):
+                    raise Stale(f"the objects of {crate} differ")
+                shutil.copyfile(self.report(crate), to / f"{name}-verification.json")
+
     def verify(self, crate):
         """The chain of Verus: how many functions were proved, and the log of an error. What a crate exports is
         there only if all of it is proved."""
@@ -324,11 +343,15 @@ def main():
     cli.add_argument("--verus", type=pathlib.Path, required=True)
     cli.add_argument("--plain", action="store_true")
     cli.add_argument("--imports", choices=("verus", "rustc"))
+    cli.add_argument("--objects", type=pathlib.Path)
     cli.add_argument("crates", nargs="*")
     args = cli.parse_args()
     crates = of(ROOT, args.out, args.verus)
     if args.imports:
         print("\n".join(crates.imports(args.imports)))
+        return False
+    if args.objects:
+        crates.objects(args.objects, args.plain)
         return False
     if unknown := set(args.crates) - set(crates.uses):
         raise SystemExit(f"no such crates: {sorted(unknown)}")

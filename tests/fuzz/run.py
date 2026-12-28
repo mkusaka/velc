@@ -18,6 +18,7 @@ import os
 import pathlib
 import platform
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -101,8 +102,12 @@ class Build:
         objects = self.instrumented(names, "plain", [], debug=False)
         run(["cc", "-c", ROOT / "crates/velc-rt/src/crt1.S", "-o", lib / "crt1.o"])
         run(["cc", "-c", ROOT / "crates/velc-ldso/src/Scrt1_x86_64.S", "-o", lib / "Scrt1.o"])
+        below = lib / "crates"
+        shutil.rmtree(below, ignore_errors=True)
+        below.mkdir()
+        self.crates.objects(below, plain=True)
         (lib / "libvelc.a").unlink(missing_ok=True)
-        run(["ar", "crsD", lib / "libvelc.a", *objects.values()])
+        run(["ar", "crsD", lib / "libvelc.a", *objects.values(), *sorted(below.glob("*.o"))])
         self.args.velc = lib
 
     def object(self, name, source):
@@ -113,7 +118,8 @@ class Build:
         table = units()
         sys.path.insert(0, str(ROOT / "tools"))
         import crates
-        imports = crates.made(ROOT, self.work / f"crates-{kind}", self.args.verus).imports("rustc")
+        self.crates = crates.made(ROOT, self.work / f"crates-{kind}", self.args.verus)
+        imports = self.crates.imports("rustc")
 
         def one(unit):
             source, crate, edition, base = table[unit]

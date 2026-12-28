@@ -66,6 +66,7 @@ for mode in "${modes[@]}"; do
     cp "$stage/verified.o" "$stage/velc.o"
     "${crates[@]}" --imports verus >/dev/null
     "${crates[@]}" --imports rustc >/dev/null
+    "${crates[@]}" --objects "$stage"
     list=$(python3 verification/components.py members)
     read -r -a members <<< "$list"
     # libc.so is made of the whole units. A program gets a member for each function.

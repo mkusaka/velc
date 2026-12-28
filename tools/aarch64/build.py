@@ -102,6 +102,8 @@ def main():
     if args.lint:
         print(f"clean {len(selected) - len(failed)}/{len(selected)}")
         return bool(failed)
+    # What the units import and did not take in is linked from there.
+    below.objects(args.out, plain=True)
     built = [u[0] for u in selected if u[0] not in failed]
     (args.out / "build.json").write_text(json.dumps(
         {"built": built, "failed": failed,

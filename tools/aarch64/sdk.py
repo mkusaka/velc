@@ -38,8 +38,8 @@ SPECS = "*link_libgcc:\n\n\n"
 
 
 def units():
-    """Archive members in build.py order. The dynamic linker is interpreter-only."""
-    return [unit for unit, *_ in objects.units(None) if unit != LINKER]
+    """Archive members in build.py order, then the crates below them. The dynamic linker is interpreter-only."""
+    return [unit for unit, *_ in objects.units(None) if unit != LINKER] + objects.components.CRATES
 
 
 def run(*command):
