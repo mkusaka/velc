@@ -6,6 +6,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod dup;
+#[cfg(target_arch = "x86_64")]
+#[path = "fenv.rs"]
+pub mod environment;
+#[cfg(target_arch = "aarch64")]
+#[path = "fenv_aarch64.rs"]
+pub mod environment;
 pub mod scale;
 mod scans;
 pub mod wmem;

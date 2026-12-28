@@ -207,10 +207,3 @@ mod toward;
 
 #[cfg(all(not(test), target_arch = "x86_64"))]
 mod adjacent80;
-
-#[cfg(target_arch = "x86_64")]
-#[path = "fenv.rs"]
-mod fenv;
-#[cfg(target_arch = "aarch64")]
-#[path = "fenv_aarch64.rs"]
-mod fenv;

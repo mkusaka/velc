@@ -240,6 +240,24 @@ fn f(p: *const u8) {
         for module, users in {"lib": {"one", "two", "three", "seven"}, "a": {"one"}, "b": {"one", "three"}, "c": {"two"}, "d": {"seven"}}.items():
             self.assertEqual({unit for unit, *_ in ways[f"crates/velc-lib/src/{module}.rs"]}, every | users, module)
 
+    def test_import_both_files_of_a_target_module(self):
+        files = {"velc-lib/src/lib.rs": '#[cfg(target_arch="x86_64")] pub mod env;\n'
+                 '#[cfg(target_arch="aarch64")] #[path="arm.rs"] pub mod env;',
+                 "velc-lib/src/env.rs": "pub fn f() {}", "velc-lib/src/arm.rs": "pub fn f() {}",
+                 "velc-one/src/standalone.rs": "use velc_lib::env;"}
+        units = [("one", "crates/velc-one/src/standalone.rs", BOTH), ("velc-lib", "crates/velc-lib/src/lib.rs", BOTH)]
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root)
+            for name, text in files.items():
+                path = root / "crates" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            facts = ledger.scan(root, sorted(f"crates/{n}" for n in files))
+            ways, _ = ledger.reach(facts, units, root, imported=True)
+        for module, arch in (("env", "x86_64"), ("arm", "aarch64")):
+            self.assertEqual([set(ledger.contexts(cfg)[1]) for unit, _, cfg in ways[f"crates/velc-lib/src/{module}.rs"]
+                              if unit == "one"], [{arch}])
+
     def test_a_module_that_the_root_passes_on_comes_alone(self):
         for deep, users in (("pub fn g() {}", {"velc-lib", "two"}), ("pub fn g() { super::h() }", {"velc-lib", "one", "two"})):
             files = {"velc-lib/src/lib.rs": "pub mod a; pub use a::deep;", "velc-lib/src/a.rs": "pub mod deep; pub fn h() {}",

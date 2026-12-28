@@ -594,11 +594,14 @@ crate_words = {
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
     "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
+    "velc-bytes/src/fenv.rs": {"unsafe": 18, "asm!": 8},
+    "velc-bytes/src/fenv_aarch64.rs": {"unsafe": 12},
     "velc-bytes/src/scale.rs": {"unsafe": 2, "asm!": 2},  # one instruction each
     "velc-bytes/src/scans.rs": {"unsafe": 2},
     # C arrays of wide characters, with the copies that the compiler knows
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
+    "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
     "velc-c/src/math.rs": {"unsafe": 12, "no_mangle": 12, "extern": 12, "global_asm!": 2, "include_str!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
@@ -669,8 +672,8 @@ crate_proofs = {("velc-base", "aarch64"): (134, "alone::Raw::clone arch::valist:
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
-                ("velc-bytes", "aarch64"): (37, BYTES),
-                ("velc-bytes", "x86_64"): (50, BYTES + " scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
+                ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
+                ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

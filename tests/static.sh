@@ -77,10 +77,10 @@ for module in $modules; do
         regex_cross) obj=regex ;;
         legacyip) obj=net ;;
         locale) obj=mb ;;
-        math|round|fnmatch|decomp|fenv|wide) obj=velc ;;
+        math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        paths|scale|wmem) obj=velc_c ;;
+        fenv|paths|scale|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"

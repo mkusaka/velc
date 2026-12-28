@@ -248,7 +248,5 @@ name crates/velc-wait/src/standalone.rs:shared_cond_wait	velc-thread	2	6	conditi
 name crates/velc-wait/src/standalone.rs:__pthread_cond_timedwait	velc-thread	2	6	condition	as cond.rs
 name crates/velc-wait/src/standalone.rs:private_cond_wait	velc-thread	2	6	condition	as cond.rs
 name crates/velc-wait/src/standalone.rs:pthread_cond_wait	velc-thread	2	6	condition	as cond.rs
-file crates/velc-math/src/fenv.rs	velc-bytes	1	3		as scale
-file crates/velc-math/src/fenv_aarch64.rs	velc-bytes	1	3		as scale
 file crates/velc-quad/src/exact.rs	velc-bytes	1	3		as scale
 file crates/velc-quad/src/soft.rs	velc-bytes	1	3		as scale

@@ -368,12 +368,31 @@ def words(path):
 
 
 @functools.cache
+def imported_declaration(path, name):
+    """Positions where a child of lib.rs imports a foreign function from its parent."""
+    parent = str(pathlib.PurePath(path).with_name("lib.rs"))
+    if path == parent or not path.endswith(".rs") or not (ROOT / parent).is_file():
+        return set()
+    module = re.escape(pathlib.PurePath(path).stem)
+    if not re.search(rf"(?m)^mod {module};$", code(parent)) or not declares(parent, name):
+        return set()
+    found = set()
+    for m in re.finditer(r"(?m)^use super::\{([^;]*)\};", code(path)):
+        # Do not take a name in a nested group such as binary80::{...}.
+        group = re.sub(r"\{[^{}]*\}", lambda part: " " * len(part[0]), m[1])
+        if "{" not in group:
+            for item in re.finditer(rf"(?:^|,)\s*({re.escape(name)})\s*(?=,|$)", group):
+                found.add(m.start(1) + item.start(1))
+    return found
+
+
+@functools.cache
 def sayers(path, name, called):
     """The functions in this file that say the name, or only those that call it; None is outside of all."""
     text, found = code(path), set()
     for at in words(path).get(name, ()):
         line, end = text[text.rfind("\n", 0, at) + 1:at], at + len(name)
-        if re.search(r"\bfn $|\bstatic (mut )?$", line):
+        if re.search(r"\bfn $|\bstatic (mut )?$", line) or at in imported_declaration(path, name):
             continue
         if line.endswith('link_name = "'):
             # The source calls it by the name of the declaration below, which other files see if it is public.
@@ -462,7 +481,7 @@ def calls_by_name(path, function, name):
             body = re.search(rf"(?ms)^{label}:[ \t]*$(.*?)^[ \t]*\.size[ \t]+{label},", code(path))
         return bool(body and re.search(rf"\b(?:jmp|call|bl?)\s+{re.escape(name)}\b", body[1]))
     given = any(made == function and re.search(rf"\b{re.escape(name)}\b", rest) for _, made, rest in by_macro(path))
-    return declares(path, name) and (given or function in sayers(path, name, True))
+    return bool(declares(path, name) or imported_declaration(path, name)) and (given or function in sayers(path, name, True))
 
 
 def named_calls(rows, home):

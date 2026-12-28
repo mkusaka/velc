@@ -102,7 +102,6 @@ for module, items in {
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns",
     "ctype::table": "mask case_slot masks cases bias",
-    "math::fenv": "read_flags add_flags clear_flags mode replace_mode",
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
     "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
     "math::logbase": "route64 route32 close2 reduce64 reduce32 reduce_ten64 reduce_ten32",

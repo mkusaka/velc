@@ -116,7 +116,10 @@ for mode in "${modes[@]}"; do
     python3 verification/coverage.py "$stage"
     "${CC:-cc}" -c tools/hosted-fnmatch.S -o "$stage/hosted-fnmatch.o"
     ld -shared -Bsymbolic-functions -z noexecstack -z defs -z now -z relro --build-id=sha1 \
-        -o "$stage/libvelc.so" "$stage/velc.o" "$stage/hosted-fnmatch.o"
+        -o "$stage/libvelc.so" "$stage/velc.o" "$stage/hosted-fnmatch.o" \
+        -u __flt_rounds -u feclearexcept -u fegetenv -u fegetexceptflag -u fegetround -u feholdexcept \
+        -u feraiseexcept -u fesetenv -u fesetexceptflag -u fesetround -u fetestexcept -u feupdateenv \
+        "$stage/libvelc.a"
     test -z "$(nm --undefined-only "$stage/velc.o")"
     test -z "$(nm -D --undefined-only "$stage/libvelc.so")"
     if readelf -dW "$stage/libvelc.so" | grep -F '(NEEDED)'; then

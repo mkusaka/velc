@@ -61,6 +61,8 @@ def file_for(name):
     if crate=="velc_mb" and path[0]=="multibyte": path[0]="lib"
     if project in {"cryptmd5", "cryptsha256", "cryptsha512"} and path[0] in {"common", "digest", "sha"}:
         return f"crates/velc-crypt/src/{path[0]}.rs"
+    if crate == "velc_bytes" and path[0] == "environment":
+        return "crates/velc-bytes/src/fenv.rs"
     if crate=="velc_wintparse" and path[0]=="scanner":
         return "crates/velc-intparse/src/scanner.rs"
     if crate=="velc_scan" and path[:2]==["scanner","wide_bytes"]: path.pop(0)

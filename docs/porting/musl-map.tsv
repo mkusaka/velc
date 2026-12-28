@@ -160,13 +160,13 @@ src/fcntl/open	open	runtime	-	runtime=102
 src/fcntl/openat	openat	runtime	-	runtime=102
 src/fcntl/posix_fadvise	posix_fadvise	filexfer	-	filexfer=17
 src/fcntl/posix_fallocate	posix_fallocate	filexfer	-	filexfer=17
-src/fenv/__flt_rounds	__flt_rounds	core	-	core=620
-src/fenv/aarch64/fenv	feclearexcept fegetenv fegetround feraiseexcept fesetenv fetestexcept	core	-	core=620
-src/fenv/fegetexceptflag	fegetexceptflag	core	-	core=620
-src/fenv/feholdexcept	feholdexcept	core	-	core=620
-src/fenv/fesetexceptflag	fesetexceptflag	core	-	core=620
-src/fenv/fesetround	fesetround	core	-	core=620
-src/fenv/feupdateenv	feupdateenv	core	-	core=620
+src/fenv/__flt_rounds	__flt_rounds	velc_c	-	velc_c=4
+src/fenv/aarch64/fenv	feclearexcept fegetenv fegetround feraiseexcept fesetenv fetestexcept	velc_c	-	velc_c=4
+src/fenv/fegetexceptflag	fegetexceptflag	velc_c	-	velc_c=4
+src/fenv/feholdexcept	feholdexcept	velc_c	-	velc_c=4
+src/fenv/fesetexceptflag	fesetexceptflag	velc_c	-	velc_c=4
+src/fenv/fesetround	fesetround	velc_c	-	velc_c=4
+src/fenv/feupdateenv	feupdateenv	velc_c	-	velc_c=4
 src/internal/defsysinfo	-	-	-	-
 src/internal/emulate_wait4	-	-	-	-
 src/internal/floatscan	-	-	-	-

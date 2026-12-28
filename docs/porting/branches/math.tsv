@@ -1,24 +1,24 @@
 musl	velc	branches	result	test	notes
-fenv/aarch64/fenv.s:feclearexcept	crates/velc-math/src/fenv_aarch64.rs:feclearexcept	0	same	tests/aarch64/math/probe.c fenv	
-fenv/aarch64/fenv.s:feraiseexcept	crates/velc-math/src/fenv_aarch64.rs:feraiseexcept	0	same	tests/aarch64/math/probe.c fenv	
-fenv/aarch64/fenv.s:__fesetround	crates/velc-math/src/fenv_aarch64.rs:fesetround	0	same	tests/aarch64/math/probe.c fenv	
-fenv/aarch64/fenv.s:fegetround	crates/velc-math/src/fenv_aarch64.rs:fegetround	0	same	tests/aarch64/math/probe.c fenv	
-fenv/aarch64/fenv.s:fegetenv	crates/velc-math/src/fenv_aarch64.rs:fegetenv	0	same	tests/aarch64/math/probe.c fenv	
-fenv/aarch64/fenv.s:fesetenv	crates/velc-math/src/fenv_aarch64.rs:fesetenv	1	same	tests/aarch64/math/probe.c fenv	
-fenv/aarch64/fenv.s:fetestexcept	crates/velc-math/src/fenv_aarch64.rs:fetestexcept	0	same	tests/aarch64/math/probe.c fenv	
-fenv/x86_64/fenv.s:feclearexcept	crates/velc-math/src/fenv.rs:feclearexcept	2	same	tests/fenv/smoke.c	fnclex only for a selected x87 flag, and then the other x87 flags move to MXCSR
-fenv/x86_64/fenv.s:feraiseexcept	crates/velc-math/src/fenv.rs:feraiseexcept	0	same	tests/fenv/smoke.c	
-fenv/x86_64/fenv.s:__fesetround	crates/velc-math/src/fenv.rs:fesetround	0	same	tests/fenv/smoke.c	
-fenv/x86_64/fenv.s:fegetround	crates/velc-math/src/fenv.rs:fegetround	0	same	tests/fenv/smoke.c	from MXCSR
-fenv/x86_64/fenv.s:fegetenv	crates/velc-math/src/fenv.rs:fegetenv	0	same	tests/fenv/smoke.c	fnstenv masks the x87 exceptions
-fenv/x86_64/fenv.s:fesetenv	crates/velc-math/src/fenv.rs:fesetenv	1	same	tests/fenv/smoke.c	
-fenv/x86_64/fenv.s:fetestexcept	crates/velc-math/src/fenv.rs:fetestexcept	0	same	tests/fenv/smoke.c	
-fenv/__flt_rounds.c:__flt_rounds	crates/velc-math/src/fenv_aarch64.rs:__flt_rounds crates/velc-math/src/fenv.rs:__flt_rounds	5	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
-fenv/fegetexceptflag.c:fegetexceptflag	crates/velc-math/src/fenv_aarch64.rs:fegetexceptflag crates/velc-math/src/fenv.rs:fegetexceptflag	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
-fenv/feholdexcept.c:feholdexcept	crates/velc-math/src/fenv_aarch64.rs:feholdexcept crates/velc-math/src/fenv.rs:feholdexcept	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
-fenv/fesetexceptflag.c:fesetexceptflag	crates/velc-math/src/fenv_aarch64.rs:fesetexceptflag crates/velc-math/src/fenv.rs:fesetexceptflag	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
-fenv/fesetround.c:fesetround	crates/velc-math/src/fenv_aarch64.rs:fesetround crates/velc-math/src/fenv.rs:fesetround	4	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
-fenv/feupdateenv.c:feupdateenv	crates/velc-math/src/fenv_aarch64.rs:feupdateenv crates/velc-math/src/fenv.rs:feupdateenv	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
+fenv/aarch64/fenv.s:feclearexcept	crates/velc-bytes/src/fenv_aarch64.rs:feclearexcept	0	same	tests/aarch64/math/probe.c fenv	
+fenv/aarch64/fenv.s:feraiseexcept	crates/velc-bytes/src/fenv_aarch64.rs:feraiseexcept	0	same	tests/aarch64/math/probe.c fenv	
+fenv/aarch64/fenv.s:__fesetround	crates/velc-bytes/src/fenv_aarch64.rs:fesetround	0	same	tests/aarch64/math/probe.c fenv	
+fenv/aarch64/fenv.s:fegetround	crates/velc-bytes/src/fenv_aarch64.rs:fegetround	0	same	tests/aarch64/math/probe.c fenv	
+fenv/aarch64/fenv.s:fegetenv	crates/velc-bytes/src/fenv_aarch64.rs:fegetenv	0	same	tests/aarch64/math/probe.c fenv	
+fenv/aarch64/fenv.s:fesetenv	crates/velc-bytes/src/fenv_aarch64.rs:fesetenv	1	same	tests/aarch64/math/probe.c fenv	
+fenv/aarch64/fenv.s:fetestexcept	crates/velc-bytes/src/fenv_aarch64.rs:fetestexcept	0	same	tests/aarch64/math/probe.c fenv	
+fenv/x86_64/fenv.s:feclearexcept	crates/velc-bytes/src/fenv.rs:feclearexcept	2	same	tests/fenv/smoke.c	fnclex only for a selected x87 flag, and then the other x87 flags move to MXCSR
+fenv/x86_64/fenv.s:feraiseexcept	crates/velc-bytes/src/fenv.rs:feraiseexcept	0	same	tests/fenv/smoke.c	
+fenv/x86_64/fenv.s:__fesetround	crates/velc-bytes/src/fenv.rs:fesetround	0	same	tests/fenv/smoke.c	
+fenv/x86_64/fenv.s:fegetround	crates/velc-bytes/src/fenv.rs:fegetround	0	same	tests/fenv/smoke.c	from MXCSR
+fenv/x86_64/fenv.s:fegetenv	crates/velc-bytes/src/fenv.rs:fegetenv	0	same	tests/fenv/smoke.c	fnstenv masks the x87 exceptions
+fenv/x86_64/fenv.s:fesetenv	crates/velc-bytes/src/fenv.rs:fesetenv	1	same	tests/fenv/smoke.c	
+fenv/x86_64/fenv.s:fetestexcept	crates/velc-bytes/src/fenv.rs:fetestexcept	0	same	tests/fenv/smoke.c	
+fenv/__flt_rounds.c:__flt_rounds	crates/velc-bytes/src/fenv_aarch64.rs:__flt_rounds crates/velc-bytes/src/fenv.rs:__flt_rounds	5	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
+fenv/fegetexceptflag.c:fegetexceptflag	crates/velc-bytes/src/fenv_aarch64.rs:fegetexceptflag crates/velc-bytes/src/fenv.rs:fegetexceptflag	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
+fenv/feholdexcept.c:feholdexcept	crates/velc-bytes/src/fenv_aarch64.rs:feholdexcept crates/velc-bytes/src/fenv.rs:feholdexcept	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
+fenv/fesetexceptflag.c:fesetexceptflag	crates/velc-bytes/src/fenv_aarch64.rs:fesetexceptflag crates/velc-bytes/src/fenv.rs:fesetexceptflag	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
+fenv/fesetround.c:fesetround	crates/velc-bytes/src/fenv_aarch64.rs:fesetround crates/velc-bytes/src/fenv.rs:fesetround	4	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
+fenv/feupdateenv.c:feupdateenv	crates/velc-bytes/src/fenv_aarch64.rs:feupdateenv crates/velc-bytes/src/fenv.rs:feupdateenv	0	same	tests/aarch64/math/probe.c fenv tests/fenv/smoke.c	
 fenv/fenv.c:*	-	0	same	none: not built	both targets have fenv.s, which replaces it
 complex/__cexp.c:__frexp_exp	crates/velc-cexp/src/standalone.rs:scaled64	0	same	tests/math-edges/edges.c	
 complex/__cexp.c:__ldexp_cexp	crates/velc-cexp/src/standalone.rs:scaled64	0	fixed fix(cexp): let the exponent split take the smallest arguments of csinh	tests/math-edges/edges.c	the contract of velc excluded the smallest arguments of csinh and ccosh, results were the same

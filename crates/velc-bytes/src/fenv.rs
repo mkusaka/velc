@@ -93,8 +93,8 @@ fn status() -> u32 {
     u32::from(out)
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn feclearexcept(mask: i32) -> i32 {
+#[inline]
+pub fn feclearexcept(mask: i32) -> i32 {
     let (clear, write, result) = clear_flags(mx(), status(), mask as u32);
     if clear {
         unsafe {
@@ -107,24 +107,24 @@ pub extern "C" fn feclearexcept(mask: i32) -> i32 {
     0
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn feraiseexcept(mask: i32) -> i32 {
+#[inline]
+pub fn feraiseexcept(mask: i32) -> i32 {
     write_mx(add_flags(mx(), mask as u32));
     0
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn fetestexcept(mask: i32) -> i32 {
+#[inline]
+pub fn fetestexcept(mask: i32) -> i32 {
     read_flags(mx(), status(), mask as u32) as i32
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn fegetround() -> i32 {
+#[inline]
+pub fn fegetround() -> i32 {
     mode(mx()) as i32
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn fesetround(m: i32) -> i32 {
+#[inline]
+pub fn fesetround(m: i32) -> i32 {
     let mut c = 0u16;
     unsafe {
         asm!("fnstcw [{p}]",p=in(reg)&mut c, options(nostack));
@@ -140,8 +140,8 @@ pub extern "C" fn fesetround(m: i32) -> i32 {
     0
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __flt_rounds() -> i32 {
+#[inline]
+pub fn __flt_rounds() -> i32 {
     match fegetround() {
         0 => 1,
         0x400 => 3,
@@ -151,10 +151,10 @@ pub extern "C" fn __flt_rounds() -> i32 {
     }
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
+#[inline]
 /// # Safety
 /// The output must be a writable env object.
-pub unsafe extern "C" fn fegetenv(env: *mut Env) -> i32 {
+pub unsafe fn fegetenv(env: *mut Env) -> i32 {
     unsafe {
         asm!("fnstenv [{p}]", "stmxcsr [{p} + 28]",p=in(reg)env,
                   options(nostack));
@@ -162,10 +162,10 @@ pub unsafe extern "C" fn fegetenv(env: *mut Env) -> i32 {
     0
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
+#[inline]
 /// # Safety
 /// Input must be a valid captured env or FE_DFL_ENV.
-pub unsafe extern "C" fn fesetenv(env: *const Env) -> i32 {
+pub unsafe fn fesetenv(env: *const Env) -> i32 {
     let default = Env {
         words: [0x37f, 0, 0xffff, 0, 0, 0, 0, 0x1f80],
     };
@@ -183,20 +183,20 @@ pub unsafe extern "C" fn fesetenv(env: *const Env) -> i32 {
     0
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
+#[inline]
 /// # Safety
 /// The output must be a writable env object.
-pub unsafe extern "C" fn feholdexcept(env: *mut Env) -> i32 {
+pub unsafe fn feholdexcept(env: *mut Env) -> i32 {
     unsafe {
         fegetenv(env);
     }
     feclearexcept(63)
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
+#[inline]
 /// # Safety
 /// Input must be a valid captured env or FE_DFL_ENV.
-pub unsafe extern "C" fn feupdateenv(env: *const Env) -> i32 {
+pub unsafe fn feupdateenv(env: *const Env) -> i32 {
     let flags = fetestexcept(63);
     unsafe {
         fesetenv(env);
@@ -204,20 +204,20 @@ pub unsafe extern "C" fn feupdateenv(env: *const Env) -> i32 {
     feraiseexcept(flags)
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
+#[inline]
 /// # Safety
 /// The output must be a writable fexcept_t object.
-pub unsafe extern "C" fn fegetexceptflag(out: *mut u16, m: i32) -> i32 {
+pub unsafe fn fegetexceptflag(out: *mut u16, m: i32) -> i32 {
     unsafe {
         out.write(fetestexcept(m) as u16);
     }
     0
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
+#[inline]
 /// # Safety
 /// The input must be a valid readable fexcept_t object.
-pub unsafe extern "C" fn fesetexceptflag(input: *const u16, m: i32) -> i32 {
+pub unsafe fn fesetexceptflag(input: *const u16, m: i32) -> i32 {
     let flags = i32::from(unsafe { input.read() });
     feclearexcept(!flags & m);
     feraiseexcept(flags & m)

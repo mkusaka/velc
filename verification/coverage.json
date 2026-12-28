@@ -3474,9 +3474,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "math::fenv::read_flags",
-      "math::fenv::add_flags",
-      "math::fenv::clear_flags"
+      "bytes::environment::read_flags",
+      "bytes::environment::add_flags",
+      "bytes::environment::clear_flags"
     ],
     "property": "Flag selection and conditional clearing/setting on observed hardware state.",
     "trust": "System V ABI, physical x87 and SSE transfers, pointer access, masked exceptions.",
@@ -3490,8 +3490,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "math::fenv::mode",
-      "math::fenv::replace_mode"
+      "bytes::environment::mode",
+      "bytes::environment::replace_mode"
     ],
     "property": "Rounding mode extraction, validity and replacement masks.",
     "trust": "x87/MXCSR access and masked exceptions.",

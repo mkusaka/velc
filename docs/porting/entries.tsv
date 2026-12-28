@@ -75,8 +75,8 @@ __fini_array_start	aarch64	ldso	data	__fini_array_end __init_array_end __init_ar
 __fini_array_start	x86_64	ldso	data	__fini_array_end __init_array_end __init_array_start	-
 __flbf	aarch64	stdio	code	-	-
 __flbf	x86_64	stdio	code	-	-
-__flt_rounds	aarch64	core	code	-	-
-__flt_rounds	x86_64	core	code	-	-
+__flt_rounds	aarch64	velc_c	code	-	-
+__flt_rounds	x86_64	velc_c	code	-	-
 __fmodeflags	aarch64	stdio	code	-	-
 __fmodeflags	x86_64	stdio	code	-	-
 __fpclassify	aarch64	core	code	-	-
@@ -1456,36 +1456,36 @@ fdopen	aarch64	stdio	code	__fdopen	!system-call __errno_location __velc_stream_d
 fdopen	x86_64	stdio	code	__fdopen	!system-call __errno_location __velc_stream_descriptor __velc_stream_enter __velc_stream_leave malloc velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
 fdopendir	aarch64	dirfd	code	-	!system-call __errno_location calloc fstat
 fdopendir	x86_64	dirfd	code	-	!system-call __errno_location calloc fstat
-feclearexcept	aarch64	core	code	-	-
-feclearexcept	x86_64	core	code	-	-
-fegetenv	aarch64	core	code	-	-
-fegetenv	x86_64	core	code	-	-
-fegetexceptflag	aarch64	core	code	-	-
-fegetexceptflag	x86_64	core	code	-	-
-fegetround	aarch64	core	code	-	-
-fegetround	x86_64	core	code	-	-
-feholdexcept	aarch64	core	code	-	-
-feholdexcept	x86_64	core	code	-	-
+feclearexcept	aarch64	velc_c	code	-	-
+feclearexcept	x86_64	velc_c	code	-	-
+fegetenv	aarch64	velc_c	code	-	-
+fegetenv	x86_64	velc_c	code	-	-
+fegetexceptflag	aarch64	velc_c	code	-	-
+fegetexceptflag	x86_64	velc_c	code	-	-
+fegetround	aarch64	velc_c	code	-	-
+fegetround	x86_64	velc_c	code	-	-
+feholdexcept	aarch64	velc_c	code	-	-
+feholdexcept	x86_64	velc_c	code	-	-
 feof	aarch64	stdio	code	_IO_feof_unlocked feof_unlocked	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 feof	x86_64	stdio	code	_IO_feof_unlocked feof_unlocked	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 feof_unlocked	aarch64	stdio	code	_IO_feof_unlocked feof	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 feof_unlocked	x86_64	stdio	code	_IO_feof_unlocked feof	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
-feraiseexcept	aarch64	core	code	-	-
-feraiseexcept	x86_64	core	code	-	-
+feraiseexcept	aarch64	velc_c	code	-	-
+feraiseexcept	x86_64	velc_c	code	-	-
 ferror	aarch64	stdio	code	_IO_ferror_unlocked ferror_unlocked	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 ferror	x86_64	stdio	code	_IO_ferror_unlocked ferror_unlocked	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 ferror_unlocked	aarch64	stdio	code	_IO_ferror_unlocked ferror	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 ferror_unlocked	x86_64	stdio	code	_IO_ferror_unlocked ferror	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
-fesetenv	aarch64	core	code	-	-
-fesetenv	x86_64	core	code	-	-
-fesetexceptflag	aarch64	core	code	-	-
-fesetexceptflag	x86_64	core	code	-	-
-fesetround	aarch64	core	code	-	-
-fesetround	x86_64	core	code	-	-
-fetestexcept	aarch64	core	code	-	-
-fetestexcept	x86_64	core	code	-	-
-feupdateenv	aarch64	core	code	-	-
-feupdateenv	x86_64	core	code	-	-
+fesetenv	aarch64	velc_c	code	-	-
+fesetenv	x86_64	velc_c	code	-	-
+fesetexceptflag	aarch64	velc_c	code	-	-
+fesetexceptflag	x86_64	velc_c	code	-	-
+fesetround	aarch64	velc_c	code	-	-
+fesetround	x86_64	velc_c	code	-	-
+fetestexcept	aarch64	velc_c	code	-	-
+fetestexcept	x86_64	velc_c	code	-	-
+feupdateenv	aarch64	velc_c	code	-	-
+feupdateenv	x86_64	velc_c	code	-	-
 fexecve	aarch64	fsmeta	code	-	!system-call __errno_location velc_fsmeta::checks::proc_fd
 fexecve	x86_64	fsmeta	code	-	!system-call __errno_location velc_fsmeta::checks::proc_fd
 fflush	aarch64	stdio	code	fflush_unlocked	__velc_raw_fflush __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED

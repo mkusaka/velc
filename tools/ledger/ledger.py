@@ -238,7 +238,10 @@ def reach(facts, unit_list, root, imported=False):
                         continue
                     root_fact = facts[asked]
                     if asked not in waiting:
-                        waiting[asked] = {m[0]: m for m in root_fact["modules"]}
+                        # One name can select a different file on each processor.
+                        waiting[asked] = collections.defaultdict(list)
+                        for m in root_fact["modules"]:
+                            waiting[asked][m[0]].append(m)
                         todo.append((asked, str(pathlib.PurePath(asked).parent), cfg, asked))
                     children, passed = {m[0] for m in root_fact["modules"]}, dict(root_fact["imports"])
                     named, alone = set(), False
@@ -265,8 +268,8 @@ def reach(facts, unit_list, root, imported=False):
                     if whole or (asked != library and not named and not alone):
                         named = children
                     for module in sorted(named & set(waiting[asked])):
-                        _, at, around, conditions = waiting[asked].pop(module)
-                        todo.append(child(asked, str(pathlib.PurePath(asked).parent), module, at, around, (*cfg, *conditions), asked))
+                        for _, at, around, conditions in waiting[asked].pop(module):
+                            todo.append(child(asked, str(pathlib.PurePath(asked).parent), module, at, around, (*cfg, *conditions), asked))
             if path == library:
                 continue  # Its modules come when they are named.
             here = str(pathlib.PurePath(path).parent)
