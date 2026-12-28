@@ -172,7 +172,7 @@ pub unsafe extern "C" fn readdir_r(
     buf: *mut Dirent,
     result: *mut *mut Dirent,
 ) -> c_int {
-    let mut error = Errno::new();
+    let mut error = Errno::for_this_thread();
     let saved = error.get();
     error.set(0);
     // SAFETY: the stream of the C caller, whose other members only the owner of the lock uses.

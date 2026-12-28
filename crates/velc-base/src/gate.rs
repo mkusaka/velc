@@ -7,10 +7,6 @@
 use crate::arch;
 use vstd::prelude::*;
 
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-}
-
 verus! {
 /// Errno carried by a raw syscall result, or zero on success.
 #[inline(always)]
@@ -57,14 +53,12 @@ pub unsafe fn raw(n: usize, a: [usize; 6]) -> usize {
 
 #[inline(always)]
 pub fn errno() -> i32 {
-    // SAFETY: the runtime owns an errno slot for every thread.
-    unsafe { __errno_location().read() }
+    crate::errno::errno()
 }
 
 #[inline(always)]
 pub fn set_errno(e: i32) {
-    // SAFETY: as above.
-    unsafe { __errno_location().write(e) }
+    crate::errno::set_errno(e)
 }
 
 /// Convert a raw result to the C convention, publishing errno on failure.

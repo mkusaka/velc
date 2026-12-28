@@ -10,7 +10,7 @@ check!(entry_errno, 5000, |d| {
     ensure!(errno_now() == y);
     set_errno(x);
     ensure!(errno_now() == x);
-    let mut place = Errno::new();
+    let mut place = Errno::for_this_thread();
     ensure!(place.get() == x);
     place.set(y);
     ensure!(place.get() == y && errno_now() == y);

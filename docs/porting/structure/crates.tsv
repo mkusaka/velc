@@ -1,5 +1,5 @@
 crate	layer	built	shared	uses	modules	holds
-velc-base	1	yes				processor, system calls, errno, contracts with C, memory of the caller, data of the process, hooks
+velc-base	1	yes	velc-contract			processor, system calls, errno, contracts with C, memory of the caller, data of the process, hooks
 velc-lock	1	yes		velc-base		the lock protocols and their proofs
 velc-bytes	1	yes	velc-bytes	velc-base		memory, strings, bytes of characters, sorting, integers, formats of numbers; no system call and no state but strtok
 velc-boot	1	yes		velc-base		what runs before relocation: entry of a program, its own relocation

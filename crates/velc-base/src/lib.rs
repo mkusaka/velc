@@ -13,6 +13,8 @@ pub mod buffer;
 pub mod caller;
 pub mod clock;
 pub mod environment;
+#[path = "../../velc-contract/src/errno.rs"]
+pub mod errno;
 pub mod gate;
 pub mod heap;
 pub mod translate;

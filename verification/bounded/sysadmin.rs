@@ -6,7 +6,7 @@ mod calls;
 #[path = "numbers.rs"]
 mod numbers;
 
-calls! { all, crate::gate::arch::native_syscall, crate::gate::__errno_location:
+calls! { all, crate::gate::arch::native_syscall, velc_base::errno::__errno_location:
     call acct(p) => acct [p];
     call capset(h, d) => capset [h, d];
     call delete_module(n, f) => delete_module [n, f];
@@ -47,7 +47,7 @@ fn vector(kind: usize) -> (usize, i32) {
 /// The answer to `issetugid` is `libc.secure`, for every auxiliary vector.
 #[kani::proof]
 #[kani::stub(velc_base::auxv::find, vector)]
-#[kani::stub(crate::gate::__errno_location, calls::errno)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn secure() {
     let ([safe, uid, euid, gid, egid], before): ([usize; 5], i32) = (kani::any(), kani::any());
     unsafe {

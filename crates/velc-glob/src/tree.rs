@@ -89,7 +89,7 @@ pub fn walk(path:&mut Path,at:usize,pattern:&[u8],from:usize,flags:i32,report:&R
 {
     let ghost n=pattern@.len() as int;
     let mut stack=Stack::new(Ghost(n));
-    let mut errno=Errno::new();
+    let mut errno=Errno::for_this_thread();
     let mut code=visit(path,pattern,Place{at,from,kind:0},flags,report,&errno,found,&mut stack);
     while code==0&&!stack.empty(Ghost(n))
         invariant path.wf(),found.wf(),stack.wf(n),n==pattern@.len()<usize::MAX

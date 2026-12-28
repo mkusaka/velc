@@ -53,20 +53,20 @@ fn store(at: *mut i32, code: i32, Tracked(_mine): Tracked<&Mine>)
 }
 
 #[inline(always)]
-pub(crate) fn errno() -> i32 {
+pub fn errno() -> i32 {
     let (at, Tracked(mine)) = place();
     load(at, Tracked(&mine))
 }
 
 #[inline(always)]
-pub(crate) fn set_errno(code: i32) {
+pub fn set_errno(code: i32) {
     let (at, Tracked(mine)) = place();
     store(at, code, Tracked(&mine))
 }
 
 /// The place of `errno`, for a function that uses it more than once. Every call of C may
 /// change the value.
-pub(crate) struct Errno(*mut i32, Tracked<Mine>);
+pub struct Errno(*mut i32, Tracked<Mine>);
 
 impl Errno {
     #[verifier::type_invariant]
@@ -75,19 +75,19 @@ impl Errno {
     }
 
     #[inline(always)]
-    pub(crate) fn new() -> Self {
+    pub fn for_this_thread() -> Self {
         let (at, mine) = place();
         Self(at, mine)
     }
 
     #[inline(always)]
-    pub(crate) fn get(&self) -> i32 {
+    pub fn get(&self) -> i32 {
         proof { use_type_invariant(self); }
         load(self.0, Tracked(self.1.borrow()))
     }
 
     #[inline(always)]
-    pub(crate) fn set(&mut self, code: i32) {
+    pub fn set(&mut self, code: i32) {
         proof { use_type_invariant(&*self); }
         store(self.0, code, Tracked(self.1.borrow()))
     }

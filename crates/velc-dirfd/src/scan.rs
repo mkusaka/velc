@@ -128,7 +128,7 @@ pub unsafe extern "C" fn scandir(
     if dir.is_null() {
         return -1;
     }
-    let mut error = Errno::new();
+    let mut error = Errno::for_this_thread();
     let saved = error.get();
     let mut names = Names::new();
     // SAFETY: the new stream, which nobody else has.
