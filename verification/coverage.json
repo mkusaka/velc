@@ -4687,8 +4687,6 @@
       "strtod::float_parse::divide_small_words",
       "strtod::float_parse::ratio_floor_words",
       "strtod::float_parse::up",
-      "strtod::float_parse::split_round",
-      "strtod::float_parse::nearest_split",
       "strtod::float_parse::half_carry_policy",
       "strtod::float_parse::guard_shape",
       "strtod::float_parse::exception_policy",
