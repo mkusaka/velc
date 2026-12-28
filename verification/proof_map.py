@@ -237,6 +237,11 @@ class Unit:
             others = re.sub(rf"\bself\.\w+\.{f['name']}\(", "", text)
             if key in found and "::" in f["path"] and not re.search(rf"(?:\.|::){f['name']}\s*(?:::<[^>()]*>)?\(", others):
                 found.discard(key)
+            # An entry `wmemcpy` that says only `wmem::wmemcpy` calls that one, not itself.
+            here = {"self", "super", "crate", pathlib.PurePath(path).stem, *source.names.mounted[path]}
+            if key in found and "::" not in f["path"] and (said := re.findall(rf"(?:(\w+)::)?\b{f['name']}\b", re.sub(rf"\bfn\s+{f['name']}\b", "", text))) \
+                    and all(module and module not in here for module in said):
+                found.discard(key)
             # A path that leads nowhere may be any function of this name, unless it is one of a library.
             for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", on(self.all.body(key, whole=False), self.arch) + macros):
                 parts = path_.split("::")[:-1]
@@ -707,6 +712,12 @@ def wrong():
         edges = right.closure(name, "aarch64")[1]
         if not any(right.function(k)["path"] == want and k[0] != at[1][0] for at, to in edges.items() for _, k in to):
             raise SystemExit(f"--test: {name} should reach {want}")
+    # An entry does not call itself because the function that it calls has the same name.
+    path, circle = "crates/velc-c/src/wchar.rs", "calls that may go round: wmemset"
+    text = (ROOT / path).read_text()
+    again = Everything(rows, changed={path: text.replace("wmem::wmemset(", "wmemset(")})
+    if (circle in right.verdicts("wmemset", "aarch64")[3], circle in again.verdicts("wmemset", "aarch64")[3]) != (False, True):
+        raise SystemExit("--test: only an entry that names itself calls itself")
     # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
     if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
         raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")

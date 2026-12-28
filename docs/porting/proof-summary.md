@@ -12,7 +12,7 @@ function of the program; it is about termination only.
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 70 | 0 | 0 | 0 | 1419 | 132 | 36 |
 | aarch64 | result | 43 | 265 | 0 | 90 | 1126 | 97 | 36 |
-| aarch64 | termination | 67 | 0 | 518 | 0 | 1010 | 9 | 53 |
+| aarch64 | termination | 67 | 0 | 522 | 0 | 1007 | 8 | 53 |
 | x86_64 | safety | 71 | 0 | 0 | 0 | 1427 | 126 | 33 |
 | x86_64 | result | 43 | 0 | 0 | 0 | 1486 | 95 | 33 |
 | x86_64 | termination | 67 | 0 | 525 | 0 | 986 | 29 | 50 |
