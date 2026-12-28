@@ -571,10 +571,10 @@ trust = {
 WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
                    r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
 crate_words = {
-    "velc-arch/src/lib.rs": {"unsafe": 3, "asm!": 2},  # a barrier, and the thread pointer
-    "velc-arch/src/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
-    "velc-arch/src/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
-    "velc-arch/src/valist.rs": {"unsafe": 9},  # the arguments of a C caller
+    "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},  # a barrier, and the thread pointer
+    "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
+    "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
+    "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
 }
 # Of each crate and machine: how many items are proved at least, and some of them.
 crate_proofs = {("velc-base", "aarch64"): (2, "arch::valist::register_step arch::valist::quad_padding"), ("velc-base", "x86_64"): (0, "")}

@@ -1,4 +1,4 @@
-// AArch64 variadic scan entries; the entry macro is in velc-arch.
+// AArch64 variadic scan entries; the entry macro is in velc-base/src/arch.
 .text
 entry sscanf, vsscanf, 2
 entry fscanf, vfscanf, 2

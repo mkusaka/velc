@@ -711,7 +711,7 @@ unsafe extern "C" fn __velc_scan_wide_number(
 }
 #[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(
-    include_str!("../../velc-arch/src/va_macro_aarch64.S"),
+    include_str!("../../velc-base/src/arch/va_macro_aarch64.S"),
     include_str!("entry_aarch64.S"),
     ".weak __isoc99_vsscanf",
     ".set __isoc99_vsscanf, vsscanf"

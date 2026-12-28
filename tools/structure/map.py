@@ -606,7 +606,7 @@ def planted(symbols, source):
         ("twice: unit sem", lambda crates, rows: rows.append(next(r for r in rows if r["what"] == "unit sem"))),
         ("no such crate and layer: unit sem", change("unit sem", layer="1")),
         ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
-        ("no unit includes velc-nothing any more", change("velc-base", shared="velc-arch velc-nothing")),
+        ("no unit includes velc-nothing any more", change("velc-base", shared="velc-nothing")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
         ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
         # It calls fdopen by another name.

@@ -92,7 +92,7 @@ def sources(item):
         return sorted(root.parent.glob("*.rs"))
     paths = re.findall(r'#\[path = "([^"]+)"\]', root.read_text())
     crates = {(root.parent / p).resolve().parent for p in paths} | {root.parent}
-    return sorted(f for c in crates for f in c.glob("*.rs") if c.name not in ("velc-arch", "velc-caller"))
+    return sorted(f for c in crates for f in c.glob("*.rs") if c.name not in ("velc-caller",))
 
 
 class Function:

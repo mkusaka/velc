@@ -4,7 +4,5 @@
 use vstd::prelude::*;
 verus! {}
 
-/// Until its last unit imports it, the folder stays where the other units include it.
 #[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
 pub mod arch;

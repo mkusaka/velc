@@ -1,6 +1,6 @@
 //! Raw Linux syscall gate shared by separately compiled components.
 //!
-//! Like `velc-arch`, this file is included by path: every component stays one
+//! This file is included by path: every component stays one
 //! freestanding object. Operations are named by their x86_64 number on both
 //! targets.
 //!

@@ -2885,9 +2885,9 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("mb", "lib.rs", "run", "if plain>2 {", "if plain>1 {"),
     ("mb", "lib.rs", "run", "bytes-used<=q.left as usize", "bytes-used<q.left as usize"),
     ("mb", "lib.rs", "run", "                    used+=16;\n                    made+=16;", "                    used+=17;\n                    made+=16;"),
-    ("velc-base", "velc-arch/src/valist.rs", "register_step", "if next <= 0 {", "if next < 0 {"),
-    ("velc-base", "velc-arch/src/valist.rs", "register_step", "if offset >= 0 {", "if offset > 0 {"),
-    ("velc-base", "velc-arch/src/valist.rs", "quad_padding", "16 - low", "15 - low"),
+    ("velc-base", "arch/valist.rs", "register_step", "if next <= 0 {", "if next < 0 {"),
+    ("velc-base", "arch/valist.rs", "register_step", "if offset >= 0 {", "if offset > 0 {"),
+    ("velc-base", "arch/valist.rs", "quad_padding", "16 - low", "15 - low"),
     ("mb", "wide16_aarch64.rs", "ascii", "odd_marks(src,i)", "zero_marks(src,i)"),
     ("mb", "wide16_aarch64.rs", "text", "zero_marks(src,i)", "odd_marks(src,i)"),
     # Two windows of 8 for 7 bytes, a gap between two windows, and one behind the end.

@@ -1,7 +1,4 @@
-//! AArch64 machine boundary shared by the separately compiled components.
-//!
-//! Every component is one freestanding object, so this file is included by
-//! path rather than linked as a crate. It is compiled for AArch64 only: the
+//! AArch64 machine boundary of all units. It is compiled for AArch64 only: the
 //! x86_64 objects keep their original inline assembly byte for byte.
 //!
 //! Trust boundary: the `svc` and `mrs` instructions, the Linux syscall ABI and

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print crates/velc-arch/src/aarch64_numbers.rs from a pinned musl tree."""
+"""Print crates/velc-base/src/arch/aarch64_numbers.rs from a pinned musl tree."""
 import pathlib
 import re
 import sys

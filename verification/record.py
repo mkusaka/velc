@@ -20,7 +20,7 @@ NUMBER = r"((?:\w+::)*\w+)"
 SIZES = {"usize": 8, "u64": 8, "i64": 8, "i32": 4, "u32": 4, "u8": 1, "AtomicI32": 4, "AtomicU32": 4, "AtomicUsize": 8,
          "cancel_state::CancelState": 12}
 # These hand the address on, or have code that this program cannot read.
-PASS = {"velc-arch/src/lib.rs": "defines it", "velc-thread/src/standalone.rs": "uses the structure",
+PASS = {"velc-base/src/arch/mod.rs": "defines it", "velc-thread/src/standalone.rs": "uses the structure",
         "velc-thread_meta/src/standalone.rs": "uses the structure", "velc-rt/src/loaded.rs": "slots of TLS images"}
 
 
@@ -73,9 +73,9 @@ def main():
         end = at + size
     fields = {name: (at, size) for name, at, size, _ in rows}
     total = int(re.search(r"const TCB_BYTES: usize = (\d+);", (tree / "crates/velc-rt/src/startup_checks.rs").read_text())[1])
-    arch = int(re.search(r"const RECORD_BYTES: usize = (\d+);", (tree / "crates/velc-arch/src/lib.rs").read_text())[1])
+    arch = int(re.search(r"const RECORD_BYTES: usize = (\d+);", (tree / "crates/velc-base/src/arch/mod.rs").read_text())[1])
     if not end == total == arch:
-        bad.append(f"the fields end at {end}, the record of velc-rt at {total}, that of velc-arch at {arch}")
+        bad.append(f"the fields end at {end}, the record of velc-rt at {total}, that of velc-base at {arch}")
     count = 0
     for unit in sorted((tree / "crates").iterdir()):
         name = unit.name.removeprefix("velc-")

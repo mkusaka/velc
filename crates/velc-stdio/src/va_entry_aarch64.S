@@ -1,4 +1,4 @@
-// AArch64 variadic stdio entries; the entry macro is in velc-arch.
+// AArch64 variadic stdio entries; the entry macro is in velc-base/src/arch.
 .text
 .hidden __velc_stdin_data, __velc_stdout_data, __velc_stderr_data
 .hidden __velc_vmon, __velc_vmon_l
