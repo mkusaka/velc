@@ -229,9 +229,9 @@ change from `#[path]` to the import in groups. Until the last one, the folder is
 names it: `tools/crates.py` counts its files as those of the crate, `verification/static.py` records what they trust, and `map.py check` lists the units that
 still include it. If there are none any more, the check fails until the files are in the crate.
 
-The folder may already be that of the crate, as with `velc-lock`. A file compiled both ways must not define a static: the
+The folder may already be that of the crate, as `velc-lock` had it until its last user imported it. A file compiled both ways must not define a static: the
 library would have two, and two threads could take two different locks for one. `map.py check` refuses it, so the
-five words of `velc-lock` come last. A `Lock` of a unit and one of the crate are two types; no proof about one speaks of
+five words of `velc-lock` move after that. A `Lock` of a unit and one of the crate are two types; no proof about one speaks of
 the other.
 
 A function that makes a right from nothing, such as `live_signed`, is `pub` in `velc-lock` because units call it.
