@@ -49,10 +49,11 @@ def objects(where):
     """{unit: [[name, binding, visibility, type, size, section or None, writable]]} of this target; local names only if writable."""
     import ledger
     arch, found = platform.machine(), {}
-    for unit, _, arches in units():
+    for unit, _, arches in ledger.units():
         if arch not in arches:
             continue
-        path = next((p for p in (where / f"{unit}.o", where / f"{ {'core': 'velc'}.get(unit, unit)}.o") if p.exists()), None)
+        # The object of a crate has the name of the crate in Rust.
+        path = next((p for p in (where / f"{unit}.o", where / f"{ {'core': 'velc'}.get(unit, unit.replace('-', '_'))}.o") if p.exists()), None)
         if path is None:
             raise SystemExit(f"no object of {unit} in {where}")
         read = lambda *flags: subprocess.run(["readelf", *flags, path], check=True, text=True, capture_output=True).stdout
@@ -72,6 +73,11 @@ def objects(where):
                          writable and not section.startswith(".data.rel.ro")])
         found[unit] = rows
     return {arch: found}
+
+
+def statics(path):
+    """The statics that a file defines: not those of a foreign block."""
+    return re.findall(r"(?<!')\bstatic (?:mut )?(\w+)\s*:", re.sub(r"extern \"C\"\s*\{[^}]*\}", "", code(path)))
 
 
 def pack(where):
@@ -465,13 +471,16 @@ def assignment(symbols, source, links, crates, rows, measure=False):
 
     _, home, member, _, _ = source
     unit_of = {crate.removeprefix("velc-"): unit for unit, crate in home.items()}
-    # The compiler checks what is in a crate already.
-    built = {c["crate"] for c in crates if c["built"]}
+    # The compiler checks what is in a crate already. If units still include its folder, their side of it is checked here.
+    ready = {c["crate"] for c in crates if c["built"]}
+    built = ready - {f for c in crates for f in c["shared"].split()}
+    for c in ready:
+        place["unit", c], step["unit", c], module["unit", c] = c, 0, ""
     files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*") if p.suffix in (".rs", ".S"))
     files = [f for f in files if f.split("/")[1] not in built]
     folders = {f.split("/")[1].removeprefix("velc-") for f in files}
     expected = {("unit", u) for u in home} | {("shared", f) for f in folders if f not in unit_of}
-    listed = {k for k in place if k[0] in ("unit", "shared")}
+    listed = {k for k in place if k[0] in ("unit", "shared") and k[1] not in ready}
     wrong += [f"not assigned: {' '.join(k)}" for k in sorted(expected - listed)]
     wrong += [f"does not exist: {' '.join(k)}" for k in sorted(listed - expected)]
     wrong += [f"does not exist: file {w}" for k, w in place if k == "file" and w not in files]
@@ -485,6 +494,9 @@ def assignment(symbols, source, links, crates, rows, measure=False):
         """The row that says where this function or static goes: one of its names, its file, or the unit."""
         return next((k for k in (("name", f"{path}:{n}") for n in names) if k in place), None) or of_file(path)
 
+    # The crate and each unit would have one of its own, and a lock or a list that is there twice is none.
+    wrong += [f"{p} is compiled by units and by a crate, and defines the static {n}" for c in crates for f in c["shared"].split()
+              for p in files if p.startswith(f"crates/{f}/") and p.endswith(".rs") for n in statics(p)]
     text = {f: code(f) for f in files}
     starts = {f: owners(f) for f in files}
     for (kind, what) in place:
@@ -535,7 +547,7 @@ def assignment(symbols, source, links, crates, rows, measure=False):
             to = defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
             seen = set().union(*(homes(p, name) for p in said if p.split("/")[1] == home[unit] or foreign(p, name)))
-            if not seen and any(re.search(rf"\b{re.escape(name)}\b", (ROOT / p).read_text()) for p in files if p.split("/")[1] == home[unit]):
+            if not seen and any(re.search(rf"\b{re.escape(name)}\b", (ROOT / p).read_text()) for p in files if p.split("/")[1] == home.get(unit)):
                 continue  # Only hidden there.
             for mine in seen or {("unit", unit)}:
                 needs[mine, to].add(f"{unit} -> {other}: {name}")
@@ -567,7 +579,7 @@ def assignment(symbols, source, links, crates, rows, measure=False):
             up[f"{place[a]} may not use {place[b]}"] |= why
         elif place[a] == place[b] and (order_in := modules[place[a]]) and order_in.get(module[a], 0) < order_in.get(module[b], 0):
             up[f"in {place[a]}, {module[a]} may not use {module[b]}"] |= why
-        elif step[a] < step[b]:
+        elif step[a] < step[b] and a[1] not in ready:
             up[f"step {step[a]} needs something of step {step[b]}"] |= why
     wrong += [f"{k}: " + "; ".join(sorted(v)) for k, v in sorted(up.items())]
     needs = {(place[a], place[b]) for a, b in needs}
@@ -607,6 +619,7 @@ def planted(symbols, source):
         ("no such crate and layer: unit sem", change("unit sem", layer="1")),
         ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
         ("no unit includes velc-nothing any more", change("velc-base", shared="velc-nothing")),
+        ("crates/velc-rt/src/lib.rs is compiled by units and by a crate, and defines the static __velc_vm_lock", change("velc-base", shared="velc-rt")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
         ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
         # It calls fdopen by another name.
