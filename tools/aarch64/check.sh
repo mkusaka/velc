@@ -93,6 +93,7 @@ for group; do
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
         suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib" &
+        suite pie python3 tests/pie/tags.py --musl "$musl" --velc "$lib" &
         suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl" &
         paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr & paired dns ;;
     threads)

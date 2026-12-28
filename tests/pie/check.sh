@@ -62,6 +62,7 @@ for linker in "${linkers[@]}"; do
 done
 trap - ERR
 set +E
+python3 tests/pie/tags.py --musl "$MUSL_PREFIX" --velc "$core"
 echo "PASS static PIE layouts: ${#layouts[@]} option sets with ${linkers[*]}"
 if [[ $core == target/velc ]]; then
     python3 tests/pie/controls.py "$out/velc"

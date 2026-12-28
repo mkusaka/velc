@@ -39,6 +39,7 @@ stdio	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {
 scan	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --jobs 2 --count 20000 --long 400
 iconv	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 charsets translations
 mb	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 multibyte characters
+mb	test	python3 tests/aarch64/locale/run.py --musl {musl} --velc {velc} --out {out}/l.json --jobs 2
 wctype	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 characters multibyte
 cat	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
 mo	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
@@ -108,7 +109,8 @@ avl	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 
 execpath	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/execpath/
 jump	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
 msg	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/msg/
-pie	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pie/
+pie	test	python3 tests/aarch64/project/run.py --mode static-pie --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pie/
+pie	test	python3 tests/pie/tags.py --musl {musl} --velc {velc}
 posix	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/posix/
 procfd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/procfd/
 search	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/search/

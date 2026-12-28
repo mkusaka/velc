@@ -7,3 +7,12 @@ crates/velc-timezone/src/tzif.rs:event_kind	exec const+1	0 -> 1	1	844b8e8799129b
 crates/velc-timezone/src/standalone.rs:transition_year	exec compare	< -> <=	1	3e0f5440d1e54231	zero is the only number that takes the other branch, and its negative is zero
 crates/velc-timezone/src/standalone.rs:transition_year	exec compare	< -> <=	2	5cd3a3621f29aad7	zero is the only number that takes the other branch, and its negative is zero
 crates/velc-env/src/decisions.rs:Vector::append	exec half	same && self.at.addr()!=0 -> (same)	1	3480e2e0a83a9ca7	with no vector there are no records, and realloc of null is what malloc does
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	3	f47dd250cf936c36	an address without a size is an empty file: `__mo_lookup` finds nothing in it, as without a file, and does not read there
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	4	ffcea8ab42337998	the size counts only with an address, and there is none
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	5	061d2c483be665a3	no file is mapped at 1; without a file munmap(0, 0) fails, changes nothing, and its result is not read
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	6	df62ac495d37cc21	munmap has two arguments; the kernel does not read the others
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	7	7da9b1f4938591c1	munmap has two arguments; the kernel does not read the others
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	8	12c46141d24a5bba	munmap has two arguments; the kernel does not read the others
+crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	9	93a15644f020e4e1	munmap has two arguments; the kernel does not read the others
+crates/velc-pie/src/standalone.rs:ordinary	exec const-1	25 -> 24	1	adb0a4a8bd5b3279	24 is taken before by a comparison of its own
+crates/velc-mb/src/locale_map.rs:find	exec statement	core::hint::black_box(super::locale_ext::__velc_lctrans as *const ()); ->	1	4852b851a373faca	a second hold: setlocale and newlocale also use GLOBAL, with which the cut of the archive keeps the hook; tests/archive/wrong.py refuses an archive that has neither

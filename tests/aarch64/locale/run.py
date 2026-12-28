@@ -3,7 +3,8 @@
 
 Each program is one object compiled against the musl headers. "static" links
 it with each libc.a; "dynamic" runs one ELF, linked with musl, under both
-interpreters. All catalogues are made here in a private directory.
+interpreters. "exhausted" replaces the allocator inside the library, which
+only a static link can. All catalogues are made here in a private directory.
 """
 import argparse
 import concurrent.futures as futures
@@ -75,8 +76,12 @@ def catalogues(root):
     return root / "text"
 
 
+# The allocator that each library uses itself; an archive has it only if somebody asks for it.
+WRAPPED = {"exhausted": {"musl": "__libc_malloc", "velc": "__velc_malloc"}}
 ENVIRONMENTS = {
     "empty": {}, "lang": {"LANG": "de_DE"}, "lang-c": {"LANG": "C"}, "all": {"LC_ALL": "fr_FR.UTF-8", "LANG": "de_DE"},
+    "all-first": {"LC_ALL": "fr_FR", "LC_TIME": "sv", "LANG": "de_DE"}, "all-empty": {"LC_ALL": "", "LC_TIME": "sv", "LANG": "de_DE"},
+    "all-invalid": {"LC_ALL": "a/b", "LC_TIME": "sv", "LANG": "de_DE"},
     "mixed": {"LANG": "de_DE", "LC_TIME": "sv", "LC_MESSAGES": "", "LC_CTYPE": "C"},
     "invalid": {"LANG": "../etc/passwd", "LC_NUMERIC": ".hidden", "LC_COLLATE": "a" * 24},
     "path": {"LANG": "de_DE", "MUSL_LOCPATH": None}, "path-two": {"LC_ALL": "two", "MUSL_LOCPATH": None},
@@ -96,11 +101,14 @@ def build(work, musl, velc, name):
         libc = lib / "libc.a" if side == "musl" else next(p for p in (velc / "libc.a", velc / "libvelc.a") if p.exists())
         programs["static", side] = work / f"{name}-static-{side}"
         commands.append(["gcc", "-static", "-no-pie", "-nostdlib", "-o", programs["static", side], *first, obj,
+                         *(f"-Wl,--wrap={n}" for n in WRAPPED.get(name, {}).values()), *(["-u", WRAPPED[name][side]] if name in WRAPPED else []),
                          "-Wl,--start-group", libc, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *last])
-        # The same bytes run under both interpreters, chosen by argument.
-        programs["dynamic", side] = work / f"{name}-dynamic"
-    commands.append(["gcc", "-pie", "-nostdlib", "-o", work / f"{name}-dynamic", lib / "Scrt1.o", lib / "crti.o", obj,
-                     lib / "libc.so", "-lgcc", lib / "crtn.o"])
+        if name not in WRAPPED:
+            # The same bytes run under both interpreters, chosen by argument.
+            programs["dynamic", side] = work / f"{name}-dynamic"
+    if name not in WRAPPED:
+        commands.append(["gcc", "-pie", "-nostdlib", "-o", work / f"{name}-dynamic", lib / "Scrt1.o", lib / "crti.o", obj,
+                         lib / "libc.so", "-lgcc", lib / "crtn.o"])
     for command in commands:
         done = run(command)
         if done.returncode:
@@ -121,7 +129,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="velc-locale-") as work:
         work = pathlib.Path(work)
         path, text = locale_files(work), catalogues(work)
-        programs = {n: build(work, a.musl, a.velc, n) for n in ("names", "messages")}
+        programs = {n: build(work, a.musl, a.velc, n) for n in ("names", "messages", "exhausted", "translated")}
 
         def once(key):
             name, mode, side, env = key
@@ -130,7 +138,8 @@ def main():
             done = run([*loader, programs[name][mode, side], text], env=values, timeout=60)
             return [*done.stdout.splitlines(), *done.stderr.splitlines(), b"exit %d" % done.returncode]
 
-        keys = [(n, m, s, e) for n in programs for m in ("static", "dynamic") for e in ENVIRONMENTS for s in ("musl", "velc")]
+        keys = [(n, m, s, e) for n in programs for m in ("static", "dynamic") for e in ENVIRONMENTS for s in ("musl", "velc")
+                if (m, s) in programs[n]]
         with futures.ThreadPoolExecutor(a.jobs) as pool:
             got = dict(zip(keys, pool.map(once, keys)))
     report, bad = {}, 0
