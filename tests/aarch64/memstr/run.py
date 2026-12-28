@@ -43,6 +43,8 @@ def main():
         link(a.musl / "lib", work / "cases.o", work / "musl")
         link(a.velc, work / "cases.o", work / "velc")
         names = subprocess.run([work / "musl"], text=True, capture_output=True, check=True).stdout.split()
+        if unknown := set(a.only) - set(names):
+            raise SystemExit(f"no such sections: {sorted(unknown)}")
         names = [n for n in names if not a.only or n in a.only]
 
         def run(job):

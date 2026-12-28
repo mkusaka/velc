@@ -126,6 +126,8 @@ def main():
     args.musl, args.velc = args.musl.resolve(), args.velc.resolve()
     jobs = [(n[5:], f, args) for n, f in vars(cases).items()
             if n.startswith("case_") and (not args.only or n[5:] in args.only)]
+    if unknown := set(args.only) - {name for name, _, _ in jobs}:
+        raise SystemExit(f"no such cases: {sorted(unknown)}")
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         results = dict(pool.map(one, jobs))
     (args.out / "dynamic.json").write_text(json.dumps(results, indent=1) + "\n")

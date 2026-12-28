@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #define C(x,n) do{if(!(x))return n;}while(0)
 _Static_assert(sizeof(ENTRY)==16 && _Alignof(ENTRY)==8,"ENTRY LP64");
 _Static_assert(sizeof(struct hsearch_data)==16 && _Alignof(struct hsearch_data)==8,"hsearch_data LP64");
@@ -38,6 +39,9 @@ int main(void){
  C(hcreate(1) && hsearch((ENTRY){k[0],(void *)7},ENTER)->data==(void *)7,110);
  C(hsearch((ENTRY){k[0],0},FIND)->data==(void *)7 && !hsearch((ENTRY){k[7],0},FIND),111);
  hdestroy();
+ struct rlimit little={64<<20,64<<20};
+ C(!setrlimit(RLIMIT_AS,&little),118);
+ for(int i=0;i<2000;i++){C(hcreate_r(4000,&t),119);hdestroy_r(&t);} /* More than there is, if one stays. */
  int arr[6]={2,1,3},n2=3,n4=4;size_t n=3;
  C(lsearch(&n2,arr,&n,sizeof(int),cmp)==arr+2 && n==3,112);
  C(!lfind(&n4,arr,&n,sizeof(int),cmp) && n==3,113);

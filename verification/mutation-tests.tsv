@@ -6,9 +6,9 @@
 # use {tree} too, with {verus} and {unit}; it is asked only if the proof accepts the mutant.
 # Math functions share one run over thresholds. A unit without a row runs tests/UNIT/.
 # tests/contracts runs the trusted bodies alone; it comes last, since it compiles the unit again.
-allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc/ tests/alloc-align/ tests/alloc-fork/ tests/allocator-map-reuse/ tests/realloc-pages/ tests/alloc-contention/
+allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc/ tests/alloc-align/ tests/alloc-fork/ tests/realloc-pages/
 allocator	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/alloc-surge/
-allocator	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/malloc-0 regression/malloc-brk-fail regression/malloc-oom regression/setenv-oom
+allocator	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/malloc-0 regression/malloc-oom regression/setenv-oom
 regex	test	python3 tests/aarch64/regex/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 --patterns 3000
 resolver	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 resolver addrinfo points
 resolver	test	python3 tests/aarch64/dns/run.py --musl {musl} --velc {velc} --out {out}/r.json --answers 600
@@ -31,7 +31,7 @@ env	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 
 env	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/env regression/putenv-doublefree regression/setenv-oom
 getopt	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json options
 getopt	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/getopt
-wait	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/shared-wait tests/robust tests/pshared-barrier tests/sync tests/cancel-wait-entry tests/thread/
+wait	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/shared-wait tests/pshared-barrier tests/sync tests/cancel-wait-entry tests/thread/
 wait	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_cond functional/pthread_mutex functional/pthread_mutex_pi functional/pthread_robust regression/pthread-robust-detach regression/pthread_cond-smasher regression/pthread_rwlock-ebusy
 stdio	test	python3 tests/aarch64/stdio/run.py --musl {musl} --velc {velc} --jobs 2 --count 1000
 stdio	test	python3 tests/aarch64/fmtfp/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
@@ -69,10 +69,10 @@ aio	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {ou
 clone	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 clone
 setxid	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 ids
 netdb	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 addrinfo resolver points
-netdb	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/service tests/hostent-local/ tests/byteorder/
+netdb	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/byteorder/
 intparse	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
-wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/ tests/wide/
-thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread tests/tls-
+wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/
+thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread
 tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
 tsd	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
 tsd	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor

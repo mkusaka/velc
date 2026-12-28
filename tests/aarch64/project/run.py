@@ -44,6 +44,7 @@ RUNS = {
     "tests/perror/smoke.c": [["0"], ["1"], ["2"], ["3"]],
     "tests/pie/smoke.c": [["normal"]],
     "tests/pwiter/smoke.c": [["--default"], ["--explicit"]],
+    "tests/shared-wait/fixture.c": [["./test"]],
     "tests/wide-positional/fixture.c": [["sequential"]],
 }
 # The other files of a program.
@@ -131,7 +132,7 @@ def compile_link(source, work, musl, prefix, mode):
     return ("not-linked" if "musl" in failed else "different"), {"link": failed}
 
 
-def run(program, limit, arguments=(), name="./test"):
+def run(program, limit, arguments=(), own="./test"):
     with tempfile.TemporaryDirectory(dir=program.parent) as cwd:
         # The same argv[0] on both sides.
         os.link(program, f"{cwd}/test")
@@ -139,7 +140,7 @@ def run(program, limit, arguments=(), name="./test"):
             if name.endswith("/"):
                 os.mkdir(f"{cwd}/{name}")
         process = subprocess.Popen(
-            [name, *(a.rstrip("/") for a in arguments)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            [own, *(a.rstrip("/") for a in arguments)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env={"PATH": "/usr/bin:/bin", "TMPDIR": "/tmp", "BOOT_TEST": "fixture", "PIE_PROBE": "1"}, start_new_session=True)
         try:
             out, err = process.communicate(timeout=limit)
