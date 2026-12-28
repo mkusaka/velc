@@ -12,4 +12,4 @@ tmp=$(mktemp "$VELC_REFS/.make-source.XXXXXXXX");trap 'rm -f -- "$tmp"' EXIT
 for from in https://ftp.gnu.org/gnu https://mirrors.kernel.org/gnu;do
     curl --fail --silent --show-error --location --retry 2 --connect-timeout 20 --max-time 180 "$from/make/make-4.4.1.tar.gz" > "$tmp" && break
 done
-[[ $(sha256sum "$tmp"|cut -d' ' -f1) == "$sha" ]];mv -T -- "$tmp" "$p"
+[[ $(sha256sum "$tmp"|cut -d' ' -f1) == "$sha" ]] || { echo "GNU Make source: wrong digest" >&2;exit 1; };mv -T -- "$tmp" "$p"
