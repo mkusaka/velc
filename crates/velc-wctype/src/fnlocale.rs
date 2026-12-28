@@ -221,23 +221,23 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         s = s.get(n..).unwrap_or(&[]);
     }
 }
-fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Option<usize> {
+/// The length of the match of a piece at the start of `s`. An error is the end of `s`: no later
+/// start has more characters, so the piece fits nowhere.
+fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
     let mut pos = 0;
-    loop {
+    while !p.is_empty() {
         let (k, j) = token(p, flags);
-        if matches!(k, Key::Bad | Key::Stop) {
-            return None;
+        let (c, n) = decode(s.get(pos..).unwrap_or(&[]));
+        if c == 0 {
+            return Err(());
         }
-        let (c, n) = decode(s.get(pos..)?);
-        if c == 0 || !accepts(k, p.get(..j)?, c, flags) {
-            return None;
+        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
+            return Ok(None);
         }
-        pos = advance_cursor(pos, s.len(), n)?;
-        p = p.get(j..)?;
-        if p.is_empty() {
-            return Some(pos);
-        }
+        pos += n;
+        p = p.get(j..).unwrap_or(&[]);
     }
+    Ok(Some(pos))
 }
 fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     if flags & PERIOD != 0 && s.first() == Some(&b'.') && p.first() != Some(&b'.') {
@@ -315,12 +315,13 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if end != 0 {
             let piece = region.get(..end).unwrap_or(&[]);
             loop {
-                if let Some(n) = interior(piece, text, flags) {
-                    text = text.get(n..).unwrap_or(&[]);
-                    break;
-                }
-                if text.is_empty() {
-                    return false;
+                match interior(piece, text, flags) {
+                    Err(()) => return false,
+                    Ok(Some(n)) => {
+                        text = text.get(n..).unwrap_or(&[]);
+                        break;
+                    }
+                    Ok(None) => {}
                 }
                 let (c, n) = decode(text);
                 text = text.get(n..).unwrap_or(&[]);

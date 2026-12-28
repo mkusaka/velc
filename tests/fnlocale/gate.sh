@@ -30,7 +30,7 @@ pair matrix matrix.o
 python3 "$here/abi.py" "$elf/libvelc.a" "$elf/libc.so" "$elf/libvelc.so"
 "$cc" -O2 -Wall -Wextra -Werror "$here/hosted.c" -o hosted-probe -ldl
 ./hosted-probe "$elf/libvelc.so"
-test "$(wc -c <matrix-musl.txt)" = 189952
+test "$(wc -c <matrix-musl.txt)" = 200448
 sha256sum matrix-musl.txt
 rm matrix-{musl,velc,pie}.txt
 suite=${LIBC_TEST_ROOT:-${VELC_REFS:-$root/.refs}/libc-test}
