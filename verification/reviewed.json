@@ -7057,13 +7057,13 @@
     "sha256": "845d4f75f3f6591882d4d22de628131251d3a1beb3a46f8ca96cfd0795cfae8d"
   },
   "tests/regutf/gate.sh": {
-    "sha256": "1db2079843667e3dd7b744f748c0d09e1cbfe542a1714b2afe0b9101c291b9d4"
+    "sha256": "f6b1540a192a697bfb96a73bfd6d49fd69d81e780f089ee71f74b177f51b1512"
   },
   "tests/regutf/grep.py": {
     "sha256": "501851e3c95ad3afd95c6a001b6409cb05e20d2a1266f3e4f6cc1a80d826d528"
   },
   "tests/regutf/guard.c": {
-    "sha256": "5742c0925b7bd27000ddabe01b1912b01156a672b262c3ea7b3693264f088c01"
+    "sha256": "eb00ddf738e11dae8aadbbccb80624ffc218d02e2efda756b6625559f7e8aa0f"
   },
   "tests/regutf/matrix.c": {
     "sha256": "2c6cffee4a81cb626e7537256f20575535257415de397b55360d55efcd39df8c"
