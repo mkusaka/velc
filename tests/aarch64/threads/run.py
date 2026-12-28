@@ -19,7 +19,7 @@ def main():
         raise SystemExit("native aarch64 or x86_64 required")
     args.out.mkdir(parents=True, exist_ok=True)
     bad = 0
-    names = ("cancel", "interpose", "keys", "signals", "stack", "semaphore", "semrace", "futex", "barrier", "dead_owner", "dead_stream", "clocks", "aio_reuse")
+    names = ("cancel", "interpose", "keys", "signals", "stack", "semaphore", "semrace", "futex", "barrier", "rwlock", "dead_owner", "dead_stream", "clocks", "aio_reuse")
     if unknown := set(args.only) - set(names):
         raise SystemExit(f"no such programs: {sorted(unknown)}")
     for name in ("stack",) if args.measure else args.only or names:
