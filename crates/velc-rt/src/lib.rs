@@ -2,7 +2,6 @@
 
 // Linux x86-64 native, static ET_EXEC only. This module must not be loaded into
 // another libc's process: its errno slot and TLS initialization are velc-owned.
-use crate::auxv as initial;
 use crate::exit_plan::{self as hooks, Drain, Phase, Register};
 use crate::startup_checks::{self as checks, PhdrKind};
 #[cfg(verus_keep_ghost)]
@@ -10,6 +9,7 @@ use crate::words::{own_errno, terminated};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use velc_base::auxv::{self as initial, AUXV, SECURE};
 use velc_lock::{
     alone::{Alone, Raw, Settled},
     threads, vm,
@@ -412,7 +412,6 @@ pub static mut __environ: *mut *mut c_char = ptr::null_mut();
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub static mut __stack_chk_guard: usize = 0;
-static AUXV: Settled<Raw<usize>> = Settled::new(Raw(ptr::null_mut()));
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __stack_chk_fail() -> ! {
@@ -430,12 +429,7 @@ pub extern "C" fn __stack_chk_fail() -> ! {
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __getauxval(key: usize) -> usize {
-    // AUXV is the kernel's terminated vector retained at initial startup.
-    if key == 23 {
-        return usize::from(SECURE.get());
-    }
-    let auxv = AUXV.get().0;
-    let (value, error) = unsafe { initial::lookup(auxv, key, initial::pairs(auxv)) };
+    let (value, error) = initial::get(key);
     if error != 0 {
         unsafe { errno_pointer().write(error) };
     }
@@ -1052,8 +1046,6 @@ unsafe fn setup_context(
     unsafe { setup_context_from_args(alone, argv, envp, bias) };
     (argc as c_int, argv, envp)
 }
-// Set before any program code runs and constant afterwards.
-static SECURE: Settled<bool> = Settled::new(false);
 /// Privileged programs start with descriptors 0 to 2 open, as in musl.
 unsafe fn enter_secure(alone: &mut Alone) {
     #[repr(C)]
@@ -1626,7 +1618,7 @@ core::arch::global_asm!(
 /// strings. As in C, replacement of environ must be serialized with lookup.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn getenv(name: *const c_char) -> *mut c_char {
-    use crate::environment::{environ, search, string};
+    use velc_base::environment::{environ, search, string};
     // SAFETY: the contract.
     unsafe {
         let (name, all) = (name.cast(), __environ.cast());

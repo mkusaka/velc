@@ -34,6 +34,10 @@ crates/velc-base/src/alone.rs:Alone::claim	common	1043c6193609	velc-base/settled
 crates/velc-base/src/alone.rs:Settled::get	common	a1713327f340	velc-base/settled_value	
 crates/velc-base/src/alone.rs:Settled::new	common	6fec4051db4e	velc-base/settled_value	
 crates/velc-base/src/alone.rs:Settled::set	common	420d09c22bfb	velc-base/settled_value	
+crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
+crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
+crates/velc-base/src/auxv.rs:slots	common	36a26bed11f1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:Room::array	common	eb5a000c56e0	velc-base/room_array	
 crates/velc-base/src/caller.rs:Room::over	common	9ffcab2756cf	velc-base/room_over	
 crates/velc-base/src/caller.rs:Text::first	common	b211efa786fb	velc-base/text_slices	
@@ -47,6 +51,10 @@ crates/velc-base/src/caller.rs:own_string	common	d6849b9c59df		ghost: it returns
 crates/velc-base/src/caller.rs:prefix	common	3b9c302e4006		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:show	common	7573c0e70a0f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	common	8ef9fb710b39	velc-base/slices_and_cells	
+crates/velc-base/src/environment.rs:environ	common	1918ee3ee0b6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/environment.rs:read_byte	common	3e98a419667c	velc-base/start_strings	
+crates/velc-base/src/environment.rs:record	common	cd8293140852	velc-base/start_strings	
+crates/velc-base/src/environment.rs:string	common	6f62f458a661		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/heap.rs:obtain	common	2ce94fbad24a	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
@@ -265,14 +273,6 @@ crates/velc-resolver/src/name.rs:expand	common	7ce7870317fc	resolver/expanded_na
 crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_query	
 crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
 crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-rt/src/auxv.rs:pairs	common	4da448397ea7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-rt/src/auxv.rs:present	common	73bd5215cb92	runtime/start_vectors	
-crates/velc-rt/src/auxv.rs:read_pair	common	9e4a77089603	runtime/start_vectors	
-crates/velc-rt/src/auxv.rs:slots	common	fa835c5329cd		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-rt/src/environment.rs:environ	common	14469c2ce207		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-rt/src/environment.rs:read_byte	common	1c92bae13ac5	runtime/start_strings	
-crates/velc-rt/src/environment.rs:record	common	a07e1e0d1043	runtime/start_strings	
-crates/velc-rt/src/environment.rs:string	common	6150e02d386d		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-rt/src/lib.rs:close_on_exec	common	740a93605de3	runtime/open_named_file	
 crates/velc-rt/src/lib.rs:errno_pointer	common	ee8ea824ef95	runtime/own_errno_word	
 crates/velc-rt/src/lib.rs:open_call	common	e162e2c08b8b	runtime/open_named_file	

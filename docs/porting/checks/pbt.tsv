@@ -47,6 +47,12 @@ crates/velc-base/src/alone.rs:Settled	pbt		not-executable	a type: it has no body
 crates/velc-base/src/alone.rs:Settled::get	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/alone.rs:Settled::new	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/alone.rs:Settled::set	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/auxv.rs:Pairs	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-base/src/auxv.rs:Slots	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-base/src/auxv.rs:pairs	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/auxv.rs:present	pbt	velc-base/start_vectors	ok	
+crates/velc-base/src/auxv.rs:read_pair	pbt	velc-base/start_vectors	ok	
+crates/velc-base/src/auxv.rs:slots	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:Room::array	pbt	velc-base/room_array	ok	
 crates/velc-base/src/caller.rs:Room::over	pbt	velc-base/room_over	ok	
 crates/velc-base/src/caller.rs:Text::first	pbt	velc-base/text_slices	ok	
@@ -60,6 +66,12 @@ crates/velc-base/src/caller.rs:own_string	pbt		not-executable	ghost: it returns 
 crates/velc-base/src/caller.rs:prefix	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:show	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	pbt	velc-base/slices_and_cells	ok	
+crates/velc-base/src/environment.rs:Text	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-base/src/environment.rs:Vector	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-base/src/environment.rs:environ	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/environment.rs:read_byte	pbt	velc-base/start_strings	ok	
+crates/velc-base/src/environment.rs:record	pbt	velc-base/start_strings	ok	
+crates/velc-base/src/environment.rs:string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok	
 crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
@@ -304,18 +316,6 @@ crates/velc-resolver/src/name.rs:expand	pbt	resolver/expanded_name	ok	no ensures
 crates/velc-resolver/src/query.rs:encode	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
 crates/velc-resolver/src/query.rs:set_h_errno	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
 crates/velc-resolver/src/transport.rs:guarded	pbt		not-executable	it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-rt/src/auxv.rs:Pairs	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-rt/src/auxv.rs:Slots	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-rt/src/auxv.rs:pairs	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-rt/src/auxv.rs:present	pbt	runtime/start_vectors	ok	
-crates/velc-rt/src/auxv.rs:read_pair	pbt	runtime/start_vectors	ok	
-crates/velc-rt/src/auxv.rs:slots	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-rt/src/environment.rs:Text	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-rt/src/environment.rs:Vector	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-rt/src/environment.rs:environ	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-rt/src/environment.rs:read_byte	pbt	runtime/start_strings	ok	
-crates/velc-rt/src/environment.rs:record	pbt	runtime/start_strings	ok	
-crates/velc-rt/src/environment.rs:string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-rt/src/lib.rs:close_on_exec	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function
 crates/velc-rt/src/lib.rs:errno_pointer	pbt	runtime/own_errno_word	ok	
 crates/velc-rt/src/lib.rs:open_call	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function

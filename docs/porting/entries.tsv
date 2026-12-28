@@ -129,8 +129,8 @@ __fxstat	aarch64	posix	code	-	__errno_location __fstatat
 __fxstat	x86_64	posix	code	-	__errno_location __fstatat
 __fxstatat	aarch64	posix	code	-	__fstatat
 __fxstatat	x86_64	posix	code	-	__fstatat
-__getauxval	aarch64	runtime	code	getauxval	velc_runtime::runtime::AUXV velc_runtime::runtime::SECURE
-__getauxval	x86_64	runtime	code	getauxval	velc_runtime::runtime::AUXV velc_runtime::runtime::SECURE
+__getauxval	aarch64	runtime	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+__getauxval	x86_64	runtime	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
 __getdelim	aarch64	stdio	code	getdelim	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::__velc_raw_getdelim velc_stdio::streams::getdelim::shared
 __getdelim	x86_64	stdio	code	getdelim	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::__velc_raw_getdelim velc_stdio::streams::getdelim::shared
 __gettextdomain	aarch64	cat	code	-	-
@@ -229,8 +229,8 @@ __libc_current_sigrtmax	aarch64	sigmask	code	-	-
 __libc_current_sigrtmax	x86_64	sigmask	code	-	-
 __libc_current_sigrtmin	aarch64	sigmask	code	-	-
 __libc_current_sigrtmin	x86_64	sigmask	code	-	-
-__libc_start_main	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_loader_start velc_runtime::runtime::AUXV velc_runtime::runtime::LEGACY_FINI velc_runtime::runtime::invoke_main velc_runtime::runtime::setup_context_from_args
-__libc_start_main	x86_64	runtime	code	-	!pointer-call !system-call _Exit __velc_loader_start velc_runtime::runtime::AUXV velc_runtime::runtime::LEGACY_FINI velc_runtime::runtime::LEGACY_INIT velc_runtime::runtime::invoke_main velc_runtime::runtime::setup_context_from_args
+__libc_start_main	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_loader_start velc_base::auxv::AUXV velc_runtime::runtime::LEGACY_FINI velc_runtime::runtime::invoke_main velc_runtime::runtime::setup_context_from_args
+__libc_start_main	x86_64	runtime	code	-	!pointer-call !system-call _Exit __velc_loader_start velc_base::auxv::AUXV velc_runtime::runtime::LEGACY_FINI velc_runtime::runtime::LEGACY_INIT velc_runtime::runtime::invoke_main velc_runtime::runtime::setup_context_from_args
 __localtime_r	aarch64	timezone	code	localtime_r	!system-call __errno_location __gmtime_r velc_timezone::resolve
 __localtime_r	x86_64	timezone	code	localtime_r	!system-call __errno_location __gmtime_r velc_timezone::resolve
 __lseek	aarch64	runtime	code	lseek	!system-call
@@ -523,8 +523,8 @@ __velc_handled_signals	x86_64	signal	data	-	-
 __velc_hex80_stage	x86_64	strtod	code	-	scalbnl
 __velc_init_optional	aarch64	ldso	code	-	!pointer-call velc_ldso::run::constructors velc_ldso::state::STATE
 __velc_init_optional	x86_64	runtime	code	-	__velc_legacy_init
-__velc_initial_auxv	aarch64	runtime	code	-	velc_runtime::runtime::AUXV
-__velc_initial_auxv	x86_64	runtime	code	-	velc_runtime::runtime::AUXV
+__velc_initial_auxv	aarch64	runtime	code	-	velc_base::auxv::AUXV
+__velc_initial_auxv	x86_64	runtime	code	-	velc_base::auxv::AUXV
 __velc_interrupts	aarch64	signal	data	-	-
 __velc_interrupts	x86_64	signal	data	-	-
 __velc_ioctl	aarch64	dirfd	code	-	!system-call __errno_location
@@ -537,14 +537,14 @@ __velc_lctrans	aarch64	core	code	-	-
 __velc_lctrans	x86_64	core	code	-	-
 __velc_ld_abandon	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
 __velc_ld_abandon	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
-__velc_ld_begin	aarch64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_runtime::runtime::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
-__velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_runtime::runtime::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
+__velc_ld_begin	aarch64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
+__velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
 __velc_ld_hold	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
 __velc_ld_hold	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
-__velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
-__velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_runtime::runtime::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
-__velc_ld_module	aarch64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_lock::threads::LIVE velc_runtime::runtime::AUXV velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
-__velc_ld_module	x86_64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_lock::threads::LIVE velc_runtime::runtime::AUXV velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
+__velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
+__velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
+__velc_ld_module	aarch64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
+__velc_ld_module	x86_64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
 __velc_ld_publish	aarch64	runtime	code	-	velc_runtime::runtime::loaded::DYNAMIC
 __velc_ld_publish	x86_64	runtime	code	-	velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
 __velc_ld_relative	aarch64	ldso	code	-	-
@@ -1696,8 +1696,8 @@ get_phys_pages	aarch64	linux	code	-	!system-call __errno_location __getauxval
 get_phys_pages	x86_64	linux	code	-	!system-call __errno_location __getauxval
 getaddrinfo	aarch64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
 getaddrinfo	x86_64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
-getauxval	aarch64	runtime	code	__getauxval	velc_runtime::runtime::AUXV velc_runtime::runtime::SECURE
-getauxval	x86_64	runtime	code	__getauxval	velc_runtime::runtime::AUXV velc_runtime::runtime::SECURE
+getauxval	aarch64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+getauxval	x86_64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
 getc	aarch64	stdio	code	_IO_getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc::shared velc_stdio::streams::underflow
 getc	x86_64	stdio	code	_IO_getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc::shared velc_stdio::streams::underflow
 getc_unlocked	aarch64	stdio	code	_IO_getc_unlocked fgetc_unlocked	!pointer-call velc_stdio::streams::underflow
@@ -3032,8 +3032,8 @@ sched_setscheduler	aarch64	thread_meta	code	-	__errno_location
 sched_setscheduler	x86_64	thread_meta	code	-	__errno_location
 sched_yield	aarch64	thread_meta	code	-	!system-call __errno_location
 sched_yield	x86_64	thread_meta	code	-	!system-call __errno_location
-secure_getenv	aarch64	runtime	code	-	__environ velc_runtime::runtime::SECURE
-secure_getenv	x86_64	runtime	code	-	__environ velc_runtime::runtime::SECURE
+secure_getenv	aarch64	runtime	code	-	__environ velc_base::auxv::SECURE
+secure_getenv	x86_64	runtime	code	-	__environ velc_base::auxv::SECURE
 seed48	aarch64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
 seed48	x86_64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
 seekdir	aarch64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait

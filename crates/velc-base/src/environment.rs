@@ -4,67 +4,78 @@ use vstd::prelude::*;
 
 verus! {
 #[cfg(verus_keep_ghost)]
-pub(super) type Bytes = Seq<u8>;
+pub type Bytes = Seq<u8>;
 #[cfg(verus_keep_ghost)]
-pub(super) type Env = Seq<(*mut u8,Bytes)>;
+pub type Env = Seq<(*mut u8,Bytes)>;
 
-pub(super) open spec fn c_string(s:Bytes)->bool {
+#[inline(always)]
+pub open spec fn c_string(s:Bytes)->bool {
     &&& 0<s.len()<=isize::MAX
     &&& s[s.len()-1]==0
     &&& forall |i:int| 0<=i<s.len()-1 ==> #[trigger] s[i]!=0
 }
 
-pub(super) open spec fn key_ok(k:Bytes)->bool {
+#[inline(always)]
+pub open spec fn key_ok(k:Bytes)->bool {
     &&& k.len()>1
     &&& forall |i:int| 0<=i<k.len()-1 ==> #[trigger] k[i]!=b'='
 }
 
-pub(super) open spec fn valid(env:Env)->bool {
+#[inline(always)]
+pub open spec fn valid(env:Env)->bool {
     &&& (env.len()+1)*8<=isize::MAX
     &&& forall |i:int| 0<=i<env.len() ==>
         (#[trigger] env[i]).0 as usize!=0 && c_string(env[i].1)
 }
 
-pub(super) open spec fn matching(k:Bytes,s:Bytes)->bool {
+#[inline(always)]
+pub open spec fn matching(k:Bytes,s:Bytes)->bool {
     &&& s.len()>=k.len()
     &&& s[k.len()-1]==b'='
     &&& forall |j:int| 0<=j<k.len()-1 ==> #[trigger] s[j]==k[j]
 }
 
-pub(super) open spec fn no_match(k:Bytes,env:Env,end:int)->bool {
+#[inline(always)]
+pub open spec fn no_match(k:Bytes,env:Env,end:int)->bool {
     forall |i:int| 0<=i<end ==> !matching(k,(#[trigger] env[i]).1)
 }
 
 /// The right to read the string at one address, and what it is.
 #[verifier::external_body]
-pub(super) tracked struct Text {}
+pub tracked struct Text {}
 impl Text {
-    pub(super) uninterp spec fn at(self)->*const u8;
-    pub(super) uninterp spec fn bytes(self)->Bytes;
+    #[inline(always)]
+    pub uninterp spec fn at(self)->*const u8;
+    #[inline(always)]
+    pub uninterp spec fn bytes(self)->Bytes;
 }
 
 /// The right to read the vector `environ` at one address, and its pointers.
 #[verifier::external_body]
-pub(super) tracked struct Vector {}
+pub tracked struct Vector {}
 impl Vector {
-    pub(super) uninterp spec fn at(self)->*const *mut u8;
-    pub(super) uninterp spec fn env(self)->Env;
+    #[inline(always)]
+    pub uninterp spec fn at(self)->*const *mut u8;
+    #[inline(always)]
+    pub uninterp spec fn env(self)->Env;
 }
 
 /// `environ` with the strings to which it points.
 #[cfg(verus_keep_ghost)]
-pub(super) tracked struct Environ {
+pub tracked struct Environ {
     tracked vector:Vector,
     tracked texts:Map<int,Text>,
 }
 #[cfg(not(verus_keep_ghost))]
-pub(super) struct Environ;
+pub struct Environ;
 
 #[cfg(verus_keep_ghost)]
 impl Environ {
-    pub(super) closed spec fn env(self)->Env {self.vector.env()}
+    #[inline(always)]
+    pub closed spec fn env(self)->Env {self.vector.env()}
     /// This is the environment at `base`.
-    pub(super) closed spec fn lives(self,base:*const *mut u8)->bool {
+    #[inline(always)]
+    pub closed spec fn lives(self,base:*const *mut u8)->bool {
         &&& self.vector.at()==base && valid(self.env())
         &&& forall |i:int| 0<=i<self.env().len() ==> #[trigger] self.texts.dom().contains(i)
             && self.texts[i].at()==self.env()[i].0 as *const u8 && self.texts[i].bytes()==self.env()[i].1
@@ -77,7 +88,7 @@ impl Environ {
 /// It ends with a zero and does not change during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn string<'a>(p:*const u8)->(r:Tracked<&'a Text>)
+pub unsafe fn string<'a>(p:*const u8)->(r:Tracked<&'a Text>)
     ensures r@.at()==p,c_string(r@.bytes())
 {
     let _=p;
@@ -91,7 +102,7 @@ pub(super) unsafe fn string<'a>(p:*const u8)->(r:Tracked<&'a Text>)
 /// asks, nobody changes it during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn environ<'a>(base:*const *mut u8)->(r:Tracked<&'a Environ>)
+pub unsafe fn environ<'a>(base:*const *mut u8)->(r:Tracked<&'a Environ>)
     ensures base as usize!=0 ==> r@.lives(base),base as usize==0 ==> r@.env().len()==0
 {
     let _=base;
@@ -179,7 +190,8 @@ unsafe fn compare(key:*const u8,s:*const u8,n:usize,
     }
 }
 
-pub(super) open spec fn answer(k:Bytes,env:Env,p:*mut u8)->bool {
+#[inline(always)]
+pub open spec fn answer(k:Bytes,env:Env,p:*mut u8)->bool {
     if !key_ok(k) || no_match(k,env,env.len() as int) {
         p as usize==0
     } else {
@@ -190,8 +202,12 @@ pub(super) open spec fn answer(k:Bytes,env:Env,p:*mut u8)->bool {
     }
 }
 
+/// The value of the first variable with this name, or null.
+///
+/// # Safety
+/// `name` is the right to read the string at `key`, and `all` the one to read the vector at `base`.
 #[inline]
-pub(super) unsafe fn search(key:*const u8,base:*const *mut u8,
+pub unsafe fn search(key:*const u8,base:*const *mut u8,
     Tracked(name):Tracked<&Text>,Tracked(all):Tracked<&Environ>)->(r:*mut u8)
     requires name.at()==key,c_string(name.bytes()),
         base as usize!=0 ==> all.lives(base),base as usize==0 ==> all.env().len()==0

@@ -7,10 +7,12 @@ verus! {}
 pub mod alone;
 #[cfg(target_arch = "aarch64")]
 pub mod arch;
+pub mod auxv;
 pub mod block;
 pub mod buffer;
 pub mod caller;
 pub mod clock;
+pub mod environment;
 pub mod gate;
 pub mod heap;
 pub mod translate;

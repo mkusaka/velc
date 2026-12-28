@@ -725,10 +725,10 @@
     "classification": "checked-logic",
     "anchors": [
       "runtime::startup_checks::argc_offset",
-      "runtime::startup_checks::aux_update",
+      "base::auxv::aux_update",
       "runtime::startup_checks::guard_from_entropy",
-      "runtime::auxv::environment_words",
-      "runtime::auxv::startup"
+      "base::auxv::environment_words",
+      "base::auxv::startup"
     ],
     "property": "Environment terminator, auxiliary tag accumulation (last values and sticky privilege), argument offset and canary normalization.",
     "trust": "ELF entry stack, FS register, entropy, addresses, raw stores and lookup.",
@@ -767,7 +767,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::auxv::lookup"
+      "base::auxv::lookup"
     ],
     "property": "First matching key, missing/AT_NULL error and errno-preserving hits including zero; AT_SECURE after unprivileged startup.",
     "trust": "Live raw initial auxiliary-vector to finite-model mapping, accepted nonprivileged process and TLS errno write.",
@@ -1200,11 +1200,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::environment::name_bytes",
-      "runtime::environment::compare",
-      "runtime::environment::search",
+      "base::environment::name_bytes",
+      "base::environment::compare",
+      "base::environment::search",
       "runtime::startup_checks::privileged_image",
-      "runtime::environment::advance"
+      "base::environment::advance"
     ],
     "property": "Nonempty no-equals key, exact first matching entry and value offset or NULL. This startup rejects privileged images and credential changes. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
     "trust": "Serialized updates, live terminated C strings and vector, raw byte/record loads and offset provenance; stable process identity tags. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",

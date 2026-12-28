@@ -1,4 +1,4 @@
-//! hooks: runtime crates/velc-rt/src/auxv.rs
+//! hooks: velc-base crates/velc-base/src/auxv.rs
 use super::*;
 use crate::pbt::*;
 

@@ -352,7 +352,7 @@ conjured = {
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("base", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
-    ("stdio", "buffer"): 2, ("base", "caller"): 7, ("scan", "text"): 2, ("bytes", "dup"): 1,
+    ("stdio", "buffer"): 2, ("base", "caller"): 7, ("base", "auxv"): 2, ("base", "environment"): 2, ("scan", "text"): 2, ("bytes", "dup"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
@@ -377,6 +377,9 @@ trust = {
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.
     ("base", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
+    # The vectors that the kernel puts on the first stack, and the environment of the program.
+    ("base", "auxv"): {"Slots", "Pairs", "slots", "pairs", "present", "read_pair"},
+    ("base", "environment"): {"Text", "Vector", "string", "environ", "read_byte", "record"},
     ("lock", "locked"): {"Inside", "new", "open"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
@@ -576,6 +579,9 @@ crate_words = {
     "velc-base/src/gate.rs": {"unsafe": 7, "extern": 1, "asm!": 1},  # one instruction, and errno
     # the right of the only thread, and what is written with it
     "velc-base/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
+    # the auxiliary vector and the environment: what start.S and the C caller promise, and one read each
+    "velc-base/src/auxv.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 15, "assume_new": 2},
+    "velc-base/src/environment.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 15, "assume_new": 2},
     # The clock: the memory of the caller, and the image and the function of the kernel.
     "velc-base/src/clock.rs": {"unsafe": 7},
     "velc-base/src/vdso.rs": {"unsafe": 44, "extern": 2, "verifier::external_body": 1, "transmute": 1},
@@ -636,6 +642,8 @@ crate_words = {
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
 # Blocks of the C allocator, and the array that grows in one.
 BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
+# The auxiliary vector and the environment.
+START = "auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
         "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 "\
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
@@ -655,8 +663,8 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "pool_logic::stripe_trim pool_logic::recycle_slot pool_logic::recycle_publish pool_logic::recycle_idle_extent "
          "pool_logic::SlotStack::reset_idle pool_logic::SlotStack::take pool_logic::SlotStack::put pool_logic::SlotStack::take_offset "
          "pool_logic::SlotStack::put_address")
-crate_proofs = {("velc-base", "aarch64"): (116, "alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
-                ("velc-base", "x86_64"): (114, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS),
+crate_proofs = {("velc-base", "aarch64"): (134, "alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
+                ("velc-base", "x86_64"): (132, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
                 ("velc-bytes", "aarch64"): (37, BYTES),

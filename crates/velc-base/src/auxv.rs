@@ -1,19 +1,114 @@
 //! Native initial-stack scans. The kernel supplies finite terminated vectors;
 //! these are not recovery routines for arbitrary, attacker-owned pointers.
-use super::startup_checks::{StartupAux, aux_update, empty_aux};
+use crate::alone::{Raw, Settled};
 use vstd::prelude::*;
+
+/// The vector that the kernel gave the program. The start sets it, before any other thread.
+pub static AUXV: Settled<Raw<usize>> = Settled::new(Raw(core::ptr::null_mut()));
+/// The program has rights that its caller does not have. Set before any program code runs.
+pub static SECURE: Settled<bool> = Settled::new(false);
+
 verus! {
 
-#[cfg(verus_keep_ghost)]
-pub(super) type Words = Seq<(usize,usize)>;
+enum AuxField {
+    Other,
+    Phdr,
+    Phent,
+    Phnum,
+    Uid,
+    Euid,
+    Gid,
+    Egid,
+    Secure,
+    Random,
+}
 
-pub(super) open spec fn valid(v:Words) -> bool {
+#[inline(always)]
+fn aux_field(tag: usize) -> (r: AuxField)
+    ensures
+        matches!(r, AuxField::Phdr) <==> tag == 3,
+        matches!(r, AuxField::Phent) <==> tag == 4,
+        matches!(r, AuxField::Phnum) <==> tag == 5,
+        matches!(r, AuxField::Uid) <==> tag == 11,
+        matches!(r, AuxField::Euid) <==> tag == 12,
+        matches!(r, AuxField::Gid) <==> tag == 13,
+        matches!(r, AuxField::Egid) <==> tag == 14,
+        matches!(r, AuxField::Secure) <==> tag == 23,
+        matches!(r, AuxField::Random) <==> tag == 25,
+{
+    match tag {
+        3 => AuxField::Phdr,
+        4 => AuxField::Phent,
+        5 => AuxField::Phnum,
+        11 => AuxField::Uid,
+        12 => AuxField::Euid,
+        13 => AuxField::Gid,
+        14 => AuxField::Egid,
+        23 => AuxField::Secure,
+        25 => AuxField::Random,
+        _ => AuxField::Other,
+    }
+}
+
+pub struct StartupAux {
+    pub phdr: usize,
+    pub phent: usize,
+    pub phnum: usize,
+    pub uid: usize,
+    pub euid: usize,
+    pub gid: usize,
+    pub egid: usize,
+    pub secure: bool,
+    pub random: usize,
+}
+
+#[inline(always)]
+fn empty_aux() -> (r: StartupAux)
+    ensures r.phdr == 0, r.phent == 0, r.phnum == 0, r.uid == 0, r.euid == 0, r.gid == 0, r.egid == 0, !r.secure, r.random == 0,
+{
+    StartupAux { phdr: 0, phent: 0, phnum: 0, uid: 0, euid: 0, gid: 0, egid: 0, secure: false, random: 0 }
+}
+
+#[inline(always)]
+fn aux_update(mut prev: StartupAux, tag: usize, value: usize) -> (r: StartupAux)
+    ensures
+        r.phdr == if tag == 3 { value } else { prev.phdr },
+        r.phent == if tag == 4 { value } else { prev.phent },
+        r.phnum == if tag == 5 { value } else { prev.phnum },
+        r.uid == if tag == 11 { value } else { prev.uid },
+        r.euid == if tag == 12 { value } else { prev.euid },
+        r.gid == if tag == 13 { value } else { prev.gid },
+        r.egid == if tag == 14 { value } else { prev.egid },
+        r.secure == (prev.secure || (tag == 23 && value != 0)),
+        r.random == if tag == 25 { value } else { prev.random },
+{
+    match aux_field(tag) {
+        AuxField::Phdr => prev.phdr = value,
+        AuxField::Phent => prev.phent = value,
+        AuxField::Phnum => prev.phnum = value,
+        AuxField::Uid => prev.uid = value,
+        AuxField::Euid => prev.euid = value,
+        AuxField::Gid => prev.gid = value,
+        AuxField::Egid => prev.egid = value,
+        AuxField::Secure => prev.secure = prev.secure || value != 0,
+        AuxField::Random => prev.random = value,
+        AuxField::Other => {},
+    }
+    prev
+}
+
+#[cfg(verus_keep_ghost)]
+pub type Words = Seq<(usize,usize)>;
+
+#[inline(always)]
+pub open spec fn valid(v:Words) -> bool {
     &&& 0<v.len()<=isize::MAX/16
     &&& v[v.len()-1].0==0
     &&& forall |i:int| 0<=i<v.len()-1 ==> #[trigger] v[i].0!=0
 }
 
-pub(super) open spec fn env_ok(bits:Seq<bool>) -> bool {
+#[inline(always)]
+pub open spec fn env_ok(bits:Seq<bool>) -> bool {
     &&& 0<bits.len()<=isize::MAX/8
     &&& !bits[bits.len()-1]
     &&& forall |i:int| 0<=i<bits.len()-1 ==> #[trigger] bits[i]
@@ -22,18 +117,22 @@ pub(super) open spec fn env_ok(bits:Seq<bool>) -> bool {
 /// The right to read the environment vector at one address. It says which of its
 /// entries are not null.
 #[verifier::external_body]
-pub(super) tracked struct Slots {}
+pub tracked struct Slots {}
 impl Slots {
-    pub(super) uninterp spec fn at(self) -> *const *mut core::ffi::c_char;
-    pub(super) uninterp spec fn bits(self) -> Seq<bool>;
+    #[inline(always)]
+    pub uninterp spec fn at(self) -> *const *mut core::ffi::c_char;
+    #[inline(always)]
+    pub uninterp spec fn bits(self) -> Seq<bool>;
 }
 
 /// The right to read the auxiliary vector at one address, and what is in it.
 #[verifier::external_body]
-pub(super) tracked struct Pairs {}
+pub tracked struct Pairs {}
 impl Pairs {
-    pub(super) uninterp spec fn at(self) -> *const usize;
-    pub(super) uninterp spec fn words(self) -> Words;
+    #[inline(always)]
+    pub uninterp spec fn at(self) -> *const usize;
+    #[inline(always)]
+    pub uninterp spec fn words(self) -> Words;
 }
 
 /// The environment vector that the kernel gives a program.
@@ -43,7 +142,7 @@ impl Pairs {
 /// during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn slots<'a>(p:*const *mut core::ffi::c_char) -> (r:Tracked<&'a Slots>)
+pub unsafe fn slots<'a>(p:*const *mut core::ffi::c_char) -> (r:Tracked<&'a Slots>)
     ensures r@.at()==p, env_ok(r@.bits())
 {
     let _=p;
@@ -57,7 +156,7 @@ pub(super) unsafe fn slots<'a>(p:*const *mut core::ffi::c_char) -> (r:Tracked<&'
 /// during `'a`.
 #[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn pairs<'a>(p:*const usize) -> (r:Tracked<&'a Pairs>)
+pub unsafe fn pairs<'a>(p:*const usize) -> (r:Tracked<&'a Pairs>)
     ensures r@.at()==p, p as usize!=0 ==> valid(r@.words())
 {
     let _=p;
@@ -74,8 +173,12 @@ unsafe fn present(p:*const *mut core::ffi::c_char,i:usize,Tracked(slots):Tracked
     unsafe { !p.add(i).read().is_null() }
 }
 
+/// The length of the environment vector, with its null pointer.
+///
+/// # Safety
+/// `slots` is the right to read the vector at `p`.
 #[inline(always)]
-pub(super) unsafe fn environment_words(p:*const *mut core::ffi::c_char,Tracked(slots):Tracked<&Slots>) -> (r:usize)
+pub unsafe fn environment_words(p:*const *mut core::ffi::c_char,Tracked(slots):Tracked<&Slots>) -> (r:usize)
     requires slots.at()==p, env_ok(slots.bits())
     ensures r==slots.bits().len(), r>0, r*8<=isize::MAX
 {
@@ -104,7 +207,8 @@ unsafe fn read_pair(base:*const usize,i:usize,Tracked(pairs):Tracked<&Pairs>) ->
     (key,val)
 }
 
-pub(super) open spec fn last(v:Words,end:nat,key:usize) -> usize
+#[inline(always)]
+pub open spec fn last(v:Words,end:nat,key:usize) -> usize
     recommends end<=v.len()
     decreases end
 {
@@ -112,11 +216,13 @@ pub(super) open spec fn last(v:Words,end:nat,key:usize) -> usize
     else if v[end-1].0==key { v[end-1].1 }
     else { last(v,(end-1) as nat,key) }
 }
-pub(super) open spec fn privileged(v:Words,end:int) -> bool {
+#[inline(always)]
+pub open spec fn privileged(v:Words,end:int) -> bool {
     exists |i:int| 0<=i<end && #[trigger] v[i].0==23 && v[i].1!=0
 }
 
-pub(super) open spec fn accumulated(v:Words,end:nat,fields:StartupAux) -> bool {
+#[inline(always)]
+pub open spec fn accumulated(v:Words,end:nat,fields:StartupAux) -> bool {
     &&& fields.phdr==last(v,end,3)
     &&& fields.phent==last(v,end,4)
     &&& fields.phnum==last(v,end,5)
@@ -143,8 +249,11 @@ proof fn privilege_step(v:Words,end:int)
 }
 
 /// A later duplicate AT_SECURE=0 can never mask a prior privileged entry.
+///
+/// # Safety
+/// `pairs` is the right to read the vector at `base`.
 #[inline(always)]
-pub(super) unsafe fn startup(base:*const usize,Tracked(pairs):Tracked<&Pairs>) -> (r:StartupAux)
+pub unsafe fn startup(base:*const usize,Tracked(pairs):Tracked<&Pairs>) -> (r:StartupAux)
     requires pairs.at()==base, valid(pairs.words())
     ensures accumulated(pairs.words(),(pairs.words().len()-1) as nat,r)
 {
@@ -176,11 +285,13 @@ pub(super) unsafe fn startup(base:*const usize,Tracked(pairs):Tracked<&Pairs>) -
     }
 }
 
-pub(super) open spec fn no_key(v:Words,key:usize,end:int) -> bool {
+#[inline(always)]
+pub open spec fn no_key(v:Words,key:usize,end:int) -> bool {
     forall |i:int| 0<=i<end ==> #[trigger] v[i].0!=key
 }
 
-pub(super) open spec fn lookup_ok(v:Words,nonempty:bool,key:usize,result:(usize,i32)) -> bool {
+#[inline(always)]
+pub open spec fn lookup_ok(v:Words,nonempty:bool,key:usize,result:(usize,i32)) -> bool {
     if key==23 { result==(0usize,0i32) }
     else if !nonempty || key==0 || no_key(v,key,v.len()-1) {
         result==(0usize,2i32)
@@ -193,8 +304,11 @@ pub(super) open spec fn lookup_ok(v:Words,nonempty:bool,key:usize,result:(usize,
 /// Return both the value and an errno action. A zero action preserves errno
 /// even when the first matching value is zero. AT_SECURE can only be queried
 /// after startup has already rejected all privileged images.
+///
+/// # Safety
+/// `pairs` is the right to read the vector at `base`, if there is one.
 #[inline(always)]
-pub(super) unsafe fn lookup(base:*const usize,key:usize,Tracked(pairs):Tracked<&Pairs>) -> (r:(usize,i32))
+pub unsafe fn lookup(base:*const usize,key:usize,Tracked(pairs):Tracked<&Pairs>) -> (r:(usize,i32))
     requires pairs.at()==base, base as usize != 0 ==> valid(pairs.words())
     ensures lookup_ok(pairs.words(),base as usize != 0,key,r)
 {
@@ -217,4 +331,15 @@ pub(super) unsafe fn lookup(base:*const usize,key:usize,Tracked(pairs):Tracked<&
         i+=1;
     }
 }
+}
+
+/// The value of the first entry with this key, and zero or the errno of `getauxval`.
+#[inline(always)]
+pub fn get(key: usize) -> (usize, i32) {
+    if key == 23 {
+        return (usize::from(SECURE.get()), 0);
+    }
+    let base = AUXV.get().0;
+    // SAFETY: null, or the kernel's terminated vector, which the start keeps.
+    unsafe { lookup(base, key, pairs(base)) }
 }

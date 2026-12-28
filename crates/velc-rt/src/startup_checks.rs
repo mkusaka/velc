@@ -1,4 +1,5 @@
 //! Verified arithmetic and decision logic called by the static startup object.
+use velc_base::auxv::StartupAux;
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;
 use vstd::prelude::*;
@@ -56,90 +57,6 @@ pub(super) fn legacy_argv_offset(argc:i32, argv:usize)->(r:Option<usize>)
     if argc<0 || argv==0 || !argv.is_multiple_of(8) {return None;}
     let n=argc as usize+1;
     if n>(usize::MAX-argv)/8 {None} else {Some(n)}
-}
-
-pub enum AuxField {
-    Other,
-    Phdr,
-    Phent,
-    Phnum,
-    Uid,
-    Euid,
-    Gid,
-    Egid,
-    Secure,
-    Random,
-}
-
-pub(super) fn aux_field(tag: usize) -> (r: AuxField)
-    ensures
-        matches!(r, AuxField::Phdr) <==> tag == 3,
-        matches!(r, AuxField::Phent) <==> tag == 4,
-        matches!(r, AuxField::Phnum) <==> tag == 5,
-        matches!(r, AuxField::Uid) <==> tag == 11,
-        matches!(r, AuxField::Euid) <==> tag == 12,
-        matches!(r, AuxField::Gid) <==> tag == 13,
-        matches!(r, AuxField::Egid) <==> tag == 14,
-        matches!(r, AuxField::Secure) <==> tag == 23,
-        matches!(r, AuxField::Random) <==> tag == 25,
-{
-    match tag {
-        3 => AuxField::Phdr,
-        4 => AuxField::Phent,
-        5 => AuxField::Phnum,
-        11 => AuxField::Uid,
-        12 => AuxField::Euid,
-        13 => AuxField::Gid,
-        14 => AuxField::Egid,
-        23 => AuxField::Secure,
-        25 => AuxField::Random,
-        _ => AuxField::Other,
-    }
-}
-
-pub struct StartupAux {
-    pub phdr: usize,
-    pub phent: usize,
-    pub phnum: usize,
-    pub uid: usize,
-    pub euid: usize,
-    pub gid: usize,
-    pub egid: usize,
-    pub secure: bool,
-    pub random: usize,
-}
-
-pub(super) fn empty_aux() -> (r: StartupAux)
-    ensures r.phdr == 0, r.phent == 0, r.phnum == 0, r.uid == 0, r.euid == 0, r.gid == 0, r.egid == 0, !r.secure, r.random == 0,
-{
-    StartupAux { phdr: 0, phent: 0, phnum: 0, uid: 0, euid: 0, gid: 0, egid: 0, secure: false, random: 0 }
-}
-
-pub(super) fn aux_update(mut prev: StartupAux, tag: usize, value: usize) -> (r: StartupAux)
-    ensures
-        r.phdr == if tag == 3 { value } else { prev.phdr },
-        r.phent == if tag == 4 { value } else { prev.phent },
-        r.phnum == if tag == 5 { value } else { prev.phnum },
-        r.uid == if tag == 11 { value } else { prev.uid },
-        r.euid == if tag == 12 { value } else { prev.euid },
-        r.gid == if tag == 13 { value } else { prev.gid },
-        r.egid == if tag == 14 { value } else { prev.egid },
-        r.secure == (prev.secure || (tag == 23 && value != 0)),
-        r.random == if tag == 25 { value } else { prev.random },
-{
-    match aux_field(tag) {
-        AuxField::Phdr => prev.phdr = value,
-        AuxField::Phent => prev.phent = value,
-        AuxField::Phnum => prev.phnum = value,
-        AuxField::Uid => prev.uid = value,
-        AuxField::Euid => prev.euid = value,
-        AuxField::Gid => prev.gid = value,
-        AuxField::Egid => prev.egid = value,
-        AuxField::Secure => prev.secure = prev.secure || value != 0,
-        AuxField::Random => prev.random = value,
-        AuxField::Other => {},
-    }
-    prev
 }
 
 #[inline(always)]

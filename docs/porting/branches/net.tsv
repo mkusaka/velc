@@ -188,7 +188,7 @@ env/__stack_chk_fail.c:__init_ssp	crates/velc-rt/src/lib.rs:setup_context	1	same
 env/__stack_chk_fail.c:__stack_chk_fail	crates/velc-rt/src/lib.rs:__stack_chk_fail	0	same	none: it only ends the program	
 env/clearenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
 env/clearenv.c:clearenv	crates/velc-env/src/standalone.rs:clearenv	2	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
-env/getenv.c:getenv	crates/velc-rt/src/environment.rs:search	6	same	tests/aarch64/gaps/environ.c	
+env/getenv.c:getenv	crates/velc-base/src/environment.rs:search	6	same	tests/aarch64/gaps/environ.c	
 env/putenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
 env/putenv.c:__putenv	crates/velc-env/src/standalone.rs:install	8	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
 env/putenv.c:putenv	crates/velc-env/src/standalone.rs:putenv	2	same	tests/aarch64/gaps/environ.c	the C frees a string of setenv that putenv puts at its own place; velc keeps it
