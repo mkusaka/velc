@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static void check(int pass,const char *label){
@@ -82,6 +83,28 @@ static void default_fdopen(void){
   dprintf(1,"fdopen pipe closed %d\n",current(p[0]));
   check(close(p[0])==0,"fdopen owned read descriptor");
 }
+/* The bytes that come within two seconds: up to `most`, or fewer if the other end closes.
+ * A terminal hands on one write in parts, so one poll and one read can miss some. */
+static size_t arrive(int fd,unsigned char *to,size_t most) {
+  struct timespec from,now;
+  check(clock_gettime(CLOCK_MONOTONIC,&from)==0,"clock");
+  size_t got=0;
+  while(got<most) {
+    check(clock_gettime(CLOCK_MONOTONIC,&now)==0,"clock");
+    long left=2000-(now.tv_sec-from.tv_sec)*1000-(now.tv_nsec-from.tv_nsec)/1000000;
+    struct pollfd ready={.fd=fd,.events=POLLIN};
+    int state=left>0?poll(&ready,1,(int)left):0;
+    if(state<0&&errno==EINTR)continue;
+    check(state>=0,"terminal poll");
+    if(state==0)break;
+    ssize_t n=read(fd,to+got,most-got);
+    if(n<0&&errno==EINTR)continue;
+    if(n==0||(n<0&&errno==EIO))break;
+    check(n>0,"terminal read");
+    got+=(size_t)n;
+  }
+  return got;
+}
 static void terminal(void) {
   int root=open("/dev/ptmx",O_RDWR|O_NOCTTY|O_CLOEXEC);
   check(root>=0,"open private PTY");
@@ -95,13 +118,13 @@ static void terminal(void) {
   check(fputs("terminal",f)>=0,"terminal fragment");
   dprintf(1,"fdopen terminal fragment %d\n",current(root));
   check(fputs("\n",f)>=0,"terminal newline");
-  struct pollfd ready={.fd=root,.events=POLLIN};
-  check(poll(&ready,1,2000)==1,"terminal flushed newline");
   unsigned char bytes_[24];
-  ssize_t n=read(root,bytes_,sizeof bytes_);
-  check(n==10&&memcmp(bytes_,"terminal\r\n",10)==0,"terminal content");
+  size_t n=arrive(root,bytes_,10);
+  check(n==10&&memcmp(bytes_,"terminal\r\n",10)==0,"terminal flushed newline");
   puts("fdopen terminal newline 10");
-  check(fclose(f)==0 && close(root)==0,"close private terminal ends");
+  check(fclose(f)==0,"close private terminal");
+  check(arrive(root,bytes_,sizeof bytes_)==0,"nothing behind the newline");
+  check(close(root)==0,"close other terminal end");
 }
 int main(int argc,char **argv){
   if(argc==2&&strcmp(argv[1],"normal")==0){
