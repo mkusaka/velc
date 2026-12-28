@@ -125,7 +125,8 @@ It must not become the place for whatever is left. A unit goes there only with a
   as with musl. `public-calls.tsv` lists each pair: `wcsdup` calls `wcslen` and `wmemcpy`, and `ldexpl` calls
   `scalbnl`. `tools/archive_check.py` refuses an entry that names any other public function, except the family of malloc
   and the copies that the compiler makes, and one that does not call what the list says. `map.py` lets a unit below call an
-  entry only by this list.
+  entry only by this list. In musl `ldexp` calls `scalbn` and `scalblnl` calls `scalbnl` too; ours never did, and only a
+  program with a function of its own named like one of the library could see it, which C11 7.1.3 leaves undefined.
 * **Two public names are in one member only if they are in one object of musl.** A program may have a function of its
   own for one of them and use the other; with both in one member it would not link. LLVM joins two functions with the same
   instructions into one with two names, and `ldexp` and `scalbn` would be such a pair if the body of both stood in the entry.
