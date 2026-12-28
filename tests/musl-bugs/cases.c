@@ -197,6 +197,16 @@ static int M41(void)
 	return m.rm_eo <= (regoff_t)strlen(s);
 }
 
+static int M41_outside(void)
+{
+	/* The zero behind the subject equals the terminator that the wrong offset takes for the group. */
+	regex_t r;
+	regmatch_t m;
+	char *s = (char *)edge(6);
+	memcpy(s, "a<\xc3\xa9" "a", 6);
+	return !regcomp(&r, "\\(a\\{1,\\}\\)\\1\\+", 0) && regexec(&r, s, 1, &m, 0) == REG_NOMATCH;
+}
+
 static int M43(void)
 {
 	return fnmatch("a\xff", "ab", FNM_PATHNAME) == FNM_NOMATCH;
@@ -416,7 +426,7 @@ static int M93(void)
 static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
-	C(M36), C(M38), C(M41), C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
+	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93),
 };

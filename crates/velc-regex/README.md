@@ -29,7 +29,8 @@ what it has and returns `REG_ESPACE`.
 - With back references musl counts offsets wrongly when characters of different
   widths follow each other. The same offsets are reported here, except that one
   beyond the end of the subject becomes the end, because a caller would read
-  outside its string.
+  outside its string. A back reference never matches over the terminator. musl
+  goes on in the memory behind the subject then: `\(a\{1,\}\)\1\+` on `a<éa`.
 - TRE's code for non-greedy repeats is left out: musl has no syntax for them.
 - The syntax tree is walked without recursion, so the stack use of `regcomp`
   does not grow with the pattern.

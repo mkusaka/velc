@@ -283,16 +283,18 @@ impl<'a> Subject<'a> {
         unsafe { slice::from_raw_parts(self.base, self.known) }
     }
 
-    /// Whether `len` bytes at `a` and `b` are equal, as strncmp decides.
+    /// Whether `len` bytes at `a` and `b` are equal, as strncmp decides, but not if
+    /// that takes the terminator for one of them: musl goes on behind the subject then,
+    /// maybe for ever. A group that ends before it begins gives a length below zero,
+    /// for which strncmp compares all that is left.
     pub fn same(&mut self, a: usize, b: usize, len: usize) -> bool {
+        if len > isize::MAX as usize {
+            return a == b && a <= self.known;
+        }
         for i in 0..len {
             let x = self.byte(a.saturating_add(i));
-            if x != self.byte(b.saturating_add(i)) {
+            if x == 0 || x != self.byte(b.saturating_add(i)) {
                 return false;
-            }
-            if x == 0 {
-                // Equal up to the terminator, unless `a` is outside.
-                return a <= self.known;
             }
         }
         true
