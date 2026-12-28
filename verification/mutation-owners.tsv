@@ -52,6 +52,7 @@ random	velc_random	random/crates/velc-random/src/standalone.rs	random/crates/vel
 remquo	velc_remquo	remquo/standalone.rs	remquo/standalone.rs	crates/velc-remquo/src/standalone.rs
 rng	velc_rng	rng/crates/velc-rng/src/standalone.rs	rng/crates/velc-rng/src/standalone.rs	crates/velc-rng/src/standalone.rs
 rt	velc_runtime	rt/crates/velc-rt/src/standalone.rs	rt/crates/velc-rt/src/startup_checks.rs	crates/velc-rt/src/startup_checks.rs
+base	velc_base	base/crates/velc-base/src/lib.rs	base/crates/velc-base/src/auxv.rs	crates/velc-base/src/auxv.rs
 scale	velc_scale	scale/standalone.rs	scale/scale.rs	crates/velc-bytes/src/scale.rs
 scale_total	velc_scale	scale_total/standalone.rs	scale_total/scale.rs	crates/velc-bytes/src/scale.rs
 scandir	velc_dirfd	scandir/crates/velc-dirfd/src/standalone.rs	scandir/crates/velc-dirfd/src/scan.rs	crates/velc-dirfd/src/scan.rs

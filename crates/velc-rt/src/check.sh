@@ -6,7 +6,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 : "${MUSL_CC:?Set MUSL_CC to gcc wrapper for exact musl v1.2.6 installed prefix}"
 build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT
-rustfmt --check --edition 2024 lib.rs standalone.rs startup_checks.rs exit_plan.rs auxv.rs environment.rs
+rustfmt --check --edition 2024 lib.rs standalone.rs startup_checks.rs exit_plan.rs ../../velc-base/src/auxv.rs ../../velc-base/src/environment.rs
 VERUS_DIR="$(dirname "$(realpath "$(command -v verus)")")"
 export VERUS_DIR PATH="$PWD/../../../tools/with-crates:$PATH"
 deps=(--extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR")
