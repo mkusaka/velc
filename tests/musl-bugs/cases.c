@@ -207,6 +207,24 @@ static int M41_outside(void)
 	return !regcomp(&r, "\\(a\\{1,\\}\\)\\1\\+", 0) && regexec(&r, s, 1, &m, 0) == REG_NOMATCH;
 }
 
+static int wide_reference(int i)
+{
+	/* The character ahead of a reference, or the first one of a search, has more than one byte. */
+	static const struct { const char *pattern, *text; int all[2], group[2]; } cases[] = {
+		{"\\(\xc3\xa9\\)a\\1", "\xc3\xa9" "a\xc3\xa9", {0, 5}, {0, 2}},
+		{"\\(\xc3\xa9\\)\\1", "a\xc3\xa9\xc3\xa9", {1, 5}, {1, 3}},
+		{"\\(a\\)\\1", "\xc3\xa9" "aa", {2, 4}, {2, 3}},
+		{"\\(a*\\)b\\1", "\xc3\xa9" "aabaa", {2, 7}, {2, 4}},
+		{"\\(a\\)\\1*\xc3\xa9" "a", "aa\xc3\xa9" "a", {0, 5}, {0, 1}},
+		{"\\(\xe6\x9d\xb1.\\)\\1$", "\xc3\xa9\xe6\x9d\xb1\xc3\xa9\xe6\x9d\xb1\xc3\xa9", {2, 12}, {2, 7}},
+	};
+	regex_t r;
+	regmatch_t m[2];
+	return !regcomp(&r, cases[i].pattern, 0) && !regexec(&r, cases[i].text, 2, m, 0) && m[0].rm_so == cases[i].all[0] &&
+		m[0].rm_eo == cases[i].all[1] && m[1].rm_so == cases[i].group[0] && m[1].rm_eo == cases[i].group[1];
+}
+#define WIDE(i) static int M98_##i(void) { return wide_reference(i); }
+WIDE(0) WIDE(1) WIDE(2) WIDE(3) WIDE(4) WIDE(5)
 static int M99(void)
 {
 	/* A reference in the group that it names: the same empty match again and again. */
@@ -444,6 +462,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99),
+	{"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
 };
 
 int main(int argc, char **argv)

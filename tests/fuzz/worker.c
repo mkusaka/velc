@@ -161,6 +161,10 @@ void endless(const char *name, int condition)
 {
 	if (condition) mark(name, ENDLESS);
 }
+int instead(const char *name, int condition)
+{
+	return *name && condition && side == MUSL;
+}
 
 static void wake(unsigned state)
 {

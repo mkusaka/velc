@@ -306,31 +306,27 @@ impl<'a> Subject<'a> {
 pub struct Cursor {
     pub prev: u32,
     pub next: u32,
-    /// Offset of `next` as the matcher counts it.
+    /// Offset of `next`.
     pub pos: isize,
     /// Offset of the byte after `next`.
     pub after: usize,
-    /// Width of the character that was read last.
-    pub width: isize,
 }
 
 impl Cursor {
     pub const START: Cursor = Cursor {
         prev: 0,
         next: 0,
-        pos: -1,
+        pos: 0,
         after: 0,
-        width: 1,
     };
 
     /// Moves over one character. An invalid sequence ends the search.
     #[inline(always)]
     pub fn advance(&mut self, subject: &mut Subject<'_>) -> Result<(), i32> {
         self.prev = self.next;
-        self.pos = self.pos.wrapping_add(self.width);
+        self.pos = self.after as isize;
         let (c, width) = subject.decode(self.after).ok_or(crate::NOMATCH)?;
         self.next = c;
-        self.width = width as isize;
         self.after += width;
         Ok(())
     }

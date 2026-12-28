@@ -2,6 +2,7 @@
 #include <locale.h>
 #include <regex.h>
 #include "fuzz.h"
+#include "../../regex-bytes/ascii.h"
 
 const char *const fuzz_words[] = {"(", ")", "\\(", "\\)", "|", "\\|", "*", "+", "?", "\\+", "\\?", "{", "}", "\\{", "\\}", "{2,3}", "{0}", "{,2}", "{1,}", "[", "]", "[^", "[]", "[^]", "[a-z]", "[[:alpha:]]", "[[:^",
 	"[[.a.]]", "[[=a=]]", ".", "^", "$", "\\1", "\\2", "\\9", "(a|ab)(c|bcd)(d*)", "\\w", "\\W", "\\s", "\\S", "\\d", "\\D", "\\b", "\\B", "\\<", "\\>", "\\t", "\\n", "\\x41", "\\x{e9}", "\\Q", "\\E", "()", "(|a)*",
@@ -117,11 +118,24 @@ void fuzz_one(void)
 		if (undefined("regex-backtracking", back && left() > bearable(pattern, n, cflags))) goto out;
 		int high = 0;
 		for (size_t i = 0; i < left(); i++) high |= rest()[i] > 127;
-		if (uncompared("regex-wide-reference", back && utf && high)) goto out;
-		endless("regex-endless", back && refers_to_itself(pattern, n, cflags));
+		static struct ascii other;
+		int wide = back && utf && high;
 		char *s = text(rest(), left());
+		int found = wide && ascii_search(&other, p, s, cflags);
+		if (uncompared("regex-wide-reference", wide && !found)) goto out;
+		endless("regex-endless", back && refers_to_itself(pattern, n, cflags));
+		int replaced = instead("regex-wide", wide);
+		if (replaced) {
+			regfree(&re);
+			if (regcomp(&re, other.pattern, cflags)) { put_text("no expression", other.pattern); return; }
+			s = text(other.subject, strlen(other.subject));
+		}
 		regmatch_t *m = room(count * sizeof *m);
 		status = CALL("regexec", int, regexec(&re, s, count, m, eflags));
+		if (replaced && !status && !(cflags & REG_NOSUB)) for (size_t i = 0; i < count; i++) {
+			if (m[i].rm_so >= 0) m[i].rm_so = other.at[m[i].rm_so];
+			if (m[i].rm_eo >= 0) m[i].rm_eo = other.at[m[i].rm_eo];
+		}
 		put("matches", m, count * sizeof *m);
 out:
 		regfree(&re);

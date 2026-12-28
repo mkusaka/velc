@@ -6,8 +6,10 @@ libc.a; "dynamic" runs one program, linked with musl, under both interpreters.
 Every line of output is one call and falls into one category:
 
 match      both libraries print the same
-clamped    musl reports an offset after the end of the subject, which it does
-           with back references and multibyte characters, and velc the end
+wide       musl counts wrong offsets with back references and multibyte characters
+           (M98); velc gives musl's answer to the same search in ASCII, which
+           cases.c prints in the next line and which judges velc if it is there
+unjudged   they differ there, and no such search in ASCII exists
 different  anything else
 undecided  the pattern was given up because a call took over a second on either
            side, or the reference crashed; its remaining lines are not compared
@@ -27,13 +29,11 @@ import concurrent.futures as futures
 import json
 import pathlib
 import platform
-import re
 import subprocess
 import tempfile
 
 LIMITS = 32
 HERE = pathlib.Path(__file__).resolve().parent
-CALL = re.compile(rb' "(.*)" n\d+ e\d: 0((?: -?\d+,-?\d+)+)$')
 
 
 def build(work, musl, velc, name):
@@ -88,15 +88,6 @@ def patterns(program, seed, first, count):
     return found
 
 
-def clamped(left, right):
-    call = CALL.match(left)
-    if not call:
-        return False
-    size = len(re.sub(rb"<..>", b"?", call[1]))
-    ends = b"".join(b" %d,%d" % tuple(min(int(v), size) for v in pair.split(b",")) for pair in call[2].split())
-    return left[:call.start(2)] + ends == right
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--musl", type=pathlib.Path, required=True, help="musl install prefix")
@@ -114,8 +105,12 @@ def main():
     def compare(tally, left, right):
         nonlocal shown
         tally["different"] += abs(len(left) - len(right))
-        for one, two in zip(left, right):
-            kind = "match" if one == two else "clamped" if clamped(one, two) else "different"
+        for i, (one, two) in enumerate(zip(left, right)):
+            answer = left[i + 1] if i + 1 < len(left) and left[i + 1].startswith(b"=") else None
+            if answer is None or answer == b"= none":
+                kind = "match" if one == two else "unjudged" if answer else "different"
+            else:
+                kind = "different" if answer[1:] != two else "match" if one == two else "wide"
             tally[kind] += 1
             if kind == "different" and shown < a.show:
                 shown += 1
@@ -132,13 +127,13 @@ def main():
         alone = {name: {key: pool.submit(output, program, []) for key, program in build(work, a.musl, a.velc, name).items()}
                  for name in ("memory", "blocks", "edges")}
         for mode in ("static", "dynamic"):
-            tally = report[f"{mode} table"] = {"match": 0, "clamped": 0, "different": 0}
+            tally = report[f"{mode} table"] = {"match": 0, "wide": 0, "unjudged": 0, "different": 0}
             (code, left), (other, right) = (tables[mode, side].result() for side in ("musl", "velc"))
             if code:
                 raise SystemExit(f"the reference failed: {code}")
             tally["different"] += other != 0
             compare(tally, left, right)
-            tally = report[f"{mode} random"] = {"match": 0, "clamped": 0, "different": 0, "undecided": 0, "crashes": 0}
+            tally = report[f"{mode} random"] = {"match": 0, "wide": 0, "unjudged": 0, "different": 0, "undecided": 0, "crashes": 0}
             given_up = []
             for first in range(0, a.patterns, size):
                 left, right = (chunks[(mode, side), first].result() for side in ("musl", "velc"))
@@ -155,7 +150,7 @@ def main():
                         one, two = one[:shared], two[:shared]
                     compare(tally, one, two)
             tally["given_up"] = given_up
-            tally = report[f"{mode} limits"] = {"match": 0, "clamped": 0, "different": 0, "undecided": 0, "reference-crash": 0}
+            tally = report[f"{mode} limits"] = {"match": 0, "wide": 0, "unjudged": 0, "different": 0, "undecided": 0, "reference-crash": 0}
             for n in range(LIMITS):
                 (one, left), (two, right) = (limits[(mode, side), n].result() for side in ("musl", "velc"))
                 if one == "timeout" or two == "timeout":

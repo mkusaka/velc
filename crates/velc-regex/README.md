@@ -26,11 +26,13 @@ what it has and returns `REG_ESPACE`.
 
 ## Differences from musl
 
-- With back references musl counts offsets wrongly when characters of different
-  widths follow each other. The same offsets are reported here, except that one
-  beyond the end of the subject becomes the end, because a caller would read
-  outside its string. A back reference never matches over the terminator. musl
-  goes on in the memory behind the subject then: `\(a\{1,\}\)\1\+` on `a<éa`.
+- With back references musl counts offsets wrongly beside characters of more than
+  one byte. So `\(é\)a\1` does not match `éaé`, nor `\(a\)\1` the end of `éaa`, and
+  an offset can lie behind the subject. Here offsets are right, and a reference
+  matches the same string as its group. Tests judge this by musl's answer to the
+  same search with an ASCII character for each other one (`tests/regex-bytes/ascii.h`).
+- A back reference never matches over the terminator. musl goes on in the memory
+  behind the subject then: `\(a\{1,\}\)\1\+` on `a<éa`.
 - musl's search does not end for some expressions with a reference in the group
   that it names, such as `\(a\1\+\)\1\+` on `aa`: the same empty match comes
   again and again. Here a path is given up when it comes to a reference where it was
@@ -63,8 +65,8 @@ It also checks the functions in `bounds` and `capture`:
 - repeat counts, the length of an error message, the heap indices of the sort;
 - negating a sorted range list: each step yields exactly the gap;
 - the tag order that chooses between two paths is the lexicographic one;
-- published submatches lie in the text that was read, in order, and without
-  back references on character boundaries of UTF-8.
+- published submatches lie in the text that was read, in order, and on character
+  boundaries of UTF-8.
 
 The way of a compiled expression through a `regex_t` (`object`), for any type of
 the value:

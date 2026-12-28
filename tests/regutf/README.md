@@ -4,9 +4,9 @@ ranges, standard named wide classes, simple case mapping, groups and
 quantifiers. Parsing preserves syntactically ASCII delimiters and all
 recorded matches use original byte offsets. Existing C/ASCII processing
 continues to use the narrow classes. Unsupported collating/equivalence
-symbols and resource limits are unchanged. A BRE backreference whose
-actual capture includes multibyte units returns REG_ENOSYS without
-publishing match slots, rather than approximating pinned behavior.
+symbols and resource limits are unchanged. A BRE backreference matches the
+same string as its group also if that has multibyte characters, which
+musl gets wrong (M98 of docs/porting/musl-differences.tsv).
 The calling locale must stay unchanged between compile and execution.
 
 Verified executable helpers check multibyte byte-cursor transfer and

@@ -1,6 +1,6 @@
 /* Back references next to characters of more than one byte, in C.UTF-8. musl is right here,
- * because the character ahead at each reference has one byte or is the end. The fuzz target
- * leaves such subjects out, since musl is often wrong with another one ahead (M41, M98).
+ * because the character ahead at each reference has one byte or is the end. With another one
+ * ahead musl is often wrong (M41, M98); tests/musl-bugs has such cases, and ascii.h a judge.
  * Used by tests/regex-bytes/fixture.c (x86-64) and tests/aarch64/gaps/patterns.c. */
 static const struct { const char *pattern, *text; int all[2], group[2]; } wide_references[] = {
 	/* before the group */

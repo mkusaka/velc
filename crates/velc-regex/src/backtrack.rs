@@ -3,9 +3,9 @@
 //! It tries all paths through the automaton one after another and keeps the
 //! best match, which can take exponential time. A path that comes to the same
 //! reference again with nothing changed is given up; musl walks it for ever.
-//! Offsets are counted as musl does: after a return to an earlier choice the
-//! width of the character that was read last is still used once. With characters
-//! of different widths the offsets of musl, and so these, can be wrong.
+//! musl takes the character ahead of a reference for one byte, and after a
+//! return to an earlier choice it uses the width of another character. Here an
+//! offset is always the one of the character, so characters of any width match.
 use crate::{
     NOMATCH, SPACE,
     bounds::wins,
@@ -176,8 +176,7 @@ impl Search<'_, '_> {
             return Err(SPACE);
         };
         let len = eo.wrapping_sub(so);
-        // musl takes the character ahead for one byte.
-        let here = self.at.after.wrapping_sub(1);
+        let here = self.at.pos as usize;
         if len != 0 && !self.subject.same(so as usize, here, len as usize) {
             return Ok(false);
         }
@@ -195,7 +194,6 @@ impl Search<'_, '_> {
             return Ok(false);
         };
         self.at.after = after;
-        self.at.pos = self.at.pos.wrapping_add(len).wrapping_sub(1);
         self.at.advance(self.subject)?;
         Ok(true)
     }
@@ -236,8 +234,7 @@ pub fn run(
             *tag = UNSET;
         }
         search.passed.fill(false);
-        let width = search.at.width;
-        search.at = Cursor { width, ..start };
+        search.at = start;
         search.at.advance(search.subject)?;
         start = search.at;
         search.path = Path::START;

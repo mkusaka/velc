@@ -5,6 +5,7 @@
 #include <fnmatch.h>
 #include <locale.h>
 #include <regex.h>
+#include <stdlib.h>
 #include "../../regex-bytes/wide.h"
 
 static const char *only, *prefix;
@@ -43,6 +44,8 @@ static void expressions(const char *p)
 		note("regcomp", flags, p, "", r, 2);
 		if (r[0]) continue;
 		for (int i = 0; i < TEXTS; i++) {
+			/* musl is wrong here with a reference (M98); tests/aarch64/regex judges velc there. */
+			if (strstr(p, "\\1") && MB_CUR_MAX > 1 && *texts[i] == '\xc3') continue;
 			regmatch_t m[4];
 			memset(m, 0x55, sizeof m);
 			r[0] = regexec(&re, texts[i], 4, m, 0);

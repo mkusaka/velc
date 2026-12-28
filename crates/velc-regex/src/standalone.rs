@@ -104,8 +104,7 @@ pub unsafe extern "C" fn regexec(
         Err(code) => code,
         Ok(_) if n == 0 => 0,
         Ok(found) => {
-            // Only the parallel matcher always stops between characters.
-            let utf = !tnfa.backrefs && __ctype_get_mb_cur_max() > 1;
+            let utf = __ctype_get_mb_cur_max() > 1;
             let out = unsafe { publish(&found.spans, subject.read(), n, m, utf) };
             let Some(mut out) = out else {
                 return SPACE;
@@ -145,10 +144,9 @@ fn search(tnfa: &Tnfa, subject: &mut Subject<'_>, n: usize, eflags: i32) -> Resu
             *span = ABSENT;
             continue;
         }
-        // With back references musl can count beyond the end of a multibyte
-        // subject (see `backtrack`). A caller would read outside its string,
-        // so such an offset becomes the end. Reading the byte at the offset
-        // makes the length known if it is outside.
+        // No matcher counts beyond the end of the subject. That is not proved, and
+        // a caller would read outside its string, so such an offset would become
+        // the end. Reading the byte at the offset makes the length known then.
         subject.byte(span.so.max(span.eo) as usize);
         let len = subject.len();
         let (so, eo) = (len.min(span.so as usize), len.min(span.eo as usize));

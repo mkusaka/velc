@@ -28,7 +28,8 @@ same `--work`, nor two `table` at all.
 
 `uncompared` still runs velc, which must not die; `undefined` runs neither.
 `endless` runs and compares both, but it is no finding if musl does not end and velc does.
-musl gets a tenth of the limit there.
+musl gets a tenth of the limit there. With `instead` musl runs another input that must have the same
+answer, because it is wrong on this one, so velc is judged there too.
 A class of inputs gets a predicate only for an error or undefined behaviour in
 musl that somebody has read there, or for a difference that docs/aarch64.md names,
 never because the results differ.

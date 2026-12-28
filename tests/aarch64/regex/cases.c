@@ -10,6 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "table.h"
+#include "../../regex-bytes/ascii.h"
 
 enum { MATCHES = 10 };
 
@@ -20,16 +21,38 @@ static void quoted(const char *s)
         else printf("<%02x>", (unsigned char)*s);
 }
 
-static void subject(regex_t *re, const char *s, size_t n, int eflags)
+/* One line. If `other` is there, it has the text that is searched instead of s. */
+static void search(regex_t *re, const char *s, size_t n, int eflags, const struct ascii *other)
 {
     regmatch_t m[MATCHES + 1];
     for (int i = 0; i <= MATCHES; i++) m[i].rm_so = m[i].rm_eo = -77;
-    int status = regexec(re, s, n, m, eflags);
+    int status = regexec(re, other ? other->subject : s, n, m, eflags);
+    for (size_t i = 0; other && i < n; i++) {
+        if (m[i].rm_so >= 0) m[i].rm_so = other->at[m[i].rm_so];
+        if (m[i].rm_eo >= 0) m[i].rm_eo = other->at[m[i].rm_eo];
+    }
     printf(" \"");
     quoted(s);
     printf("\" n%d e%d: %d", (int)n, eflags, status);
     for (int i = 0; i < MATCHES; i++) printf(" %ld,%ld", (long)m[i].rm_so, (long)m[i].rm_eo);
     puts(m[MATCHES].rm_so == -77 ? "" : " OVERRUN");
+}
+
+/* With back references and characters of more than one byte musl cannot judge (M98). A line
+   with = follows then, with the answer to the same search in ASCII, if there is one. */
+static void subject(regex_t *re, const char *pattern, int cflags, const char *s, size_t n, int eflags)
+{
+    static struct ascii other;
+    int back = 0, high = 0;
+    regex_t ascii;
+    search(re, s, n, eflags, 0);
+    for (const char *p = pattern; *p && p[1]; p++) back |= *p == '\\' && p[1] > '0' && p[1] <= '9';
+    for (const char *p = s; *p; p++) high |= (unsigned char)*p > 127;
+    if (!back || !high || MB_CUR_MAX == 1) return;
+    if (!ascii_search(&other, pattern, s, cflags) || regcomp(&ascii, other.pattern, cflags)) { puts("= none"); return; }
+    printf("=");
+    search(&ascii, s, n, eflags, &other);
+    regfree(&ascii);
 }
 
 /* Returns whether the pattern was compiled. */
@@ -58,10 +81,10 @@ static void run_table(void)
                     size_t len = strcspn(s, "\1");
                     memcpy(part, s, len);
                     part[len] = 0;
-                    for (int eflags = 0; eflags < 4; eflags++) subject(&re, part, MATCHES, eflags);
-                    subject(&re, part, 0, 0);
-                    subject(&re, part, 1, 0);
-                    subject(&re, part, 2, 0);
+                    for (int eflags = 0; eflags < 4; eflags++) subject(&re, table[i].pattern, cflags, part, MATCHES, eflags);
+                    subject(&re, table[i].pattern, cflags, part, 0, 0);
+                    subject(&re, table[i].pattern, cflags, part, 1, 0);
+                    subject(&re, table[i].pattern, cflags, part, 2, 0);
                     s += len;
                     if (!*s) break;
                 }
@@ -201,7 +224,7 @@ static void run_random(unsigned long long seed, unsigned first, unsigned n)
             char *p = text;
             *p = 0;
             for (int k = below(10); k; k--) p = put(p, pick(pieces, kinds));
-            subject(&re, text, MATCHES, below(4) ? 0 : below(4));
+            subject(&re, pattern, cflags, text, MATCHES, below(4) ? 0 : below(4));
             fflush(stdout);
         }
         regfree(&re);
