@@ -3987,13 +3987,13 @@
     "sha256": "b5b80fac71a996c051effbdffceec52206a4216dafef0ec7ef5fa8615e01b4d5"
   },
   "crates/velc-trig80/src/large.S": {
-    "sha256": "304cfaac96870988fd7677b4f7ee0bd48653bb144a16048a7f5fdba65e630feb"
+    "sha256": "9770d191ff021a5519ffbb82bbdbc1a5416d05ffd898c66864f987ad670f9860"
   },
   "crates/velc-trig80/src/medium.S": {
     "sha256": "ab0e0449b00d5fc30fc3f33f50983d62df93e849d349b506887ff148a0724a27"
   },
   "crates/velc-trig80/src/outer.S": {
-    "sha256": "9324e5cf1a28fade50d01e902058876c7e0362cc110c4947e8e340f091e53705"
+    "sha256": "7af317ac4ab3a80edb177d3bc5aafe8a4ca1d73983eec5a71239bbfd0ae0a9af"
   },
   "crates/velc-trig80/src/standalone.rs": {
     "sha256": "a41c67656575f21d38d7f97841eebe2aff70cfe8145a7f009bcef3a35802d213"
@@ -6373,7 +6373,7 @@
     "sha256": "b710649e221f24e545d6eaaaab333efdfdc2bece6c53e3a6969aad0b0339929f"
   },
   "tests/math-trig80/README.md": {
-    "sha256": "852ba92e807dbfbe840e322038aee97d0f8e6c073e4f6016b7da106e34edc92a"
+    "sha256": "b7246c81265b012d789576b34a24c03037acecb6269d76071737e9779290c41d"
   },
   "tests/math-trig80/capture.S": {
     "sha256": "bd8524507d4e9530effe5217c038c49c4e5283e301c87a4b16bc8e40ba10a39b"
@@ -6391,7 +6391,7 @@
     "sha256": "eefccd387ddf76a39213eb2f7445e817ac855cd3e806ab2f93fbc4bc91a301cd"
   },
   "tests/math-trig80/parity.sh": {
-    "sha256": "5d31022624abf1e4a0002bc434ae6edd50eb4ddf93695400a50f331fa6affa7e"
+    "sha256": "aea76c8fa71f9ebf6b56618f9667d87fbb36ab67863ac079bef351af1df483e4"
   },
   "tests/math-trig80/strict.c": {
     "sha256": "7cd201a03c597c56a56726f6d801e7552fecb1b1cc6d1a4fbaa707a234376fdc"
