@@ -25,4 +25,6 @@ if ! imports=$("${crates[@]}" --imports "$chain" 2>/dev/null); then
     exec {lock}>&-
 fi
 mapfile -t options <<<"$imports"
-exec "$1" "${options[@]}" "${@:2}"
+# The directory comes last: clippy-driver takes a first argument whose file name is "rustc" for the compiler that
+# it stands in for, and drops it.
+exec "$1" "${options[@]:1}" "${options[0]}" "${@:2}"
