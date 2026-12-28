@@ -3148,7 +3148,7 @@
     "sha256": "9d0a96532dc7476f581dd226e68a9495fb1269994485cb9104d96f5700a902de"
   },
   "crates/velc-rt/src/check.sh": {
-    "sha256": "2fd2d074af0991077ffd5138e5f02ac461afbdbe47ac408bc1d4cd0b370e4efe"
+    "sha256": "58969fc2ac086dd9ee5c5ccd2b9c9d463c1ab3cb671849abc39edceac329fb31"
   },
   "crates/velc-rt/src/dynamic_tls.rs": {
     "sha256": "fbc7a810c621cba093dc9b65c6534895490e6bf3dcf6b305cf3d88b5115bfce7"
@@ -9094,7 +9094,7 @@
     "sha256": "eee9436abd8f45bfdb12c779242b8383ca029a4844dfc234f303a135f8db26ee"
   },
   "verification/mutation-owners.tsv": {
-    "sha256": "1c8e3f118c9426c416d7035334ebce385004e407ddc35acadd1b7994557c5a1a"
+    "sha256": "081cfa87412b7d9744ca1d0f2c3ad984a84d3095b75269c18c56f0cb53c6be74"
   },
   "verification/mutation.py": {
     "sha256": "10bd6dd17339a654e840906cab0f47a6def5c5c00397876d2cfb5c86ede55e57"
@@ -9103,7 +9103,7 @@
     "sha256": "4c9ac31400af337f8d50f8655a9bcb091d7c12337859bb250206f7cd8de4b628"
   },
   "verification/negative.sh": {
-    "sha256": "1e036ad21bcae9a416f0f75f271899a8162ebcd2a347247b568a9d81933016c2"
+    "sha256": "1155a6ad91fdee3329cbe05936fd6518657e7b4d804b376e4e2f90b107213bf8"
   },
   "verification/orders.py": {
     "sha256": "30ccb2d7b28ea8a38f1641063167c3441f53aabbbcfc0d53ead6a2ebeacbaafc"
