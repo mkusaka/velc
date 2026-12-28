@@ -2,6 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
@@ -205,10 +207,6 @@ pub unsafe extern "C" fn vmsplice(fd: i32, iov: *const IoVec, n: usize, flags: u
         false,
     ) as isize
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/filexfer.rs"]

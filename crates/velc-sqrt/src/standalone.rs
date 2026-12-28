@@ -1,9 +1,9 @@
 //! Native scalar IEEE-754 square root on x86-64.
 #![no_std]
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{sqrt32, sqrt64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{sqrt32, sqrt64};
 use vstd::prelude::*;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
@@ -61,7 +61,3 @@ pub extern "C" fn sqrtf(mut x: f32) -> f32 {
     }
     x
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;

@@ -9,6 +9,8 @@ use core::{
     mem::{MaybeUninit, size_of},
 };
 use errno::{errno, set_errno};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -308,10 +310,6 @@ mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 mod variadic;
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/execpath.rs"]

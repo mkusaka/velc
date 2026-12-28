@@ -3,6 +3,8 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{ffi::c_void, ptr};
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -250,10 +252,6 @@ pub unsafe extern "C" fn signalfd(fd: i32, mask: *const c_void, flags: i32) -> i
     }
     publish(old)
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/event.rs"]

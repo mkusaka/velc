@@ -2,6 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch;
 use vstd::prelude::*;
 #[repr(C)]
 struct Time {
@@ -168,7 +170,3 @@ pub unsafe extern "C" fn ftime(out: *mut Timeb) -> i32 {
     }
     0
 }
-
-#[cfg(target_arch = "aarch64")]
-#[path = "../../velc-arch/src/lib.rs"]
-mod arch;
