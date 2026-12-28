@@ -93,11 +93,22 @@ class Stale(SystemExit):
     """A library is not the one of the source."""
 
 
+def outside(out, root, homes):
+    """The output directory, which a build clears: it must be named, and hold neither the tree nor a crate's source."""
+    if out == pathlib.Path():
+        raise SystemExit("no output directory is named")
+    place = out.resolve()
+    if held := [str(p) for p in (root, *homes) if p.resolve().is_relative_to(place)]:
+        raise SystemExit(f"the output directory {place} would be cleared, and it holds {held[0]}")
+    return out
+
+
 class Crates:
     """The crates of one tree and what was made of them."""
 
     def __init__(self, uses, root, out, verus, machine=None, shared=None, more=()):
-        self.uses, self.root, self.out, self.verus, self.shared = uses, root, out, verus, shared or {}
+        self.uses, self.root, self.verus, self.shared = uses, root, verus, shared or {}
+        self.out = outside(out, root, [home for crate in uses for home in self.homes(crate)])
         self.machine = machine or os.uname().machine
         self.flags = [*flags(self.machine), *more]
 
@@ -325,7 +336,8 @@ class Crates:
 
 def of(root, out, verus, **more):
     """The crates of a tree, for a tool that compiles units."""
-    root, out, verus = (pathlib.Path(p).resolve() for p in (root, out, verus))
+    root, out, verus = pathlib.Path(root).resolve(), pathlib.Path(out), pathlib.Path(verus).resolve()
+    out = out if out == pathlib.Path() else out.resolve()
     return Crates(graph(root), root, out, verus, shared=shared(root), **more)
 
 

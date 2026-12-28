@@ -238,6 +238,21 @@ PLANTED = {
     "assembly": 'core::arch::global_asm!("nop");',
     "a text of another kind": 'include!("planted.in");',
 }
+# A build clears its output directory. A copy of the tool in a small tree, so that nothing else is lost if it is wrong.
+small = out / "small"
+for name in ("tools/crates.py", "docs/porting/structure/crates.tsv", *(f"crates/{c}/src/lib.rs" for c in crates.graph(root))):
+    (small / name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / name, small / name)
+there = sorted(small.rglob("*"))
+(out / "link").symlink_to(small)
+for what, to in {"no name": "", "the tree by a dot": ".", "the tree": small, "a link to the tree": out / "link", "a directory around the tree": out,
+                 "the crates": "crates", "the source of a crate": "crates/velc-base/src"}.items():
+    run = subprocess.run([sys.executable, "tools/crates.py", "--out", str(to), "--verus", str(tools), "--plain"], cwd=small, capture_output=True, text=True)
+    expect(f"{what} as output directory: refused, and nothing is cleared",
+           run.returncode == 1 and "output directory" in run.stderr and sorted(small.rglob("*")) == there, run.stderr)
+    if not small.is_dir() or sorted(small.rglob("*")) != there:
+        break
+
 real = crates.of(root, out / "real", tools)
 copy = out / "copy"
 for crate in real.uses:
