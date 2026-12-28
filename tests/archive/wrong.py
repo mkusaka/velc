@@ -141,6 +141,19 @@ def crate(machine, again=False):
     return {"velc_crate": made, "part": split_unit.emit(machine, 0, [(text(".text.f"), [split_unit.Rela(4, "wait", call, 0)]), *more, note], symbols)}
 
 
+def entries(machine, same="", names="wcslen"):
+    """The crate of the entries with wcsdup, which calls `names`, and perhaps a second name for it."""
+    def text(name):
+        return split_unit.Section(name, 1, 6, 0, 0, 32, 0, 0, 16, 0, bytes(32))
+    call = {62: 4, 183: 283}[machine]
+    symbols = {"wcsdup": split_unit.Symbol("wcsdup", 1, 2, 0, 1, 0, 32)}
+    if same:
+        symbols[same] = split_unit.Symbol(same, 1, 2, 0, 1, 0, 32)
+    symbols |= {n: split_unit.Symbol(n, 1, 0, 0, 0, 0, 0) for n in names.split()}
+    calls = [split_unit.Rela(4 + 8 * k, n, call, 0) for k, n in enumerate(names.split())]
+    return {"velc_c": split_unit.emit(machine, 0, [(text(".text.wcsdup"), calls), (split_unit.Section(".note.GNU-stack", 1, 0, 0, 0, 0, 0, 0, 1, 0, b""), [])], symbols)}
+
+
 def main():
     where, archive, *names = sys.argv[1:]
     where = pathlib.Path(where)
@@ -305,6 +318,12 @@ def main():
         failed.append("the cutter: a function that a crate and a unit have")
     except ValueError:
         pass
+    for title, unit, about in (
+            ("an entry that calls what musl calls", entries(machine, names="wcslen wmemcpy malloc memcpy"), ""),
+            ("an entry that calls another one", entries(machine, names="wcslen wmemcpy wcscpy"), "calls the public wcscpy"),
+            ("an entry that does not call what musl calls", entries(machine), "does not call wmemcpy"),
+            ("two names in one member that musl has in two", entries(machine, same="strdup", names="wcslen wmemcpy"), "two objects of musl")):
+        attempt(title, split_unit.archive(unit), good=not about, units=unit, about=about)
     good = write(rows)
     k = good.index(b"\0puts\0")
     stale = good[:k] + b"\0outs\0" + good[k + 6:]

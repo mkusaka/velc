@@ -35,6 +35,14 @@ the members decide whether it is there when it is needed. Two things are followe
   thread, which the objects do not show. A hook without a line in NEEDS is refused: tests/archive/README.md
   has the answer for each of them.
 
+Two rules are about what a program can put in the place of ours, and docs/porting/musl-map.tsv is the measure:
+
+* two public names are in one member only if they are in one object of musl. Else a program with a function of its own
+  for the one that also uses the other would get both of ours, and not link. The compiler joins two functions with the
+  same instructions;
+* an entry (velc_c) names another public function only if docs/porting/structure/public-calls.tsv has the pair, because
+  musl does the same. Free are the family of malloc and the copies that the compiler makes.
+
 What is not in the units today is refused and not guessed: symbols for thread-local storage, indirect
 functions, bits of st_other that are no visibility, and two sections of a unit that look the same, since
 a reference to the wrong one would not be seen.
@@ -93,6 +101,12 @@ NEEDS = {
     "__velc_timezone_fork_gate": ("tzset", "localtime", "localtime_r", "mktime"),
     "__velc_abort_fork_gate": ("abort", "sigaction"),
 }
+
+
+PORTING = pathlib.Path(__file__).resolve().parents[1] / "docs/porting"
+ENTRIES = "velc_c"
+FREE = set("malloc calloc realloc reallocarray free aligned_alloc memalign posix_memalign valloc malloc_usable_size "
+           "memcpy memmove memset memcmp bcmp strlen".split())
 
 
 class Wrong(Exception):
@@ -436,6 +450,30 @@ def optional(whole, parts, places, complete):
     return hooks, bad
 
 
+def replaceable(parts):
+    """What a program cannot replace as it can with musl: see the top."""
+    homes, bad = collections.defaultdict(set), []
+    for line in (PORTING / "musl-map.tsv").read_text().splitlines()[1:]:
+        source, names = line.split("\t")[:2]
+        for name in names.split():
+            homes[name].add(source)
+    listed = {tuple(line.split("\t")[:2]) for line in (PORTING / "structure/public-calls.tsv").read_text().splitlines()[1:]}
+    data = {s.name for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.type == 1}
+    called, entries = set(), set()
+    for unit, fs in parts.items():
+        for f in fs:
+            shown = sorted({s.name for s in f.symbols if s.shndx and s.bind != LOCAL and s.visibility != HIDDEN and s.name in homes})
+            for k, a in enumerate(shown):
+                bad += [f"{f.label} has {a} and {b}, which are in two objects of musl" for b in shown[k + 1:] if not homes[a] & homes[b]]
+            if unit == ENTRIES:
+                entries |= set(shown)
+                others = {s.name for s in f.symbols if s.shndx == 0 and s.name in homes} - FREE - data
+                called |= {(a, b) for a in shown for b in others}
+    bad += [f"the entry {a} calls the public {b}, which public-calls.tsv does not have" for a, b in sorted(called - listed)]
+    bad += [f"the entry {a} does not call {b}, as public-calls.tsv says" for a, b in sorted(listed - called) if a in entries]
+    return bad
+
+
 def check(objects, archive, complete=True):
     """(what is wrong, counts); objects is {unit: bytes}, archive the bytes of libc.a. Without `complete` some units may be missing."""
     rows, index = members(archive)
@@ -454,6 +492,7 @@ def check(objects, archive, complete=True):
         bad += one_unit(unit, f, parts.get(unit, []), weak & set(strong), copies, places)
     hooks, lost = optional(whole, parts, places, complete)
     bad += lost
+    bad += replaceable(parts)
     named = collections.Counter((s.name, f.label) for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.bind != LOCAL)
     if named != index:
         bad.append(f"the index differs from the members: {[*(named - index)][:5]} {[*(index - named)][:5]}")

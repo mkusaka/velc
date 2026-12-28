@@ -6,6 +6,7 @@ the decision; the moves follow it step by step. The tables are in
 
 * `assignment.tsv` has one row for each unit and shared folder, and one for each file, function or static
   that goes elsewhere than its unit;
+* `public-calls.tsv` has the functions that call another public name as musl does;
 * `crates.tsv` says which crates each crate may use, and the order of the modules of `velc-thread`.
 
 `tools/structure/map.py check DIR` reads both, the source, and the unit objects in `DIR`. Every build for
@@ -17,7 +18,7 @@ x86-64 (`tools/build.sh`) and the group `verify` for AArch64 (`tools/aarch64/che
 * two crates define the same name and it is no hook, or a hook has only one definition;
 * a row puts something into `velc-misc` without a reason.
 
-It also has to refuse 15 tables with one planted error each. So a new unit needs a row before it can be integrated.
+It also has to refuse 17 tables with one planted error each. So a new unit needs a row before it can be integrated.
 
 **[P]** marks what was measured with a prototype of five units (cancel, tsd, wait, thread_sync_extra and
 thread as ten crates); other units may differ.
@@ -111,22 +112,33 @@ It must not become the place for whatever is left. A unit goes there only with a
 
 * One crate `velc-c`, one file for each C header, one function for each name.
 * Of 1,657 names in the proof map, 1,483 have their entry outside `verus!` on AArch64 and 1,435 on x86-64. The
-  way in is used already, for instance in `velc-wmem`: `#[verifier::assume_unsupported_attributes]` lets Verus
-  take `#[unsafe(no_mangle)]`, and the function has `requires` about the pointers of the C caller. The entry
-  then only lends them (`Room`, `Text`) and calls the proven function.
+  way in is used in `velc-c/src/wchar.rs`: `#[verifier::assume_unsupported_attributes]` lets Verus
+  take `#[unsafe(no_mangle)]`, and the entry has the `requires` of the function that it calls, about the pointers
+  of the C caller. That function lends them (`Room`, `Text`).
 * So an entry moves in two commits: first as ordinary Rust with the move, then into `verus!` with its
   contract. The second needs that the Rust function has a contract; for the others the entry stays outside,
   and the proof map shows it.
 * rustc gives each function its own section and the cutter makes a member of each section **[P]**; `verus!`
   changes nothing of that. Aliases (`.weak`, `.set`) stay in `global_asm!` beside the entry, outside `verus!`;
   they need the same object, so an alias is never in another crate than its target.
-* An entry must not call another entry, or replacing one would need both.
+* An entry calls another public name only where musl does so: a program with a function of this name reaches both,
+  as with musl. `public-calls.tsv` lists each pair: `wcsdup` calls `wcslen` and `wmemcpy`, and `ldexpl` calls
+  `scalbnl`. `tools/archive_check.py` refuses an entry that names any other public function, except the family of malloc
+  and the copies that the compiler makes, and one that does not call what the list says. `map.py` lets a unit below call an
+  entry only by this list.
+* **Two public names are in one member only if they are in one object of musl.** A program may have a function of its
+  own for one of them and use the other; with both in one member it would not link. LLVM joins two functions with the same
+  instructions into one with two names, and `ldexp` and `scalbn` would be such a pair if the body of both stood in the entry.
+  `tools/archive_check.py` compares every member with `musl-map.tsv`.
 * Variadic functions keep their few lines of assembly in `velc-c`, in front of a proven function with a `va_list`.
 * Functions that are only assembly, mostly long double on x86-64, get an entry like all others. Where the jump
   can be measured, as perhaps for `sqrt`, `fabs` and `lrint`, their assembly stands in the entry itself; they
   never keep a public name in `velc-math`.
 
-The cost is one jump for each call **[P]**.
+Without `#[inline]` an entry is one jump, on x86-64 through an address in memory: 4 or 6 bytes and about 0.3 ns for each
+call. A function that only its entry uses is `#[inline]` in its crate, with the private helpers that it needs, and then the
+entry has the instructions that the unit had. This was measured with wmem, dup and scale. `ldexp` and `ldexpf` are the
+exception, for the reason above.
 
 ## The eleven edges of the cycles
 
@@ -172,8 +184,8 @@ The layers need more moves than the cycles, because other edges went upwards too
 
 ## Inlining
 
-By default an entry jumps, and nothing is `#[inline]` for speed without a measurement: for the unlock of a
-mutex it was worse **[P]**.
+By default an entry of a function with other users jumps, and nothing is `#[inline]` for speed without a
+measurement: for the unlock of a mutex it was worse **[P]**.
 
 | Path | Inline |
 |---|---|
