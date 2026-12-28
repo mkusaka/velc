@@ -676,7 +676,8 @@ class Bench:
         shutil.rmtree(self.prefix, ignore_errors=True)
         shutil.copytree(unit.args.sdk, self.prefix, symlinks=True)
         self.shared = None
-        if any("dynamic" in c for k, c in commands if k == "test"):
+        # A test may start programs that load libc.so, and nothing in its command says so.
+        if any("{velc}" in c or "{sdk}" in c for k, c in commands if k == "test"):
             every = unit.work / "objects"
             shutil.rmtree(every, ignore_errors=True)
             every.mkdir()
