@@ -44,6 +44,8 @@ def main():
     parser.add_argument("--out", type=pathlib.Path)
     parser.add_argument("only", nargs="*", help="packets or answers")
     args = parser.parse_args()
+    if unknown := set(args.only) - {"packets", "answers"}:
+        raise SystemExit(f"no such tests: {sorted(unknown)}")
     report = {}
     with tempfile.TemporaryDirectory(prefix="dns-") as scratch:
         work = pathlib.Path(scratch)

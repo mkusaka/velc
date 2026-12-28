@@ -232,8 +232,11 @@ def main():
             extra = row.get("missing") or row.get("detail") or [row["musl"][0], row["velc"][0], (row["velc"][1] + row["velc"][2])[:110]]
             print(row["category"], name, str(extra)[:170])
     print(f"total {len(rows)}:", dict(counts))
-    # A run that compared nothing is no success.
-    return bool(not counts["match"] or counts["different"] + counts["undetermined"] + counts["unimplemented"])
+    # A run that compared nothing is no success, nor is a name without a match.
+    empty = [n for n in args.only if rows.get(n, {}).get("category") != "match"]
+    if empty:
+        print("no match:", {n: rows.get(n, {}).get("category", "no such case") for n in empty})
+    return bool(not counts["match"] or empty or counts["different"] + counts["undetermined"] + counts["unimplemented"])
 
 
 if __name__ == "__main__":

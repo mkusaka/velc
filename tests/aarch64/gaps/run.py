@@ -158,6 +158,8 @@ def main():
     a = p.parse_args()
     if platform.machine() != "aarch64":
         raise SystemExit("native aarch64 required")
+    if unknown := set(a.only) - set(TESTS) - {n.split()[0] for n in TESTS}:
+        raise SystemExit(f"no such tests: {sorted(unknown)}")
     names = [n for n in TESTS if not a.only or n in a.only or n.split()[0] in a.only]
     report = {}
     with tempfile.TemporaryDirectory(prefix="velc-gaps-") as work, \
@@ -185,13 +187,17 @@ def main():
                   + (f", musl's own output varies: equal to its run {varies + 1}" if varies else ""), flush=True)
             for d in delta[:a.show]:
                 print("   ", d[:300])
+    # Two sides that fail alike compare nothing.
+    failed = [n for n, r in report.items() if r["exit"] != ["exit 0"]]
+    if failed:
+        print("no success of the reference:", failed)
     total = collections.Counter()
     for r in report.values():
         total.update(match=r["match"], different=r["different"])
     print(f"tests {len(report)}: {dict(total)}")
     if a.out:
         a.out.write_text(json.dumps({"tests": report}, indent=1) + "\n")
-    return bool(total["different"])
+    return bool(total["different"] or failed)
 
 
 if __name__ == "__main__":
