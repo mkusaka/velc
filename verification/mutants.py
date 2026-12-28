@@ -1155,6 +1155,9 @@ ROWS = [
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
     ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
     ("jump", "standalone.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
+    ("velc-math", "scalb.rs", "route", "if xx>inf||ff>inf {0}", "if xx>inf||ff>inf {1}"),
+    ("velc-math", "scalb.rs", "limit", "if f&s!=0 {-65000}", "if f&s!=0 {65000}"),
+    ("velc-math", "significand.rs", "residence_exp", "if e==i32::MIN {e}", "if e==i32::MIN {0}"),
     # Another split of the same power: the sum of the steps and every bound still hold.
     ("velc-bytes", "scale.rs", "plan", "Plan{stage:(2*bias)as u32,final_word:(n+bias)as u32,repeat:times}",
      "if times==1&&n<bias{Plan{stage:(2*bias-1)as u32,final_word:(n+bias+1)as u32,repeat:times}}"

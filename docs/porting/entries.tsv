@@ -2990,10 +2990,10 @@ roundl	aarch64	quad	code	-	-
 roundl	x86_64	round80	code	-	velc_round80::round_plan
 sbrk	aarch64	dirfd	code	-	!system-call __errno_location
 sbrk	x86_64	dirfd	code	-	!system-call __errno_location
-scalb	aarch64	scalb	code	-	scalbn
-scalb	x86_64	scalb	code	-	rint scalbn
-scalbf	aarch64	scalb	code	-	rintf scalbnf
-scalbf	x86_64	scalb	code	-	rintf scalbnf
+scalb	aarch64	velc_c	code	-	scalbn
+scalb	x86_64	velc_c	code	-	rint scalbn
+scalbf	aarch64	velc_c	code	-	rintf scalbnf
+scalbf	x86_64	velc_c	code	-	rintf scalbnf
 scalbln	aarch64	velc_c	code	-	-
 scalbln	x86_64	velc_c	code	-	-
 scalblnf	aarch64	velc_c	code	-	-
@@ -3212,10 +3212,10 @@ signalfd	aarch64	event	code	-	!system-call __errno_location
 signalfd	x86_64	event	code	-	!system-call __errno_location
 signgam	aarch64	lgammar	data	__signgam	-
 signgam	x86_64	lgammar	data	__signgam	-
-significand	aarch64	significand	code	-	ilogb scalbn
-significand	x86_64	significand	code	-	ilogb scalbn
-significandf	aarch64	significand	code	-	ilogbf scalbnf
-significandf	x86_64	significand	code	-	ilogbf scalbnf
+significand	aarch64	velc_c	code	-	ilogb scalbn
+significand	x86_64	velc_c	code	-	ilogb scalbn
+significandf	aarch64	velc_c	code	-	ilogbf scalbnf
+significandf	x86_64	velc_c	code	-	ilogbf scalbnf
 sigorset	aarch64	sigmask	code	-	-
 sigorset	x86_64	sigmask	code	-	-
 sigpause	aarch64	signal	code	-	__errno_location sigprocmask sigsuspend

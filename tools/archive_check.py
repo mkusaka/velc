@@ -462,7 +462,7 @@ def replaceable(parts):
     rows = [line.split("\t") for line in (PORTING / "structure/public-calls.tsv").read_text().splitlines()[1:]]
     listed = {(function, name) for _, function, name, musl, _ in rows if musl}  # An entry makes no other call.
     data = {s.name for fs in parts.values() for f in fs for s in f.symbols if s.shndx and s.type == 1}
-    called, entries = set(), set()
+    called, entries, instructions = set(), set(), set()
     for unit, fs in parts.items():
         for f in fs:
             shown = sorted({s.name for s in f.symbols if s.shndx and s.bind != LOCAL and s.visibility != HIDDEN and s.name in homes})
@@ -472,8 +472,18 @@ def replaceable(parts):
                 entries |= set(shown)
                 others = {s.name for s in f.symbols if s.shndx == 0 and s.name in homes} - FREE - data
                 called |= {(a, b) for a in shown for b in others}
-    bad += [f"the entry {a} calls the public {b}, which public-calls.tsv does not have" for a, b in sorted(called - listed)]
-    bad += [f"the entry {a} does not call {b}, as public-calls.tsv says" for a, b in sorted(listed - called) if a in entries]
+                # LLVM lowers the double rint in scalb to FRINTX on AArch64, as in
+                # the old unit. Require that instruction, not a new public call.
+                if f.machine == AARCH64 and "scalb" in shown:
+                    s = next(s for s in f.symbols if s.name == "scalb" and s.shndx)
+                    body = f.sections[s.shndx].data[s.value:s.value + s.size]
+                    if sum(word & 0xfffffc00 == 0x1e674000 for word, in struct.iter_unpack("<I", body)) != 1:
+                        bad.append("the AArch64 entry scalb must have one double FRINTX")
+                    instructions.add(("scalb", "rint"))
+    bad += [f"the entry {a} has no source row for {b}" for a, b in sorted(instructions - listed)]
+    required = listed - instructions
+    bad += [f"the entry {a} calls the public {b}, which public-calls.tsv does not have for this target" for a, b in sorted(called - required)]
+    bad += [f"the entry {a} does not call {b}, as public-calls.tsv says" for a, b in sorted(required - called) if a in entries]
     return bad
 
 

@@ -481,7 +481,10 @@ def calls_by_name(path, function, name):
             body = re.search(rf"(?ms)^{label}:[ \t]*$(.*?)^[ \t]*\.size[ \t]+{label},", code(path))
         return bool(body and re.search(rf"\b(?:jmp|call|bl?)\s+{re.escape(name)}\b", body[1]))
     given = any(made == function and re.search(rf"\b{re.escape(name)}\b", rest) for _, made, rest in by_macro(path))
-    return bool(declares(path, name) or imported_declaration(path, name)) and (given or function in sayers(path, name, True))
+    # An entry may call another entry defined in the same file by its C name.
+    entry = path.startswith("crates/velc-c/src/") and re.search(
+        rf'#\[unsafe\(no_mangle\)\]\s*pub (?:unsafe )?extern "C" fn {re.escape(name)}\(', code(path))
+    return bool(declares(path, name) or imported_declaration(path, name) or entry) and (given or function in sayers(path, name, True))
 
 
 def named_calls(rows, home):
@@ -709,7 +712,7 @@ def planted(symbols, source):
         ("no such call any more, remove the row: crates/velc-c/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
         ("no such call any more, remove the row: crates/velc-fma80/src/fma80.S: fmal calls scalbn",
          call("fma", "scalbn", place="crates/velc-fma80/src/fma80.S", function="fmal")),
-        ("no such call any more, remove the row: crates/velc-scalb/src/standalone.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),
+        ("no such call any more, remove the row: crates/velc-c/src/math.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),
         ("either musl makes the call or it is there until a unit moves: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{until: "dup"})),
         ("src/string/wcslen of musl has no such function: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{"musl source": "src/string/wcslen"})),
         ("dup is not the unit of the file: crates/velc-glob/src/system.rs: new calls strndup", call("new", "strndup", **{until: "dup"})),

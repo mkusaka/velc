@@ -347,8 +347,8 @@ math/rintl.c:rintl	crates/velc-quad/src/basic.rs:rintl	3	same	tests/math-edges/e
 math/round.c:round	crates/velc-math/src/rounding.rs:round	6	same	tests/math-edges/edges.c	x86-64 only
 math/roundf.c:roundf	crates/velc-math/src/rounding.rs:roundf	6	same	tests/math-edges/edges.c	x86-64 only
 math/roundl.c:roundl	crates/velc-quad/src/basic.rs:roundl crates/velc-round80/src/round80.S:roundl	6	same	tests/math-edges/edges.c	
-math/scalb.c:scalb	crates/velc-scalb/src/standalone.rs:scalb	7	same	tests/math-edges/edges.c	
-math/scalbf.c:scalbf	crates/velc-scalb/src/standalone.rs:scalbf	7	same	tests/math-edges/edges.c	
+math/scalb.c:scalb	crates/velc-math/src/scalb.rs:apply64	7	same	tests/math-edges/edges.c	
+math/scalbf.c:scalbf	crates/velc-math/src/scalb.rs:apply32	7	same	tests/math-edges/edges.c	
 math/scalbln.c:scalbln	crates/velc-bytes/src/scale.rs:scalbln	2	same	tests/math-edges/edges.c	
 math/scalblnf.c:scalblnf	crates/velc-bytes/src/scale.rs:scalblnf	2	same	tests/math-edges/edges.c	
 math/scalblnl.c:scalblnl	crates/velc-quad/src/soft.rs:scalblnl crates/velc-c/src/binary80.S:scalblnl	2	same	tests/math-edges/edges.c	
@@ -356,8 +356,8 @@ math/scalbn.c:scalbn	crates/velc-bytes/src/scale.rs:scalbn	6	same	tests/math-edg
 math/scalbnf.c:scalbnf	crates/velc-bytes/src/scale.rs:scalbnf	6	same	tests/math-edges/edges.c	
 math/scalbnl.c:scalbnl	crates/velc-quad/src/soft.rs:scalbnl crates/velc-c/src/binary80.S:scalbnl	6	same	tests/math-edges/edges.c	
 math/signgam.c:__signgam	crates/velc-lgammar/src/plain_aarch64.S:__signgam crates/velc-lgammar/src/plain.S:__signgam	0	same	tests/math-edges/edges.c	also signgam
-math/significand.c:significand	crates/velc-significand/src/standalone.rs:significand	0	same	tests/math-edges/edges.c	
-math/significandf.c:significandf	crates/velc-significand/src/standalone.rs:significandf	0	same	tests/math-edges/edges.c	
+math/significand.c:significand	crates/velc-c/src/math.rs:significand	0	same	tests/math-edges/edges.c	
+math/significandf.c:significandf	crates/velc-c/src/math.rs:significandf	0	same	tests/math-edges/edges.c	
 math/sin.c:sin	crates/velc-trig/src/standalone.rs:sin	7	same	tests/math-edges/edges.c	
 math/sincos.c:sincos	crates/velc-trig/src/standalone.rs:sincos	8	same	tests/math-edges/edges.c	
 math/sincosf.c:sincosf	crates/velc-trig32/src/standalone.rs:sincosf	18	same	tests/math-edges/edges.c	

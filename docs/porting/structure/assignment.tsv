@@ -94,7 +94,6 @@ unit resolver	velc-net	3	19
 unit rng	velc-os	2	7		
 unit round80	velc-math	3	14		
 unit runtime	velc-thread	2	5	process	start and exit of the process set up and end the first thread; most of the rest is TLS
-unit scalb	velc-math	3	11		
 unit scan	velc-stdio	3	18		
 unit search	velc-misc	3	21		hash tables of the caller; only programs use it
 unit select80	velc-math	3	11		
@@ -103,7 +102,6 @@ unit setxid	velc-os	2	10
 unit shadow	velc-misc	3	20		as accounts
 unit sigmask	velc-thread	2	5	mask	
 unit signal	velc-thread	2	5	signal	
-unit significand	velc-math	3	11		
 unit sigwait	velc-thread	2	5	sigwait	
 unit spawn	velc-os	2	7		
 unit sqrt	velc-math	3	11		

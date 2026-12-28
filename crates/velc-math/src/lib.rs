@@ -3,3 +3,5 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod bits;
+pub mod scalb;
+pub mod significand;

@@ -9802,8 +9802,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "scalb::route",
-      "scalb::limit"
+      "velc_math::scalb::route",
+      "velc_math::scalb::limit"
     ],
     "property": "Concrete raw NaN/infinity route, finite exponent clamp; subnormal DAZ handling is delegated to the owned rint/rintf decision anchored separately.",
     "trust": "Hardware rounding comparison, masked status, owned rint/rintf DAZ refinement and ABI, and owned scaling are native-tested, not end-to-end proved.",
@@ -9816,7 +9816,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "significand::residence_exp"
+      "velc_math::significand::residence_exp"
     ],
     "property": "Actual exponent transform preserves INT_MIN and cancels all finite binary32/64 exponents without overflow.",
     "trust": "Owned ilogb/scaling, raw ABI and floating behavior are tested but not fully proved by the exponent transform.",

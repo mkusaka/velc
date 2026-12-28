@@ -101,8 +101,6 @@ STATIC = {
     "cpow": "cpow",
     "hyper80": "hyper80",
     "invhyper80": "invhyper80",
-    "significand": "significand",
-    "scalb": "scalb",
     "exp10": "exp10",
     "gamma": "gamma",
     "lgammar": "lgammar",

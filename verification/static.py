@@ -144,8 +144,6 @@ units = {
     "select80": (2, {"":"nan route"}),
     "cexp": (20, {"":"route route64 scale","csinh":"rotate_sign hyper_route","ctanh":"tanh_route flipped","catan":"atanh_rotate64 atanh_enter32 atanh_leave32","casin":"lower_lip"}),
     "exp10": (5, {"":"index64 index32 exp10l_slot"}),
-    "scalb": (2, {"":"route limit"}),
-    "significand": (1, {"":"residence_exp"}),
     "invhyper80": (3, {"":"asinh_route acosh_route atanh_route"}),
     "hyper80": (4, {"":"sinh_route cosh_route tanh_route"}),
     "cpow": (3, {"":"kind box_inf drop_nan"}),
@@ -602,7 +600,7 @@ crate_words = {
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
-    "velc-c/src/math.rs": {"unsafe": 12, "no_mangle": 12, "extern": 12, "global_asm!": 2, "include_str!": 1},
+    "velc-c/src/math.rs": {"unsafe": 21, "no_mangle": 16, "extern": 17, "global_asm!": 2, "include_str!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
@@ -649,6 +647,7 @@ crate_words = {
     "velc-math/src/near.rs": {"unsafe": 10, "asm!": 6, "no_mangle": 4, "extern": 4},
     "velc-math/src/rounding.rs": {"unsafe": 28, "asm!": 8, "no_mangle": 16, "extern": 16, "link_section": 4},
     "velc-math/src/rounding_aarch64.rs": {"unsafe": 3, "no_mangle": 2, "extern": 2, "link_section": 1},
+    "velc-math/src/scalb.rs": {"unsafe": 5, "asm!": 5},
     "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
@@ -689,7 +688,7 @@ crate_proofs = {("velc-base", "aarch64"): (134, "alone::Raw::clone arch::valist:
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
-                **{("velc-math", m): (10, "bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32") for m in ("aarch64", "x86_64")},
+                **{("velc-math", m): (25, "scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

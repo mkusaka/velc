@@ -87,6 +87,9 @@ def file_for(name):
 
 
 def full_name(raw):
+    # The shared math module still belongs to core; use the full crate name for its new neighbour.
+    if raw.startswith("velc_math::"):
+        return raw
     return ("velc::" if raw.startswith(("memory::", "strings::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
 
 

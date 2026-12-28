@@ -105,8 +105,7 @@ erf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 hyper	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 remquo	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 cpow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-significand	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-scalb	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
+velc-math	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 exp10	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 gamma	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 lgammar	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

@@ -5,10 +5,10 @@ crates/velc-c/src/binary80.S	ldexpl	scalbnl	src/math/ldexpl
 crates/velc-fma80/src/fma80.S	fmal	scalbnl	src/math/fmal	
 crates/velc-pow80/src/pow80.S	powl	scalbnl	src/math/powl	
 crates/velc-fma64/src/standalone.rs	fma	scalbn	src/math/fma	
-crates/velc-scalb/src/standalone.rs	scalb	scalbn	src/math/scalb	
-crates/velc-scalb/src/standalone.rs	scalbf	scalbnf	src/math/scalbf	
-crates/velc-significand/src/standalone.rs	significand	scalbn	src/math/significand	
-crates/velc-significand/src/standalone.rs	significandf	scalbnf	src/math/significandf	
+crates/velc-c/src/math.rs	scalb	scalbn	src/math/scalb	
+crates/velc-c/src/math.rs	scalbf	scalbnf	src/math/scalbf	
+crates/velc-c/src/math.rs	significand	scalbn	src/math/significand	
+crates/velc-c/src/math.rs	significandf	scalbnf	src/math/significandf	
 crates/velc-tmpname/src/standalone.rs	tempnam	strdup	src/stdio/tempnam	
 crates/velc-posix/src/posix.rs	get_current_dir_name	strdup	src/misc/get_current_dir_name	
 crates/velc-glob/src/system.rs	new	strndup		glob
@@ -27,3 +27,7 @@ crates/velc-strtod/src/wide_source.rs	__velc_wcstold80	feraiseexcept		strtod
 crates/velc-strtod/src/binary80.rs	__velc_strtold80	feraiseexcept		strtod
 crates/velc-strtod/src/binary80.rs	__velc_scan_float80	feraiseexcept		strtod
 crates/velc-strtod/src/binary80.rs	__velc_scan_limbs	feraiseexcept		strtod
+crates/velc-c/src/math.rs	scalb	rint	src/math/scalb	
+crates/velc-c/src/math.rs	scalbf	rintf	src/math/scalbf	
+crates/velc-c/src/math.rs	significand	ilogb	src/math/significand	
+crates/velc-c/src/math.rs	significandf	ilogbf	src/math/significandf	
