@@ -619,7 +619,7 @@ def planted(symbols, source):
         ("no such crate and layer: unit sem", change("unit sem", layer="1")),
         ("velc-os uses velc-stdio, which is not below it", change("velc-os", uses="velc-base velc-lock velc-bytes velc-alloc velc-thread velc-stdio")),
         ("no unit includes velc-nothing any more", change("velc-base", shared="velc-nothing")),
-        ("crates/velc-rt/src/lib.rs is compiled by units and by a crate, and defines the static __velc_vm_lock", change("velc-base", shared="velc-rt")),
+        ("crates/velc-rt/src/lib.rs is compiled by units and by a crate, and defines the static __velc_cancel_lease_fork_child", change("velc-base", shared="velc-rt")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
         ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
         # It calls fdopen by another name.

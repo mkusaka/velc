@@ -10,7 +10,11 @@ use crate::words::{own_errno, terminated};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
-use velc_lock::alone::{Alone, Raw, Settled};
+use velc_lock::{
+    alone::{Alone, Raw, Settled},
+    threads::{__velc_live_threads, __velc_threads_first, __velc_threads_lock, __velc_xid_mode},
+    vm::__velc_vm_lock,
+};
 use vstd::prelude::*;
 
 const EBUSY: usize = 16;
@@ -501,25 +505,10 @@ struct Template {
     canary: usize,
 }
 static TLS_TEMPLATE: Settled<Option<Template>> = Settled::new(None);
-#[unsafe(no_mangle)]
-static __velc_live_threads: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
-/// The words of `velc-lock/src/vm.rs`.
-#[unsafe(no_mangle)]
-static __velc_vm_lock: [core::sync::atomic::AtomicU32; 2] =
-    [const { core::sync::atomic::AtomicU32::new(0) }; 2];
-/// The lock and the list of `velc-lock/src/threads.rs`.
-#[unsafe(no_mangle)]
-static __velc_threads_lock: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
-#[unsafe(no_mangle)]
-static __velc_threads_first: core::sync::atomic::AtomicUsize =
-    core::sync::atomic::AtomicUsize::new(0);
 
 #[path = "loaded.rs"]
 mod loaded;
 
-// Single-thread identity changes are serialized with native thread creation.
-#[unsafe(no_mangle)]
-static __velc_xid_mode: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 #[unsafe(no_mangle)]
 extern "C" fn __velc_initial_auxv() -> *const usize {
     // It is initialized before calling C main and never changed afterwards;
@@ -528,12 +517,7 @@ extern "C" fn __velc_initial_auxv() -> *const usize {
 }
 
 core::arch::global_asm!(
-    ".hidden __velc_live_threads",
-    ".hidden __velc_vm_lock",
-    ".hidden __velc_threads_lock",
-    ".hidden __velc_threads_first",
     ".hidden __velc_cancel_lease_fork_child",
-    ".hidden __velc_xid_mode",
     ".hidden __velc_initial_auxv",
     ".hidden __velc_thread_allocate",
     ".hidden __velc_tsd_slots",

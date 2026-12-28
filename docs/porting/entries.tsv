@@ -572,8 +572,8 @@ __velc_lgamma_sindf	x86_64	trig32	code	-	-
 __velc_lgammal_cos	x86_64	trig80	code	-	velc_trig80::refine80
 __velc_lgammal_r	aarch64	quad	code	__lgammal_r lgammal_r	<velc_quad::soft::Q>::narrow lgamma_r
 __velc_lgammal_sin	x86_64	trig80	code	-	-
-__velc_live_threads	aarch64	runtime	data	-	-
-__velc_live_threads	x86_64	runtime	data	-	-
+__velc_live_threads	aarch64	velc_lock	data	-	-
+__velc_live_threads	x86_64	velc_lock	data	-	-
 __velc_loader_start	aarch64	ldso	code	-	__velc_ld_main _exit velc_ldso::state::APP
 __velc_loader_start	x86_64	runtime	code	-	-
 __velc_locale_fork_gate	aarch64	mb	code	-	!system-call velc_lock::sleeping::wait velc_mb::multibyte::locale_map::LOCK
@@ -747,12 +747,12 @@ __velc_thread_renew	aarch64	thread	code	-	!system-call _Exit __velc_tls_reset __
 __velc_thread_renew	x86_64	thread	code	-	!system-call _Exit __velc_tls_reset __velc_tsd_destructors
 __velc_threads_enter	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_enter	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
-__velc_threads_first	aarch64	runtime	data	-	-
-__velc_threads_first	x86_64	runtime	data	-	-
+__velc_threads_first	aarch64	velc_lock	data	-	-
+__velc_threads_first	x86_64	velc_lock	data	-	-
 __velc_threads_leave	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
-__velc_threads_lock	aarch64	runtime	data	-	-
-__velc_threads_lock	x86_64	runtime	data	-	-
+__velc_threads_lock	aarch64	velc_lock	data	-	-
+__velc_threads_lock	x86_64	velc_lock	data	-	-
 __velc_timejoin	aarch64	thread	code	pthread_timedjoin_np	!system-call __velc_cancel_checkpoint velc_thread::finish
 __velc_timejoin	x86_64	thread	code	pthread_timedjoin_np	!system-call __velc_cancel_checkpoint velc_thread::finish
 __velc_timezone_fork_gate	aarch64	process	code	-	-
@@ -789,8 +789,8 @@ __velc_valloc	aarch64	allocator	code	valloc	__getauxval aligned_alloc
 __velc_valloc	x86_64	allocator	code	valloc	__getauxval aligned_alloc
 __velc_vfork_error	aarch64	procfd	code	-	__errno_location
 __velc_vfork_error	x86_64	procfd	code	-	__errno_location
-__velc_vm_lock	aarch64	runtime	data	-	-
-__velc_vm_lock	x86_64	runtime	data	-	-
+__velc_vm_lock	aarch64	velc_lock	data	-	-
+__velc_vm_lock	x86_64	velc_lock	data	-	-
 __velc_vmon	aarch64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
 __velc_vmon	x86_64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
 __velc_vmon_l	aarch64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
@@ -812,8 +812,8 @@ __velc_wscan_unget	aarch64	stdio	code	-	-
 __velc_wscan_unget	x86_64	stdio	code	-	-
 __velc_wscan_unlock	aarch64	stdio	code	-	!system-call
 __velc_wscan_unlock	x86_64	stdio	code	-	!system-call
-__velc_xid_mode	aarch64	runtime	data	-	-
-__velc_xid_mode	x86_64	runtime	data	-	-
+__velc_xid_mode	aarch64	velc_lock	data	-	-
+__velc_xid_mode	x86_64	velc_lock	data	-	-
 __wcscoll_l	aarch64	core	code	wcscoll_l	-
 __wcscoll_l	x86_64	core	code	wcscoll_l	-
 __wcsftime_l	aarch64	strftime	code	wcsftime_l	__velc_current_zone_name __velc_lctrans velc_strftime::expansion velc_strftime::wide::append wcstoul

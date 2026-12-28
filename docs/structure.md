@@ -148,8 +148,8 @@ The layers need more moves than the cycles, because other edges went upwards too
 |---|---|---|
 | errno, plain `read`/`open`/`close`, `getenv`, auxiliary vector | `velc-base` | used below the threads |
 | `vdso.rs`, `__clock_gettime` | `velc-base` | timed waits |
-| words of the locks on maps and threads | `velc-lock` | a word stands with its protocol |
-| `__velc_xid_mode` | `velc-lock` | a flag without a protocol: no proof reads it. It stands with the list of threads, whose creation sets it |
+| words of the locks on maps and threads (done) | `velc-lock` | a word stands with its protocol |
+| `__velc_xid_mode` (done) | `velc-lock` | a flag without a protocol: no proof reads it. It stands with the list of threads, whose creation sets it |
 | `read`, `write`, `close`, `dup`, ... of `runtime` | `velc-os` | start code does not need them |
 | `sockets.rs` | `velc-os` | `syslog` and `mq_notify` need sockets, not the resolver |
 | `getdate`, `initgroups` | `velc-misc` | they read files |
@@ -231,7 +231,7 @@ still include it. If there are none any more, the check fails until the files ar
 
 The folder may already be that of the crate, as `velc-lock` had it until its last user imported it. A file compiled both ways must not define a static: the
 library would have two, and two threads could take two different locks for one. `map.py check` refuses it, so the
-five words of `velc-lock` move after that. A `Lock` of a unit and one of the crate are two types; no proof about one speaks of
+five words of `velc-lock` moved after that. A `Lock` of a unit and one of the crate are two types; no proof about one speaks of
 the other.
 
 A function that makes a right from nothing, such as `live_signed`, is `pub` in `velc-lock` because units call it.

@@ -6,17 +6,25 @@
 //!
 //! No proof speaks of this lock. Who holds it has every signal blocked, or every one but 34,
 //! which only a holder of the lock sends.
-use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering::*};
+use core::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering::*};
 use velc_base::gate::raw;
 
-unsafe extern "C" {
-    // In velc-rt, because a fork has to clear them.
-    static __velc_threads_lock: AtomicI32;
-    static __velc_threads_first: AtomicUsize;
-}
+// They are public for velc-rt, which gives them their first values again in the child of a fork.
+#[unsafe(no_mangle)]
+pub static __velc_live_threads: AtomicU32 = AtomicU32::new(1);
+#[unsafe(no_mangle)]
+pub static __velc_threads_lock: AtomicI32 = AtomicI32::new(0);
+#[unsafe(no_mangle)]
+pub static __velc_threads_first: AtomicUsize = AtomicUsize::new(0);
+/// Single-thread identity changes are serialized with native thread creation. A flag without
+/// a protocol: no proof reads it.
+#[unsafe(no_mangle)]
+pub static __velc_xid_mode: AtomicU32 = AtomicU32::new(0);
 core::arch::global_asm!(
+    ".hidden __velc_live_threads",
     ".hidden __velc_threads_lock",
-    ".hidden __velc_threads_first"
+    ".hidden __velc_threads_first",
+    ".hidden __velc_xid_mode"
 );
 
 // Offsets in the thread record of `velc-thread`.
@@ -26,13 +34,11 @@ pub const BACK: usize = 312;
 
 #[inline]
 fn word() -> &'static AtomicI32 {
-    // SAFETY: a static of the runtime.
-    unsafe { &__velc_threads_lock }
+    &__velc_threads_lock
 }
 #[inline]
 pub fn first() -> &'static AtomicUsize {
-    // SAFETY: as above.
-    unsafe { &__velc_threads_first }
+    &__velc_threads_first
 }
 #[inline]
 fn call(n: usize, a: [usize; 6]) {

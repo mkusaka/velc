@@ -159,10 +159,10 @@ pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
 """)
     vm = read(VM)
     vm = vm[:vm.index("#[inline(always)]\nfn call(")]
-    (tree / "vm.rs").write_text(vm.replace(block(vm, "unsafe extern"), """loom::lazy_static! {
+    (tree / "vm.rs").write_text(vm.replace(vm[vm.index("#[unsafe(no_mangle)]\npub static"):vm.index("core::arch::global_asm!")], """loom::lazy_static! {
     static ref __velc_vm_lock: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
 }
-""").replace("unsafe { &__velc_vm_lock }", "&*__velc_vm_lock").replace('core::arch::global_asm!(".hidden __velc_vm_lock");', "") + """
+""").replace("] = &__velc_vm_lock;", "] = &*__velc_vm_lock;").replace('core::arch::global_asm!(".hidden __velc_vm_lock");', "") + """
 fn call(word: &AtomicU32, operation: usize, value: u32) {
     if operation == 129 { crate::kernel::wake(core::ptr::from_ref(word).addr(), value as usize) } else { crate::kernel::wait(word, value); }
 }

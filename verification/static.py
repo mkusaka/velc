@@ -609,10 +609,10 @@ crate_words = {
     "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 6, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
     # a pause, the futex call, and a lock that stays closed beyond a call
     "velc-lock/src/sleeping.rs": {"verifier::external_body": 1, "verifier::exec_allows_no_decreases_clause": 1, "unsafe": 4, "assume_new": 1, "asm!": 2},
-    # the list of the threads, which no proof has
-    "velc-lock/src/threads.rs": {"unsafe": 9, "extern": 1, "global_asm!": 1},
-    # the two words of the runtime and the futex call
-    "velc-lock/src/vm.rs": {"unsafe": 3, "extern": 1, "global_asm!": 1, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
+    # the list of the threads, their number and the mode, which no proof has
+    "velc-lock/src/threads.rs": {"unsafe": 10, "no_mangle": 4, "global_asm!": 1},
+    # the two words and the futex call
+    "velc-lock/src/vm.rs": {"unsafe": 2, "no_mangle": 1, "global_asm!": 1, "uninterp": 1, "verifier::external_body": 1, "assume_new": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::loop_isolation": 1, "asm!": 2},
     # the atomic operations, for each type of word
     "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4},
 }

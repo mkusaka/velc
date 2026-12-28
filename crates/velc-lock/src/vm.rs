@@ -42,11 +42,10 @@ pub mod guests {
 #[cfg(not(verus_keep_ghost))]
 use guests::*;
 
-unsafe extern "C" {
-    /// The threads that are counted, and the threads that wait for them. In
-    /// velc-rt, because a fork has to clear it.
-    static __velc_vm_lock: [AtomicU32; 2];
-}
+/// The threads that are counted, and the threads that wait for them. Public only for
+/// velc-rt, which clears it in the child of a fork.
+#[unsafe(no_mangle)]
+pub static __velc_vm_lock: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
 core::arch::global_asm!(".hidden __velc_vm_lock");
 
 futex::kernel_calls! {
@@ -64,7 +63,7 @@ verus! {
 #[inline(always)]
 pub uninterp spec fn names() -> Names;
 
-/// A static of the runtime, which only this file uses. A fork makes a new count for the
+/// The static above, which only this file uses. A fork makes a new count for the
 /// child, in which one thread is left that is not inside.
 #[verifier::external_body]
 #[inline(always)]
@@ -72,8 +71,7 @@ fn words() -> (r: (&'static AtomicU32, &'static AtomicU32, Tracked<&'static Coun
     ensures
         r.2@.constant() == names(), names().inside == unsigned::id(r.0), names().waiting == unsigned::id(r.1),
 {
-    // SAFETY: a static of the runtime.
-    let [inside, waiting] = unsafe { &__velc_vm_lock };
+    let [inside, waiting] = &__velc_vm_lock;
     (inside, waiting, Tracked::assume_new())
 }
 

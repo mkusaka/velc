@@ -102,9 +102,10 @@ WRITES = {
     },
 }
 STATICS = {"__velc_vm_lock": {
+    # The definition is here.
     "velc-lock/src/vm.rs": ["", "", "words"],
-    # The definition, and the child of a fork, which is alone.
-    "velc-rt/src/lib.rs": ["", "", "reset_thread_after_fork_or_start"],
+    # The import, and the child of a fork, which is alone.
+    "velc-rt/src/lib.rs": ["", "reset_thread_after_fork_or_start"],
 }}
 # Outside of a function there are only names of symbols.
 CALL, POINTER = "a system call, which gets the address of a word", "reads the record of the thread"
