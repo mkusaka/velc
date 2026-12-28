@@ -18,8 +18,6 @@ import subprocess
 import tempfile
 
 
-# The loop of scalbnl is in scalblnl on x86-64. Both are functions of ISO C, which a program may not define.
-JOINED = {"scalblnl"}
 NOTE = {"aarch64": b'.section .note.GNU-stack,"",%progbits\n', "x86_64": b'.section .note.GNU-stack,"",@progbits\n'}
 
 
@@ -94,7 +92,7 @@ def main():
         with futures.ThreadPoolExecutor(a.jobs) as pool:
             linked = dict(pool.map(replace, sample))
     wrong = [(n, side) for n, row in linked.items() for side in sides if bool(row[side]) != bool(predicted[side, n])]
-    worse = {n: predicted["velc", n] for n in names if predicted["velc", n] and not predicted["musl", n] and n not in JOINED}
+    worse = {n: predicted["velc", n] for n in names if predicted["velc", n] and not predicted["musl", n]}
     free = sum(not predicted["musl", n] for n in names)
     print(f"{len(names)} functions: {free} replaceable with musl, of these {len(worse)} not with velc; "
           f"{len(sample)} sampled links, {len(wrong)} against the prediction")
