@@ -41,6 +41,6 @@ one, as musl does.
 searches for new ones for hours, once a week or by hand, with another seed in each run. Its artifacts have `TARGET-findings.txt` and
 `TARGET-corpus.txt`; to take a corpus over, copy it to `corpus/`.
 
-Not reached by any target: `swprintf`, `dn_comp`, `strptime`, the files of
+Not reached by any target: `swprintf`, `dn_comp`, the files of
 passwd, group, shadow and mounts, and the bodies of functions that are missing in
 `docs/porting/checks/fuzz.tsv`. A row there says that some region of the function ran, not that it is right.

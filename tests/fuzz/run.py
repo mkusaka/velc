@@ -47,6 +47,7 @@ TARGETS = {
     "scanf": (["scan", "stdio"], ["scan", "stdio"], False),
     "tz": (["timezone", "civil"], ["timezone", "civil"], False),
     "tzif": (["timezone", "civil"], ["timezone", "civil"], False),
+    "strptime": (["strptime"], ["strptime"], False),
     "glob": (["glob"], ["glob"], False),
     "wordexp": (["wordexp"], ["wordexp"], True),
     "loader": (["ldso"], ["ldso"], False),
