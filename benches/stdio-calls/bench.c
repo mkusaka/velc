@@ -11,6 +11,7 @@
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #define FILE_SIZE (1 << 20)
 static FILE *null, *memory;
@@ -31,6 +32,24 @@ WRITES(b_putc, putc('x', null))
 WRITES(b_fputc, fputc('x', null))
 WRITES(b_printf, printf("%d", 12345))
 static uint64_t b_snprintf(long n, long a) { char s[64]; uint64_t r = 0; (void)a; while (n--) r += snprintf(s, sizeof s, "%d %s", 12345, "value"); return r; }
+#define FORMATS(name, ...) static uint64_t name(long n, long a) { char s[256]; uint64_t r = 0; (void)a; while (n--) r += snprintf(s, sizeof s, __VA_ARGS__); return r; }
+FORMATS(b_text, "%s: %-10s|%c", "name", "value", 'x')
+FORMATS(b_padded, "%08x %+6d %-12ld|", 0xbeef, 42, 123456789L)
+FORMATS(b_places, "%2$s %1$d", 12345, "value")
+FORMATS(b_real, "%g", 3.25)
+FORMATS(b_fixed, "%.2f", 1234.5678)
+static uint64_t b_asprintf(long n, long a) { uint64_t r = 0; (void)a; while (n--) { char *s; r += asprintf(&s, "%d %s", 12345, "value"); free(s); } return r; }
+static uint64_t b_swprintf(long n, long a) { wchar_t s[64]; uint64_t r = 0; (void)a; while (n--) r += swprintf(s, 64, L"%d %ls %s", 12345, L"value", "text"); return r; }
+#define SCANS(name, text, ...) static uint64_t name(long n, long a) { char s[64]; int i, j; double d; uint64_t r = 0; (void)a; (void)s; (void)i; (void)j; (void)d; \
+	while (n--) r += sscanf(text, __VA_ARGS__); return r; }
+SCANS(b_scan_int, "12 -345", "%d %d", &i, &j)
+SCANS(b_scan_word, "some words", "%63s", s)
+SCANS(b_scan_real, "3.25", "%lf", &d)
+SCANS(b_scan_set, "key=value;", "%31[a-z]=%31[^;]", s, s + 32)
+static uint64_t b_swscanf(long n, long a) { wchar_t s[64]; int i; uint64_t r = 0; (void)a; while (n--) r += swscanf(L"12 word", L"%d %63ls", &i, s); return r; }
+/* A line has 31 letters. */
+READS(b_fscanf, fscanf(memory, "%255s", data), EOF)
+READS(b_fwscanf, fwscanf(memory, L"%255s", data), EOF)
 READS(b_getc, getc(memory), EOF)
 READS(b_fgetc, fgetc(memory), EOF)
 READS(b_fgets, fgets(data, 256, memory), NULL)
@@ -45,6 +64,10 @@ static const struct { const char *name; uint64_t (*run)(long, long); long a; } C
 	{"getc", b_getc, 0}, {"fgetc", b_fgetc, 0}, {"fgets/32", b_fgets, 0}, {"fgets_unlocked/32", b_fgets_unlocked, 0},
 	{"fread/16", b_fread, 16}, {"fread/4096", b_fread, 4096}, {"fread_unlocked/16", b_fread_unlocked, 16},
 	{"printf/%d", b_printf, 0}, {"snprintf/%d_%s", b_snprintf, 0},
+	{"snprintf/%s_%-10s", b_text, 0}, {"snprintf/%08x_%+6d", b_padded, 0}, {"snprintf/%2$s_%1$d", b_places, 0},
+	{"snprintf/%g", b_real, 0}, {"snprintf/%.2f", b_fixed, 0}, {"asprintf/%d_%s", b_asprintf, 0}, {"swprintf/%d_%ls_%s", b_swprintf, 0},
+	{"sscanf/%d_%d", b_scan_int, 0}, {"sscanf/%s", b_scan_word, 0}, {"sscanf/%lf", b_scan_real, 0}, {"sscanf/%[]", b_scan_set, 0},
+	{"swscanf/%d_%ls", b_swscanf, 0}, {"fscanf/%s", b_fscanf, 0}, {"fwscanf/%s", b_fwscanf, 0},
 };
 #define COUNT (sizeof CASES / sizeof *CASES)
 
