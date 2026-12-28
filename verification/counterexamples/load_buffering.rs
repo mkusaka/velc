@@ -1,5 +1,5 @@
-// Each of two threads loads one word and then sets the other one, all relaxed. AArch64
-// lets both loads give 1. `left` and its twin for the other thread, with x and y
+// Each of two threads loads one word without an acquire and then sets the other one without
+// a release. AArch64 lets both loads give 1. `left` and its twin for the other thread, with x and y
 // the other way around, prove that this never happens.
 // The thread cannot do its second step with the eyes that it has.
 mod load_buffering {
@@ -28,7 +28,7 @@ impl InvariantPredicate<Names, Both> for Never {
 fn left(from: &AtomicU32, to: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Names, Both, Never>>,
     Tracked(mine): Tracked<GhostVar<int>>, Tracked(eyes): Tracked<Eyes>) -> (r: (u32, Tracked<GhostVar<int>>))
     requires
-        inv.constant().x == unsigned::id(from), inv.constant().y == unsigned::id(to), mine.id() == inv.constant().a, mine@ == -1, calm(eyes),
+        inv.constant().x == unsigned::id(from), inv.constant().y == unsigned::id(to), mine.id() == inv.constant().a, mine@ == -1, moored(eyes),
     ensures r.1@.id() == mine.id(), r.1@@ == r.0,
 {
     let tracked mut mine = mine;
@@ -39,9 +39,8 @@ fn left(from: &AtomicU32, to: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant
         got = v;
         proof { c.a.agree(&mine); c.a.update(&mut mine, v as int); }
     });
-    // NEW EYES
     open_atomic_invariant!(inv => c => {
-        let _ = exchange(to, 0, 1, Relaxed, Tracked(&mut c.y), Tracked(&mut eyes));
+        let _ = exchange(to, 0, 1, ORDER, Tracked(&mut c.y), Tracked(&mut eyes));
         proof { c.a.agree(&mine); }
     });
     (got, Tracked(mine))

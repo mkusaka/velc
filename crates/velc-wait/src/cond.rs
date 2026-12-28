@@ -109,7 +109,7 @@ fn words(node: *mut Links) -> (r: (*mut AtomicU32, *mut AtomicU32))
 
 /// A store to a word that somebody else may take away as soon as it is done. It is the first
 /// one after the word got its value, which is older for everybody who finds the word.
-/// It releases, so nothing the thread did before comes later. It leaves its word loose.
+/// It releases, so nothing the thread did before comes later.
 #[verifier::external_body]
 #[verifier::atomic]
 #[inline(always)]
@@ -119,7 +119,6 @@ fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracke
         order is Release,
     ensures
         final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int), wider(*old(_eyes), *final(_eyes)), moored(*final(_eyes)),
-        forall|x: int| #[trigger] final(_eyes).loose(x) ==> old(_eyes).loose(x) || x == old(w).id(),
     opens_invariants none
     no_unwind
 {
@@ -161,9 +160,8 @@ pub(super) enum Seen {
 }
 
 pub(super) struct Visitor<'a> {
+    /// 0 if the door is open.
     pub word: &'a AtomicU32,
-    /// The value of an open door.
-    pub done: u32,
     /// Null for a wait that nothing ends.
     pub until: *const Until,
     pub inv: Tracked<&'static Bell>,
@@ -181,7 +179,7 @@ impl Turns for Visitor<'_> {
     #[inline(always)]
     open(super) spec fn waits(self, kept: Tracked<Share>) -> bool {
         let k = self.inv@.constant();
-        k.word == unsigned::id(self.word) && self.done == open_value(k) && awaits(kept@, k)
+        k.word == unsigned::id(self.word) && awaits(kept@, k)
     }
 
     #[inline(always)]
@@ -201,14 +199,14 @@ impl Turns for Visitor<'_> {
         let tracked mut memory = None;
         let seen;
         open_atomic_invariant!(inv => c => {
-            seen = unsigned::recalled(self.word, Ghost(self.done), Tracked(&c.word));
+            seen = unsigned::recalled(self.word, Ghost(0), Tracked(&c.word));
             proof {
-                if seen == self.done {
+                if seen == 0 {
                     memory = Some(on_open(&mut c, mine.tracked_take(), inv.constant()));
                 }
             }
         });
-        if seen == self.done {
+        if seen == 0 {
             return Ok(Seen::Open(Tracked(memory.tracked_unwrap())));
         }
         let ends = self.until.addr() != 0;
@@ -250,7 +248,7 @@ fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(sha
     open_atomic_invariant!(inv => c => {
         proof { share = on_use(&mut c, share, inv.constant(), part()); }
         let ghost before = c;
-        store_at(ready, 1, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
+        store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
         proof {
             share = on_part(&mut c, share, inv.constant(), before, Some(given));
             open = Some(c.history.remember(c.history.all().len() - 1));
@@ -474,7 +472,7 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
     let tracked mut mine = mine;
     let mut wait = unlock;
     if unlock == 0 {
-        match enter(&mut Visitor { word: ready, done: 1, until, inv: Tracked(bell) }, Tracked(mine)) {
+        match enter(&mut Visitor { word: ready, until, inv: Tracked(bell) }, Tracked(mine)) {
             Seen::Open(memory) => {
                 let Tracked(memory) = memory;
                 let tracked (room, rest) = memory;
@@ -509,7 +507,7 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
         return (Outcome { unlock, wait, gave_up: true }, Tracked((room, links, state)),
             Tracked(Comer { who, body: Body { call, eyes } }));
     }
-    match enter(&mut Visitor { word: ready, done: 1, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
+    match enter(&mut Visitor { word: ready, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
         Seen::Open(memory) => {
             let Tracked(memory) = memory;
             let tracked (room, rest) = memory;
@@ -677,7 +675,7 @@ fn await_leavers(left: &AtomicU32, at: *mut AtomicU32, Tracked(bell): Tracked<&'
         let _ = subtract_at(at, AcqRel, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word));
         proof { mine = on_own(&mut c, mine, part_of, bell.constant(), before); }
     });
-    match enter(&mut Visitor { word: left, done: 0, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
+    match enter(&mut Visitor { word: left, until: ptr::null(), inv: Tracked(bell) }, Tracked(mine)) {
         Seen::Open(memory) => {
             let Tracked(memory) = memory;
             Tracked(memory.0)

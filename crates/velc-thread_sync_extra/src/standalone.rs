@@ -32,7 +32,7 @@ use gate::{
 use rounds::*;
 use seen::{Comer, Eyes, Present, read, subtract_one, write};
 #[cfg(verus_keep_ghost)]
-use seen::{calls, calm, calm_but, came, moored, wider};
+use seen::{calls, came, moored, wider};
 #[cfg(verus_keep_ghost)]
 use spin::*;
 /// Without the verifier the ghost state has no fields.
@@ -606,9 +606,9 @@ verus! {
 #[verifier::exec_allows_no_decreases_clause]
 fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>)
     -> (r: Tracked<(Share, Desk)>)
-    requires guards(a, inv, op as int), holds(share, inv, nothing()), calm_but(*old(eyes), unsigned::id(a)),
+    requires guards(a, inv, op as int), holds(share, inv, nothing()), moored(*old(eyes)),
     ensures
-        r@.0.id() == share.id(), holds(r@.0, inv, owner()), calm(*final(eyes)),
+        r@.0.id() == share.id(), holds(r@.0, inv, owner()), moored(*final(eyes)),
         rests(r@.1, inv.constant().rounds, seen_by(*final(eyes), inv.constant().rounds)),
 {
     let mut resumed = false;
@@ -618,7 +618,7 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share):
     loop
         invariant
             guards(a, inv, op as int), k == inv.constant(), mine is Some, mine->0.id() == share.id(), awaits(mine->0, k),
-            !resumed ==> holds(mine->0, inv, nothing()), calm_but(*eyes, unsigned::id(a)),
+            !resumed ==> holds(mine->0, inv, nothing()), moored(*eyes),
     {
         let want = gate_handoff(resumed);
         let got;
@@ -639,7 +639,7 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share):
         resumed = true;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            let _set = seen::exchange(a, 1, 2, Relaxed, Tracked(&mut c.lock.word), Tracked(eyes));
+            let _set = seen::exchange(a, 1, 2, Release, Tracked(&mut c.lock.word), Tracked(eyes));
             proof {
                 if _set is Ok {
                     mine = Some(on_mark(&mut c, mine.tracked_take(), k, before));
@@ -675,7 +675,7 @@ fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(sha
         rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
     ensures
         r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
-        moored(*final(eyes)), calm_but(*old(eyes), unsigned::id(a)) ==> calm_but(*final(eyes), unsigned::id(a)),
+        moored(*final(eyes)),
 {
     let tracked mut share = share;
     let old;
@@ -691,9 +691,9 @@ fn give_back(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(sha
 // before they had contracts.
 fn gate_lock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(eyes): Tracked<&mut Eyes>)
     -> (r: Tracked<(Share, Desk)>)
-    requires guards(a, inv, op as int), holds(share, inv, nothing()), calm_but(*old(eyes), unsigned::id(a)),
+    requires guards(a, inv, op as int), holds(share, inv, nothing()), moored(*old(eyes)),
     ensures
-        r@.0.id() == share.id(), holds(r@.0, inv, owner()), calm(*final(eyes)),
+        r@.0.id() == share.id(), holds(r@.0, inv, owner()), moored(*final(eyes)),
         rests(r@.1, inv.constant().rounds, seen_by(*final(eyes), inv.constant().rounds)),
 {
     enter(a, op, Tracked(inv), Tracked(share), Tracked(eyes))
@@ -706,7 +706,7 @@ fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(s
         rests(desk, inv.constant().rounds, seen_by(*old(eyes), inv.constant().rounds)),
     ensures
         r@.id() == share.id(), holds(r@, inv, nothing()), wider(*old(eyes), *final(eyes)),
-        moored(*final(eyes)), calm_but(*old(eyes), unsigned::id(a)) ==> calm_but(*final(eyes), unsigned::id(a)),
+        moored(*final(eyes)),
 {
     give_back(a, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes))
 }
@@ -810,9 +810,9 @@ fn name_of(a: &AtomicU32) -> *const u32 {
 #[inline(always)]
 fn count_left(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(desk): Tracked<&mut Desk>,
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)
-    requires turns(b, rounds, inv), rests(*old(desk), rounds.constant(), seen_by(*old(eyes), rounds.constant())), calm(*old(eyes)),
+    requires turns(b, rounds, inv), rests(*old(desk), rounds.constant(), seen_by(*old(eyes), rounds.constant())), moored(*old(eyes)),
     ensures
-        calm(*final(eyes)),
+        moored(*final(eyes)),
         rests(*final(desk), rounds.constant(), seen_by(*final(eyes), rounds.constant())), r == 0 ==> final(desk).stage@.clear,
 {
     let n;
@@ -928,7 +928,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
     requires
         calls(call), moored(*old(eyes)),
         turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(stay.0, stay.1, rounds.constant()), stay.0.value().go,
-    ensures calm(*final(eyes)),
+    ensures moored(*final(eyes)),
 {
     let ghost k = rounds.constant();
     let tracked (mut ticket, inner) = stay;
@@ -987,8 +987,8 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
 #[verifier::exec_allows_no_decreases_clause]
 fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>, Tracked(share): Tracked<Share>,
     Tracked(call): Tracked<Present>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, Tracked<Share>))
-    requires turns(b, rounds, inv), holds(share, inv, nothing()), calls(call), calm(*old(eyes)),
-    ensures calm(*final(eyes)), r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
+    requires turns(b, rounds, inv), holds(share, inv, nothing()), calls(call), moored(*old(eyes)),
+    ensures moored(*final(eyes)), r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
 {
     // Before the route, so that both compilers make the same code.
     let word = b.limit_minus_one;
@@ -1000,11 +1000,11 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
     let tracked mut mine = Some(share);
     let tracked mut desk = None;
     loop
-        invariant_except_break mine is Some, mine->0.id() == me, holds(mine->0, inv, nothing()), calm_but(*eyes, unsigned::id(&b.gate)),
+        invariant_except_break mine is Some, mine->0.id() == me, holds(mine->0, inv, nothing()), moored(*eyes),
         invariant op == gate_flag(b.limit_minus_one), op == 0 || op == 128, turns(b, rounds, inv), k == rounds.constant(),
         ensures
             mine is Some, mine->0.id() == me, holds(mine->0, inv, owner()),
-            desk is Some, rests(desk->0, k, seen_by(*eyes, k)), desk->0.stage@.clear, calm(*eyes),
+            desk is Some, rests(desk->0, k, seen_by(*eyes, k)), desk->0.stage@.clear, moored(*eyes),
     {
         let Tracked(inside) = gate_lock(&b.gate, op, Tracked(inv), Tracked(mine.tracked_unwrap()), Tracked(eyes));
         let tracked (held, mut got) = inside;
@@ -1061,15 +1061,14 @@ pub unsafe extern "C" fn pthread_barrier_wait(p: *mut Barrier) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (b, Tracked(inv), Tracked(rounds)) = unsafe { live_barrier(p) };
-    // SAFETY: once in this call from C. The last assertion here is that a call on a
-    // barrier ends with calm eyes.
-    let Tracked(comer) = unsafe { seen::comer_at_rest() };
+    // SAFETY: once in this call from C.
+    let Tracked(comer) = unsafe { seen::comer() };
     let tracked call = comer.body.call.tracked_unwrap();
     let tracked mut eyes = comer.body.eyes;
     let tracked share = no_share(inv.constant().lock.book);
     let ghost me = share.id();
     let (answer, Tracked(_share)) = meet(b, Tracked(inv), Tracked(rounds), Tracked(share), Tracked(call), Tracked(&mut eyes));
-    assert(_share.id() == me && holds(_share, inv, nothing()) && calm(eyes));
+    assert(_share.id() == me && holds(_share, inv, nothing()) && moored(eyes));
     if answer { -1 } else { 0 }
 }
 }

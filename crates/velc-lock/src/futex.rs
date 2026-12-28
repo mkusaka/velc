@@ -106,8 +106,11 @@ pub uninterp spec fn word_at(address: usize) -> int;
 /// compares the word again, and may add the thread again. These steps, any number of
 /// them, are the `Err`: `enters` and `leaves` in turn. At the end (`Ok`) the thread leaves
 /// the line if it is there. A wakeup always ends the call. The result is an error or
-/// 0; only 0, EINTR and EAGAIN may follow a wakeup. The function is generic so that no erased part of its contract
-/// gets into the object.
+/// 0; only 0, EINTR and EAGAIN may follow a wakeup.
+///
+/// Nobody asks to sleep while a word is 0. An exchange that takes a 0 needs no release
+/// (`ready` in `seen.rs`), and then the kernel may still find the 0 when it is over.
+/// The function is generic so that no erased part of its contract gets into the object.
 ///
 /// `kernel_wake` is FUTEX_WAKE. The kernel uses the address as a name only: the
 /// memory may be gone already. There are never more threads than `n` can count.
@@ -136,7 +139,7 @@ macro_rules! kernel_calls {
                 (now: (Permission, Queue, Ticket)) -> (next: Result<
                     (Permission, Queue, Ghost<End>), (Permission, Queue, Ticket, vstd::invariant::OpenInvariantCredit)>),
                 requires
-                    now.0.id() == $module::id($a), now.1@.at == now.0.id(), now.2.id() == _ticket@,
+                    now.0.id() == $module::id($a), now.1@.at == now.0.id(), now.2.id() == _ticket@, $seen != 0,
                     $op == now.1@.flag + 265 || ($op == now.1@.flag && $time@.addr == 0), $can,
                 ensures
                     match next {
@@ -185,7 +188,7 @@ macro_rules! parking {
             -> (r: Tracked<Share>)
             requires
                 inv.constant().word == $module::id(a), op == inv.constant().flag,
-                (inv.constant().view)(value as int) == awaited(), may_owe(share, inv),
+                (inv.constant().view)(value as int) == awaited(), value != 0, may_owe(share, inv),
             ensures r@.id() == share.id(), may_owe(r@, inv),
         {
             let ghost id = share.id();
@@ -260,7 +263,7 @@ macro_rules! crowd_parking {
         fn wait_in_crowd<T>(a: &$atomic, op: usize, value: $value, time: *const T, Tracked(inv): Tracked<&SharedCrowd>)
             -> (r: i32)
             requires
-                inv.constant().word == $module::id(a), (inv.constant().view)(value as int).mark,
+                inv.constant().word == $module::id(a), (inv.constant().view)(value as int).mark, value != 0,
                 op == inv.constant().flag + 265 || (op == inv.constant().flag && time@.addr == 0),
             ensures 0 <= r <= 4095,
         {
@@ -333,7 +336,7 @@ macro_rules! dozing {
         fn park<T>(a: &$atomic, op: usize, value: $value, time: *const T, Tracked(inv): Tracked<&$inv>, Tracked(share): Tracked<Share>)
             -> (r: (i32, Tracked<Share>))
             requires
-                place(inv.constant()).0 == $module::id(a), sleeps_at(inv.constant(), value as int),
+                place(inv.constant()).0 == $module::id(a), sleeps_at(inv.constant(), value as int), value != 0,
                 op == place(inv.constant()).1 + 265 || (op == place(inv.constant()).1 && time@.addr == 0),
                 awaits(share, inv.constant()),
             ensures r.1@.id() == share.id(), awaits(r.1@, inv.constant()),

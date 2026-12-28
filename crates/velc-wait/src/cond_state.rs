@@ -56,7 +56,7 @@ pub open spec fn right(up: bool) -> Counts { if up { waiter() } else { early() }
 pub ghost struct BellNames {
     pub word: int,
     pub at: *mut AtomicU32,
-    /// The word is 0 until the door opens and 1 then. Otherwise it is the count.
+    /// The door of a waiter: the word is 1 and gets 0 when it opens. Otherwise it is the count.
     pub up: bool,
     /// The node whose memory comes back through the door of a waiter.
     pub node: *mut Links,
@@ -91,10 +91,6 @@ pub tracked struct BellState {
     pub many: GhostVarAuth<nat>,
 }
 
-pub open spec fn open_value(k: BellNames) -> int { if k.up { 1 } else { 0 } }
-
-pub open spec fn left(k: BellNames, v: int) -> int { if k.up { 1 - v } else { v } }
-
 pub open spec fn door(s: BellState) -> Door {
     let t = totals(s.book);
     Door { left: t.up, asleep: s.queue@.asleep, one: t.one, over: s.room is None }
@@ -115,8 +111,11 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
         &&& t.sure == 1 ==> t.up <= 1
         &&& s.room matches Some(m) ==> {
             &&& m.ptr() == k.at && m.is_init() && unsigned::id(&m.value()) == k.word
-            &&& t.up == left(k, s.word.value()) && s.word.value() >= 0
-            &&& s.word.past().contains(open_value(k)) ==> s.word.value() == open_value(k)
+            // The door is open at 0, so that nobody sleeps while the word is 0.
+            &&& t.up == s.word.value()
+            // One thread opens the door of a waiter.
+            &&& k.up ==> t.up <= 1
+            &&& s.word.past().contains(0) ==> s.word.value() == 0
             // Nobody wrote to the word of a closed door.
             &&& k.up && t.up != 0 ==> log(s.word).len() == 1
             &&& k.up && t.up == 0 ==> s.gift is Some && gift(s.gift->0, k.node)
@@ -154,16 +153,16 @@ pub tracked struct Memory {
     pub state_word: Permission,
 }
 
-pub open spec fn whole(m: Memory, node: *mut Links, ready: &AtomicU32, state: &AtomicU32) -> bool {
+pub open(super) spec fn whole(m: Memory, node: *mut Links, ready: &AtomicU32, state: &AtomicU32) -> bool {
     &&& m.links.ptr() == node && m.state.ptr() == state_of(node) && m.state.is_init() && m.state.value() == *state
-    &&& cell(m.ready, ready, ready_of(node), 0)
+    &&& cell(m.ready, ready, ready_of(node), super::SHUT as int)
     &&& m.state_word.id() == unsigned::id(state) && m.state_word.value() == 0
 }
 
 /// A new door, and both rights at it.
 pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: bool, node: *mut Links)
     -> (tracked out: (&'static Bell, Share, Share, Tally))
-    requires cell(c, a, at, if up { 0 } else { 1 }),
+    requires cell(c, a, at, 1),
     ensures
         out.1.has(out.0.constant().book, right(up)), out.2.has(out.0.constant().book, first(up)),
         out.0.constant() == (BellNames { word: unsigned::id(a), at, up, node, ..out.0.constant() }),
@@ -215,7 +214,7 @@ proof fn advance(tracked s: &mut BellState, tracked share: Share, k: BellNames, 
 pub proof fn on_use(tracked s: &mut BellState, tracked share: Share, k: BellNames, held: Counts) -> (tracked out: Share)
     requires BellRule::inv(k, *old(s)), share.has(k.book, held), held.up == 1,
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, held),
-        final(s).room is Some, left(k, final(s).word.value()) > 0,
+        final(s).room is Some, final(s).word.value() > 0,
         !k.up ==> final(s).word.value() <= final(s).many@ + 1,
         k.up ==> log(final(s).word).len() == 1,
         *final(s) == (BellState { book: final(s).book, ..*old(s) }),
@@ -253,11 +252,11 @@ pub proof fn on_part(tracked s: &mut BellState, tracked share: Share, k: BellNam
     requires
         BellRule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, part()),
         old(s).word.past() == before.word.past().insert(old(s).word.value()),
-        before.room is Some ==> left(k, old(s).word.value()) == left(k, before.word.value()) - 1,
+        before.room is Some ==> old(s).word.value() == before.word.value() - 1,
         k.up ==> given is Some && gift(given->0, k.node),
     ensures
         BellRule::inv(k, *final(s)), out.id() == share.id(),
-        out.has(k.book, debt(left(k, final(s).word.value()) == 0)),
+        out.has(k.book, debt(final(s).word.value() == 0)),
         final(s).word == old(s).word, k.up ==> totals(final(s).book).up == 0,
 {
     let (t, a) = (totals(s.book), s.history.now());
@@ -287,7 +286,7 @@ pub proof fn on_own(tracked s: &mut BellState, tracked mine: Share, tracked part
 
 /// What `dozing` asks for.
 pub open spec fn place(k: BellNames) -> (int, u32) { (k.word, 128) }
-pub open spec fn sleeps_at(k: BellNames, value: int) -> bool { value != open_value(k) }
+pub open spec fn sleeps_at(k: BellNames, value: int) -> bool { value != 0 }
 pub open spec fn awaits(share: Share, k: BellNames) -> bool { share.has(k.book, waiter()) }
 pub open spec fn dozes(share: Share, k: BellNames) -> bool { share.has(k.book, nothing()) }
 
@@ -295,7 +294,7 @@ pub open spec fn dozes(share: Share, k: BellNames) -> bool { share.has(k.book, n
 pub proof fn on_sleep(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState) -> (tracked out: Share)
     requires
         BellRule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, waiter()),
-        before.word.value() != open_value(k), understood(128),
+        before.word.value() != 0, understood(128),
         old(s).queue@ == (Line { asleep: before.queue@.asleep + 1, ..before.queue@ }),
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
 {
@@ -334,7 +333,7 @@ pub proof fn on_wake(tracked s: &mut BellState, tracked share: Share, k: BellNam
 
 /// The thread saw that the door is open and takes all memory back.
 pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNames) -> (tracked out: (PointsTo<AtomicU32>, Option<Gift>))
-    requires BellRule::inv(k, *old(s)), share.has(k.book, waiter()), old(s).word.past().contains(open_value(k)),
+    requires BellRule::inv(k, *old(s)), share.has(k.book, waiter()), old(s).word.past().contains(0),
     ensures
         BellRule::inv(k, *final(s)), out.0.ptr() == k.at, k.up ==> out.1 is Some && gift(out.1->0, k.node),
 {

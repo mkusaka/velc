@@ -213,6 +213,7 @@ use loom::sync::atomic::Ordering::*;
 pub struct Timespec;
 const SPINS: u32 = 1;
 const WAITING: u32 = 0;
+const SHUT: u32 = 1;
 const SIGNALED: u32 = 1;
 const LEAVING: u32 = 2;
 """ + ("verus! {\n" + block(unit, "trait Turns: ") + "}\n" + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter"

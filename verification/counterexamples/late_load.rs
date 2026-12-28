@@ -26,7 +26,7 @@ fn first(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Na
     Tracked(eyes): Tracked<Eyes>) -> (r: u32)
     requires
         inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), mine.id() == inv.constant().loaded, !mine@,
-        calm(eyes), eyes.sees(unsigned::id(x)) >= 0,
+        moored(eyes), eyes.sees(unsigned::id(x)) >= 0,
     ensures r == 0,
 {
     let tracked mut mine = mine;
@@ -38,7 +38,7 @@ fn first(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Na
         proof { c.loaded.agree(&mine); c.loaded.update(&mut mine, true); }
     });
     open_atomic_invariant!(inv => c => {
-        let _ = swap(y, 1, Relaxed, Tracked(&mut c.y), Tracked(&mut eyes));
+        let _ = exchange(y, 0, 1, Acquire, Tracked(&mut c.y), Tracked(&mut eyes));
         proof { c.loaded.agree(&mine); }
     });
     got
@@ -47,7 +47,7 @@ fn first(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Na
 fn second(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Names, Both, Turn>>, Tracked(mine): Tracked<GhostVar<bool>>,
     Tracked(eyes): Tracked<Eyes>)
     requires
-        inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), mine.id() == inv.constant().found, !mine@, calm(eyes),
+        inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), mine.id() == inv.constant().found, !mine@, moored(eyes),
 {
     let tracked mut mine = mine;
     let tracked mut eyes = eyes;
@@ -62,7 +62,7 @@ fn second(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<N
     });
     if got != 0 {
         open_atomic_invariant!(inv => c => {
-            let _ = swap(x, 1, Relaxed, Tracked(&mut c.x), Tracked(&mut eyes));
+            let _ = swap(x, 1, Release, Tracked(&mut c.x), Tracked(&mut eyes));
             proof { c.found.agree(&mine); }
         });
     }

@@ -184,7 +184,6 @@ crates/velc-lock/src/proof.rs:live_unsigned	pbt		not-executable	ghost: it return
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:add_one	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:comer	pbt		not-executable	only ghost state: there is no code
-crates/velc-lock/src/seen.rs:comer_at_rest	pbt		not-executable	only ghost state: there is no code
 crates/velc-lock/src/seen.rs:exchange	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:exchange_weak	pbt	wait/seen_word	ok	
 crates/velc-lock/src/seen.rs:latest	pbt	wait/seen_word	ok	

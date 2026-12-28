@@ -19,7 +19,7 @@ impl InvariantPredicate<Names, Way> for Told {
 fn giver(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Names, Way, Told>>, Tracked(right): Tracked<Permission>,
     Tracked(eyes): Tracked<Eyes>)
     requires
-        inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), right.id() == unsigned::id(x), calm(eyes),
+        inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), right.id() == unsigned::id(x), moored(eyes),
         eyes.sees(right.id()) >= log(right).len() - 1,
 {
     let tracked mut right = right;
@@ -34,7 +34,7 @@ fn giver(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Na
 fn taker(x: &AtomicU32, y: &AtomicU32, Tracked(inv): Tracked<&AtomicInvariant<Names, Way, Told>>, Tracked(mine): Tracked<GhostVar<bool>>,
     Tracked(eyes): Tracked<Eyes>) -> (r: Option<u32>)
     requires
-        inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), mine.id() == inv.constant().taken, !mine@, calm(eyes),
+        inv.constant().x == unsigned::id(x), inv.constant().y == unsigned::id(y), mine.id() == inv.constant().taken, !mine@, moored(eyes),
     ensures r is Some ==> r->0 == 1,
 {
     let tracked mut mine = mine;

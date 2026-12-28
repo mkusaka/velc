@@ -57,6 +57,8 @@ verus! {
 const WAITING: u32 = 0;
 const SIGNALED: u32 = 1;
 const LEAVING: u32 = 2;
+/// `ready` of a waiter until its door opens.
+const SHUT: u32 = 1;
 #[repr(C)]
 pub struct Timespec {
     sec: i64,
@@ -792,7 +794,7 @@ fn private_cond_wait(
             next: ptr::null_mut(),
             left: ptr::null_mut(),
         },
-        ready: AtomicU32::new(0),
+        ready: AtomicU32::new(SHUT),
         state: AtomicU32::new(WAITING),
     };
     let until = Until {

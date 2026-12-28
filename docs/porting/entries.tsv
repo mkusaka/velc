@@ -282,7 +282,7 @@ __progname	x86_64	runtime	data	program_invocation_short_name	-
 __progname_full	aarch64	runtime	data	program_invocation_name	-
 __progname_full	x86_64	runtime	data	program_invocation_name	-
 __pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
-__pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
+__pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
 __pthread_create	aarch64	thread	code	pthread_create	!system-call velc_thread::create
 __pthread_create	x86_64	thread	code	pthread_create	!system-call velc_thread::create
 __pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_live_threads __velc_robust_cleanup __velc_stdio_thread_end __velc_threads_first __velc_threads_lock __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit __velc_vm_lock exit velc_thread::cancel_lease::DATA velc_thread::cancel_lease::LOCK velc_thread::exit_task velc_thread::sleeping::wait
@@ -2689,7 +2689,7 @@ pthread_cond_init	x86_64	wait	code	-	-
 pthread_cond_signal	aarch64	wait	code	-	!system-call velc_wait::signal
 pthread_cond_signal	x86_64	wait	code	-	!system-call velc_wait::signal
 pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
-pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!pointer-call !system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
+pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!system-call __clock_gettime __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_wait::mutex_lock velc_wait::mutex_unlock
 pthread_cond_wait	aarch64	wait	code	-	__pthread_cond_timedwait
 pthread_cond_wait	x86_64	wait	code	-	__pthread_cond_timedwait
 pthread_condattr_destroy	aarch64	pattr	code	-	-

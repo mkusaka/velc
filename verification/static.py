@@ -369,7 +369,7 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 2,
+    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
@@ -407,7 +407,7 @@ trust = {
     ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
     # What one thread has seen, and atomic operations with what their orders pass on to
     # other threads.
-    ("lock", "seen"): {"Eyes", "comer", "comer_at_rest", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
+    ("lock", "seen"): {"Eyes", "comer", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
     # The list of a thread, of which the kernel reads the pending entry, and its queue.
     ("wait", "robust"): {"own_list", "announce", "address", "call", "hand_over"},
     ("wait", "pi"): {"hand_over", "forget"},
@@ -566,7 +566,7 @@ COMERS = {("thread", "release")}
 
 def check_comers(owner, path, source):
     found = []
-    for use in re.finditer(r"\bcomer(?:_at_rest)?\(\)", source):
+    for use in re.finditer(r"\bcomer\(\)", source):
         head = list(re.finditer(r"^[ \t]*([^\n]*)\bfn (\w+)", source[:use.start()], re.M))[-1]
         if 'extern "C"' not in head[1] and (owner, head[2]) not in COMERS and (owner, path.stem) != ("lock", "seen"):
             raise SystemExit(f"a thread comes from C in {head[2]}: {path}")

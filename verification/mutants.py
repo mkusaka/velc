@@ -57,22 +57,17 @@ impl vstd::invariant::InvariantPredicate<int, Option<Eyes>> for Any {
 proof fn found() { seen::everywhere::<vstd::invariant::AtomicInvariant<int, Option<Eyes>, Any>>(); }"""
 # From a review: programs that proved something false with what is trusted.
 FALSE = {name: (ROOT / f"verification/counterexamples/{name}.rs").read_text()
-         for name in ("many_threads", "load_buffering", "plain_store", "late_load")}
+         for name in ("many_threads", "load_buffering", "plain_store", "late_load", "late_sleep")}
 EYES_BESIDE_POINTERS = "tracked struct Kept { at: *mut u8, eyes: Eyes }\nproof fn kept() { seen::bare::<Kept>(); }"
 TWO_WORDS = """(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
     Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
-        old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
+        old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), moored(*old(eyes)),
         old(eyes).sees(old(p).id()) >= proof::word::log(*old(p)).len() - 1, old(eyes).sees(old(q).id()) >= proof::word::log(*old(q)).len() - 1,
 """
 STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
-    write(x, 1, FIRST, Tracked(p), Tracked(eyes));
+    write(x, 1, Release, Tracked(p), Tracked(eyes));
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
-}"""
-FROM_THE_BUFFER = "fn from_the_buffer" + TWO_WORDS + """{
-    write(x, 1, Relaxed, Tracked(p), Tracked(eyes));
-    let _ = seen::swap(x, 2, Acquire, Tracked(p), Tracked(eyes));
-    let _ = seen::swap(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 ROWS = [
     # An entry says more than the definition does, or the definition less.
@@ -246,7 +241,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", None, "", """fn beside(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires old(p).id() == unsigned::id(a),
 {
-    write(a, 1, Relaxed, Tracked(p), Tracked(eyes));
+    write(a, 1, Release, Tracked(p), Tracked(eyes));
 }"""),
     # The same with two words, as in x=1; y=2 beside y=1; x=2. And a store that panics.
     ("thread_sync_extra", "standalone.rs", None, "", """fn crossed(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
@@ -255,44 +250,41 @@ ROWS = [
         old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(),
         old(eyes).sees(old(p).id()) >= proof::word::log(*old(p)).len() - 1,
 {
-    write(x, 1, Relaxed, Tracked(p), Tracked(eyes));
-    write(y, 2, Relaxed, Tracked(q), Tracked(eyes));
+    write(x, 1, Release, Tracked(p), Tracked(eyes));
+    write(y, 2, Release, Tracked(q), Tracked(eyes));
 }"""),
     ("thread_sync_extra", "standalone.rs", None, "", """fn late(a: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires old(p).id() == unsigned::id(a), old(eyes).sees(old(p).id()) >= proof::word::log(*old(p)).len() - 1,
 {
     write(a, 1, Acquire, Tracked(p), Tracked(eyes));
 }"""),
-    # Steps on two words that the machine may show to others the other way around: a write
-    # after a read without an acquire, in one function, and where an order got weaker.
-    ("thread_sync_extra", "standalone.rs", None, "", """fn overtaken(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
+    # Steps on two words that the machine may show to others or to the kernel the other way
+    # around: each part of `ready`, and where an order got weaker.
+    *(("thread_sync_extra", "standalone.rs", None, "", """fn overtaken(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
     Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
-    requires old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
+    requires
+        old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), moored(*old(eyes)), old(p).value() > 0,
 {
-    let _ = seen::swap(x, 1, Relaxed, Tracked(p), Tracked(eyes));
-    let _ = seen::swap(y, 2, Relaxed, Tracked(q), Tracked(eyes));
-}"""),
-    ("thread_sync_extra", "standalone.rs", None, "", """fn after_a_load(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
-    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
-    requires old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
-{
-    let _ = read(x, Relaxed, Tracked(&*p), Tracked(eyes));
-    let _ = seen::swap(y, 1, Acquire, Tracked(q), Tracked(eyes));
-}"""),
-    # A release is enough for a later acquire, and not for a write that does neither.
-    ("thread_sync_extra", "standalone.rs", None, "", """fn after_a_release(x: &AtomicU32, y: &AtomicU32, Tracked(p): Tracked<&mut proof::word::Permission>,
-    Tracked(q): Tracked<&mut proof::word::Permission>, Tracked(eyes): Tracked<&mut Eyes>)
-    requires old(p).id() == unsigned::id(x), old(q).id() == unsigned::id(y), old(p).id() != old(q).id(), calm(*old(eyes)),
-{
-    let _ = seen::swap(x, 1, Release, Tracked(p), Tracked(eyes));
-    let _ = seen::swap(y, 2, Relaxed, Tracked(q), Tracked(eyes));
-}"""),
+    STEP;
+}""".replace("STEP", step)) for step in (
+        "let _ = seen::exchange(x, 0, 1, Relaxed, Tracked(p), Tracked(eyes))",
+        "let _ = seen::exchange_weak(x, 0, 1, Relaxed, Tracked(p), Tracked(eyes))",
+        "let _ = seen::exchange(x, 1, 2, Acquire, Tracked(p), Tracked(eyes))",
+        "let _ = seen::exchange_weak(x, 1, 2, Acquire, Tracked(p), Tracked(eyes))",
+        "let _ = seen::swap(x, 1, Acquire, Tracked(p), Tracked(eyes))",
+        "let _ = subtract_one(x, Acquire, Tracked(p), Tracked(eyes))",
+        "let _ = read(x, Relaxed, Tracked(&*p), Tracked(eyes)); let _ = seen::exchange(y, 0, 1, Acquire, Tracked(q), Tracked(eyes))",
+        "let _ = read(x, Relaxed, Tracked(&*p), Tracked(eyes)); let _ = seen::exchange_weak(y, 0, 1, Acquire, Tracked(q), Tracked(eyes))",
+    )),
+    # The kernel puts a thread to sleep although the word has changed.
+    *(("thread_sync_extra", "standalone.rs", None, "", FALSE["late_sleep"].replace("BEFORE", before).replace("FIRST", first).replace("SECOND", second))
+      for before, first, second in (("0", "Acquire", "Acquire"), ("2", "Acquire", "Release"), ("2", "SeqCst", "Relaxed"))),
     ("thread_sync_extra", "standalone.rs", "depart", "&b.entering, AcqRel,", "&b.entering, Relaxed,"),
     ("wait", "normal.rs", "uncount", "&m.waiters, SeqCst,", "&m.waiters, Relaxed,"),
     # The words of a condition: what comes before the next write to the gate, and the
     # order in which a thread gives up memory.
     ("wait", "cond.rs", "wait_in_list", "LEAVING, AcqRel,", "LEAVING, Relaxed,"),
-    ("wait", "cond.rs", "ring", "ready, 1, Release", "ready, 1, Relaxed"),
+    ("wait", "cond.rs", "ring", "ready, 0, Release", "ready, 0, Relaxed"),
     ("wait", "cond.rs", "count_out", "left, AcqRel", "left, Acquire"),
     ("wait", "cond.rs", "await_leavers", "at, AcqRel", "at, Release"),
     ("wait", "normal.rs", "let_go", "&m.held, 0, Release", "&m.held, 0, Acquire"),
@@ -307,14 +299,11 @@ ROWS = [
     ("wait", "normal.rs", None, "", EYES_IN_INVARIANT),
     ("wait", "normal.rs", None, "", EYES_BESIDE_POINTERS),
     ("wait", "robust.rs", None, "", FALSE["many_threads"]),
-    ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("// NEW EYES", "let Tracked(new) = comer(); proof { eyes = new.body.eyes; }")),
-    ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"]),
+    *(("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["load_buffering"].replace("ORDER", order)) for order in ("Relaxed", "Acquire")),
     # A store that others see late, with each pair of orders for which AArch64 does that.
     *(("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["plain_store"].replace("FIRST", first).replace("SECOND", second))
       for first, second in (("Relaxed", "Relaxed"), ("Relaxed", "Acquire"), ("Release", "Relaxed"))),
-    *(("thread_sync_extra", "standalone.rs", None, "", STORED_TWICE.replace("FIRST", first)) for first in ("Relaxed", "Release")),
-    # The same for what a store leaves to an exchange of its own word.
-    ("thread_sync_extra", "standalone.rs", None, "", FROM_THE_BUFFER),
+    ("thread_sync_extra", "standalone.rs", None, "", STORED_TWICE),
     # A load whose value the thread knew before is late all the same.
     ("thread_sync_extra", "velc-lock/src/seen.rs", None, "", FALSE["late_load"]),
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next, Release", "&b.arrived, next, Relaxed"),
@@ -323,7 +312,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned, Release", "&b.phase, turned, Relaxed"),
     # A desk of another time, and two desks for one gate.
     ("thread_sync_extra", "standalone.rs", "meet", "        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));",
-     """        let Tracked(new) = unsafe { seen::comer_at_rest() };
+     """        let Tracked(new) = unsafe { seen::comer() };
         let tracked mut new = new.body.eyes;
         let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(&mut new));"""),
     ("thread_sync_extra", "standalone.rs", None, "", """fn both(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>, Tracked(desk): Tracked<Desk>,
@@ -404,14 +393,14 @@ ROWS = [
     ("wait", "gate.rs", "unlock", "let order = Release;", "let order = Relaxed;"),
     ("wait", "gate.rs", "unpark", "kernel_wake(gate, 129,", "kernel_wake(gate, 1,"),
     # A waiter sees an open door that is not open, or sleeps where nobody wakes it.
-    ("wait", "cond.rs", "turn", "        if seen == self.done {\n            return", "        if seen != self.done {\n            return"),
+    ("wait", "cond.rs", "turn", "        if seen == 0 {\n            return", "        if seen != 0 {\n            return"),
     ("wait", "cond.rs", "turn", "if ends { 393 } else { 128 }", "if ends { 265 } else { 0 }"),
     # A waiter that was signaled uses the condition, or returns before its node is free.
     ("wait", "cond.rs", "wait_in_list", "state, WAITING, LEAVING, AcqRel", "state, SIGNALED, LEAVING, AcqRel"),
     ("wait", "cond.rs", "wait_in_list", "    if got.is_ok() {\n        let tracked Prize", "    if got.is_err() {\n        let tracked Prize"),
     ("wait", "cond.rs", "wait_in_list", "let Tracked(given) = withdraw(gate, head, tail, node, Tracked(inv), Tracked(member), Tracked(&mut eyes));",
      "let Tracked(given): Tracked<Gift> = Tracked(proof_from_false());"),
-    ("wait", "cond.rs", "wait_in_list", "word: ready, done: 1, until: ptr::null()", "word: ready, done: 1, until"),
+    ("wait", "cond.rs", "wait_in_list", "word: ready, until: ptr::null()", "word: ready, until"),
     ("wait", "cond.rs", "withdraw", "if left.addr() == 0 {", "if left.addr() != 0 {"),
     ("wait", "cond.rs", "withdraw", "let Tracked(_part) = count_out(left, Tracked(bell), Tracked(part));", "let Tracked(_part): Tracked<Share> = Tracked(part);"),
     ("wait", "cond.rs", "count_out", "if old == 1 {", "if old == 2 {"),
@@ -423,8 +412,9 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
     ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
-    ("wait", "cond.rs", "await_leavers", "word: left, done: 0,", "word: left, done: 1,"),
-    ("wait", "cond.rs", "ring", "store_at(ready, 1,", "store_at(ready, 0,"),
+    ("wait", "cond.rs", "ring", "store_at(ready, 0,", "store_at(ready, 1,"),
+    # A waiter begins with an open door.
+    ("wait", "standalone.rs", "const", "const SHUT: u32 = 1;", "const SHUT: u32 = 0;"),
     # A second store may come before the first.
     ("wait", "cond.rs", None, "", """fn again(p: *mut AtomicU32, Tracked(room): Tracked<&PointsTo<AtomicU32>>, Tracked(w): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires room.ptr() == p, room.is_init(), unsigned::id(&room.value()) == old(w).id(), log(*old(w)).len() == 1,

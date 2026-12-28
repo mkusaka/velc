@@ -11,7 +11,7 @@ verus! {
 /// passing" of `litmus.py`, in C11 and on AArch64.
 #[verifier::external_body]
 proof fn mark(tracked eyes: &mut Eyes) -> (stamp: int)
-    ensures wider(*old(eyes), *final(eyes)), final(eyes).sees(stamp) >= 1, forall|w: int| final(eyes).loose(w) == old(eyes).loose(w),
+    ensures wider(*old(eyes), *final(eyes)), final(eyes).sees(stamp) >= 1, forall|w: int| final(eyes).adrift(w) == old(eyes).adrift(w),
 { unimplemented!() }
 
 /// A right, and the mark of the last thread that used it.
@@ -24,7 +24,7 @@ impl<T> At<T> {
     pub proof fn new(tracked right: T, tracked eyes: &mut Eyes) -> (tracked out: Self)
         ensures
             out.right() == right, wider(*old(eyes), *final(eyes)), final(eyes).sees(out.stamp()) >= 1,
-            forall|w: int| final(eyes).loose(w) == old(eyes).loose(w),
+            forall|w: int| final(eyes).adrift(w) == old(eyes).adrift(w),
     {
         let stamp = mark(eyes);
         At { right, stamp }
