@@ -155,7 +155,7 @@ class Tree:
         self.root = pathlib.Path(tempfile.mkdtemp(dir=base, prefix="tree-"))
         # Copies, since a program finds its tree from its own place.
         skip = shutil.ignore_patterns("__pycache__", "target")
-        for part in ("crates", "verification", "tools", "tests/contracts"):
+        for part in ("crates", "verification", "tools", "tests/contracts", "docs/porting/structure"):
             if (ROOT / part).exists():
                 shutil.copytree(ROOT / part, self.root / part, ignore=skip)
         self.changed = set()
