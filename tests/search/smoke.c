@@ -39,12 +39,12 @@ int main(void){
  C(hcreate(1) && hsearch((ENTRY){k[0],(void *)7},ENTER)->data==(void *)7,110);
  C(hsearch((ENTRY){k[0],0},FIND)->data==(void *)7 && !hsearch((ENTRY){k[7],0},FIND),111);
  hdestroy();
- struct rlimit little={64<<20,64<<20};
+ struct rlimit little={32<<20,32<<20};
  C(!setrlimit(RLIMIT_AS,&little),118);
  for(int i=0;i<2000;i++){C(hcreate_r(4000,&t),119);hdestroy_r(&t);} /* More than there is, if one stays. */
  static char many[3000][5];
  for(int i=0;i<3000;i++)for(int k=0,n=i;k<4;k++,n/=10)many[i][k]='0'+n%10;
- for(int j=0;j<800;j++){ /* The same for the tables that it grows out of. */
+ for(int j=0;j<2500;j++){ /* The same for the tables that it grows out of. */
   C(hcreate_r(1,&t),120);
   for(int i=0;i<3000;i++)C(hsearch_r((ENTRY){many[i],many[i]},ENTER,&r,&t),121);
   C(hsearch_r((ENTRY){many[2999],0},FIND,&r,&t) && r->data==many[2999],122);
