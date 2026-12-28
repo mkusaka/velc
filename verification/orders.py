@@ -168,7 +168,7 @@ fn call(word: &AtomicU32, operation: usize, value: u32) {
 }
 """)
     stream = read(STREAM)
-    stream = replace(stream[:stream.index("unsafe extern")], ('#[path = "../../velc-lock/src/proof.rs"]', '#[path = "proof.rs"]'))
+    stream = replace(stream[:stream.index("unsafe extern")], ("use velc_lock::proof::{word::unsigned, *};", '#[path = "proof.rs"]\nmod proof;\nuse proof::{word::unsigned, *};'))
     (tree / "stream.rs").write_text(stream + """
 fn futex(a: &AtomicU32, operation: i32, value: u32) {
     if operation == 128 { crate::kernel::wait(a, value); } else { crate::kernel::wake(a as *const AtomicU32 as usize, 1) }

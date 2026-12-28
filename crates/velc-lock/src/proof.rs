@@ -1,5 +1,5 @@
-//! What the locks of several components need for their proofs. A component
-//! includes this file by path; only `word` is executed.
+//! What the locks of several components need for their proofs. Only `word` is
+//! executed.
 //!
 //! The ghost state of a lock is made from nothing in one place only: `live`,
 //! which is the promise that the word is a lock used as `steps.rs` says. A share

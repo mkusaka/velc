@@ -2,11 +2,8 @@
 use core::arch::asm;
 use core::marker::PhantomData;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use velc_lock::proof::{word::unsigned, *};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
-
-#[path = "../../velc-lock/src/proof.rs"]
-mod proof;
-use proof::{word::unsigned, *};
 
 kernel_calls! {
     unsigned, AtomicU32, u32;
