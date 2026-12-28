@@ -2866,7 +2866,7 @@
     "sha256": "7c476d83fd31878ddfa99c965b6ea450379f02fed5bf017e073e9a70ed565db3"
   },
   "crates/velc-regex/src/backtrack.rs": {
-    "sha256": "b00663e2ca35924a5b0155983bcb8b30a59d5a466488fa55390c1591221fbf59"
+    "sha256": "74ba95230e7e4185946ced11d2c827c81ad1fd21e54117c484f5bbfb56bbc04f"
   },
   "crates/velc-regex/src/block.rs": {
     "sha256": "45ddd613a94f970869e3a3fdc2d41fcb0bcb9bad1c6fb077ca57e58d936e1e8d"
