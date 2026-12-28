@@ -5,6 +5,7 @@ use core::{
     ptr::null_mut,
     sync::atomic::{AtomicPtr, Ordering},
 };
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 unsafe extern "C" {
     static __velc_gettext_lock: Lock;
@@ -86,7 +87,3 @@ pub unsafe extern "C" fn ngettext(
 ) -> *mut c_char {
     unsafe { dngettext(core::ptr::null(), key, plural, n) }
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use sleeping::Lock;

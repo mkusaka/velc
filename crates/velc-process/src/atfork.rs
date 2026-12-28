@@ -6,6 +6,7 @@ use core::{
     ptr,
     sync::atomic::{AtomicPtr, AtomicUsize, Ordering},
 };
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 type Handler = Option<unsafe extern "C" fn()>;
 struct Entry {
@@ -141,7 +142,3 @@ pub unsafe extern "C" fn pthread_atfork(pre: Handler, par: Handler, child: Handl
         0
     }
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use sleeping::Lock;

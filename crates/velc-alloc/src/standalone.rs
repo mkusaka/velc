@@ -20,8 +20,6 @@ mod plan;
 mod pool;
 mod pool_logic;
 mod resize_tx;
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
 mod usable;
 
 #[cfg(not(test))]

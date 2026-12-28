@@ -6,10 +6,8 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_lock::alone::{Alone, Settled};
 use vstd::prelude::*;
-#[path = "../../velc-lock/src/alone.rs"]
-mod alone;
-use alone::{Alone, Settled};
 
 verus! {
 #[repr(C)]

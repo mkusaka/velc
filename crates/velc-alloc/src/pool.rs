@@ -9,6 +9,7 @@
 #![allow(clippy::question_mark)] // The branches stay in sight.
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
 use vstd::resource::Loc;
@@ -26,7 +27,6 @@ use super::memory::{Header, Mapping, map, unmap};
 use super::pool_logic::{self, SlotStack};
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::{capacity_for, slot_holds, slot_place};
-use super::sleeping::Lock;
 
 verus! {
 

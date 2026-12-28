@@ -12,7 +12,5 @@ mod errno;
 mod heap;
 mod io;
 mod lifecycle;
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod lock;
 mod names;
 mod scan;

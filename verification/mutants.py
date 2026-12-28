@@ -110,8 +110,8 @@ ROWS = [
     # The state behind a lock is left in a wrong condition, or used without the lock.
     ("random", "standalone.rs", "setstate", "Raw(p as *mut u8), n, i, j }", "Raw(p as *mut u8), n, i: 63, j }"),
     ("random", "standalone.rs", "ring", "payload_at(n - 1) + 4", "payload_at(n - 1) + 8"),
-    ("random", "standalone.rs", None, "", "fn careless(held: locked::Held<'_, State>) { held.leave() }"),
-    ("random", "standalone.rs", None, "", """fn late(held: locked::Held<'_, State>)
+    ("random", "standalone.rs", None, "", "fn careless(held: velc_lock::locked::Held<'_, State>) { held.leave() }"),
+    ("random", "standalone.rs", None, "", """fn late(held: velc_lock::locked::Held<'_, State>)
     requires held.state().good(),
 {
     let mut held = held;

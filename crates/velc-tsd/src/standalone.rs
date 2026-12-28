@@ -8,15 +8,8 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
-
-#[path = "../../velc-lock/src/alone.rs"]
-mod alone;
-#[path = "../../velc-lock/src/locked.rs"]
-mod locked;
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use locked::{Locked, Rule};
 
 type Key = u32;
 type Dtor = unsafe extern "C" fn(*mut c_void);

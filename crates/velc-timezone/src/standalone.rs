@@ -6,6 +6,7 @@ use core::ffi::{c_char, c_int, c_long, c_void};
 use core::mem::MaybeUninit;
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
+use velc_lock::sleeping;
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
@@ -366,7 +367,6 @@ fn month_length(m:i64,l:bool)->(o:i64)
 {
     if m==2 {if l {29} else {28}} else if m==4||m==6||m==9||m==11 {30} else {31}
 }
-
 
 // Native reference uses the signed remainder here. Preserve its pre-epoch
 // transition rule behavior instead of silently using an ISO week residue.
@@ -1139,6 +1139,3 @@ extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
         c"".as_ptr()
     }
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;

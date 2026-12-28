@@ -4,23 +4,17 @@
 // Deterministic legacy random state format, matching pinned musl v1.2.6.
 // This is not a cryptographic random source.
 use core::{ffi::c_char, ptr};
+use velc_lock::alone::Raw;
+use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
-#[path = "../../velc-lock/src/alone.rs"]
-mod alone;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-lock/src/locked.rs"]
-mod locked;
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use alone::Raw;
 use caller::{at, at_mut, filled};
 #[cfg(verus_keep_ghost)]
 use caller::{layouts, lendable, pointing};
 use errno::set_errno;
-use locked::{Locked, Rule};
 const A: u64 = 6364136223846793005;
 const fn default_words() -> [u32; 32] {
     let mut storage = [0u32; 32];

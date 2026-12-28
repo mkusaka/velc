@@ -3,6 +3,7 @@
 //! Direct Linux administration calls. The kernel owns privilege checks,
 //! pointer validation and partial effects; nothing is emulated here.
 use core::ffi::{c_char, c_void};
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 
 #[path = "../../velc-gate/src/lib.rs"]
@@ -265,10 +266,6 @@ pub unsafe extern "C" fn pthread_setaffinity_np(
         status
     }
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use sleeping::Lock;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/sysadmin.rs"]

@@ -10,6 +10,7 @@ use crate::words::{own_errno, terminated};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use velc_lock::alone::{Alone, Raw, Settled};
 use vstd::prelude::*;
 
 const EBUSY: usize = 16;
@@ -513,11 +514,8 @@ static __velc_threads_lock: core::sync::atomic::AtomicI32 = core::sync::atomic::
 static __velc_threads_first: core::sync::atomic::AtomicUsize =
     core::sync::atomic::AtomicUsize::new(0);
 
-#[path = "../../velc-lock/src/alone.rs"]
-mod alone;
 #[path = "loaded.rs"]
 mod loaded;
-use alone::{Alone, Raw, Settled};
 
 // Single-thread identity changes are serialized with native thread creation.
 #[unsafe(no_mangle)]

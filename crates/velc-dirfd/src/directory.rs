@@ -3,9 +3,9 @@ use crate::checks::{self, Cursor, Fetch};
 use crate::errno::Errno;
 use crate::io::{entries, errno, raw, ret, stat_mode};
 use crate::lifecycle::{self as state, DirMeta, Position};
-use crate::lock::Lock;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 
 // O_CLOEXEC | O_DIRECTORY | O_LARGEFILE

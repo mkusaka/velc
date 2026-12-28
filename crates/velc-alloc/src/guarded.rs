@@ -2,9 +2,9 @@
 //! state is in memory which others can reach. Who has the lock gets it as a
 //! `Hold`, which holds the key too, so the use of the state ends with the lock.
 use super::pool::{Shape, State};
-use super::sleeping::{Key, Lock};
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
+use velc_lock::sleeping::{Key, Lock};
 use vstd::prelude::*;
 
 #[cfg(velc_allocator_fork_probe)]

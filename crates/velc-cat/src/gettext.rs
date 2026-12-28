@@ -9,6 +9,7 @@ use core::{
     ptr::{null, null_mut},
     slice,
 };
+use velc_lock::sleeping::{self, Lock};
 use vstd::prelude::*;
 unsafe extern "C" {
     // Its own memory, as in musl: a malloc of the program may call this unit.
@@ -611,8 +612,5 @@ extern "C" fn dgettext(k: *const c_char, a: *const c_char) -> *mut c_char {
 
 #[path = "../../velc-pleval/src/grammar.rs"]
 mod grammar;
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
 #[path = "../../velc-pleval/src/value.rs"]
 mod value;
-use sleeping::Lock;

@@ -4,21 +4,15 @@ use core::{
     ffi::{CStr, c_char, c_void},
     mem, ptr,
 };
+use velc_lock::alone::Raw;
+use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
-#[path = "../../velc-lock/src/alone.rs"]
-mod alone;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
-#[path = "../../velc-lock/src/locked.rs"]
-mod locked;
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use alone::Raw;
 use caller::{at, at_mut, filled};
 use errno::set_errno;
-use locked::{Locked, Rule};
 verus! {
 #[repr(C)]
 pub struct Mnt {

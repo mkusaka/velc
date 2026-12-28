@@ -10,6 +10,7 @@ use super::{errno, set_errno};
 use core::ffi::{CStr, c_char, c_void};
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering};
+use velc_lock::sleeping::{self, Lock};
 use vstd::prelude::*;
 
 pub(super) const CATEGORIES: usize = 6;
@@ -365,7 +366,3 @@ pub(super) fn label(map: Option<&'static Map>) -> *const c_char {
 pub(super) fn title(map: Option<&'static Map>) -> [u8; NAME_ROOM] {
     map.map_or_else(|| field(b"C"), |map| map.name)
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use sleeping::Lock;

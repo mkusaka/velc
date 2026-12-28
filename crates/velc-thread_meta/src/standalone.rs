@@ -11,6 +11,7 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 #[path = "../../velc-caller/src/lib.rs"]
 mod caller;
@@ -689,10 +690,6 @@ pub unsafe extern "C" fn pthread_setschedprio(target: *mut Thread, prio: i32) ->
         })
     }
 }
-
-#[path = "../../velc-lock/src/sleeping.rs"]
-mod sleeping;
-use sleeping::Lock;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/thread_meta.rs"]
