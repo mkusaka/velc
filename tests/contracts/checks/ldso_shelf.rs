@@ -19,6 +19,7 @@ check!(loader_shelf, 5000, |d| {
         all[i] = 7;
     }
     ensure!(bytes.read(i) == Some(7) && bytes.room == 8 * room && bytes.used == 0 && Shelf::<u8>::none().all().is_empty());
+    ensure!(Shelf::over(core::slice::from_raw_parts_mut(p.cast::<u8>(), 1)).all().len() == 1);
     // A block that is given back is used again.
     give(p, ghost(), tracked(), tracked());
     let mut again = false;
@@ -31,5 +32,7 @@ check!(loader_shelf, 5000, |d| {
         give(x, ghost(), tracked(), tracked());
     }
     ensure!(again);
+    put_errno(0);
     ensure!(core::hint::black_box(cells::<u64>(usize::MAX - d.size(0, 100)).0).is_null());
+    ensure!(errno_now() == 12);
 });

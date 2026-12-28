@@ -394,6 +394,7 @@ def case_addresses(b):
       __thread int t; int main(void) { int all = 0, two = 2; Dl_info i; t++;
         show("main", main); show("sized", (void *)sized); show("inside", (char *)sized + 4); show("quiet", q());
         show("data", data + 2); show("past", data + 4); show("unsized", dlsym(RTLD_DEFAULT, "unsized"));
+        dladdr((void *)sized, &i); show("header", (char *)i.dli_fbase + 8); /* No symbol is that low. */
         show("stack", &all); show("null", 0); show("heap", malloc(4));
         dladdr((void *)printf, &i); say("printf %s", i.dli_sname);
         say("%d", dl_iterate_phdr(cb, &all)); dlopen("./liba.so", 2); say("%d", dl_iterate_phdr(cb, &two)); return 0; }""",
@@ -662,6 +663,95 @@ def case_rollback(b):
       int n = 0; dl_iterate_phdr(cb, &n); say("maps %d objects %d", maps(), n);
       void *h = dlopen("libok.so", RTLD_NOW); int (*f)(void) = dlsym(h, "okf"); say("%d", f()); return 0; }""")
     return [(["./main"], {"LD_LIBRARY_PATH": "ROOT"})]
+
+
+def case_repeated(b):
+    # A library that is there, and one that is nowhere, any number of times: no memory is lost.
+    b.so("lib/libhere.so", WHO % "here")
+    b.exe("""static long pages(void) { long n = 0; FILE *f = fopen("/proc/self/statm", "r"); if (fscanf(f, "%ld", &n) != 1) _exit(9); fclose(f); return n * sysconf(_SC_PAGESIZE); }
+      int main(void) { int here = 0, gone = 0; long before = 0;
+      for (int i = 0; i < 100100; i++) { if (i == 100) before = pages(); here += dlopen("libhere.so", RTLD_NOW) != 0; }
+      for (int i = 0; i < 40000; i++) gone += dlopen("libgone.so", RTLD_NOW) != 0;
+      say("here %d gone %d more %d", here, gone, pages() - before > 1 << 20); return 0; }""", "-Wl,-rpath,$ORIGIN/lib")
+    return [(["ROOT/main"], {})]
+
+
+def case_known_name(b):
+    # A name without a slash finds a loaded library of that name, also where no search does.
+    b.so("lib/libnear.so", WHO % "near")
+    b.exe("""const char *who(void); int main(void) { say("%s", who()); say("%d", chdir("/"));
+      void *h = dlopen("libnear.so", RTLD_NOW); const char *(*f)(void) = h ? dlsym(h, "who") : 0; say("%d", f == who);
+      say("%d %s", dlopen("ibnear.so", RTLD_NOW) != 0, why()); say("%d", dlopen("lib/libnear.so", RTLD_NOW) != 0); return 0; }""",
+          "-Wl,-rpath,lib", libs=["lib/libnear.so"])
+
+
+def case_later_users(b):
+    # The handle of a library that comes later finds what those before it have.
+    b.so("lib1.so", "int f1(void) { return 1; }")
+    b.so("lib2.so", "int f1(void); int f2(void) { return 1 + f1(); }", libs=["lib1.so"])
+    b.so("lib3.so", "int f2(void); int f3(void) { return 1 + f2(); }", libs=["lib2.so"])
+    b.so("lib4.so", "int f3(void); int f4(void) { return 1 + f3(); }", libs=["lib3.so"])
+    b.exe("""int main(void) { char n[] = "f0"; dlopen("lib3.so", RTLD_NOW); void *h = dlopen("lib4.so", RTLD_NOW);
+      for (int i = 1; i < 5; i++) { n[1] = '0' + i; int (*f)(void) = dlsym(h, n); say("%d", f ? f() : -1); } return 0; }""")
+    return [(["./main"], {"LD_LIBRARY_PATH": "ROOT"})]
+
+
+def case_lazy_rollback(b):
+    # What a refused library still wanted is forgotten with it.
+    late = "int late%s(void); int go%s(void) { return late%s(); }"
+    lazy = "-Wl,-z,lazy,-z,norelro,--allow-shlib-undefined"
+    b.so("libbad2.so", (late % (("2",) * 3)) + "extern int nowhere; int *at = &nowhere;", lazy)
+    b.so("libbad1.so", (late % (("1",) * 3)) + "int go2(void); int all(void) { return go1() + go2(); }", lazy, libs=["libbad2.so"])
+    b.so("libfin2.so", late % (("2",) * 3), lazy)
+    b.so("libfin1.so", (late % (("1",) * 3)) + "int go2(void); int all(void) { return go1() + go2(); }", lazy, libs=["libfin2.so"])
+    b.so("libgive.so", "int late1(void) { return 3; } int late2(void) { return 4; }")
+    b.exe("""int main(void) { for (int i = 0; i < 20; i++) { void *h = dlopen("libbad1.so", RTLD_LAZY); if (h || !i) say("%d %s", h != 0, why()); }
+      // Whatever memory the refused libraries gave back has other contents now.
+      for (size_t n = 16; n <= 4096; n += 16) for (int i = 0; i < 8; i++) { void *p = malloc(n); if (p) memset(p, 0x5a, n); }
+      void *h = dlopen("libfin1.so", RTLD_LAZY); say("%d", h != 0); say("%d", dlopen("libgive.so", RTLD_NOW | RTLD_GLOBAL) != 0);
+      int (*f)(void) = dlsym(h, "all"); say("%d", f()); return 0; }""")
+    return [(["./main"], {"LD_LIBRARY_PATH": "ROOT"})]
+
+
+def case_segments_only(b):
+    # The thread data without a value have addresses behind the segments, where the library has nothing.
+    b.so("libbig.so", "__thread char big[8 << 20]; __thread int set = 1; char *get(void) { return big + set; }")
+    b.exe("""static size_t base, from, to; static int cb(struct dl_phdr_info *i, size_t n, void *d) { if (!strstr(i->dlpi_name, "libbig")) return 0;
+      base = i->dlpi_addr; for (int k = 0; k < i->dlpi_phnum; k++) { const ElfW(Phdr) *p = i->dlpi_phdr + k;
+        if (p->p_type == PT_LOAD && p->p_vaddr + p->p_memsz > from) from = p->p_vaddr + p->p_memsz;
+        if (p->p_type == PT_TLS) to = p->p_vaddr + p->p_memsz; } return 1; }
+      int main(void) { Dl_info i, own; int bad = 0; void *h = dlopen("./libbig.so", RTLD_NOW); dl_iterate_phdr(cb, 0);
+      say("%d %d", dladdr(dlsym(h, "get"), &own), to > from + (4 << 20));
+      for (size_t at = (from + 4095) & -4096UL; at < to; at += 4096) bad += dladdr((void *)(base + at), &i) && i.dli_fbase == own.dli_fbase;
+      say("bad %d", bad); return 0; }""")
+
+
+def case_packed_library(b):
+    # The linker of AArch64 may not know packed relocations, so the one relocation is packed here.
+    hidden = '__attribute__((visibility("hidden"))) '
+    b.so("libplain.so", f"{hidden}int seven = 7; {hidden}int *at = &seven; int sum(void) {{ return *at; }}", "-Wl,-z,norelro", crt=False)
+    data = bytearray((b.root / "libplain.so").read_bytes())
+    word = lambda at: struct.unpack_from("<Q", data, at)[0]
+    heads = [struct.unpack_from("<IIQQQQQQ", data, word(32) + 56 * i) for i in range(struct.unpack_from("<H", data, 56)[0])]
+    place = lambda v: next(v - h[3] + h[2] for h in heads if h[0] == PT_LOAD and h[3] <= v < h[3] + h[5])
+    dynamic = next(h[2] for h in heads if h[0] == PT_DYNAMIC)
+    tags = {}
+    while word(dynamic):
+        tags[word(dynamic)] = dynamic
+        dynamic += 16
+    table = place(word(tags[7] + 8))
+    offset, info, addend = (word(table + 8 * i) for i in range(3))
+    if word(tags[8] + 8) != 24 or info != (8 if X86 else 1027):
+        raise RuntimeError("one relative relocation was expected")
+    struct.pack_into("<Q", data, place(offset), addend)
+    struct.pack_into("<QQQ", data, table, offset, 0, 0)
+    for old, tag, value in (7, 36, None), (8, 35, 8), (9, 37, 8):
+        struct.pack_into("<Q", data, tags[old], tag)
+        if value:
+            struct.pack_into("<Q", data, tags[old] + 8, value)
+    (b.root / "libpacked.so").write_bytes(data)
+    b.exe(OPENER)
+    return [(["./main", "./libplain.so", "./libpacked.so"], {})]
 
 
 def case_list_library(b):
