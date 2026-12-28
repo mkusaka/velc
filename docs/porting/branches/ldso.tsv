@@ -81,8 +81,8 @@ src/ldso/aarch64/tlsdesc.s:__tlsdesc_static	velc-ldso/src/tlsdesc_aarch64.S:__ve
 src/ldso/aarch64/tlsdesc.s:__tlsdesc_dynamic	velc-ldso/src/tlsdesc_aarch64.S:__velc_tlsdesc_dynamic	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, loaded_tls	
 src/ldso/x86_64/tlsdesc.s:__tlsdesc_static	velc-ldso/src/tlsdesc_x86_64.S:__velc_tlsdesc_static	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, startup_tls	
 src/ldso/x86_64/tlsdesc.s:__tlsdesc_dynamic	velc-ldso/src/tlsdesc_x86_64.S:__velc_tlsdesc_dynamic	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, loaded_tls	
-crt/crt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/aarch64/process/run.py	both with the crt1 of either in tests/musl-crt
-crt/Scrt1.c:_start_c	velc-ldso/src/Scrt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	it includes crt1.c
+crt/crt1.c:_start_c	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/aarch64/process/run.py	both with the crt1 of either in tests/musl-crt
+crt/Scrt1.c:_start_c	velc-boot/src/Scrt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	it includes crt1.c
 crt/rcrt1.c:__dls2	velc-boot/src/lib.rs:bootstrap	0	fixed fix(pie): start static programs with two writable segments on AArch64	tests/aarch64/process/run.py	relocates as _dlstart_c does. x86-64 starts only what velc-cc links (velc-boot/README.md)
 crt/aarch64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
 crt/aarch64/crti.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
@@ -92,9 +92,9 @@ crt/aarch64/crtn.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c
 crt/aarch64/crtn.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
 crt/x86_64/crtn.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
 crt/x86_64/crtn.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
-arch/aarch64/crt_arch.h:_start	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
+arch/aarch64/crt_arch.h:_start	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
 arch/aarch64/reloc.h:REL_*	velc-ldso/src/machine_aarch64.rs:meaning	0	same	tests/aarch64/dynamic/cases.py link_variants, tlsdesc_registers	the numbers, read one by one
-arch/x86_64/crt_arch.h:_start	velc-rt/src/crt1.S:_start	0	same	tests/musl-crt/main.c	
+arch/x86_64/crt_arch.h:_start	velc-boot/src/crt1.S:_start	0	same	tests/musl-crt/main.c	
 arch/x86_64/reloc.h:REL_*	velc-ldso/src/machine_x86_64.rs:meaning	0	same	tests/aarch64/dynamic/cases.py link_variants, tlsdesc_registers	the numbers, read one by one
 src/env/__init_tls.c:__init_tp	velc-rt/src/loaded.rs:enter	2	same	tests/aarch64/dynamic/cases.py startup_tls	of the linker; thread.tsv has static programs
 src/env/__init_tls.c:__copy_tls	velc-rt/src/loaded.rs:startup_images	2	same	tests/aarch64/dynamic/cases.py startup_tls, large_tls	of the linker; thread.tsv has static programs

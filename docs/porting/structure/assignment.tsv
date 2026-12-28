@@ -226,10 +226,6 @@ hook __velc_lctrans	velc-text	3			messages are translated only if a catalogue ca
 hook dlopen	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
 hook dladdr	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
 hook dl_iterate_phdr	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
-file crates/velc-rt/src/crt1.S	velc-boot	1	4		the entry of a program; an object of its own, as in musl
-file crates/velc-rt/src/crt1_aarch64.S	velc-boot	1	4		the entry of a program; an object of its own, as in musl
-file crates/velc-ldso/src/Scrt1_x86_64.S	velc-boot	1	4		as crt1.S
-file crates/velc-ldso/src/Scrt1_aarch64.S	velc-boot	1	4		as crt1.S
 file crates/velc-thread/src/cancel_state.rs	velc-thread	2	5	record	moves earlier than the unit: the start of a thread resets it
 file crates/velc-wait/src/cond.rs	velc-thread	2	6	condition	a wait on a condition can be cancelled, so it stands above the thread
 file crates/velc-wait/src/cond_state.rs	velc-thread	2	6	condition	as cond.rs

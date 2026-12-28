@@ -38,10 +38,10 @@ verus --output-json --compile "${proved[@]}" "${runtime[@]}" -o "$stage/runtime.
 python3 crates/velc-rt/src/verification_check.py "$stage/runtime-verification.json"
 rustc "${plain[@]}" "${runtime[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" -o "$stage/runtime-rustc.o"
 cmp "$stage/runtime.o" "$stage/runtime-rustc.o"
-"${CC:-cc}" -c crates/velc-rt/src/crt1.S -o "$stage/crt1.o"
-"${CC:-cc}" -DVELC_STATIC_PIE -c crates/velc-rt/src/crt1.S -o "$stage/rcrt1.o"
+"${CC:-cc}" -c crates/velc-boot/src/crt1.S -o "$stage/crt1.o"
+"${CC:-cc}" -DVELC_STATIC_PIE -c crates/velc-boot/src/crt1.S -o "$stage/rcrt1.o"
 ./tools/static.sh "$stage"
-"${CC:-cc}" -c crates/velc-ldso/src/Scrt1_x86_64.S -o "$stage/Scrt1.o"
+"${CC:-cc}" -c crates/velc-boot/src/Scrt1_x86_64.S -o "$stage/Scrt1.o"
 for mode in "${modes[@]}"; do
     stage="$tmp/$mode"
     mkdir "$stage"

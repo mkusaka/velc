@@ -102,8 +102,8 @@ class Build:
         lib.mkdir(exist_ok=True)
         names = [u for u in units() if u != "ldso"]
         objects = self.instrumented(names, "plain", [], debug=False)
-        run(["cc", "-c", ROOT / "crates/velc-rt/src/crt1.S", "-o", lib / "crt1.o"])
-        run(["cc", "-c", ROOT / "crates/velc-ldso/src/Scrt1_x86_64.S", "-o", lib / "Scrt1.o"])
+        run(["cc", "-c", ROOT / "crates/velc-boot/src/crt1.S", "-o", lib / "crt1.o"])
+        run(["cc", "-c", ROOT / "crates/velc-boot/src/Scrt1_x86_64.S", "-o", lib / "Scrt1.o"])
         below = lib / "crates"
         shutil.rmtree(below, ignore_errors=True)
         below.mkdir()

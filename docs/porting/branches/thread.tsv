@@ -280,9 +280,9 @@ src/internal/emulate_wait4.c:__emulate_wait4	-	13	same	none: not built where SYS
 src/internal/defsysinfo.c:__sysinfo	-	0	same	none: only for 32 bits	
 src/internal/libc.c:__progname	velc-rt/src/program_name.rs:initialize	0	same	tests/pie/smoke.c	
 src/internal/version.c:__libc_version	-	0	intended: hidden text of the linker	none: no program can see it	
-crt/crt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
-crt/Scrt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
-crt/rcrt1.c:__dls2	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/pie/smoke.c	
+crt/crt1.c:_start_c	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
+crt/Scrt1.c:_start_c	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
+crt/rcrt1.c:__dls2	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/pie/smoke.c	
 crt/crti.c:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	empty in the C; the assembly has the prologue
 crt/crti.c:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	empty in the C; the assembly has the prologue
 crt/crtn.c:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	the same

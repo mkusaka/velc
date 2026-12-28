@@ -21,7 +21,7 @@ if [[ -n ${VELC_REPORT_DIR:-} ]]; then
     mkdir -p "$VELC_REPORT_DIR"
     cp "$build/runtime-verification.json" "$build/runtime.o" "$build/normal.o" "$VELC_REPORT_DIR/"
 fi
-"${CC:-cc}" -c -o "$build/crt1.o" crt1.S
+"${CC:-cc}" -c -o "$build/crt1.o" ../../velc-boot/src/crt1.S
 ar crD "$build/libvelc-runtime.a" "$build/runtime.o"
 archive="$build/libvelc-runtime.a"
 crt="$build/crt1.o"

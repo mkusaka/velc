@@ -8,7 +8,7 @@ below has no INTERP, DYNAMIC, DT_NEEDED, or undefined ELF symbols.
 
 ## Integrate
 
-1. Copy `lib.rs`, `auxv.rs`, `startup_checks.rs`, `exit_plan.rs`, `standalone.rs`, and `crt1.S` together. Compile
+1. Copy `lib.rs`, `auxv.rs`, `startup_checks.rs`, `exit_plan.rs`, `standalone.rs`, and `../../velc-boot/src/crt1.S` together. Compile
    the wrapper to a distinct object with pinned Rust:
 
    ```

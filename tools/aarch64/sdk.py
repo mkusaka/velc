@@ -25,8 +25,8 @@ import split_unit  # noqa: E402
 
 SHARED = ROOT / "abi/musl/include"
 OVERLAY = ROOT / "abi/musl/aarch64/include"
-START = ROOT / "crates/velc-rt/src/crt1_aarch64.S"
-DYNAMIC_START = ROOT / "crates/velc-ldso/src/Scrt1_aarch64.S"
+START = ROOT / "crates/velc-boot/src/crt1_aarch64.S"
+DYNAMIC_START = ROOT / "crates/velc-boot/src/Scrt1_aarch64.S"
 PREEMPTIBLE = ROOT / "crates/velc-ldso/src/dynamic.list"
 LINKER = "ldso"
 # Names that Rust exports between crates are not part of the interface.
