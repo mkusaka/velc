@@ -103,7 +103,7 @@ crates/velc-glob/src/system.rs:there	common	7af9bcd3b812	glob/glob_status
 crates/velc-jump/src/standalone.rs:kernel_mask	common	555e11068c84	jump/jump_mask	
 crates/velc-jump/src/standalone.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-ldso/src/audit.rs:Memory::row	x86_64	e8cce1b18c17		a proof function: there is no code
-crates/velc-ldso/src/audit.rs:memory	x86_64	3edebaec12d3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-ldso/src/audit.rs:memory	x86_64	9d33fed418e0		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/mapping.rs:clear	common	39f71f531e54	ldso/loader_pages	
 crates/velc-ldso/src/mapping.rs:file_size	common	f63088d3892d	ldso/loader_reads	
 crates/velc-ldso/src/mapping.rs:last_error	common	2d1046d110f0	ldso/loader_reads	
