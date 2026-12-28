@@ -8837,13 +8837,13 @@
   },
   "verification/bounded/dirfd.rs": {
     "harness_conditions": 1,
-    "sha256": "ad48e460c565a78a10ca6cfa30ac335fd9709867cd953e1996b02160cd5aa6a4"
+    "sha256": "e115de57d40c7bc7383a74b0c999677df0535b7f836aa2f673da99d466a34ea8"
   },
   "verification/bounded/event.rs": {
     "sha256": "d9ebe78c33263f7facfeb4e95559d94dcd902b21aba29bfaaf08546efe78f78e"
   },
   "verification/bounded/execpath.rs": {
-    "sha256": "328c858d7961bffd7cfcbf85838b4c3899e52fb9836eab921f2e3f13994dbc0f"
+    "sha256": "29f1f6393997f8c038aee72534aa977d9abe451931e2f85f96fe1ee035d15849"
   },
   "verification/bounded/filexfer.rs": {
     "sha256": "882fdba1e8dbc4b78e976d1ccf9ff1accfcaf683d43ce8ebdc8a1d56a31e38e2"
@@ -8867,16 +8867,16 @@
   "verification/bounded/linux.rs": {
     "erased_view_construction_sites": 1,
     "harness_conditions": 1,
-    "sha256": "ef8f11a616ac987b9482ef89a5d43d3e399d7552a76206a2c41b37b0f242ced9"
+    "sha256": "782c1ddc934422b4805d3cbd3e182cb798c72231a60caf86964b076f64b10796"
   },
   "verification/bounded/mb.rs": {
-    "sha256": "6c41b54e6dbd163c71165d41fb7605eef5caca8c4debff925d253fb13c04d19e"
+    "sha256": "758a783fabd044db7c2695a068e29be322eec864211c7ea1c7203e67e56da4ba"
   },
   "verification/bounded/memadvice.rs": {
     "sha256": "d7b8b8c7913671f4fe945f6ab033eddac07730adf50b20cb2824718ad16c9800"
   },
   "verification/bounded/net.rs": {
-    "sha256": "02f109a35727d933aee1e4cb3cdda5e58292ccb290792fbc7a46493ee5cb54c7"
+    "sha256": "e345b84b333c0e26cd15e72a1b97006dc2b625b2f1cda6610bca583ecfe97560"
   },
   "verification/bounded/numbers.rs": {
     "sha256": "f3a2bc77467a12ae7358ac53293dfbbccc320d44d8ae1e5cd92d078543199e67"
@@ -8900,7 +8900,7 @@
   },
   "verification/bounded/procfd.rs": {
     "harness_conditions": 1,
-    "sha256": "cc534cba422a4a15c7c45fbbd0c956244681ba23edbcf9b18d2e12d893cfc5b6"
+    "sha256": "0ce2991b84197116b7978e5a11bd7ae0d855154c23b120c6a25cafd1801b0b3b"
   },
   "verification/bounded/quad.rs": {
     "harness_conditions": 3,
