@@ -1074,11 +1074,11 @@ src/string/wcsspn	wcsspn	core	-	core=620
 src/string/wcsstr	wcsstr	core	-	core=620
 src/string/wcstok	wcstok	core	-	core=620
 src/string/wcswcs	wcswcs	core	-	core=620
-src/string/wmemchr	wmemchr	wmem	-	wmem=8
-src/string/wmemcmp	wmemcmp	wmem	-	wmem=8
-src/string/wmemcpy	wmemcpy	wmem	-	wmem=8
-src/string/wmemmove	wmemmove	wmem	-	wmem=8
-src/string/wmemset	wmemset	wmem	-	wmem=8
+src/string/wmemchr	wmemchr	velc_c	-	velc_c=2
+src/string/wmemcmp	wmemcmp	velc_c	-	velc_c=2
+src/string/wmemcpy	wmemcpy	velc_c	-	velc_c=2
+src/string/wmemmove	wmemmove	velc_c	-	velc_c=2
+src/string/wmemset	wmemset	velc_c	-	velc_c=2
 src/temp/__randname	-	-	-	-
 src/temp/mkdtemp	mkdtemp	temp	-	temp=36
 src/temp/mkostemp	mkostemp	temp	-	temp=36

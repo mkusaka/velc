@@ -74,7 +74,6 @@ STATIC = {
     "termios": "termios",
     "wctype": "wctype",
     "tmpfile": "tmpfile",
-    "wmem": "wmem",
     "sqrt": "sqrt",
     "trig32": "trig32",
     "float32": "float32",

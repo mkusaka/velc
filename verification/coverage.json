@@ -4769,9 +4769,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "wmem::wmemchr",
-      "wmem::span",
-      "wmem::first"
+      "c::wchar::wmemchr",
+      "bytes::wmem::wmemchr",
+      "bytes::wmem::span",
+      "bytes::wmem::first"
     ],
     "property": "Every word before the first equal one is ruled out, and all of them on a miss. Only the n words of the caller are read.",
     "trust": "The C caller's array.",
@@ -4783,9 +4784,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "wmem::wmemcmp",
-      "wmem::span",
-      "wmem::cmp"
+      "c::wchar::wmemcmp",
+      "bytes::wmem::wmemcmp",
+      "bytes::wmem::span",
+      "bytes::wmem::cmp"
     ],
     "property": "The result is zero exactly if all words are equal; otherwise the first different word gives the order of wchar_t. Only the n words of each array are read.",
     "trust": "The C caller's arrays.",
@@ -4797,7 +4799,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "wmem::span"
+      "bytes::wmem::span"
     ],
     "property": "Valid n words project to exactly 4*n bytes before calling owned memcpy.",
     "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
@@ -4809,7 +4811,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "wmem::span"
+      "bytes::wmem::span"
     ],
     "property": "Valid n words project to exactly 4*n bytes before calling owned memmove, retaining its overlap behavior.",
     "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
@@ -4821,9 +4823,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "wmem::span",
-      "wmem::uniform",
-      "wmem::fill"
+      "bytes::wmem::span",
+      "bytes::wmem::uniform",
+      "bytes::wmem::fill"
     ],
     "property": "Repeated bytes go to memset exactly if all four are equal; otherwise every word gets the value and nothing else is written.",
     "trust": "The C caller's array; memset.",

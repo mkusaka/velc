@@ -69,7 +69,7 @@ PY
     printf 'PASS %s intentional verification failure, no emitted object\n' "$fixture"
 done
 # Additional real proof failures: alter executable logic, not trusted adapters.
-for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wmem wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
+for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log scale netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
@@ -143,10 +143,6 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
         log)
             source_file=standalone.rs
             sed -i 's/else if i>0x7ff0000000000000u64 {3}/else if i>0x7ff0000000000000u64 {0}/' "$work/$source_file"
-            ;;
-        wmem)
-            source_file=standalone.rs
-            sed -i 's/==key{return Some(i);}/==key{return None;}/' "$work/$source_file"
             ;;
         tmpfile)
             source_file=standalone.rs

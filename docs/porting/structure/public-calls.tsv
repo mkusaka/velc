@@ -1,0 +1,4 @@
+function	calls	musl source
+wcsdup	wcslen	src/string/wcsdup
+wcsdup	wmemcpy	src/string/wcsdup
+ldexpl	scalbnl	src/math/ldexpl

@@ -389,7 +389,9 @@ class Everything:
         entry = self.entries.get((symbol, arch))
         if entry is None or symbol in seen:
             return set(), set(), {symbol} if entry is None else set()
-        unit = self.unit(entry["unit"], arch)
+        # The object of a crate has its name in Rust, the ledger that of its folder.
+        name = entry["unit"]
+        unit = self.unit(name.replace("_", "-") if name.startswith("velc_") else name, arch)
         keys = unit.of_symbol([symbol, *entry["names of the place"].split()])
         if keys:
             return {(unit, k) for k in keys}, set(), set()

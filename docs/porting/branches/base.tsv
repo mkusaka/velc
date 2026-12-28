@@ -444,11 +444,11 @@ src/string/wcsspn.c:wcsspn	velc-string/src/wide_ops.rs:wcsspn	2	same	tests/wideo
 src/string/wcsstr.c:wcsstr	velc-string/src/wide.rs:wcsstr	30	same	tests/wide/smoke.c	
 src/string/wcstok.c:wcstok	velc-string/src/wide_ops.rs:wcstok	4	same	tests/wideops/sdk.c	
 src/string/wcswcs.c:wcswcs	velc-string/src/wide.rs:wcswcs	0	same	tests/wide/smoke.c	
-src/string/wmemchr.c:wmemchr	velc-wmem/src/standalone.rs:wmemchr	3	same	tests/aarch64/gaps/bounds.c	
-src/string/wmemcmp.c:wmemcmp	velc-wmem/src/standalone.rs:wmemcmp	4	same	tests/wmem/smoke.c	
-src/string/wmemcpy.c:wmemcpy	velc-wmem/src/standalone.rs:wmemcpy	1	same	tests/wmem/smoke.c	
-src/string/wmemmove.c:wmemmove	velc-wmem/src/standalone.rs:wmemmove	4	same	tests/wmem/smoke.c	
-src/string/wmemset.c:wmemset	velc-wmem/src/standalone.rs:wmemset	1	same	tests/aarch64/gaps/bounds.c	
+src/string/wmemchr.c:wmemchr	velc-bytes/src/wmem.rs:wmemchr	3	same	tests/aarch64/gaps/bounds.c	
+src/string/wmemcmp.c:wmemcmp	velc-bytes/src/wmem.rs:wmemcmp	4	same	tests/wmem/smoke.c	
+src/string/wmemcpy.c:wmemcpy	velc-bytes/src/wmem.rs:wmemcpy	1	same	tests/wmem/smoke.c	
+src/string/wmemmove.c:wmemmove	velc-bytes/src/wmem.rs:wmemmove	4	same	tests/wmem/smoke.c	
+src/string/wmemset.c:wmemset	velc-bytes/src/wmem.rs:wmemset	1	same	tests/aarch64/gaps/bounds.c	
 src/termios/cfgetospeed.c:cfgetispeed	velc-termios/src/standalone.rs:cfgetispeed	0	same	tests/termios/smoke.c	
 src/termios/cfgetospeed.c:cfgetospeed	velc-termios/src/standalone.rs:cfgetospeed	0	same	tests/termios/smoke.c	
 src/termios/cfmakeraw.c:cfmakeraw	velc-termios/src/standalone.rs:cfmakeraw	0	same	tests/termios/smoke.c	

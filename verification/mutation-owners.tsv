@@ -83,5 +83,4 @@ transfer	velc	crates/velc-ffi/src/lib.rs	crates/velc-mem/src/lib.rs	crates/velc-
 trig	velc_trig	trig/crates/velc-trig/src/standalone.rs	trig/crates/velc-trig/src/standalone.rs	crates/velc-trig/src/standalone.rs
 trig32	velc_trig32	trig32/crates/velc-trig32/src/standalone.rs	trig32/crates/velc-trig32/src/standalone.rs	crates/velc-trig32/src/standalone.rs
 wctype	velc_wctype	wctype/crates/velc-wctype/src/standalone.rs	wctype/crates/velc-wctype/src/standalone.rs	crates/velc-wctype/src/standalone.rs
-wmem	velc_wmem	wmem/crates/velc-wmem/src/standalone.rs	wmem/crates/velc-wmem/src/standalone.rs	crates/velc-wmem/src/standalone.rs
 x87round	velc_x87round	x87round/standalone.rs	x87round/standalone.rs	crates/velc-x87round/src/standalone.rs

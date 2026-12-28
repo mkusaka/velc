@@ -1,0 +1,7 @@
+//! The names of the C library: a file for each header, and in it one function for each name.
+//!
+//! An entry only calls the function of a lower crate. The rules are in docs/structure.md.
+#![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+mod wchar;

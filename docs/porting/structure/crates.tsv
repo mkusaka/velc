@@ -1,7 +1,7 @@
 crate	layer	built	shared	uses	modules	holds
 velc-base	1	yes				processor, system calls, errno, contracts with C, memory of the caller, data of the process, hooks
 velc-lock	1	yes		velc-base		the lock protocols and their proofs
-velc-bytes	1			velc-base		memory, strings, bytes of characters, sorting, integers, formats of numbers; no system call and no state but strtok
+velc-bytes	1	yes		velc-base		memory, strings, bytes of characters, sorting, integers, formats of numbers; no system call and no state but strtok
 velc-boot	1			velc-base		what runs before relocation: entry of a program, its own relocation
 velc-alloc	2			velc-base velc-lock		the allocator
 velc-thread	2			velc-base velc-lock velc-alloc	record cancel process mask sigwait signal attributes keys mutex thread once condition rwlock scheduling jump	threads, their data and TLS, mutexes and conditions, cancellation, signals, start and exit of the process
@@ -12,4 +12,4 @@ velc-net	3			velc-base velc-bytes velc-thread velc-os velc-text velc-stdio		addr
 velc-misc	3			velc-base velc-lock velc-bytes velc-alloc velc-thread velc-os velc-text velc-stdio		users, trees, patterns, iconv, options, password hashes, static side of dl
 velc-math	3			velc-base velc-bytes		functions of numbers, all formats
 velc-ldso	3			velc-base velc-bytes velc-alloc velc-thread velc-os velc-stdio velc-misc		the interpreter and dlopen; only in libc.so
-velc-c	4			velc-base velc-lock velc-bytes velc-alloc velc-thread velc-os velc-math velc-text velc-stdio velc-net velc-misc		the public C API: one entry for each function
+velc-c	4	yes		velc-base velc-lock velc-bytes velc-alloc velc-thread velc-os velc-math velc-text velc-stdio velc-net velc-misc		the public C API: one entry for each function

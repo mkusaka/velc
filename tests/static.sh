@@ -71,6 +71,7 @@ for module in $modules; do
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
         paths) obj=dup ;;
+        wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=allocator; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"

@@ -3806,16 +3806,16 @@ wctype_l	aarch64	wctype	code	__wctype_l	wctype
 wctype_l	x86_64	wctype	code	__wctype_l	wctype
 wcwidth	aarch64	core	code	-	-
 wcwidth	x86_64	core	code	-	-
-wmemchr	aarch64	wmem	code	-	-
-wmemchr	x86_64	wmem	code	-	-
-wmemcmp	aarch64	wmem	code	-	-
-wmemcmp	x86_64	wmem	code	-	-
-wmemcpy	aarch64	wmem	code	-	memcpy
-wmemcpy	x86_64	wmem	code	-	memcpy
-wmemmove	aarch64	wmem	code	-	memmove
-wmemmove	x86_64	wmem	code	-	memmove
-wmemset	aarch64	wmem	code	-	memset
-wmemset	x86_64	wmem	code	-	memset
+wmemchr	aarch64	velc_c	code	-	-
+wmemchr	x86_64	velc_c	code	-	-
+wmemcmp	aarch64	velc_c	code	-	-
+wmemcmp	x86_64	velc_c	code	-	-
+wmemcpy	aarch64	velc_c	code	-	memcpy
+wmemcpy	x86_64	velc_c	code	-	memcpy
+wmemmove	aarch64	velc_c	code	-	memmove
+wmemmove	x86_64	velc_c	code	-	memmove
+wmemset	aarch64	velc_c	code	-	memset
+wmemset	x86_64	velc_c	code	-	memset
 wordexp	aarch64	wordexp	code	-	!system-call __errno_location calloc fclose fdopen feof fork free getdelim memset pthread_setcancelstate realloc strlen velc_wordexp::run_shell wordfree
 wordexp	x86_64	wordexp	code	-	!system-call __errno_location calloc fclose fdopen feof fork free getdelim memset pthread_setcancelstate realloc strlen velc_wordexp::run_shell wordfree
 wordfree	aarch64	glob	code	-	free

@@ -118,7 +118,6 @@ units = {
     "pow": (15, {"": "split_mask log_slot exp_slot extreme sign parity log_window y_exception neg_odd exp_range"}),
     "atan": (12, {"": "classify_atan quadrant ratio_regime atan2_route", "atan32":"split32 angle_route quadrant flip"}),
     "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
-    "wmem": (11, {"": "span first cmp uniform fill wmemchr wmemcmp"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (57, {
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
@@ -597,6 +596,10 @@ crate_words = {
     "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
+    # C arrays of wide characters, with the copies that the compiler knows
+    "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
+    # The C names. An entry is a name for the linker and one call.
+    "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     # the right of the only thread, and what is written with it
     "velc-lock/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
     # the line of the kernel and its two calls, which a unit makes with a macro
@@ -621,9 +624,14 @@ crate_words = {
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
 # Blocks of the C allocator, and the array that grows in one.
 BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
+BYTES = "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
+# The entries with a contract.
+ENTRIES = "wchar::wmemchr wchar::wmemcmp"
 crate_proofs = {("velc-base", "aarch64"): (98, "arch::valist::register_step arch::valist::quad_padding gate::error gate::word " + CALLER + " " + BLOCKS),
                 ("velc-base", "x86_64"): (96, "gate::error gate::word " + CALLER + " " + BLOCKS),
-                ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS)}
+                ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS),
+                **{("velc-bytes", m): (11, BYTES) for m in ("aarch64", "x86_64")},
+                **{("velc-c", m): (2, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -803,7 +811,7 @@ def check_file(owner, path, prefix):
             funcs = [name for _, name in pairs]
         exports = {
             "alloc": "malloc free",
-            "wmem": "wmemchr wmemcmp",
+            "velc-c": "wmemchr wmemcmp",
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",

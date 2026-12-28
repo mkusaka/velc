@@ -437,7 +437,12 @@ def still(crates, source):
             for c in crates for f in c["shared"].split()}
 
 
-def assignment(symbols, source, links, crates, rows, measure=False):
+def listed():
+    """The pairs of functions of which the first calls the second by its public name, because musl does."""
+    return {(r["function"], r["calls"]) for r in table("public-calls.tsv")}
+
+
+def assignment(symbols, source, links, crates, rows, measure=False, public=()):
     """Every unit, shared crate and moved part has one crate, and nothing needs a crate that its own may not use.
     The answer is what is wrong, and the uses that nothing needs now."""
     wrong = []
@@ -546,6 +551,8 @@ def assignment(symbols, source, links, crates, rows, measure=False):
                 continue
             to = defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
+            if other == "velc-c" and said and all((who, name) in public for p in said for who in sayers(p, name, False)):
+                continue  # A program with a function of this name gets it here too, so an entry is called.
             seen = set().union(*(homes(p, name) for p in said if p.split("/")[1] == home[unit] or foreign(p, name)))
             if not seen and any(re.search(rf"\b{re.escape(name)}\b", (ROOT / p).read_text()) for p in files if p.split("/")[1] == home.get(unit)):
                 continue  # Only hidden there.
@@ -596,12 +603,16 @@ def assignment(symbols, source, links, crates, rows, measure=False):
 
 def check(symbols, source, measure=False):
     crates = table("crates.tsv")
-    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], crates, table("assignment.tsv"), measure)
+    wrong, spare = assignment(symbols, source, linked(symbols, source)[0], crates, table("assignment.tsv"), measure, listed())
     print("\n".join(wrong) or "every part has one crate, and every edge goes down")
     print("uses without an edge now:", "; ".join(spare) or "none")
     for folder, left in still(crates, source).items():
         print(f"{len(left)} units still include {folder} and do not import it:", *left)
     return bool(wrong)
+
+
+# What is wrong if public-calls.tsv is empty: wcsdup of dup calls wmemcpy.
+ALONE = "velc-bytes may not use velc-c"
 
 
 def planted(symbols, source):
@@ -628,6 +639,7 @@ def planted(symbols, source):
         ("in velc-thread, thread may not use rwlock", change("unit wait", module="rwlock")),
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
         ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
+        (ALONE, lambda crates, rows: None),
         ("two crates define it: dlopen", without("hook dlopen")),
         ("is no hook: strlen", lambda crates, rows: rows.append({**next(r for r in rows if r["what"] == "hook dlopen"), "what": "hook strlen"})),
     )
@@ -635,7 +647,7 @@ def planted(symbols, source):
     for says, plant in cases:
         crates, rows = table("crates.tsv"), table("assignment.tsv")
         plant(crates, rows)
-        wrong, _ = assignment(symbols, source, links, crates, rows)
+        wrong, _ = assignment(symbols, source, links, crates, rows, public=set() if says == ALONE else listed())
         if not any(w.startswith(says) for w in wrong):
             failed += 1
             print(f"planted, but not refused: {says}; got {wrong}"[:1000])

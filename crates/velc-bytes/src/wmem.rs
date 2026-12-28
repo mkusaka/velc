@@ -1,9 +1,8 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
-use caller::{Cells, Room, look, show};
-#[cfg(verus_keep_ghost)]
-use caller::{holds, layouts, lendable, valued};
+//! Wide characters in memory: `wchar_t` is 32 bits wide.
 use core::{ffi::c_void, ptr};
+use velc_base::caller::{Cells, Room, look, show};
+#[cfg(verus_keep_ghost)]
+use velc_base::caller::{holds, layouts, lendable, valued};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
@@ -106,9 +105,8 @@ verus! {
 global layout i32 is size == 4, align == 4;
 /// # Safety
 /// When n is positive, source denotes n initialized readable native wchar_t words.
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemchr(source: *const i32, key: i32, n: usize) -> *mut i32
+#[inline]
+pub unsafe fn wmemchr(source: *const i32, key: i32, n: usize) -> *mut i32
     requires 0 < n && n * 4 <= isize::MAX ==> (source@.addr != 0 && source@.addr % 4 == 0 && source@.addr + n * 4 <= usize::MAX),
 {
     if n == 0 || span(n).is_none() {
@@ -123,9 +121,8 @@ pub unsafe extern "C" fn wmemchr(source: *const i32, key: i32, n: usize) -> *mut
 }
 /// # Safety
 /// Both nonempty arrays have n initialized readable native words.
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemcmp(a: *const i32, b: *const i32, n: usize) -> i32
+#[inline]
+pub unsafe fn wmemcmp(a: *const i32, b: *const i32, n: usize) -> i32
     requires 0 < n && n * 4 <= isize::MAX ==> (a@.addr != 0 && a@.addr % 4 == 0 && a@.addr + n * 4 <= usize::MAX) && (b@.addr != 0 && b@.addr % 4 == 0 && b@.addr + n * 4 <= usize::MAX),
 {
     if n == 0 || span(n).is_none() {
@@ -138,8 +135,8 @@ pub unsafe extern "C" fn wmemcmp(a: *const i32, b: *const i32, n: usize) -> i32
 }
 /// # Safety
 /// The source and destination spans are valid nonoverlapping arrays of n native words.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemcpy(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
+#[inline]
+pub unsafe fn wmemcpy(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
     if n != 0
         && let Some(bytes) = span(n)
     {
@@ -149,8 +146,8 @@ pub unsafe extern "C" fn wmemcpy(d: *mut i32, s: *const i32, n: usize) -> *mut i
 }
 /// # Safety
 /// The source and destination span n native words; they may overlap.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemmove(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
+#[inline]
+pub unsafe fn wmemmove(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
     if n != 0
         && let Some(bytes) = span(n)
     {
@@ -163,8 +160,8 @@ unsafe extern "C" {
 }
 /// # Safety
 /// Destination has writable storage for n words; its elements need not already be initialized.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
+#[inline]
+pub unsafe fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
     if n == 0 {
         return d;
     }
@@ -179,5 +176,3 @@ pub unsafe extern "C" fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
     fill(unsafe { Room::new(d, n) }, v);
     d
 }
-
-use velc_base::caller;
