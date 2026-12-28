@@ -578,6 +578,11 @@ def check_comers(owner, path, source):
     if len(set(found)) != len(found):
         raise SystemExit(f"a thread comes from C twice in one function: {path}")
 
+    # A table of relocations is worked off once in a call.
+    begun = [re.findall(r"\bfn (\w+)", source[:use.start()])[-1] for use in re.finditer(r"\bWork::new\(", source)]
+    if begun != (["packed", "relative"] if (owner, path.stem) == ("ldso", "relr") else []):
+        raise SystemExit(f"a table of relocations is begun in {begun}: {path}")
+
 
 def check_report(prefix, file):
     report = json.loads(Path(file).read_text())

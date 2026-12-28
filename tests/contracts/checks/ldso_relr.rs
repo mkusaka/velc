@@ -9,6 +9,6 @@ check!(loader_words, 10000, |d| {
     d.remember();
     settle(p.addr(), value, ghost(), ghost(), tracked());
     ensure!(p.read_unaligned() == value && d.kept(p.cast(), 8));
-    adjust(p.addr(), base, ghost(), tracked());
+    adjust(p.addr(), base, ghost(), ghost(), tracked());
     ensure!(p.read_unaligned() == value.wrapping_add(base) && d.kept(p.cast(), 8));
 });
