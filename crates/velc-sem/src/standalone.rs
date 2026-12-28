@@ -31,12 +31,13 @@ mod steps;
 mod shared {
     pub struct Shared;
     pub struct Me;
+    pub struct Call;
     pub struct Queue;
     pub struct Names;
     pub struct Past;
 }
 #[cfg(not(verus_keep_ghost))]
-use shared::{Me, Names, Past, Queue, Shared};
+use shared::{Call, Me, Names, Past, Queue, Shared};
 #[cfg(verus_keep_ghost)]
 use {
     futex::*,
@@ -293,6 +294,18 @@ unsafe fn live<'a>(p: *mut Sem) -> (r: (&'a Sem, Tracked<&'a Shared>))
     (unsafe { &*p }, Tracked::assume_new())
 }
 
+/// This call from C, for the proofs.
+///
+/// # Safety
+/// It runs once in a call from C.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn caller() -> (r: Tracked<Call>)
+    ensures named(r@.number()),
+{
+    Tracked::assume_new()
+}
+
 /// A futex word in memory that nobody uses yet, so nobody sleeps there.
 #[verifier::external_body]
 #[inline(always)]
@@ -382,7 +395,7 @@ fn cancel_state(state: i32) -> i32
 #[verifier::external_body]
 #[inline(always)]
 fn cancellation_point(_k: Ghost<Names>, _me: Tracked<&Me>)
-    requires _me@.owes(_k@, free()),
+    requires _me@.owes(_k@, free()), named(_me@.id()),
 {
     // SAFETY: the call has no conditions.
     unsafe { pthread_testcancel() }
@@ -403,7 +416,7 @@ fn hold_cancellation() -> bool {
 /// Allows requests again if they were, and makes up for one that ended the wait.
 #[inline(always)]
 fn allow_cancellation(allowed: bool, e: i32, Ghost(k): Ghost<Names>, Tracked(me): Tracked<&Me>)
-    requires e != 0 ==> me.owes(k, free()),
+    requires e != 0 ==> me.owes(k, free()), named(me.id()),
 {
     if allowed {
         let _ = cancel_state(0);
@@ -518,7 +531,7 @@ fn wait_once(s: &Sem, op: usize, time: *const Timespec, Tracked(inv): Tracked<&S
 #[inline(always)]
 fn park(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
     -> (r: (i32, Tracked<Me>))
-    requires of(s, inv), me.owes(inv.constant(), listed()),
+    requires of(s, inv), me.owes(inv.constant(), listed()), named(me.id()),
     ensures
         r.1@.id() == me.id(), duty(r.1@, inv.constant()),
         r.0 != 0 ==> r.1@.owes(inv.constant(), free()), r.0 >= 0,
@@ -701,7 +714,7 @@ proof fn marked(v: u32)
 #[verifier::exec_allows_no_decreases_clause]
 fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
     -> (r: (i32, Tracked<Me>))
-    requires of(s, inv), me.owes(inv.constant(), free()),
+    requires of(s, inv), me.owes(inv.constant(), free()), named(me.id()),
     ensures
         r.1@.id() == me.id(), r.1@.owes(inv.constant(), if r.0 == 0 { took() } else { free() }),
         r.0 >= 0,
@@ -719,7 +732,7 @@ fn wait_for_token(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>
     }
     let tracked mut mine = me;
     loop
-        invariant of(s, inv), duty(mine, inv.constant()), mine.id() == me.id(),
+        invariant of(s, inv), duty(mine, inv.constant()), mine.id() == me.id(), named(me.id()),
     {
         let (taken, Tracked(rest)) = try_take(s, Tracked(inv), Tracked(mine));
         proof { mine = rest; }
@@ -801,7 +814,7 @@ fn try_answer(s: &Sem, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
 #[inline(always)]
 fn wait_answer(s: &Sem, time: *const Timespec, Tracked(inv): Tracked<&Shared>, Tracked(me): Tracked<Me>)
     -> (r: (i32, Tracked<Me>))
-    requires of(s, inv), me.owes(inv.constant(), free()),
+    requires of(s, inv), me.owes(inv.constant(), free()), named(me.id()),
     ensures answered(r.0, me, r.1@, inv.constant(), took()),
 {
     let (r, Tracked(me)) = try_answer(s, Tracked(inv), Tracked(me));
@@ -845,7 +858,8 @@ pub unsafe extern "C" fn sem_post(p: *mut Sem) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (s, Tracked(inv)) = unsafe { live(p) };
-    let (r, Tracked(_me)) = post_answer(s, Tracked(inv), Tracked(arrive(inv.constant())));
+    let Tracked(call) = unsafe { caller() };
+    let (r, Tracked(_me)) = post_answer(s, Tracked(inv), Tracked(begin(call, inv.constant())));
     assert(_me.owes(inv.constant(), if r == 0 { posted() } else { free() }));
     r
 }
@@ -859,7 +873,8 @@ pub unsafe extern "C" fn sem_trywait(p: *mut Sem) -> (r: i32)
 {
     // SAFETY: the caller's promise.
     let (s, Tracked(inv)) = unsafe { live(p) };
-    let (r, Tracked(_me)) = try_answer(s, Tracked(inv), Tracked(arrive(inv.constant())));
+    let Tracked(call) = unsafe { caller() };
+    let (r, Tracked(_me)) = try_answer(s, Tracked(inv), Tracked(begin(call, inv.constant())));
     assert(_me.owes(inv.constant(), if r == 0 { took() } else { free() }));
     r
 }
@@ -899,7 +914,8 @@ pub unsafe extern "C" fn sem_timedwait(p: *mut Sem, time: *const Timespec) -> (r
 {
     // SAFETY: the caller's promise.
     let (s, Tracked(inv)) = unsafe { live(p) };
-    let tracked me = arrive(inv.constant());
+    let Tracked(call) = unsafe { caller() };
+    let tracked me = begin(call, inv.constant());
     // Even immediately available tokens or malformed deadlines cannot bypass
     // already-enabled, pending cancellation. No token or waiter is owned yet.
     cancellation_point(Ghost(inv.constant()), Tracked(&me));

@@ -101,7 +101,7 @@ functions end; `ENDLESS` in `verification/boundary.py` names them.
 | S1 | A signal handler that returns leaves the thread where it was. A handler may post; the proof treats it as one more thread | sem, lock, mutex, crowd, cond | `tests/thread/sem.c` (a handler posts), `threads/semrace.c` |
 | S2 | A handler does not leave a wait with `longjmp`, and a thread in a wait does not end by asynchronous cancellation. Then its debts would be lost, as with musl | sem, lock, mutex, crowd, cond | none; it is a condition on the caller |
 | S3 | While cancellation is masked, a request during the wait gives ECANCELED, once, and only if the call had not returned yet | sem (`cancel_state`, `kernel_wait`), conditions; `crates/velc-cancel` proves the decisions, not the assembly | `threads/semrace.c`, `threads/cancel.c`; `tests/cancel-wait-entry` on x86-64 only |
-| S4 | `pthread_testcancel` ends the thread or does nothing | sem proves that the thread owes nothing at both places (`cancellation_point`) | `threads/cancel.c` |
+| S4 | `pthread_testcancel` ends the thread or does nothing. A thread that comes from C owes no semaphore anything (`caller`, once in a call; `static.py` looks for the places) | sem proves that this call owes its semaphore nothing at both places (`cancellation_point`): the state that it shows is the one that `begin` made of the `Call` of this call, and not a new one. It says nothing about what the thread holds of other units | `threads/cancel.c` |
 | S5 | The kernel gives any answer to a system call, except that the harness ends the wait after four calls | calls | none; it assumes less than the kernel does |
 
 ## Memory

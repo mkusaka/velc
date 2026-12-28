@@ -665,6 +665,20 @@ ROWS = [
     ("sem", "standalone.rs", "wait_for_token", "        let mut e = malformed(time);\n", """        cancellation_point(Ghost(inv.constant()), Tracked(&mine));
         let mut e = malformed(time);
 """),
+    # The same, but it shows the state of a thread that never came, or its own call again.
+    ("sem", "standalone.rs", "wait_for_token", "        let mut e = malformed(time);\n", """        let tracked other = shared::arrive(inv.constant());
+        cancellation_point(Ghost(inv.constant()), Tracked(&other));
+        let mut e = malformed(time);
+"""),
+    ("sem", "standalone.rs", None, "", """fn stranger(Ghost(k): Ghost<Names>, Tracked(other): Tracked<Me>)
+    requires other.owes(k, free()),
+{
+    cancellation_point(Ghost(k), Tracked(&other));
+}"""),
+    ("sem", "shared.rs", None, "", """proof fn twice(tracked call: Call, k: Names) {
+    let tracked one = begin(call, k);
+    let tracked two = begin(call, k);
+}"""),
     ("sem", "standalone.rs", "malformed", "if time.addr() == 0 {", "if time.addr() == 8 {"),
     ("sem", "standalone.rs", "hold_cancellation", "if mode == 1 || mode == 2 {", "if mode != 0 {"),
     ("sem", "standalone.rs", "post_answer", "if done { 0 }", "if !done { 0 }"),
@@ -693,7 +707,8 @@ ROWS = [
     # A thread that was woken gives up, and shows a debt that is not its own.
     ("sem", "standalone.rs", "wait_for_token", """        if !retry(e) {
             return (e, Tracked(mine));""", """        if e != 11 {
-            return (if e == 0 { 4 } else { e }, Tracked(arrive(inv.constant())));"""),
+            let Tracked(other) = unsafe { caller() };
+            return (if e == 0 { 4 } else { e }, Tracked(begin(other, inv.constant())));"""),
     # A change that keeps every count right but is no step: a mark beside a token.
     ("sem", "standalone.rs", "wait_for_token", """0, marker);
             proof {

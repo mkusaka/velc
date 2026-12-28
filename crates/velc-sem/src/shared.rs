@@ -50,10 +50,29 @@ impl Me {
     }
 }
 
-pub proof fn arrive(k: Names) -> (tracked out: Me)
+/// For the state itself, which has a share like that of a thread.
+proof fn arrive(k: Names) -> (tracked out: Me)
     ensures out.owes(k, free()),
 {
     Me { share: no_share(k.book), debt: free(), id: arbitrary() }
+}
+
+/// One thread in one call from C. It is used up by `begin`, so a call has one `Me`, and nobody
+/// can show a fresh one for a thread that owes something.
+#[verifier::external_body]
+pub tracked struct Call { no_copy: NoCopy, thread: core::marker::PhantomData<*mut ()> }
+
+/// It is the name of a call. Only a `Me` that `begin` made of its `Call` has it.
+pub uninterp spec fn named(id: int) -> bool;
+
+impl Call {
+    pub uninterp spec fn number(self) -> int;
+}
+
+pub proof fn begin(tracked call: Call, k: Names) -> (tracked out: Me)
+    ensures out.owes(k, free()), out.id() == call.number(),
+{
+    Me { share: no_share(k.book), debt: free(), id: call.number() }
 }
 
 pub open spec fn free() -> Counts { nothing() }

@@ -349,6 +349,8 @@ crates/velc-search/src/table.rs:kept	pbt	search/table_field	ok
 crates/velc-search/src/table.rs:key	pbt	search/table_key	ok	
 crates/velc-search/src/table.rs:lend	pbt		not-executable	only ghost state: there is no code
 crates/velc-search/src/table.rs:zeroed	pbt	search/table_slots	ok	
+crates/velc-sem/src/shared.rs:Call	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-sem/src/standalone.rs:caller	pbt		not-executable	only ghost state: there is no code
 crates/velc-sem/src/standalone.rs:cancel_state	pbt	sem/sem_cancel	ok	no ensures; the check follows the words beside the function
 crates/velc-sem/src/standalone.rs:cancellation_point	pbt	sem/sem_cancel	ok	no ensures; the check follows the words beside the function
 crates/velc-sem/src/standalone.rs:deadline	pbt	sem/sem_objects	ok	no ensures; the check follows the words beside the function

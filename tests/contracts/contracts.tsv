@@ -300,8 +300,9 @@ crates/velc-search/src/table.rs:kept	common	253cfd3c5479	search/table_field
 crates/velc-search/src/table.rs:key	common	748d3aa7dfee	search/table_key	
 crates/velc-search/src/table.rs:lend	common	ae43644655a8		only ghost state: there is no code
 crates/velc-search/src/table.rs:zeroed	common	80de80c779f4	search/table_slots	
+crates/velc-sem/src/standalone.rs:caller	common	f34997d06d76		only ghost state: there is no code
 crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cancel	
-crates/velc-sem/src/standalone.rs:cancellation_point	common	b1e42ccff4d1	sem/sem_cancel	
+crates/velc-sem/src/standalone.rs:cancellation_point	common	c583dee5a86d	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:deadline	common	c331c8b9d25c	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:fresh	common	566c193d8285	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:kernel_wait	common	010894e8d8a3		its contract is only about ghost steps: the order in which the word and the queue of the kernel change

@@ -370,7 +370,7 @@ units = {
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
     ("contract", "errno"): 1,
-    ("sem", "standalone"): 2, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
+    ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "lib"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("regex", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
@@ -389,7 +389,8 @@ trust = {
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
     ("sem", "standalone"): {"live", "fresh", "place", "store", "deadline", "word", "kernel_wait", "kernel_wake",
-                            "cancel_state", "cancellation_point", "pause"},
+                            "cancel_state", "cancellation_point", "caller", "pause"},
+    ("sem", "shared"): {"Call"},  # one call of one thread
     # The same for the locks. `Permission` is the right to change one word, and
     # `Queue` is the kernel's list of the threads that sleep on it.
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
@@ -562,14 +563,14 @@ trust = {
 }
 
 
-# `comer` of `seen.rs` promises that it runs once in a call from C. So each one is in an
+# `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
 COMERS = {("thread", "release")}
 
 
 def check_comers(owner, path, source):
     found = []
-    for use in re.finditer(r"\bcomer\(\)", source):
+    for use in re.finditer(r"(?<!fn )\b(?:comer|caller)\(\)", source):
         head = list(re.finditer(r"^[ \t]*([^\n]*)\bfn (\w+)", source[:use.start()], re.M))[-1]
         if 'extern "C"' not in head[1] and (owner, head[2]) not in COMERS and (owner, path.stem) != ("lock", "seen"):
             raise SystemExit(f"a thread comes from C in {head[2]}: {path}")
