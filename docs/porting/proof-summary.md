@@ -15,7 +15,7 @@ function of the program; it is about termination only.
 | aarch64 | termination | 67 | 0 | 518 | 0 | 1010 | 9 | 53 |
 | x86_64 | safety | 71 | 0 | 0 | 0 | 1427 | 126 | 33 |
 | x86_64 | result | 43 | 0 | 0 | 0 | 1486 | 95 | 33 |
-| x86_64 | termination | 67 | 0 | 525 | 0 | 985 | 30 | 50 |
+| x86_64 | termination | 67 | 0 | 525 | 0 | 986 | 29 | 50 |
 
 ## What is missing alone
 
@@ -24,4 +24,4 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
 | aarch64 | 197 | 2 | 7 | 7 |
-| x86_64 | 179 | 1 | 44 | 56 |
+| x86_64 | 183 | 1 | 44 | 56 |

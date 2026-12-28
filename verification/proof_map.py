@@ -138,6 +138,29 @@ def closed(text, at):
     return text[at:]
 
 
+ONLY = re.compile(r'#\[cfg\((not\()?target_arch\s*=\s*"(\w+)"\)?\)\]')
+
+
+def on(text, arch):
+    """The text of a function without the blocks and statements that are for another machine."""
+    at = 0
+    while m := ONLY.search(text, at):
+        at = m.end()
+        if (m[2] == arch) != bool(m[1]):
+            continue
+        depth = 0
+        while at < len(text):
+            c, at = text[at], at + 1
+            depth += (c in "{([") - (c in "})]")
+            if depth < 0:  # the last expression of a block
+                at -= 1
+                break
+            if depth == 0 and c in ";,}":
+                break
+        text, at = text[:m.start()] + text[at:], m.start()
+    return text
+
+
 def asm_text(source, row):
     return closed("\n".join(source.splitlines()[row["line"] - 1:])[row["column"] - 1:], 0)
 
@@ -188,11 +211,11 @@ class Unit:
         """Functions of the unit, and names of functions of others, that this function may call."""
         if key not in self.edges:
             source, (path, index) = self.all.source, key
-            text = self.all.body(key)
+            text = on(self.all.body(key), self.arch)
             # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
             found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", text) and (k[0] == path or source.named(path, k[0], kind, text))}
             macros = " ".join(self.expansions(key))
-            used = self.all.used(key, macros)
+            used = self.all.used(key, macros, self.arch)
             given = set()
             whole = source.facts[path]["functions"][index]["path"]
             params = set(re.findall(r"\$\w+(?=\s*\()", self.all.body(key, whole=False))) if "!" in whole else set()
@@ -215,7 +238,7 @@ class Unit:
             if key in found and "::" in f["path"] and not re.search(rf"(?:\.|::){f['name']}\s*(?:::<[^>()]*>)?\(", others):
                 found.discard(key)
             # A path that leads nowhere may be any function of this name, unless it is one of a library.
-            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", self.all.body(key, whole=False) + macros):
+            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", on(self.all.body(key, whole=False), self.arch) + macros):
                 parts = path_.split("::")[:-1]
                 roots = {parts[0], *(full.split("::")[0] for alias, full in source.facts[path]["imports"] if alias == parts[0])}
                 if short in self.by_name and not roots & LIBRARIES and not source.meant(self.by_name, path, f"{parts[-1]}::{short}"):
@@ -351,11 +374,11 @@ class Everything:
                 return None
         return found if rows else None
 
-    def used(self, key, more=""):
+    def used(self, key, more, arch):
         """The names that are called in a function, or stand where a value does: `f(`, `.f(`, `g(f)`, `[f, h]`."""
         def names(text):
             return {dot + name for dot, name in re.findall(r"(\.?)\b([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)}
-        text = self.body(key, whole=False)
+        text = on(self.body(key, whole=False), arch)
         # A variable is no function: a name that is never called and that `let` introduces before any other use.
         own = {m[1] for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)\b([^;]*)", text)
                if not re.search(rf"\b{m[1]}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{m[1]}\s*(?:::|\()", text)}
@@ -682,6 +705,13 @@ def wrong():
         edges = right.closure(name, "aarch64")[1]
         if not any(right.function(k)["path"] == want and k[0] != at[1][0] for at, to in edges.items() for _, k in to):
             raise SystemExit(f"--test: {name} should reach {want}")
+    # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
+    if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
+        raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")
+    for text, want in (("{ #[cfg(target_arch = \"x86_64\")] { a(1); } b(2) }", "{  b(2) }"), ("#[cfg(not(target_arch = \"aarch64\"))] let x = [a(1); 2]; b(x)", " b(x)"),
+                       ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2):
+        if on(text, "aarch64") != want:
+            raise SystemExit(f"--test: {text!r} becomes {on(text, 'aarch64')!r}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]
     cases = [
         ("a trusted entry", verdict("abs", 1, changed=edit(head, "#[verifier::external_body]\n" + head))),
