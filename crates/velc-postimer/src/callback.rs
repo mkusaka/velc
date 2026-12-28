@@ -41,7 +41,6 @@ unsafe extern "C" {
         run: unsafe extern "C" fn(*mut c_void),
         arg: *mut c_void,
     );
-    fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32);
     fn __velc_thread_renew(mask: u64);
 }
 core::arch::global_asm!(".hidden __velc_thread_renew");
@@ -178,7 +177,10 @@ unsafe extern "C" fn serve(timer: *const Timer) -> ! {
         }
         let mut node = Cleanup::uninit();
         // SAFETY: the function and its value are those of timer_create. The node is
-        // in this frame, and it is the only one of the thread.
+        // in this frame, and it is the only one of the thread. Nobody pops it: the
+        // function can leave the asynchronous type set, and then a request may still
+        // end the thread here. Until `__velc_thread_renew` refuses requests that comes
+        // to `ended`; from then on none acts, and it takes the node away itself.
         unsafe {
             _pthread_cleanup_push(
                 node.as_mut_ptr().cast(),
@@ -186,7 +188,6 @@ unsafe extern "C" fn serve(timer: *const Timer) -> ! {
                 (&raw const *timer).cast_mut().cast(),
             );
             (timer.function)(timer.value);
-            _pthread_cleanup_pop(node.as_mut_ptr().cast(), 0);
             __velc_thread_renew(BLOCKED);
         }
     }

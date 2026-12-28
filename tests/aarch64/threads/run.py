@@ -19,7 +19,7 @@ def main():
         raise SystemExit("native aarch64 or x86_64 required")
     args.out.mkdir(parents=True, exist_ok=True)
     bad = 0
-    names = ("cancel", "interpose", "keys", "signals", "stack", "semaphore", "semrace", "futex", "barrier", "rwlock", "dead_owner", "dead_stream", "clocks", "aio_reuse")
+    names = ("cancel", "interpose", "keys", "signals", "stack", "semaphore", "semrace", "futex", "barrier", "rwlock", "dead_owner", "dead_stream", "clocks", "aio_reuse", "timer_async")
     if unknown := set(args.only) - set(names):
         raise SystemExit(f"no such programs: {sorted(unknown)}")
     for name in ("stack",) if args.measure else args.only or names:
@@ -45,9 +45,9 @@ def main():
                                      stderr=subprocess.STDOUT, text=True) for s, e in runs.items()}
         texts = {s: (p.communicate()[0].splitlines(), p.returncode) for s, p in procs.items()}
         (musl, mc), (velc, vc) = texts["musl"], texts["velc"]
-        if name == "aio_reuse":  # musl has a race here.
+        if name in ("aio_reuse", "timer_async"):  # musl has a race here.
             print(f"{name}: musl {musl}, velc {velc}")
-            bad += velc != ["wrong 0"] or vc != 0
+            bad += velc[-1:] != ["wrong 0"] or vc != 0
             continue
         for i in range(max(len(musl), len(velc))):
             a, b = (x[i] if i < len(x) else "<missing>" for x in (musl, velc))

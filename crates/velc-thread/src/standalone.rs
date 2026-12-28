@@ -612,7 +612,8 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
 unsafe extern "C" fn __velc_thread_renew(mask: u64) {
     unsafe {
         let p = current();
-        // As at the end of a thread, a destructor is not cancelled.
+        // As at the end of a thread, a destructor is not cancelled. Up to here a
+        // request can still run the cleanups.
         (*p).cancel.begin_exit();
         __velc_tsd_destructors();
         (*p).cancel_buf = 0;

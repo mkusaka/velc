@@ -64,6 +64,7 @@ shadow	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out 
 wordexp	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 wordexp
 spawn	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 spawn
 postimer	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
+postimer	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads timer_async
 cpuclock	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 clocks
 aio	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 aio
 clone	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 clone
@@ -73,6 +74,7 @@ netdb	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --job
 intparse	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
 wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/
 thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread
+thread	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
 tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
 tsd	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
 tsd	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor
@@ -83,6 +85,8 @@ sem	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 
 sem	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
 ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
 runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+runtime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
+runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
 sqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 trig32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 float32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
