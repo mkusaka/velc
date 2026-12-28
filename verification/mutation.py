@@ -820,11 +820,18 @@ def active(args):
     return 0
 
 
+def asked(names):
+    """The units with these names, or all. `group K/N` is not a name."""
+    if names and names[0] != "group" and (unknown := sorted(set(names) - set(units()))):
+        raise SystemExit(f"no such units: {' '.join(unknown)}")
+    return names or list(units())
+
+
 def run(args):
     args.started, args.problems = time.monotonic(), []
     args.functions = None
     args.known = set(args.known.read_text().splitlines()) if args.known else set()
-    names = args.units or list(units())
+    names = asked(args.units)
     if args.units and args.units[0] == "group":
         # Units of about the same number of functions, always in the same groups.
         first, parts = map(int, args.units[1].split("/"))
@@ -917,6 +924,15 @@ def test(args):
     globals()["units"] = lambda: {"test": item}
     args.jobs, args.functions, args.known, args.kinds = 2, None, set(), ["ensures", "requires"]
     args.reach, args.sample, args.part, args.again, args.sdk = 0, None, None, [], None
+    for names in (["other"], ["test", "other"], ["other", "test"]):
+        try:
+            print(f"wrong: {names} are taken as {asked(names)}")
+            return 1
+        except SystemExit:
+            pass
+    if asked([]) != ["test"] or asked(["test"]) != ["test"]:
+        print("wrong: a unit is refused")
+        return 1
     unit = Unit("test", args)
     try:
         chosen, _ = unit.choose()

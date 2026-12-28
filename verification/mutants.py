@@ -3254,15 +3254,41 @@ def check(row, command, below):
     return label, None
 
 
+def asked(units, rows):
+    """The rows of these units, or all. A name without a row would pass as if it had been tried."""
+    if unknown := sorted(set(units) - {r[0] for r in rows}):
+        raise SystemExit(f"no wrong versions of {' '.join(unknown)}; there are some of {' '.join(sorted({r[0] for r in rows}))}")
+    return [r for r in rows if not units or r[0] in units]
+
+
+def test():
+    """Names that have no row are refused, alone and beside others."""
+    rows, bad = [("one", 1), ("two", 2), ("one", 3)], 0
+    for units, want in (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
+                        (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None)):
+        try:
+            got = asked(units, rows)
+        except SystemExit:
+            got = None
+        if got != want:
+            bad += 1
+            print(f"wrong: {units}: {got}")
+    print(f"7 lists of names, {bad} wrong")
+    return bool(bad)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth function from the Kth on")
+    cli.add_argument("--test", action="store_true", help="only try which names of units are refused")
     args = cli.parse_args()
+    if args.test:
+        return test()
+    rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
     command = [str(verus / "verus")]
-    rows = [r for r in ROWS if not args.units or r[0] in args.units]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
         if not 0 <= first < parts:

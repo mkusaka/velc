@@ -75,7 +75,7 @@ for group; do
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
         suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus"
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
-        suite mutation env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 verification/mutation.py test --verus "$verus" --work "$work/mutation-test"
+        suite mutation env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/mutants.py --test && python3 verification/mutation.py test --verus "$1" --work "$2"' mutation "$verus" "$work/mutation-test"
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
         suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;
     mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
