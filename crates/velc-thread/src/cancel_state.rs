@@ -60,6 +60,14 @@ impl CancelState {
         self.asynchronous.store(asynchronous, Ordering::Release);
     }
 
+    /// The modes of a new thread, for one that begins again.
+    #[inline(always)]
+    pub fn begin_start(&self) {
+        let (_, disable, asynchronous) = start_fields();
+        self.asynchronous.store(asynchronous, Ordering::Release);
+        self.disable.store(disable, Ordering::Release);
+    }
+
     /// # Safety
     /// tp names the sole surviving thread in a post-fork child, with its
     /// application signals still blocked and its fresh TID already published.

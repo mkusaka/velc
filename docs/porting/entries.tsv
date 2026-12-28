@@ -743,6 +743,8 @@ __velc_thread_allocate	aarch64	runtime	code	-	!system-call _Exit memcpy velc_run
 __velc_thread_allocate	x86_64	runtime	code	-	!system-call _Exit velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::drop_images velc_runtime::runtime::populate_at
 __velc_thread_launch	aarch64	thread	code	-	!system-call __velc_child_start
 __velc_thread_launch	x86_64	thread	code	-	!system-call __velc_child_start
+__velc_thread_renew	aarch64	thread	code	-	!system-call _Exit __velc_tls_reset __velc_tsd_destructors
+__velc_thread_renew	x86_64	thread	code	-	!system-call _Exit __velc_tls_reset __velc_tsd_destructors
 __velc_threads_enter	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_enter	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_first	aarch64	runtime	data	-	-
@@ -761,6 +763,8 @@ __velc_tls_address	aarch64	runtime	code	-	!system-call velc_runtime::runtime::lo
 __velc_tls_address	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use
 __velc_tls_drop	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
 __velc_tls_drop	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
+__velc_tls_reset	aarch64	runtime	code	-	memcpy memset velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
+__velc_tls_reset	x86_64	runtime	code	-	memcpy memset velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
 __velc_tlsdesc_create	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use
 __velc_tlsdesc_create	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use
 __velc_tlsdesc_dynamic	aarch64	ldso	code	-	__velc_tlsdesc_create

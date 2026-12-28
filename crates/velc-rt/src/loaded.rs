@@ -12,7 +12,7 @@ use super::dynamic::{self, Definition};
 use super::{
     __environ, __stack_chk_guard, _Exit, AUXV, Alone, IMAGE_BASE, Main, Raw, Settled, TLS_TEMPLATE,
     Template, checks, copy_template, current_tp, enter_secure, failed, populate, program_name,
-    release_image, reset_thread_after_fork_or_start, syscall3, syscall6, take_record,
+    release_image, reset_image, reset_thread_after_fork_or_start, syscall3, syscall6, take_record,
 };
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
@@ -442,6 +442,33 @@ pub(super) unsafe fn startup_images(record: usize) -> usize {
         }
     }
     first
+}
+
+/// Give all images of the calling thread their first values again. False means that
+/// this is no dynamic program.
+pub(super) unsafe fn reset_images(record: *mut u8) -> bool {
+    if ACTIVE.load(Relaxed) == 0 {
+        return false;
+    }
+    for i in 0..STARTUP.load(Relaxed) {
+        let m = unsafe { *TABLE.get().0.add(i) };
+        let to = (record.addr() + TP).wrapping_add(m.offset);
+        unsafe { reset_image(m.source, to, m.files, m.memory) };
+    }
+    for i in 0..DYNAMIC.load(Acquire) {
+        let slot = unsafe { slot(record, i, |_| 0) };
+        // The thread did not use what has no image yet.
+        let image = if slot.is_null() {
+            0
+        } else {
+            unsafe { (*slot).load(Acquire) }
+        };
+        if image != 0 {
+            let d = unsafe { (*entry(i, false)).definition };
+            unsafe { reset_image(d.source, image, d.files, d.memory) };
+        }
+    }
+    true
 }
 
 /// Release the images of a thread that ends, with all signals blocked, or of

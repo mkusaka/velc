@@ -1,15 +1,17 @@
 //! Timers that run a function in a thread, SIGEV_THREAD.
 //!
-//! A detached thread owns the timer, as in musl. It waits for the signal of the
-//! timer and runs every call in a new thread that it joins. So calls of one
-//! timer never overlap, and each has fresh thread data and may end its thread
-//! or be cancelled like the start function of any thread.
+//! A detached thread owns the timer, waits for its signal and runs every call, as
+//! in musl. So calls of one timer never overlap. After each the thread is made as
+//! new: the destructors of its keys run, and its thread data get their first values.
+//! A call may end the thread or be cancelled like the start function of any thread:
+//! the cleanup of the owner is then the last to run, and goes back to the wait.
 use super::{SigEvent, errno, native_error, syscall};
 use core::{
+    arch::asm,
     ffi::c_void,
     mem::MaybeUninit,
     ptr,
-    sync::atomic::{AtomicI32, AtomicPtr, Ordering::*},
+    sync::atomic::{AtomicI32, AtomicPtr, AtomicUsize, Ordering::*},
 };
 use vstd::prelude::*;
 
@@ -33,8 +35,17 @@ unsafe extern "C" {
         run: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
         arg: *mut c_void,
     ) -> i32;
-    fn pthread_join(t: *mut c_void, out: *mut *mut c_void) -> i32;
+    fn pthread_exit(result: *mut c_void) -> !;
+    fn _pthread_cleanup_push(
+        node: *mut Cleanup,
+        run: unsafe extern "C" fn(*mut c_void),
+        arg: *mut c_void,
+    );
+    fn _pthread_cleanup_pop(node: *mut Cleanup, run: i32);
+    fn __velc_thread_renew(mask: u64);
 }
+core::arch::global_asm!(".hidden __velc_thread_renew");
+type Cleanup = MaybeUninit<[usize; 3]>;
 
 /// The signal that musl reserves for timers.
 const SIGNAL: i32 = 32;
@@ -73,7 +84,8 @@ struct Timer {
     thread: i32,
     function: Function,
     value: Value,
-    attributes: Attr,
+    /// Where the stack of `serve` begins.
+    stack: AtomicUsize,
 }
 /// On the stack of timer_create until the owner has copied the event.
 struct Start {
@@ -106,37 +118,77 @@ fn answer(word: &AtomicI32, value: i32) {
     syscall(202, address, 129, 1, 0);
 }
 
-unsafe extern "C" fn call(arg: *mut c_void) -> *mut c_void {
-    // SAFETY: the owner keeps the timer until it has joined this thread.
+/// Run `serve`, on the stack of the caller or again where it began.
+///
+/// # Safety
+/// The caller is the owner of the timer. If `again`, everything above the start of
+/// `serve` is given up.
+unsafe fn begin(timer: *const Timer, again: bool) -> ! {
+    // SAFETY: the timer is in the frame of `own`, which is below, and its word is
+    // where the first call has the stack.
     unsafe {
-        let timer = arg.cast::<Timer>();
-        ((*timer).function)((*timer).value);
+        let stack = &raw const (*timer).stack;
+        #[cfg(target_arch = "x86_64")]
+        if again {
+            asm!("mov rsp, [{}]", "call {}", "ud2", in(reg) stack, sym serve, in("rdi") timer, options(noreturn));
+        } else {
+            asm!("mov [{}], rsp", "call {}", "ud2", in(reg) stack, sym serve, in("rdi") timer, options(noreturn));
+        }
+        #[cfg(target_arch = "aarch64")]
+        if again {
+            asm!("ldr x9, [x1]", "mov sp, x9", "bl {}", "brk #1", sym serve, in("x0") timer, in("x1") stack, options(noreturn));
+        } else {
+            asm!("mov x9, sp", "str x9, [x1]", "bl {}", "brk #1", sym serve, in("x0") timer, in("x1") stack, options(noreturn));
+        }
     }
-    ptr::null_mut()
 }
-fn run(timer: &Timer) {
-    let mut thread = ptr::null_mut();
+
+/// The last cleanup of a call that ends its thread.
+unsafe extern "C" fn ended(timer: *mut c_void) {
+    // SAFETY: the call has run every other cleanup, and nothing comes back here.
+    unsafe {
+        __velc_thread_renew(BLOCKED);
+        begin(timer.cast(), true)
+    }
+}
+
+/// Wait for the timer and run its function until the timer is deleted.
+unsafe extern "C" fn serve(timer: *const Timer) -> ! {
+    // SAFETY: `own` keeps the timer as long as the thread is there.
+    let timer = unsafe { &*timer };
+    let set = SIGNAL_SET;
     loop {
-        // SAFETY: the attributes were valid for timer_create, and the timer
-        // outlives the thread.
+        let id = timer.id.load(Acquire);
+        if id < 0 {
+            syscall(226, (id & i32::MAX) as usize, 0, 0, 0);
+            // SAFETY: this is a thread of pthread_create.
+            unsafe { pthread_exit(ptr::null_mut()) };
+        }
+        // A siginfo_t: signal, error, code and the rest.
+        let mut info = [0i32; 32];
+        let got = syscall(
+            128,
+            (&raw const set).expose_provenance(),
+            (&raw mut info).expose_provenance(),
+            0,
+            8,
+        );
+        if native_error(got) != 0 || info[2] != SI_TIMER {
+            continue;
+        }
+        let mut node = Cleanup::uninit();
+        // SAFETY: the function and its value are those of timer_create. The node is
+        // in this frame, and it is the only one of the thread.
         unsafe {
-            if pthread_create(
-                &raw mut thread,
-                &timer.attributes,
-                call,
+            _pthread_cleanup_push(
+                node.as_mut_ptr().cast(),
+                ended,
                 (&raw const *timer).cast_mut().cast(),
-            ) == 0
-            {
-                pthread_join(thread, ptr::null_mut());
-                return;
-            }
+            );
+            (timer.function)(timer.value);
+            _pthread_cleanup_pop(node.as_mut_ptr().cast(), 0);
+            __velc_thread_renew(BLOCKED);
         }
-        if timer.id.load(Acquire) < 0 {
-            return;
-        }
-        // Not enough memory or threads for the moment.
-        let wait = [0i64, 1_000_000];
-        syscall(35, (&raw const wait).expose_provenance(), 0, 0, 0);
     }
 }
 
@@ -145,20 +197,13 @@ unsafe extern "C" fn own(arg: *mut c_void) -> *mut c_void {
     // SAFETY: timer_create keeps `start` and the event until `ready` changes.
     let (timer, ready) = unsafe {
         let event = (*start).event;
-        let mut attributes: Attr = [0; 7];
-        if (*event).attributes.is_null() {
-            pthread_attr_init(&raw mut attributes);
-        } else {
-            attributes = (*event).attributes.read();
-        }
-        pthread_attr_setdetachstate(&raw mut attributes, 0);
         let timer = Timer {
             id: AtomicI32::new(0),
             answer: AtomicI32::new(PENDING),
             thread: syscall(186, 0, 0, 0, 0) as i32,
             function: (*event).function,
             value: (*event).value,
-            attributes,
+            stack: AtomicUsize::new(0),
         };
         (timer, &raw const (*start).ready)
     };
@@ -170,29 +215,8 @@ unsafe extern "C" fn own(arg: *mut c_void) -> *mut c_void {
     if answered(&timer.answer) == FAILED {
         return ptr::null_mut();
     }
-    let set = SIGNAL_SET;
-    loop {
-        // A siginfo_t: signal, error, code and the rest.
-        let mut info = [0i32; 32];
-        let got = syscall(
-            128,
-            (&raw const set).expose_provenance(),
-            (&raw mut info).expose_provenance(),
-            0,
-            8,
-        );
-        if native_error(got) != 0 {
-            continue;
-        }
-        if info[2] == SI_TIMER {
-            run(&timer);
-        }
-        let id = timer.id.load(Acquire);
-        if id < 0 {
-            syscall(226, (id & i32::MAX) as usize, 0, 0, 0);
-            return ptr::null_mut();
-        }
-    }
+    // SAFETY: this is the owner, and it stays in this frame.
+    unsafe { begin(&timer, false) }
 }
 
 /// # Safety
@@ -209,7 +233,12 @@ pub(super) unsafe fn create(clk: i32, event: *const SigEvent, out: *mut *mut c_v
     // SAFETY: every buffer is live for the calls, and `start` until the new
     // thread has answered.
     let failed = unsafe {
-        pthread_attr_init(&raw mut attributes);
+        let given = (*event.cast::<Event>()).attributes;
+        if given.is_null() {
+            pthread_attr_init(&raw mut attributes);
+        } else {
+            attributes = given.read();
+        }
         pthread_attr_setdetachstate(&raw mut attributes, 1);
         // The new thread inherits the mask.
         let (set, mut old) = (BLOCKED, 0u64);

@@ -774,6 +774,39 @@ unsafe extern "C" fn __velc_tls_drop() {
     unsafe { loaded::drop_images(current_tp()) };
 }
 
+/// Give the thread data of the calling thread their first values again. The images
+/// stay where they are.
+///
+/// # Safety
+/// Nothing uses the thread data of this thread meanwhile.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_tls_reset() {
+    let tp = current_tp();
+    if unsafe { loaded::reset_images(tp) } {
+        return;
+    }
+    if let Some(template) = TLS_TEMPLATE.get()
+        && template.present
+    {
+        unsafe {
+            let image = tp.add(checks::DTV_IMAGE).cast::<usize>().read();
+            reset_image(template.source, image, template.initialized, template.bytes);
+        }
+    }
+}
+core::arch::global_asm!(".hidden __velc_tls_reset");
+
+/// # Safety
+/// `image` has `memory` bytes that nothing else uses, and `source` has `files`, which
+/// are not more.
+unsafe fn reset_image(source: usize, image: usize, files: usize, memory: usize) {
+    let to = ptr::with_exposed_provenance_mut::<u8>(image);
+    unsafe {
+        ptr::copy_nonoverlapping(ptr::with_exposed_provenance::<u8>(source), to, files);
+        to.add(files).write_bytes(0, memory - files);
+    }
+}
+
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __tls_get_addr(request: *const usize) -> *mut c_void {
     let tp = current_tp();

@@ -135,6 +135,7 @@ unsafe extern "C" {
     fn __velc_unmap_exit(base: usize, length: usize, other: usize, other_length: usize) -> !;
     fn __velc_tsd_destructors();
     fn __velc_tls_drop();
+    fn __velc_tls_reset();
     fn __velc_robust_cleanup() -> i32;
     fn __velc_stdio_thread_end();
     // The text of `dlerror` is the library's own.
@@ -600,6 +601,29 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         }
     }
 }
+
+/// Make the calling thread as new: the destructors of its keys run, `mask` is what
+/// it blocks, and no cleanup, no request and no value of its thread data is left. A
+/// timer needs this between two calls of its function (`velc-postimer`).
+///
+/// # Safety
+/// Nothing uses the thread data or the cleanups of this thread any more.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_thread_renew(mask: u64) {
+    unsafe {
+        let p = current();
+        // As at the end of a thread, a destructor is not cancelled.
+        (*p).cancel.begin_exit();
+        __velc_tsd_destructors();
+        (*p).cancel_buf = 0;
+        (*p).cancel.pending.store(0, Ordering::SeqCst);
+        // What a request left blocked opens here, and finds none.
+        restore(mask);
+        __velc_tls_reset();
+        (*p).cancel.begin_start();
+    }
+}
+core::arch::global_asm!(".hidden __velc_thread_renew, __velc_tls_reset");
 
 unsafe fn finish(
     p: *mut Thread,

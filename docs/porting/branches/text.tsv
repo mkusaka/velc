@@ -50,9 +50,9 @@ src/time/time.c:time	velc-posix/src/posix.rs:time	1	same	tests/aarch64/gaps/cloc
 src/time/timegm.c:timegm	velc-civil/src/standalone.rs:timegm	1	same	tests/aarch64/gaps/calendar.c	
 src/time/timer_create.c:dummy_0	velc-postimer/src/callback.rs	0	intended: empty default of a weak symbol	tests/aarch64/gaps/timers.c	
 src/time/timer_create.c:timer_handler	velc-postimer/src/callback.rs	0	intended: the signal stays blocked in the only thread that gets it	tests/aarch64/gaps/timers.c	
-src/time/timer_create.c:cleanup_fromsig	velc-postimer/src/callback.rs	0	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	a new thread for each call needs no reset
-src/time/timer_create.c:start	velc-spawn/src/standalone.rs:start	7	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	each call has a new thread; musl waits forever after a failed SIGEV_THREAD timer
-src/time/timer_create.c:timer_create	velc-postimer/src/standalone.rs:timer_create	14	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	each call has a new thread; musl waits forever after a failed SIGEV_THREAD timer
+src/time/timer_create.c:cleanup_fromsig	velc-postimer/src/callback.rs	0	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	`ended` and `__velc_thread_renew`; a destructor is not cancelled
+src/time/timer_create.c:start	velc-spawn/src/standalone.rs:start	7	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	musl waits forever after a failed SIGEV_THREAD timer
+src/time/timer_create.c:timer_create	velc-postimer/src/standalone.rs:timer_create	14	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	musl waits forever after a failed SIGEV_THREAD timer
 src/time/timer_delete.c:timer_delete	velc-postimer/src/standalone.rs:timer_delete	1	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	
 src/time/timer_getoverrun.c:timer_getoverrun	velc-postimer/src/standalone.rs:timer_getoverrun	1	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	
 src/time/timer_gettime.c:timer_gettime	velc-postimer/src/standalone.rs:timer_gettime	5	fixed fix(postimer): run a function in a thread for timers with SIGEV_THREAD	tests/aarch64/gaps/timers.c	

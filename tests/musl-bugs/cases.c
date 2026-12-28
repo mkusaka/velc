@@ -390,6 +390,29 @@ static int M54(void)
 	return 1;
 }
 
+static sem_t M101_done;
+static void *M101_ask(void *t) { pthread_cancel(*(pthread_t *)t); return 0; }
+static void M101_wait(union sigval v)
+{
+	pthread_t self = pthread_self(), t;
+	pthread_cleanup_push((void (*)(void *))sem_post, &M101_done);
+	pthread_create(&t, 0, M101_ask, &self);
+	pthread_detach(t);
+	for (;;) pause();
+	pthread_cleanup_pop(0);
+}
+static int M101(void)
+{
+	/* The request of another thread ends the second call too. */
+	struct sigevent e = {.sigev_notify = SIGEV_THREAD};
+	e.sigev_notify_function = M101_wait;
+	timer_t t;
+	if (timer_create(CLOCK_MONOTONIC, &e, &t)) return 0;
+	timer_settime(t, 0, &(struct itimerspec){{0, 1000000}, {0, 1000000}}, 0);
+	for (int i = 0; i < 3; i++) sem_wait(&M101_done);
+	return 1;
+}
+
 static int M55(void)
 {
 	/* The number of microseconds wraps to 0. */
@@ -524,7 +547,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 #endif
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
-	C(M80), C(M93), C(M99),
+	C(M80), C(M93), C(M99), C(M101),
 	{"M100", M100_repeat}, {"M100", M100_end}, {"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
 };
 

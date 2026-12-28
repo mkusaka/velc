@@ -8,8 +8,13 @@
 static sem_t done, go;
 static pthread_key_t key;
 static __thread int fresh = 40;
+static __thread char zeros[5000];
+static __thread int errors;
 static volatile int count, value, local, blocked, destroyed, running, together, unwound, bound;
 static timer_t own;
+static pthread_t first;
+static void *place;
+static volatile int others, moved, dirty, state, type;
 
 static void destroy(void *p) { destroyed += (int)(intptr_t)p; }
 static void undo(void *p) { unwound += (int)(intptr_t)p; }
@@ -19,6 +24,16 @@ static void enter(union sigval v)
 	if (running++) together = 1;
 	value = v.sival_int;
 	local = ++fresh;
+	/* musl runs every call in one thread, from one place of its stack, with new thread data and modes. */
+	if (count) others += !pthread_equal(first, pthread_self()), moved += place != (void *)&s;
+	first = pthread_self(), place = &s;
+	for (size_t i = 0; i < sizeof zeros; i++) dirty += zeros[i];
+	dirty += errors;
+	memset(zeros, 1, sizeof zeros), errors = 1;
+	int old;
+	pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, &old), state += old;
+	pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, &old), type += old;
+	pthread_setcanceltype(PTHREAD_CANCEL_DEFERRED, &old);
 	pthread_sigmask(SIG_BLOCK, 0, &s);
 	blocked = sigismember(&s, SIGUSR1) && sigismember(&s, SIGTERM);
 	pthread_setspecific(key, (void *)1);
@@ -47,6 +62,14 @@ static void cancelled(union sigval v)
 	pthread_testcancel();
 	pthread_cleanup_pop(0);
 	unwound = -100;
+}
+static void unsettled(union sigval v)
+{
+	enter(v);
+	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, 0);
+	pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, 0);
+	pthread_cancel(pthread_self());
+	leave();
 }
 static void measured(union sigval v)
 {
@@ -77,7 +100,7 @@ static void repeat(const char *name, void (*f)(union sigval), pthread_attr_t *a)
 {
 	struct sigevent e = {.sigev_notify = SIGEV_THREAD, .sigev_notify_function = f, .sigev_value.sival_int = 71, .sigev_notify_attributes = a};
 	timer_t t = 0;
-	count = value = local = blocked = destroyed = running = together = unwound = bound = 0;
+	count = value = local = blocked = destroyed = running = together = unwound = bound = others = moved = dirty = state = type = 0;
 	printf("%s\n", name);
 	R("create", timer_create(CLOCK_MONOTONIC, &e, &t));
 	if (!t) return;
@@ -89,6 +112,7 @@ static void repeat(const char *name, void (*f)(union sigval), pthread_attr_t *a)
 	nap(40);
 	printf("count %d value %d local %d blocked %d destroyed %d together %d unwound %d bound %d\n", count >= 6, value,
 	       local, blocked, destroyed == count, together, unwound == count ? 1 : unwound, bound);
+	printf("others %d moved %d dirty %d state %d type %d\n", others, moved, dirty, state, type);
 	while (!sem_trywait(&done));
 	R("delete", timer_delete(t));
 }
@@ -109,6 +133,7 @@ int main(void)
 	repeat("plain", plain, 0);
 	repeat("exits", exits, 0);
 	repeat("cancelled", cancelled, 0);
+	repeat("unsettled", unsettled, 0);
 	pthread_attr_t a;
 	pthread_attr_init(&a);
 	pthread_attr_setstacksize(&a, 300000);

@@ -139,8 +139,6 @@ Chosen differences:
   second and the third byte, so that `ESC ( 0xC2` counts as `ESC $ B`.
 - `printf` with the flag `0` and a width writes spaces before `%ls`, `%S`, `%lc` and
   `%C`. This is undefined in C. musl counts the padding but does not write it.
-- A timer with `SIGEV_THREAD` runs each call in a new thread, one after the
-  other. musl uses one thread for all calls and resets its thread data.
 
 ## Known gaps
 
