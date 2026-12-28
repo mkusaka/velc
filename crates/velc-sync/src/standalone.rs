@@ -16,9 +16,7 @@ mod state;
 use velc_base::arch;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
-#[path = "../../velc-lock/src/proof.rs"]
-mod proof;
-use proof::{word::unsigned, *};
+use velc_lock::proof::{word::unsigned, *};
 
 verus! {
 #[repr(C, align(8))]

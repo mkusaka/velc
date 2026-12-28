@@ -12,19 +12,14 @@ use core::{
 use velc_base::arch;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
-#[path = "../../velc-lock/src/proof.rs"]
-mod proof;
 use proof::{word::unsigned, *};
+use velc_lock::{proof, seen, vm};
 #[cfg(verus_keep_ghost)]
 mod gate;
 #[cfg(verus_keep_ghost)]
 mod rounds;
-#[path = "../../velc-lock/src/seen.rs"]
-mod seen;
 #[cfg(verus_keep_ghost)]
 mod spin;
-#[path = "../../velc-lock/src/vm.rs"]
-mod vm;
 #[cfg(verus_keep_ghost)]
 use gate::{
     Gate, awaits, dozes, guards, holds, on_leave, on_mark, on_pass, on_return, on_sleep, on_wake,

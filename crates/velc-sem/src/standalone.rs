@@ -19,12 +19,6 @@ use vstd::{
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 #[cfg(verus_keep_ghost)]
-#[path = "../../velc-lock/src/futex.rs"]
-mod futex;
-#[cfg(verus_keep_ghost)]
-#[path = "../../velc-lock/src/ledger.rs"]
-mod ledger;
-#[cfg(verus_keep_ghost)]
 mod shared;
 #[cfg(verus_keep_ghost)]
 mod steps;
@@ -46,6 +40,7 @@ use {
     ledger::*,
     shared::*,
     steps::*,
+    velc_lock::proof::{futex, ledger},
     vstd::{invariant::OpenInvariantCredit, open_atomic_invariant_in_proof},
 };
 

@@ -11,9 +11,4 @@ mod heap;
 mod linux;
 mod locks;
 mod path;
-#[path = "../../velc-lock/src/proof.rs"]
-mod proof;
-#[path = "../../velc-lock/src/seen.rs"]
-mod seen;
-#[path = "../../velc-lock/src/vm.rs"]
-mod vm;
+use velc_lock::{seen, vm};

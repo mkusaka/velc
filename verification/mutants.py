@@ -627,7 +627,7 @@ ROWS = [
     ("sync", "standalone.rs", "tell", "if wake || more {", "if more {"),
     ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
     ("sync", "standalone.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
-    ("sync", "standalone.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, false, more,"),
+    ("sync", "standalone.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
     ("sync", "standalone.rs", "leave", "state::command(rw.shared, true)", "129"),
     ("sync", "standalone.rs", "enter", "state::command(shared, false)", "128"),
     ("sync", "standalone.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
@@ -3017,10 +3017,10 @@ def proved(key, run):
 def check(row, command, below):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
-    # A wrong version of a file that is in a crate too changes only the unit that includes it. A crate gets
-    # only what is below it.
+    # A crate gets only what is below it.
     whole = unit in below.uses
-    command = [*command, *below.imports("verus", unit if whole else None)]
+    plain, macro = command, None
+    command = [*plain, *below.imports("verus", unit if whole else None)]
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
         tree = pathlib.Path(scratch) / "crates"
         shutil.copytree(ROOT / "crates", tree)
@@ -3043,6 +3043,15 @@ def check(row, command, below):
             at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
+        if not whole and (crate := file.partition("/")[0]) in below.uses:
+            # A macro of a crate that only units expand: the crate is proved with the wrong one, for it makes
+            # nothing of it itself, and the unit that imports this crate has to be refused.
+            wrongly = crates.Crates(below.uses, pathlib.Path(scratch), pathlib.Path(scratch) / "made", below.verus, below.machine, below.shared)
+            for one in wrongly.uses:
+                if problem := wrongly.verify(one)[1]:
+                    return label, f"{one} itself does not pass, so the row belongs there: {problem[:300]}"
+            command = [*plain, *wrongly.imports("verus")]
+            macro = re.findall(r"^macro_rules! (\w+)", text[:start], re.M)[-1]
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
         # First the changed function alone, which is the same question to the solver as in
@@ -3075,7 +3084,13 @@ def check(row, command, below):
         if run.returncode == 0 or result.get("success") or not result.get("errors"):
             return label, "accepted or not compiled: " + run.stderr[:300]
         places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
-        if not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
+        if macro:
+            # The verifier names the line where the unit calls the macro.
+            called = {(p.name, n) for p in root.parent.rglob("*.rs") for n, line in enumerate(p.read_text().splitlines(), 1)
+                      if line.startswith(f"{macro}!")}
+            if not called & set(places):
+                return label, f"rejected elsewhere: {places or run.stderr[:300]}"
+        elif not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
             return label, f"rejected elsewhere: {places or run.stderr[:300]}"
     return label, None
 

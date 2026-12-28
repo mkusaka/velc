@@ -12,8 +12,6 @@ use core::{
 use velc_base::arch;
 use vstd::prelude::*;
 
-#[path = "../../velc-lock/src/proof.rs"]
-mod proof;
 use cond::Until;
 #[cfg(verus_keep_ghost)]
 use proof::history;
@@ -21,6 +19,7 @@ use queue::{Links, Root};
 use seen::{Body, Comer};
 #[cfg(verus_keep_ghost)]
 use seen::{able, came, wider};
+use velc_lock::{proof, seen, vm};
 
 verus! {
 #[repr(C)]
@@ -851,10 +850,6 @@ mod normal;
 mod owner;
 mod queue;
 mod robust;
-#[path = "../../velc-lock/src/seen.rs"]
-mod seen;
-#[path = "../../velc-lock/src/vm.rs"]
-mod vm;
 
 mod pi;
 

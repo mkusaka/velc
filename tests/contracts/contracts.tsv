@@ -145,10 +145,10 @@ crates/velc-lock/src/alone.rs:Alone::claim	common	1043c6193609	velc-lock/settled
 crates/velc-lock/src/alone.rs:Settled::get	common	a1713327f340	velc-lock/settled_value	
 crates/velc-lock/src/alone.rs:Settled::new	common	6fec4051db4e	velc-lock/settled_value	
 crates/velc-lock/src/alone.rs:Settled::set	common	420d09c22bfb	velc-lock/settled_value	
-crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	d50133f17e37		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	dd633cf5dd50		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
-crates/velc-lock/src/locked.rs:Locked::open	common	aa3e731ab772	velc-lock/locked_state	
+crates/velc-lock/src/locked.rs:Locked::open	common	fba5a3387726	velc-lock/locked_state	
 crates/velc-lock/src/proof.rs:live_marked	common	ed31b25e52df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_signed	common	03acf5d443f7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
@@ -302,7 +302,7 @@ crates/velc-search/src/table.rs:lend	common	ae43644655a8		only ghost state: ther
 crates/velc-search/src/table.rs:zeroed	common	80de80c779f4	search/table_slots	
 crates/velc-sem/src/standalone.rs:caller	common	f34997d06d76		only ghost state: there is no code
 crates/velc-sem/src/standalone.rs:cancel_state	common	09205a71d609	sem/sem_cancel	
-crates/velc-sem/src/standalone.rs:cancellation_point	common	0cf9e4320e32	sem/sem_cancel	
+crates/velc-sem/src/standalone.rs:cancellation_point	common	7e1b22bbfab3	sem/sem_cancel	
 crates/velc-sem/src/standalone.rs:deadline	common	c331c8b9d25c	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:fresh	common	566c193d8285	sem/sem_objects	
 crates/velc-sem/src/standalone.rs:kernel_wait	common	7dafff65dc00		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
