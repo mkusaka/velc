@@ -35,7 +35,7 @@ spec.loader.exec_module(locale)
 
 LOCALE = [*({"SET": s, "READ": r} for s in (0, 3) for r in range(3)), *({"SET": s, "READ": r} for s in (1, 2) for r in range(3, 14))]
 GATES = ["__velc_stdio_fork_gate", "__velc_locale_fork_gate", "__velc_gettext_fork_gate", "__velc_gettext_fork_gate", "__velc_timezone_fork_gate",
-         "__velc_syslog_fork_gate", "__velc_mntent_fork_gate", "__velc_abort_fork_gate", "__velc_locale_fork_gate"]
+         "__velc_syslog_fork_gate", "__velc_mntent_fork_gate", "__velc_abort_fork_gate", "__velc_locale_fork_gate", "__velc_stdio_fork_gate"]
 # [(hook, defines)]. No hook: the case only has to be the same.
 CASES = [*(("__velc_lctrans", d) for d in LOCALE), ("__gettextdomain", {"DOMAIN": 1}),
          *(("__velc_stdio_exit", {"OPEN": n}) for n in range(14)), *(("__velc_aio_close", {"AIO": n}) for n in range(2)),

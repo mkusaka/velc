@@ -13,6 +13,7 @@
 #include <regex.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
@@ -164,7 +165,8 @@ static void op(int child)
 	static time_t t = 86400;
 	struct tm tm;
 #if FORK == 0
-	fclose(fopen("/dev/null", "r"));
+	if (child) fclose(fopen("/dev/null", "r"));
+	else fflush(0); /* goes through all streams */
 #elif FORK == 1
 	freelocale(newlocale(LC_ALL_MASK, "xx_YY", 0));
 #elif FORK == 2
@@ -182,7 +184,22 @@ static void op(int child)
 	sigaction(SIGABRT, &a, 0);
 #elif FORK == 8
 	setlocale(LC_ALL, "xx_YY");
+#elif FORK == 9
+	system(child ? "" : "sleep 0.01");
 #endif
+}
+/* Whether the child ends in two seconds. It may block all signals while it waits, so no alarm() there. */
+static int ends(pid_t p)
+{
+	int s;
+	for (int i = 0; i < 20000; i++) {
+		pid_t r = waitpid(p, &s, WNOHANG);
+		if (r) return r == p && !s;
+		usleep(100);
+	}
+	kill(p, SIGKILL);
+	waitpid(p, &s, 0);
+	return 0;
 }
 static void *again(void *p) { for (;;) op(0); }
 int main(int argc, char **argv)
@@ -191,14 +208,16 @@ int main(int argc, char **argv)
 #if FORK == 6
 	for (int i = 0; i < 2; i++) file[i] = setmntent(argv[2], "r");
 #endif
+#if FORK == 0
+	for (int i = 0; i < 200; i++) fopen("/dev/null", "r");
+#endif
 	pthread_create(&t, 0, again, 0);
 	usleep(1000);
-	for (int i = 0; i < 1500; i++) {
-		int s;
+	for (int i = 0; i < (FORK == 9 ? 50 : 1500); i++) {
 		pid_t p = fork();
-		if (!p) { alarm(2); op(1); _exit(0); }
-		if (p < 0 || waitpid(p, &s, 0) != p) { say("no child"); _exit(1); }
-		if (s) { say("a child waits for ever"); _exit(1); }
+		if (!p) { op(1); _exit(0); }
+		if (p < 0) { say("no child"); _exit(1); }
+		if (!ends(p)) { say("a child waits for ever"); _exit(1); }
 	}
 	say("each child goes on");
 	_exit(0);
