@@ -178,6 +178,7 @@ velc-base	test	python3 tests/aarch64/stdio/run.py --musl {musl} --velc {velc} --
 velc-base	test	python3 tests/aarch64/scan/run.py --musl {musl} --velc {velc} --jobs 2 --count 20000 --long 400
 velc-base	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 formats streams timers clocks admin
 velc-base	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sync/ tests/thread/ tests/posix/ tests/stdio/
+velc-base	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/vdso/
 velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sync/ tests/shared-wait tests/pshared-barrier/
 velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread
 velc-lock	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_cond functional/pthread_mutex functional/pthread_mutex_pi functional/pthread_robust regression/pthread-robust-detach regression/pthread_cond-smasher regression/pthread_rwlock-ebusy

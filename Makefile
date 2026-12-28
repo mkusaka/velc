@@ -280,6 +280,7 @@ static-tests: build fallback libc-test-source
 	bash tests/posixshm/check.sh target/velc
 	bash tests/exit-registry/check.sh target/velc
 	bash tests/cpuclock/check.sh target/velc
+	bash tests/vdso/check.sh target/velc
 	bash tests/glob/check.sh target/velc
 	bash tests/scandir/check.sh target/velc
 	./tests/pie/check.sh target/velc
