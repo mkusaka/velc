@@ -9,7 +9,8 @@ The matrix compares 12,480 guarded observations of result bits, errno and
 fenv (C/C.UTF-8 and all four rounding modes), asserting same-library
 atof == strtod(NULL) as well as paired reference parity on the same original
 C object. Range effects beyond portable C guarantees are observations of
-pinned musl, not portable behavior. The project-only C/C++ SDK declares
+pinned musl, not portable behavior. For an inexact decimal number that musl rounds up
+to a subnormal power of two without a word (M107) the matrix expects ERANGE. The project-only C/C++ SDK declares
 atof independently of feature macros; the native archive and owned loader
 export the pinned ELF type and binding.
 
