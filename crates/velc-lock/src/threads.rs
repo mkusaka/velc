@@ -1,5 +1,6 @@
 //! The list of the threads of the process, for a change that each of them has
-//! to make (`velc-setxid`). `pthread_create` adds a thread, `pthread_exit` takes it
+//! to make (`velc-setxid`) and for one in the record of each (`pthread_key_delete`).
+//! `pthread_create` adds a thread, `pthread_exit` takes it
 //! out, and neither goes on while such a change holds the lock. The first
 //! thread is there since the first `pthread_create`.
 //!
