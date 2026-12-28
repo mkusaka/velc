@@ -785,8 +785,8 @@ __velc_ulimit	aarch64	procfd	code	-	getrlimit setrlimit
 __velc_ulimit	x86_64	procfd	code	-	getrlimit setrlimit
 __velc_unmap_exit	aarch64	thread	code	-	!system-call __unmapself
 __velc_unmap_exit	x86_64	thread	code	-	!system-call __unmapself
-__velc_valloc	aarch64	allocator	code	valloc	__getauxval aligned_alloc
-__velc_valloc	x86_64	allocator	code	valloc	__getauxval aligned_alloc
+__velc_valloc	aarch64	allocator	code	valloc	__getauxval memalign
+__velc_valloc	x86_64	allocator	code	valloc	__getauxval memalign
 __velc_vfork_error	aarch64	procfd	code	-	__errno_location
 __velc_vfork_error	x86_64	procfd	code	-	__errno_location
 __velc_vm_lock	aarch64	velc_lock	data	-	-
@@ -3650,8 +3650,8 @@ utmpname	aarch64	accounts	code	utmpxname velc_accounts::utmp::__velc_utmpxname	_
 utmpname	x86_64	accounts	code	utmpxname velc_accounts::utmp::__velc_utmpxname	__errno_location
 utmpxname	aarch64	accounts	code	utmpname velc_accounts::utmp::__velc_utmpxname	__errno_location
 utmpxname	x86_64	accounts	code	utmpname velc_accounts::utmp::__velc_utmpxname	__errno_location
-valloc	aarch64	allocator	code	__velc_valloc	__getauxval aligned_alloc
-valloc	x86_64	allocator	code	__velc_valloc	__getauxval aligned_alloc
+valloc	aarch64	allocator	code	__velc_valloc	__getauxval memalign
+valloc	x86_64	allocator	code	__velc_valloc	__getauxval memalign
 vasprintf	aarch64	stdio	code	-	!pointer-call __errno_location free malloc velc_stdio::stdio::plan velc_stdio::stdio::render
 vasprintf	x86_64	stdio	code	-	!pointer-call __errno_location free malloc velc_stdio::stdio::plan velc_stdio::stdio::render
 vdprintf	aarch64	stdio	code	-	!pointer-call __velc_stream_descriptor velc_stdio::stdio::print

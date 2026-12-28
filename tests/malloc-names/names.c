@@ -76,20 +76,21 @@ static int step(int n)
 	case 4: p = aligned_alloc(64, 128); say("aligned_alloc %s %d %d", from(p), errno, (int)((uintptr_t)p % 64)); break;
 	case 5: { int r = posix_memalign(&p, 64, 100); say("posix_memalign %d %s", r, from(p)); break; }
 	case 6: p = reallocarray(0, 3, 5); say("reallocarray %s", from(p)); break;
-	case 7:
+	case 7: p = valloc(100); say("valloc %s %d %d", from(p), errno, (int)((uintptr_t)p % 4096)); break; /* by memalign */
+	case 8:
 		if (OWN(malloc) != OWN(malloc_usable_size)) return 1;
 		say("usable %d", malloc_usable_size(malloc(24)) >= 24);
 		break;
-	case 8:
+	case 9:
 		if (!GROWS) return 1;
 		s = malloc(10); strcpy(s, "content"); s = realloc(s, 5000);
 		say("grown %s %.7s", from(s), s);
 		break;
-	case 9: if (!FREES) return 1; free(malloc(10)); say("freed"); break;
-	case 10: if (!OWN(free) && aligned()) return 1; free(aligned_alloc(64, 64)); say("aligned freed"); break;
-	case 11: s = strdup("x"); say("strdup %s", from(s)); break;
-	case 12: if (!GROWS) return 1; at = 0; { int r = asprintf(&s, "%d", 57); say("asprintf %d %s", r, from(s)); } break;
-	case 13: {
+	case 10: if (!FREES) return 1; free(malloc(10)); say("freed"); break;
+	case 11: if (!OWN(free) && aligned()) return 1; free(aligned_alloc(64, 64)); say("aligned freed"); break;
+	case 12: s = strdup("x"); say("strdup %s", from(s)); break;
+	case 13: if (!GROWS) return 1; at = 0; { int r = asprintf(&s, "%d", 57); say("asprintf %d %s", r, from(s)); } break;
+	case 14: {
 		FILE *f = fopen("/proc/self/status", "r");
 		int own = mine(f);
 		if (!GROWS) return 1;
@@ -97,15 +98,15 @@ static int step(int n)
 		if (FREES) say(" close %d", fclose(f));
 		break;
 	}
-	case 14: {
+	case 15: {
 		if (!GROWS || !FREES) return 1;
 		FILE *f = open_memstream(&s, &room);
 		for (int i = 0; i < 3000; i++) fputc('a', f);
 		say("memstream %d %s %d", fclose(f), from(s), (int)room);
 		break;
 	}
-	case 15: { DIR *d = opendir("/"); say("opendir %s", from(d)); if (FREES) say(" %d", closedir(d)); break; }
-	case 16: {
+	case 16: { DIR *d = opendir("/"); say("opendir %s", from(d)); if (FREES) say(" %d", closedir(d)); break; }
+	case 17: {
 		regex_t r;
 		if (!GROWS || !FREES) return 1;
 		say("regcomp %d", regcomp(&r, "(a|b)*c+", REG_EXTENDED));
@@ -113,26 +114,26 @@ static int step(int n)
 		regfree(&r);
 		break;
 	}
-	case 17: if (!GROWS) return 1; say("setenv %d", setenv("NEW", "1", 1)); break;
-	case 18: say("hcreate %d", hcreate(20)); if (FREES) hdestroy(); break;
-	case 19: {
+	case 18: if (!GROWS) return 1; say("setenv %d", setenv("NEW", "1", 1)); break;
+	case 19: say("hcreate %d", hcreate(20)); if (FREES) hdestroy(); break;
+	case 20: {
 		glob_t g;
 		if (!GROWS || !FREES) return 1;
 		say("glob %d", glob("/pro*", 0, 0, &g));
 		globfree(&g);
 		break;
 	}
-	case 20: s = realpath("/", 0); say("realpath %s", from(s)); break;
-	case 21: s = getcwd(0, 0); say("getcwd %s", from(s)); break;
-	case 22: { struct dirent **l; if (!GROWS || !FREES) return 1; say("scandir %d", scandir("/proc/self/fdinfo", &l, 0, alphasort) > 2); break; }
-	case 23: { pthread_t t; say("thread %d", pthread_create(&t, 0, idle, 0)); say(" %d", pthread_join(t, 0)); break; }
-	case 24: { pthread_key_t k; say("atfork %d %d", pthread_atfork(0, 0, 0), pthread_key_create(&k, 0)); break; }
-	case 25: say("locale %s", from(setlocale(LC_ALL, "xx.UTF-8"))); break;
-	case 26: { wchar_t *w = wcsdup(L"x"); say("wcsdup %s", from(w)); break; }
-	case 27: { FILE *f = fmemopen(0, 10, "w+"); say("fmemopen %s", from(f)); break; }
-	case 28: { struct lconv *l = localeconv(); FILE *f = popen("exit 3", "r"); say("popen %d %s", l != 0, from(f)); if (FREES) say(" %d", pclose(f)); break; }
-	case 29: say("calloc %s %d", from(calloc((size_t)-1, 2)), errno); break;
-	case 30: { void *q = &room; int r = posix_memalign(&q, 3, 8); say("posix_memalign %d %d", r, q == &room); break; }
+	case 21: s = realpath("/", 0); say("realpath %s", from(s)); break;
+	case 22: s = getcwd(0, 0); say("getcwd %s", from(s)); break;
+	case 23: { struct dirent **l; if (!GROWS || !FREES) return 1; say("scandir %d", scandir("/proc/self/fdinfo", &l, 0, alphasort) > 2); break; }
+	case 24: { pthread_t t; say("thread %d", pthread_create(&t, 0, idle, 0)); say(" %d", pthread_join(t, 0)); break; }
+	case 25: { pthread_key_t k; say("atfork %d %d", pthread_atfork(0, 0, 0), pthread_key_create(&k, 0)); break; }
+	case 26: say("locale %s", from(setlocale(LC_ALL, "xx.UTF-8"))); break;
+	case 27: { wchar_t *w = wcsdup(L"x"); say("wcsdup %s", from(w)); break; }
+	case 28: { FILE *f = fmemopen(0, 10, "w+"); say("fmemopen %s", from(f)); break; }
+	case 29: { struct lconv *l = localeconv(); FILE *f = popen("exit 3", "r"); say("popen %d %s", l != 0, from(f)); if (FREES) say(" %d", pclose(f)); break; }
+	case 30: say("calloc %s %d", from(calloc((size_t)-1, 2)), errno); break;
+	case 31: { void *q = &room; int r = posix_memalign(&q, 3, 8); say("posix_memalign %d %d", r, q == &room); break; }
 	default: return -1;
 	}
 	return 0;
@@ -149,7 +150,7 @@ int main(void)
 			if (!r) {
 				/* What the program calls itself is part of the comparison. Which functions of the
 				 * family a function like regcomp uses for its own memory is not. */
-				if (n < 11) for (int i = 0; i < NAMES; i++) say(" %d", calls[i]);
+				if (n < 12) for (int i = 0; i < NAMES; i++) say(" %d", calls[i]);
 				/* With all of the family the program never gets a block of the library to free. */
 				if (OWN(malloc) && OWN(calloc) && OWN(realloc)) say(" foreign %d", foreign);
 				say("\n");

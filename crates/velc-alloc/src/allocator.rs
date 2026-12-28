@@ -272,6 +272,7 @@ mod public {
         pub fn malloc(size: usize) -> *mut c_void;
         pub fn realloc(p: *mut c_void, size: usize) -> *mut c_void;
         pub fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
+        pub fn memalign(align: usize, size: usize) -> *mut c_void;
     }
 }
 #[cfg(test)]
@@ -348,7 +349,7 @@ pub unsafe extern "C" fn valloc(size: usize) -> *mut c_void {
     // The page of the kernel (AT_PAGESZ) can be larger than 4096 bytes. The
     // allocator itself takes and returns whole mappings only, so it need not
     // know.
-    unsafe { public::aligned_alloc(__getauxval(6).max(4096), size) }
+    unsafe { public::memalign(__getauxval(6).max(4096), size) }
 }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_posix_memalign"))]
