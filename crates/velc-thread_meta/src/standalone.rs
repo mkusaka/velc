@@ -1,6 +1,9 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc, clippy::manual_range_contains)]
+#[cfg(verus_keep_ghost)]
+use caller::End;
+use caller::Span;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{
@@ -11,13 +14,9 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::caller;
 use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
-#[cfg(verus_keep_ghost)]
-use caller::End;
-use caller::Span;
 mod nice;
 mod reference_disposition;
 mod sched_reference;

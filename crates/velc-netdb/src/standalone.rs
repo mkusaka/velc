@@ -11,8 +11,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Address, name and service lookup of the C interface. The resolver component
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 #[path = "../../velc-contract/src/files.rs"]

@@ -148,6 +148,9 @@ proof fn plain(tracked cells: Cells<u8>, data: *mut u8, n: int) -> (tracked r: P
         assert(keys.contains(i));
         assert(cells.map[i].ptr() == caller::place(data, i));
     }
+    assert(heap::width::<u8>() == 1);
+    assert(n * heap::width::<u8>() == n) by (nonlinear_arith)
+        requires heap::width::<u8>() == 1;
     heap::bytes::<u8>(part, data, n)
 }
 

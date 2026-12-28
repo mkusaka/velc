@@ -15,7 +15,7 @@ a,b={
 }[sys.argv[2]]
 assert s.count(a)==1
 (d/'sort.rs').write_text(s.replace(a,b))
-(d/'entry.rs').write_text('#![no_std]\n#[path="%s/crates/velc-caller/src/lib.rs"] mod caller;\n#[path="sort.rs"] mod sort;\n' % Path.cwd())
+(d/'entry.rs').write_text('#![no_std]\nuse velc_base::caller;\n#[path="sort.rs"] mod sort;\n')
 PY
  d="$t/$pair"
  if verus --compile --output-json --crate-name sortaddress --crate-type lib --edition 2021 --emit obj -Cpanic=abort -Copt-level=3 "$d/entry.rs" -o "$d/wrong.o" >"$d/json" 2>"$d/err";then

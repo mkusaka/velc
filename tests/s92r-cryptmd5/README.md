@@ -13,7 +13,7 @@ the candidate explicitly inserts the ordinary/Verus-identical owner
 without that reference member. Ancillary C runtime in both is pinned musl,
 not a claim of an integrated Velc build. Only memcpy and memset are imported.
 The unit is verified without --no-cheating, because it has trusted bodies: `failed` in
-velc-crypt/src/common.rs, and the views of the memory of the caller in velc-caller.
+velc-crypt/src/common.rs, and the views of the memory of the caller in velc_base::caller.
 
 Scope: input cap/short strings, historical settings, raw synthetic bytes,
 known self-test output, NUL/guards/canaries, errno and return identity.

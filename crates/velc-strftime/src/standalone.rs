@@ -12,11 +12,10 @@ use core::ffi::{CStr, c_char, c_void};
 use core::marker::PhantomData;
 use core::ptr::null;
 use errno::set_errno;
+use velc_base::caller;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 use caller::{Room, Text, at, extent};

@@ -78,7 +78,7 @@ overflow; signed '*' width, integer magnitude, width/precision/zero pad
 accounting; fixed-base quotient/remainder and whole digit rendering
 (numeric reconstruction, case-appropriate digit alphabet, array bounds);
 and bounded C-string length. A format, a mode and a string are read through
-`Text` of `velc-caller`: one promise at the entry ties the bytes to the pointer,
+`Text` of `velc_base::caller`: one promise at the entry ties the bytes to the pointer,
 and each position after that is proved to be in the string.
 The same module proves the mode string flags and the `size*count` check.
 `lines_math.rs` and `seek_math.rs` prove that a line window stops after the

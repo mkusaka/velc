@@ -55,6 +55,8 @@ fn plan(n:i32,bias:i32,headroom:i32)->(r:Plan)
         let (n,times)=if left>=first{(left,1u32)}else{
             let left=left-chunk;(if left>=first{left}else{first},2u32)
         };
+        assert(times as int*(headroom as int+1-bias)==if times==1{headroom as int+1-bias}else{2*(headroom as int+1-bias)}) by(nonlinear_arith)
+            requires times==1||times==2;
         Plan{stage:(headroom+1)as u32,final_word:(n+bias)as u32,repeat:times}
     }else{
         Plan{stage:bias as u32,final_word:(n+bias)as u32,repeat:0}

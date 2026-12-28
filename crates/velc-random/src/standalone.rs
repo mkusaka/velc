@@ -4,11 +4,10 @@
 // Deterministic legacy random state format, matching pinned musl v1.2.6.
 // This is not a cryptographic random source.
 use core::{ffi::c_char, ptr};
+use velc_base::caller;
 use velc_lock::alone::Raw;
 use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 use caller::{at, at_mut, filled};

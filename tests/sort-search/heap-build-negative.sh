@@ -12,7 +12,7 @@ s=s.replace(a,'''        let (_repeat,extra)=unsafe {traced_compare(s,root,large
         proof { calls=extra@; }
 '''+a)
 (d/'sort.rs').write_text(s)
-(d/'entry.rs').write_text('#![no_std]\n#[path="%s/crates/velc-caller/src/lib.rs"] mod caller;\n#[path="sort.rs"] mod sort;\n' % Path.cwd())
+(d/'entry.rs').write_text('#![no_std]\nuse velc_base::caller;\n#[path="sort.rs"] mod sort;\n')
 PY
 if verus --compile --output-json --crate-name sortbench --crate-type lib --edition 2021 --emit obj -Cpanic=abort -Copt-level=3 "$d/entry.rs" -o "$d/bad.o" >"$d/results" 2>"$d/err";then
  echo 'an extra real parent callback unexpectedly satisfied the heap builder budget' >&2;exit 1

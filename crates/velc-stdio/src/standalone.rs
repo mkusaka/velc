@@ -4,8 +4,7 @@
 use velc_base::arch;
 mod buffer;
 mod buffer_math;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 mod compat_cvt;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;

@@ -41,19 +41,19 @@ crates/velc-avl/src/tree.rs:given	pbt		not-executable	ghost: it returns only the
 crates/velc-avl/src/tree.rs:kept	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-avl/src/tree.rs:lent	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-avl/src/tree.rs:seen	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:Room::array	pbt	accounts/room_array	ok	
-crates/velc-caller/src/lib.rs:Room::over	pbt	accounts/room_over	ok	
-crates/velc-caller/src/lib.rs:Text::first	pbt	accounts/text_slices	ok	
-crates/velc-caller/src/lib.rs:Text::slice	pbt	accounts/text_slices	ok	
-crates/velc-caller/src/lib.rs:cells_of	pbt	accounts/slices_and_cells	ok	
-crates/velc-caller/src/lib.rs:copy	pbt	accounts/copy_into	ok	
-crates/velc-caller/src/lib.rs:filled	pbt	accounts/slices_and_cells	ok	
-crates/velc-caller/src/lib.rs:lend	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:lend_valued	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:own_string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:prefix	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:show	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-caller/src/lib.rs:slice_of	pbt	accounts/slices_and_cells	ok	
+crates/velc-base/src/caller.rs:Room::array	pbt	velc-base/room_array	ok	
+crates/velc-base/src/caller.rs:Room::over	pbt	velc-base/room_over	ok	
+crates/velc-base/src/caller.rs:Text::first	pbt	velc-base/text_slices	ok	
+crates/velc-base/src/caller.rs:Text::slice	pbt	velc-base/text_slices	ok	
+crates/velc-base/src/caller.rs:cells_of	pbt	velc-base/slices_and_cells	ok	
+crates/velc-base/src/caller.rs:copy	pbt	velc-base/copy_into	ok	
+crates/velc-base/src/caller.rs:filled	pbt	velc-base/slices_and_cells	ok	
+crates/velc-base/src/caller.rs:lend	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:lend_valued	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:own_string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:prefix	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:show	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:slice_of	pbt	velc-base/slices_and_cells	ok	
 crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	pbt	cat/owned_block	ok	

@@ -3,9 +3,8 @@
 //! Native wchar_t integer conversions (both pinned built-in locales).
 use core::ffi::{c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use errno::set_errno;
+use velc_base::caller;
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 #[path = "../../velc-intparse/src/scanner.rs"]

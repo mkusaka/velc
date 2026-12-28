@@ -4,11 +4,10 @@ use core::{
     ffi::{CStr, c_char, c_void},
     mem, ptr,
 };
+use velc_base::caller;
 use velc_lock::alone::Raw;
 use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 use caller::{at, at_mut, filled};

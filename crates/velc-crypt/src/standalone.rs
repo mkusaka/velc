@@ -4,8 +4,7 @@
 //! SHA-256 and SHA-512 methods are separate components.
 mod blowfish;
 mod blowfish_tables;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 mod common;
 mod des;
 #[rustfmt::skip]

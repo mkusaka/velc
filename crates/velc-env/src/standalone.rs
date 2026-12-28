@@ -1,8 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(unused_braces)] // `global` puts them there.
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 mod decisions;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;

@@ -1,6 +1,5 @@
 #![no_std]
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-crypt/src/common.rs"]
 mod common;
 #[path = "../../velc-crypt/src/digest.rs"]

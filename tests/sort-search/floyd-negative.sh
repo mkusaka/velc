@@ -10,7 +10,7 @@ p=Path(sys.argv[1]); o=Path(sys.argv[2]); s=p.read_text()
 key='compare(s,l,l+1,Tracked(m.borrow()))}<0 {child=l+1;}'
 assert s.count(key)==1
 (o/'sort.rs').write_text(s.replace(key,key.replace('<0','>0')))
-(o/'entry.rs').write_text('#![no_std]\n#[path="%s/velc-caller/src/lib.rs"] mod caller;\n#[path="sort.rs"] mod sort;\n' % p.resolve().parents[2])
+(o/'entry.rs').write_text('#![no_std]\nuse velc_base::caller;\n#[path="sort.rs"] mod sort;\n')
 PY
 cd "$T"
 if verus --compile --crate-name sortbench --crate-type lib --emit obj --edition 2021 \

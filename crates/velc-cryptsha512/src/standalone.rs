@@ -2,8 +2,7 @@
 // SHA-512 core, Rust reconstruction from the public-domain SHA-512
 // implementation in musl 1.2.6 crypt_sha512.c (based on FIPS 180-3), SHA-256
 // 7148156d195d9bef7eb57a1b2108439679a02372d0fac418004722513bd7b95c.
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-crypt/src/common.rs"]
 mod common;
 mod consts;

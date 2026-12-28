@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::{at, at_mut, tail};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{
@@ -10,11 +11,9 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::caller;
 use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
-use caller::{at, at_mut, tail};
 #[cfg(target_arch = "x86_64")]
 global_asm!(
     ".text

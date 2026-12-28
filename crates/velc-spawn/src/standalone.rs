@@ -11,8 +11,7 @@ use core::{
 use velc_base::arch;
 use vstd::prelude::*;
 mod actions;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 mod child;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;

@@ -32,7 +32,7 @@ Verus proves the conversions from the C entry on: every place that is read or
 written is in the arrays that the caller promises, no byte behind the first
 zero or the bound is read, the loops end, and a byte or character that is
 decoded or encoded has the value of the standard. The pointers of the caller
-become arrays in the shared file `velc-caller`. Not proved are the vector
+become arrays in `velc_base::caller`. Not proved are the vector
 instructions of AArch64 (their contracts are in `wide16_aarch64.rs`), the slot
 of errno, and the locale objects, which are safe Rust as far as they do not
 come from the C caller. The release fixture compares every one of the 1,112,064 legal Unicode

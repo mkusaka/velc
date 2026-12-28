@@ -101,7 +101,7 @@ def sources(item):
         return sorted(root.parent.glob("*.rs"))
     paths = re.findall(r'#\[path = "([^"]+)"\]', root.read_text())
     folders = {(root.parent / p).resolve().parent for p in paths} | {root.parent}
-    return sorted(f for c in folders for f in c.glob("*.rs") if c.parent.name != "velc-caller")
+    return sorted(f for c in folders for f in c.glob("*.rs"))
 
 
 def users(crate):

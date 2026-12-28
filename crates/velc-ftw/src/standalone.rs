@@ -3,9 +3,8 @@
 //! `ftw` and `nftw`. A walk keeps the directories above a file in heap frames, not
 //! on the stack.
 use core::ffi::c_char;
+use velc_base::caller;
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 mod chain;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;

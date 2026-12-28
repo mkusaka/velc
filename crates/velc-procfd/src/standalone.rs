@@ -268,8 +268,7 @@ pub extern "C" fn __velc_vfork_error(r: usize) -> i32 {
     ret(r)
 }
 
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 

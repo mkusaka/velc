@@ -3,8 +3,7 @@
 // Pin 9fa28ece75d8a2191de7c5bb53bed224c5947417; file SHA256:
 // 26f3ae83a89a52640f3979df81eb50a431e75c83d5c18f1487325a39ee84fb73.
 #![no_std]
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-crypt/src/common.rs"]
 mod common;
 #[path = "../../velc-crypt/src/digest.rs"]

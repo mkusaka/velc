@@ -19,8 +19,7 @@ mod bounds;
 #[path = "../../velc-regex/src/buffer.rs"]
 #[allow(dead_code)]
 mod buffer;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-regex/src/heap.rs"]
 mod heap;
 mod lists;

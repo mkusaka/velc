@@ -16,20 +16,22 @@ import sys
 
 path = Path(sys.argv[1])
 source = path.read_text()
-fn, old, wrong, contract = {
+fn, old, wrong, clauses = {
     "first": ("lexer_first_nonzero", "{ cursor }", "{ cursor ^ 1 }",
-              "    ensures first==cursor"),
+              ("    ensures first==cursor",)),
     "keep": ("lexer_generic_keep", "    lexer_keep_digit(kept,limit)\n",
-             "    kept\n", "    ensures kept<next<=limit,"),
+             # It breaks both clauses, and the solver may name either.
+             "    kept\n", ("    ensures kept<next<=limit,",
+                          "        lexer_significant_ordinal(next,_removed)==lexer_significant_ordinal(kept,_removed)+1\n")),
     "drop": ("lexer_drop_digit", "removed.wrapping_add(1),sticky | (digit!=0)",
              "removed.wrapping_add(2),sticky | (digit!=0)",
-             "        removed<i64::MAX ==> next.0 as int==removed as int+1,"),
+             ("        removed<i64::MAX ==> next.0 as int==removed as int+1,",)),
 }[sys.argv[2]]
 if (source.count("fn " + fn + "(") != 1 or source.count(old) != 1
-        or source.count(contract) != 1 or wrong in source):
+        or any(source.count(c) != 1 for c in clauses) or wrong in source):
     raise SystemExit("ambiguous lexical origin/ordinal mutant")
 path.write_text(source.replace(old, wrong))
-print(source[:source.index(contract)].count("\n") + 1)
+print("|".join(str(source[:source.index(c)].count("\n") + 1) for c in clauses))
 PY
     )
     test ! -e "$d/$mode.o"
@@ -43,7 +45,7 @@ import re
 import sys
 
 err, out = (Path(p).read_text() for p in sys.argv[1:3])
-expected = re.escape(sys.argv[3]) + ":" + sys.argv[4] + r":\d+"
+expected = re.escape(sys.argv[3]) + ":(?:" + sys.argv[4] + r"):\d+"
 errors = re.findall(r"^error: .+$", err, re.M)
 if errors != ["error: postcondition not satisfied", "error: aborting due to 1 previous error"]:
     sys.exit("not exactly one intended proof error")

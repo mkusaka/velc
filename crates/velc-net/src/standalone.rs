@@ -10,8 +10,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 mod checks;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;

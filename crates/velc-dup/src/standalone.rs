@@ -113,5 +113,4 @@ pub unsafe extern "C" fn wcsdup(s: *const i32) -> *mut i32 {
     unsafe { wmemcpy(out, s, units) }
 }
 
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;

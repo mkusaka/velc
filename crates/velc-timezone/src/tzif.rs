@@ -2,6 +2,8 @@
 use vstd::prelude::*;
 
 verus! {
+global layout usize is size == 8, align == 8;
+
 /// No mapping is larger.
 pub const MAX_BYTES:usize=0x7fff_ffff_ffff_ffff;
 #[derive(Clone,Copy)]

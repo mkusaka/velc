@@ -591,8 +591,7 @@ pub unsafe extern "C" fn catclose(d: *mut c_void) -> i32 {
     0
 }
 
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;
 mod gettext;

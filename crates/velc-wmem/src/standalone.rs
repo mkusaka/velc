@@ -180,5 +180,4 @@ pub unsafe extern "C" fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
     d
 }
 
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;

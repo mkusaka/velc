@@ -168,3 +168,4 @@ velc-lock	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} -
 velc-lock	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_cond functional/pthread_mutex functional/pthread_mutex_pi functional/pthread_robust regression/pthread-robust-detach regression/pthread_cond-smasher regression/pthread_rwlock-ebusy
 velc-lock	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
 velc-lock	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+velc-base	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

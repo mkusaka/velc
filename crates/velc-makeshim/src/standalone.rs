@@ -1,16 +1,15 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
+use caller::Room;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::{ffi::c_char, ptr};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::caller;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
-use caller::Room;
 include!("signals.rs");
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;

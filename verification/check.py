@@ -16,8 +16,6 @@ TRUST = {
     "verified_scan": {"observe"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
-    "caller": {"lend", "lend_valued", "show", "prefix", "own_string", "cells_of", "slice_of",
-               "over", "slice", "first", "filled", "copy", "array"},
     "fnmatch": set(),
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
@@ -44,7 +42,7 @@ X86_64 = {
 
 def scan():
     for path in sorted((ROOT / "crates").glob("velc-*/src/*.rs")):
-        if path.parent.parent.name not in {"velc-ffi", "velc-string", "velc-mem", "velc-ctype", "velc-sort", "velc-caller", "velc-integer", "velc-path", "velc-math", "velc-fnmatch"}:
+        if path.parent.parent.name not in {"velc-ffi", "velc-string", "velc-mem", "velc-ctype", "velc-sort", "velc-integer", "velc-path", "velc-math", "velc-fnmatch"}:
             continue
         code = path.read_text()
         # Match code, not descriptive comments.
@@ -119,7 +117,6 @@ for module, items in {
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "given read width reverse fill_byte",
-    "caller": "loose regroup look put first_end string measured limited bytes",
     "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder sort_cells sort_array search_array rows compare find monotone reverse exchange exchange_bytes",
     "integer": "magnitude from_magnitude signed_image division swap_pairs rank_at first abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
 }.items():

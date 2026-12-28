@@ -29,7 +29,7 @@ accumulator overflow and saturation. Wide proofs add the first
 non-space index, signed byte projection, and correct element end offset.
 That the first character that counts as zero ends the text for the shared
 parser is proved (`characters`). Trusted are the promises of the C caller
-about the string and the end slot, stated in `velc-caller`, and TLS errno
+about the string and the end slot, stated in `velc_base::caller`, and TLS errno
 publication.
 
 Stage: `python3 stage.py REPO NEW_OUT`, then review, run git apply --check,

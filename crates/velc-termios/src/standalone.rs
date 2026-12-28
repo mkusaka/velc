@@ -11,9 +11,8 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::caller;
 use vstd::prelude::*;
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[path = "../../velc-contract/src/errno.rs"]
 mod errno;
 use caller::Room;

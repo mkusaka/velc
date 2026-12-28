@@ -7,12 +7,11 @@ use core::{
 use vstd::prelude::*;
 #[path = "../../velc-mb/src/translate.rs"]
 mod translate;
-use translate::{LC_MESSAGES, translated};
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
 #[cfg(verus_keep_ghost)]
 use caller::pointing;
 use caller::{Text, at, at_mut};
+use translate::{LC_MESSAGES, translated};
+use velc_base::caller;
 type S = *mut c_char;
 type Av = *const S;
 #[repr(C)]

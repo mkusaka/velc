@@ -18,8 +18,7 @@ use core::{
 };
 use vstd::prelude::*;
 
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;
 #[path = "../../velc-gate/src/lib.rs"]
 mod gate;
 #[path = "../../velc-regex/src/heap.rs"]

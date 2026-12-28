@@ -236,5 +236,4 @@ pub unsafe extern "C" fn recvmmsg(
     ) as i32
 }
 
-#[path = "../../velc-caller/src/lib.rs"]
-mod caller;
+use velc_base::caller;

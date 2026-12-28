@@ -15,7 +15,7 @@ real_verus=$(type -P verus)
 mkdir "$temp/receipts"
 verus() { python3 verification/mutation_receipts.py run "$temp" "$real_verus" "$@"; }
 mkdir "$temp/crates"
-cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,caller,contract} "$temp/crates/"
+cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,math,fnmatch,mb,lock,contract} "$temp/crates/"
 # A unit of one source file that uses the entries of velc-contract.
 shared_contracts_stub() {
     printf '#![no_std]\n#[macro_use]\n#[path = "../crates/velc-contract/src/lib.rs"]\nmod contracts;\nmod %s;\n' "$1" \
