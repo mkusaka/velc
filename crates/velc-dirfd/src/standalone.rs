@@ -5,8 +5,7 @@ use velc_base::arch;
 use velc_base::caller;
 mod checks;
 mod directory;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 use velc_base::heap;
 mod io;
 mod lifecycle;

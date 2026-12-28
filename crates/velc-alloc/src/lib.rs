@@ -10,10 +10,9 @@ mod allocator;
 mod block;
 #[path = "../../velc-contract/src/blocks.rs"]
 mod blocks;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
 #[cfg(verus_keep_ghost)]
 use block::Rest;
+use velc_base::errno;
 mod guarded;
 mod memory;
 mod plan;

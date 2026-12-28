@@ -8,8 +8,7 @@ mod common;
 mod consts;
 #[path = "../../velc-crypt/src/digest.rs"]
 mod digest;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 #[path = "../../velc-crypt/src/sha.rs"]
 mod sha;
 use caller::{head, tail, tail_mut};

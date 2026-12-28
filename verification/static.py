@@ -572,7 +572,7 @@ WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b
 crate_words = {
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
-    "velc-base/src/gate.rs": {"unsafe": 5, "extern": 1, "asm!": 1},  # one instruction, and errno
+    "velc-base/src/gate.rs": {"unsafe": 4, "asm!": 1},  # one instruction
     # the right of the only thread, and what is written with it
     "velc-base/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
     # the auxiliary vector and the environment: what start.S and the C caller promise, and one read each

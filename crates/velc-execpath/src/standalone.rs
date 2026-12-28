@@ -306,8 +306,7 @@ pub unsafe extern "C" fn execvp(file: *const c_char, argv: Strings) -> i32 {
 }
 
 use velc_base::caller;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 mod variadic;
 
 #[cfg(kani)]

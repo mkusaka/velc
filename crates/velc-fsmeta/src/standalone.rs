@@ -3,8 +3,7 @@
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 mod checks;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 mod fsmeta;
 
 #[cfg(kani)]

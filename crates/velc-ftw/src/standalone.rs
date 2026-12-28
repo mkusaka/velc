@@ -6,8 +6,7 @@ use core::ffi::c_char;
 use velc_base::caller;
 use vstd::prelude::*;
 mod chain;
-#[path = "../../velc-contract/src/errno.rs"]
-mod errno;
+use velc_base::errno;
 use velc_base::heap;
 mod path;
 mod system;
