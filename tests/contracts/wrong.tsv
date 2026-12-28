@@ -7,7 +7,7 @@ velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_s
 glob/glob_status	crates/velc-glob/src/system.rs	unsafe {lstat(path.start(),&mut s)==0}	unsafe {stat(path.start(),&mut s)==0}	both
 resolver/expanded_name	crates/velc-resolver/src/name.rs	range.start.add(at), to.	range.start, to.	both
 procfd/descriptor_facts	crates/velc-procfd/src/standalone.rs	Some((a.dev,a.ino,b.dev,b.ino))	Some((a.dev,a.ino,b.dev,a.ino))	both
-pie/pie_stores	crates/velc-pie/src/standalone.rs	slot.write_unaligned(slot.read_unaligned().wrapping_add(base))	slot.write_unaligned(slot.read_unaligned().saturating_add(base))	both
+velc-boot/pie_stores	crates/velc-boot/src/lib.rs	slot.write_unaligned(slot.read_unaligned().wrapping_add(base))	slot.write_unaligned(slot.read_unaligned().saturating_add(base))	both
 velc-base/start_vectors	crates/velc-base/src/auxv.rs	let val=if key==0 { 0 } else	let val=if false { 0 } else	both
 ldso/loader_words	crates/velc-ldso/src/relr.rs	at.write_unaligned(at.read_unaligned().wrapping_add(base))	at.write_unaligned(base)	both
 core/odd16_marks	crates/velc-mem/src/raw_aarch64.rs	"shrn v0.8b, v0.8h, #4", "fmov {e}, d0",\n             a = in(reg) a, b = in(reg) b, e = lateout	"shrn v0.8b, v0.8h, #3", "fmov {e}, d0",\n             a = in(reg) a, b = in(reg) b, e = lateout	aarch64

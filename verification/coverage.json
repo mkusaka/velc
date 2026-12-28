@@ -3186,7 +3186,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pie::bootstrap",
+      "boot::bootstrap",
       "ldso::audit::fits",
       "ldso::audit::collect",
       "ldso::audit::locate",

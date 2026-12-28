@@ -80,7 +80,7 @@ def file_for(name):
     if crate=="velc" and project=="string" and path[:2]==["wide","wide_ops"]: path.pop(0)
     if crate=="velc" and project=="string" and path[:2]==["wide","column_width"]: path[:2]=["width"]
     if crate=="velc" and project=="path" and path[0]=="scans": project="bytes"
-    module = path[0] if len(path) > 1 else ("lib" if crate == "velc" else "standalone")
+    module = path[0] if len(path) > 1 else ("lib" if crate == "velc" or crate in CRATES else "standalone")
     return f"crates/velc-{project}/src/{module}.rs"
 
 

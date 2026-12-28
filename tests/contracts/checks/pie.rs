@@ -1,4 +1,4 @@
-//! hooks: pie crates/velc-pie/src/standalone.rs
+//! hooks: velc-boot crates/velc-boot/src/lib.rs
 use super::*;
 use crate::pbt::*;
 use super::PAGE;

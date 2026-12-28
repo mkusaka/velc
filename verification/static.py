@@ -229,8 +229,6 @@ units = {
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (25, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
                                 "legacy_write_error dispatch2 normalize_select copy_timespec kernel_mask")}),
-    "pie": (24, {"": ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
-                      "relocate_value apply relro bootstrap")}),
     "env": (28, {
         "decisions": ("name matches keep retain allocation append_size load put place Vector::new Vector::get Vector::count "
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
@@ -436,7 +434,7 @@ trust = {
     ("ftw", "system"): {"Dir", "open", "read", "status", "tell", "seek", "close", "look", "enter", "enter_root",
                         "Here", "new", "go_back", "leave", "Callback", "visit"},
     ("jump", "standalone"): {"kernel_mask", "resume"},
-    ("pie","standalone"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
+    ("boot", "lib"): {"header", "program", "dynamic", "relocation", "packed", "adjust", "publish", "seal"},
     ("bytes", "dup"): {"allocate"},
     ("env","decisions"): {"environment", "enlarge"},  # what environ has, and realloc
     ("base", "vdso"): {"load"},  # one byte at a proven offset of the kernel's image; its contract promises nothing
@@ -604,6 +602,7 @@ crate_words = {
     "velc-c/src/math.rs": {"unsafe": 12, "no_mangle": 12, "extern": 12, "global_asm!": 2, "include_str!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
+    "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
     "velc-alloc/src/allocator.rs": {"unsafe": 28, "extern": 12, "verifier::external_body": 4, "uninterp": 1, "assume_new": 3,
                                     "verifier::assume_unsupported_attributes": 2, "export_name": 10, "link_section": 1},
@@ -663,9 +662,12 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "pool_logic::stripe_trim pool_logic::recycle_slot pool_logic::recycle_publish pool_logic::recycle_idle_extent "
          "pool_logic::SlotStack::reset_idle pool_logic::SlotStack::take pool_logic::SlotStack::put pool_logic::SlotStack::take_offset "
          "pool_logic::SlotStack::put_address")
+BOOT = ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
+        "relocate_value apply relro bootstrap")
 crate_proofs = {("velc-base", "aarch64"): (134, "alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (132, "alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
+                ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (130, ALLOC), ("velc-alloc", "x86_64"): (130, ALLOC),
                 ("velc-bytes", "aarch64"): (37, BYTES),
                 ("velc-bytes", "x86_64"): (50, BYTES + " scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),

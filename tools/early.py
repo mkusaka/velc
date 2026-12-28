@@ -3,7 +3,7 @@
 
 usage: early.py OBJECTS [--wrong]
 
-OBJECTS is the folder with pie.o and ldso.o. From the start function of each one this follows every relocation, into
+OBJECTS is the folder with velc_boot.o and ldso.o. From the start function of each one this follows every relocation, into
 code and data, and refuses what needs a relocation at run time or thread data:
 
 * a relocation that is not relative to the place: an address in data, an entry of the global offset table, thread data;
@@ -24,7 +24,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import archive_check  # noqa: E402
 
-STARTS = {"pie.o": "__velc_relocate", "ldso.o": "__velc_ld_relative"}
+STARTS = {"velc_boot.o": "__velc_relocate", "ldso.o": "__velc_ld_relative"}
 # Relative to the place, or the low bits of an address whose page is. All others are refused, new ones too.
 RELATIVE = {62: {2, 4, 13, 15, 24}, 183: {*range(260, 263), *range(273, 281), *range(282, 287), 299, 314}}
 THREAD = re.compile(r"%[fg]s:|[fg]sbase|tpidr", re.IGNORECASE)
@@ -58,6 +58,16 @@ def reached(blob, start):
 
 def check(blob, start):
     o, found, bad = reached(blob, start)
+    # rcrt1.o calls the relocator, not the other way around. Even sections
+    # outside its call graph must not need another object or a runtime fixup.
+    if start == "__velc_relocate" and not bad:
+        bad.extend(f"undefined name: {s.name}" for s in o.symbols if s.name and not s.shndx)
+        for i, relas in o.relocations.items():
+            if i in found:
+                continue
+            for at, _, kind, _ in relas:
+                if kind not in RELATIVE[o.machine]:
+                    bad.append(f"{o.sections[i].name}+{at:#x}: relocation of type {kind} is not relative to the place")
     code = [o.sections[i].name for i in found if o.sections[i].flags & 4]
     if code:
         with tempfile.NamedTemporaryFile(suffix=".o") as file:
@@ -84,12 +94,13 @@ def planted(blob, start):
     leave = b"\xc3" if x86 else bytes.fromhex("c0035fd6")
     read = bytes.fromhex("6448a10000000000000000" if x86 else "40d03bd5")
 
-    def make(kind=near, *, body=leave, bind=unit.GLOBAL, other=unit.HIDDEN, defined=True, then=None, name=start):
+    def make(kind=near, *, body=leave, bind=unit.GLOBAL, other=unit.HIDDEN, defined=True, then=None, name=start, linked=True):
         """`then`: the relocation from the planted function to a second one. `name`: that of the start function."""
         symbols = {n: s if s.shndx == 0 else s._replace(shndx=place[s.shndx], name=name if s.name == start else s.name)
                    for n, s in enumerate(o.symbols) if n and (s.shndx in place or not s.shndx)}
         sections = [(o.sections[i], list(o.relas[i])) for i in kept]
-        sections[place[entry] - 1][1].append(unit.Rela(0, "planted", kind, 0))
+        if linked:
+            sections[place[entry] - 1][1].append(unit.Rela(0, "planted", kind, 0))
         end = len(sections)
         for n, (label, data) in enumerate((("planted", body), ("second", leave))):
             data = data.ljust(16, leave if x86 else b"\0")
@@ -100,7 +111,11 @@ def planted(blob, start):
             symbols["planted"] = unit.Symbol("planted", bind, 0, other, 0, 0, 0)
         return unit.emit(o.machine, o.flags, sections, symbols)
     relative = "not relative to the place"
-    return {"a call of a hidden function": (make(then=near), None),
+    extra = {} if start != "__velc_relocate" else {
+        "an unused undefined name": (make(linked=False, defined=False), "undefined name"),
+        "an address outside the call graph": (make(linked=False, then=address), relative),
+    }
+    return {**extra, "a call of a hidden function": (make(then=near), None),
             "an address": (make(address), relative),
             "the global offset table": (make(table), relative),
             "a relocation of thread data": (make(thread), relative),

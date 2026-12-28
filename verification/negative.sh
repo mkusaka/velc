@@ -69,7 +69,7 @@ PY
     printf 'PASS %s intentional verification failure, no emitted object\n' "$fixture"
 done
 # Additional real proof failures: alter executable logic, not trusted adapters.
-for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
+for unit in alloc rt stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
@@ -235,8 +235,8 @@ for unit in alloc rt stdio signal sync pie jump ldso ldso_tls dl rng mremap proc
             source_file=plan.rs
             sed -i 's/Some((0usize.wrapping_sub(end), end))/Some((0usize.wrapping_sub(least), end))/' "$work/$source_file"
             ;;
-        pie)
-            source_file=standalone.rs
+        boot)
+            source_file=lib.rs
             sed -i 's/base.wrapping_add(entry)/base.wrapping_add(0)/' "$work/$source_file"
             ;;
         sync)

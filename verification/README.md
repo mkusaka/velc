@@ -363,7 +363,7 @@ buffer and malformed lengths without exporting it in a production object.
   The kernel mapping, bootstrap assembly, foreign reads and writes and actual
   page permissions are not axioms of a whole-image proof. Independent probes
   inspect the live mappings of a controlled process and reject altered
-  metadata. See the [profile](../crates/velc-pie/README.md).
+  metadata. See the [profile](../crates/velc-boot/README.md).
 - Nonlocal jump: checked normalization and signal-mask selection do not prove
   preservation of saved registers by assembly. Both guarded buffer edges,
   actual handlers and saved signal masks are exercised with a C fixture.

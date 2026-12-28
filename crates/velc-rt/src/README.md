@@ -2,7 +2,7 @@
 
 This is a native SysV x86-64 runtime. The commands below cover
 the ordinary ET_EXEC profile. The project also provides a
-[restricted static PIE path](../../velc-pie/README.md). It is not a
+[restricted static PIE path](../../velc-boot/README.md). It is not a
 general musl replacement or a dynamic loader. Each real executable tested
 below has no INTERP, DYNAMIC, DT_NEEDED, or undefined ELF symbols.
 

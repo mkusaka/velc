@@ -43,7 +43,7 @@ mremap	velc_linux	mremap/crates/velc-linux/src/standalone.rs	mremap/crates/velc-
 namedsem	velc_namedsem	namedsem/crates/velc-namedsem/src/standalone.rs	namedsem/crates/velc-namedsem/src/standalone.rs	crates/velc-namedsem/src/standalone.rs
 near	velc_near	near/standalone.rs	near/near.rs	crates/velc-math/src/near.rs
 netdb	velc_netdb	netdb/crates/velc-netdb/src/standalone.rs	netdb/crates/velc-netdb/src/standalone.rs	crates/velc-netdb/src/standalone.rs
-pie	velc_pie	pie/crates/velc-pie/src/standalone.rs	pie/crates/velc-pie/src/standalone.rs	crates/velc-pie/src/standalone.rs
+boot	velc_boot	boot/crates/velc-boot/src/lib.rs	boot/crates/velc-boot/src/lib.rs	crates/velc-boot/src/lib.rs
 pow	velc_pow	pow/crates/velc-pow/src/standalone.rs	pow/crates/velc-pow/src/standalone.rs	crates/velc-pow/src/standalone.rs
 pow_mask	velc_pow	pow_mask/crates/velc-pow/src/standalone.rs	pow_mask/crates/velc-pow/src/standalone.rs	crates/velc-pow/src/standalone.rs
 powf	velc_float32	powf/standalone.rs	powf/powf.rs	crates/velc-float32/src/powf.rs

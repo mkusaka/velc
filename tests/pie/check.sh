@@ -11,7 +11,7 @@ ccflags=(-std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fstack-
 "$MUSL_PREFIX/bin/musl-gcc" "${ccflags[@]}" -fPIE -c tests/pie/smoke.c -o "$out/app.o"
 ld "${opts[@]}" -o "$out/musl" "$MUSL_PREFIX/lib/rcrt1.o" "$out/app.o" "$MUSL_PREFIX/lib/libc.a"
 ld "${opts[@]}" -Map="$out/velc.map" -o "$out/velc" "$core/rcrt1.o" "$out/app.o" "$core/libvelc.a"
-grep -Fq "$core/libvelc.a(pie-" "$out/velc.map"
+grep -Fq "$core/libvelc.a(velc_boot-" "$out/velc.map"
 grep -Fq "$core/libvelc.a(runtime-" "$out/velc.map"
 # What runs before relocation needs none itself.
 python3 tools/early.py "$core"

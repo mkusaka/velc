@@ -102,7 +102,7 @@ readelf -lWd target/example/hello-pie  # DYN, no interpreter or dependency
 
 The current runtime is unprivileged, with a tested subset of native pthread and C11 threads. It supports
 ordinary static ET_EXEC and a [restricted self-relocating static
-PIE](crates/velc-pie/README.md) using this project's GNU ld layout.
+PIE](crates/velc-boot/README.md) using this project's GNU ld layout.
 The latter is neither an ELF interpreter nor a general loader. See [startup and TLS](crates/velc-rt/src/README.md),
 [allocation](crates/velc-alloc/README.md),
 [integer parsing](crates/velc-intparse/README.md), and

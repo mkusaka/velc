@@ -76,6 +76,14 @@ crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok
 crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
 crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_byte	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:adjust	pbt	velc-boot/pie_stores	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:dynamic	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:header	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:packed	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:program	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:publish	pbt	velc-boot/pie_stores	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:relocation	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
+crates/velc-boot/src/lib.rs:seal	pbt	velc-boot/pie_seal	ok	no ensures; the check follows the words beside the function
 crates/velc-bytes/src/dup.rs:allocate	pbt	velc-bytes/dup_allocate	ok	
 crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
@@ -270,14 +278,6 @@ crates/velc-netdb/src/standalone.rs:look_up	pbt	netdb/numeric_address	ok	no ensu
 crates/velc-netdb/src/standalone.rs:reverse_name	pbt	netdb/loopback_name	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/standalone.rs:write_address	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
 crates/velc-path/src/lib.rs:literal	pbt	core/literals	ok	
-crates/velc-pie/src/standalone.rs:adjust	pbt	pie/pie_stores	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:dynamic	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:header	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:packed	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:program	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:publish	pbt	pie/pie_stores	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:relocation	pbt	pie/pie_loads	ok	no ensures; the check follows the words beside the function
-crates/velc-pie/src/standalone.rs:seal	pbt	pie/pie_seal	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:places	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:target	pbt	procfd/descriptor_facts	ok	
 crates/velc-procfd/src/standalone.rs:terminal	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function

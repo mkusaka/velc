@@ -76,7 +76,6 @@ unit namedsem	velc-os	2	7
 unit net	velc-net	3	19		
 unit netdb	velc-net	3	19		
 unit pattr	velc-thread	2	5	attributes	
-unit pie	velc-boot	1	4		
 unit pleval	velc-text	3	17		
 unit posix	velc-os	2	8		
 unit posixmq	velc-os	2	10		

@@ -70,6 +70,7 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 ROWS = [
+    ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
     ("velc-alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),
     ("velc-alloc", ENTRY, None, "requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }",

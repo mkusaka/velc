@@ -31,7 +31,6 @@ STATIC = {
     "sigmask": "sigmask",
     "env": "env",
     "dup": "dup",
-    "pie": "pie",
     "jump": "jump",
     "fsmeta": "fsmeta",
     "civil": "civil",

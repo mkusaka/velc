@@ -121,8 +121,8 @@ execpath	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/
 jump	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
 jump	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/setjmp
 msg	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/msg/
-pie	test	python3 tests/aarch64/project/run.py --mode static-pie --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pie/
-pie	test	python3 tests/pie/tags.py --musl {musl} --velc {velc}
+velc-boot	test	python3 tests/aarch64/project/run.py --mode static-pie --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pie/
+velc-boot	test	python3 tests/pie/tags.py --musl {musl} --velc {velc}
 posix	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/posix/
 procfd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/procfd/
 search	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/search/
@@ -151,7 +151,7 @@ mntent	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {o
 msg	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 net	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 netdb	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-pie	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+velc-boot	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 procfd	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 random	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 regex	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}

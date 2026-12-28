@@ -83,7 +83,7 @@ src/ldso/x86_64/tlsdesc.s:__tlsdesc_static	velc-ldso/src/tlsdesc_x86_64.S:__velc
 src/ldso/x86_64/tlsdesc.s:__tlsdesc_dynamic	velc-ldso/src/tlsdesc_x86_64.S:__velc_tlsdesc_dynamic	0	same	tests/aarch64/dynamic/cases.py tlsdesc_registers, loaded_tls	
 crt/crt1.c:_start_c	velc-rt/src/crt1_aarch64.S:_start	0	same	tests/aarch64/process/run.py	both with the crt1 of either in tests/musl-crt
 crt/Scrt1.c:_start_c	velc-ldso/src/Scrt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	it includes crt1.c
-crt/rcrt1.c:__dls2	velc-pie/src/standalone.rs:bootstrap	0	fixed fix(pie): start static programs with two writable segments on AArch64	tests/aarch64/process/run.py	relocates as _dlstart_c does. x86-64 starts only what velc-cc links (velc-pie/README.md)
+crt/rcrt1.c:__dls2	velc-boot/src/lib.rs:bootstrap	0	fixed fix(pie): start static programs with two writable segments on AArch64	tests/aarch64/process/run.py	relocates as _dlstart_c does. x86-64 starts only what velc-cc links (velc-boot/README.md)
 crt/aarch64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	
 crt/aarch64/crti.s:_fini	velc-rt/src/lib.rs:_fini	0	same	tests/musl-crt/main.c	
 crt/x86_64/crti.s:_init	velc-rt/src/lib.rs:_init	0	same	tests/musl-crt/main.c	

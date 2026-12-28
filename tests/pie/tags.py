@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Which entries of the dynamic table velc_pie takes, tag by tag.
+"""Which entries of the dynamic table velc_boot takes, tag by tag.
 
 usage: tags.py --musl PREFIX --velc LIB
 

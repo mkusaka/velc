@@ -16,7 +16,7 @@ crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	6	6c5af659a34a66c7	mun
 crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	7	65cb2c2433c4b1a2	munmap has two arguments; the kernel does not read the others
 crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	8	a76536fde9c4b4a8	munmap has two arguments; the kernel does not read the others
 crates/velc-mb/src/locale_map.rs:find	exec const+1	0 -> 1	9	7d5e047bd20af856	munmap has two arguments; the kernel does not read the others
-crates/velc-pie/src/standalone.rs:ordinary	exec const-1	25 -> 24	1	adb0a4a8bd5b3279	24 is taken before by a comparison of its own
+crates/velc-boot/src/lib.rs:ordinary	exec const-1	25 -> 24	1	53147037336ceae1	24 is taken before by a comparison of its own
 crates/velc-mb/src/locale_map.rs:find	exec statement	core::hint::black_box(super::locale_ext::__velc_lctrans as *const ()); ->	1	8c806a4b8bd0e303	a second hold: setlocale and newlocale also use GLOBAL, with which the cut of the archive keeps the hook; tests/archive/wrong.py refuses an archive that has neither
 crates/velc-base/src/arch/valist.rs:VaList::quad	exec const-1	15 -> 14	1	f2c2bbc52b63e6ad	the procedure call standard keeps the stack at multiples of 8, so bit 0 of the address is never set
 crates/velc-lock/src/proof.rs:told	requires drop	share.id() == _id@ -> true	1	e79ad7cd8f553039	a contract that no proof needs: it asks the caller whose share the answer is about, and nothing is derived from it; without it the answer could be about the share of another thread
