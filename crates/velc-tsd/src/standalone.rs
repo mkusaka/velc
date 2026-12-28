@@ -8,12 +8,10 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+use velc_base::gate::{self, raw};
 use velc_lock::locked::{Locked, Rule};
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
-use gate::raw;
 #[allow(dead_code)] // This unit only reads the list.
 #[path = "../../velc-lock/src/threads.rs"]
 mod threads;

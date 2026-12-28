@@ -9,10 +9,12 @@ use core::{
 use vstd::prelude::*;
 
 #[path = "../../velc-gate/src/lib.rs"]
-mod gate;
-use gate::{errno, point, publish, raw, set_errno, word};
+mod cancel;
+use cancel::point;
+use gate::{errno, publish, raw, set_errno, word};
 use velc_base::buffer;
 use velc_base::caller;
+use velc_base::gate;
 use velc_base::heap;
 mod lists;
 use caller::{Room, Text};

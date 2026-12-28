@@ -7,9 +7,8 @@ use core::{
 };
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 use gate::raw;
+use velc_base::gate;
 
 #[repr(C)]
 struct Account {

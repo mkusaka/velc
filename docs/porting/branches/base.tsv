@@ -289,8 +289,8 @@ src/setjmp/aarch64/setjmp.s:setjmp	velc-jump/src/jump.S:setjmp	0	same	tests/jump
 src/signal/aarch64/restore.s:__restore_rt	velc-signal/src/standalone.rs:__velc_sigreturn	0	same	none: no branch to reach	
 src/signal/aarch64/sigsetjmp.s:__sigsetjmp	velc-jump/src/jump.S:__sigsetjmp	1	same	tests/jump/smoke.c	
 src/signal/aarch64/sigsetjmp.s:sigsetjmp	velc-jump/src/jump.S:sigsetjmp	1	same	tests/jump/smoke.c	
-src/signal/block.c:__block_all_sigs	velc-gate/src/lib.rs:block	0	same	none: no branch to reach	
-src/signal/block.c:__restore_sigs	velc-gate/src/lib.rs:restore	0	same	none: no branch to reach	
+src/signal/block.c:__block_all_sigs	velc-base/src/gate.rs:block	0	same	none: no branch to reach	
+src/signal/block.c:__restore_sigs	velc-base/src/gate.rs:restore	0	same	none: no branch to reach	
 src/signal/getitimer.c:getitimer	velc-posix/src/posix.rs:getitimer	2	same	tests/timing/smoke.c	
 src/signal/kill.c:kill	velc-sigmask/src/standalone.rs:kill	0	same	tests/aarch64/gaps/clone.c	
 src/signal/killpg.c:killpg	velc-sigmask/src/standalone.rs:killpg	1	same	tests/killpg/fixture.c	

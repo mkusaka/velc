@@ -17,9 +17,8 @@ use core::{
 use vstd::prelude::*;
 use vstd::raw_ptr::PointsToRaw;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 use gate::{error, publish, raw, word};
+use velc_base::gate;
 #[path = "../../velc-contract/src/heap.rs"]
 mod heap;
 #[cfg(verus_keep_ghost)]

@@ -64,23 +64,23 @@ units = {
                     "array": "Array::at first find enter"}),
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
     # Without the two calling-convention proofs that only AArch64 includes.
-    "sysadmin": (6, {"": "micro_to_nano number peeks"}),
-    "setxid": (14, {"": "after_issue final_word first_step grow larger initgroups"}),
-    "clone": (4, {"": "plan shares_memory"}),
-    "tmpname": (6, {"": "joined letter"}),
-    "legacy": (6, {"": "password_end secret_modes"}),
-    "shadow": (5, {"": "missing regular roomy"}),
-    "wordexp": (4, {"": "grown offset_fits"}),
+    "sysadmin": (4, {"": "micro_to_nano number peeks"}),
+    "setxid": (12, {"": "after_issue final_word first_step grow larger initgroups"}),
+    "clone": (2, {"": "plan shares_memory"}),
+    "tmpname": (4, {"": "joined letter"}),
+    "legacy": (4, {"": "password_end secret_modes"}),
+    "shadow": (3, {"": "missing regular roomy"}),
+    "wordexp": (2, {"": "grown offset_fits"}),
     "crypt": (102, {"": "select __crypt_r crypt",
                    "des": ("salt_bits unsafe_salt salt_mask nibble part schedule cipher field parse take hash digits_of healthy "
                            "__crypt_des gather setkey encrypt"),
                    "blowfish": ("cost subtype value character State::round State::encrypt State::rekey expand salt_words digest "
                                 "hash healthy __crypt_blowfish"),
                    "common": "encode Line::push Line::append Line::digits Line::close"}),
-    "ifaddr": (31, {
+    "ifaddr": (29, {
         "": "aligned extent mask_byte",
         "lists": "fit part Last::tie Chain::append Named::text grows table cut give"}),
-    "resolver": (219, {"": "Address::new Address::empty Address::wide",
+    "resolver": (217, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -94,8 +94,8 @@ units = {
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
         "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
-    "aio": (24, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
-    "mqnotify": (3, {"": "message_arrived"}),
+    "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
+    "mqnotify": (1, {"": "message_arrived"}),
     "netdb": (105, {
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
              "terminated names build_sock allocate fill sock_of append_num append_scope hand_out describe reachable without "
@@ -178,7 +178,7 @@ units = {
                     "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread": (126, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_state": "start_fields exit_fields", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
-    "tsd": (15, {"": "find_free key_index slot_offset keep_round make retire look keep take"}),
+    "tsd": (13, {"": "find_free key_index slot_offset keep_round make retire look keep take"}),
     "wait": (174, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
     "thread_sync_extra": (77, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (79, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
@@ -588,6 +588,7 @@ crate_words = {
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
     # malloc, realloc and free of C with their promises, and the arrays in their blocks
+    "velc-base/src/gate.rs": {"unsafe": 7, "extern": 1, "asm!": 1},  # one instruction, and errno
     "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
@@ -619,8 +620,8 @@ crate_words = {
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
 # Blocks of the C allocator, and the array that grows in one.
 BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
-crate_proofs = {("velc-base", "aarch64"): (96, "arch::valist::register_step arch::valist::quad_padding " + CALLER + " " + BLOCKS),
-                ("velc-base", "x86_64"): (94, CALLER + " " + BLOCKS),
+crate_proofs = {("velc-base", "aarch64"): (98, "arch::valist::register_step arch::valist::quad_padding gate::error gate::word " + CALLER + " " + BLOCKS),
+                ("velc-base", "x86_64"): (96, "gate::error gate::word " + CALLER + " " + BLOCKS),
                 ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS)}
 
 

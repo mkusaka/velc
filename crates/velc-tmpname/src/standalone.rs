@@ -8,9 +8,8 @@ use core::{
 };
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 use gate::{error, raw, set_errno};
+use velc_base::gate;
 
 const ENOENT: i32 = 2;
 const PATH_MAX: usize = 4096;

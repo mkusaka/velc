@@ -9,4 +9,5 @@ pub mod arch;
 pub mod block;
 pub mod buffer;
 pub mod caller;
+pub mod gate;
 pub mod heap;

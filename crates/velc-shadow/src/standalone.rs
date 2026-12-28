@@ -11,8 +11,10 @@ use core::{
 use vstd::prelude::*;
 
 #[path = "../../velc-gate/src/lib.rs"]
-mod gate;
-use gate::{errno, error, point, publish, raw, set_errno, word};
+mod cancel;
+use cancel::point;
+use gate::{errno, error, publish, raw, set_errno, word};
+use velc_base::gate;
 
 #[repr(C)]
 pub struct Spwd {

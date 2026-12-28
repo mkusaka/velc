@@ -139,7 +139,7 @@ unit wordexp	velc-misc	3	20		starts a shell and needs users and patterns
 unit x87round	velc-math	3	14		
 unit xattr	velc-os	2	8		
 shared contract	velc-base	1	1		
-shared gate	velc-base	1	1		
+shared gate	velc-thread	2	5	cancel	a cancellation point needs the thread; the plain calls are in velc-base
 shared lock	velc-lock	1	2		
 shared math	velc-math	3	11		
 shared mem	velc-bytes	1	3		
@@ -213,7 +213,6 @@ name crates/velc-posix/src/posix.rs:sys4	velc-base	1	1		as vdso.rs
 name crates/velc-posix/src/posix.rs:sys5	velc-base	1	1		as vdso.rs
 name crates/velc-posix/src/posix.rs:raw_error	velc-base	1	1		as vdso.rs
 name crates/velc-posix/src/posix.rs:errno	velc-base	1	1		as vdso.rs
-name crates/velc-gate/src/lib.rs:point	velc-thread	2	5	cancel	a cancellation point needs the thread; the plain calls stay in base
 file crates/velc-net/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
 file crates/velc-net/src/sockmark.rs	velc-os	2	9		as sockets.rs
 file crates/velc-thread_meta/src/nice.rs	velc-os	2	9		a call for the process, beside getpriority

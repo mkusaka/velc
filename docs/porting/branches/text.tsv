@@ -419,7 +419,7 @@ src/internal/libc.c	velc-rt/src/lib.rs	0	same	none: data
 src/internal/procfdname.c:__procfdname	velc-procfd/src/standalone.rs:__procfdname	4	same	none: used by the functions of other rows	
 src/internal/shgetc.c:__shlim	velc-scan/src/lib.rs	2	same	tests/aarch64/scan/cases.c	
 src/internal/shgetc.c:__shgetc	velc-scan/src/lib.rs	6	same	tests/aarch64/scan/cases.c	
-src/internal/syscall_ret.c:__syscall_ret	velc-gate/src/lib.rs	1	same	none: used by the functions of other rows	
+src/internal/syscall_ret.c:__syscall_ret	velc-base/src/gate.rs	1	same	none: used by the functions of other rows	
 src/internal/vdso.c:checkver	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
 src/internal/vdso.c:count_syms_gnu	velc-posix/src/vdso.rs	4	same	tests/aarch64/gaps/clocks.c	
 src/internal/vdso.c:__vdsosym	velc-posix/src/vdso.rs	27	same	tests/aarch64/gaps/clocks.c	

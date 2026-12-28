@@ -10,9 +10,8 @@ use core::{
 };
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 use gate::{error, publish, raw, set_errno, word};
+use velc_base::gate;
 
 type Attr = [u64; 7];
 #[repr(C)]

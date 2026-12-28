@@ -20,10 +20,12 @@ use vstd::prelude::*;
 
 use velc_base::caller;
 #[path = "../../velc-gate/src/lib.rs"]
-mod gate;
+mod cancel;
+use cancel::point;
+use velc_base::gate;
 use velc_base::heap;
 mod list;
-use gate::{errno, error, point, raw, set_errno, word};
+use gate::{errno, error, raw, set_errno, word};
 use list::{finished, notify};
 
 pub(crate) type Attr = [u64; 7];

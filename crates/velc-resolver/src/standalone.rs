@@ -25,10 +25,11 @@ mod query;
 mod transport;
 
 use velc_base::caller;
+#[path = "../../velc-gate/src/lib.rs"]
+mod cancel;
 #[path = "../../velc-contract/src/files.rs"]
 mod files;
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
+use velc_base::gate;
 use velc_base::heap;
 
 use vstd::prelude::*;

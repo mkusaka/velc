@@ -6,9 +6,8 @@ use core::ffi::{c_char, c_void};
 use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 use gate::{error, publish, raw, set_errno, word};
+use velc_base::gate;
 
 #[repr(C)]
 pub struct Pair {

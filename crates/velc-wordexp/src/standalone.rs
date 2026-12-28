@@ -9,9 +9,8 @@ use core::{
 };
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
 use gate::{error, publish, raw, word};
+use velc_base::gate;
 
 #[repr(C)]
 pub struct Words {

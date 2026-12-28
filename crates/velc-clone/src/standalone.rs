@@ -6,8 +6,7 @@
 use core::ffi::c_void;
 use vstd::prelude::*;
 
-#[path = "../../velc-gate/src/lib.rs"]
-mod gate;
+use velc_base::gate;
 
 #[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(include_str!("clone_aarch64.S"));
