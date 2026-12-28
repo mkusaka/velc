@@ -971,7 +971,8 @@ def relink(args):
         bench = Bench(unit, commands)
         right, found = bench.run(unit.original, None), bench.run(blob, None)
         print(*args.problems, f"the right loader: {right}, the wrong one: {found}", sep="\n")
-        return bool(args.problems or right or not found)
+        # A wrong loader that could not be put into the library was not tested.
+        return bool(args.problems or right or not found or found.startswith("linking:"))
     finally:
         unit.close()
 
