@@ -7,7 +7,8 @@ stdout and stderr must be equal. Many of these programs report success with
 their own exit status; it is read from the x86_64 script of the same test, and
 the arguments of tests/static.sh are given in ARGUMENTS. Other programs that
 need arguments or a prepared environment only take their usage or failure path
-here; those count as `same-failure`, never as a pass.
+here; those count as `same-failure`, never as a pass. With names, each of them
+must have a program that matches, or the run fails: it compared nothing there.
 
 States: match (both succeed with equal output), same-failure, different,
 unstable (two runs of musl already differ), interposed (the program replaces
@@ -45,6 +46,16 @@ RUNS = {
     "tests/pwiter/smoke.c": [["--default"], ["--explicit"]],
     "tests/wide-positional/fixture.c": [["sequential"]],
 }
+# The other files of a program.
+MORE = {
+    "tests/jump/smoke.c": ["registers.S"],
+    "tests/thread/tsd.c": ["tsd-run.c"],
+    "tests/thread/wait.c": ["wait-run.c"],
+}
+# Statuses of success that the scripts give in another form.
+SUCCESS = {"tests/pshared-barrier/smoke.c": 71}
+# execpath makes links to its own argv[0] in other directories.
+OWN_NAME = {"tests/execpath/smoke.c": "/proc/self/cwd/test"}
 # Programs whose comparison says nothing on AArch64.
 EXCLUDED = {
     "tests/printf80/decimal-test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
@@ -60,7 +71,7 @@ UNSTATED = ["-D_Static_assert(...)=", "-Dstatic_assert(...)="]
 
 def success_codes(source):
     """The exit statuses that the x86_64 scripts accept as success."""
-    folder, codes = source.parent, {0}
+    folder, codes = source.parent, {0, SUCCESS.get(str(source.relative_to(ROOT)), 0)}
     for script in folder.glob("*.sh"):
         text = script.read_text()
         codes |= {int(n) for n in re.findall(rf"\b{re.escape(source.stem)}:(\d+)", text)}
@@ -89,6 +100,13 @@ def compile_link(source, work, musl, prefix, mode):
     else:
         line = next((x for x in errors.splitlines() if "error" in x), errors[-200:])
         return "not-compiled", line.replace(str(ROOT) + "/", "")
+    objects = [obj]
+    for name in MORE.get(str(source.relative_to(ROOT)), ()):
+        objects.append(work / f"{name}.o")
+        done = subprocess.run([cc, "-O2", "-w", "-fno-builtin", f"-{mode}", "-c", source.parent / name, "-o", objects[-1]],
+                              cwd=ROOT, text=True, capture_output=True)
+        if done.returncode:
+            return "not-compiled", done.stderr[-200:]
     libgcc = subprocess.run(["cc", "-print-libgcc-file-name"], text=True, capture_output=True).stdout.strip()
     lib = musl / "lib"
     names = subprocess.run(["nm", "--defined-only", obj], text=True, capture_output=True).stdout
@@ -99,9 +117,9 @@ def compile_link(source, work, musl, prefix, mode):
         "dynamic": (["-pie", "--dynamic-linker", lib / "libc.so"], "Scrt1.o", "libc.so"),
     }[mode]
     links = {
-        "musl": ["ld", *kind, *wraps, "-o", work / "musl", lib / start, lib / "crti.o", obj,
+        "musl": ["ld", *kind, *wraps, "-o", work / "musl", lib / start, lib / "crti.o", *objects,
                  "--start-group", lib / libc, libgcc, "--end-group", lib / "crtn.o"],
-        "velc": [cc, f"-{mode}", *(f"-Wl,{w}" for w in wraps), obj, "-o", work / "velc"],
+        "velc": [cc, f"-{mode}", *(f"-Wl,{w}" for w in wraps), *objects, "-o", work / "velc"],
     }
     failed = {}
     for side, command in links.items():
@@ -113,7 +131,7 @@ def compile_link(source, work, musl, prefix, mode):
     return ("not-linked" if "musl" in failed else "different"), {"link": failed}
 
 
-def run(program, limit, arguments=()):
+def run(program, limit, arguments=(), name="./test"):
     with tempfile.TemporaryDirectory(dir=program.parent) as cwd:
         # The same argv[0] on both sides.
         os.link(program, f"{cwd}/test")
@@ -121,7 +139,7 @@ def run(program, limit, arguments=()):
             if name.endswith("/"):
                 os.mkdir(f"{cwd}/{name}")
         process = subprocess.Popen(
-            ["./test", *(a.rstrip("/") for a in arguments)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            [name, *(a.rstrip("/") for a in arguments)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env={"PATH": "/usr/bin:/bin", "TMPDIR": "/tmp", "BOOT_TEST": "fixture", "PIE_PROBE": "1"}, start_new_session=True)
         try:
             out, err = process.communicate(timeout=limit)
@@ -145,16 +163,17 @@ def one(source, args, scratch):
         built = compile_link(source, work, args.musl, args.velc, args.mode)
         if isinstance(built, tuple):
             return {"state": built[0], "detail": built[1]}
+        name = OWN_NAME.get(str(source.relative_to(ROOT)), "./test")
         given = ARGUMENTS.get(source.parent.name, ()) if source.name == "smoke.c" else ()
         # The last of several runs is judged below, unless one before it fails.
         for given in RUNS.get(str(source.relative_to(ROOT)), [given]):
-            want, have = run(work / "musl", args.timeout, given), run(work / "velc", args.timeout, given)
+            want, have = (run(work / side, args.timeout, given, name) for side in ("musl", "velc"))
             if want != have or want[0] not in success_codes(source):
                 break
         if want == have:
             return {"state": "match" if want[0] in success_codes(source) else "same-failure", "status": want[0], "bytes": len(want[1])}
-        again = [run(work / "musl", args.timeout, given) for _ in range(3)]
-        later = [run(work / "velc", args.timeout, given) for _ in range(3)]
+        again = [run(work / "musl", args.timeout, given, name) for _ in range(3)]
+        later = [run(work / "velc", args.timeout, given, name) for _ in range(3)]
         detail = {"musl": show(want), "velc": show(have)}
         if any(r != want for r in again):
             statuses = {r[0] for r in [want, *again]}
@@ -190,7 +209,12 @@ def main():
     print(f"{len(rows)} programs:", json.dumps(counts))
     if args.out:
         args.out.write_text(json.dumps({"counts": counts, "programs": rows}, indent=1) + "\n")
-    return bool(counts["different"])
+    matching = [name for name, row in rows.items() if row["state"] == "match"]
+    empty = [o for o in args.only if not any(o in name for name in matching)]
+    for o in empty:
+        found = {name: [row["state"], row.get("detail", row.get("status"))] for name, row in rows.items() if o in name}
+        print(f"no program matches for {o}:", json.dumps(found)[:700])
+    return bool(counts["different"] or empty or not matching)
 
 
 if __name__ == "__main__":

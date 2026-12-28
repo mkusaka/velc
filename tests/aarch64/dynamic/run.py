@@ -139,7 +139,7 @@ def main():
     failing = sum(r["same"] and r["musl"][0] != 0 for r in steps)
     print(f"cases {len(results)}, runs {len(steps)}: same {len(steps) - bad} "
           f"(of them {failing} expected failures), different {bad}")
-    return bool(bad)
+    return bool(bad or not steps)
 
 
 if __name__ == "__main__":

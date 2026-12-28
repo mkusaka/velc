@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -63,7 +64,7 @@ int main(void) {
     CHECK(!pthread_rwlockattr_destroy(&a),17);
     s->value=0;s->inverse=UINT64_MAX;
     CHECK(!pthread_rwlock_wrlock(&s->lock),18);
-    int child=(int)syscall(SYS_fork);
+    int child=(int)syscall(SYS_clone,SIGCHLD,0,0,0,0);
     CHECK(child>=0,19);
     if(!child) {
         struct timespec expired={.tv_sec=0,.tv_nsec=1};
@@ -80,7 +81,7 @@ int main(void) {
     CHECK(!rc,rc<0?56:rc);
     int children[5];
     for(int k=0;k<5;k++) {
-        int pid=(int)syscall(SYS_fork);
+        int pid=(int)syscall(SYS_clone,SIGCHLD,0,0,0,0);
         CHECK(pid>=0,21);
         if(!pid) _exit(worker(s,k%2==0));
         children[k]=pid;

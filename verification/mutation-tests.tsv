@@ -73,8 +73,12 @@ netdb	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --job
 intparse	test	python3 tests/aarch64/strtonum/run.py --musl {musl} --velc {sdk} --jobs 2 --scale 0.05
 wintparse	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wintparse/ tests/wide/
 thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/ tests/pthread tests/tls-
-tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd tests/pthread
-thread_sync_extra	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pshared-barrier/ tests/sync/ tests/vmlock-all/
+tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
+tsd	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
+tsd	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor
+thread_sync_extra	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pshared-barrier/ tests/thread/once.c
+thread_sync_extra	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads barrier
+thread_sync_extra	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/pthread_once-deadlock
 sem	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/sem.c
 sem	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads semaphore semrace cancel
 ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
@@ -108,7 +112,9 @@ invhyper	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs
 fmod	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 avl	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/avl/
 execpath	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/execpath/
+execpath	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/execle-env regression/rlimit-open-files
 jump	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
+jump	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/setjmp
 msg	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/msg/
 pie	test	python3 tests/aarch64/project/run.py --mode static-pie --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pie/
 pie	test	python3 tests/pie/tags.py --musl {musl} --velc {velc}
@@ -116,6 +122,7 @@ posix	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --job
 procfd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/procfd/
 search	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/search/
 sync	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/sync/
+sync	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/pthread_rwlock-ebusy
 temp	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/temp/
 accounts	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 aio	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
