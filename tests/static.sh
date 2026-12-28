@@ -33,6 +33,16 @@ for module in $modules; do
     mkdir -p "$out"
     "$musl" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -fstack-protector-all \
         -c "tests/$module/smoke.c" -o "$out/smoke.o"
+    if [[ $module == posix ]]; then
+        "$musl" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie \
+            -c tests/posix/legacy.c -o "$out/legacy.o"
+        "$musl" -static -no-pie "$out/legacy.o" -o "$out/legacy-musl"
+        ld -static -z noexecstack "$core/crt1.o" "$out/legacy.o" "$core/libvelc.a" -o "$out/legacy-velc"
+        for impl in musl velc; do
+            timeout -k 2 8 "$out/legacy-$impl" >"$out/legacy-$impl.out"
+        done
+        cmp "$out/legacy-musl.out" "$out/legacy-velc.out"
+    fi
     inputs=("$out/smoke.o")
     if [[ $module == jump ]]; then
         cc -c tests/jump/registers.S -o "$out/registers.o"
