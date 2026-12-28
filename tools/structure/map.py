@@ -346,7 +346,16 @@ def owners(path):
     text, found = code(path), []
     for m in re.finditer(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))? )?(?:const |unsafe |safe |extern \"C\" |proof |spec |open |closed |uninterp )*fn (\w+)|extern \"C\"\s*\{", text):
         found.append((m.start(), m[1]))
-    return found
+    return sorted(found + [(start, name) for start, name, _ in by_macro(path)], key=lambda f: f[0])
+
+
+@functools.cache
+def by_macro(path):
+    """[(where it starts, function, the other arguments)] of the functions that a macro of the file makes under its first argument."""
+    text = code(path)
+    makers = {m[1] for m in re.finditer(r"(?ms)^macro_rules! (\w+) \{\s*\(\s*\$(\w+)\s*:\s*ident\b(.*?)^\}", text)
+              if re.search(rf"\bfn \${m[2]}\b", m[3])}
+    return [(m.start(), m[2], m[3]) for name in makers for m in re.finditer(rf"(?ms)^({name})!\(\s*(\w+)\s*,(.*?)\);", text)]
 
 
 @functools.cache
@@ -449,7 +458,8 @@ def calls_by_name(path, function, name):
     if path.endswith(".S"):
         body = re.search(rf"(?ms)^entry {re.escape(function)}$(.*?)^done {re.escape(function)}$", code(path))
         return bool(body and re.search(rf"\b(?:jmp|call|bl?)\s+{re.escape(name)}\b", body[1]))
-    return declares(path, name) and function in sayers(path, name, True)
+    given = any(made == function and re.search(rf"\b{re.escape(name)}\b", rest) for _, made, rest in by_macro(path))
+    return declares(path, name) and (given or function in sayers(path, name, True))
 
 
 def named_calls(rows, home):
@@ -462,7 +472,8 @@ def named_calls(rows, home):
         what = f"{place}: {function} calls {name}"
         if bool(source) == bool(unit):
             wrong.append(f"either musl makes the call or it is there until a unit moves: {what}")
-        elif source and function not in musl.get(source, ()):
+        # musl-map.tsv has the file of AArch64 where there is one, and the other processor can use the common one.
+        elif source and not {function} & {*musl.get(source, ()), *musl.get("/aarch64/".join(source.rsplit("/", 1)), ())}:
             wrong.append(f"{source} of musl has no such function: {what}")
         elif unit and home.get(unit) != place.split("/")[1]:
             wrong.append(f"{unit} is not the unit of the file: {what}")
@@ -674,6 +685,7 @@ def planted(symbols, source):
         ("velc-misc may not use velc-c: glob -> velc-c: strndup", call("new", "strndup", place="crates/velc-regex/src/room.rs")),
         ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),
         ("no such call any more, remove the row: crates/velc-scale/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
+        ("no such call any more, remove the row: crates/velc-scalb/src/standalone.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),
         ("either musl makes the call or it is there until a unit moves: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{until: "dup"})),
         ("src/string/wcslen of musl has no such function: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{"musl source": "src/string/wcslen"})),
         ("dup is not the unit of the file: crates/velc-glob/src/system.rs: new calls strndup", call("new", "strndup", **{until: "dup"})),
