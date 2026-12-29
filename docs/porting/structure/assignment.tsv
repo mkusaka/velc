@@ -155,6 +155,7 @@ name crates/velc-setxid/src/standalone.rs:ask_array	velc-misc	3	20		reads the da
 name crates/velc-setxid/src/standalone.rs:assign_array	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:larger	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:grow	velc-misc	3	20		reads the database of groups
+hook __velc_run_exit_hooks	velc-thread	2			only ordinary callback registration needs the drain
 hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are any
 hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
@@ -170,6 +171,7 @@ hook __velc_timezone_fork_gate	velc-text	3			as above
 hook __velc_stdio_fork_gate	velc-stdio	3			as above
 hook __velc_syslog_fork_gate	velc-stdio	3			as above
 hook __velc_mntent_fork_gate	velc-misc	3			as above
+hook __gettextdomain	velc-text	3			textdomain replaces the catalogue reader's default domain
 hook __velc_lctrans	velc-text	3			messages are translated only if a catalogue can be loaded
 hook dlopen	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
 hook dladdr	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one

@@ -91,6 +91,7 @@ NEEDS = {
     "__velc_lctrans": ("newlocale", "__newlocale", "setlocale"),
     # A stream that may hold text. Later it is an argument.
     "__velc_stdio_exit": (*STREAMS, "stdin", "stdout", "stderr"),
+    "__velc_run_exit_hooks": ("atexit", "__cxa_atexit"),
     "__velc_stdio_fork_gate": (*STREAMS, "fclose", "system", "pclose"),
     # A stream that the thread has by flockfile. The list is in the record of the thread.
     "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),

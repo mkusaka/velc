@@ -17,6 +17,8 @@ use velc_lock::{
     threads, vm,
 };
 
+use velc_thread::process::{EXIT_GATE, run_exit_hooks};
+
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
 const ENOSYS: c_int = 38;
@@ -1074,21 +1076,22 @@ struct ExitBlock {
 const _: () = assert!(size_of::<ExitEntry>() == hooks::ENTRY_SIZE);
 const _: () = assert!(core::mem::offset_of!(ExitBlock, entries) == hooks::ENTRIES_OFFSET);
 const _: () = assert!(size_of::<ExitBlock>() == hooks::BLOCK_SIZE);
+// Keep the three pieces of the ordinary registry out of Arm's merged globals.
+#[unsafe(link_section = ".bss.velc_exit_builtin")]
 static mut EXIT_BUILTIN: ExitBlock = ExitBlock {
     prev: ptr::null_mut(),
     len: 0,
     entries: [ExitEntry::EMPTY; hooks::CAPACITY],
 };
+#[unsafe(link_section = ".bss.velc_exit_head")]
 static mut EXIT_HEAD: *mut ExitBlock = ptr::null_mut();
+#[unsafe(link_section = ".bss.velc_exit_phase")]
 static mut EXIT_PHASE: Phase = Phase::Collecting;
 
 // 0 unlocked, 1 privately owned, 2 owned with possible waiters. Park only
 // after publishing contention, and wake on release of state 2. This gate
 // protects all registry pointers, initialized slots, lengths and phase changes.
 // No user callback runs under it. Linux futex ownership/liveness is trusted.
-core::arch::global_asm!(".hidden __velc_exit_registry_state");
-#[unsafe(export_name = "__velc_exit_registry_state")]
-static EXIT_GATE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 #[inline(always)]
 fn exit_gate_enter() {
     if EXIT_GATE
@@ -1270,7 +1273,9 @@ fn register_exit(entry: ExitEntry) -> c_int {
     }
 }
 
-unsafe fn run_exit_hooks() {
+core::arch::global_asm!(".hidden __velc_run_exit_hooks");
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_run_exit_hooks() {
     unsafe {
         let initial = ExitGuard::take();
         let Some(next) = hooks::begin(EXIT_PHASE) else {

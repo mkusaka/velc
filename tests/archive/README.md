@@ -39,6 +39,7 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | hook | default in | what gives it something to do | can it arrive in another way? |
 |---|---|---|---|
 | `__velc_lctrans` (mb) | core, regex, getopt, netdb, strftime | a locale with a file, made by `newlocale` or `setlocale` | **Yes.** `strerror_l` gets the locale as an argument, `strerror` after `uselocale` from the thread. The state of the hook is only the global locale. So `locale_map::find`, the one place that maps a file, refers to the hook. musl has both in one file |
+| `__velc_run_exit_hooks` (runtime) | velc_thread | a callback from `atexit` or `__cxa_atexit` | No. Both push on the same stack, even in constructors. Quick exit and fork share only its gate, in velc_thread. The shared library always has the drain, including for later loads |
 | `__velc_stdio_exit` (stdio) | runtime | a stream with text to write, or to give back | A stream is an argument, but each stream comes from a function that puts it into the list of streams, or is `stdin`, `stdout` or `stderr`. The hook uses this list and these three |
 | `__velc_stdio_fork_gate` (stdio) | process | a lock that another thread has: of the list or of a stream | As above. The gate finds the streams by the list |
 | `__velc_stdio_thread_end` (stdio) | thread | a stream that the thread has by `flockfile` or `ftrylockfile` | **Yes.** The list of these streams is in the record of the thread, and the hook has no variable at all. So `hold`, which puts a stream into the list, refers to the hook |
