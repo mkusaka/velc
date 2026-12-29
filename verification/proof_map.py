@@ -385,7 +385,7 @@ class Unit:
         for m in re.finditer(r"!\s*[({\[]|\b\w+\s*\{", rest):
             if re.search(word, closed(rest, m.end() - 1)):
                 return set()
-        if re.search(word + r"(?!\s*\.\s*\w+\s*\()", rest):
+        if re.search(word + r"(?!\s*\.\s*\w+\s*(?:\(|::\s*<))", rest):
             return set()
         return {written[1]}
 
@@ -400,7 +400,9 @@ class Unit:
         # Rust permits whitespace around field separators. Never start a
         # receiver at the tail of a longer projection or qualified path.
         text = re.sub(r"\s*([.:])\s*", r"\1", text)
-        for m in re.finditer(rf"(?:(?<![.:\w])(\w+\.\w+|\w+))?\.{re.escape(short)}\s*(?:::<[^()]*?>\s*)?\(", text):
+        # A turbofish already identifies the method; its types can contain
+        # arbitrary nested delimiters, including tuples and function types.
+        for m in re.finditer(rf"(?:(?<![.:\w])(\w+\.\w+|\w+))?\.{re.escape(short)}\s*(?:\(|::<)", text):
             kinds = self.written_receiver(key, m[1]) if m[1] else set()
             paths = {full for kind in kinds for full in self.imports[p].get(kind, {kind})}
             if paths and all(full.split("::")[0] in LIBRARIES - {"Self"} or full == "*" for full in paths):
@@ -684,7 +686,7 @@ class Everything:
             text = re.sub(r"::<[^(){};]*?>::", "::", text)
             text = re.sub(r"\s*::\s*", "::", text)
             text = re.sub(r"(?<!\.)\.\s+(?=\w)", ".", text)
-            return set(re.findall(r"(?:\.|(?:\b\w+::)*)\b[A-Za-z_]\w*(?=\s*(?:::<[^()]*?>\s*)?(?:[(,);\]}]|as\b))", text))
+            return set(re.findall(r"(?:\.|(?:\b\w+::)*)\b[A-Za-z_]\w*(?=\s*(?:[(,);\]}]|as\b|::<))", text))
         text = on(self.body(key, whole=False), arch)
         # A variable is no function: a name that is never called and that `let` introduces before any other use.
         own = {m[1] for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)\b([^;]*)", text)
@@ -1053,6 +1055,8 @@ fn fragment(x: &Near) { consume!(x); x.check(); }
 fn returned() { unknown().check(); }
 fn contract(x: &Near) requires valid(x), { x.check(); }
 fn callback(cb: fn(x: &Near)) { x.check(); }
+fn generic(x: &Near) { x.check::<()>(); }
+fn generic_unknown(x: impl Probe) { x.check::<Option<fn()>>(); }
 fn cycle() { return_path(); }
 fn return_path() { cycle(); }
 fn outside() { cycle(); }
@@ -1075,8 +1079,9 @@ pub fn planted() {}
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
     for name in ("arm", "both", "shadow", "conditional", "closure", "literal", "annotated", "field",
                  "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract",
-                 "spaced", "chained", "callback"):
+                 "spaced", "chained", "callback", "generic_unknown"):
         cases[name] = cases["ambiguous"]
+    cases["generic"] = cases["by_receiver"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
     cases["by_local_module"] = {(first, "duplicate")}
