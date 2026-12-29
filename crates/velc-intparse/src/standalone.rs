@@ -303,18 +303,60 @@ fn a64_encode(w:u32)->(out:([u8;7],usize))
 
 }
 
-#[unsafe(no_mangle)]
-/// # Safety
-/// A readable NUL-terminated C string; the first six valid digits suffice.
-/// Invalid nonalphabet bytes end parsing without changing errno.
-pub unsafe extern "C" fn a64l(s: *const c_char) -> c_long {
-    let mut q = [0u8; 6];
-    for (i, slot) in q.iter_mut().enumerate() {
-        let c = unsafe { s.cast::<u8>().add(i).read() };
-        let Some(d) = a64_digit(c) else { break };
-        *slot = d;
+const _: () = {
+    assert!(size_of::<Ghost<int>>() == 0);
+    assert!(size_of::<Tracked<&caller::Cells<u8>>>() == 0);
+};
+
+verus! {
+/// Only the first non-digit or six valid bytes need to be accessible.
+#[inline(always)]
+pub closed spec fn digits(s: *const c_char, n: int, bytes: caller::Cells<u8>) -> bool {
+    &&& 0 <= n <= 6
+    &&& caller::holds(bytes, s as *mut u8, caller::seen(6, n))
+    &&& caller::valued(bytes, caller::seen(6, n))
+    &&& forall|i: int| 0 <= i < caller::seen(6, n) ==>
+        (in_alphabet(#[trigger] bytes.map[i].value()) <==> i < n)
+}
+
+#[inline(always)]
+pub closed spec fn decoded(bytes: caller::Cells<u8>, n: int, r: i64) -> bool {
+    exists|q: [u8; 6]| {
+        &&& forall|j: int| 0 <= j < 6 ==> #[trigger] q[j] < 64 &&
+            (if j < n { glyph_of(q[j]) == bytes.map[j].value() } else { q[j] == 0 })
+        &&& r == (#[trigger] image_word(q[0], q[1], q[2], q[3], q[4], q[5])) as i32 as i64
     }
-    i64::from(a64_join(q[0], q[1], q[2], q[3], q[4], q[5]) as i32)
+}
+
+/// # Safety
+/// The caller lends the digit prefix and its first terminator, if shorter than six.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(bytes): Tracked<&caller::Cells<u8>>) -> (r: c_long)
+    requires digits(s, n, *bytes),
+    ensures decoded(*bytes, n, r),
+{
+    let mut q = [0u8; 6];
+    let mut i = 0usize;
+    while i < 6
+        invariant i <= n <= 6, digits(s, n, *bytes),
+            forall|j: int| 0 <= j < 6 ==> #[trigger] q[j] < 64 &&
+                (if j < i { glyph_of(q[j]) == bytes.map[j].value() } else { q[j] == 0 }),
+        decreases 6 - i,
+    {
+        assert(bytes.map[i as int].is_init());
+        let c = *caller::look(s as *const u8, i, Ghost(caller::seen(6, n)), Tracked(bytes));
+        assert(in_alphabet(c) <==> i < n);
+        match a64_digit(c) {
+            None => { assert(i == n); break; },
+            Some(d) => { q[i] = d; i += 1; },
+        }
+    }
+    assert(i == n);
+    let w = a64_join(q[0], q[1], q[2], q[3], q[4], q[5]);
+    w as i32 as i64
+}
 }
 
 use core::sync::atomic::{AtomicU8, Ordering};

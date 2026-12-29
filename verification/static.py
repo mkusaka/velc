@@ -318,9 +318,9 @@ units = {
                    "micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
     "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
-    "intparse": (53, {
+    "intparse": (54, {
         "scanner": "observe space decode digit_in leading prefix sign_bits scan",
-        "": "associate store_end report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+        "": "associate store_end report a64l a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
 # A permission may only appear from nothing where a trusted body says so.
@@ -878,7 +878,7 @@ def check_file(owner, path, prefix):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
-            funcs = [name for _, name in pairs]
+            funcs = [name for _, name in pairs] + ([name for name in funcs if name == "a64l"] if owner == "intparse" else [])
         if owner == "spawn":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
@@ -908,7 +908,7 @@ def check_file(owner, path, prefix):
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
             "linux": "getcwd realpath",

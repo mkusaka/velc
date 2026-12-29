@@ -59,7 +59,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "crates/velc-wintparse/src/standalone.rs": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax",
+    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax a64l",
 }
 ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
@@ -429,7 +429,10 @@ def inspect(path, data):
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
-            if path in (
+            if path == "crates/velc-intparse/src/standalone.rs" and tail.startswith('pub unsafe extern "C" fn a64l('):
+                if first.strip() != "#[unsafe(no_mangle)]":
+                    raise ValueError(f"unexpected a64l marking in {path}")
+            elif path in (
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
                 "crates/velc-netdb/src/reference_empty.rs",
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",

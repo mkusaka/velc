@@ -9693,6 +9693,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "intparse::a64l",
       "intparse::a64_digit",
       "intparse::a64_glyph",
       "intparse::a64_split",

@@ -6,7 +6,7 @@ python3 - "$d" <<'PY'
 from pathlib import Path as P
 import sys
 s=P('crates/velc-intparse/src/standalone.rs').read_text().split('// POSIX legacy',1)[1]
-a=s.index('verus! {');b=s.index('\n#[unsafe(no_mangle)]',a)
+a=s.index('verus! {');b=s.index('\nconst _: () =',a)
 p=P(sys.argv[1]);s='#![no_std]\nuse vstd::prelude::*;\n'+s[a:b];(p/'good.rs').write_text(s)
 old='let w=(a as u32)|';assert s.count(old)==1
 line=next(x for x in s.splitlines() if old in x);assert '((f as u32)<<30)' in line
