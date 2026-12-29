@@ -192,6 +192,7 @@ class Unit:
                        for keys in self.made.values() for k in keys if k in self.there and "$" not in everything.function(k)["name"]]
         self.hidden = [(k, kind[0]) for k, kind in self.hidden if kind]
         self.edges, self.guessed = {}, set()
+        self.uncertain = set()
         self.modules = {}
         self.parents = collections.defaultdict(set)
         self.mounts = collections.defaultdict(set)
@@ -210,6 +211,13 @@ class Unit:
                     target = posixpath.normpath(home.joinpath(*around, relative))
                     self.parents[target].add(p)
                     self.mounts[target].add((p, (*around, child)))
+            for at, _ in source.facts[p]["includes"]:
+                target = posixpath.normpath(file.parent / at)
+                self.mounts[target].add((p, ()))
+                # The scanner has no enclosing scope for include! (it may even be a block).
+                included = source.facts.get(target, {})
+                if any(included.get(field) for field in ("functions", "imports", "modules", "macros")):
+                    self.uncertain.add(f"include! in {p}")
             for name in re.findall(r"\bstruct\s+(\w+)", everything.plain[p]):
                 self.structs[name].add(p)
             for f in source.facts[p]["functions"]:
@@ -241,6 +249,8 @@ class Unit:
         for path in self.files:
             names = {f["name"] for f in source.facts[path]["functions"]}
             for text in (one for same in everything.macros[path].values() for one in same):
+                if re.search(r"\bmod\s+", text) and set(re.findall(r"\bfn\s+(\w+)", text)) - names:
+                    self.uncertain.add(f"macro module in {path}")
                 if "verus!" in text:
                     for part in re.split(r"\bfn\s+(?=\w)", text)[1:]:
                         if (name := re.match(r"\w+", part)[0]) not in names:
@@ -333,7 +343,7 @@ class Unit:
             return True
         for paths in self.imports[p].values():
             for full in paths:
-                if full.split("::")[0] in LIBRARIES:
+                if full.split("::")[0] in self.libraries:
                     continue
                 parts = full.split("::")
                 if modules.intersection(parts) or parts[-1] in (owner, "*"):
@@ -413,7 +423,7 @@ class Unit:
         for m in re.finditer(rf"(?:(?<![.:\w])(\w+\.\w+|\w+))?\.{re.escape(short)}\s*(?:\(|::<)", text):
             kinds = self.written_receiver(key, m[1]) if m[1] else set()
             paths = {full for kind in kinds for full in self.imports[p].get(kind, {kind})}
-            if paths and all(full.split("::")[0] in LIBRARIES - {"Self"} or full == "*" for full in paths):
+            if paths and all(full.split("::")[0] in self.libraries - {"Self"} or full == "*" for full in paths):
                 # A trait in scope can still extend an external type.
                 result.update(k for k in possible if " as " in self.owner(k))
                 continue
@@ -458,7 +468,7 @@ class Unit:
         self.bindings = collections.defaultdict(lambda: collections.defaultdict(set))
         self.items = collections.defaultdict(set)
         self.aliases = set()
-        self.globs = set()
+        self.globs, self.local_globs = set(), set()
         self.macro_names = collections.defaultdict(set)
         uses = []
 
@@ -468,20 +478,29 @@ class Unit:
 
         for p in self.files:
             fact = self.all.source.facts[p]
+            # A macro can manufacture a binding which never reaches the use visitor.
+            # Its name can escape through reexports, so do not certify the unit.
+            text = re.sub(r"/\*.*?\*/|\bbroadcast\s+use\b", " ", self.all.plain[p], flags=re.S)
+            if (len(re.findall(r"\buse(?=\s|::|\{)", text)) != len(fact["import_scopes"]) or
+                    any("__dollar_" in alias + full for alias, full in fact["imports"]) or
+                    re.search(r"\bcfg_attr\s*\([^]]*\bpath\s*=|\b(?:fn|mod)\s+r#", text)):
+                self.uncertain.add(f"imports in {p}")
             for home in self.namespaces(p):
+                declare(home)
                 start = 0
                 for end, modules, index in fact["import_scopes"]:
                     scope = home + tuple(modules)
                     declare(scope)
                     local = None if index is None else (p, index)
                     for alias, full in fact["imports"][start:end]:
-                        parts = full.removesuffix("::self").split("::")
-                        if parts[0] not in LIBRARIES:
-                            uses.append((scope, local, parts[-1] if alias == "self" else alias, parts))
-                            if alias == "*":
-                                self.globs.add(local or scope)
-                            elif alias != parts[-1]:
-                                self.macro_names[alias].add(parts[-1])
+                        alias = alias.removeprefix("r#")
+                        parts = full.replace("r#", "").removesuffix("::self").split("::")
+                        # Even a library name can be bound locally, possibly on a later pass.
+                        uses.append((scope, local, parts[-1] if alias == "self" else alias, parts))
+                        if alias == "*":
+                            self.globs.add(local or scope)
+                        elif alias != parts[-1]:
+                            self.macro_names[alias].add(parts[-1])
                     start = end
         for name, keys in (*self.by_name.items(), *self.macro.items()):
             for key in keys:
@@ -497,6 +516,8 @@ class Unit:
                 dest = self.bindings[local or scope]
                 if alias == "*":
                     modules = self.lookup(scope, parts[:-1], local)
+                    if modules or parts[0] not in LIBRARIES:
+                        self.local_globs.add(local or scope)
                     additions = ((n, targets) for m in modules for n, targets in self.bindings[m].items())
                 else:
                     additions = [(alias, self.lookup(scope, parts, local))]
@@ -505,6 +526,8 @@ class Unit:
                         dest[name].update(targets)
                         self.aliases.add(name)
                         changed = True
+        # Do not discard methods or qualified calls on a shadowed library either.
+        self.libraries = LIBRARIES - {name for scope in self.bindings.values() for name in scope}
 
     def inherited(self, p, parts, seen=()):
         """Follow the parent's imports in `super::alias::f` and `use super::*`."""
@@ -535,6 +558,9 @@ class Unit:
                     if "$" in self.all.function(k)["name"] and (path == scope + (word,) or not called):
                         continue
                     found.add(k)
+        if not found and called and len(parts) == 1 and (key in self.globs or self.scopes(key) & self.globs):
+            # A missed module binding must not hide an inline child of this file.
+            found.update(k for k in self.by_name[word] if k[0] == key[0] and self.all.function(k)["types"][:1] != ["self"])
         return found
 
     def direct(self, key, word):
@@ -559,13 +585,13 @@ class Unit:
                 return nearby.union(*(self.direct(key, "::".join(parts)) for full in paths
                                       for parts in self.inherited(p, tuple(full.split("::")))))
             # The ledger can see a mounted file whose complete module path is missing.
-            if key in self.globs or self.scopes(key) & self.globs:
+            if key in self.local_globs or self.scopes(key) & self.local_globs:
                 nearby.update(k for k in source.meant(self.by_name, p, word) if k[0] != p and not self.owner(k))
             return nearby
         root, *rest = module.split("::")
         prefixes = self.imports[p].get(root, {root})
         paths = {parts for full in prefixes for parts in self.inherited(p, (*full.split("::"), *rest))
-                 if parts[0] not in LIBRARIES - {"Self"}}
+                 if parts[0] not in self.libraries - {"Self"}}
         if not paths:
             return set()
         found = set()
@@ -809,7 +835,7 @@ class Everything:
         def names(text):
             # The ledger's mentions include the signature and keep only the last
             # qualifier. Read paths at the actual use, including in macro bodies.
-            text = re.sub(r"::<[^(){};]*?>::", "::", text)
+            text = re.sub(r"::<[^(){};]*?>::", "::", text.replace("r#", ""))
             text = re.sub(r"\s*::\s*", "::", text)
             text = re.sub(r"(?<!\.)\.\s+(?=\w)", ".", text)
             return set(re.findall(r"(?:\.|(?:\b\w+::)*)\b[A-Za-z_]\w*(?=\s*(?:[(,);\]}]|as\b|::<))", text))
@@ -871,6 +897,7 @@ class Everything:
             if node in edges:
                 continue
             unit, key = node
+            lost.update(unit.uncertain)
             edges[node] = set()
             for other in unit.calls(key):
                 if isinstance(other, str):
@@ -1338,15 +1365,49 @@ def wrong():
         if on(text, "aarch64") != want:
             raise SystemExit(f"--test: {text!r} becomes {on(text, 'aarch64')!r}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]
-    planted = source.replace(head, head.replace("{", "{review_step(); ", 1)) + """
-mod review_module { use vstd::prelude::*; verus! { #[verifier::external_body] pub fn review_step() {} } }
-use self::review_module::*;
-"""
-    glob = Everything(rows, changed={integer: planted})
-    for arch in ("aarch64", "x86_64"):
-        got = glob.verdicts("abs", arch)[1:4]
-        if tuple(map(kind, got)) != (PARTLY, PARTLY, FORM) or not all("review_module::review_step" in v for v in got[:2]):
-            raise SystemExit(f"--test: {arch} abs lost the trusted glob callee: {got}")
+    planted = source.replace(head, head.replace("{", "{review_step(); ", 1))
+    helper = "use vstd::prelude::*; verus! { #[verifier::external_body] pub fn review_step() {} }"
+    module = "\nmod review_module { " + helper + " }\n"
+    variants = [
+        ("use self::review_module as helpers; use helpers::*;", "review_step()"),
+        ("use self::review_module as alloc; use self::alloc::*;", "review_step()"),
+        ("use alloc::*; use self::review_module as alloc;", "review_step()"),
+        ("use self::review_module::{self as alloc}; use alloc::{self as vstd}; use vstd::*;", "review_step()"),
+        ("mod alloc { pub use super::review_module::*; } use alloc::*;", "review_step()"),
+        ("use self::review_module as alloc; use alloc::review_step as action;", "action()"),
+        ("", "use self::review_module as alloc; use alloc::*; review_step()"),
+        ('#[cfg(target_arch="aarch64")] use self::review_module as alloc; '
+         '#[cfg(target_arch="x86_64")] use self::review_module as alloc; use alloc::*;', "review_step()"),
+        ("mod relay { pub use super::review_module::review_step as action; } use self::relay as alloc; use alloc::*;", "action()"),
+        ("use self::review_module as alloc; use alloc::*; macro_rules! invoke { () => { review_step() }; }", "invoke!()"),
+        ("use self::review_module as r#alloc; use alloc::*;", "r#review_step()"),
+    ]
+    probes = "".join(f"mod case_{i} {{ {module} {imports} fn probe() {{ {call}; }} }}\n"
+                     for i, (imports, call) in enumerate(variants))
+    extra = "crates/velc-integer/src/extra.rs"
+    probes += '#[path="extra.rs"] mod imported; fn by_file() { use self::imported as std; use std::*; review_step(); }'
+    for imports in ("use self::review_module::*;", "use self::review_module as alloc; use alloc::*;"):
+        glob = Everything(rows, changed={integer: planted + module + imports + probes, extra: helper})
+        for arch in ledger.ARCHES:
+            got = glob.verdicts("abs", arch)[1:4]
+            if tuple(map(kind, got)) != (PARTLY, PARTLY, FORM) or not all("review_module::review_step" in v for v in got[:2]):
+                raise SystemExit(f"--test: {arch} abs lost the trusted glob callee with {imports}: {got}")
+            unit = glob.unit("core", arch)
+            keys = {glob.function(k)["path"]: k for k in unit.there if k[0] in (integer, extra)}
+            for i in range(len(variants)):
+                if keys[f"case_{i}::review_module::review_step"] not in unit.calls(keys[f"case_{i}::probe"]):
+                    raise SystemExit(f"--test: {arch} lost the callee with {variants[i]}")
+            if keys["review_step"] not in unit.calls(keys["by_file"]):
+                raise SystemExit(f"--test: {arch} lost the callee behind #[path]")
+    opaque = Everything(rows, changed={integer: planted + module + """
+macro_rules! bring { ($m:ident) => { use self::review_module as $m; use $m::*; }; }
+bring!(alloc);
+mod nested { include!("extra.rs"); }
+""", extra: helper})
+    for arch in ledger.ARCHES:
+        got = opaque.verdicts("abs", arch)[1:4]
+        if any(kind(v) == PROVEN or "imports in" not in v or "include! in" not in v for v in got):
+            raise SystemExit(f"--test: {arch} certified a unit with opaque bindings: {got}")
     cases = [
         ("a trusted entry", verdict("abs", 1, changed=edit(head, "#[verifier::external_body]\n" + head))),
         ("a loop that may run for ever", verdict("abs", 3, changed=edit(head, "#[verifier::exec_allows_no_decreases_clause]\n" + head))),
@@ -1374,7 +1435,7 @@ use self::review_module::*;
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
-    print(f"{len(cases)} wrong inputs lose the verdict, the glob lowers all three on both targets, 3 are refused")
+    print(f"{len(cases)} wrong inputs lose the verdict, {len(variants) + 3} imports and opaque scopes checked on both targets, 3 are refused")
 
 
 def main():
