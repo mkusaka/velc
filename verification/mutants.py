@@ -1712,6 +1712,8 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
     ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
+    ("mntent", "standalone.rs", "hasmntopt", "p.with_addr(p.addr() + i)", "p.with_addr(p.addr() + i + 1)"),
+    ("mntent", "standalone.rs", "hasmntopt", "Ghost(k), Tracked(name)", "Ghost(n), Tracked(name)"),
     ("rng", "standalone.rs", "rand_r", "*seed = next;", ""),
     ("dirfd", "directory.rs", "dirfd", "state::descriptor(d)", "d.pos"),
     ("dirfd", "directory.rs", "telldir", "state::position(d)", "d.end as i64"),

@@ -14,6 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
     "crates/velc-makeshim/src/standalone.rs": "ctermid",
     "crates/velc-rng/src/standalone.rs": "rand_r",
