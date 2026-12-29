@@ -44,8 +44,10 @@ pub struct Winsize {
 }
 const _: () = assert!(
     size_of::<Termios>() == 60
-        && offset_of!(Termios, input) == 0 && offset_of!(Termios, output) == 4
-        && offset_of!(Termios, control) == 8 && offset_of!(Termios, local) == 12
+        && offset_of!(Termios, input) == 0
+        && offset_of!(Termios, output) == 4
+        && offset_of!(Termios, control) == 8
+        && offset_of!(Termios, local) == 12
         && offset_of!(Termios, chars) == 17
         && offset_of!(Termios, ispeed) == 52
         && size_of::<Winsize>() == 8

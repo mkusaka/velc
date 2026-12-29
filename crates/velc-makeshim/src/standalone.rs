@@ -7,12 +7,12 @@ use core::{ffi::c_char, ptr};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 use velc_base::caller;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 use vstd::{
     prelude::*,
     raw_ptr::{PointsTo, ptr_mut_write},
 };
-#[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::MemContents;
 include!("signals.rs");
 use velc_base::translate;
 velc_base::untranslated!();
