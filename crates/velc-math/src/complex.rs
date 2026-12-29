@@ -1,4 +1,6 @@
 use vstd::prelude::*;
+
+verus! {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct C32 {
@@ -10,6 +12,7 @@ pub struct C32 {
 pub struct C64 {
     pub re: f64,
     pub im: f64,
+}
 }
 verus! {
 #[cfg_attr(target_arch = "aarch64", allow(dead_code))]
@@ -49,22 +52,32 @@ fn flip64(x:u64)->(r:u64)
 {
     let r=x^0x8000000000000000;assert(r%0x8000000000000000==x%0x8000000000000000 && r>>63==1-(x>>63)) by(bit_vector) requires r==x^0x8000000000000000;r
 }
-}
+
+// Spec equality preserves signed zeros and NaN payloads, unlike a floating comparison.
 #[inline(always)]
-pub fn crealf(a: C32) -> f32 {
+pub fn crealf(a: C32) -> (r: f32)
+    ensures r == a.re,
+{
     a.re
 }
 #[inline(always)]
-pub fn creal(a: C64) -> f64 {
+pub fn creal(a: C64) -> (r: f64)
+    ensures r == a.re,
+{
     a.re
 }
 #[inline(always)]
-pub fn cimagf(a: C32) -> f32 {
+pub fn cimagf(a: C32) -> (r: f32)
+    ensures r == a.im,
+{
     a.im
 }
 #[inline(always)]
-pub fn cimag(a: C64) -> f64 {
+pub fn cimag(a: C64) -> (r: f64)
+    ensures r == a.im,
+{
     a.im
+}
 }
 #[inline(always)]
 pub fn conjf(a: C32) -> C32 {

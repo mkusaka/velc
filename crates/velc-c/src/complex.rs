@@ -4,6 +4,7 @@ use velc_math::complex::{self, C32, C64};
 use velc_math::csqrt::Pair64;
 #[cfg(target_arch = "aarch64")]
 use velc_math::csqrt::packed::Lanes;
+use vstd::prelude::*;
 
 linked! { hypot }
 unsafe extern "C" {
@@ -13,21 +14,35 @@ unsafe extern "C" {
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(include_str!("complex80.S"), project = sym complex::project80);
 
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn crealf(a: C32) -> f32 {
+pub extern "C" fn crealf(a: C32) -> (r: f32)
+    ensures r == a.re,
+{
     complex::crealf(a)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn creal(a: C64) -> f64 {
+pub extern "C" fn creal(a: C64) -> (r: f64)
+    ensures r == a.re,
+{
     complex::creal(a)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn cimagf(a: C32) -> f32 {
+pub extern "C" fn cimagf(a: C32) -> (r: f32)
+    ensures r == a.im,
+{
     complex::cimagf(a)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn cimag(a: C64) -> f64 {
+pub extern "C" fn cimag(a: C64) -> (r: f64)
+    ensures r == a.im,
+{
     complex::cimag(a)
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn conjf(a: C32) -> C32 {

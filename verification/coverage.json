@@ -8711,16 +8711,30 @@
   },
   {
     "symbols": [
+      "creal",
+      "crealf",
+      "cimag",
+      "cimagf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "c::complex::creal",
+      "c::complex::crealf",
+      "c::complex::cimag",
+      "c::complex::cimagf"
+    ],
+    "property": "Each entry returns the exact real or imaginary field, including signed zeros and NaN payloads.",
+    "trust": "Native C complex argument and scalar result transport.",
+    "remaining": "Mechanize SysV and AAPCS64 register transport."
+  },
+  {
+    "symbols": [
       "cabs",
       "cabsf",
       "carg",
       "cargf",
-      "cimag",
-      "cimagf",
       "cimagl",
       "conjl",
-      "creal",
-      "crealf",
       "creall"
     ],
     "classification": "unverified",
