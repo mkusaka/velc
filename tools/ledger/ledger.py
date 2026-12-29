@@ -316,7 +316,7 @@ INTRINSIC = re.compile(r"_mm\d*_\w+|_xgetbv|__cpuid\w*|_rdtsc|v[a-z]+q?_(?:lane_
 
 # What an annotation says of a place that only passes a system call on. A longer text names something else as well.
 KERNEL = "boundary: kernel"
-SYSCALL = re.compile(r"asm (?:syscall|svc)")
+SYSCALL = re.compile(r"asm (?:syscall|svc)|C symbol __velc_syscall_cp\b")
 
 
 def keys(facts):
@@ -432,13 +432,6 @@ class Names:
         if qualifier and qualifier not in ("self", "super", "crate", "Self"):
             exact = [(p, g) for p, g in found if f"::{g['path']}".endswith(f"::{qualifier}::{parts[-1]}")
                      or pathlib.PurePath(p).stem == qualifier or qualifier in self.mounted[p] or pathlib.PurePath(p).parent.name == qualifier]
-            # A locally defined type can share its name with an unrelated
-            # type in a sibling module. In particular, a spec method there
-            # says nothing about the preconditions of an executable call.
-            local = [(p, g) for p, g in exact if p == path and g["path"] == "::".join(parts)]
-            if len(parts) == 2 and local and not any(alias == qualifier or alias == "*" and
-                    full.split("::")[0] not in ("vstd", "core", "std") for alias, full in self.facts[path]["imports"]):
-                exact = local
             # A qualified name that nothing here fits is one of core. An import
             # can also name a module that only exports the function again.
             found = found if imported and not exact and imported[0] != "core" else exact
@@ -518,11 +511,11 @@ def operations(row, path, names):
             if definition:
                 if symbol := definition["symbol"]:
                     owner = names.owner.get(symbol)
-                    judged = ("B", "a safe function of velc; only its declaration makes the call unsafe") if symbol in names.safe else (None, "")
+                    judged = (("D", "system call") if symbol == "__velc_syscall_cp" else
+                              ("B", "a safe function of velc; only its declaration makes the call unsafe") if symbol in names.safe else (None, ""))
                     sure.append((f"C symbol {symbol}" + (f" ({owner})" if owner else ""), *judged))
                 elif own:
-                    kernel = definition["kernel"] or name == "velc_thread::cancel::syscall_cp"
-                    sure.append((f"unsafe fn {name}", *(("D", "system call") if kernel else (None, ""))))
+                    sure.append((f"unsafe fn {name}", *(("D", "system call") if definition["kernel"] else (None, ""))))
                 elif own is None:
                     weak.append((f"unsafe fn {name}", None, ""))
             elif short in FUNCTIONS:

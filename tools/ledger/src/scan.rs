@@ -84,8 +84,6 @@ pub struct Found {
     symbols: Vec<String>,
     /// Imported names, each with its full path.
     imports: Vec<(String, String)>,
-    /// End of each use tree, enclosing modules and optional function.
-    import_scopes: Vec<(usize, Vec<String>, Option<usize>)>,
     /// The macros defined here.
     macros: Vec<String>,
     cfg: Vec<String>,
@@ -1072,9 +1070,6 @@ impl<'ast> Visit<'ast> for Scan<'_> {
 
     fn visit_item_use(&mut self, i: &'ast verus_syn::ItemUse) {
         imports(&i.tree, String::new(), &mut self.out.imports);
-        self.out
-            .import_scopes
-            .push((self.out.imports.len(), self.modules.clone(), self.function));
         visit::visit_item_use(self, i);
     }
 
@@ -1428,7 +1423,7 @@ impl Found {
             .join(",");
         format!(
             "{{\"file\":{},\"cfg\":{},\"rows\":{rows},\"functions\":{functions},\"modules\":{modules},\"includes\":{},\
-             \"statics\":{},\"externs\":{},\"unions\":{},\"fields\":{},\"uses\":{},\"symbols\":{},\"macros\":{},\"imports\":{},\"import_scopes\":{},\"keywords\":{{{keywords}}},\"walked\":{}}}",
+             \"statics\":{},\"externs\":{},\"unions\":{},\"fields\":{},\"uses\":{},\"symbols\":{},\"macros\":{},\"imports\":{},\"keywords\":{{{keywords}}},\"walked\":{}}}",
             json::text(path),
             json::texts(&self.cfg),
             json::list(&self.includes, pair),
@@ -1451,11 +1446,6 @@ impl Found {
                 "[{},{}]",
                 json::text(a),
                 json::text(b)
-            )),
-            json::list(&self.import_scopes, |(at, modules, function)| format!(
-                "[{at},{},{}]",
-                json::texts(modules),
-                function.map_or_else(|| "null".into(), |i| i.to_string())
             )),
             self.walked
         )
