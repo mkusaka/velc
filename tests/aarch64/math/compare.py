@@ -138,7 +138,9 @@ def main():
     programs = []
     for tag, extra in (("musl", []), ("velc", objects)):
         program = out / f"probe-{tag}"
-        run(*gcc, "-static", probe, *extra, f"-Wl,-Map={out / (tag + '.map')}", "-o", program)
+        # Discard unrelated C entries (including thread hooks) and their dependencies.
+        # The map below still checks the actual provider of every probed symbol.
+        run(*gcc, "-static", "-Wl,--gc-sections", probe, *extra, f"-Wl,-Map={out / (tag + '.map')}", "-o", program)
         programs.append(str(program))
     names = run(programs[0]).split()
     unknown = set(args.only) - set(names)
