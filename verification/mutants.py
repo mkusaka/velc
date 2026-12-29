@@ -2327,6 +2327,9 @@ spec"""),
     ("velc-alloc", "allocator.rs", "retire", "unmap(h.base, h.mapped_len,", "unmap(p, h.mapped_len,"),
     ("velc-alloc", "allocator.rs", "retire", "unmap(h.base, h.mapped_len,", "unmap(h.base, h.requested,"),
     ("velc-alloc", "allocator.rs", "free", "if at.addr() != 0 {", "if at.addr() != 1 {"),
+    ("velc-alloc", "allocator.rs", "realloc/2", "block_for(size,", "block_for(0,"),
+    ("velc-alloc", "allocator.rs", "realloc/2", "reallocate_live(p, size,", "reallocate_live(p, 0,"),
+    ("velc-alloc", "allocator.rs", "malloc_usable_size", "lookup(p, Tracked(block))", "lookup(core::ptr::null_mut(), Tracked(block))"),
     ("velc-alloc", "allocator.rs", "retire", "Ok(()) => return,", "Ok(()) => {},"),
     # A block goes back twice, or without a promise.
     ("velc-alloc", "allocator.rs", None, "", """fn twice(p: *mut u8, Tracked(own): Tracked<Option<Own>>)

@@ -210,9 +210,18 @@ pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (a
 
 /// malloc, for a caller in C.
 #[inline(always)]
-fn block_for(size: usize) -> *mut u8 {
+fn block_for(size: usize, Tracked(block): Tracked<&mut Option<Block>>) -> (p: *mut u8)
+    ensures
+        p@.addr == 0 ==> *final(block) == *old(block),
+        p@.addr != 0 ==> *final(block) is Some && final(block)->0.valid()
+            && final(block)->0.at(p) && final(block)->0.size() == size,
+{
     let tracked mut place = Place { own: None };
-    malloc(size, Tracked(&mut place))
+    let p = malloc(size, Tracked(&mut place));
+    proof {
+        if p@.addr != 0 { *block = Some(Block::back(place.own.tracked_unwrap(), p)); }
+    }
+    p
 }
 
 /// calloc, of the product.
@@ -309,15 +318,6 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
     }
 }
 
-#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
-pub unsafe extern "C" fn realloc(p: *mut c_void, size: usize) -> *mut c_void {
-    if p.is_null() {
-        return block_for(size).cast();
-    }
-    // As for `free`. If the result is null the caller keeps the block.
-    super::resize_tx::reallocate_live(p.cast(), size, Tracked::assume_new()).cast()
-}
-
 #[cfg_attr(not(test), unsafe(export_name = "__velc_reallocarray"))]
 pub unsafe extern "C" fn reallocarray(p: *mut c_void, count: usize, size: usize) -> *mut c_void {
     match super::pool_logic::product(count, size) {
@@ -362,8 +362,32 @@ pub unsafe extern "C" fn posix_memalign(out: *mut *mut c_void, align: usize, siz
     0
 }
 
+verus! {
+
+/// On failure the caller still owns the original block, including its contents.
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
+pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(block): Tracked<&mut Option<Block>>) -> (r: *mut u8)
+    requires super::block::returned(p, *old(block)),
+    ensures
+        r@.addr == 0 ==> *final(block) == *old(block),
+        r@.addr != 0 ==> *final(block) is Some && final(block)->0.valid()
+            && final(block)->0.at(r) && final(block)->0.size() == size,
+        r@.addr != 0 && p@.addr != 0 ==> super::resize_tx::kept(old(block)->0, final(block)->0, size),
+{
+    if p.addr() == 0 { return block_for(size, Tracked(block)); }
+    super::resize_tx::reallocate_live(p, size, Tracked(block))
+}
+
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]
-pub unsafe extern "C" fn malloc_usable_size(p: *mut c_void) -> usize {
-    // The promise of the C caller: null, or a block that it has.
-    super::usable::lookup(p.cast(), Tracked::assume_new())
+pub(super) unsafe extern "C" fn malloc_usable_size(p: *mut u8, Tracked(block): Tracked<Option<&Block>>) -> (r: usize)
+    requires p@.addr != 0 ==> block is Some && block->0.valid() && block->0.at(p),
+    ensures r == if p@.addr == 0 { 0 } else { block->0.header().requested },
+{
+    super::usable::lookup(p, Tracked(block))
+}
+
 }

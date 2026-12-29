@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use super::allocator::allocated;
 use super::allocator::{BASE_ALIGN, ENOMEM, allocate, retire};
-use super::block::{Block, describe, hand_out, header_of, owner, remap};
+use super::block::{Block, describe, header_of, owner, remap};
 #[cfg(verus_keep_ghost)]
 use super::block::{Origin, carve};
 use super::errno::set_errno;
@@ -134,12 +134,16 @@ fn execute(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> (r: (*mut
 }
 
 /// realloc of a block. If the result is null the caller keeps the block.
-pub(super) fn reallocate_live(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> *mut u8
-    requires block.valid(), block.at(p),
+pub(super) fn reallocate_live(p: *mut u8, size: usize, Tracked(block): Tracked<&mut Option<Block>>) -> (r: *mut u8)
+    requires *old(block) is Some, old(block)->0.valid(), old(block)->0.at(p),
+    ensures
+        r@.addr == 0 ==> *final(block) == *old(block),
+        r@.addr != 0 ==> *final(block) is Some && final(block)->0.valid()
+            && final(block)->0.at(r) && final(block)->0.size() == size && kept(old(block)->0, final(block)->0, size),
 {
-    let (next, Tracked(block)) = execute(p, size, Tracked(block));
-    if next.addr() == 0 { hand_out(p, Tracked(Some(block))); return next; }
-    hand_out(next, Tracked(Some(block)))
+    let (next, Tracked(new)) = execute(p, size, Tracked(block.tracked_take()));
+    proof { *block = Some(new); }
+    next
 }
 
 }
