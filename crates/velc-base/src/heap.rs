@@ -215,7 +215,6 @@ pub proof fn unboxed<T>(at: *mut T, tracked one: One<T>) -> (tracked pair: (Poin
         frees(pair.1, at, width::<T>()),
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
-    vstd::layout::layout_for_type_is_valid::<T>();
     let tracked One { value, right } = one;
     let tracked mut value = value;
     value.leak_contents();
