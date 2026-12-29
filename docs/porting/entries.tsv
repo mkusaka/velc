@@ -337,8 +337,8 @@ __sched_cpucount	aarch64	thread_meta	code	-	-
 __sched_cpucount	x86_64	thread_meta	code	-	-
 __setjmp	aarch64	jump	code	_setjmp setjmp	-
 __setjmp	x86_64	jump	code	_setjmp setjmp	-
-__sigaction	aarch64	signal	code	sigaction	!system-call __errno_location __velc_handled_signals __velc_interrupts __velc_sigreturn velc_lock::threads::MODE velc_signal::ABORT_LOCK velc_signal::open_thread_signals::DONE
-__sigaction	x86_64	signal	code	sigaction	!system-call __errno_location __velc_handled_signals __velc_interrupts __velc_sigreturn velc_lock::threads::MODE velc_signal::ABORT_LOCK velc_signal::open_thread_signals::DONE
+__sigaction	aarch64	velc_c	code	sigaction	velc_thread::signal::__sigaction
+__sigaction	x86_64	velc_c	code	sigaction	velc_thread::signal::__sigaction
 __signbit	aarch64	core	code	-	-
 __signbit	x86_64	core	code	-	-
 __signbitf	aarch64	core	code	-	-
@@ -393,8 +393,8 @@ __strtoumax_internal	aarch64	intparse	code	strtoumax	velc_intparse::convert::<fa
 __strtoumax_internal	x86_64	intparse	code	strtoumax	velc_intparse::convert::<false:bool>
 __strxfrm_l	aarch64	core	code	strxfrm_l	strxfrm
 __strxfrm_l	x86_64	core	code	strxfrm_l	strxfrm
-__sysv_signal	aarch64	signal	code	bsd_signal signal	__sigaction
-__sysv_signal	x86_64	signal	code	bsd_signal signal	__sigaction
+__sysv_signal	aarch64	velc_c	code	bsd_signal signal	velc_thread::signal::signal
+__sysv_signal	x86_64	velc_c	code	bsd_signal signal	velc_thread::signal::signal
 __timezone	aarch64	timezone	data	timezone	-
 __timezone	x86_64	timezone	data	timezone	-
 __tls_get_addr	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use
@@ -418,7 +418,7 @@ __unmapself	x86_64	thread	code	-	!system-call
 __uselocale	aarch64	mb	code	uselocale	-
 __uselocale	x86_64	mb	code	uselocale	-
 __velc_abort_fork_gate	aarch64	process	code	-	-
-__velc_abort_fork_gate	x86_64	signal	code	-	!system-call velc_signal::ABORT_LOCK
+__velc_abort_fork_gate	x86_64	process	code	-	-
 __velc_adjacent80_nan	x86_64	core	code	-	-
 __velc_adjacent80_plan	x86_64	core	code	-	-
 __velc_after_fork	aarch64	runtime	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_lock::threads::LIST velc_lock::threads::LIVE velc_lock::threads::MODE velc_lock::vm::WORDS velc_runtime::runtime::loaded::STARTING
@@ -518,15 +518,15 @@ __velc_gettext_fork_gate	aarch64	cat	code	-	!system-call __velc_gettext_lock vel
 __velc_gettext_fork_gate	x86_64	process	code	-	-
 __velc_gettext_lock	aarch64	cat	data	-	-
 __velc_gettext_lock	x86_64	cat	data	-	-
-__velc_handled_signals	aarch64	signal	data	-	-
-__velc_handled_signals	x86_64	signal	data	-	-
+__velc_handled_signals	aarch64	velc_thread	data	-	-
+__velc_handled_signals	x86_64	velc_thread	data	-	-
 __velc_hex80_stage	x86_64	strtod	code	-	scalbnl
 __velc_init_optional	aarch64	ldso	code	-	!pointer-call velc_ldso::run::constructors velc_ldso::state::STATE
 __velc_init_optional	x86_64	runtime	code	-	__velc_legacy_init
 __velc_initial_auxv	aarch64	runtime	code	-	velc_base::auxv::AUXV
 __velc_initial_auxv	x86_64	runtime	code	-	velc_base::auxv::AUXV
-__velc_interrupts	aarch64	signal	data	-	-
-__velc_interrupts	x86_64	signal	data	-	-
+__velc_interrupts	aarch64	velc_thread	data	-	-
+__velc_interrupts	x86_64	velc_thread	data	-	-
 __velc_ioctl	aarch64	dirfd	code	-	!system-call __errno_location
 __velc_ioctl	x86_64	dirfd	code	-	!system-call __errno_location
 __velc_iterate_static	aarch64	runtime	code	dl_iterate_phdr	!pointer-call velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::IMAGE_PHDR
@@ -671,8 +671,8 @@ __velc_sem_open	x86_64	namedsem	code	-	!system-call __errno_location memcpy strl
 __velc_setxid	aarch64	setxid	code	-	!system-call __errno_location __velc_synccall velc_setxid::change
 __velc_setxid	x86_64	setxid	code	-	!system-call __errno_location __velc_synccall velc_setxid::change
 __velc_sign80	x86_64	velc_c	code	-	-
-__velc_sigreturn	aarch64	signal	code	-	!system-call
-__velc_sigreturn	x86_64	signal	code	-	!system-call
+__velc_sigreturn	aarch64	velc_thread	code	-	!system-call
+__velc_sigreturn	x86_64	velc_thread	code	-	!system-call
 __velc_start	aarch64	runtime	code	-	!pointer-call !system-call velc_runtime::runtime::start
 __velc_start	x86_64	runtime	code	-	!pointer-call !system-call velc_runtime::runtime::start
 __velc_start_pie	aarch64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
@@ -852,8 +852,8 @@ _setjmp	aarch64	jump	code	__setjmp setjmp	-
 _setjmp	x86_64	jump	code	__setjmp setjmp	-
 a64l	aarch64	intparse	code	-	-
 a64l	x86_64	intparse	code	-	-
-abort	aarch64	signal	code	-	!system-call velc_signal::ABORT_LOCK
-abort	x86_64	signal	code	-	!system-call velc_signal::abort_lock
+abort	aarch64	velc_c	code	-	velc_thread::signal::abort
+abort	x86_64	velc_c	code	-	velc_thread::signal::abort
 abs	aarch64	core	code	-	-
 abs	x86_64	core	code	-	-
 accept	aarch64	net	code	-	__errno_location __velc_syscall_cp
@@ -965,8 +965,8 @@ bindtextdomain	aarch64	cat	code	-	!system-call __errno_location __velc_free __ve
 bindtextdomain	x86_64	cat	code	-	!system-call __errno_location __velc_free __velc_gettext_lock __velc_malloc bcmp memcpy strlen velc_cat::gettext::HEAD velc_lock::sleeping::wait
 brk	aarch64	dirfd	code	-	__errno_location
 brk	x86_64	dirfd	code	-	__errno_location
-bsd_signal	aarch64	signal	code	__sysv_signal signal	__sigaction
-bsd_signal	x86_64	signal	code	__sysv_signal signal	__sigaction
+bsd_signal	aarch64	velc_c	code	__sysv_signal signal	velc_thread::signal::signal
+bsd_signal	x86_64	velc_c	code	__sysv_signal signal	velc_thread::signal::signal
 bsearch	aarch64	core	code	-	!pointer-call
 bsearch	x86_64	core	code	-	!pointer-call
 btowc	aarch64	wctype	code	-	__ctype_get_mb_cur_max
@@ -3180,12 +3180,12 @@ shmget	aarch64	ipc	code	-	!system-call __errno_location
 shmget	x86_64	ipc	code	-	!system-call __errno_location
 shutdown	aarch64	net	code	-	!system-call __errno_location
 shutdown	x86_64	net	code	-	!system-call __errno_location
-sigaction	aarch64	signal	code	__sigaction	!system-call __errno_location __velc_handled_signals __velc_interrupts __velc_sigreturn velc_lock::threads::MODE velc_signal::ABORT_LOCK velc_signal::open_thread_signals::DONE
-sigaction	x86_64	signal	code	__sigaction	!system-call __errno_location __velc_handled_signals __velc_interrupts __velc_sigreturn velc_lock::threads::MODE velc_signal::ABORT_LOCK velc_signal::open_thread_signals::DONE
+sigaction	aarch64	velc_c	code	__sigaction	velc_thread::signal::__sigaction
+sigaction	x86_64	velc_c	code	__sigaction	velc_thread::signal::__sigaction
 sigaddset	aarch64	velc_c	code	-	velc_thread::mask::mask_error
 sigaddset	x86_64	velc_c	code	-	velc_thread::mask::mask_error
-sigaltstack	aarch64	signal	code	-	!system-call __errno_location velc_base::auxv::value
-sigaltstack	x86_64	signal	code	-	!system-call __errno_location velc_base::auxv::value
+sigaltstack	aarch64	velc_c	code	-	velc_thread::signal::sigaltstack
+sigaltstack	x86_64	velc_c	code	-	velc_thread::signal::sigaltstack
 sigandset	aarch64	velc_c	code	-	-
 sigandset	x86_64	velc_c	code	-	-
 sigdelset	aarch64	velc_c	code	-	velc_thread::mask::mask_error
@@ -3194,20 +3194,20 @@ sigemptyset	aarch64	velc_c	code	-	-
 sigemptyset	x86_64	velc_c	code	-	-
 sigfillset	aarch64	velc_c	code	-	-
 sigfillset	x86_64	velc_c	code	-	-
-sighold	aarch64	signal	code	-	__errno_location sigprocmask
-sighold	x86_64	signal	code	-	__errno_location sigprocmask
-sigignore	aarch64	signal	code	-	__sigaction
-sigignore	x86_64	signal	code	-	__sigaction
-siginterrupt	aarch64	signal	code	-	__sigaction
-siginterrupt	x86_64	signal	code	-	__sigaction
+sighold	aarch64	velc_c	code	-	velc_thread::signal::sighold
+sighold	x86_64	velc_c	code	-	velc_thread::signal::sighold
+sigignore	aarch64	velc_c	code	-	velc_thread::signal::sigignore
+sigignore	x86_64	velc_c	code	-	velc_thread::signal::sigignore
+siginterrupt	aarch64	velc_c	code	-	velc_thread::signal::siginterrupt
+siginterrupt	x86_64	velc_c	code	-	velc_thread::signal::siginterrupt
 sigisemptyset	aarch64	velc_c	code	-	-
 sigisemptyset	x86_64	velc_c	code	-	-
 sigismember	aarch64	velc_c	code	-	-
 sigismember	x86_64	velc_c	code	-	-
 siglongjmp	aarch64	jump	code	-	longjmp
 siglongjmp	x86_64	jump	code	-	longjmp
-signal	aarch64	signal	code	__sysv_signal bsd_signal	__sigaction
-signal	x86_64	signal	code	__sysv_signal bsd_signal	__sigaction
+signal	aarch64	velc_c	code	__sysv_signal bsd_signal	velc_thread::signal::signal
+signal	x86_64	velc_c	code	__sysv_signal bsd_signal	velc_thread::signal::signal
 signalfd	aarch64	event	code	-	!system-call __errno_location
 signalfd	x86_64	event	code	-	!system-call __errno_location
 signgam	aarch64	lgammar	data	__signgam	-
@@ -3218,18 +3218,18 @@ significandf	aarch64	velc_c	code	-	ilogbf scalbnf
 significandf	x86_64	velc_c	code	-	ilogbf scalbnf
 sigorset	aarch64	velc_c	code	-	-
 sigorset	x86_64	velc_c	code	-	-
-sigpause	aarch64	signal	code	-	__errno_location sigprocmask sigsuspend
-sigpause	x86_64	signal	code	-	__errno_location sigprocmask sigsuspend
+sigpause	aarch64	velc_c	code	-	velc_thread::signal::sigpause
+sigpause	x86_64	velc_c	code	-	velc_thread::signal::sigpause
 sigpending	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 sigpending	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 sigprocmask	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 sigprocmask	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 sigqueue	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 sigqueue	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
-sigrelse	aarch64	signal	code	-	__errno_location sigprocmask
-sigrelse	x86_64	signal	code	-	__errno_location sigprocmask
-sigset	aarch64	signal	code	-	__errno_location __sigaction sigprocmask
-sigset	x86_64	signal	code	-	__errno_location __sigaction sigprocmask
+sigrelse	aarch64	velc_c	code	-	velc_thread::signal::sigrelse
+sigrelse	x86_64	velc_c	code	-	velc_thread::signal::sigrelse
+sigset	aarch64	velc_c	code	-	velc_thread::signal::sigset
+sigset	x86_64	velc_c	code	-	velc_thread::signal::sigset
 sigsetjmp	aarch64	jump	code	__sigsetjmp	__setjmp __sigsetjmp_tail
 sigsetjmp	x86_64	jump	code	__sigsetjmp	__setjmp __sigsetjmp_tail
 sigsuspend	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point

@@ -1,6 +1,3 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
-
 use core::arch::{asm, global_asm};
 use core::ffi::c_void;
 use core::mem::{MaybeUninit, align_of, offset_of, size_of};
@@ -205,14 +202,14 @@ fn previous_hold(old: u64, bit: u64) -> (r: bool)
 }
 
 unsafe extern "C" {
-    fn sigprocmask(how: i32, set: *const [u64; 16], old: *mut [u64; 16]) -> i32;
-    fn sigsuspend(set: *const [u64; 16]) -> i32;
     fn __velc_sigreturn();
 }
 
 // Restorer stack pointer is supplied by the kernel. Do not use a Rust stack
 // frame; rt_sigreturn reads the signal frame defined by the Linux kernel.
+// Keep this out of the cancellation gate's archive member.
 global_asm!(
+    ".pushsection .text.__velc_sigreturn,\"ax\"",
     ".p2align 4",
     ".hidden __velc_sigreturn",
     ".hidden __velc_abort_fork_gate",
@@ -231,13 +228,7 @@ global_asm!(
     #[cfg(target_arch = "aarch64")]
     "brk #1",
     ".size __velc_sigreturn,.-__velc_sigreturn",
-    ".hidden __sigaction",
-    ".weak sigaction",
-    ".set sigaction, __sigaction",
-    ".weak bsd_signal",
-    ".set bsd_signal, signal",
-    ".weak __sysv_signal",
-    ".set __sysv_signal, signal",
+    ".popsection",
 );
 
 #[inline(always)]
@@ -250,12 +241,12 @@ unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
              in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack));
         #[cfg(target_arch = "aarch64")]
         {
-            ret = crate::arch::syscall(
-                crate::arch::Word::word(num),
-                crate::arch::Word::word(a),
-                crate::arch::Word::word(b),
-                crate::arch::Word::word(c),
-                crate::arch::Word::word(d),
+            ret = arch::syscall(
+                arch::Word::word(num),
+                arch::Word::word(a),
+                arch::Word::word(b),
+                arch::Word::word(c),
+                arch::Word::word(d),
                 0,
                 0,
             ) as _;
@@ -350,8 +341,7 @@ fn open_thread_signals() {
 /// # Safety
 /// Nonnull supplied structures must satisfy the C sigaction contract, including
 /// allocated ranges and no overlap; callback disposition is a valid C address.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut SigAction) -> i32 {
+pub unsafe fn __sigaction(sig: i32, act: *const SigAction, old: *mut SigAction) -> i32 {
     if !supported_sig(sig) {
         return fail(22);
     }
@@ -427,8 +417,7 @@ pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut 
 
 /// # Safety
 /// Callback is a suitable C function or valid signal disposition sentinel.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn signal(sig: i32, handler: *const c_void) -> *const c_void {
+pub unsafe fn signal(sig: i32, handler: *const c_void) -> *const c_void {
     let a = SigAction {
         handler,
         mask: [0; 16],
@@ -448,7 +437,7 @@ const SIG_ERR_PTR: *const c_void = core::ptr::without_provenance(usize::MAX);
 const SIG_IGN_PTR: *const c_void = core::ptr::without_provenance(1);
 
 fn legacy_mask(bit: u64) -> [u64; 16] {
-    let mut mask = [0; 16];
+    let mut mask = [0u64; 16];
     mask[0] = bit;
     mask
 }
@@ -458,21 +447,19 @@ fn change_legacy_mask(sig: i32, hold: bool) -> i32 {
         return fail(22);
     };
     unsafe {
-        sigprocmask(
+        crate::mask::sigprocmask(
             mask_operation(hold),
-            &legacy_mask(bit),
+            core::ptr::from_ref(&legacy_mask(bit)).cast(),
             core::ptr::null_mut(),
         )
     }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn sighold(sig: i32) -> i32 {
+pub fn sighold(sig: i32) -> i32 {
     change_legacy_mask(sig, true)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn sigrelse(sig: i32) -> i32 {
+pub fn sigrelse(sig: i32) -> i32 {
     change_legacy_mask(sig, false)
 }
 
@@ -485,13 +472,11 @@ fn legacy_action(handler: *const c_void) -> SigAction {
     }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn sigignore(sig: i32) -> i32 {
+pub fn sigignore(sig: i32) -> i32 {
     unsafe { __sigaction(sig, &legacy_action(SIG_IGN_PTR), core::ptr::null_mut()) }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn siginterrupt(sig: i32, interrupt: i32) -> i32 {
+pub fn siginterrupt(sig: i32, interrupt: i32) -> i32 {
     let mut action = legacy_action(core::ptr::null());
     if unsafe { __sigaction(sig, core::ptr::null(), &mut action) } != 0 {
         return -1;
@@ -500,24 +485,22 @@ pub extern "C" fn siginterrupt(sig: i32, interrupt: i32) -> i32 {
     unsafe { __sigaction(sig, &action, core::ptr::null_mut()) }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn sigpause(sig: i32) -> i32 {
+pub fn sigpause(sig: i32) -> i32 {
     let Some(bit) = legacy_bit(sig) else {
         return fail(22);
     };
-    let mut mask = [0; 16];
-    if unsafe { sigprocmask(0, core::ptr::null(), &mut mask) } != 0 {
+    let mut mask = [0u64; 16];
+    if unsafe { crate::mask::sigprocmask(0, core::ptr::null(), (&raw mut mask).cast()) } != 0 {
         return -1;
     }
     mask[0] = pause_word(mask[0], bit);
-    unsafe { sigsuspend(&mask) }
+    unsafe { crate::sigwait::sigsuspend((&raw const mask).cast()) }
 }
 
 /// # Safety
 /// Callback is a suitable C function or valid disposition sentinel; it may
 /// start executing when its signal becomes unblocked on this thread.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigset(sig: i32, handler: *const c_void) -> *const c_void {
+pub unsafe fn sigset(sig: i32, handler: *const c_void) -> *const c_void {
     let Some(bit) = legacy_bit(sig) else {
         fail(22);
         return SIG_ERR_PTR;
@@ -529,8 +512,15 @@ pub unsafe extern "C" fn sigset(sig: i32, handler: *const c_void) -> *const c_vo
     if unsafe { __sigaction(sig, update, &mut previous) } != 0 {
         return SIG_ERR_PTR;
     }
-    let mut old_mask = [0; 16];
-    if unsafe { sigprocmask(mask_operation(hold), &legacy_mask(bit), &mut old_mask) } != 0 {
+    let mut old_mask = [0u64; 16];
+    if unsafe {
+        crate::mask::sigprocmask(
+            mask_operation(hold),
+            core::ptr::from_ref(&legacy_mask(bit)).cast(),
+            (&raw mut old_mask).cast(),
+        )
+    } != 0
+    {
         return SIG_ERR_PTR;
     }
     if previous_hold(old_mask[0], bit) {
@@ -542,8 +532,7 @@ pub unsafe extern "C" fn sigset(sig: i32, handler: *const c_void) -> *const c_vo
 
 /// # Safety
 /// Nonnull supplied structures must satisfy the C sigaltstack contract.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigaltstack(input: *const AltStack, output: *mut AltStack) -> i32 {
+pub unsafe fn sigaltstack(input: *const AltStack, output: *mut AltStack) -> i32 {
     if !input.is_null() {
         let (flags, bytes) = unsafe {
             (
@@ -561,8 +550,7 @@ pub unsafe extern "C" fn sigaltstack(input: *const AltStack, output: *mut AltSta
     if code != 0 { fail(code) } else { 0 }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn abort() -> ! {
+pub fn abort() -> ! {
     // A handler may return, or SIGABRT may be ignored or masked. Then keep
     // `sigaction` out, install the default action and deliver it.
     unsafe {

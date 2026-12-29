@@ -2,15 +2,16 @@
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
-python3 - "$d/standalone.rs" <<'PY'
+cp -R crates/velc-thread/src "$d/src"
+python3 - "$d/src/signal.rs" <<'PY'
 from pathlib import Path
 import sys
-p=Path("crates/velc-signal/src/standalone.rs")
+p=Path("crates/velc-thread/src/signal.rs")
 s=p.read_text();before="let r = if interrupt == 0 { flags | RESTART } else { flags & !RESTART };"
 assert s.count(before)==1
 Path(sys.argv[1]).write_text(s.replace(before,"let r = if interrupt == 0 { flags | RESTART } else { 0u32 };"))
 PY
-if verus --output-json --compile --crate-name velc_signal --edition 2024 --crate-type lib --emit obj -Cpanic=abort -o "$d/bad.o" "$d/standalone.rs" >"$d/report" 2>"$d/error";then exit 1;fi
+if verus --output-json --compile --crate-name velc_thread --edition 2024 --crate-type lib --emit obj -Cpanic=abort -o "$d/bad.o" "$d/src/lib.rs" >"$d/report" 2>"$d/error";then exit 1;fi
 test ! -e "$d/bad.o"
 grep -Fq 'requires not satisfied' "$d/error"
 grep -q "restart_edit" "$d/error"

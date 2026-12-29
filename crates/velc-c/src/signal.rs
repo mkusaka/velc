@@ -160,3 +160,76 @@ pub unsafe extern "C" fn sigwait(mask: *const sigwait::SigSet, signo: *mut i32) 
 pub unsafe extern "C" fn sigsuspend(mask: *const sigwait::SigSet) -> i32 {
     unsafe { sigwait::sigsuspend(mask) }
 }
+
+use core::ffi::c_void;
+use velc_thread::signal::{AltStack, SigAction};
+
+core::arch::global_asm!(
+    ".hidden __sigaction",
+    ".weak sigaction",
+    ".set sigaction, __sigaction",
+    ".weak bsd_signal",
+    ".set bsd_signal, signal",
+    ".weak __sysv_signal",
+    ".set __sysv_signal, signal",
+);
+
+/// # Safety
+/// Nonnull supplied structures must satisfy the C sigaction contract, including
+/// allocated ranges and no overlap; callback disposition is a valid C address.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __sigaction(sig: i32, act: *const SigAction, old: *mut SigAction) -> i32 {
+    unsafe { velc_thread::signal::__sigaction(sig, act, old) }
+}
+
+/// # Safety
+/// Callback is a suitable C function or valid signal disposition sentinel.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn signal(sig: i32, handler: *const c_void) -> *const c_void {
+    unsafe { velc_thread::signal::signal(sig, handler) }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sighold(sig: i32) -> i32 {
+    velc_thread::signal::sighold(sig)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sigrelse(sig: i32) -> i32 {
+    velc_thread::signal::sigrelse(sig)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sigignore(sig: i32) -> i32 {
+    velc_thread::signal::sigignore(sig)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn siginterrupt(sig: i32, interrupt: i32) -> i32 {
+    velc_thread::signal::siginterrupt(sig, interrupt)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sigpause(sig: i32) -> i32 {
+    velc_thread::signal::sigpause(sig)
+}
+
+/// # Safety
+/// Callback is a suitable C function or valid disposition sentinel; it may
+/// start executing when its signal becomes unblocked on this thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigset(sig: i32, handler: *const c_void) -> *const c_void {
+    unsafe { velc_thread::signal::sigset(sig, handler) }
+}
+
+/// # Safety
+/// Nonnull supplied structures must satisfy the C sigaltstack contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigaltstack(input: *const AltStack, output: *mut AltStack) -> i32 {
+    unsafe { velc_thread::signal::sigaltstack(input, output) }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn abort() -> ! {
+    velc_thread::signal::abort()
+}

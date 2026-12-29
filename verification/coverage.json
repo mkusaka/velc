@@ -970,10 +970,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::supported_sig",
-      "signal::kernel_flags",
-      "signal::userspace_flags",
-      "signal::errno"
+      "thread::signal::supported_sig",
+      "thread::signal::kernel_flags",
+      "thread::signal::userspace_flags",
+      "thread::signal::errno"
     ],
     "property": "Reserved signal exclusion, sign extension, restorer bit, user-visible flag narrowing and error selection.",
     "trust": "Calling convention, assembly restorer, raw kernel sigaction effects, C handler lifetimes and signal races.",
@@ -986,8 +986,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::legacy_bit",
-      "signal::mask_operation"
+      "thread::signal::legacy_bit",
+      "thread::signal::mask_operation"
     ],
     "property": "Valid signal number to exact single-bit mask, with internal 32..34 excluded, and block/unblock operation.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
@@ -999,8 +999,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::supported_sig",
-      "signal::kernel_flags"
+      "thread::signal::supported_sig",
+      "thread::signal::kernel_flags"
     ],
     "property": "Empty action mask with ignore disposition through validated native action flags.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
@@ -1012,8 +1012,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::restart_edit",
-      "signal::supported_sig"
+      "thread::signal::restart_edit",
+      "thread::signal::supported_sig"
     ],
     "property": "Changes SA_RESTART after a successful action read and proves preservation of every other flag bit.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
@@ -1025,8 +1025,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::legacy_bit",
-      "signal::pause_word"
+      "thread::signal::legacy_bit",
+      "thread::signal::pause_word"
     ],
     "property": "Exactly the selected bit removed from the temporary suspension mask.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
@@ -1038,9 +1038,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::legacy_bit",
-      "signal::mask_operation",
-      "signal::previous_hold"
+      "thread::signal::legacy_bit",
+      "thread::signal::mask_operation",
+      "thread::signal::previous_hold"
     ],
     "property": "Selects block/unblock and prior SIG_HOLD from the previous mask, otherwise uses the prior action.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
@@ -1052,9 +1052,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::min_alt_stack",
-      "signal::stack_error",
-      "signal::errno"
+      "thread::signal::min_alt_stack",
+      "thread::signal::stack_error",
+      "thread::signal::errno"
     ],
     "property": "Minimum size, flag and error-order checks.",
     "trust": "Kernel stack frame size, caller-supplied storage, activation and delivery.",
@@ -1066,7 +1066,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "signal::mask_for_abort"
+      "thread::signal::mask_for_abort"
     ],
     "property": "Exact signal-mask bit selection used in termination.",
     "trust": "Reentrant delivery, handler/exit semantics, kernel effects and signal races.",

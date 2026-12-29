@@ -21,8 +21,8 @@ src/errno/strerror.c:__strerror_l	velc-string/src/errors.rs:__strerror_l	3	same	
 src/errno/strerror.c:strerror	velc-string/src/errors.rs:strerror	0	same	tests/strings/errors.c	
 src/errno/strerror.c:strerror_l	velc-string/src/errors.rs:strerror_l	4	same	tests/strings/errors.c	
 src/exit/_Exit.c:_Exit	velc-rt/src/lib.rs:_Exit	1	same	tests/pie/smoke.c	
-src/exit/abort.c:abort	velc-signal/src/standalone.rs:abort	0	same	tests/rng/smoke.c	
-src/exit/abort_lock.c:__abort_lock	velc-signal/src/standalone.rs:ABORT_LOCK	0	same	tests/aarch64/gaps/clone.c	
+src/exit/abort.c:abort	velc-thread/src/signal.rs:abort	0	same	tests/rng/smoke.c	
+src/exit/abort_lock.c:__abort_lock	velc-thread/src/signal.rs:ABORT_LOCK	0	same	tests/aarch64/gaps/clone.c	
 src/exit/assert.c:__assert_fail	velc-stdio/src/assert.rs:__assert_fail	0	same	tests/signal/smoke.c	
 src/exit/at_quick_exit.c:at_quick_exit	velc-rt/src/lib.rs:at_quick_exit	2	same	tests/aarch64/process/exit.c	
 src/exit/atexit.c:__cxa_atexit	velc-rt/src/lib.rs:__cxa_atexit	4	same	tests/exit-registry/fixture.c	
@@ -286,7 +286,7 @@ src/setjmp/aarch64/longjmp.s:longjmp	velc-jump/src/standalone.rs:longjmp	0	same	
 src/setjmp/aarch64/setjmp.s:__setjmp	velc-jump/src/jump.S:__setjmp	0	same	tests/jump/smoke.c	
 src/setjmp/aarch64/setjmp.s:_setjmp	velc-jump/src/jump.S:_setjmp	0	same	tests/jump/smoke.c	
 src/setjmp/aarch64/setjmp.s:setjmp	velc-jump/src/jump.S:setjmp	0	same	tests/jump/smoke.c	
-src/signal/aarch64/restore.s:__restore_rt	velc-signal/src/standalone.rs:__velc_sigreturn	0	same	none: no branch to reach	
+src/signal/aarch64/restore.s:__restore_rt	velc-thread/src/signal.rs:__velc_sigreturn	0	same	none: no branch to reach	
 src/signal/aarch64/sigsetjmp.s:__sigsetjmp	velc-jump/src/jump.S:__sigsetjmp	1	same	tests/jump/smoke.c	
 src/signal/aarch64/sigsetjmp.s:sigsetjmp	velc-jump/src/jump.S:sigsetjmp	1	same	tests/jump/smoke.c	
 src/signal/block.c:__block_all_sigs	velc-base/src/gate.rs:block	0	same	none: no branch to reach	
@@ -298,31 +298,31 @@ src/signal/psiginfo.c:psiginfo	velc-stdio/src/err.rs:psiginfo	0	same	tests/psign
 src/signal/psignal.c:psignal	velc-stdio/src/err.rs:psignal	3	same	tests/aarch64/gaps/points.c	
 src/signal/raise.c:raise	velc-thread/src/mask.rs:raise	0	same	tests/aarch64/gaps/admin.c	
 src/signal/setitimer.c:setitimer	velc-posix/src/posix.rs:setitimer	5	same	tests/timing/smoke.c	
-src/signal/sigaction.c:sigaction	velc-signal/src/standalone.rs:sigaction	14	fixed fix(signal): open the library's signals in a program that starts with them blocked	tests/aarch64/gaps/spawn.c	the same commit has the first pthread_create
+src/signal/sigaction.c:sigaction	velc-thread/src/signal.rs:sigaction	14	fixed fix(signal): open the library's signals in a program that starts with them blocked	tests/aarch64/gaps/spawn.c	the same commit has the first pthread_create
 src/signal/sigaddset.c:sigaddset	velc-thread/src/mask.rs:sigaddset	2	same	tests/aarch64/gaps/aio.c	
-src/signal/sigaltstack.c:sigaltstack	velc-signal/src/standalone.rs:sigaltstack	4	same	tests/signal/smoke.c	
+src/signal/sigaltstack.c:sigaltstack	velc-thread/src/signal.rs:sigaltstack	4	same	tests/signal/smoke.c	
 src/signal/sigandset.c:sigandset	velc-thread/src/mask.rs:sigandset	1	same	tests/sigmask/smoke.c	
 src/signal/sigdelset.c:sigdelset	velc-thread/src/mask.rs:sigdelset	2	same	tests/sigmask/smoke.c	
 src/signal/sigemptyset.c:sigemptyset	velc-thread/src/mask.rs:sigemptyset	4	same	tests/aarch64/gaps/aio.c	
 src/signal/sigfillset.c:sigfillset	velc-thread/src/mask.rs:sigfillset	3	same	tests/aarch64/gaps/ids.c	
-src/signal/sighold.c:sighold	velc-signal/src/standalone.rs:sighold	1	same	tests/signal/xsi.c	
-src/signal/sigignore.c:sigignore	velc-signal/src/standalone.rs:sigignore	0	same	tests/signal/xsi.c	
-src/signal/siginterrupt.c:siginterrupt	velc-signal/src/standalone.rs:siginterrupt	1	same	tests/signal/xsi.c	
+src/signal/sighold.c:sighold	velc-thread/src/signal.rs:sighold	1	same	tests/signal/xsi.c	
+src/signal/sigignore.c:sigignore	velc-thread/src/signal.rs:sigignore	0	same	tests/signal/xsi.c	
+src/signal/siginterrupt.c:siginterrupt	velc-thread/src/signal.rs:siginterrupt	1	same	tests/signal/xsi.c	
 src/signal/sigisemptyset.c:sigisemptyset	velc-thread/src/mask.rs:sigisemptyset	2	same	tests/sigmask/smoke.c	
 src/signal/sigismember.c:sigismember	velc-thread/src/mask.rs:sigismember	1	same	tests/aarch64/gaps/wordexp.c	
 src/signal/siglongjmp.c:siglongjmp	velc-jump/src/jump.S:siglongjmp	0	same	tests/jump/smoke.c	
-src/signal/signal.c:__sysv_signal	velc-signal/src/standalone.rs:__sysv_signal	1	same	none: read only	
-src/signal/signal.c:bsd_signal	velc-signal/src/standalone.rs:bsd_signal	1	same	none: read only	
-src/signal/signal.c:signal	velc-signal/src/standalone.rs:signal	1	same	tests/aarch64/gaps/mq.c	
+src/signal/signal.c:__sysv_signal	velc-thread/src/signal.rs:__sysv_signal	1	same	none: read only	
+src/signal/signal.c:bsd_signal	velc-thread/src/signal.rs:bsd_signal	1	same	none: read only	
+src/signal/signal.c:signal	velc-thread/src/signal.rs:signal	1	same	tests/aarch64/gaps/mq.c	
 src/signal/sigorset.c:sigorset	velc-thread/src/mask.rs:sigorset	1	same	tests/sigmask/smoke.c	
-src/signal/sigpause.c:sigpause	velc-signal/src/standalone.rs:sigpause	1	same	tests/signal/xsi.c	
+src/signal/sigpause.c:sigpause	velc-thread/src/signal.rs:sigpause	1	same	tests/signal/xsi.c	
 src/signal/sigpending.c:sigpending	velc-thread/src/mask.rs:sigpending	0	same	tests/signal/xsi.c	
 src/signal/sigprocmask.c:sigprocmask	velc-thread/src/mask.rs:sigprocmask	1	same	tests/aarch64/gaps/aio.c	
 src/signal/sigqueue.c:sigqueue	velc-thread/src/mask.rs:sigqueue	0	same	tests/threadclock-sigqueue/sdk.c	
-src/signal/sigrelse.c:sigrelse	velc-signal/src/standalone.rs:sigrelse	1	same	tests/signal/xsi.c	
+src/signal/sigrelse.c:sigrelse	velc-thread/src/signal.rs:sigrelse	1	same	tests/signal/xsi.c	
 src/signal/sigrtmax.c:__libc_current_sigrtmax	velc-c/src/signal.rs:__libc_current_sigrtmax	0	same	none: no branch to reach	
 src/signal/sigrtmin.c:__libc_current_sigrtmin	velc-c/src/signal.rs:__libc_current_sigrtmin	0	same	none: no branch to reach	
-src/signal/sigset.c:sigset	velc-signal/src/standalone.rs:sigset	7	same	tests/signal/xsi.c	
+src/signal/sigset.c:sigset	velc-thread/src/signal.rs:sigset	7	same	tests/signal/xsi.c	
 src/signal/sigsetjmp_tail.c:__sigsetjmp_tail	velc-jump/src/jump.S:-	2	same	none: read only	
 src/signal/sigsuspend.c:sigsuspend	velc-thread/src/sigwait.rs:sigsuspend	0	same	tests/aarch64/gaps/aio.c	
 src/signal/sigtimedwait.c:sigtimedwait	velc-thread/src/sigwait.rs:sigtimedwait	10	same	tests/aarch64/gaps/points.c	
