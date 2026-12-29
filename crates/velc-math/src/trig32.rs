@@ -2,13 +2,13 @@
 // See trig32/LICENSE-SUN and trig32/UPSTREAM-SHA256 for notices and pinned provenance.
 //! Independent binary32 kernels for native Rust sinf and cosf.
 #![allow(clippy::needless_range_loop)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{
     add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, mul64 as mul, narrow,
     sub32 as subf, sub64 as sub, to_i32_64 as to_int, to_i64_64 as wide_int, together, widen,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 mod tanf;
 pub use tanf::tanf;
 use vstd::prelude::*;

@@ -4,10 +4,10 @@ use super::{
     PI1, PI2, PI3, PI4, add, addf, divf, float_bits, large, medium, mul, narrow, route, sub, subf,
     widen,
 };
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch::fp::div64 as div;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::div64 as div;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
