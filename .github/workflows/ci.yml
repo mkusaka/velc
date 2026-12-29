@@ -1,7 +1,7 @@
 # Both targets: "prepare" makes the tools and references, and the other jobs use
 # exactly these files. Nothing is taken from an earlier run; main only leaves its
-# tools in a cache for work.yml. On AArch64 every job
-# builds velc again, which takes seconds, and one of them proves it. On x86-64
+# tools in a cache for work.yml. AArch64 shares one SDK and audits those same
+# objects; bounded checks fetch just Kani and its sources in parallel. On x86-64
 # "verify" proves and builds all profiles once, and the tests take its objects,
 # since they link nothing that the verifier did not emit; the wrong versions of
 # the proofs need no objects and start beside it. Each suite reports by
@@ -147,8 +147,8 @@ jobs:
           retention-days: 3
           path: ${{ runner.temp }}/built.tar.zst
   x86_64-mutants:
-    # They need the verifier only and are the longest jobs, so they start with "verify".
-    name: x86_64 / mutants-${{ strategy.job-index }}
+    # The global negative controls also compile their own inputs.
+    name: x86_64 / ${{ matrix.label }}
     needs: [tested, x86_64-prepare]
     if: needs.tested.outputs.run == ''
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
@@ -156,7 +156,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0/6, 1/6, 2/6, 3/6, 4/6, 5/6]
+        include:
+          - {label: mutants-0, part: 0/4}
+          - {label: mutants-1, part: 1/4}
+          - {label: mutants-2, part: 2/4}
+          - {label: mutants-3, part: 3/4}
+          - {label: negative}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -170,11 +175,14 @@ jobs:
           tar -x -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
       - name: Run a part of the wrong versions of make check
-        run: MUTANTS=${{ matrix.part }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 1 'verification/mutants[.]py'
+        env:
+          MUTANTS: ${{ matrix.part }}
+          COMMAND: ${{ matrix.part && 'verification/mutants[.]py' || 'verification/negative[.]sh' }}
+        run: LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 1 "$COMMAND"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: x86_64-mutants-${{ strategy.job-index }}
+          name: x86_64-${{ matrix.label }}
           if-no-files-found: error
           path: result.json
   x86_64-check:
@@ -185,9 +193,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
-        # The wrong versions of the proofs have a job of their own, which does not wait for the objects.
-        commands: ['^(?!.*verification/mutants[.]py)']
+        shard: [0/6, 1/6, 2/6, 3/6, 4/6, 5/6]
+        # The wrong versions of the proofs have jobs of their own, which do not wait for the objects.
+        commands: ['^(?!.*verification/(mutants[.]py|negative[.]sh))']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -210,7 +218,7 @@ jobs:
           lscpu | grep -E 'Model name|Flags' | grep -oE 'Model name.*|avx512f|amx_tile'
           LD_SHOW_AUXV=1 /bin/true | grep MINSIGSTKSZ
       - name: Run a part of the commands of make check
-        run: SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 2 '${{ matrix.commands }}'
+        run: SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 3 '${{ matrix.commands }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -271,6 +279,30 @@ jobs:
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --shipped --velc target/velc
       - name: Replay with the instrumented units
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
+  aarch64-bounded:
+    name: aarch64 / bounded
+    needs: tested
+    if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 350
+    env:
+      WORK: /home/runner/velc-aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned sources and Kani without waiting for Verus
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          tools/aarch64/refs.sh "$WORK/refs" bounded
+      - name: Try the harnesses and wrong versions
+        run: tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$WORK/refs/verus" bounded
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: aarch64-bounded
+          if-no-files-found: error
+          path: ${{ env.WORK }}/run/log/
   aarch64-prepare:
     needs: tested
     if: needs.tested.outputs.prose != 'true'
@@ -283,27 +315,39 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the pinned Verus from source
+      - name: Build the pinned Verus and references
+        shell: bash
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
           mkdir -p "$WORK"
+          mode=checks
+          if [[ $GITHUB_REF == refs/heads/main ]]; then mode=all; fi
+          JOBS=2 tools/aarch64/refs.sh "$WORK/refs" "$mode" & refs=$!
           tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
-      - name: Fetch and build the pinned references
-        run: tools/aarch64/refs.sh "$WORK/refs"
+          wait "$refs"
       - name: Pack
         run: |
           cd "$HOME"
-          # Each machine has its own stable Rust.
-          tar -c --zstd -f "$RUNNER_TEMP/tools.tar.zst" --exclude=velc-aarch64/verus/verus/source/target \
-              --exclude='.rustup/toolchains/stable-*' \
-              velc-aarch64 .cargo/registry .rustup/toolchains
+          # Distribute the release directory, not the compiler build tree or duplicate sources.
+          tar -c -I 'zstd -T2 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
+              --exclude='.rustup/toolchains/stable-*' --exclude=velc-aarch64/refs/kani.tgz \
+              --exclude=velc-aarch64/refs/musl-tree --exclude=velc-aarch64/refs/musl-build \
+              velc-aarch64/verus.path velc-aarch64/verus/verus/source/target-verus/release \
+              velc-aarch64/refs .cargo/registry .rustup/toolchains
+      - name: Build the SDK once, separate from the tools left for work.yml
+        if: needs.tested.outputs.run == ''
+        run: |
+          tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" library
+          tar -c -I 'zstd -T2 -1' -C "$WORK/run" -f "$RUNNER_TEMP/library.tar.zst" objs sdk log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aarch64-tools
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-          path: ${{ runner.temp }}/tools.tar.zst
+          path: |
+            ${{ runner.temp }}/tools.tar.zst
+            ${{ runner.temp }}/library.tar.zst
       - name: Leave the tools to work.yml
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -323,17 +367,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: verify, groups: verify}
-          - {name: bounded, groups: bounded}
+          - {name: verify, groups: audit proofs}
           - {name: mutants-0, groups: mutants, part: 0/4}
           - {name: mutants-1, groups: mutants, part: 1/4}
           - {name: mutants-2, groups: mutants, part: 2/4}
           - {name: mutants-3, groups: mutants, part: 3/4}
-          - {name: contracts, groups: contracts}
+          - {name: contracts, groups: contracts border}
           - {name: interface, groups: abi base threads}
-          - {name: numbers, groups: stdio upstream math}
-          - {name: fuzz, groups: fuzz}
-          - {name: project, groups: project}
+          - {name: numbers, groups: stdio upstream math project}
+          - {name: fuzz, groups: fuzz maps}
           - {name: apps, groups: apps}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -350,8 +392,10 @@ jobs:
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
-      - name: Build, then prove or compare with musl
-        run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" build ${{ matrix.groups }}
+          mkdir -p "$WORK/run"
+          tar -x -C "$WORK/run" -f "$RUNNER_TEMP/library.tar.zst"
+      - name: Prove or compare with musl
+        run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -395,7 +439,7 @@ jobs:
           path: ${{ env.WORK }}/run/mutation/
   passed:
     # Only prose skips both preparations. Prior full evidence on main skips the checks alone.
-    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check, aarch64-mutation]
+    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-bounded, aarch64-check, aarch64-mutation]
     if: always()
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -406,7 +450,7 @@ jobs:
           SCOPE: ${{ needs.tested.result }}
           PROSE: ${{ needs.tested.outputs.prose }}
           TOOLS: ${{ needs.x86_64-prepare.result }} ${{ needs.aarch64-prepare.result }}
-          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }}
+          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-bounded.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }}
         run: |
           echo "prose: ${PROSE:-no}; tools: $TOOLS; checks: $CHECKS; tested before: ${TESTED:-no}"
           test "$SCOPE" = success
