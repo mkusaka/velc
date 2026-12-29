@@ -195,7 +195,6 @@ crates/velc-ldso/src/tables.rs:string	pbt		not-executable	ghost: it returns only
 crates/velc-linux/src/path.rs:ask_directory	pbt	linux/path_calls	ok	
 crates/velc-linux/src/path.rs:fill	pbt	linux/path_buffers	ok	no ensures; the check follows the words beside the function
 crates/velc-linux/src/path.rs:named	pbt	linux/path_names	ok	
-crates/velc-linux/src/path.rs:part	pbt	linux/path_buffers	ok	
 crates/velc-linux/src/path.rs:place	pbt	linux/path_buffers	ok	
 crates/velc-linux/src/path.rs:put	pbt	linux/path_buffers	ok	
 crates/velc-linux/src/path.rs:read_link	pbt	linux/path_calls	ok	

@@ -7,9 +7,9 @@ Results of the x86-64 build are never counted for this target.
 ## Build and check
 
 The host is AArch64 Linux with GCC, G++, binutils, Python 3.11 or later and
-Rust 1.100.1. Verus is release 0.2026.12.13.c2ee748 with Z3 4.16.0. It has no
-release for AArch64 Linux, so `verus.sh` builds the pinned source; a build of
-velc without proofs only needs its `libvstd.rlib`.
+Rust 1.100.1. `verus.sh` downloads and checks the official AArch64 Linux
+release of Verus 0.2026.12.27.fb52791 with Z3 4.16.0. `refs.sh` also fetches
+the matching source for the bounded checks.
 
 ```sh
 VERUS=$(tools/aarch64/verus.sh DIR | tail -n 1)

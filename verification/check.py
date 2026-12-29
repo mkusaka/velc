@@ -68,7 +68,7 @@ if not (summary["success"] and summary["is-verifying-entire-crate"] and
         not summary["encountered-error"] and not summary["encountered-vir-error"] and
         summary["verified"] >= 374 and summary["errors"] == 0):
     raise SystemExit(f"verification incomplete: {summary}")
-if data["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
+if data["verus"]["commit"] != "fb5279106582f89d3b3124a4650f55c31780443c":
     raise SystemExit(f"unreviewed verifier version: {data['verus']}")
 required = ("transfer::move_bytes", "transfer::forward", "transfer::backward",
             "transfer::window", "fill::set_bytes", "compare::compare_bytes", "compare::difference", "compare::scan64", "compare::decoded",

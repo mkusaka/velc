@@ -34,7 +34,7 @@ archive() { # FILE URL SHA256
     echo "$3  $1" | sha256sum --check --quiet -
 }
 bounded() {
-    pinned verus https://github.com/verus-lang/verus.git c2ee7483d80a0141c54b29955b53c1b4f8774bf6
+    pinned verus https://github.com/verus-lang/verus.git fb5279106582f89d3b3124a4650f55c31780443c
     archive kani.tgz https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-aarch64-unknown-linux-gnu.tar.gz \
         dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec
     if [[ ! -e kani ]]; then

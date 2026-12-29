@@ -315,7 +315,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the pinned Verus and references
+      - name: Install the pinned Verus release
         shell: bash
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
@@ -328,11 +328,11 @@ jobs:
       - name: Pack
         run: |
           cd "$HOME"
-          # Distribute the release directory, not the compiler build tree or duplicate sources.
+          # Distribute the release directory, not the archive or duplicate sources.
           tar -c -I 'zstd -T2 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
               --exclude='.rustup/toolchains/stable-*' --exclude=velc-aarch64/refs/kani.tgz \
               --exclude=velc-aarch64/refs/musl-tree --exclude=velc-aarch64/refs/musl-build \
-              velc-aarch64/verus.path velc-aarch64/verus/verus/source/target-verus/release \
+              velc-aarch64/verus.path velc-aarch64/verus/verus-arm64-linux \
               velc-aarch64/refs .cargo/registry .rustup/toolchains
       - name: Build the SDK once, separate from the tools left for work.yml
         if: needs.tested.outputs.run == ''

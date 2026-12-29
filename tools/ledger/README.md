@@ -18,7 +18,7 @@ lines moved.
 ## How it reads the source
 
 `src/` parses each file with `verus_syn`, the parser of the pinned Verus release
-(`dependencies/syn` at `c2ee7483d80a0141c54b29955b53c1b4f8774bf6`; the package
+(`dependencies/syn` at `fb5279106582f89d3b3124a4650f55c31780443c`; the package
 0.0.0-2026-12-06-0432 has the same `src`). So `verus! { ... }` is read by the
 grammar that verifies it. The contents of other macros are read as items,
 statements or expressions. A `macro_rules!` body counts once, with `$name` as a

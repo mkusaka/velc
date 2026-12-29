@@ -121,7 +121,7 @@ units = {
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
         "room": "Room::new Room::set put inside copy cut",
     }),
-    "strtod": (259, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (260, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (83, {
         "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
@@ -232,8 +232,8 @@ units = {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
-    "linux": (63, {
-        "path": "saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
+    "linux": (64, {
+        "path": "part saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
@@ -376,7 +376,7 @@ trust = {
     # malloc and free, the control blocks and the function of the C caller, and the thread that gets a batch.
     ("aio", "list"): {"Operation", "Notice", "obtain", "release", "outcome", "sleep", "begin", "delegate", "notify"},
     # Bytes of a buffer or a new block, the path of the C caller, getcwd and readlink.
-    ("linux", "path"): {"part", "put", "place", "shift", "named", "ask_directory", "read_link", "fill"},
+    ("linux", "path"): {"put", "place", "shift", "named", "ask_directory", "read_link", "fill"},
     # An ioctl that gives a number, and the start of an array.
     ("termios", "standalone"): {"get_ioc", "front"},
     # An array of the call, getgrouplist, and the change in every thread.
@@ -842,7 +842,7 @@ def check_comers(owner, path, source):
 def check_report(prefix, file):
     report = json.loads(Path(file).read_text())
     s = report["verification-results"]
-    if report["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
+    if report["verus"]["commit"] != "fb5279106582f89d3b3124a4650f55c31780443c":
         raise SystemExit("unknown verifier version")
     threshold, modules = units[prefix]
     required = {"::".join(filter(None, ("velc_" + prefix, module, f)))
