@@ -8504,10 +8504,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "subopt::first",
-      "subopt::cursor",
-      "subopt::prefix",
-      "subopt::match_key"
+      "misc::subopt::first",
+      "misc::subopt::cursor",
+      "misc::subopt::prefix",
+      "misc::subopt::match_key"
     ],
     "property": "Verified first token separator, exact next cursor, key match and value offset bounds.",
     "trust": "Raw C pointer and buffer ownership, null-terminated pointer array and exact primitive copies.",

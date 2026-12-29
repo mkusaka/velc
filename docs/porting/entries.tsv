@@ -1858,8 +1858,8 @@ getspnam	aarch64	shadow	code	-	__errno_location getspnam_r malloc velc_shadow::g
 getspnam	x86_64	shadow	code	-	__errno_location getspnam_r malloc velc_shadow::getspnam::RECORD velc_shadow::getspnam::TEXT
 getspnam_r	aarch64	shadow	code	-	!system-call __errno_location __velc_syscall_cp _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen strlen velc_shadow::close_stream
 getspnam_r	x86_64	shadow	code	-	!system-call __errno_location __velc_syscall_cp _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen memset strlen velc_shadow::close_stream
-getsubopt	aarch64	subopt	code	-	strlen
-getsubopt	x86_64	subopt	code	-	strlen
+getsubopt	aarch64	velc_c	code	-	strlen
+getsubopt	x86_64	velc_c	code	-	strlen
 gettext	aarch64	textdomain	code	-	dgettext
 gettext	x86_64	textdomain	code	-	dgettext
 gettid	aarch64	linux	code	-	!system-call __errno_location

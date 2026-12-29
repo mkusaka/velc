@@ -224,7 +224,7 @@ misc/getresgid.c:getresgid	crates/velc-identity/src/standalone.rs:getresgid	0	sa
 misc/getresuid.c:getresuid	crates/velc-identity/src/standalone.rs:getresuid	0	same	tests/getresid/query.c	
 misc/getrlimit.c:getrlimit	crates/velc-execpath/src/standalone.rs:getrlimit	6	same	tests/aarch64/gaps/queries.c	
 misc/getrusage.c:getrusage	crates/velc-execpath/src/standalone.rs:getrusage	6	same	tests/aarch64/gaps/queries.c	
-misc/getsubopt.c:getsubopt	crates/velc-subopt/src/standalone.rs:getsubopt	5	same	tests/aarch64/gaps/texts.c	
+misc/getsubopt.c:getsubopt	crates/velc-misc/src/subopt.rs:getsubopt	5	same	tests/aarch64/gaps/texts.c	
 misc/initgroups.c:initgroups	crates/velc-setxid/src/standalone.rs:initgroups	6	same	tests/aarch64/gaps/accounts.c tests/aarch64/gaps/ids.c	
 misc/ioctl.c:convert_ioctl_struct	-	8	intended: only for 32-bit time_t	none: no counterpart	
 misc/ioctl.c:ioctl	crates/velc-dirfd/src/io.rs:__velc_ioctl	6	same	tests/aarch64/gaps/points.c	

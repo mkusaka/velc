@@ -25,7 +25,6 @@ units = {
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
     "makeshim": (6, {"":"index cap give"}),
-    "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
     "mntent": (18, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
@@ -542,6 +541,8 @@ LOCKS = (
 WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
                    r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
 crate_words = {
+    "velc-misc/src/subopt.rs": {"unsafe": 9},
+    "velc-c/src/stdlib.rs": {"unsafe": 3, "no_mangle": 1, "extern": 1},
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
@@ -694,6 +695,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-math", "aarch64"): (236, MATH),
                 ("velc-math", "x86_64"): (262, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (6, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room") for m in ("aarch64", "x86_64")},
+                **{("velc-misc", m): (6, "subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (12, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

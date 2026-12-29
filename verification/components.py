@@ -21,7 +21,6 @@ STATIC = {
     "confquery": "confquery",
     "sync": "sync",
     "getopt": "getopt",
-    "subopt": "subopt",
     "dirfd": "dirfd",
     "glob": "glob",
     "net": "net",
