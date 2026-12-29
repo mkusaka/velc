@@ -71,17 +71,17 @@ crates/velc-boot/src/lib.rs:publish	common	e622420c02a4	velc-boot/pie_stores
 crates/velc-boot/src/lib.rs:relocation	common	c685335e4b96	velc-boot/pie_loads	
 crates/velc-boot/src/lib.rs:seal	common	83ef52fd0083	velc-boot/pie_seal	
 crates/velc-bytes/src/dup.rs:allocate	common	7162b49e3cbe	velc-bytes/dup_allocate	
-crates/velc-cat/src/gettext.rs:Block::bytes	common	325d313e2aa3	cat/owned_block	
-crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	d71198682110	cat/owned_block	
+crates/velc-cat/src/gettext.rs:Block::bytes	common	2ff33352b794	cat/owned_block	
+crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	a68267181270	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	
 crates/velc-cat/src/gettext.rs:discard	common	1902f5540908	cat/owned_block	
-crates/velc-cat/src/gettext.rs:translation	common	a111526df0b5	cat/translation_is_inside cat/translation_is_found	
+crates/velc-cat/src/gettext.rs:translation	common	aa7fc0ab160c	cat/translation_is_inside cat/translation_is_found	
 crates/velc-cat/src/standalone.rs:Handle::given	common	ee293592c561		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-cat/src/standalone.rs:Region::body	common	b4b47a245268	cat/cat_region	
+crates/velc-cat/src/standalone.rs:Region::body	common	68c0876759d0	cat/cat_region	
 crates/velc-cat/src/standalone.rs:Region::protect	common	62b02503650c	cat/cat_region	
 crates/velc-cat/src/standalone.rs:Region::unmap	common	c049800ad910	cat/cat_region	
 crates/velc-cat/src/standalone.rs:close_file	common	916ec17c1268	cat/cat_files	
-crates/velc-cat/src/standalone.rs:contents	common	f4cd73a1cd70	cat/cat_region	
+crates/velc-cat/src/standalone.rs:contents	common	cf0063ba2c33	cat/cat_region	
 crates/velc-cat/src/standalone.rs:e	common	e6d259f5c326	cat/cat_errno	
 crates/velc-cat/src/standalone.rs:err	common	4ddb8128cbd6	cat/cat_errno	
 crates/velc-cat/src/standalone.rs:fill	common	553cc6f51e04	cat/cat_files	
@@ -186,11 +186,11 @@ crates/velc-lock/src/word.rs:word!::$module::exchange	common	545e8a8d61e9	velc-l
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	bde8ac7715d9	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	common	387a5484aff2	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::swap	common	9df68180c317	velc-lock/signed_word velc-lock/unsigned_word	
-crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	bbb613b7674e	mb/marks_of_odd_bytes	
-crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	048c1384ca18	mb/widen_16	
-crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	7a849d7d2db1	mb/widen_two_4	
-crates/velc-mb/src/wide16_aarch64.rs:widen8	aarch64	1789c1fdbd46	mb/widen_two_8	
-crates/velc-mb/src/wide16_aarch64.rs:zero_marks	aarch64	2548e40c209d	mb/marks_of_zeros	
+crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	f2fd4e2c45a3	mb/marks_of_odd_bytes	
+crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	5ecd4685acaf	mb/widen_16	
+crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	dd3847cb058a	mb/widen_two_4	
+crates/velc-mb/src/wide16_aarch64.rs:widen8	aarch64	d699fe66dc3c	mb/widen_two_8	
+crates/velc-mb/src/wide16_aarch64.rs:zero_marks	aarch64	7268583af9f4	mb/marks_of_zeros	
 crates/velc-mem/src/compare.rs:equal_group	common	ebc9fccc7705	core/group128	
 crates/velc-mem/src/compare.rs:group_absent	aarch64	2ca210edd449	core/group_without	
 crates/velc-mem/src/compare.rs:key_marks	aarch64	f383a1bca62b	core/aligned_key	

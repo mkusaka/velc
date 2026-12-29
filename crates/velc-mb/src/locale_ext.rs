@@ -2,7 +2,7 @@
 #![cfg_attr(test, allow(dead_code))]
 use super::locale_map::{self, C_UTF8, CATEGORIES, Map};
 use super::set_errno;
-use core::ffi::{CStr, c_char, c_void};
+use core::ffi::{CStr, c_char};
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use vstd::prelude::*;
@@ -95,11 +95,7 @@ fn selected<'a>() -> &'a AtomicPtr<Locale> {
     // SAFETY: the word of the record that only this file uses.
     unsafe { &*record(168).cast() }
 }
-unsafe extern "C" {
-    #[link_name = "__velc_free"]
-    fn free(p: *mut c_void);
-}
-core::arch::global_asm!(".hidden __velc_free");
+use velc_alloc::private::free;
 fn global() -> *mut Locale {
     core::ptr::without_provenance_mut(usize::MAX)
 }

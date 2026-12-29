@@ -145,8 +145,6 @@ unsafe extern "C" {
     fn __velc_tls_reset();
     fn __velc_robust_cleanup() -> i32;
     fn __velc_stdio_thread_end();
-    // The text of `dlerror` is the library's own.
-    fn __velc_free(p: *mut c_void);
     #[cfg_attr(not(test), link_name = "__velc_attr_init")]
     fn pthread_attr_init(attr: *mut Attr) -> i32;
     fn __velc_syscall_cp(
@@ -161,7 +159,8 @@ unsafe extern "C" {
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
-core::arch::global_asm!(".hidden __velc_free");
+// The text of `dlerror` is the library's own.
+use velc_alloc::private::free as __velc_free;
 // A program without streams does not need stdio, whose function takes the place of this one.
 core::arch::global_asm!(
     ".pushsection .text.__velc_stdio_thread_end_default,\"ax\",@progbits",

@@ -5,22 +5,18 @@ use super::{
 };
 use core::{
     cell::Cell,
-    ffi::{CStr, c_char, c_void},
+    ffi::{CStr, c_char},
     ptr::{null, null_mut},
     slice,
 };
 use velc_lock::sleeping::{self, Lock};
 use vstd::prelude::*;
 unsafe extern "C" {
-    // Its own memory, as in musl: a malloc of the program may call this unit.
-    #[link_name = "__velc_malloc"]
-    fn malloc(n: usize) -> *mut c_void;
-    #[link_name = "__velc_free"]
-    fn free(p: *mut c_void);
     /// Null in the C locale. Equal names share one permanent pointer.
     fn __velc_locale_name(category: i32) -> *const c_char;
 }
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+// Its own memory, as in musl: a malloc of the program may call this unit.
+use velc_alloc::private::{free, malloc};
 const CATEGORIES: [&[u8]; 6] = [
     b"LC_CTYPE",
     b"LC_NUMERIC",
