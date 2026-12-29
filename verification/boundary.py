@@ -24,7 +24,12 @@ EXPECTED_LINKER_ATTRS = {
                                      "pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "
                                      "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared "
                                      "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy pthread_attr_setschedparam "
-                                     "pthread_attr_setstack pthread_attr_setstacksize pthread_rwlockattr_setpshared"),
+                                     "pthread_attr_setstack pthread_attr_setstacksize pthread_rwlockattr_setpshared "
+                                     "pthread_attr_getdetachstate pthread_attr_getguardsize pthread_attr_getinheritsched pthread_attr_getschedparam "
+                                     "pthread_attr_getschedpolicy pthread_attr_getscope pthread_attr_getstack pthread_attr_getstacksize "
+                                     "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
+                                     "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared "
+                                     "pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
@@ -419,7 +424,7 @@ def inspect(path, data):
             if path in (
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
                 "crates/velc-wait/src/c11.rs",
-            ) or (path == "crates/velc-c/src/pthread.rs" and not re.match(r'\s*pub extern "C" fn pthread_\w+_set\w+\(', tail)):
+            ) or (path == "crates/velc-c/src/pthread.rs" and not re.match(r'\s*pub extern "C" fn pthread_(?:\w+_(?:get|set)\w+|rwlockattr_init)\(', tail)):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[unsafe(no_mangle)]" or not decl or m[1] != decl[1]:

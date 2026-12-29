@@ -549,10 +549,10 @@ crate_words = {
     "velc-c/src/setjmp.rs": {"unsafe": 6, "extern": 2, "no_mangle": 2, "verifier::assume_unsupported_attributes": 2, "global_asm!": 2, "include_str!": 2},
     "velc-thread/src/signal.rs": {"unsafe": 31, "extern": 2, "global_asm!": 2, "asm!": 5, "no_mangle": 3, "assume_init": 1},
     "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
-    "velc-thread/src/rwlock.rs": {"unsafe": 15, "verifier::external_body": 4, "assume_new": 2,
+    "velc-thread/src/rwlock.rs": {"unsafe": 11, "verifier::external_body": 4, "assume_new": 2,
                                  "verifier::exec_allows_no_decreases_clause": 2, "asm!": 1},
-    "velc-c/src/pthread.rs": {"unsafe": 111, "extern": 48, "no_mangle": 48, "global_asm!": 4, "link_section": 9,
-                              "verifier::assume_unsupported_attributes": 20},
+    "velc-c/src/pthread.rs": {"unsafe": 97, "extern": 58, "no_mangle": 58, "global_asm!": 4, "link_section": 11,
+                              "verifier::assume_unsupported_attributes": 40},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
@@ -664,8 +664,14 @@ SETTERS = ("pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_se
            "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared "
            "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy pthread_attr_setschedparam "
            "pthread_attr_setstack pthread_attr_setstacksize pthread_rwlockattr_setpshared")
+GETTERS = ("pthread_attr_getdetachstate pthread_attr_getguardsize pthread_attr_getinheritsched pthread_attr_getschedparam "
+           "pthread_attr_getschedpolicy pthread_attr_getscope pthread_attr_getstack pthread_attr_getstacksize "
+           "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
+           "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared")
+PLAIN_ATTR = SETTERS + " " + GETTERS + " pthread_rwlockattr_init"
+ATTR_ENTRIES = PLAIN_ATTR + " pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init"
 ENTRIES = "pthread::pthread_rwlockattr_destroy pthread::pthread_rwlock_destroy setjmp::__sigsetjmp_tail setjmp::longjmp signal::__libc_current_sigrtmin signal::__libc_current_sigrtmax pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
-ENTRIES += " math::nan math::nanf" + "".join(f" pthread::{name}" for name in SETTERS.split())
+ENTRIES += " math::nan math::nanf" + "".join(f" pthread::{name}" for name in ATTR_ENTRIES.split())
 ALLOC = ("allocator::malloc_usable_size guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::contended usable::lookup memory::Bytes::split "
          "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
          "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
@@ -696,7 +702,7 @@ crate_proofs = {**{("velc-thread", m): (163, ATTRIBUTES + " rwlock::rwlockattr_s
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (236, MATH),
                 ("velc-math", "x86_64"): (262, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
-                **{("velc-c", m): (30, ENTRIES) for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (50, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -872,13 +878,13 @@ def check_file(owner, path, prefix):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
-            setters = [name for name in funcs if name in SETTERS.split()] if prefix == "velc-c" else []
-            funcs = [name for _, name in pairs] + setters
+            plain = [name for name in funcs if name in PLAIN_ATTR.split()] if prefix == "velc-c" else []
+            funcs = [name for _, name in pairs] + plain
         exports = {
             "velc-alloc": "malloc free malloc_usable_size",
             "velc-c": {"setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
-                       "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + SETTERS,
+                       "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,
                        "math": "nan nanf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
