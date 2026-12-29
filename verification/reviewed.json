@@ -8896,7 +8896,7 @@
     "sha256": "daf44084e7cd46acb63a647ca2103a82a461a9047032f43eb08a955c9e57ddd2"
   },
   "tools/ledger/ledger.py": {
-    "sha256": "168e194c5d380b14be259df2a59e5f6aa207525d52f62298ce63526b3b6311a5"
+    "sha256": "b87ffc7c4379501c689e9040b0a47f13081596a369167663e3a194ddc6130ac4"
   },
   "tools/package_sdk.py": {
     "sha256": "4157eaba8714fc25a5ff5dbe5a3f089a2df13f92b6d373b9e82efd6961d69814"
@@ -9144,7 +9144,7 @@
     "sha256": "440682d339b64453804e306c88bca5ce14827a0ad9190a2cf06976ff50dcc7cc"
   },
   "verification/proof_map.py": {
-    "sha256": "42b1598d65680c85e1f9dd517dc076d70fe09a75da2ef3c0d28151059d7d121a"
+    "sha256": "04f6a78f1d41e5003059a2054e5efc2c18d5c634f851b39c735597ec50ea4495"
   },
   "verification/real-math/README.md": {
     "sha256": "bb08d8825e58c9e9368664075c13ed6ccc5c484bc0aa2b051398adea9380a00f"
