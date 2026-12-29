@@ -31,3 +31,4 @@ pub mod select80;
 pub mod significand;
 pub mod sqrt;
 pub mod trig;
+pub mod trig32;

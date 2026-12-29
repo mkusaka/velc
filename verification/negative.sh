@@ -72,7 +72,7 @@ done
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == signal || $unit == jump ]]; then src_unit=thread; fi
-    if [[ $unit == trig || $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
+    if [[ $unit == trig || $unit == trig32 || $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
@@ -193,7 +193,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/if a>=0x42b00000 {3}/if a>=0x42b00000 {4}/' "$work/$source_file"
             ;;
         trig32)
-            source_file=standalone.rs
+            source_file=trig32.rs
             sed -i 's/if z<=4 {Some(z+k)}/if z<=3 {Some(z+k)}/' "$work/$source_file"
             ;;
         sqrt)
@@ -340,7 +340,7 @@ test ! -e "$temp/wctype-gap.o"
 grep -Fq 'E0080' "$temp/wctype-gap.log"
 echo 'PASS wide table partition: gap rejected during constant evaluation; no emitted object'
 
-python3 verification/trig32_certificate.py crates/velc-trig32/src/standalone.rs
+python3 verification/trig32_certificate.py crates/velc-math/src/trig32.rs
 
 python3 verification/trig_certificate.py crates/velc-math/src/trig.rs
 sed 's/0xA2F983/0xA2F982/' crates/velc-math/src/trig.rs >"$temp/corrupt-trig.rs"
@@ -589,9 +589,10 @@ echo 'PASS inverse32 intentional proof failure, no emitted object'
 
 # Check the actual parity decision for the tanf reciprocal path.
 mkdir -p "$temp/tanf"
-cp crates/velc-trig32/src/{standalone.rs,tanf.rs} "$temp/tanf/"
+cp crates/velc-math/src/trig32.rs "$temp/tanf/standalone.rs"
+cp crates/velc-math/src/trig32/tanf.rs "$temp/tanf/"
 sed -i 's/^    n\&1!=0$/    n\&2!=0/;s/^    n \& 1 != 0$/    n \& 2 != 0/' "$temp/tanf/tanf.rs"
-! cmp -s crates/velc-trig32/src/tanf.rs "$temp/tanf/tanf.rs"
+! cmp -s crates/velc-math/src/trig32/tanf.rs "$temp/tanf/tanf.rs"
 if verus --output-json --compile --crate-name velc_trig32 --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
     -Ccodegen-units=1 --emit obj -o "$temp/tanf.o" "$temp/tanf/standalone.rs" \
@@ -699,17 +700,15 @@ echo 'PASS hypot80 intentional proof failure, no emitted object'
 
 # The executable paired tiny paths must retain their own reference cutoffs.
 for leaf in trig trig32; do
+    mkdir -p "$temp/sincos-$leaf"
+    cp "crates/velc-math/src/$leaf.rs" "$temp/sincos-$leaf/standalone.rs"
     if [[ $leaf == trig ]]; then
-        mkdir -p "$temp/sincos-$leaf"
-        cp crates/velc-math/src/trig.rs "$temp/sincos-$leaf/standalone.rs"
         sed -i '/^ if ix<0x00100000 {0}/s/0x3e46a09e/0x3e500000/' "$temp/sincos-$leaf/standalone.rs"
     else
-        stage_suffix_owner "sincos-$leaf" "$leaf"
+        cp crates/velc-math/src/trig32/tanf.rs "$temp/sincos-$leaf/"
         sed -i 's/^{ a<0x00100000 }$/{ a<0x00800000 }/' "$temp/sincos-$leaf/standalone.rs"
     fi
-    source_file="crates/velc-$leaf/src/standalone.rs"
-    if [[ $leaf == trig ]]; then source_file=crates/velc-math/src/trig.rs; fi
-    ! cmp -s "$source_file" "$temp/sincos-$leaf/standalone.rs"
+    ! cmp -s "crates/velc-math/src/$leaf.rs" "$temp/sincos-$leaf/standalone.rs"
     if verus --output-json --compile --crate-name "velc_$leaf" --crate-type lib \
         --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
         -Ccodegen-units=1 --emit obj -o "$temp/sincos-$leaf.o" "$temp/sincos-$leaf/standalone.rs" \

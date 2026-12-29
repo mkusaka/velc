@@ -565,10 +565,10 @@ __velc_legacy_fini	aarch64	runtime	code	-	velc_runtime::runtime::LEGACY_FINI
 __velc_legacy_fini	x86_64	runtime	code	-	velc_runtime::runtime::LEGACY_FINI
 __velc_legacy_init	aarch64	runtime	code	-	velc_runtime::runtime::LEGACY_INIT
 __velc_legacy_init	x86_64	runtime	code	-	velc_runtime::runtime::LEGACY_INIT
-__velc_lgamma_cosdf	aarch64	trig32	code	-	velc_trig32::C
-__velc_lgamma_cosdf	x86_64	trig32	code	-	-
-__velc_lgamma_sindf	aarch64	trig32	code	-	velc_trig32::S
-__velc_lgamma_sindf	x86_64	trig32	code	-	-
+__velc_lgamma_cosdf	aarch64	velc_c	code	-	velc_math::trig32::C
+__velc_lgamma_cosdf	x86_64	velc_c	code	-	-
+__velc_lgamma_sindf	aarch64	velc_c	code	-	velc_math::trig32::S
+__velc_lgamma_sindf	x86_64	velc_c	code	-	-
 __velc_lgammal_cos	x86_64	trig80	code	-	velc_trig80::refine80
 __velc_lgammal_r	aarch64	quad	code	__lgammal_r lgammal_r	<velc_quad::soft::Q>::narrow lgamma_r
 __velc_lgammal_sin	x86_64	trig80	code	-	-
@@ -1162,8 +1162,8 @@ copysignl	aarch64	quad	code	-	-
 copysignl	x86_64	velc_c	code	-	__velc_copy_sign80
 cos	aarch64	velc_c	code	-	velc_math::trig::trig
 cos	x86_64	velc_c	code	-	velc_math::trig::trig
-cosf	aarch64	trig32	code	-	velc_trig32::trig
-cosf	x86_64	trig32	code	-	velc_trig32::trig
+cosf	aarch64	velc_c	code	-	velc_math::trig32::trig
+cosf	x86_64	velc_c	code	-	velc_math::trig32::trig
 cosh	aarch64	hyper	code	-	exp expm1
 cosh	x86_64	hyper	code	-	exp expm1
 coshf	aarch64	hyper	code	-	expf expm1f
@@ -3244,12 +3244,12 @@ sin	aarch64	velc_c	code	-	velc_math::trig::trig
 sin	x86_64	velc_c	code	-	velc_math::trig::trig
 sincos	aarch64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
 sincos	x86_64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
-sincosf	aarch64	trig32	code	-	velc_trig32::C velc_trig32::S velc_trig32::large velc_trig32::medium
-sincosf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
+sincosf	aarch64	velc_c	code	-	velc_math::trig32::C velc_math::trig32::S velc_math::trig32::large velc_math::trig32::medium
+sincosf	x86_64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
 sincosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
 sincosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
-sinf	aarch64	trig32	code	-	velc_trig32::trig
-sinf	x86_64	trig32	code	-	velc_trig32::trig
+sinf	aarch64	velc_c	code	-	velc_math::trig32::trig
+sinf	x86_64	velc_c	code	-	velc_math::trig32::trig
 sinh	aarch64	hyper	code	-	exp expm1
 sinh	x86_64	hyper	code	-	exp expm1
 sinhf	aarch64	hyper	code	-	expf expm1f
@@ -3444,8 +3444,8 @@ system	aarch64	stdio	code	-	__environ __errno_location __velc_cancel_mode_metada
 system	x86_64	stdio	code	-	__environ __errno_location __velc_cancel_mode_metadata __velc_stream_enter __velc_stream_leave memcpy posix_spawn posix_spawnattr_destroy posix_spawnattr_init posix_spawnattr_setflags posix_spawnattr_setsigdefault posix_spawnattr_setsigmask pthread_testcancel sigaction sigprocmask velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::popen::SYSTEM waitpid
 tan	aarch64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
 tan	x86_64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
-tanf	aarch64	trig32	code	-	velc_trig32::large velc_trig32::medium
-tanf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
+tanf	aarch64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
+tanf	x86_64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
 tanh	aarch64	hyper	code	-	expm1
 tanh	x86_64	hyper	code	-	expm1
 tanhf	aarch64	hyper	code	-	expm1f

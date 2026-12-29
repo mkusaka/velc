@@ -390,3 +390,34 @@ extern "C" fn __velc_gamma_sin(x: f64) -> f64 {
 extern "C" fn __velc_gamma_cos(x: f64) -> f64 {
     velc_math::trig::gamma_cos(x)
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sinf(x: f32) -> f32 {
+    velc_math::trig32::sinf(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cosf(x: f32) -> f32 {
+    velc_math::trig32::cosf(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn tanf(x: f32) -> f32 {
+    velc_math::trig32::tanf(x)
+}
+
+/// # Safety
+/// Both pointers must be suitably aligned and writable for one `f32`.
+/// They may address the same object, in which case cosine is the final value.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sincosf(x: f32, s: *mut f32, c: *mut f32) {
+    unsafe { velc_math::trig32::sincosf(x, s, c) }
+}
+
+global_asm!(".hidden __velc_lgamma_sindf", ".hidden __velc_lgamma_cosdf");
+#[unsafe(no_mangle)]
+extern "C" fn __velc_lgamma_sindf(x: f64) -> f32 {
+    velc_math::trig32::lgamma_sindf(x)
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_lgamma_cosdf(x: f64) -> f32 {
+    velc_math::trig32::lgamma_cosdf(x)
+}

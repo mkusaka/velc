@@ -61,7 +61,7 @@ search_probe	velc_search	search_probe/crates/velc-search/src/standalone.rs	searc
 selection	velc_sel	selection/standalone.rs	selection/selection.rs	crates/velc-math/src/selection.rs
 signal	velc_thread	signal/crates/velc-thread/src/lib.rs	signal/crates/velc-thread/src/signal.rs	crates/velc-thread/src/signal.rs
 sincos-trig	velc_trig	sincos-trig/standalone.rs	sincos-trig/standalone.rs	crates/velc-math/src/trig.rs
-sincos-trig32	velc_trig32	sincos-trig32/standalone.rs	sincos-trig32/standalone.rs	crates/velc-trig32/src/standalone.rs
+sincos-trig32	velc_trig32	sincos-trig32/standalone.rs	sincos-trig32/standalone.rs	crates/velc-math/src/trig32.rs
 sort	velc	crates/velc-ffi/src/lib.rs	crates/velc-sort/src/lib.rs	crates/velc-sort/src/lib.rs
 sqrt	velc_math	sqrt/crates/velc-math/src/lib.rs	sqrt/crates/velc-math/src/sqrt.rs	crates/velc-math/src/sqrt.rs
 stdio	velc_stdio	stdio/crates/velc-stdio/src/standalone.rs	stdio/crates/velc-stdio/src/vararg_verified.rs	crates/velc-stdio/src/vararg_verified.rs
@@ -76,12 +76,12 @@ stdio_wprintf	velc_stdio	stdio_wprintf/crates/velc-stdio/src/standalone.rs	stdio
 stdio_wprintf_ptr	velc_stdio	stdio_wprintf_ptr/crates/velc-stdio/src/standalone.rs	stdio_wprintf_ptr/crates/velc-stdio/src/wide_print.rs	crates/velc-stdio/src/wide_print.rs
 strftime	velc_strftime	strftime/crates/velc-strftime/src/standalone.rs	strftime/crates/velc-strftime/src/standalone.rs	crates/velc-strftime/src/standalone.rs
 sync	velc_sync	sync/crates/velc-sync/src/standalone.rs	sync/crates/velc-sync/src/state.rs	crates/velc-sync/src/state.rs
-tanf	velc_trig32	tanf/standalone.rs	tanf/tanf.rs	crates/velc-trig32/src/tanf.rs
+tanf	velc_trig32	tanf/standalone.rs	tanf/tanf.rs	crates/velc-math/src/trig32/tanf.rs
 termios	velc_termios	termios/crates/velc-termios/src/standalone.rs	termios/crates/velc-termios/src/standalone.rs	crates/velc-termios/src/standalone.rs
 tmpfile	velc_tmpfile	tmpfile/crates/velc-tmpfile/src/standalone.rs	tmpfile/crates/velc-tmpfile/src/standalone.rs	crates/velc-tmpfile/src/standalone.rs
 toward	velc_toward	toward/standalone.rs	toward/toward.rs	crates/velc-math/src/toward.rs
 transfer	velc	crates/velc-ffi/src/lib.rs	crates/velc-mem/src/lib.rs	crates/velc-mem/src/lib.rs
 trig	velc_math	trig/crates/velc-math/src/lib.rs	trig/crates/velc-math/src/trig.rs	crates/velc-math/src/trig.rs
-trig32	velc_trig32	trig32/crates/velc-trig32/src/standalone.rs	trig32/crates/velc-trig32/src/standalone.rs	crates/velc-trig32/src/standalone.rs
+trig32	velc_math	trig32/crates/velc-math/src/lib.rs	trig32/crates/velc-math/src/trig32.rs	crates/velc-math/src/trig32.rs
 wctype	velc_wctype	wctype/crates/velc-wctype/src/standalone.rs	wctype/crates/velc-wctype/src/standalone.rs	crates/velc-wctype/src/standalone.rs
 x87round	velc_x87round	x87round/standalone.rs	x87round/standalone.rs	crates/velc-x87round/src/standalone.rs

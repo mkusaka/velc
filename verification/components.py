@@ -66,7 +66,6 @@ STATIC = {
     "termios": "termios",
     "wctype": "wctype",
     "tmpfile": "tmpfile",
-    "trig32": "trig32",
     "gamma80": "gamma80",
     "pow80": "pow80",
     "trig80": "trig80",
