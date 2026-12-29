@@ -40,7 +40,9 @@ LINK = {"ldso": ["-Wl,--allow-multiple-definition", "-Wl,--defsym=_DYNAMIC=0"]}
 
 def units():
     """{unit or crate: (root source, crate name, edition, flags)} as the release has them, and the sequences."""
-    own = {c: (f"crates/{c}/src/lib.rs", c.replace("-", "_"), "2024", []) for c in crates.graph()}
+    # Match the archive's Rust names so a caller of the key table uses the tested
+    # crate rather than loading a second copy of the table and its exit hook.
+    own = {c: (f"crates/{c}/src/lib.rs", c.replace("-", "_"), "2024", ["-Cmetadata=velc"]) for c in crates.graph()}
     return {"sequences": ("contracts/sequences.rs", "sequences", "2024", []), **own, **shipped()}
 
 
