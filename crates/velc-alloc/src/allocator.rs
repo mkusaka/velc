@@ -222,7 +222,7 @@ pub(super) tracked struct Live {
 }
 
 impl Live {
-    pub(super) open spec fn holds(self, p: *mut u8, size: usize) -> bool {
+    pub(super) open spec fn holds_resized_block(self, p: *mut u8, size: usize) -> bool {
         self.block is Some && self.block->0.valid() && self.block->0.at(p) && self.block->0.size() == size
     }
 }
@@ -232,7 +232,7 @@ impl Live {
 fn block_for(size: usize, Tracked(live): Tracked<&mut Live>) -> (p: *mut u8)
     ensures
         p@.addr == 0 ==> *final(live) == *old(live),
-        p@.addr != 0 ==> final(live).holds(p, size),
+        p@.addr != 0 ==> final(live).holds_resized_block(p, size),
 {
     let tracked mut place = Place { own: None };
     let p = malloc(size, Tracked(&mut place));
@@ -390,7 +390,7 @@ pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(live): 
     requires super::block::returned(p, old(live).block),
     ensures
         r@.addr == 0 ==> *final(live) == *old(live),
-        r@.addr != 0 ==> final(live).holds(r, size),
+        r@.addr != 0 ==> final(live).holds_resized_block(r, size),
         r@.addr != 0 && p@.addr != 0 ==> super::resize_tx::kept(old(live).block->0, final(live).block->0, size),
 {
     if p.addr() == 0 { return block_for(size, Tracked(live)); }

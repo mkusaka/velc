@@ -138,7 +138,7 @@ pub(super) fn reallocate_live(p: *mut u8, size: usize, Tracked(live): Tracked<&m
     requires old(live).block is Some, old(live).block->0.valid(), old(live).block->0.at(p),
     ensures
         r@.addr == 0 ==> *final(live) == *old(live),
-        r@.addr != 0 ==> final(live).holds(r, size) && kept(old(live).block->0, final(live).block->0, size),
+        r@.addr != 0 ==> final(live).holds_resized_block(r, size) && kept(old(live).block->0, final(live).block->0, size),
 {
     let (next, Tracked(new)) = execute(p, size, Tracked(live.block.tracked_take()));
     proof { live.block = Some(new); }
