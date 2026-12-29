@@ -15,11 +15,11 @@ decomp-values	velc_math_decomp	decomp-values/lib.rs	decomp-values/decomp.rs	crat
 dl	velc_dl	dl/crates/velc-dl/src/standalone.rs	dl/crates/velc-dl/src/standalone.rs	crates/velc-dl/src/standalone.rs
 erf	velc_erf	erf/standalone.rs	erf/standalone.rs	crates/velc-erf/src/standalone.rs
 event	velc_event	event/crates/velc-event/src/standalone.rs	event/crates/velc-event/src/standalone.rs	crates/velc-event/src/standalone.rs
-exp	velc_exp	exp/crates/velc-exp/src/standalone.rs	exp/crates/velc-exp/src/standalone.rs	crates/velc-exp/src/standalone.rs
-exp2-exp	velc_exp	exp2-exp/standalone.rs	exp2-exp/standalone.rs	crates/velc-exp/src/standalone.rs
-exp2-float32	velc_float32	exp2-float32/standalone.rs	exp2-float32/standalone.rs	crates/velc-float32/src/standalone.rs
-exp80	velc_exp80	exp80/standalone.rs	exp80/standalone.rs	crates/velc-exp80/src/standalone.rs
-float32	velc_float32	float32/crates/velc-float32/src/standalone.rs	float32/crates/velc-float32/src/standalone.rs	crates/velc-float32/src/standalone.rs
+exp	velc_math	exp/crates/velc-math/src/lib.rs	exp/crates/velc-math/src/exp.rs	crates/velc-math/src/exp.rs
+exp2-exp	velc_math	exp2-exp/crates/velc-math/src/lib.rs	exp2-exp/crates/velc-math/src/exp.rs	crates/velc-math/src/exp.rs
+exp2-float32	velc_math	exp2-float32/crates/velc-math/src/lib.rs	exp2-float32/crates/velc-math/src/float32.rs	crates/velc-math/src/float32.rs
+exp80	velc_math	exp80/crates/velc-math/src/lib.rs	exp80/crates/velc-math/src/exp80.rs	crates/velc-math/src/exp80.rs
+float32	velc_math	float32/crates/velc-math/src/lib.rs	float32/crates/velc-math/src/float32.rs	crates/velc-math/src/float32.rs
 fmod	velc_math	fmod/crates/velc-math/src/lib.rs	fmod/crates/velc-math/src/fmod.rs	crates/velc-math/src/fmod.rs
 fsstat	velc_fsstat	fsstat/crates/velc-fsstat/src/standalone.rs	fsstat/crates/velc-fsstat/src/standalone.rs	crates/velc-fsstat/src/standalone.rs
 glob	velc_glob	glob/crates/velc-glob/src/standalone.rs	glob/crates/velc-glob/src/standalone.rs	crates/velc-glob/src/standalone.rs
@@ -46,7 +46,7 @@ netdb	velc_netdb	netdb/crates/velc-netdb/src/standalone.rs	netdb/crates/velc-net
 boot	velc_boot	boot/crates/velc-boot/src/lib.rs	boot/crates/velc-boot/src/lib.rs	crates/velc-boot/src/lib.rs
 pow	velc_pow	pow/crates/velc-pow/src/standalone.rs	pow/crates/velc-pow/src/standalone.rs	crates/velc-pow/src/standalone.rs
 pow_mask	velc_pow	pow_mask/crates/velc-pow/src/standalone.rs	pow_mask/crates/velc-pow/src/standalone.rs	crates/velc-pow/src/standalone.rs
-powf	velc_float32	powf/standalone.rs	powf/powf.rs	crates/velc-float32/src/powf.rs
+powf	velc_math	powf/crates/velc-math/src/lib.rs	powf/crates/velc-math/src/float32/powf.rs	crates/velc-math/src/float32/powf.rs
 procfd	velc_procfd	procfd/crates/velc-procfd/src/standalone.rs	procfd/crates/velc-procfd/src/standalone.rs	crates/velc-procfd/src/standalone.rs
 random	velc_random	random/crates/velc-random/src/standalone.rs	random/crates/velc-random/src/standalone.rs	crates/velc-random/src/standalone.rs
 remquo	velc_math	remquo/crates/velc-math/src/lib.rs	remquo/crates/velc-math/src/remquo.rs	crates/velc-math/src/remquo.rs

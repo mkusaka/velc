@@ -1,10 +1,10 @@
 //! Native binary32 power. Scalar Arm MIT algorithm as pinned by musl 1.2.6.
 //! Existing verified exp2 table is reused; no symbol forwarding to another libc.
 use super::{add, addf, divf, exp_scale, float_bits, mul, mulf, narrow, sub, subf, widen};
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::bits64 as dbl_bits;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::bits64 as dbl_bits;
 use vstd::prelude::*;
 
 verus! {
@@ -155,8 +155,8 @@ fn dbl_bits(x: f64) -> u64 {
     }
     r
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn powf(x: f32, y: f32) -> f32 {
+#[inline(always)]
+pub fn power32(x: f32, y: f32) -> f32 {
     let xk = float_bits(x);
     let yk = float_bits(y);
     match special(xk, yk) {

@@ -1,22 +1,15 @@
-#![no_std]
 // Copyright (c) 2017-2018, Arm Limited.
 // SPDX-License-Identifier: MIT
 //! Native Rust binary32 scalar exponential and logarithm.
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
+use velc_base::arch::fp::{
     add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, hold, mul32 as mulf,
     mul64 as mul, narrow, sub32 as subf, sub64 as sub, together, widen,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
-mod powf;
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch;
+pub mod powf;
 use vstd::prelude::*;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
-defined! { expf }
 verus! {
 const EXP:[u64;32]=[0x3ff0000000000000, 0x3fefd9b0d3158574, 0x3fefb5586cf9890f, 0x3fef9301d0125b51, 0x3fef72b83c7d517b, 0x3fef54873168b9aa, 0x3fef387a6e756238, 0x3fef1e9df51fdee1, 0x3fef06fe0a31b715, 0x3feef1a7373aa9cb, 0x3feedea64c123422, 0x3feece086061892d, 0x3feebfdad5362a27, 0x3feeb42b569d4f82, 0x3feeab07dd485429, 0x3feea47eb03a5585, 0x3feea09e667f3bcd, 0x3fee9f75e8ec5f74, 0x3feea11473eb0187, 0x3feea589994cce13, 0x3feeace5422aa0db, 0x3feeb737b0cdc5e5, 0x3feec49182a3f090, 0x3feed503b23e255d, 0x3feee89f995ad3ad, 0x3feeff76f2fb5e47, 0x3fef199bdd85529c, 0x3fef3720dcef9069, 0x3fef5818dcfba487, 0x3fef7c97337b9b5f, 0x3fefa4afa2a490da, 0x3fefd0765b6e4540];
 const LOG:[u64;32]=[0x3ff661ec79f8f3be, 0xbfd57bf7808caade, 0x3ff571ed4aaf883d, 0xbfd2bef0a7c06ddb, 0x3ff49539f0f010b0, 0xbfd01eae7f513a67, 0x3ff3c995b0b80385, 0xbfcb31d8a68224e9, 0x3ff30d190c8864a5, 0xbfc6574f0ac07758, 0x3ff25e227b0b8ea0, 0xbfc1aa2bc79c8100, 0x3ff1bb4a4a1a343f, 0xbfba4e76ce8c0e5e, 0x3ff12358f08ae5ba, 0xbfb1973c5a611ccc, 0x3ff0953f419900a7, 0xbfa252f438e10c1e, 0x3ff0000000000000, 0x0, 0x3fee608cfd9a47ac, 0x3faaa5aa5df25984, 0x3feca4b31f026aa0, 0x3fbc5e53aa362eb4, 0x3feb2036576afce6, 0x3fc526e57720db08, 0x3fe9c2d163a1aa2d, 0x3fcbc2860d224770, 0x3fe886e6037841ed, 0x3fd1058bc8a07ee1, 0x3fe767dcf5534862, 0x3fd4043057b6ee09];
@@ -89,13 +82,6 @@ fn log_split(x:u32)->(r:(i32,u32,u64,u64))
 }
 }
 const T: f64 = f64::from_bits(0x4338000000000000);
-/// 32/ln 2 and the coefficients.
-static EXPF: [f64; 4] = [
-    f64::from_bits(0x40471547652b82fe),
-    f64::from_bits(0x3ebc6af84b912394),
-    f64::from_bits(0x3f2ebfce50fac4f3),
-    f64::from_bits(0x3f962e42ff0c52d6),
-];
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn together<T>(table: &'static T) -> &'static T {
@@ -207,10 +193,10 @@ fn float_bits(x: f32) -> u32 {
     }
     r
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn expf(x: f32) -> f32 {
+#[inline(always)]
+pub fn exponential32(x: f32, coefficients: &'static [f64; 4]) -> f32 {
     if exp_usual(float_bits(x)) {
-        return exp_finite(x);
+        return exp_finite(x, coefficients);
     }
     match exp_route(float_bits(x)) {
         1 => return 0.0,
@@ -227,12 +213,12 @@ pub extern "C" fn expf(x: f32) -> f32 {
         }
         _ => (),
     }
-    exp_finite(x)
+    exp_finite(x, coefficients)
 }
 
 #[inline(always)]
-fn exp_finite(x: f32) -> f32 {
-    let &[inverse, e0, e1, e2] = together(&EXPF);
+fn exp_finite(x: f32, coefficients: &'static [f64; 4]) -> f32 {
+    let &[inverse, e0, e1, e2] = together(coefficients);
     let z = mul(inverse, widen(x));
     let biased = add(z, T);
     let residual = sub(z, sub(biased, T));
@@ -242,8 +228,8 @@ fn exp_finite(x: f32) -> f32 {
     narrow(mul(add(mul(first, mul(residual, residual)), tail), factor))
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn logf(x: f32) -> f32 {
+#[inline(always)]
+pub fn logarithm32(x: f32) -> f32 {
     let bits = float_bits(x);
     let normal = if log_usual(bits) {
         bits
@@ -295,8 +281,8 @@ fn exp2f_class(bits:u32)->(r:u8)
 }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn exp2f(x: f32) -> f32 {
+#[inline(always)]
+pub fn base_two32(x: f32) -> f32 {
     const SHIFT: f64 = f64::from_bits(0x42e8000000000000);
     const C0: f64 = f64::from_bits(0x3fac6af84b912394);
     const C1: f64 = f64::from_bits(0x3fcebfce50fac4f3);

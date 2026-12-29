@@ -1921,9 +1921,9 @@ ROWS = [
     ("timezone", "standalone.rs", "answer", "out.gmtoff=MaybeUninit::new(now.east);", ""),
     ("timezone", "standalone.rs", "year_of", "month_start(y,1)*86400>t\n", "month_start(y,1)*86400>t+1\n"),
     ("timezone", "standalone.rs", "year_of", "month_start(y+1,1)*86400<=t", "month_start(y+1,1)*86400<t"),
-    ("float32", "standalone.rs", "log_usual", " && x!=0x3f800000", ""),
-    ("float32", "standalone.rs", "exp_usual", "<0x42b00000", "<=0x42b00000"),
-    ("exp", "standalone.rs", "exp2_usual", "<0x03f0_0000_0000_0000", "<0x0400_0000_0000_0001"),
+    ("velc-math", "float32.rs", "log_usual", " && x!=0x3f800000", ""),
+    ("velc-math", "float32.rs", "exp_usual", "<0x42b00000", "<=0x42b00000"),
+    ("velc-math", "exp.rs", "exp2_usual", "<0x03f0_0000_0000_0000", "<0x0400_0000_0000_0001"),
     ("tsd", "standalone.rs", "find_free", "if !live[i] { return Some(i); }\n        i += 1;\n    }\n    None", "if live[i] { return Some(i); }\n        i += 1;\n    }\n    None"),
     ("tsd", "standalone.rs", "key_index", "k < 128 { Some", "k <= 128 { Some"),
     ("tsd", "standalone.rs", "make", "table.next = i;", "table.next = i + 1;"),
@@ -2841,6 +2841,7 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("velc-math", "exp80.rs", "exp_route", "if e<0x3fdf {0}", "if e<0x3ef0 {0}"),
     ("velc-math", "fma80.rs", "fma80_spread", ".wrapping_sub(ez)", ".wrapping_add(ez)"),
     ("velc-math", "rem80.rs", "quotient_magnitude", "let q=((status>>9)&1)", "let q=((status>>14)&1)"),
     ("velc-math", "select80.rs", "route", "if (xs>>15==0)==(k==1) {1}else{2}", "if (xs>>15==0)==(k==1) {2}else{1}"),

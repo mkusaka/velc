@@ -369,14 +369,16 @@ def words(path):
 
 @functools.cache
 def imported_declaration(path, name):
-    """Positions where a child of lib.rs imports a foreign function from its parent."""
+    """Positions where a child imports a foreign function from the root."""
     parent = str(pathlib.PurePath(path).with_name("lib.rs"))
+    if not (ROOT / parent).is_file():
+        parent = str(pathlib.PurePath(path).with_name("standalone.rs"))
     if path == parent or not path.endswith(".rs") or not (ROOT / parent).is_file():
         return set()
     module = re.escape(pathlib.PurePath(path).stem)
     if not re.search(rf"(?m)^mod {module};$", code(parent)) or not declares(parent, name):
         return set()
-    found = set()
+    found = {m.start() for m in re.finditer(r"(?m)^use super::\*;", code(path))}
     for m in re.finditer(r"(?m)^use super::\{([^;]*)\};", code(path)):
         # Do not take a name in a nested group such as binary80::{...}.
         group = re.sub(r"\{[^{}]*\}", lambda part: " " * len(part[0]), m[1])
@@ -403,12 +405,32 @@ def forwarded(path):
 
 
 @functools.cache
+def double_wrappers(path):
+    """The left side of through_double! is a Rust function, the right a C declaration."""
+    text = code(path)
+    arm = re.search(r"(?ms)^macro_rules! through_double \{(.*?)^\}", text)
+    if not arm or not all(token in arm[1] for token in ('unsafe extern "C"', 'fn $double(', 'fn $name(')):
+        return []
+    if not re.search(r"(?:c::|= )\$double\(", arm[1]):
+        return []
+    return [(m.start(), m.end(), re.findall(r"(\w+)\s*=\s*(\w+);", m[1]))
+            for m in re.finditer(r"(?ms)^through_double! \{([^}]*)\}", text)]
+
+
+@functools.cache
+def rust_body(path, name):
+    return (any(local == name for _, _, pairs in double_wrappers(path) for local, _ in pairs)
+            or bool(re.search(rf"(?m)^pub fn {re.escape(name)}\([^;{{]*\{{", code(path))))
+
+
+@functools.cache
 def sayers(path, name, called):
     """The functions in this file that say the name, or only those that call it; None is outside of all."""
     text, found = code(path), set()
     if path.endswith(".S"):
         # Count every reference, including ones outside a sized function.
-        ranges = []
+        ranges = [(m.start(), m.end(), m[1]) for m in re.finditer(
+            r"(?ms)^begin (\w+),[^\n]*$.*?^done \1$", text)]
         for m in re.finditer(r"(?m)^([.\w]+):[ \t]*$", text):
             end = re.search(rf"(?m)^[ \t]*\.size\s+{re.escape(m[1])},", text[m.end():])
             if end:
@@ -421,6 +443,10 @@ def sayers(path, name, called):
     declarations = [(m.start(), m.end()) for m in re.finditer(r"(?m)^(?:linked|plain)!\s*\{[^{}]*\}", text)]
     if aliases:
         declarations += [(m.start(), m.end()) for m in re.finditer(r"(?m)^owned! \{[^{}]*\}", text)]
+    wrappers = double_wrappers(path) if path.endswith(".rs") else []
+    for start, end, pairs in wrappers:
+        declarations.append((start, end))
+        found.update(local for local, foreign in pairs if foreign == name)
     names = {n for n, target in aliases.items() if target == name}
     if name not in aliases or aliases[name] == name:
         names.add(name)
@@ -428,6 +454,14 @@ def sayers(path, name, called):
         if any(a <= at < b for a, b in declarations):
             continue
         line, end = text[text.rfind("\n", 0, at) + 1:at], at + len(word)
+        # A qualified reference to a sibling's Rust body is not a second
+        # foreign edge. c::pow inside the forwarding module still counts.
+        if path.endswith(".rs") and (prefix := re.search(r"\b(\w+)::$", line)):
+            sibling = str(pathlib.PurePath(path).with_name(prefix[1] + ".rs"))
+            if (ROOT / sibling).is_file() and double_wrappers(sibling) and rust_body(sibling, word):
+                continue
+        if wrappers and not line.endswith("::") and rust_body(path, word) and text[end:end + 1] == "(":
+            continue
         if line.endswith("$") and re.search(rf"\${re.escape(word)}:ident\b", text):
             continue  # The invocation supplies the name, not the parameter.
         if re.search(r"\bfn $|\bstatic (mut )?$", line) or at in imported_declaration(path, name):
@@ -513,11 +547,19 @@ def declares(path, name):
 def calls_by_name(path, function, name):
     """The function in this file calls the C function by its public name, and not a Rust function that is called the same."""
     if path.endswith(".S"):
-        body = re.search(rf"(?ms)^entry {re.escape(function)}$(.*?)^done {re.escape(function)}$", code(path))
+        body = re.search(rf"(?ms)^(?:entry {re.escape(function)}|begin {re.escape(function)},[^\n]*)$(.*?)^done {re.escape(function)}$", code(path))
         if not body:
             label = re.escape(function)
             body = re.search(rf"(?ms)^{label}:[ \t]*$(.*?)^[ \t]*\.size[ \t]+{label},", code(path))
         return bool(body and re.search(rf"\b(?:jmp|call|bl?)\s+{re.escape(name)}\b", body[1]))
+    text = code(path)
+    if any((function, name) in pairs for _, _, pairs in double_wrappers(path)):
+        return True
+    if double_wrappers(path) and "mod c {" in text:
+        if declares(path, name) and any(
+                next((n for start, n in reversed(owners(path)) if start <= m.start()), None) == function
+                for m in re.finditer(rf"\bc::{re.escape(name)}\(", text)):
+            return True
     given = any(made == function and re.search(rf"\b{re.escape(name)}\b", rest) for _, made, rest in by_macro(path))
     # An entry may call another entry defined in the same file by its C name.
     entry = path.startswith("crates/velc-c/src/") and re.search(
@@ -739,6 +781,7 @@ def planted(symbols, source):
     until = "not musl, until this unit moves"
 
     cases = (
+        ("no such call any more, remove the row: crates/velc-quad/src/exponential.rs: exp calls log", call("exp", "exp", calls="log")),
         ("not assigned: unit sem", without("unit sem")),
         ("does not exist: unit nothing", change("unit sem", what="unit nothing")),
         ("twice: unit sem", lambda crates, rows, _: rows.append(next(r for r in rows if r["what"] == "unit sem"))),

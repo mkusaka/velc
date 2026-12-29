@@ -1,4 +1,4 @@
-# Native x87 implementation based on pinned musl source; see LICENSE-MUSL.
+# Native x87 implementation based on pinned musl source; see velc-math/LICENSE-EXP80-MUSL.
 .text
 # exp(x) = 2^hi + 2^hi (2^lo - 1)
 # where hi+lo = log2e*x with 128bit precision

@@ -1,4 +1,3 @@
-#![no_std]
 // Copyright (c) 2018, Arm Limited.
 // SPDX-License-Identifier: MIT
 //! Native Rust translation of musl v1.2.6's x86-64 binary64 exp.
@@ -8,10 +7,6 @@ use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{add64 as add, mul64 as mul, sub64 as sub, together};
 use vstd::prelude::*;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
-defined! { exp }
 
 verus! {
 const TABLE: [u64; 256] = [
@@ -131,16 +126,6 @@ fn shift_range(scale:u64,k:u64)->(r:(bool,u64))
 }
 }
 const SHIFT: f64 = f64::from_bits(0x4338000000000000);
-/// 128/ln 2, the two parts of -ln 2/128, and the coefficients.
-static EXP: [f64; 7] = [
-    f64::from_bits(0x40671547652b82fe),
-    f64::from_bits(0xbf762e42fefa0000),
-    f64::from_bits(0xbd0cf79abc9e3b3a),
-    f64::from_bits(0x3fdffffffffffdbd),
-    f64::from_bits(0x3fc555555555543c),
-    f64::from_bits(0x3fa55555cf172b91),
-    f64::from_bits(0x3f81111167a4d017),
-];
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
@@ -204,8 +189,8 @@ fn special(remainder: f64, bits: u64, integer: u64) -> f64 {
     mul(tiny, value)
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn exp(x: f64) -> f64 {
+#[inline(always)]
+pub fn exponential64(x: f64, coefficients: &'static [f64; 7]) -> f64 {
     let class = input_class(x.to_bits());
     match class {
         1 => return add(x, 1.0),
@@ -220,7 +205,7 @@ pub extern "C" fn exp(x: f64) -> f64 {
         }
         _ => (),
     }
-    let &[inverse, high, low, c2, c3, c4, c5] = together(&EXP);
+    let &[inverse, high, low, c2, c3, c4, c5] = together(coefficients);
     let z = mul(inverse, x);
     let biased = add(z, SHIFT);
     let integer = biased.to_bits();
@@ -317,10 +302,10 @@ fn exp2_special(remainder: f64, bits: u64, integer: u64) -> f64 {
     mul(tiny, value)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn exp2(x: f64) -> f64 {
+#[inline(always)]
+pub fn base_two64(x: f64, coefficients: &'static [f64; 5]) -> f64 {
     if exp2_usual(x.to_bits()) {
-        return exp2_finite(x, false);
+        return exp2_finite(x, false, coefficients);
     }
     let class = exp2_class(x.to_bits());
     match class {
@@ -336,20 +321,13 @@ pub extern "C" fn exp2(x: f64) -> f64 {
         }
         _ => {}
     }
-    exp2_finite(x, class == 5)
+    exp2_finite(x, class == 5, coefficients)
 }
 
 #[inline(always)]
-fn exp2_finite(x: f64, special: bool) -> f64 {
+fn exp2_finite(x: f64, special: bool, coefficients: &'static [f64; 5]) -> f64 {
     const SHIFT: f64 = f64::from_bits(0x42c8000000000000);
-    static C: [f64; 5] = [
-        f64::from_bits(0x3fe62e42fefa39ef),
-        f64::from_bits(0x3fcebfbdff82c424),
-        f64::from_bits(0x3fac6b08d70cf4b5),
-        f64::from_bits(0x3f83b2abd24650cc),
-        f64::from_bits(0x3f55d7e09b4e3a84),
-    ];
-    let &[c1, c2, c3, c4, c5] = together(&C);
+    let &[c1, c2, c3, c4, c5] = together(coefficients);
     let biased = add(x, SHIFT);
     let k = biased.to_bits();
     let r = sub(x, sub(biased, SHIFT));

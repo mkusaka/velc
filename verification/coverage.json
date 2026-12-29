@@ -4839,9 +4839,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp::input_class",
-      "exp::table_split",
-      "exp::shift_range"
+      "velc_math::exp::input_class",
+      "velc_math::exp::table_split",
+      "velc_math::exp::shift_range"
     ],
     "property": "Executable exponent routing, bounded table addressing and prescribed wraparound scaling bits.",
     "trust": "MIT scalar reference algorithm and data, raw SSE2 under selected fenv, C/Rust ABI and floating representation.",
@@ -6478,10 +6478,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "float32::exp_scale",
-      "float32::exp_route",
-      "float32::log_route",
-      "float32::log_split"
+      "velc_math::float32::exp_scale",
+      "velc_math::float32::exp_route",
+      "velc_math::float32::log_route",
+      "velc_math::float32::log_split"
     ],
     "property": "Native binary32 executable classification and bounded integer table/scaling routes.",
     "trust": "Pinned permissive reference and constants; native floating operations, ABI and numerical reducer refinement.",
@@ -8211,11 +8211,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "float32::powf::special",
-      "float32::powf::parity",
-      "float32::powf::log_split_pow",
-      "float32::powf::pow_exponent",
-      "float32::powf::scale_key"
+      "velc_math::float32::powf::special",
+      "velc_math::float32::powf::parity",
+      "velc_math::float32::powf::log_split_pow",
+      "velc_math::float32::powf::pow_exponent",
+      "velc_math::float32::powf::scale_key"
     ],
     "property": "Verified raw zero/nonfinite priority, binary32 exponent parity, normalized mantissa and table indices, overflow/underflow bit routing, and exact signed reconstruction table key.",
     "trust": "SSE arithmetic, x86 rounding/traps, polynomial error, and final conversion refinements are not fully proved.",
@@ -8942,7 +8942,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp80::exp_route"
+      "velc_math::exp80::exp_route"
     ],
     "property": "The native x87 exponential selects tiny, split-product, or hardware-scale routes from the checked raw binary80 exponent thresholds.",
     "trust": "The x87 split product, range arithmetic, exception flags, and stack ABI are native-tested, not proved.",
@@ -8955,7 +8955,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp80::exp2_route"
+      "velc_math::exp80::exp2_route"
     ],
     "property": "The executable shared x87 reduction chooses large/tiny scale, ordinary, or underflow-test bands from the checked encoded exponent.",
     "trust": "x87 instruction effects, remaining branches including binary80 comparisons, and ABI are native-tested, not mechanically proved.",
@@ -9181,9 +9181,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp::exp2_class",
-      "exp::table_split",
-      "exp::exp2_adjust"
+      "velc_math::exp::exp2_class",
+      "velc_math::exp::table_split",
+      "velc_math::exp::exp2_adjust"
     ],
     "property": "The actual binary64 base-2 exponential checks its tiny, nonfinite and overflow classes, its shared table index and scale representation, and explicit overflow/subnormal exponent adjustment.",
     "trust": "SSE evaluation, subnormal correction and exception flags are native-tested rather than proved. The separate analytic rational certificate bounds only the real residual polynomial over named cells.",
@@ -9195,8 +9195,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "float32::exp2f_class",
-      "float32::exp_scale"
+      "velc_math::float32::exp2f_class",
+      "velc_math::float32::exp_scale"
     ],
     "property": "The actual binary32 base-2 exponential checks finite/exception range dispatch and uses the proved shared exponent-table scale construction.",
     "trust": "Reduction, SSE status and final binary32 rounding are native-tested rather than proved. The real residual polynomial certificate is separate.",

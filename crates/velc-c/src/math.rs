@@ -252,3 +252,73 @@ extern "C" fn spread80(ex: i32, ey: i32, ez: i32) -> i32 {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("fma80.S"),spread=sym spread80);
+
+// Keep each coefficient table with its only caller, outside the shared math folder.
+defined! { exp }
+#[unsafe(no_mangle)]
+pub extern "C" fn exp(x: f64) -> f64 {
+    /// 128/ln 2, the two parts of -ln 2/128, and the coefficients.
+    static EXP: [f64; 7] = [
+        f64::from_bits(0x40671547652b82fe),
+        f64::from_bits(0xbf762e42fefa0000),
+        f64::from_bits(0xbd0cf79abc9e3b3a),
+        f64::from_bits(0x3fdffffffffffdbd),
+        f64::from_bits(0x3fc555555555543c),
+        f64::from_bits(0x3fa55555cf172b91),
+        f64::from_bits(0x3f81111167a4d017),
+    ];
+    velc_math::exp::exponential64(x, &EXP)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn exp2(x: f64) -> f64 {
+    static C: [f64; 5] = [
+        f64::from_bits(0x3fe62e42fefa39ef),
+        f64::from_bits(0x3fcebfbdff82c424),
+        f64::from_bits(0x3fac6b08d70cf4b5),
+        f64::from_bits(0x3f83b2abd24650cc),
+        f64::from_bits(0x3f55d7e09b4e3a84),
+    ];
+    velc_math::exp::base_two64(x, &C)
+}
+
+defined! { expf }
+#[unsafe(no_mangle)]
+pub extern "C" fn expf(x: f32) -> f32 {
+    /// 32/ln 2 and the coefficients.
+    static EXPF: [f64; 4] = [
+        f64::from_bits(0x40471547652b82fe),
+        f64::from_bits(0x3ebc6af84b912394),
+        f64::from_bits(0x3f2ebfce50fac4f3),
+        f64::from_bits(0x3f962e42ff0c52d6),
+    ];
+    velc_math::float32::exponential32(x, &EXPF)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn exp2f(x: f32) -> f32 {
+    velc_math::float32::base_two32(x)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn logf(x: f32) -> f32 {
+    velc_math::float32::logarithm32(x)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn powf(x: f32, y: f32) -> f32 {
+    velc_math::float32::powf::power32(x, y)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+extern "C" fn exp_route(se: u16) -> u8 {
+    velc_math::exp80::exp_route(se)
+}
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+extern "C" fn exp2_route(se: u16) -> u8 {
+    velc_math::exp80::exp2_route(se)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("exp80.S"), exp_route=sym exp_route, exp2_route=sym exp2_route, options(att_syntax));

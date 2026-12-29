@@ -424,16 +424,16 @@ src/math/cosl	cosl	quad	-	quad=61
 src/math/erf	erf erfc	erf	-	erf=8
 src/math/erff	erfcf erff	erf	-	erf=8
 src/math/erfl	erfcl erfl	quad	-	quad=61
-src/math/exp	exp	exp	-	exp=17
+src/math/exp	exp	velc_c	-	velc_c=4
 src/math/exp10	exp10 pow10	exp10	-	exp10=6
 src/math/exp10f	exp10f pow10f	exp10	-	exp10=6
 src/math/exp10l	exp10l pow10l	quad	-	quad=61
-src/math/exp2	exp2	exp	-	exp=17
-src/math/exp2f	exp2f	float32	-	float32=28
+src/math/exp2	exp2	velc_c	-	velc_c=4
+src/math/exp2f	exp2f	velc_c	-	velc_c=4
 src/math/exp2f_data	-	-	-	-
 src/math/exp2l	exp2l	quad	-	quad=61
 src/math/exp_data	-	-	-	-
-src/math/expf	expf	float32	-	float32=28
+src/math/expf	expf	velc_c	-	velc_c=4
 src/math/expl	expl	quad	-	quad=61
 src/math/expm1	expm1	core	-	core=620
 src/math/expm1f	expm1f	core	-	core=620
@@ -492,7 +492,7 @@ src/math/log_data	-	-	-	-
 src/math/logb	logb	core	-	core=620
 src/math/logbf	logbf	core	-	core=620
 src/math/logbl	logbl	quad	-	quad=61
-src/math/logf	logf	float32	-	float32=28
+src/math/logf	logf	velc_c	-	velc_c=4
 src/math/logf_data	-	-	-	-
 src/math/logl	logl	quad	-	quad=61
 src/math/lrintl	lrintl	quad	-	quad=61
@@ -512,7 +512,7 @@ src/math/nexttowardf	nexttowardf	quad	-	quad=61
 src/math/nexttowardl	nexttowardl	quad	-	quad=61
 src/math/pow	pow	pow	-	pow=17
 src/math/pow_data	-	-	-	-
-src/math/powf	powf	float32	-	float32=28
+src/math/powf	powf	velc_c	-	velc_c=4
 src/math/powf_data	-	-	-	-
 src/math/powl	powl	quad	-	quad=61
 src/math/remainder	drem remainder	velc_c	-	velc_c=4

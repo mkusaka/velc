@@ -173,22 +173,22 @@ math/erfl.c:erfc1	crates/velc-quad/src/exponential.rs:erfl crates/velc-erf/src/e
 math/erfl.c:erfc2	crates/velc-quad/src/exponential.rs:erfl crates/velc-erf/src/erf80.S:erfl	3	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/erfl.c:erfl	crates/velc-quad/src/exponential.rs:erfl crates/velc-erf/src/erf80.S:erfl	5	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/erfl.c:erfcl	crates/velc-quad/src/exponential.rs:erfcl crates/velc-erf/src/erf80.S:erfcl	7	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
-math/exp.c:specialcase	crates/velc-exp/src/standalone.rs:exp	4	same	tests/math-edges/edges.c	
-math/exp.c:top12	crates/velc-exp/src/standalone.rs:exp	0	same	tests/math-edges/edges.c	
-math/exp.c:exp	crates/velc-exp/src/standalone.rs:exp	8	same	tests/math-edges/edges.c	
+math/exp.c:specialcase	crates/velc-math/src/exp.rs:exponential64	4	same	tests/math-edges/edges.c	
+math/exp.c:top12	crates/velc-math/src/exp.rs:exponential64	0	same	tests/math-edges/edges.c	
+math/exp.c:exp	crates/velc-math/src/exp.rs:exponential64	8	same	tests/math-edges/edges.c	
 math/exp10.c:exp10	crates/velc-exp10/src/standalone.rs:exp10	2	same	tests/math-edges/edges.c	also pow10
 math/exp10f.c:exp10f	crates/velc-exp10/src/standalone.rs:exp10f	2	same	tests/math-edges/edges.c	also pow10f
 math/exp10l.c:exp10l	crates/velc-quad/src/exponential.rs:exp10l crates/velc-exp10/src/exp10l.S:exp10l	2	same	tests/math-edges/edges.c	also pow10l
-math/exp2.c:specialcase	crates/velc-exp/src/standalone.rs:exp2	4	same	tests/math-edges/edges.c	
-math/exp2.c:top12	crates/velc-exp/src/standalone.rs:exp2	0	same	tests/math-edges/edges.c	
-math/exp2.c:exp2	crates/velc-exp/src/standalone.rs:exp2	10	same	tests/math-edges/edges.c	
-math/exp2f.c:top12	crates/velc-float32/src/standalone.rs:exp2f	0	same	tests/math-edges/edges.c	
-math/exp2f.c:exp2f	crates/velc-float32/src/standalone.rs:exp2f	5	same	tests/math-edges/edges.c	
-math/exp2f_data.c:*	crates/velc-float32/src/standalone.rs:EXP	0	same	tests/math-edges/edges.c	
+math/exp2.c:specialcase	crates/velc-math/src/exp.rs:base_two64	4	same	tests/math-edges/edges.c	
+math/exp2.c:top12	crates/velc-math/src/exp.rs:base_two64	0	same	tests/math-edges/edges.c	
+math/exp2.c:exp2	crates/velc-math/src/exp.rs:base_two64	10	same	tests/math-edges/edges.c	
+math/exp2f.c:top12	crates/velc-math/src/float32.rs:base_two32	0	same	tests/math-edges/edges.c	
+math/exp2f.c:exp2f	crates/velc-math/src/float32.rs:base_two32	5	same	tests/math-edges/edges.c	
+math/exp2f_data.c:*	crates/velc-math/src/float32.rs:EXP	0	same	tests/math-edges/edges.c	
 math/exp2l.c:exp2l	crates/velc-quad/src/exponential.rs:exp2l	9	same	tests/math-edges/edges.c	AArch64 only
-math/exp_data.c:*	crates/velc-exp/src/standalone.rs:TABLE	0	same	tests/math-edges/edges.c	
-math/expf.c:top12	crates/velc-float32/src/standalone.rs:expf	0	same	tests/math-edges/edges.c	
-math/expf.c:expf	crates/velc-float32/src/standalone.rs:expf	5	same	tests/math-edges/edges.c	
+math/exp_data.c:*	crates/velc-math/src/exp.rs:TABLE	0	same	tests/math-edges/edges.c	
+math/expf.c:top12	crates/velc-math/src/float32.rs:exponential32	0	same	tests/math-edges/edges.c	
+math/expf.c:expf	crates/velc-math/src/float32.rs:exponential32	5	same	tests/math-edges/edges.c	
 math/expl.c:expl	crates/velc-quad/src/exponential.rs:expl	3	same	tests/math-edges/edges.c	AArch64 only
 math/expm1.c:expm1	crates/velc-math/src/near.rs:expm1	18	same	tests/math-edges/edges.c	
 math/expm1f.c:expm1f	crates/velc-math/src/near.rs:expm1f	18	same	tests/math-edges/edges.c	
@@ -293,8 +293,8 @@ math/log_data.c:*	crates/velc-log/src/table.rs:TAB	0	same	tests/math-edges/edges
 math/logb.c:logb	crates/velc-math/src/decomp.rs:logb	2	same	tests/math-edges/edges.c	
 math/logbf.c:logbf	crates/velc-math/src/decomp.rs:logbf	2	same	tests/math-edges/edges.c	
 math/logbl.c:logbl	crates/velc-quad/src/basic.rs:logbl crates/velc-c/src/logb80.S:logbl	2	same	tests/math-edges/edges.c	
-math/logf.c:logf	crates/velc-float32/src/standalone.rs:logf	7	same	tests/math-edges/edges.c	
-math/logf_data.c:*	crates/velc-float32/src/standalone.rs:LOG	0	same	tests/math-edges/edges.c	
+math/logf.c:logf	crates/velc-math/src/float32.rs:logarithm32	7	same	tests/math-edges/edges.c	
+math/logf_data.c:*	crates/velc-math/src/float32.rs:LOG	0	same	tests/math-edges/edges.c	
 math/logl.c:logl	crates/velc-quad/src/exponential.rs:logl	8	same	tests/math-edges/edges.c	AArch64 only
 math/lrint.c:lrint_slow	-	3	same	none: not built	both targets have their own version
 math/lrint.c:lrint	-	1	same	none: not built	both targets have their own version
@@ -326,12 +326,12 @@ math/pow.c:checkint	crates/velc-pow/src/standalone.rs:pow	4	same	tests/math-edge
 math/pow.c:zeroinfnan	crates/velc-pow/src/standalone.rs:pow	0	same	tests/math-edges/edges.c	
 math/pow.c:pow	crates/velc-pow/src/standalone.rs:pow	25	same	tests/math-edges/edges.c	
 math/pow_data.c:*	crates/velc-pow/src/table.rs:LOG	0	same	tests/math-edges/edges.c	
-math/powf.c:log2_inline	crates/velc-float32/src/powf.rs:powf	0	same	tests/math-edges/edges.c	
-math/powf.c:exp2_inline	crates/velc-float32/src/powf.rs:powf	0	same	tests/math-edges/edges.c	
-math/powf.c:checkint	crates/velc-float32/src/powf.rs:powf	4	same	tests/math-edges/edges.c	
-math/powf.c:zeroinfnan	crates/velc-float32/src/powf.rs:powf	0	same	tests/math-edges/edges.c	
-math/powf.c:powf	crates/velc-float32/src/powf.rs:powf	22	same	tests/math-edges/edges.c	
-math/powf_data.c:*	crates/velc-float32/src/powf.rs:POW_LOG	0	same	tests/math-edges/edges.c	
+math/powf.c:log2_inline	crates/velc-math/src/float32/powf.rs:power32	0	same	tests/math-edges/edges.c	
+math/powf.c:exp2_inline	crates/velc-math/src/float32/powf.rs:power32	0	same	tests/math-edges/edges.c	
+math/powf.c:checkint	crates/velc-math/src/float32/powf.rs:power32	4	same	tests/math-edges/edges.c	
+math/powf.c:zeroinfnan	crates/velc-math/src/float32/powf.rs:power32	0	same	tests/math-edges/edges.c	
+math/powf.c:powf	crates/velc-math/src/float32/powf.rs:power32	22	same	tests/math-edges/edges.c	
+math/powf_data.c:*	crates/velc-math/src/float32/powf.rs:POW_LOG	0	same	tests/math-edges/edges.c	
 math/powl.c:powl	crates/velc-quad/src/exponential.rs:powl crates/velc-pow80/src/pow80.S:powl	51	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/powl.c:reducl	crates/velc-quad/src/exponential.rs:powl crates/velc-pow80/src/pow80.S:powl	0	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/powl.c:powil	crates/velc-quad/src/exponential.rs:powl crates/velc-pow80/src/pow80.S:powl	12	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
@@ -437,9 +437,9 @@ math/x86_64/asinl.s:asinl	crates/velc-x87round/src/invtrig80.S:asinl	0	same	test
 math/x86_64/atan2l.s:atan2l	crates/velc-x87round/src/atan80.S:atan2l	0	same	tests/math-edges/edges.c	
 math/x86_64/atanl.s:atanl	crates/velc-x87round/src/atan80.S:atanl	0	same	tests/math-edges/edges.c	
 math/x86_64/ceill.s:*	-	0	same	none: empty file	in floorl.s
-math/x86_64/exp2l.s:expm1l	crates/velc-exp80/src/exp80.S:expm1l	7	same	tests/math-edges/edges.c	the count is that of the file
-math/x86_64/exp2l.s:exp2l	crates/velc-exp80/src/exp80.S:exp2l	7	same	tests/math-edges/edges.c	the count is that of the file
-math/x86_64/expl.s:expl	crates/velc-exp80/src/exp80.S:expl	3	same	tests/math-edges/edges.c	
+math/x86_64/exp2l.s:expm1l	crates/velc-c/src/exp80.S:expm1l	7	same	tests/math-edges/edges.c	the count is that of the file
+math/x86_64/exp2l.s:exp2l	crates/velc-c/src/exp80.S:exp2l	7	same	tests/math-edges/edges.c	the count is that of the file
+math/x86_64/expl.s:expl	crates/velc-c/src/exp80.S:expl	3	same	tests/math-edges/edges.c	
 math/x86_64/expm1l.s:*	-	0	same	none: empty file	in exp2l.s
 math/x86_64/fabs.c:fabs	crates/velc-math/src/core.rs:fabs	0	same	tests/math-edges/edges.c	
 math/x86_64/fabsf.c:fabsf	crates/velc-math/src/core.rs:fabsf	0	same	tests/math-edges/edges.c	
