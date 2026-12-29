@@ -102,7 +102,7 @@ ROWS = [
     ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
-    requires words::own_errno(at),
+    requires crate::words::own_errno(at),
 {
     let (_, Tracked(mine)) = place();
     store(at, 1, Tracked(&mine))

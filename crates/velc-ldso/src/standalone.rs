@@ -4,8 +4,7 @@
 mod api;
 #[cfg(target_arch = "x86_64")]
 mod audit;
-#[path = "../../velc-contract/src/files.rs"]
-mod files;
+use velc_base::files;
 mod load;
 mod lookup;
 #[cfg(target_arch = "aarch64")]

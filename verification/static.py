@@ -619,7 +619,7 @@ crate_words = {
     "velc-base/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
     "velc-contract/src/heap.rs": {"verifier::external_body": 1, "uninterp": 2, "unsafe": 1},
     "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
-    "velc-contract/src/words.rs": {"uninterp": 2},
+    "velc-base/src/words.rs": {"uninterp": 2},
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
