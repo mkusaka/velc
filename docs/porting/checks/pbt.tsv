@@ -155,8 +155,6 @@ crates/velc-glob/src/system.rs:Pattern::matches	pbt	glob/glob_pattern	ok	no ensu
 crates/velc-glob/src/system.rs:Pattern::new	pbt	glob/glob_pattern	ok	no ensures; the check follows the words beside the function
 crates/velc-glob/src/system.rs:mode	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
 crates/velc-glob/src/system.rs:there	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
-crates/velc-jump/src/standalone.rs:kernel_mask	pbt	jump/jump_mask	ok	no ensures; the check follows the words beside the function
-crates/velc-jump/src/standalone.rs:resume	pbt		not-executable	it never returns; tests/ calls it through longjmp
 crates/velc-ldso/src/audit.rs:Memory	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-ldso/src/audit.rs:Memory::row	pbt		not-executable	a proof function: there is no code
 crates/velc-ldso/src/audit.rs:memory	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -508,6 +506,8 @@ crates/velc-temp/src/tempfile.rs:attempt	pbt	temp/temp_attempt	ok	no ensures; th
 crates/velc-temp/src/tempfile.rs:writable	pbt	temp/temp_template	ok	
 crates/velc-termios/src/standalone.rs:front	pbt	termios/terminal_number	ok	
 crates/velc-termios/src/standalone.rs:get_ioc	pbt	termios/terminal_number	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/jump.rs:kernel_mask	pbt	velc-thread/jump_mask	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/jump.rs:resume	pbt		not-executable	it never returns; tests/ calls it through longjmp
 crates/velc-thread/src/keys.rs:Place	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-thread/src/keys.rs:Place::set_value	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-thread/src/keys.rs:Place::value	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function

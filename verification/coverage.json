@@ -2516,9 +2516,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "jump::mask_route",
-      "jump::direction",
-      "jump::__sigsetjmp_tail"
+      "thread::jump::mask_route",
+      "thread::jump::direction",
+      "c::setjmp::__sigsetjmp_tail"
     ],
     "property": "Saving branch checks the kernel word offset and direction; returned value is preserved.",
     "trust": "Same-thread capture; physical register/continuation and rt_sigprocmask effects are trusted. The no-save path is assembly only.",
@@ -2532,8 +2532,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "jump::longjmp",
-      "jump::reentry_value"
+      "c::setjmp::longjmp",
+      "thread::jump::reentry_value"
     ],
     "property": "Normalizes zero to one and preserves every nonzero signed value before resumption.",
     "trust": "Caller jumps to a still-live same-thread frame; register transfer and stack lifetime are external.",

@@ -7,6 +7,7 @@
 mod fenv;
 mod math;
 mod pthread;
+mod setjmp;
 mod signal;
 mod string;
 mod threads;

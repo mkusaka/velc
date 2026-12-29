@@ -807,10 +807,10 @@ src/select/poll	poll	linux	-	linux=52
 src/select/ppoll	ppoll	vector	-	vector=28
 src/select/pselect	pselect	vector	-	vector=28
 src/select/select	select	vector	-	vector=28
-src/setjmp/aarch64/longjmp	_longjmp longjmp	jump	-	jump=9
-src/setjmp/aarch64/setjmp	__setjmp _setjmp setjmp	jump	-	jump=9
+src/setjmp/aarch64/longjmp	_longjmp longjmp	velc_c	-	velc_c=4
+src/setjmp/aarch64/setjmp	__setjmp _setjmp setjmp	velc_c	-	velc_c=4
 src/signal/aarch64/restore	-	-	-	-
-src/signal/aarch64/sigsetjmp	__sigsetjmp sigsetjmp	jump	-	jump=9
+src/signal/aarch64/sigsetjmp	__sigsetjmp sigsetjmp	velc_c	-	velc_c=4
 src/signal/block	-	-	-	-
 src/signal/getitimer	getitimer	posix	-	posix=57
 src/signal/kill	kill	velc_c	-	velc_c=4
@@ -831,7 +831,7 @@ src/signal/sigignore	sigignore	velc_c	-	velc_c=4
 src/signal/siginterrupt	siginterrupt	velc_c	-	velc_c=4
 src/signal/sigisemptyset	sigisemptyset	velc_c	-	velc_c=4
 src/signal/sigismember	sigismember	velc_c	-	velc_c=4
-src/signal/siglongjmp	siglongjmp	jump	-	jump=9
+src/signal/siglongjmp	siglongjmp	velc_c	-	velc_c=4
 src/signal/signal	__sysv_signal bsd_signal signal	velc_c	-	velc_c=4
 src/signal/sigorset	sigorset	velc_c	-	velc_c=4
 src/signal/sigpause	sigpause	velc_c	-	velc_c=4

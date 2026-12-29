@@ -30,7 +30,7 @@ ilogb	velc_ilogb	ilogb/standalone.rs	ilogb/decomp.rs	crates/velc-math/src/decomp
 inverse32	velc_inverse32	inverse32/standalone.rs	inverse32/inverse32.rs	crates/velc-math/src/inverse32.rs
 invhyper	velc_invhyper	invhyper/standalone.rs	invhyper/standalone.rs	crates/velc-invhyper/src/standalone.rs
 ipc	velc_ipc	ipc/crates/velc-ipc/src/standalone.rs	ipc/crates/velc-ipc/src/standalone.rs	crates/velc-ipc/src/standalone.rs
-jump	velc_jump	jump/crates/velc-jump/src/standalone.rs	jump/crates/velc-jump/src/standalone.rs	crates/velc-jump/src/standalone.rs
+jump	velc_thread	jump/crates/velc-thread/src/lib.rs	jump/crates/velc-thread/src/jump.rs	crates/velc-thread/src/jump.rs
 ldso	velc_ldso	ldso/crates/velc-ldso/src/standalone.rs	ldso/crates/velc-ldso/src/stores.rs	crates/velc-ldso/src/stores.rs
 ldso_tls	velc_ldso	ldso_tls/crates/velc-ldso/src/standalone.rs	ldso_tls/crates/velc-ldso/src/plan.rs	crates/velc-ldso/src/plan.rs
 legacyip	velc_net	legacyip/crates/velc-net/src/standalone.rs	legacyip/crates/velc-net/src/legacy.rs	crates/velc-net/src/legacy.rs
