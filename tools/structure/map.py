@@ -522,6 +522,16 @@ def calls_by_name(path, function, name):
     # An entry may call another entry defined in the same file by its C name.
     entry = path.startswith("crates/velc-c/src/") and re.search(
         rf'#\[unsafe\(no_mangle\)\]\s*pub (?:unsafe )?extern "C" fn {re.escape(name)}\(', code(path))
+    if path.startswith("crates/velc-c/src/"):
+        for at in words(path).get(name, ()):
+            prefix = re.search(r"\bcrate::(\w+)::$", code(path)[:at])
+            if not prefix or not code(path).startswith("(", at + len(name)):
+                continue
+            sibling = f"crates/velc-c/src/{prefix[1]}.rs"
+            owner = next((n for start, n in reversed(owners(path)) if start <= at), None)
+            if owner == function and (ROOT / sibling).is_file() and re.search(
+                    rf'#\[unsafe\(no_mangle\)\]\s*pub (?:unsafe )?extern "C" fn {re.escape(name)}\(', code(sibling)):
+                return True
     return bool(declares(path, name) or imported_declaration(path, name) or entry) and (given or function in sayers(path, name, True))
 
 
@@ -749,8 +759,8 @@ def planted(symbols, source):
         ("velc-misc may not use velc-c: glob -> velc-c: strndup", call("new", "strndup", place="crates/velc-regex/src/room.rs")),
         ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),
         ("no such call any more, remove the row: crates/velc-c/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
-        ("no such call any more, remove the row: crates/velc-fma80/src/fma80.S: fmal calls scalbn",
-         call("fma", "scalbn", place="crates/velc-fma80/src/fma80.S", function="fmal")),
+        ("no such call any more, remove the row: crates/velc-c/src/fma80.S: fmal calls scalbn",
+         call("fma", "scalbn", place="crates/velc-c/src/fma80.S", function="fmal")),
         ("no such call any more, remove the row: crates/velc-bessel0/src/binary32_aarch64.rs: common0 calls sqrt", call("common0", "sqrtf", calls="sqrt")),
         ("no such call any more, remove the row: crates/velc-bessel0/src/bessel1f.S: .Lvelc_bessel1f_common calls sqrt", call(".Lvelc_bessel1f_common", "sqrtf", calls="sqrt")),
         ("no such call any more, remove the row: crates/velc-c/src/math.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),

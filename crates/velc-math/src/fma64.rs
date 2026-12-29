@@ -1,4 +1,3 @@
-#![no_std]
 // AArch64 has a correctly rounded fused instruction, so the integer kernel is
 // only compiled there, not reachable.
 #![cfg_attr(target_arch = "aarch64", allow(dead_code))]
@@ -8,10 +7,6 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
-#[cfg(target_arch = "x86_64")]
-unsafe extern "C" {
-    fn scalbn(x: f64, n: i32) -> f64;
-}
 verus! {
 #[allow(unused_imports)]
 use vstd::bits::*;
@@ -181,8 +176,8 @@ fn with_sign(x: u64, negative: bool) -> i64 {
     if negative { i.wrapping_neg() } else { i }
 }
 #[cfg(target_arch = "x86_64")]
-#[unsafe(no_mangle)]
-pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
+#[inline(always)]
+pub fn fused64(x: f64, y: f64, z: f64, scale: impl FnOnce(f64, i32) -> f64) -> f64 {
     let nx = norm(x);
     let ny = norm(y);
     let nz = norm(z);
@@ -269,11 +264,11 @@ pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
             r = cvt(with_sign(i, neg));
         }
     }
-    unsafe { scalbn(r, e) }
+    scale(r, e)
 }
 
 #[cfg(target_arch = "aarch64")]
-#[unsafe(no_mangle)]
-pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
+#[inline(always)]
+pub fn fused64(x: f64, y: f64, z: f64) -> f64 {
     velc_base::arch::fp::fma64(x, y, z)
 }

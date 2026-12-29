@@ -1155,6 +1155,8 @@ ROWS = [
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
     ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
     ("jump", "standalone.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
+    ("velc-math", "fma64.rs", "jam", "let r=q|sticky;", "let r=q;"),
+    ("velc-math", "fmaf.rs", "tweak", "let r=if inc {bits+1}else{bits-1};", "let r=if inc {bits-1}else{bits+1};"),
     ("velc-math", "sqrt.rs", "unchanged64", "bits << 1 == 0 || bits == 0x7ff0000000000000", "bits << 1 == 0 || bits == 0xfff0000000000000"),
     ("velc-math", "fmod.rs", "compute64", "if a<b {return (x,0);}", "if a<b {return (0,0);}"),
     ("velc-math", "fmod.rs", "compute32", "if a<b {return (x,0);}", "if a<b {return (0,0);}"),
@@ -2839,6 +2841,7 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("velc-math", "fma80.rs", "fma80_spread", ".wrapping_sub(ez)", ".wrapping_add(ez)"),
     ("velc-math", "rem80.rs", "quotient_magnitude", "let q=((status>>9)&1)", "let q=((status>>14)&1)"),
     ("velc-math", "select80.rs", "route", "if (xs>>15==0)==(k==1) {1}else{2}", "if (xs>>15==0)==(k==1) {2}else{1}"),
     ("velc-math", "logb80.rs", "exponent80", "let out=p as i32-16445;", "let out=p as i32-16444;"),

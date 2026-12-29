@@ -170,10 +170,47 @@ def replaced(blobs):
     return frozenset(weak & set(strong))
 
 
+def separate_constants(o):
+    """LLVM puts unrelated x86 entry literals in one pool per width. Cut only
+    fixed-size merge records reached at their own local label by RIP+disp32.
+    Keep even identical records separate, with their original position in the name.
+    """
+    for i in o.content():
+        pool = o.sections[i]
+        if pool.name not in (".rodata.cst4", ".rodata.cst8", ".rodata.cst16"):
+            continue
+        width = pool.entsize
+        if (pool.flags != ALLOC | MERGE or pool.type != 1 or o.relas[i] or width != pool.align
+                or pool.name != f".rodata.cst{width}" or not pool.size or pool.size % width):
+            raise ValueError(f"unsupported constant pool {pool.name}")
+        for source, rows in o.relas.items():
+            for r in rows:
+                if o.symbols[r.symbol].shndx == i and (not o.sections[source].flags & EXEC or (r.type, r.addend) != (2, -4)):
+                    raise ValueError(f"unsupported reference to {pool.name}")
+        slots = {}
+        for off in range(0, pool.size, width):
+            piece = pool._replace(name=f"{pool.name}.{off}", data=pool.data[off:off + width], size=width)
+            if off:
+                slots[off] = len(o.sections)
+                o.sections.append(piece)
+            else:
+                slots[off] = i
+                o.sections[i] = piece
+        for n, s in enumerate(o.symbols):
+            if s.shndx == i:
+                if (s.bind, s.type, s.other, s.size) != (LOCAL, T_NOTYPE, 0, 0) or s.value not in slots:
+                    raise ValueError(f"unsupported constant label {s.name}")
+                o.symbols[n] = s._replace(shndx=slots.pop(s.value), value=0)
+        if slots:
+            raise ValueError(f"unlabelled constant in {pool.name}")
+
+
 def split(unit, blob, hooks=frozenset(), serve=True):
     """Return {member name: bytes}; hooks has the names of replaced(). serve=False is a wrong
     split for the test of the test: it separates a hook from its state."""
     o = Object(blob)
+    if unit == "velc_c" and o.machine == 62:
+        separate_constants(o)
     content = o.content()
     defines = collections.defaultdict(list)
     for s in o.symbols:
@@ -191,6 +228,14 @@ def split(unit, blob, hooks=frozenset(), serve=True):
     def join(a, b):
         old, new = owner[a], owner[b]
         owner.update({k: min(old, new) for k, v in owner.items() if v in (old, new)})
+    # Keep a literal in the member that uses it when there is only one.
+    # A shared record instead gets its own member, never two copies.
+    if unit == "velc_c" and o.machine == 62:
+        for i in content:
+            if o.sections[i].name.startswith(".rodata.cst"):
+                users = [k for k in content if i in targets[k]]
+                if len(users) == 1:
+                    join(users[0], i)
     # Sections joined by a short branch stay together.
     for i in content:
         for r in o.relas[i]:

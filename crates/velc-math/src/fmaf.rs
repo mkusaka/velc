@@ -1,4 +1,3 @@
-#![no_std]
 // AArch64 has a correctly rounded fused instruction, so the double-rounding
 // repair is only compiled there, not reachable.
 #![cfg_attr(target_arch = "aarch64", allow(dead_code))]
@@ -7,13 +6,6 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
-#[cfg(target_arch = "x86_64")]
-unsafe extern "C" {
-    fn fegetround() -> i32;
-    fn fetestexcept(flags: i32) -> i32;
-    fn feclearexcept(flags: i32) -> i32;
-    fn feraiseexcept(flags: i32) -> i32;
-}
 verus! {
 #[allow(unused_imports)]
 use vstd::arithmetic::power2::*;
@@ -158,8 +150,16 @@ fn narrow(x: f64) -> f32 {
 }
 
 #[cfg(target_arch = "x86_64")]
-#[unsafe(no_mangle)]
-pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
+#[inline(always)]
+pub fn fused32(
+    x: f32,
+    y: f32,
+    z: f32,
+    round: impl FnOnce() -> i32,
+    test: impl Fn(i32) -> i32,
+    clear: impl FnOnce(i32) -> i32,
+    raise_flags: impl FnOnce(i32) -> i32,
+) -> f32 {
     let (bx, by) = product_inputs(x.to_bits(), y.to_bits());
     let wx = wide(f32::from_bits(bx));
     let xy = mul(wide(f32::from_bits(by)), wx);
@@ -167,10 +167,7 @@ pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
     let mut value = add(dz, xy);
     let bits = value.to_bits();
     let exp = (bits >> 52) & 2047;
-    if midpoint(bits)
-        && !(sub(value, xy) == dz && sub(value, dz) == xy)
-        && unsafe { fegetround() } == 0
-    {
+    if midpoint(bits) && !(sub(value, xy) == dz && sub(value, dz) == xy) && round() == 0 {
         let negative = bits >> 63 != 0;
         let err = if negative == (dz > xy) {
             add(dz, sub(xy, value))
@@ -179,22 +176,18 @@ pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
         };
         return narrow(f64::from_bits(tweak(bits, err < 0.0)));
     }
-    if (874..897).contains(&exp) && unsafe { fetestexcept(32) } != 0 {
-        unsafe { feclearexcept(32) };
+    if (874..897).contains(&exp) && test(32) != 0 {
+        clear(32);
         let z = unsafe { core::ptr::read_volatile(&z) };
         value = add(wide(z), xy);
-        let raise = if unsafe { fetestexcept(32) } != 0 {
-            16
-        } else {
-            32
-        };
-        unsafe { feraiseexcept(raise) };
+        let raise = if test(32) != 0 { 16 } else { 32 };
+        raise_flags(raise);
     }
     narrow(value)
 }
 
 #[cfg(target_arch = "aarch64")]
-#[unsafe(no_mangle)]
-pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
+#[inline(always)]
+pub fn fused32(x: f32, y: f32, z: f32) -> f32 {
     velc_base::arch::fp::fma32(x, y, z)
 }

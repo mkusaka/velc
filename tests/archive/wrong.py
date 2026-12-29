@@ -331,6 +331,35 @@ def main():
             ("scalb with an extra call", "scalbn rint", 0x1e674022, "calls the public rint")):
         unit = entries(183, names=names, entry="scalb", first=first)
         attempt(title, split_unit.archive(unit), good=not about, units=unit, about=about)
+    for entry, opcode, helper in (("fma", 0x1f410800, "scalbn"), ("fmaf", 0x1f010800, "fegetround")):
+        for title, first, names, about in (
+                ("matching FMADD", opcode, "", ""),
+                ("wrong precision", opcode ^ 0x400000, "", "one matching FMADD"),
+                ("missing FMADD", 0, "", "one matching FMADD"),
+                ("extra call", opcode, helper, "calls the public " + helper)):
+            unit = entries(183, names=names, entry=entry, first=first)
+            attempt(entry + " " + title, split_unit.archive(unit), good=not about, units=unit, about=about)
+    # Even identical constants are distinct records. Moving an edge from
+    # one to the other is wrong, as are a changed byte and a lost record.
+    def literals(second="b", data=bytes(16), addend=-4):
+        text = split_unit.Section(".text.sample", 1, 6, 0, 0, 16, 0, 0, 16, 0, bytes(16))
+        pool = split_unit.Section(".rodata.cst8", 1, 18, 0, 0, 16, 0, 0, 8, 8, data)
+        labels = {n: split_unit.Symbol(n, 0, 0, 0, 2, i * 8, 0) for i, n in enumerate("ab")}
+        labels["sample"] = split_unit.Symbol("sample", 1, 2, 0, 1, 0, 16)
+        refs = [split_unit.Rela(4, "a", 2, -4), split_unit.Rela(12, second, 2, addend)]
+        other = text._replace(name=".text.other")
+        labels["other"] = split_unit.Symbol("other", 1, 2, 0, 3, 0, 16)
+        return {"velc_c": split_unit.emit(62, 0, [(text, refs), (pool, []), (other, refs[:1])], labels)}
+    pools = split_unit.archive(literals())
+    assert len(pools) == 3
+    users = {n: {s.name for s in check.Elf(b, n).sections} for n, b in pools}
+    assert ".rodata.cst8.8" in users["velc_c-sample.o"]
+    assert all(".rodata.cst8.0" not in users["velc_c-" + n + ".o"] for n in ("sample", "other"))
+    attempt("two equal literals", pools, good=True, units=literals())
+    attempt("lost literal", [(n, b) for n, b in pools if ".rodata.cst8.0" not in users[n]], units=literals())
+    attempt("changed literal", pools, units=literals(data=bytes(15) + b"x"))
+    attempt("wrong equal literal", pools, units=literals(second="a"))
+    attempt("reference past a literal", pools, units=literals(addend=4), about="not a PC32 literal")
     good = write(rows)
     k = good.index(b"\0puts\0")
     stale = good[:k] + b"\0outs\0" + good[k + 6:]

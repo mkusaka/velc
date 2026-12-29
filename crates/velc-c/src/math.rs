@@ -213,3 +213,42 @@ extern "C" fn stored_nan80(m: u64, se: u16) -> bool {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("decomp80.S"),frexp_plan=sym frexp80, modf_plan=sym modf80, stored_nan=sym stored_nan80);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        velc_math::fma64::fused64(x, y, z, |v, n| scalbn(v, n))
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        velc_math::fma64::fused64(x, y, z)
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        velc_math::fmaf::fused32(
+            x,
+            y,
+            z,
+            || crate::fenv::fegetround(),
+            |m| crate::fenv::fetestexcept(m),
+            |m| crate::fenv::feclearexcept(m),
+            |m| crate::fenv::feraiseexcept(m),
+        )
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        velc_math::fmaf::fused32(x, y, z)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn spread80(ex: i32, ey: i32, ez: i32) -> i32 {
+    velc_math::fma80::fma80_spread(ex, ey, ez)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("fma80.S"),spread=sym spread80);

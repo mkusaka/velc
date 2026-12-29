@@ -9533,11 +9533,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fma64::mantissa",
-      "fma64::product",
-      "fma64::jam",
-      "fma64::jam_tail",
-      "fma64::min_subnormal_marker"
+      "velc_math::fma64::mantissa",
+      "velc_math::fma64::product",
+      "velc_math::fma64::jam",
+      "velc_math::fma64::jam_tail",
+      "velc_math::fma64::min_subnormal_marker"
     ],
     "property": "Actual normalized significands, exact full-width unsigned integer multiplication, exact round-to-odd Euclidean quotient for the actual sticky alignment, equality iff the discarded mathematical remainder vanishes and strict reconstruction error below one alignment unit, and bottom-marker insertion before the min-subnormal-edge conversion.",
     "trust": "Raw binary64 decoding, remaining add/normalize pipeline, active SSE2 floating-point state, integer-to-double conversion and scaling semantics are trusted and differentially tested, not formally proven.",
@@ -9549,9 +9549,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fmaf::midpoint",
-      "fmaf::tweak",
-      "fmaf::product_inputs"
+      "velc_math::fmaf::midpoint",
+      "velc_math::fmaf::tweak",
+      "velc_math::fmaf::product_inputs"
     ],
     "property": "Proves that the product of two finite binary32 magnitude operands admits an exact binary64 normal representation when nonzero, and preserves both raw input carriers. Checks actual rounded binary64 midpoint classification and one-bit adjustment away from the tie on the prescribed side while preserving high fields.",
     "trust": "With DAZ off, the finite-product representability theorem assumes IEEE widening and multiplication. SSE2 operation semantics, sum/correction, DAZ behavior, flags and final narrowing are tested, not proved. This is not a universal correct rounding theorem.",
@@ -10155,7 +10155,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fma80::fma80_spread"
+      "velc_math::fma80::fma80_spread"
     ],
     "property": "Checked executable exact exponent spread in the canonical finite normalized-fraction domain.",
     "trust": "Full binary80 Dekker arithmetic, floating exceptions, conversions and ABI are tested but unproved. Pinned tiny results exhibit known differences from exact rounding and FE_UNDERFLOW.",

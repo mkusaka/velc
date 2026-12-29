@@ -1546,12 +1546,12 @@ floorf	aarch64	core	code	-	-
 floorf	x86_64	core	code	-	-
 floorl	aarch64	quad	code	-	-
 floorl	x86_64	x87round	code	-	velc_x87round::__velc_x87word
-fma	aarch64	fma64	code	-	-
-fma	x86_64	fma64	code	-	scalbn
-fmaf	aarch64	fmaf	code	-	-
-fmaf	x86_64	fmaf	code	-	feclearexcept fegetround feraiseexcept fetestexcept
+fma	aarch64	velc_c	code	-	-
+fma	x86_64	velc_c	code	-	scalbn
+fmaf	aarch64	velc_c	code	-	-
+fmaf	x86_64	velc_c	code	-	feclearexcept fegetround feraiseexcept fetestexcept
 fmal	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul
-fmal	x86_64	fma80	code	-	__fpclassifyl copysignl feclearexcept fegetround feraiseexcept fesetround fetestexcept frexpl ilogbl nextafterl scalbnl velc_fma80::fma80_spread
+fmal	x86_64	velc_c	code	-	__fpclassifyl copysignl feclearexcept fegetround feraiseexcept fesetround fetestexcept frexpl ilogbl nextafterl scalbnl velc_c::math::spread80
 fmax	aarch64	core	code	-	-
 fmax	x86_64	core	code	-	-
 fmaxf	aarch64	core	code	-	-

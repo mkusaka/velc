@@ -204,15 +204,15 @@ math/finitef.c:finitef	crates/velc-math/src/core.rs:finitef	0	same	tests/math-ed
 math/floor.c:floor	crates/velc-math/src/rounding.rs:floor	6	same	tests/math-edges/edges.c	x86-64 only
 math/floorf.c:floorf	crates/velc-math/src/rounding.rs:floorf	6	same	tests/math-edges/edges.c	x86-64 only
 math/floorl.c:floorl	crates/velc-quad/src/basic.rs:floorl	6	fixed fix(quad): raise invalid in ceill and floorl for a signaling NaN	tests/math-edges/edges.c	AArch64 only
-math/fma.c:normalize	crates/velc-fma64/src/standalone.rs:fma	2	same	tests/math-edges/edges.c	x86-64 only
-math/fma.c:mul	crates/velc-fma64/src/standalone.rs:fma	0	same	tests/math-edges/edges.c	x86-64 only
-math/fma.c:fma	crates/velc-fma64/src/standalone.rs:fma	23	same	tests/math-edges/edges.c	x86-64 only
-math/fmaf.c:fmaf	crates/velc-fmaf/src/standalone.rs:fmaf	11	same	tests/math-edges/edges.c	x86-64 only
-math/fmal.c:dd_add	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma80.S:fmal	0	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
-math/fmal.c:add_adjusted	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma80.S:fmal	2	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
-math/fmal.c:add_and_denormalize	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma80.S:fmal	2	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
-math/fmal.c:dd_mul	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma80.S:fmal	0	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
-math/fmal.c:fmal	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma80.S:fmal	21	intended: AArch64 is correctly rounded, musl's binary128 version is not	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
+math/fma.c:normalize	crates/velc-math/src/fma64.rs:fused64	2	same	tests/math-edges/edges.c	x86-64 only
+math/fma.c:mul	crates/velc-math/src/fma64.rs:fused64	0	same	tests/math-edges/edges.c	x86-64 only
+math/fma.c:fma	crates/velc-math/src/fma64.rs:fused64	23	same	tests/math-edges/edges.c	x86-64 only
+math/fmaf.c:fmaf	crates/velc-math/src/fmaf.rs:fused32	11	same	tests/math-edges/edges.c	x86-64 only
+math/fmal.c:dd_add	crates/velc-quad/src/basic.rs:fmal crates/velc-c/src/fma80.S:fmal	0	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
+math/fmal.c:add_adjusted	crates/velc-quad/src/basic.rs:fmal crates/velc-c/src/fma80.S:fmal	2	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
+math/fmal.c:add_and_denormalize	crates/velc-quad/src/basic.rs:fmal crates/velc-c/src/fma80.S:fmal	2	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
+math/fmal.c:dd_mul	crates/velc-quad/src/basic.rs:fmal crates/velc-c/src/fma80.S:fmal	0	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
+math/fmal.c:fmal	crates/velc-quad/src/basic.rs:fmal crates/velc-c/src/fma80.S:fmal	21	intended: AArch64 is correctly rounded, musl's binary128 version is not	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/fmax.c:fmax	crates/velc-math/src/selection.rs:fmax	5	same	tests/math-edges/edges.c	x86-64 only
 math/fmaxf.c:fmaxf	crates/velc-math/src/selection.rs:fmaxf	5	same	tests/math-edges/edges.c	x86-64 only
 math/fmaxl.c:fmaxl	crates/velc-quad/src/basic.rs:fmaxl crates/velc-c/src/select80.S:fmaxl	5	same	tests/math-edges/edges.c	
@@ -407,8 +407,8 @@ math/aarch64/fabs.c:fabs	crates/velc-math/src/core.rs:fabs	0	same	tests/math-edg
 math/aarch64/fabsf.c:fabsf	crates/velc-math/src/core.rs:fabsf	0	same	tests/math-edges/edges.c	
 math/aarch64/floor.c:floor	crates/velc-math/src/rounding_aarch64.rs:floor	0	same	tests/math-edges/edges.c	
 math/aarch64/floorf.c:floorf	crates/velc-math/src/rounding_aarch64.rs:floorf	0	same	tests/math-edges/edges.c	
-math/aarch64/fma.c:fma	crates/velc-fma64/src/standalone.rs:fma	0	same	tests/math-edges/edges.c	
-math/aarch64/fmaf.c:fmaf	crates/velc-fmaf/src/standalone.rs:fmaf	0	same	tests/math-edges/edges.c	
+math/aarch64/fma.c:fma	crates/velc-math/src/fma64.rs:fused64	0	same	tests/math-edges/edges.c	
+math/aarch64/fmaf.c:fmaf	crates/velc-math/src/fmaf.rs:fused32	0	same	tests/math-edges/edges.c	
 math/aarch64/fmax.c:fmax	crates/velc-math/src/selection_aarch64.rs:fmax	0	same	tests/math-edges/edges.c	
 math/aarch64/fmaxf.c:fmaxf	crates/velc-math/src/selection_aarch64.rs:fmaxf	0	same	tests/math-edges/edges.c	
 math/aarch64/fmin.c:fmin	crates/velc-math/src/selection_aarch64.rs:fmin	0	same	tests/math-edges/edges.c	
@@ -447,8 +447,8 @@ math/x86_64/fabsl.c:fabsl	crates/velc-x87round/src/x87round.S:fabsl	0	same	tests
 math/x86_64/floorl.s:floorl	crates/velc-x87round/src/x87round.S:floorl	0	same	tests/math-edges/edges.c	the count is that of the file
 math/x86_64/floorl.s:ceill	crates/velc-x87round/src/x87round.S:ceill	0	same	tests/math-edges/edges.c	the count is that of the file
 math/x86_64/floorl.s:truncl	crates/velc-x87round/src/x87round.S:truncl	0	same	tests/math-edges/edges.c	the count is that of the file
-math/x86_64/fma.c:fma	crates/velc-fma64/src/standalone.rs:fma	0	same	tests/math-edges/edges.c	without FMA instructions this includes the generic C, as velc does
-math/x86_64/fmaf.c:fmaf	crates/velc-fmaf/src/standalone.rs:fmaf	0	same	tests/math-edges/edges.c	without FMA instructions this includes the generic C, as velc does
+math/x86_64/fma.c:fma	crates/velc-math/src/fma64.rs:fused64	0	same	tests/math-edges/edges.c	without FMA instructions this includes the generic C, as velc does
+math/x86_64/fmaf.c:fmaf	crates/velc-math/src/fmaf.rs:fused32	0	same	tests/math-edges/edges.c	without FMA instructions this includes the generic C, as velc does
 math/x86_64/fmodl.c:fmodl	crates/velc-c/src/rem80.S:fmodl	1	same	tests/math-edges/edges.c	
 math/x86_64/llrint.c:llrint	crates/velc-math/src/rounding.rs:llrint	0	same	tests/math-edges/edges.c	
 math/x86_64/llrintf.c:llrintf	crates/velc-math/src/rounding.rs:llrintf	0	same	tests/math-edges/edges.c	

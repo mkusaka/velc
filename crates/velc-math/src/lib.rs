@@ -5,6 +5,10 @@
 pub mod bits;
 #[cfg(target_arch = "x86_64")]
 pub mod decomp80;
+pub mod fma64;
+#[cfg(target_arch = "x86_64")]
+pub mod fma80;
+pub mod fmaf;
 pub mod fmod;
 #[cfg(target_arch = "x86_64")]
 pub mod logb80;

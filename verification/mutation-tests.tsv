@@ -96,8 +96,6 @@ log	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 trig	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 atan	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 exp	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-fma64	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-fmaf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 complex	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 csqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 erf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

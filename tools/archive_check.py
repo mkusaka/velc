@@ -16,6 +16,8 @@ unwind records, and relocations, whose targets are compared in the same way. The
 
 These differences are allowed, and no others:
 
+* a fixed-width x86 entry pool is compared one labelled literal at a time. The original byte offset
+  is part of each section name. Only PC32 references with addend -4 to the literal itself are accepted;
 * a Rust name that is global in the object is hidden in the archive;
 * a place that another member reaches without a name of its own has one more symbol,
   __velc_UNIT_section_N or __velc_UNIT_section_N_PLACE, hidden. The linker must not merge the section
@@ -288,8 +290,41 @@ def seen(f, number):
     return frozenset(rows)
 
 
+def literal_records(whole):
+    """Account independently for every byte of each x86 entry pool. Each label
+    must start one whole record. Compare its original bytes and offset, symbol,
+    alignment and incoming edges separately, even for equal literals.
+    """
+    for i in list(whole.loaded):
+        pool = whole.sections[i]
+        match = re.fullmatch(r"\.rodata\.cst(4|8|16)", pool.name)
+        if not match:
+            continue
+        width = int(match[1])
+        if (pool.type, pool.align, pool.flags, pool.entsize) != (1, width, MERGE | ALLOC, width) or whole.relocations[i]:
+            raise Wrong(f"invalid entry pool {pool.name}")
+        labels = sorted((s.value, n) for n, s in enumerate(whole.symbols) if s.shndx == i)
+        if not labels or len(labels) * width != pool.size or len(pool.data) != pool.size:
+            raise Wrong(f"incomplete labels for {pool.name}")
+        for source, rows in whole.relocations.items():
+            for _, n, kind, addend in rows:
+                if whole.symbols[n].shndx == i and (kind != 2 or addend != -4 or not whole.sections[source].flags & EXEC):
+                    raise Wrong(f"not a PC32 literal reference to {pool.name}")
+        whole.loaded.remove(i)
+        for index, (offset, n) in enumerate(labels):
+            label = whole.symbols[n]
+            if offset != index * width or (label.bind, label.type, label.size, label.visibility) != (LOCAL, 0, 0, 0):
+                raise Wrong(f"invalid label in {pool.name}")
+            at = len(whole.sections)
+            whole.loaded.append(at)
+            whole.sections.append(pool._replace(name=f"{pool.name}.{offset}", size=width, data=pool.data[offset:offset + width]))
+            whole.symbols[n] = label._replace(shndx=at, value=0)
+
+
 def one_unit(unit, whole, parts, overridden, copies, places):
     """Compare the members of a unit with its object. places gets the members of each section."""
+    if unit == ENTRIES and whole.machine == 62:
+        literal_records(whole)
     bad = padded(whole, parts)
     strong_places = {s.shndx for s in whole.symbols if s.bind == GLOBAL}
     defaults = {s.name for s in whole.symbols if s.bind == WEAK and s.shndx and s.shndx not in strong_places
@@ -480,6 +515,19 @@ def replaceable(parts):
                     if sum(word & 0xfffffc00 == 0x1e674000 for word, in struct.iter_unpack("<I", body)) != 1:
                         bad.append("the AArch64 entry scalb must have one double FRINTX")
                     instructions.add(("scalb", "rint"))
+                # Only the x86 software kernels call scaling and fenv. Arm has
+                # one fused instruction of the entry's precision and no calls.
+                if f.machine == AARCH64:
+                    for entry, opcode, helpers in (
+                            ("fma", 0x1f400000, ("scalbn",)),
+                            ("fmaf", 0x1f000000, ("fegetround", "fetestexcept", "feclearexcept", "feraiseexcept"))):
+                        if entry not in shown:
+                            continue
+                        s = next(s for s in f.symbols if s.name == entry and s.shndx)
+                        body = f.sections[s.shndx].data[s.value:s.value + s.size]
+                        if sum(word & 0xffe08000 == opcode for word, in struct.iter_unpack("<I", body)) != 1:
+                            bad.append(f"the AArch64 entry {entry} must have one matching FMADD")
+                        instructions.update((entry, helper) for helper in helpers)
     bad += [f"the entry {a} has no source row for {b}" for a, b in sorted(instructions - listed)]
     required = listed - instructions
     bad += [f"the entry {a} calls the public {b}, which public-calls.tsv does not have for this target" for a, b in sorted(called - required)]
