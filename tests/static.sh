@@ -80,7 +80,7 @@ for module in $modules; do
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
         jump|sigmask|sigwait) obj=velc_c ;;
-        exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|wmem) obj=velc_c ;;
+        atan|exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"

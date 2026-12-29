@@ -441,6 +441,9 @@ def sayers(path, name, called):
     # before attributing its uses, including sqrt = sqrtf in binary32.
     aliases = forwarded(path) if path.endswith(".rs") else {}
     declarations = [(m.start(), m.end()) for m in re.finditer(r"(?m)^(?:linked|plain)!\s*\{[^{}]*\}", text)]
+    # AArch64 imports the packed adapters in place of the x86 declarations.
+    if declares(path, name):
+        declarations += [(m.start(), m.end()) for m in re.finditer(r"(?m)^use (?:super::)?packed::\{[^{}]*\};", text)]
     if aliases:
         declarations += [(m.start(), m.end()) for m in re.finditer(r"(?m)^owned! \{[^{}]*\}", text)]
     wrappers = double_wrappers(path) if path.endswith(".rs") else []
@@ -555,6 +558,11 @@ def calls_by_name(path, function, name):
     text = code(path)
     if any((function, name) in pairs for _, _, pairs in double_wrappers(path)):
         return True
+    # A packed adapter calls a same-named C function in its imported module.
+    if function == name and re.search(rf'(?ms)^\s*mod imported \{{[^{{}}]*unsafe extern "C" \{{[^{{}}]*\bfn {re.escape(name)}\(', text):
+        if any(next((n for start, n in reversed(owners(path)) if start <= m.start()), None) == function
+               for m in re.finditer(rf"\bimported::{re.escape(name)}\(", text)):
+            return True
     if double_wrappers(path) and "mod c {" in text:
         if declares(path, name) and any(
                 next((n for start, n in reversed(owners(path)) if start <= m.start()), None) == function
