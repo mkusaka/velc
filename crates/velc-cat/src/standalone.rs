@@ -587,6 +587,5 @@ pub unsafe extern "C" fn catclose(d: *mut c_void) -> i32 {
 
 use velc_base::auxv;
 use velc_base::caller;
-#[path = "../../velc-contract/src/files.rs"]
-mod files;
+use velc_base::files;
 mod gettext;

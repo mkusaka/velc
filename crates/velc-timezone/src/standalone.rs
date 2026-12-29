@@ -8,10 +8,9 @@ use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
 use velc_base::auxv;
 use velc_base::caller;
+use velc_base::files;
 use velc_lock::sleeping;
 use vstd::prelude::*;
-#[path = "../../velc-contract/src/files.rs"]
-mod files;
 mod tzif;
 use caller::{Text, measured};
 use files::__velc_open_plain;

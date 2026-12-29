@@ -12,8 +12,8 @@ mod exit_plan;
 mod runtime;
 mod startup_checks;
 mod tls_above;
-#[path = "../../velc-contract/src/words.rs"]
-mod words;
+#[cfg(verus_keep_ghost)]
+use velc_base::words;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/rt.rs"]

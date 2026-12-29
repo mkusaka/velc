@@ -58,7 +58,7 @@ macro_rules! declare {
         #[allow(improper_ctypes, invalid_runtime_symbol_definitions)] // The ghost argument.
         unsafe extern "C" {
             $(#[$note])*
-            pub(crate) fn $name($($p: $t,)* $($g: $gt)?) -> $u;
+            pub fn $name($($p: $t,)* $($g: $gt)?) -> $u;
         }
         ::vstd::prelude::verus! {
         pub assume_specification[ $name ]($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)

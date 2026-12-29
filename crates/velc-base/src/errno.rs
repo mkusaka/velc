@@ -4,12 +4,9 @@
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
 mod contracts;
-#[allow(clippy::duplicate_mod)] // Another module of the unit may name the same words.
-#[path = "../../velc-contract/src/words.rs"]
-mod words;
-use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
-use words::own_errno;
+use crate::words::own_errno;
+use vstd::prelude::*;
 
 linked! { __errno_location }
 
