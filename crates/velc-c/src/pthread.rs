@@ -93,6 +93,16 @@ use vstd::{
     raw_ptr::{PointsTo, ptr_mut_write, with_exposed_provenance},
 };
 
+// As for malloc, only zero-sized permissions may follow the C arguments (U3).
+const _: () = {
+    assert!(size_of::<Tracked<&mut PointsTo<ThreadAttr>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<Attribute>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<u32>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<i32>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<usize>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<*mut u8>>>() == 0);
+};
+
 verus! {
 // The atomic snapshot and program-header walk in live_defaults are not
 // verified. The store needs only the caller's slot, for any returned image.
@@ -108,6 +118,7 @@ fn write_defaults(a: *mut ThreadAttr, image: ThreadAttr, Tracked(p): Tracked<&mu
 
 /// # Safety
 /// The caller lends exclusive writable storage at `a`, possibly uninitialized.
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_attr_init")]
 pub unsafe extern "C" fn pthread_attr_init(
@@ -174,6 +185,7 @@ pub extern "C" fn pthread_barrierattr_destroy(_a: *mut u32) -> (r:i32)
 verus! {
 // The caller lends the initialized input and a separate writable slot. Only
 // the erased permission is borrowed mutably: the slot need not have a value.
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getguardsize(a: &ThreadAttr, out: *mut usize, Tracked(p): Tracked<&mut PointsTo<usize>>) -> (r: i32)
@@ -184,6 +196,7 @@ pub extern "C" fn pthread_attr_getguardsize(a: &ThreadAttr, out: *mut usize, Tra
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getdetachstate(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -194,6 +207,7 @@ pub extern "C" fn pthread_attr_getdetachstate(a: &ThreadAttr, out: *mut i32, Tra
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getinheritsched(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -204,6 +218,7 @@ pub extern "C" fn pthread_attr_getinheritsched(a: &ThreadAttr, out: *mut i32, Tr
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getschedpolicy(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -248,6 +263,7 @@ pub extern "C" fn pthread_attr_setguardsize(a: &mut ThreadAttr, n: usize) -> (r:
 {
     set_guard(a, n)
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getschedparam(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -272,6 +288,7 @@ pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> (r: i32)
 {
     scope_result(n)
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getscope(_a: *const ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -282,6 +299,7 @@ pub extern "C" fn pthread_attr_getscope(_a: *const ThreadAttr, out: *mut i32, Tr
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getstack(
@@ -305,6 +323,7 @@ pub extern "C" fn pthread_attr_getstack(
     }
     status
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_getstacksize(a: &ThreadAttr, size: *mut usize, Tracked(p): Tracked<&mut PointsTo<usize>>) -> (r: i32)
@@ -335,6 +354,7 @@ pub extern "C" fn pthread_attr_setstacksize(a: &mut ThreadAttr, n: usize) -> (r:
 }
 
 verus! {
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_mutexattr_gettype(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -345,6 +365,7 @@ pub extern "C" fn pthread_mutexattr_gettype(a: &u32, out: *mut i32, Tracked(p): 
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_mutexattr_getrobust(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -355,6 +376,7 @@ pub extern "C" fn pthread_mutexattr_getrobust(a: &u32, out: *mut i32, Tracked(p)
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_mutexattr_getprotocol(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -365,6 +387,7 @@ pub extern "C" fn pthread_mutexattr_getprotocol(a: &u32, out: *mut i32, Tracked(
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_mutexattr_getpshared(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -375,6 +398,7 @@ pub extern "C" fn pthread_mutexattr_getpshared(a: &u32, out: *mut i32, Tracked(p
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_condattr_getclock(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -385,6 +409,7 @@ pub extern "C" fn pthread_condattr_getclock(a: &u32, out: *mut i32, Tracked(p): 
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_condattr_getpshared(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -395,6 +420,7 @@ pub extern "C" fn pthread_condattr_getpshared(a: &u32, out: *mut i32, Tracked(p)
     ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_barrierattr_getpshared(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
@@ -406,6 +432,7 @@ pub extern "C" fn pthread_barrierattr_getpshared(a: &u32, out: *mut i32, Tracked
     result
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_condattr_init")]
@@ -417,6 +444,7 @@ pub extern "C" fn pthread_condattr_init(a: *mut u32, Tracked(p): Tracked<&mut Po
     ptr_mut_write(a, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_mutexattr_init")]
@@ -428,6 +456,7 @@ pub extern "C" fn pthread_mutexattr_init(a: *mut u32, Tracked(p): Tracked<&mut P
     ptr_mut_write(a, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_barrierattr_init")]
@@ -522,6 +551,7 @@ pub unsafe extern "C" fn pthread_rwlock_destroy(_lock:*mut u8)->(rc:i32)
 }
 
 verus! {
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_rwlockattr_init(a: *mut Attribute, Tracked(p): Tracked<&mut PointsTo<Attribute>>) -> (r: i32)
@@ -542,6 +572,7 @@ pub extern "C" fn pthread_rwlockattr_setpshared(a: &mut Attribute, mode: i32) ->
 {
     rwlock::rwlockattr_setpshared(a, mode)
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_rwlockattr_getpshared(a: &Attribute, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
