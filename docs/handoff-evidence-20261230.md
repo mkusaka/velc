@@ -1,6 +1,6 @@
 # Migration evidence · 30 December 2026
 
-- Step 57 failed before the Arm math comparison because velc_c.o now included unrelated thread entries. `tests/aarch64/math/compare.py` discards unused sections for both probes and still checks the provider of every symbol.
+- Step 57 failed before the Arm math comparison because velc_c.o now included unrelated thread entries. `tests/aarch64/math/compare.py` discards unused sections for both probes and still checks the provider of every symbol. Use _Exit on short writes to avoid linking signal abort. The isolated Arm math group passed in run 52571023788.
 - Signal masks, waits, assertion handling, dispositions and jump buffers moved. All five worker revisions verified on both CPUs. The eight sample sizes held across those five moves. Use full `unit::harness` names for bounded checks (52539461538). Prepare `make rust-std-target` first (52549983745).
 - Ten math units moved. Both-target verify 52515397794 and x86 suites 52515343120 passed. Keep direct hot entries and isolated constants. The x86 split avoided 648–784 bytes of growth. Symbol audit 52519377922 matched baseline 52520929087, still incomplete at 1654/1666 static and 1648/1650 dynamic. The evaluator truncated the report.
 - Base took the entry macros and shared heap rights. velc-contract is retired. Comparison 52487028235 found byte-identical objects at each of four transitions (142 x86 and 123 Arm). The merged math entries use velc_base::defined.
