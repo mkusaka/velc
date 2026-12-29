@@ -87,7 +87,7 @@ fn exponent_digits(s:&[u8],start:usize)->(r:(i64,usize))
 pub open spec fn ascii_lower(c:u8)->u8 {if 65<=c<=90 {(c+32) as u8}else{c}}
 #[inline(always)]
 fn lower(c:u8)->(r:u8) ensures r==ascii_lower(c)
-{if c>=65&&c<=90{c+32}else{c}}
+{c.to_ascii_lowercase()}
 fn prefix(s:&[u8],at:usize,w:&[u8])->(r:usize)
     requires at<=s@.len()
     ensures r<=w@.len(), at+r<=s@.len(),
@@ -3044,13 +3044,9 @@ impl Units for [u8] {
 fn at(a: &(impl Units + ?Sized), i: usize) -> u8 {
     a.get_byte(i)
 }
-#[inline(always)]
-fn lc(a: u8) -> u8 {
-    a.to_ascii_lowercase()
-}
 fn keyword(s: &(impl Units + ?Sized), j: usize, word: &[u8]) -> bool {
     for (i, &b) in word.iter().enumerate() {
-        if lc(at(s, j + i)) != b {
+        if lower(at(s, j + i)) != b {
             return false;
         }
     }
@@ -3312,7 +3308,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
         }
         return Parsed::Nan(end);
     }
-    let hex = at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
+    let hex = at(s, p) == b'0' && lower(at(s, p + 1)) == b'x';
     let start = p;
     let base = if hex { 16 } else { 10 };
     let max = if hex { HEX } else { DEC_LIMIT };
@@ -3391,7 +3387,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
     #[cfg(not(velc_fp_exact_ieee))]
     let mut complete = false;
     let expected = if hex { b'p' } else { b'e' };
-    let e = if lc(at(s, p)) == expected {
+    let e = if lower(at(s, p)) == expected {
         let (v, end) = exp(s, p);
         if strict_exp(strict, p, end) {
             return Parsed::Invalid(0);
