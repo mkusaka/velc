@@ -1174,7 +1174,7 @@
       "release",
       "resize"
     ],
-    "sha256": "6666b80e94271b27a3f49f65f37315d0069dc7fba92f6a9c1ed370028963346a"
+    "sha256": "fae54a9947bd06d76b13b5690b53cdc5d0d62ccc6ac3b46bbe43ce145c6a7537"
   },
   "crates/velc-base/src/heap/entry.rs": {
     "sha256": "7761edfd489ccaa50eb13e9f54100cc36500afbf3a00937c5d8c7a4592750956"
@@ -8952,7 +8952,7 @@
     "sha256": "494c6508d37f74e0247ca40c054ddd1c5311e4244b33c014991729fa00af9273"
   },
   "verification/bounded/buffer.rs": {
-    "sha256": "fae156a58d9f1a44f1cc1df6306904f1c01a8c751add1e77698dca3b3703286c"
+    "sha256": "ff85b46acb815be88be007b7e015968033e4e3cb4d6ec542eb40ff2a7ebd550a"
   },
   "verification/bounded/calls.rs": {
     "harness_conditions": 2,
