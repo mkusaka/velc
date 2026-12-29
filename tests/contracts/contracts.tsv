@@ -2,11 +2,11 @@ place	target	contract	check	why not
 crates/velc-accounts/src/records.rs:Line::bytes	common	e5ff35184979	accounts/line_bytes	
 crates/velc-accounts/src/records.rs:given	common	4168d55235a4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-aio/src/list.rs:begin	common	5748bbae36e4	aio/list_operations	
-crates/velc-aio/src/list.rs:delegate	common	778edee1e117	aio/batch_threads	
+crates/velc-aio/src/list.rs:delegate	common	7ade44f43655	aio/batch_threads	
 crates/velc-aio/src/list.rs:notify	common	6fa5db0c6955	aio/list_notices	
-crates/velc-aio/src/list.rs:obtain	common	a023428e2dd7	aio/batch_blocks	
+crates/velc-aio/src/list.rs:obtain	common	6775c58a3f88	aio/batch_blocks	
 crates/velc-aio/src/list.rs:outcome	common	a4fba39ad487	aio/list_operations	
-crates/velc-aio/src/list.rs:release	common	54f3432441c2	aio/batch_blocks	
+crates/velc-aio/src/list.rs:release	common	b3ac4f806773	aio/batch_blocks	
 crates/velc-aio/src/list.rs:sleep	common	5fe60b53217f	aio/list_operations	
 crates/velc-alloc/src/allocator.rs:Drawer::empty	common	da89290c6565	velc-alloc/drawer	
 crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	velc-alloc/drawer	
@@ -321,10 +321,10 @@ crates/velc-sort/src/lib.rs:raw_compare	common	d692a5f130a8	core/sort_callback
 crates/velc-sort/src/lib.rs:raw_search_compare	common	d6cd359147b6	core/search_callback	
 crates/velc-sort/src/lib.rs:swap_bytes	common	3c64b67051c9	core/swap_window	
 crates/velc-spawn/src/actions.rs:field	common	a403019257d2	spawn/action_field	
-crates/velc-spawn/src/actions.rs:kept	common	1dc42a5cec16	spawn/action_field	
-crates/velc-spawn/src/actions.rs:lent	common	ec592a42056d	spawn/action_field	
-crates/velc-spawn/src/actions.rs:obtain	common	d32fde01c626	spawn/action_blocks	
-crates/velc-spawn/src/actions.rs:release	common	759b474e3b84	spawn/action_blocks	
+crates/velc-spawn/src/actions.rs:kept	common	779bd67b9d44	spawn/action_field	
+crates/velc-spawn/src/actions.rs:lent	common	40dec6e97ee9	spawn/action_field	
+crates/velc-spawn/src/actions.rs:obtain	common	986cd217f159	spawn/action_blocks	
+crates/velc-spawn/src/actions.rs:release	common	a172f0be7a63	spawn/action_blocks	
 crates/velc-spawn/src/child.rs:ask	common	bf4ac84e48d4	spawn/number_calls	
 crates/velc-spawn/src/child.rs:chdir	common	5f9ed737e543	spawn/child_files	
 crates/velc-spawn/src/child.rs:execute	common	83a5601613d4	spawn/program_start	

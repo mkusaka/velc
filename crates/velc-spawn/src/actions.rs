@@ -8,7 +8,6 @@ use super::{
     heap,
 };
 use core::{
-    ffi::c_void,
     mem::{MaybeUninit, offset_of},
     ptr::null_mut,
 };
@@ -23,14 +22,8 @@ pub struct Held;
 #[cfg(not(verus_keep_ghost))]
 pub struct List;
 
-unsafe extern "C" {
-    // Its own memory, as in musl: a malloc of the program may call this unit.
-    #[link_name = "__velc_malloc"]
-    fn malloc(n: usize) -> *mut c_void;
-    #[link_name = "__velc_free"]
-    fn free(p: *mut c_void);
-}
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+// Its own memory, as in musl: a malloc of the program may call this unit.
+use velc_alloc::private::{free, malloc};
 
 const _: () = assert!(
     size_of::<Actions>() == 80 && align_of::<Actions>() == 8 && offset_of!(Actions, head) == 8

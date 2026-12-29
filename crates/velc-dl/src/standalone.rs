@@ -59,12 +59,8 @@ fn symbol_route(dynamic:bool, handle:usize, valid:bool)->(r:i32)
 
 unsafe extern "C" {
     fn snprintf(to: *mut c_char, size: usize, fmt: *const c_char, ...) -> c_int;
-    #[link_name = "__velc_malloc"]
-    fn malloc(size: usize) -> *mut c_void;
-    #[link_name = "__velc_free"]
-    fn free(ptr: *mut c_void);
 }
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+use velc_alloc::private::{free, malloc};
 /// Record a message. Its memory is the library's own, as in musl: a malloc of
 /// the program may itself look up symbols.
 macro_rules! record {
