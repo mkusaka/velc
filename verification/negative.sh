@@ -72,7 +72,7 @@ done
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == signal || $unit == jump ]]; then src_unit=thread; fi
-    if [[ $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
+    if [[ $unit == trig || $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
@@ -185,7 +185,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/else if mag>=0x4410000000000000{6}/else if mag>=0x4410000000000000{5}/' "$work/$source_file"
             ;;
         trig)
-            source_file=standalone.rs
+            source_file=trig.rs
             sed -i 's/else {j>=2})/else {j>2})/' "$work/$source_file"
             ;;
         float32)
@@ -342,9 +342,9 @@ echo 'PASS wide table partition: gap rejected during constant evaluation; no emi
 
 python3 verification/trig32_certificate.py crates/velc-trig32/src/standalone.rs
 
-python3 verification/trig_certificate.py crates/velc-trig/src/standalone.rs
-sed 's/0xA2F983/0xA2F982/' crates/velc-trig/src/standalone.rs >"$temp/corrupt-trig.rs"
-! cmp -s "$temp/corrupt-trig.rs" crates/velc-trig/src/standalone.rs
+python3 verification/trig_certificate.py crates/velc-math/src/trig.rs
+sed 's/0xA2F983/0xA2F982/' crates/velc-math/src/trig.rs >"$temp/corrupt-trig.rs"
+! cmp -s "$temp/corrupt-trig.rs" crates/velc-math/src/trig.rs
 if python3 verification/trig_certificate.py "$temp/corrupt-trig.rs" >"$temp/corrupt-trig.log" 2>&1; then exit 1; fi
 grep -q AssertionError "$temp/corrupt-trig.log"; echo 'PASS corrupt binary64 table rejected'
 
@@ -449,10 +449,10 @@ echo 'PASS logbase intentional proof failure, no emitted object'
 for unit in lua_tan lua_inverse; do
     mkdir -p "$temp/$unit"
     if [[ $unit == lua_tan ]]; then
-        cp crates/velc-trig/src/standalone.rs "$temp/$unit/"
+        cp crates/velc-math/src/trig.rs "$temp/$unit/standalone.rs"
         sed -i 's/^ n&1!=0$/ n\&2!=0/' "$temp/$unit/standalone.rs"
         sed -i 's/^    n \& 1 != 0$/    n \& 2 != 0/' "$temp/$unit/standalone.rs"
-        ! cmp -s crates/velc-trig/src/standalone.rs "$temp/$unit/standalone.rs"
+        ! cmp -s crates/velc-math/src/trig.rs "$temp/$unit/standalone.rs"
     else
         cp crates/velc-math/src/inverse.rs "$temp/$unit/"
         printf '#![no_std]\nmod inverse;\n' >"$temp/$unit/standalone.rs"
@@ -699,13 +699,17 @@ echo 'PASS hypot80 intentional proof failure, no emitted object'
 
 # The executable paired tiny paths must retain their own reference cutoffs.
 for leaf in trig trig32; do
-    stage_suffix_owner "sincos-$leaf" "$leaf"
     if [[ $leaf == trig ]]; then
+        mkdir -p "$temp/sincos-$leaf"
+        cp crates/velc-math/src/trig.rs "$temp/sincos-$leaf/standalone.rs"
         sed -i '/^ if ix<0x00100000 {0}/s/0x3e46a09e/0x3e500000/' "$temp/sincos-$leaf/standalone.rs"
     else
+        stage_suffix_owner "sincos-$leaf" "$leaf"
         sed -i 's/^{ a<0x00100000 }$/{ a<0x00800000 }/' "$temp/sincos-$leaf/standalone.rs"
     fi
-    ! cmp -s "crates/velc-$leaf/src/standalone.rs" "$temp/sincos-$leaf/standalone.rs"
+    source_file="crates/velc-$leaf/src/standalone.rs"
+    if [[ $leaf == trig ]]; then source_file=crates/velc-math/src/trig.rs; fi
+    ! cmp -s "$source_file" "$temp/sincos-$leaf/standalone.rs"
     if verus --output-json --compile --crate-name "velc_$leaf" --crate-type lib \
         --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
         -Ccodegen-units=1 --emit obj -o "$temp/sincos-$leaf.o" "$temp/sincos-$leaf/standalone.rs" \

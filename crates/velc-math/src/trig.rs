@@ -1,6 +1,5 @@
-#![no_std]
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-// See LICENSE-SUN for the complete upstream notice.
+// See trig/LICENSE-SUN for the complete upstream notice.
 //! Native binary64 sin/cos and the precision-1 Payne-Hanek reduction port.
 #![allow(clippy::manual_range_contains, clippy::needless_range_loop)]
 #[cfg(target_arch = "x86_64")]
@@ -217,6 +216,7 @@ fn neg(x: f64) -> f64 {
 fn scale(x: f64, e: i32) -> f64 {
     mul(x, f64::from_bits(((1023 + e) as u64) << 52))
 }
+#[inline]
 fn kernel_sin(x: f64, y: f64, tail: bool) -> f64 {
     let z = mul(x, x);
     let w = mul(z, z);
@@ -234,6 +234,7 @@ fn kernel_sin(x: f64, y: f64, tail: bool) -> f64 {
         )
     }
 }
+#[inline]
 fn kernel_cos(x: f64, y: f64) -> f64 {
     let z = mul(x, x);
     let w = mul(z, z);
@@ -537,12 +538,12 @@ fn trig(x: f64, cos: bool) -> f64 {
     };
     if negative { neg(y) } else { y }
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn sin(x: f64) -> f64 {
+#[inline]
+pub fn sin(x: f64) -> f64 {
     trig(x, false)
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn cos(x: f64) -> f64 {
+#[inline]
+pub fn cos(x: f64) -> f64 {
     trig(x, true)
 }
 
@@ -672,8 +673,8 @@ fn kernel_tan(mut x: f64, mut y: f64, odd: bool) -> f64 {
     add(a0, mul(a, add(add(1., mul(a0, w0)), mul(a0, v))))
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn tan(x: f64) -> f64 {
+#[inline(always)]
+pub fn tan(x: f64) -> f64 {
     let ix = upper(x.to_bits());
     let big = f64::from_bits(1143u64 << 52);
     let (n, y, z) = match tan_route(ix) {
@@ -715,8 +716,8 @@ fn sincos_route(ix:u32)->(r:u8)
 /// # Safety
 /// Both pointers must be suitably aligned and writable for one `f64`.
 /// They may address the same object, in which case cosine is the final value.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sincos(x: f64, s: *mut f64, c: *mut f64) {
+#[inline(always)]
+pub unsafe fn sincos(x: f64, s: *mut f64, c: *mut f64) {
     let ix = upper(x.to_bits());
     let route = sincos_route(ix);
     if route < 2 {
@@ -765,14 +766,12 @@ pub unsafe extern "C" fn sincos(x: f64, s: *mut f64, c: *mut f64) {
     }
 }
 
-core::arch::global_asm!(".hidden __velc_gamma_sin", ".hidden __velc_gamma_cos");
-
-#[unsafe(no_mangle)]
-extern "C" fn __velc_gamma_sin(x: f64) -> f64 {
+#[inline]
+pub fn gamma_sin(x: f64) -> f64 {
     kernel_sin(x, 0.0, false)
 }
 
-#[unsafe(no_mangle)]
-extern "C" fn __velc_gamma_cos(x: f64) -> f64 {
+#[inline]
+pub fn gamma_cos(x: f64) -> f64 {
     kernel_cos(x, 0.0)
 }

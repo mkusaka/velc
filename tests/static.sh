@@ -80,7 +80,7 @@ for module in $modules; do
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
         jump|sigmask|sigwait) obj=velc_c ;;
-        exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|wmem) obj=velc_c ;;
+        exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|trig|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
@@ -236,7 +236,7 @@ for module in $modules; do
             echo 'PASS log: 267744 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         trig)
             grep -Fxq 'trigstrict 2445568 calls digest bd6c1defb79ed517' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/trig.so" "$core/trig.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/trig.so" -u sin -u cos -u tan -u sincos "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/trig/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/trig.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"

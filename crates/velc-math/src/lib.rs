@@ -30,3 +30,4 @@ pub mod scalb;
 pub mod select80;
 pub mod significand;
 pub mod sqrt;
+pub mod trig;

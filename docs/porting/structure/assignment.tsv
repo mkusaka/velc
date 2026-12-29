@@ -98,7 +98,6 @@ unit thread_sync_extra	velc-thread	2	6	once
 unit timezone	velc-text	3	17		
 unit tmpfile	velc-os	2	9		
 unit tmpname	velc-os	2	9		
-unit trig	velc-math	3	13		
 unit trig32	velc-math	3	13		
 unit trig80	velc-math	3	13		
 unit vector	velc-os	2	8		

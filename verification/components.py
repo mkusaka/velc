@@ -69,7 +69,6 @@ STATIC = {
     "trig32": "trig32",
     "gamma80": "gamma80",
     "pow80": "pow80",
-    "trig": "trig",
     "trig80": "trig80",
     "atan": "atan",
     "complex": "complex",

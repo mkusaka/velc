@@ -359,3 +359,34 @@ extern "C" fn cube_seed80(word: u32) -> u32 {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("cbrt80.S"),cube_plan=sym cube_plan80,cube_seed=sym cube_seed80);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sin(x: f64) -> f64 {
+    velc_math::trig::sin(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cos(x: f64) -> f64 {
+    velc_math::trig::cos(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn tan(x: f64) -> f64 {
+    velc_math::trig::tan(x)
+}
+
+/// # Safety
+/// Both pointers must be suitably aligned and writable for one `f64`.
+/// They may address the same object, in which case cosine is the final value.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sincos(x: f64, s: *mut f64, c: *mut f64) {
+    unsafe { velc_math::trig::sincos(x, s, c) }
+}
+
+global_asm!(".hidden __velc_gamma_sin", ".hidden __velc_gamma_cos");
+#[unsafe(no_mangle)]
+extern "C" fn __velc_gamma_sin(x: f64) -> f64 {
+    velc_math::trig::gamma_sin(x)
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_gamma_cos(x: f64) -> f64 {
+    velc_math::trig::gamma_cos(x)
+}

@@ -5845,14 +5845,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::upper",
-      "trig::quadrant",
-      "trig::split_large",
-      "trig::workspace_end",
-      "trig::source_index",
-      "trig::mantissa_scale",
-      "trig::product_end",
-      "trig::compression_count"
+      "velc_math::trig::upper",
+      "velc_math::trig::quadrant",
+      "velc_math::trig::split_large",
+      "velc_math::trig::workspace_end",
+      "velc_math::trig::source_index",
+      "velc_math::trig::mantissa_scale",
+      "velc_math::trig::product_end",
+      "velc_math::trig::compression_count"
     ],
     "property": "Executable magnitude/quadrant routing, initial table indices and recompute workspace bounds, and mantissa representation. Checked unrolled 24-bit coefficient product indexes and exact compression extent.",
     "trust": "Permissive SunPro/SunSoft scalar reference algorithm and data, raw SSE2 under selected fenv, C/Rust ABI and floating representation.",
@@ -7595,13 +7595,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::tan_route",
-      "trig::tan_odd",
-      "trig::tan_high",
-      "trig::tan_complement",
-      "trig::split_large",
-      "trig::workspace_end",
-      "trig::source_index"
+      "velc_math::trig::tan_route",
+      "velc_math::trig::tan_odd",
+      "velc_math::trig::tan_high",
+      "velc_math::trig::tan_complement",
+      "velc_math::trig::split_large",
+      "velc_math::trig::workspace_end",
+      "velc_math::trig::source_index"
     ],
     "property": "Verified tangent dispatch, reciprocal parity, compensation masks, and certified large argument reducer inputs and table budget.",
     "trust": "Actual x86 IEEE arithmetic and polynomial approximation, and native status handling remain trusted.",
@@ -9041,8 +9041,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::sincos_route",
-      "trig::quadrant"
+      "velc_math::trig::sincos_route",
+      "velc_math::trig::quadrant"
     ],
     "property": "The actual paired binary64 route and quadrant/sign selection reuse a single owned reduction with the respective pinned tiny and finite thresholds.",
     "trust": "SSE arithmetic, output pointer validity, operation and status effects, and numerical rounding are native-tested rather than proved.",
