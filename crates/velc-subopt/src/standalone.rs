@@ -118,6 +118,8 @@ pub unsafe extern "C" fn getsubopt(
         invariant i <= lengths.len(), dictionary(keys, *table, lengths, *names),
             out.ptr() == value, out.is_init(), out.value()@.addr == 0,
             b.len() == at <= n, p@.addr + n <= usize::MAX,
+            p == *old(opt), p@.addr <= (*opt)@.addr <= p@.addr + n,
+            caller::holds(*bytes, p, n + 1),
         decreases lengths.len() - i,
     {
         let k = *caller::look(keys, i, Ghost(lengths.len() as int + 1), Tracked(table));
