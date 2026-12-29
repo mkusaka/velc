@@ -336,13 +336,13 @@ jobs:
           release=$(cat "$WORK/verus.path")
           "$release/verus" --version
           # Main also leaves a complete standalone cache for work.yml, including Kani.
-          extra=()
-          if [[ $GITHUB_REF == refs/heads/main ]]; then extra+=(velc-aarch64/refs); fi
-          tar -c -I 'zstd -T4 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
+          inputs=(.rustup/toolchains/1.100.1-aarch64-unknown-linux-gnu)
+          if [[ $GITHUB_REF == refs/heads/main ]]; then inputs=(.rustup/toolchains velc-aarch64/refs); fi
+          tar -c -I 'zstd -T4 -7' -f "$RUNNER_TEMP/tools.tar.zst" \
               --exclude='.rustup/toolchains/stable-*' --exclude=velc-aarch64/refs/kani.tgz \
               --exclude=velc-aarch64/refs/musl-tree --exclude=velc-aarch64/refs/musl-build \
               velc-aarch64/verus.path "${release#"$HOME/"}" .cargo/registry/cache .cargo/registry/index \
-              .rustup/toolchains "${extra[@]}"
+              "${inputs[@]}"
       - name: Build the SDK once, separate from the tools left for work.yml
         if: needs.tested.outputs.run == ''
         run: |
