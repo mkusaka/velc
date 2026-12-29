@@ -208,18 +208,28 @@ pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (a
     p
 }
 
+/// The caller's permission before and after realloc.
+pub(super) tracked struct Live {
+    pub(super) tracked block: Option<Block>,
+}
+
+impl Live {
+    pub(super) open spec fn holds(self, p: *mut u8, size: usize) -> bool {
+        self.block is Some && self.block->0.valid() && self.block->0.at(p) && self.block->0.size() == size
+    }
+}
+
 /// malloc, for a caller in C.
 #[inline(always)]
-fn block_for(size: usize, Tracked(block): Tracked<&mut Option<Block>>) -> (p: *mut u8)
+fn block_for(size: usize, Tracked(live): Tracked<&mut Live>) -> (p: *mut u8)
     ensures
-        p@.addr == 0 ==> *final(block) == *old(block),
-        p@.addr != 0 ==> *final(block) is Some && final(block)->0.valid()
-            && final(block)->0.at(p) && final(block)->0.size() == size,
+        p@.addr == 0 ==> *final(live) == *old(live),
+        p@.addr != 0 ==> final(live).holds(p, size),
 {
     let tracked mut place = Place { own: None };
     let p = malloc(size, Tracked(&mut place));
     proof {
-        if p@.addr != 0 { *block = Some(Block::back(place.own.tracked_unwrap(), p)); }
+        if p@.addr != 0 { live.block = Some(Block::back(place.own.tracked_unwrap(), p)); }
     }
     p
 }
@@ -368,16 +378,15 @@ verus! {
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
-pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(block): Tracked<&mut Option<Block>>) -> (r: *mut u8)
-    requires super::block::returned(p, *old(block)),
+pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(live): Tracked<&mut Live>) -> (r: *mut u8)
+    requires super::block::returned(p, old(live).block),
     ensures
-        r@.addr == 0 ==> *final(block) == *old(block),
-        r@.addr != 0 ==> *final(block) is Some && final(block)->0.valid()
-            && final(block)->0.at(r) && final(block)->0.size() == size,
-        r@.addr != 0 && p@.addr != 0 ==> super::resize_tx::kept(old(block)->0, final(block)->0, size),
+        r@.addr == 0 ==> *final(live) == *old(live),
+        r@.addr != 0 ==> final(live).holds(r, size),
+        r@.addr != 0 && p@.addr != 0 ==> super::resize_tx::kept(old(live).block->0, final(live).block->0, size),
 {
-    if p.addr() == 0 { return block_for(size, Tracked(block)); }
-    super::resize_tx::reallocate_live(p, size, Tracked(block))
+    if p.addr() == 0 { return block_for(size, Tracked(live)); }
+    super::resize_tx::reallocate_live(p, size, Tracked(live))
 }
 
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
