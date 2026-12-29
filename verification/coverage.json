@@ -4154,21 +4154,21 @@
   },
   {
     "symbols": [
-      "posix_spawnattr_getflags",
-      "posix_spawnattr_setflags"
+      "posix_spawn_file_actions_init"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "spawn::flags_valid"
+      "spawn::posix_spawn_file_actions_init",
+      "spawn::actions::init"
     ],
-    "property": "Accepted attribute flag encoding, independent of executable support.",
-    "trust": "Valid opaque LP64 attributes.",
-    "remaining": "Prove attribute physical writes."
+    "property": "The caller's head field is initialized to null and the empty list is well formed.",
+    "trust": "Writable head at the checked native offset.",
+    "remaining": "Compose the list permission with subsequent calls."
   },
   {
     "symbols": [
-      "posix_spawn_file_actions_destroy",
-      "posix_spawn_file_actions_init",
+      "posix_spawnattr_getflags",
+      "posix_spawnattr_setflags",
       "posix_spawnattr_destroy",
       "posix_spawnattr_getpgroup",
       "posix_spawnattr_getschedparam",
@@ -4182,9 +4182,35 @@
       "posix_spawnattr_setsigdefault",
       "posix_spawnattr_setsigmask"
     ],
+    "classification": "checked-logic",
+    "anchors": [
+      "spawn::flags_valid",
+      "spawn::posix_spawnattr_init",
+      "spawn::posix_spawnattr_destroy",
+      "spawn::posix_spawnattr_getflags",
+      "spawn::posix_spawnattr_setflags",
+      "spawn::posix_spawnattr_getpgroup",
+      "spawn::posix_spawnattr_setpgroup",
+      "spawn::posix_spawnattr_getsigdefault",
+      "spawn::posix_spawnattr_setsigdefault",
+      "spawn::posix_spawnattr_getsigmask",
+      "spawn::posix_spawnattr_setsigmask",
+      "spawn::posix_spawnattr_getschedparam",
+      "spawn::posix_spawnattr_setschedparam",
+      "spawn::posix_spawnattr_getschedpolicy",
+      "spawn::posix_spawnattr_setschedpolicy"
+    ],
+    "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
+    "trust": "Native initialized attributes for accessors and distinct writable outputs.",
+    "remaining": "Composition with the child process."
+  },
+  {
+    "symbols": [
+      "posix_spawn_file_actions_destroy"
+    ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Finite C comparisons on supported attribute/action operations; scheduler accessors mirror pinned ENOSYS.",
+    "property": "Finite C comparisons on destruction of file actions.",
     "trust": "No machine claim on these C entry points.",
     "remaining": "Prove pointer projections and lifecycle of opaque action list."
   },

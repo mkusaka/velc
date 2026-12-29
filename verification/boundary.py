@@ -14,6 +14,11 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-spawn/src/standalone.rs": (
+        "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
+        "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
+        "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
+        "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy posix_spawn_file_actions_init"),
     "crates/velc-netdb/src/reference_empty.rs": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
     "crates/velc-netdb/src/res_state.rs": "res_init",
     "crates/velc-accounts/src/reference_empty.rs": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
@@ -439,12 +444,13 @@ def inspect(path, data):
                 if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
                 tail = tail[m.end():]
-            if path == "crates/velc-integer/src/lib.rs":
-                names = {"labs","llabs","imaxabs","ldiv","lldiv","imaxdiv","ffsl","ffsll"}
+            if path in ("crates/velc-integer/src/lib.rs", "crates/velc-spawn/src/standalone.rs"):
+                names = ({"posix_spawnattr_getschedparam", "posix_spawnattr_setschedparam", "posix_spawnattr_getschedpolicy"}
+                         if "velc-spawn" in path else {"labs","llabs","imaxabs","ldiv","lldiv","imaxdiv","ffsl","ffsll"})
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():] if m else tail.lstrip())
                 if not decl or ((decl[1] in names) != bool(m)) or (m and m[1] != decl[1]):
-                    raise ValueError(f"unexpected scalar integer entry section/name in {path}")
+                    raise ValueError(f"unexpected entry section/name in {path}")
                 if m:
                     tail=tail[m.end():]
             destination = linked

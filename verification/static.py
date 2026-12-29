@@ -14,6 +14,10 @@ import re
 import sys
 
 CRATES = Path(__file__).resolve().parents[1] / "crates"
+SPAWN_ENTRIES = ("posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
+                 "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
+                 "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
+                 "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy posix_spawn_file_actions_init")
 units = {
     "cryptmd5": (45, {"legacy": "padding_position step crypt formatted value healthy __crypt_md5", "common": "encode Line::push Line::append Line::digits Line::close Line::groups", "digest": "clear"}),
     "cryptsha256": (71, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha256",
@@ -157,8 +161,8 @@ units = {
     "rng": (16, {"": "initial advance advance_r output output_r pack48 unpack48 advance48 positive48 signed48 seed_words48 ieee48"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (35, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
-    "spawn": (47, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
-                    "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
+    "spawn": (63, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result " + SPAWN_ENTRIES,
+                    "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread_unit": (44, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
     "wait": (174, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
@@ -332,7 +336,7 @@ conjured = {
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
-    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 5,
+    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 3, ("avl", "tree"): 6, ("search", "table"): 5,
 }
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
@@ -396,7 +400,7 @@ trust = {
     # An array of the call, getgrouplist, and the change in every thread.
     ("setxid", "standalone"): {"ask", "assign", "ask_array", "assign_array"},
     # The memory that malloc gives, the object of the C caller, and its list.
-    ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
+    ("spawn", "actions"): {"Actions", "obtain", "release", "kept", "lent"},
     # System calls, and what execve takes. The child uses nothing else.
     ("spawn", "child"): {"ask", "handled", "handler", "set_handler", "open", "chdir", "set_mask", "search", "execute"},
     # The functions of the C caller, and its tree.
@@ -875,6 +879,9 @@ def check_file(owner, path, prefix):
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             funcs = [name for _, name in pairs]
+        if owner == "spawn":
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
+                                r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
         if owner == "net" and path.stem in ("ip", "ether"):
             section = r'unsafe\(link_section = "\.text\.velc\.(\w+)"\)'
             if path.stem == "ip":
@@ -887,6 +894,7 @@ def check_file(owner, path, prefix):
             "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
                       "res_state": "res_init"}.get(path.stem, ""),
             "civil": "__month_to_secs",
+            "spawn": SPAWN_ENTRIES,
             "net": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof"}.get(path.stem, ""),
             "velc-alloc": "malloc free",

@@ -198,7 +198,7 @@ ROWS = [
     ("search", "standalone.rs", "(*next).prev = item;", "", "queue_links"),
     ("search", "table.rs", "enter(Ghost(to), Ghost(new), at, e, Ghost(x.text), Ghost(n), Ghost(i), Tracked(&mut *slots));", "", "table_grows"),
     ("search", "standalone.rs", "n.write(count + 1);", "", "linear_search"),
-    ("spawn", "standalone.rs", "(*a).pgroup = g", "(*a).flags = g", "attributes"),
+    ("spawn", "standalone.rs", "a.pgroup = g", "a.flags = g", "attributes"),
     ("sysadmin", "standalone.rs", "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), word(flags)]",
      "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), flags as u32 as usize]", "all"),
     ("termios", "standalone.rs", "add(6).write(1)", "add(5).write(1)", "speeds"),
