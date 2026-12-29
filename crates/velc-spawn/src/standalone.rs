@@ -41,7 +41,7 @@ const _: () = {
     assert!(size_of::<Tracked<&mut PointsTo<i16>>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<i32>>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<Sigset>>>() == 0);
-    assert!(size_of::<Tracked<&mut Option<PointsTo<*mut Action>>>>() == 0);
+    assert!(size_of::<Tracked<&mut caller::Cells<*mut Action>>>() == 0);
 };
 const _: () = assert!(
     size_of::<Attr>() == 336
@@ -293,11 +293,11 @@ pub extern "C" fn posix_spawnattr_setschedpolicy(_a: *mut Attr, _out: i32) -> (r
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn posix_spawn_file_actions_init(
-    a: *mut Actions, Tracked(slot): Tracked<&mut Option<PointsTo<*mut Action>>>,
+    a: *mut Actions, Tracked(slot): Tracked<&mut caller::Cells<*mut Action>>,
 ) -> (r: i32)
-    requires actions::seated(a), *old(slot) is Some, old(slot)->0.ptr() == actions::head_of(a),
-    ensures r == 0, *final(slot) is Some, final(slot)->0.ptr() == actions::head_of(a),
-        final(slot)->0.is_init(), final(slot)->0.value() == ptr::null_mut::<Action>(),
+    requires actions::seated(a), old(slot).map.dom() == set![0int], old(slot).map[0].ptr() == actions::head_of(a),
+    ensures r == 0, final(slot).map.dom() == set![0int], final(slot).map[0].ptr() == actions::head_of(a),
+        final(slot).map[0].is_init(), final(slot).map[0].value() == ptr::null_mut::<Action>(),
 {
     actions::init(a, Tracked(slot));
     0

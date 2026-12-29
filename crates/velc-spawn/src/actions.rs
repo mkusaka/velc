@@ -257,19 +257,19 @@ unsafe fn lent<'a>(a: *const Actions) -> (r: (*const *mut Action, Tracked<&'a Li
 
 /// Makes an empty list and returns the initialized head permission.
 #[inline(always)]
-pub fn init(a: *mut Actions, Tracked(slot): Tracked<&mut Option<PointsTo<*mut Action>>>)
-    requires seated(a), *old(slot) is Some, old(slot)->0.ptr() == head_of(a),
-    ensures *final(slot) is Some, final(slot)->0.ptr() == head_of(a),
-        final(slot)->0.is_init(), final(slot)->0.value() == null_mut::<Action>(),
+pub fn init(a: *mut Actions, Tracked(slot): Tracked<&mut caller::Cells<*mut Action>>)
+    requires seated(a), old(slot).map.dom() == set![0int], old(slot).map[0].ptr() == head_of(a),
+    ensures final(slot).map.dom() == set![0int], final(slot).map[0].ptr() == head_of(a),
+        final(slot).map[0].is_init(), final(slot).map[0].value() == null_mut::<Action>(),
 {
     let head = field(a);
-    let tracked mut cell = slot.tracked_take();
+    let tracked mut cell = slot.map.tracked_remove(0);
     ptr_mut_write(head, Tracked(&mut cell), null_mut());
     proof {
         let tracked list = List { head: cell, held: Map::tracked_empty(), count: 0 };
         assert(list.whole(head));
-        let tracked mut initialized = Some(list.head);
-        vstd::modes::tracked_swap(slot, &mut initialized);
+        slot.map.tracked_insert(0, list.head);
+        assert(slot.map.dom() =~= set![0int]);
     }
 }
 
