@@ -93,10 +93,10 @@ verify)
         exec bash tools/work-build.sh default
     fi
     # The script of the release with other units, so that the options are the same.
-    sed "s/^    all) modules+=(ldso) ;;\$/    all) modules=($*) ;;/" tools/static.sh >tools/work-static.sh
+    sed 's/^    all) modules+=(ldso) ;;$/    all) modules=("${@:3}") ;;/' tools/static.sh >tools/work-static.sh
     ! cmp -s tools/static.sh tools/work-static.sh || { echo 'tools/static.sh changed; adapt work.sh' >&2; exit 2; }
     mkdir -p target/work
-    exec bash tools/work-static.sh target/work ;;
+    exec bash tools/work-static.sh target/work all "$@" ;;
 mutants) python3 verification/mutants.py --jobs "$jobs" "$@" ;;
 suites)
     build

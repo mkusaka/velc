@@ -5,8 +5,10 @@
 # writes on main; without it they are built. This is no evidence for a release:
 # ci.yml runs everything, with tools it made itself, before a change goes to main.
 name: work
-run-name: ${{ inputs.arch }} ${{ inputs.task }} ${{ inputs.names }}
+run-name: ${{ github.event.head_commit.message || format('{0} {1} {2}', inputs.arch, inputs.task, inputs.names) }}
 on:
+  push:
+    branches: ['work/**-run/**'] # tools/lab/run.sh; already excluded by ci.yml
   workflow_dispatch:
     inputs:
       arch:
@@ -30,8 +32,38 @@ on:
 permissions:
   contents: read
 jobs:
+  request:
+    if: github.event_name == 'push' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      arch: ${{ steps.parse.outputs.arch }}
+      task: ${{ steps.parse.outputs.task }}
+      names: ${{ steps.parse.outputs.names }}
+      parts: ${{ steps.parse.outputs.parts }}
+    steps:
+      - id: parse
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        shell: python
+        run: |
+          import json, os, re
+          arch, task, parts, *names = os.environ['MESSAGE'].split()
+          tasks = {'verify', 'mutants', 'suites'}
+          if arch == 'aarch64':
+              tasks.update(('bounded', 'orders', 'contracts'))
+          elif arch != 'x86_64':
+              raise SystemExit('unknown target')
+          if task not in tasks or parts not in (('1', '2', '3', '4') if task == 'mutants' else ('1',)):
+              raise SystemExit('unknown task or split')
+          if not all(re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.:-]*', name) for name in names):
+              raise SystemExit('bad name')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('arch=' + arch, 'task=' + task, 'names=' + ' '.join(names),
+                    'parts=' + json.dumps([f'{i}/{parts}' for i in range(int(parts))]), sep='\n', file=out)
   aarch64:
-    if: inputs.arch != 'x86_64'
+    needs: request
+    if: ${{ !cancelled() && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
     name: aarch64 ${{ matrix.part }}
     # As for x86-64. Compare speed only between runs of one kind of machine.
     runs-on: ${{ vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm' }}
@@ -39,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.parts) }}
+        part: ${{ fromJSON(needs.request.outputs.parts || inputs.parts) }}
     env:
       WORK: /home/runner/velc-aarch64
       REFS: /home/runner/velc-aarch64/refs
@@ -64,14 +96,24 @@ jobs:
           mkdir -p "$WORK"
           tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
           tools/aarch64/refs.sh "$REFS"
+          # The machines of others have a cache of their own, which main may not have filled.
+          tar -c --zstd -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst" --exclude=velc-aarch64/verus/verus/source/target \
+              --exclude='.rustup/toolchains/stable-*' velc-aarch64 .cargo/registry .rustup/toolchains
+      - name: Leave the tools to the next run of this branch
+        if: steps.tools.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tools.tar.zst
+          key: aarch64-tools-${{ hashFiles('tools/aarch64/verus.sh', 'tools/aarch64/refs.sh', 'tools/ledger/Cargo.lock') }}
       - name: Prepare the machine
         run: |
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
       - name: Do the work
         env:
-          TASK: ${{ inputs.task }}
-          NAMES: ${{ inputs.names }}
+          TASK: ${{ needs.request.outputs.task || inputs.task }}
+          NAMES: ${{ needs.request.outputs.names || inputs.names }}
           MUTANTS: ${{ matrix.part }}
         run: |
           VERUS=$(cat "$WORK/verus.path")
@@ -95,7 +137,8 @@ jobs:
             ${{ env.WORK }}/run/verify/*.log
             ${{ env.WORK }}/run/verify/verify.json
   x86_64:
-    if: inputs.arch != 'aarch64'
+    needs: request
+    if: ${{ !cancelled() && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
     name: x86_64 ${{ matrix.part }}
     # The variable names a machine outside the shared job limit; without it GitHub's own is used.
     runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
@@ -103,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.parts) }}
+        part: ${{ fromJSON(needs.request.outputs.parts || inputs.parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,8 +171,8 @@ jobs:
           sudo sysctl -w kernel.core_pattern=core
       - name: Do the work
         env:
-          TASK: ${{ inputs.task }}
-          NAMES: ${{ inputs.names }}
+          TASK: ${{ needs.request.outputs.task || inputs.task }}
+          NAMES: ${{ needs.request.outputs.names || inputs.names }}
           MUTANTS: ${{ matrix.part }}
           LIMIT: 3600
         run: |

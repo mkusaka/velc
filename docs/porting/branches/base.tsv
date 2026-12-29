@@ -281,14 +281,14 @@ src/select/poll.c:poll	velc-linux/src/linux.rs:poll	2	same	tests/aarch64/gaps/po
 src/select/ppoll.c:ppoll	velc-vector/src/vector.rs:ppoll	9	same	tests/aarch64/gaps/points.c	
 src/select/pselect.c:pselect	velc-vector/src/vector.rs:pselect	9	same	tests/aarch64/gaps/points.c	
 src/select/select.c:select	velc-vector/src/vector.rs:select	13	same	tests/aarch64/gaps/points.c	
-src/setjmp/aarch64/longjmp.s:_longjmp	velc-c/src/jump.S:_longjmp	0	same	tests/jump/smoke.c	
+src/setjmp/aarch64/longjmp.s:_longjmp	velc-c/src/jump_aarch64.S:_longjmp	0	same	tests/jump/smoke.c	
 src/setjmp/aarch64/longjmp.s:longjmp	velc-c/src/setjmp.rs:longjmp	0	same	tests/jump/smoke.c	
-src/setjmp/aarch64/setjmp.s:__setjmp	velc-c/src/jump.S:__setjmp	0	same	tests/jump/smoke.c	
-src/setjmp/aarch64/setjmp.s:_setjmp	velc-c/src/jump.S:_setjmp	0	same	tests/jump/smoke.c	
-src/setjmp/aarch64/setjmp.s:setjmp	velc-c/src/jump.S:setjmp	0	same	tests/jump/smoke.c	
+src/setjmp/aarch64/setjmp.s:__setjmp	velc-c/src/jump_aarch64.S:__setjmp	0	same	tests/jump/smoke.c	
+src/setjmp/aarch64/setjmp.s:_setjmp	velc-c/src/jump_aarch64.S:_setjmp	0	same	tests/jump/smoke.c	
+src/setjmp/aarch64/setjmp.s:setjmp	velc-c/src/jump_aarch64.S:setjmp	0	same	tests/jump/smoke.c	
 src/signal/aarch64/restore.s:__restore_rt	velc-thread/src/signal.rs:__velc_sigreturn	0	same	none: no branch to reach	
-src/signal/aarch64/sigsetjmp.s:__sigsetjmp	velc-c/src/jump.S:__sigsetjmp	1	same	tests/jump/smoke.c	
-src/signal/aarch64/sigsetjmp.s:sigsetjmp	velc-c/src/jump.S:sigsetjmp	1	same	tests/jump/smoke.c	
+src/signal/aarch64/sigsetjmp.s:__sigsetjmp	velc-c/src/jump_aarch64.S:__sigsetjmp	1	same	tests/jump/smoke.c	
+src/signal/aarch64/sigsetjmp.s:sigsetjmp	velc-c/src/jump_aarch64.S:sigsetjmp	1	same	tests/jump/smoke.c	
 src/signal/block.c:__block_all_sigs	velc-base/src/gate.rs:block	0	same	none: no branch to reach	
 src/signal/block.c:__restore_sigs	velc-base/src/gate.rs:restore	0	same	none: no branch to reach	
 src/signal/getitimer.c:getitimer	velc-posix/src/posix.rs:getitimer	2	same	tests/timing/smoke.c	

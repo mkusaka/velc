@@ -232,6 +232,8 @@ class Unit:
             words = everything.passed(path, maker, source.facts[path]["functions"][i]["name"])
             for word in everything.given(path, maker) if words is None else words:
                 self.macro[word].add((path, i))
+        self.scopes = functools.cache(self.scopes)
+        self.bind_imports()
         # `linked! { name }` declares a function of another unit.
         self.linked = {word for path in self.files for word in everything.given(path, "linked")}
         # Verified functions in a macro whose grammar the scanner does not know: their text up to the next one.
@@ -425,6 +427,85 @@ class Unit:
             result |= qualified or typed or possible
         return result
 
+    def scopes(self, key):
+        parts = self.all.function(key)["path"].split("::")[:-1]
+        if self.owner(key)[:1].isupper() or " as " in self.owner(key):
+            parts = parts[:-1]
+        return {home + tuple(n for n in parts if not n.endswith("!")) for home in self.namespaces(key[0])}
+
+    def lookup(self, scope, parts, local=None):
+        """Walk module bindings one component at a time, including aliases of modules."""
+        head, *tail = parts
+        if head == "crate":
+            paths = {scope[:1]}
+        elif head in ("self", "super"):
+            paths = {scope if head == "self" else scope[:-1]}
+        else:
+            paths = set(self.bindings[scope].get(head, ()))
+            if local:
+                paths.update(self.bindings[local].get(head, ()))
+            if (head,) in self.bindings:
+                paths.add((head,))
+        for name in tail:
+            if name == "super":
+                paths = {p[:-1] for p in paths}
+            else:
+                paths = {q for p in paths for q in self.bindings[p].get(name, ())}
+        return paths
+
+    def bind_imports(self):
+        """Propagate finite sets of declaration paths until even cyclic re-exports settle."""
+        self.bindings = collections.defaultdict(lambda: collections.defaultdict(set))
+        self.items = collections.defaultdict(set)
+        self.aliases = set()
+        self.globs = set()
+        self.macro_names = collections.defaultdict(set)
+        uses = []
+
+        def declare(full):
+            for i in range(1, len(full)):
+                self.bindings[full[:i]][full[i]].add(full[:i+1])
+
+        for p in self.files:
+            fact = self.all.source.facts[p]
+            for home in self.namespaces(p):
+                start = 0
+                for end, modules, index in fact["import_scopes"]:
+                    scope = home + tuple(modules)
+                    declare(scope)
+                    local = None if index is None else (p, index)
+                    for alias, full in fact["imports"][start:end]:
+                        parts = full.removesuffix("::self").split("::")
+                        if parts[0] not in LIBRARIES:
+                            uses.append((scope, local, parts[-1] if alias == "self" else alias, parts))
+                            if alias == "*":
+                                self.globs.add(local or scope)
+                            elif alias != parts[-1]:
+                                self.macro_names[alias].add(parts[-1])
+                    start = end
+        for name, keys in (*self.by_name.items(), *self.macro.items()):
+            for key in keys:
+                path = self.all.function(key)["path"].split("::")[:-1]
+                for home in self.namespaces(key[0]):
+                    full = home + tuple(n for n in path if not n.endswith("!")) + (name,)
+                    self.items[full].add(key)
+                    declare(full)
+        changed = True
+        while changed:
+            changed = False
+            for scope, local, alias, parts in uses:
+                dest = self.bindings[local or scope]
+                if alias == "*":
+                    modules = self.lookup(scope, parts[:-1], local)
+                    additions = ((n, targets) for m in modules for n, targets in self.bindings[m].items())
+                else:
+                    additions = [(alias, self.lookup(scope, parts, local))]
+                for name, targets in additions:
+                    if targets and not targets <= dest[name]:
+                        dest[name].update(targets)
+                        self.aliases.add(name)
+                        changed = True
+
     def inherited(self, p, parts, seen=()):
         """Follow the parent's imports in `super::alias::f` and `use super::*`."""
         if p in seen:
@@ -441,7 +522,22 @@ class Unit:
                 found.add(parts)
         return found or {parts}
 
-    def resolve(self, key, word):
+    def resolve(self, key, word, called=False):
+        """An import may add candidates even when a local or generated name matches."""
+        parts = word.split("::")
+        found = self.direct(key, word)
+        if not found and called:
+            found.update(self.macro.get(word, ()))
+        for scope in self.scopes(key):
+            for path in self.lookup(scope, parts, key):
+                for k in self.items.get(path, ()):
+                    # Macro arguments include types and operands as well as generated names.
+                    if "$" in self.all.function(k)["name"] and (path == scope + (word,) or not called):
+                        continue
+                    found.add(k)
+        return found
+
+    def direct(self, key, word):
         """Keep the qualifier. A module's free function is not an impl in its file."""
         p = key[0]
         source = self.all.source
@@ -460,9 +556,12 @@ class Unit:
             nearby = inline or {k for k in self.by_name[short] if k[0] == p and (not self.owner(k) or
                                 self.owner(k) in local and self.owner(k)[:1].islower())}
             if paths and all("::" in full for full in paths):
-                return nearby.union(*(self.resolve(key, "::".join(parts)) for full in paths
+                return nearby.union(*(self.direct(key, "::".join(parts)) for full in paths
                                       for parts in self.inherited(p, tuple(full.split("::")))))
-            return nearby | {k for k in source.meant(self.by_name, p, word) if k[0] != p and not self.owner(k)}
+            # The ledger can see a mounted file whose complete module path is missing.
+            if key in self.globs or self.scopes(key) & self.globs:
+                nearby.update(k for k in source.meant(self.by_name, p, word) if k[0] != p and not self.owner(k))
+            return nearby
         root, *rest = module.split("::")
         prefixes = self.imports[p].get(root, {root})
         paths = {parts for full in prefixes for parts in self.inherited(p, (*full.split("::"), *rest))
@@ -538,11 +637,9 @@ class Unit:
                 short = word.split("::")[-1]
                 if word.startswith("."):
                     found.update(self.methods(key, word[1:], text + " " + macros))
-                elif short in self.by_name or short in self.imports[path] or short in self.macro:
-                    targets = self.resolve(key, word)
-                    if not targets and short == word and (short in given or re.search(rf"(?<!\.)\b{re.escape(short)}\s*\(", text)):
-                        targets = self.macro.get(short, ())
-                    found.update(targets)
+                elif short in self.by_name or short in self.imports[path] or short in self.macro or short in self.aliases:
+                    called = short in given or re.search(rf"(?<!\.)\b{re.escape(short)}\s*\(", text)
+                    found.update(self.resolve(key, word, called))
             # A name without a source here is that of another unit, if it is declared so.
             far = {word for use in used for word in [use.split("::")[-1]]
                    if word in self.linked or word in given and (word, self.arch) in self.all.entries}
@@ -560,7 +657,12 @@ class Unit:
                     todo.append(self.unread[name])
             for name in re.findall(r"\b(\w+)!\s*[({\[]", text):
                 if name not in seen:
-                    seen[name] = "".join(one for p in self.files for one in self.all.macros[p].get(name, ()))
+                    names, pending = set(), [name]
+                    while pending:
+                        alias = pending.pop()
+                        names.add(alias)
+                        pending.extend(self.macro_names[alias] - names)
+                    seen[name] = "".join(one for p in self.files for n in sorted(names) for one in self.all.macros[p].get(n, ()))
                     todo.append(seen[name])
         return [text for text in seen.values() if text]
 
@@ -1030,11 +1132,50 @@ def resolution_test(rows):
     sibling = "pub fn duplicate() {} pub struct Shared; impl Shared { pub fn make() {} pub fn probe(&self) {} }"
     plants = {
         first: sibling, second: sibling,
+        "crates/velc-rt/src/standalone.rs": """
+mod consumer {
+    use velc_base::auxv::relay::*;
+    fn cross_crate() { renamed(); }
+}
+""",
         "crates/velc-base/src/lib.rs": "\nuse crate::alone::planted as forwarded;\nmod a { pub mod common { pub fn unique() {} } }\n",
         here: """
 use crate::alone::{self as other, Far, planted as imported};
 use super::forwarded;
 #[path = "probe_one.rs"] pub mod common;
+mod glob_source {
+    pub fn step() {}
+    pub mod inner { pub fn deeper() {} }
+    macro_rules! make { ($name:ident) => { pub fn $name() {} }; }
+    make!(generated);
+    macro_rules! via_macro { () => { step(); }; }
+    pub(crate) use via_macro as invoke;
+}
+mod relay { pub use super::glob_source::{self as origin, *}; pub use origin::step as renamed; }
+mod outer {
+    use super::relay::*;
+    pub mod nested {
+        use super::*;
+        use origin::inner::*;
+        fn nested_glob() { deeper(); }
+        fn by_rename() { renamed(); }
+        fn by_generated() { generated(); }
+        fn macro_alias() { invoke!(); }
+        fn by_glob_module() { inner::deeper(); }
+    }
+}
+mod other_source { pub fn step() {} }
+mod collision {
+    use super::{glob_source::*, other_source::*};
+    fn by_globs() { step(); }
+}
+mod isolated {
+    fn only_here() { use super::glob_source::*; step(); }
+    fn no_import() { step(); }
+}
+mod circle_a { pub use super::circle_b::*; pub fn around() {} }
+mod circle_b { pub use super::circle_a::*; }
+fn by_reexport() { circle_b::around(); }
 fn by_module() { crate::alone::common::duplicate(); }
 fn by_local_module() { common::duplicate(); }
 fn by_relative_module() { other::common::duplicate(); }
@@ -1122,6 +1263,13 @@ pub fn planted() {}
         cases[name] = cases["ambiguous"]
     cases["inline::bare_call"] = cases["inline::local_call"] = {(here, "inline::planted")}
     cases["inline::parent_call"] = {(here, "planted")}
+    for name, target in (("nested_glob", "inner::deeper"), ("by_rename", "step"), ("by_generated", "make!::$name"),
+                         ("by_glob_module", "inner::deeper"), ("macro_alias", "step")):
+        cases["outer::nested::" + name] = {(here, "glob_source::" + target)}
+    cases["collision::by_globs"] = {(here, "glob_source::step"), (here, "other_source::step")}
+    cases["isolated::only_here"] = {(here, "glob_source::step")}
+    cases["isolated::no_import"] = set()
+    cases["by_reexport"] = {(here, "circle_a::around")}
     cases["suffix"] = {(here, "a::common::unique")}
     cases["another::relative"] = {(here, "another::a::common::unique")}
     cases["absolute"] = {("crates/velc-base/src/lib.rs", "a::common::unique")}
@@ -1138,10 +1286,13 @@ pub fn planted() {}
         got = {(k[0], all_.function(k)["path"]) for k in unit.calls(keys[name])}
         if got != want:
             raise SystemExit(f"--test: {name} reaches {got}, wanted {want}")
+    cross = next(k for k in unit.there if all_.function(k)["path"] == "consumer::cross_crate")
+    if set(unit.calls(cross)) != {keys["glob_source::step"]}:
+        raise SystemExit("--test: lost the alias behind another crate's glob")
     edges = {keys[name]: unit.calls(keys[name]) for name in ("cycle", "return_path", "outside")}
     if circles(edges) != [{keys["cycle"], keys["return_path"]}]:
         raise SystemExit("--test: only the two functions with a way back form a circle")
-    print(f"{len(cases)} planted calls resolve and the circle excludes its caller")
+    print(f"{len(cases) + 1} planted calls resolve and the circle excludes its caller")
 
 
 def wrong():
@@ -1187,6 +1338,15 @@ def wrong():
         if on(text, "aarch64") != want:
             raise SystemExit(f"--test: {text!r} becomes {on(text, 'aarch64')!r}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]
+    planted = source.replace(head, head.replace("{", "{review_step(); ", 1)) + """
+mod review_module { use vstd::prelude::*; verus! { #[verifier::external_body] pub fn review_step() {} } }
+use self::review_module::*;
+"""
+    glob = Everything(rows, changed={integer: planted})
+    for arch in ("aarch64", "x86_64"):
+        got = glob.verdicts("abs", arch)[1:4]
+        if tuple(map(kind, got)) != (PARTLY, PARTLY, FORM) or not all("review_module::review_step" in v for v in got[:2]):
+            raise SystemExit(f"--test: {arch} abs lost the trusted glob callee: {got}")
     cases = [
         ("a trusted entry", verdict("abs", 1, changed=edit(head, "#[verifier::external_body]\n" + head))),
         ("a loop that may run for ever", verdict("abs", 3, changed=edit(head, "#[verifier::exec_allows_no_decreases_clause]\n" + head))),
@@ -1214,7 +1374,7 @@ def wrong():
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
-    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused")
+    print(f"{len(cases)} wrong inputs lose the verdict, the glob lowers all three on both targets, 3 are refused")
 
 
 def main():
