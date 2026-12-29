@@ -191,13 +191,13 @@ C caller and back. The proofs follow it, except in these places.
 
 ## Calls between units
 
-A unit is compiled and verified alone. `crates/velc-contract` states the contract of a
+A unit is compiled and verified alone. `crates/velc-base/src/contracts.rs` states the contract of a
 call once, the caller assumes it and the definition is proved against the same text.
 
 | | assumption | used by | test |
 |---|---|---|---|
 | U1 | The linker takes the definition that was compared. A program may bring its own `malloc` and `free`, which then have to do what C says | every `linked!` | `contracts.py --archive` finds one definition for each name |
-| U2 | A word that Verus does not look into means the same in two units: `own_errno` is the `errno` of the calling thread, `Rest` is what the allocator knows about a block, `terminated` is a string that can be read up to its zero | `words.rs`, `heap.rs` | none; both units include the same file |
+| U2 | The caller's `Dealloc` and the allocator's private `Rest` represent the same right to a block. `own_errno` is the calling thread's `errno`; `terminated` is a string readable through its zero | `velc-base/src/words.rs`, `velc-base/src/heap/entry.rs`, `velc-alloc/src/blocks.rs` | one shared definition of each word; the correspondence of the two rights is trusted |
 | U3 | An argument of size zero is not passed, so an `extern "C"` function with a ghost argument is the function that C knows | `malloc`, `free` | the object of the allocator is the same with and without them |
 | U4 | A `plain fn` has no contract. It is called safe because nothing that it names is unproven or unsafe, apart from instructions that use registers only. The check goes by names and does not follow a pointer to a function | the functions of `math` | `contracts.py --wrong` |
 | U5 | The members of `libc.a` do what the objects of the units do, which the proofs and most tests are about. `tools/split_unit.py` cuts them and is not proved | every static program | `tools/archive_check.py` compares each archive before it is installed or packed; `tests/archive/needs.py` runs programs with both |

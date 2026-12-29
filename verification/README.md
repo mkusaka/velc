@@ -203,7 +203,7 @@ class gives the right to its state is stated, not proved
 ## Calls between units
 
 Each unit is an object of its own, so neither rustc nor Verus sees that a declaration
-in one unit fits the definition in another. `crates/velc-contract/src/lib.rs` has one
+in one unit fits the definition in another. `crates/velc-base/src/contracts.rs` has one
 entry for a function, with its type, whether it is safe, and its contract:
 
 | in the unit | what it does |

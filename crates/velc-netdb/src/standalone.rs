@@ -13,8 +13,7 @@
 //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
 use velc_base::caller;
 use velc_base::errno;
-#[path = "../../velc-contract/src/files.rs"]
-mod files;
+use velc_base::files;
 use velc_base::heap;
 mod hostent;
 mod local;

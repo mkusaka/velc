@@ -142,7 +142,7 @@ load!(b, const u16);
             rows = rows_of({"velc-lib/src/lib.rs": lib, "velc-lib/src/m.rs": mark + text, **users}, units)
             self.assertEqual([(r["units"], r["context"]) for r in rows if r["kind"] == "global-asm"], [("one" if mark else "-", context)])
 
-    # What crates/velc-contract does: the macro of an entry gets the name of the macro that it calls.
+    # What velc-base/src/contracts.rs does: the macro of an entry gets the name of the macro that it calls.
     HANDED = '''
 macro_rules! linked { ($($name:ident)+) => { $($name! { declare })+ }; }
 macro_rules! defined { ($($name:ident)+) => { $($name! { compare })+ }; }

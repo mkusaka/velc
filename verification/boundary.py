@@ -96,7 +96,6 @@ OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
                 "crates/velc-aio/src/list.rs": ("pub(super) tracked struct Operation", "pub(super) tracked struct Notice"),
                 "crates/velc-thread/src/keys.rs": "struct Place",
-                "crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
                 "crates/velc-base/src/errno.rs": "tracked struct Mine",
                 "crates/velc-sem/src/shared.rs": "pub tracked struct Call",
                 "crates/velc-search/src/table.rs": "pub tracked struct Lent",
@@ -325,7 +324,7 @@ def inspect(path, data):
         source, conditions = re.subn(r"\bkani::assume\(", "condition(", source)
         if conditions:
             result["harness_conditions"] = conditions
-    if path == "crates/velc-contract/src/lib.rs":
+    if path == "crates/velc-base/src/contracts.rs":
         # The caller's side of an entry; verification/contracts.py finds the other side.
         source, assumed = re.subn(r"pub assume_specification\[ \$name \]", "", source)
         result["assumed_from_entries"] = assumed

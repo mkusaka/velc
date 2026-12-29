@@ -20,18 +20,21 @@
 //!
 //! `verification/contracts.py` refuses other declarations of these names, an entry
 //! without `defined!`, and objects in which another symbol would be taken. What
-//! stays trusted is that the linker takes that definition, and that the words of
-//! `words.rs` and `blocks.rs` mean the same in two units that include them.
-#![allow(unused_macros)]
+//! stays trusted is that the linker takes that definition and that the caller's
+//! `Dealloc` describes the same right as the allocator's private `Rest`.
 
+#[macro_export]
 macro_rules! linked {
-    ($($name:ident)+) => { $($name! { declare })+ };
+    ($($name:ident)+) => { $($crate::$name! { declare })+ };
 }
+#[macro_export]
 macro_rules! defined {
-    ($($name:ident)+) => { $($name! { compare })+ };
+    ($($name:ident)+) => { $($crate::$name! { compare })+ };
 }
 
 /// The caller's side of an entry.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! declare {
     ($(#[$note:meta])* plain fn $name:ident($($p:ident: $t:ty),*) -> $u:ty) => {
         unsafe extern "C" {
@@ -58,7 +61,7 @@ macro_rules! declare {
         #[allow(improper_ctypes, invalid_runtime_symbol_definitions)] // The ghost argument.
         unsafe extern "C" {
             $(#[$note])*
-            pub(crate) fn $name($($p: $t,)* $($g: $gt)?) -> $u;
+            pub fn $name($($p: $t,)* $($g: $gt)?) -> $u;
         }
         ::vstd::prelude::verus! {
         pub assume_specification[ $name ]($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)
@@ -70,6 +73,8 @@ macro_rules! declare {
 
 /// The side of the definition. Nothing calls the function that is made here, so it
 /// is in no object.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! compare {
     ($(#[$note:meta])* plain fn $name:ident($($p:ident: $t:ty),*) -> $u:ty) => {
         const _: extern "C" fn($($t),*) -> $u = $name;
@@ -111,8 +116,10 @@ macro_rules! compare {
 
 macro_rules! plain {
     ($($name:ident($($p:ident: $t:ty),*) -> $u:ty;)*) => { $(
+        #[doc(hidden)]
+        #[macro_export]
         macro_rules! $name {
-            ($side:ident) => { $side! { plain fn $name($($p: $t),*) -> $u } };
+            ($side:ident) => { $crate::$side! { plain fn $name($($p: $t),*) -> $u } };
         }
     )* };
 }
@@ -125,9 +132,11 @@ plain! {
     sqrt(x: f64) -> f64;
 }
 
+#[doc(hidden)]
+#[macro_export]
 macro_rules! __errno_location {
     ($side:ident) => {
-        $side! {
+        $crate::$side! {
             /// Where the calling thread has its `errno`.
             safe fn __errno_location() -> (at: *mut i32)
                 ensures { own_errno(at) }
@@ -135,9 +144,11 @@ macro_rules! __errno_location {
     };
 }
 
+#[doc(hidden)]
+#[macro_export]
 macro_rules! __velc_open_plain {
     ($side:ident) => {
-        $side! {
+        $crate::$side! {
             /// A descriptor, or -1 with `errno`. The mode counts for a new file only.
             fn __velc_open_plain(path: *const core::ffi::c_char, flags: i32, mode: u32) -> (fd: i32)
                 requires { terminated(path) }
@@ -146,16 +157,20 @@ macro_rules! __velc_open_plain {
     };
 }
 
+#[doc(hidden)]
+#[macro_export]
 macro_rules! malloc {
-    ($side:ident) => { $side! {
+    ($side:ident) => { $crate::$side! {
         /// Null, or a new block with its bytes and the right to free it.
         safe fn malloc(size: usize; Tracked(given): Tracked<&mut Place>) -> (at: *mut u8)
             ensures { at@.addr != 0 ==> owns(final(given).own, at, size as int) && at@.addr % 16 == 0 }
     } };
 }
+#[doc(hidden)]
+#[macro_export]
 macro_rules! free {
     ($side:ident) => {
-        $side! {
+        $crate::$side! {
             /// Null, or a block that nobody can use any more, since all of its bytes
             /// come with it.
             fn free(at: *mut u8; Tracked(own): Tracked<Option<Own>>) -> (nothing: ())

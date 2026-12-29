@@ -50,7 +50,7 @@ units = {
                   "Stack::new Stack::empty Stack::push Stack::top Stack::pop"),
         "system": "Report::stop", "tree": "visit search walk"}),
     "namedsem": (17, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
-    "iconv": (45, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
+    "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
     "random": (31, {"": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
@@ -64,7 +64,7 @@ units = {
     "fsstat": (5, {"": "convert error legacy_flags modern_path legacy_kernel"}),
     # Without the two calling-convention proofs that only AArch64 includes.
     "sysadmin": (4, {"": "micro_to_nano number peeks"}),
-    "setxid": (12, {"": "after_issue final_word first_step grow larger initgroups"}),
+    "setxid": (9, {"": "after_issue final_word first_step grow larger initgroups"}),
     "clone": (2, {"": "plan shares_memory"}),
     "tmpname": (4, {"": "joined letter"}),
     "legacy": (4, {"": "password_end secret_modes"}),
@@ -243,7 +243,7 @@ units = {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
-    "linux": (66, {
+    "linux": (63, {
         "path": "saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
@@ -320,7 +320,7 @@ conjured = {
     ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
-    ("base", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
+    ("base", "heap"): 1, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("base", "caller"): 7, ("base", "auxv"): 2, ("base", "environment"): 2, ("scan", "text"): 2, ("bytes", "dup"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
@@ -332,7 +332,6 @@ conjured = {
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
     ("base", "errno"): {"Mine", "place", "load", "store"},
-    ("contract", "heap"): {"Rest"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
     ("sem", "standalone"): {"live", "fresh", "place", "store", "deadline", "word", "kernel_wait", "kernel_wake",
@@ -569,7 +568,7 @@ crate_words = {
     "velc-base/src/clock.rs": {"unsafe": 7},
     "velc-base/src/vdso.rs": {"unsafe": 42, "extern": 1, "verifier::external_body": 1, "transmute": 1},
     # malloc, realloc and free of C with their promises, and the arrays in their blocks
-    "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
+    "velc-base/src/heap.rs": {"unsafe": 11, "extern": 1, "verifier::external_body": 3, "assume_new": 1},
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
@@ -603,11 +602,10 @@ crate_words = {
     # the addresses of the classes and the number of the thread
     "velc-alloc/src/pool.rs": {"verifier::type_invariant": 1, "verifier::external_body": 6, "assume_new": 1, "uninterp": 1, "unsafe": 5, "asm!": 1,
                                "no_mangle": 1, "extern": 1, "global_asm!": 1},
-    # The contracts between units. The base and allocator still include the declaration macros.
+    # The contracts between units. The base exports the entry macros.
     "velc-base/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
-    "velc-contract/src/heap.rs": {"verifier::external_body": 1, "uninterp": 2, "unsafe": 1},
-    "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
-    "velc-contract/src/words.rs": {"uninterp": 2},
+    "velc-base/src/contracts.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
+    "velc-base/src/words.rs": {"uninterp": 2},
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
@@ -655,7 +653,7 @@ crate_words = {
 # The memory of a C caller, which the entries of most units use.
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
 # Blocks of the C allocator, and the array that grows in one.
-BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
+BLOCKS = "heap::entry::request heap::boxed heap::unboxed heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
 # The auxiliary vector and the environment.
 START = "auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
@@ -685,8 +683,8 @@ MATH = "log::domain log::near log::reduce pow::split_mask pow::log_slot pow::exp
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
 crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jump::mask_address jump::direction jump::reentry_value signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
-                ("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
-                ("velc-base", "x86_64"): (137, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
+                ("velc-base", "aarch64"): (142, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
+                ("velc-base", "x86_64"): (140, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (125, ALLOC), ("velc-alloc", "x86_64"): (125, ALLOC),
@@ -838,10 +836,9 @@ def check_source(prefix):
     crates = Path(__file__).resolve().parents[1] / "crates"
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
-    # These are no units of their own: their users include them.
-    for part in ("lock", "contract"):
-        if any(f"velc-{part}/src" in path.read_text() for _, path in files):
-            files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
+    # Some units still include the lock sources.
+    if any("velc-lock/src" in path.read_text() for _, path in files):
+        files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
     if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
         files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
     for owner, path in files:
@@ -851,7 +848,7 @@ def check_source(prefix):
 def check_file(owner, path, prefix):
     """One file that the unit or crate `prefix` has."""
     source = re.sub(r"//[^\n]*", "", path.read_text())
-    if (owner, path.stem) == ("contract", "lib"):
+    if (owner, path.stem) == ("base", "contracts"):
         # The caller's side of an entry; verification/contracts.py has the other one.
         source = source.replace("pub assume_specification[ $name ]", "")
     if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):

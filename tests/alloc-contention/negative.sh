@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 for k in tag lane warm;do
- mkdir "$d/$k";cp -a crates/velc-{alloc,contract} "$d/$k";s=$d/$k/velc-alloc/src
+ mkdir "$d/$k";cp -a crates/velc-alloc "$d/$k";s=$d/$k/velc-alloc/src
  python3 - "$s/pool_logic.rs" "$k" <<'PY'
 from pathlib import Path
 import sys

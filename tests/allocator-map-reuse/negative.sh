@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail;source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
-cp -a crates/velc-{alloc,contract} "$d/";s=$d/velc-alloc/src;python3 - "$s/pool_logic.rs" <<'PY'
+cp -a crates/velc-alloc "$d/";s=$d/velc-alloc/src;python3 - "$s/pool_logic.rs" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]);s=p.read_text();a='{match n {8192=>Some(0),20480=>Some(1),69632=>Some(2),_=>None}}';assert s.count(a)==1;p.write_text(s.replace(a,a.replace('20480=>Some(1)','20480=>Some(0)')))

@@ -7,8 +7,7 @@ mod buffer;
 mod buffer_math;
 use velc_base::caller;
 mod compat_cvt;
-#[path = "../../velc-contract/src/files.rs"]
-mod files;
+use velc_base::files;
 #[cfg(target_arch = "aarch64")]
 mod float128;
 mod float80_decimal;

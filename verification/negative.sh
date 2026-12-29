@@ -15,10 +15,10 @@ real_verus=$(type -P verus)
 mkdir "$temp/receipts"
 verus() { python3 verification/mutation_receipts.py run "$temp" "$real_verus" "$@"; }
 mkdir "$temp/crates"
-cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,bytes,math,fnmatch,mb,lock,contract} "$temp/crates/"
-# A unit of one source file that uses the entries of velc-contract.
+cp -R crates/velc-{ffi,mem,string,ctype,sort,integer,path,bytes,math,fnmatch,mb,lock} "$temp/crates/"
+# A unit of one source file that uses the entries of velc-base.
 shared_contracts_stub() {
-    printf '#![no_std]\n#[macro_use]\n#[path = "../crates/velc-contract/src/lib.rs"]\nmod contracts;\nmod %s;\n' "$1" \
+    printf '#![no_std]\nuse velc_base::defined;\nmod %s;\n' "$1" \
         >"$temp/$1/standalone.rs"
 }
 for fixture in search transfer sort; do

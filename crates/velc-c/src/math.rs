@@ -154,9 +154,7 @@ core::arch::global_asm!(
     ".set dremf, remainderf"
 );
 
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
+use velc_base::defined;
 defined! { sqrt }
 
 #[unsafe(no_mangle)]

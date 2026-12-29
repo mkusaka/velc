@@ -110,7 +110,6 @@ crates/velc-cat/src/standalone.rs:fill	pbt	cat/cat_files	ok	no ensures; the chec
 crates/velc-cat/src/standalone.rs:open_file	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
 crates/velc-cat/src/standalone.rs:region	pbt	cat/cat_region	ok	
 crates/velc-cat/src/standalone.rs:status	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
-crates/velc-contract/src/heap.rs:Rest	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-crypt/src/common.rs:failed	pbt	crypt/crypt_answers	ok	
 crates/velc-crypt/src/des.rs:store	pbt	crypt/crypt_block_key	ok	no ensures; the check follows the words beside the function
 crates/velc-crypt/src/des.rs:stored	pbt	crypt/crypt_block_key	ok	no ensures; the check follows the words beside the function
