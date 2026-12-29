@@ -104,7 +104,7 @@ def function(text, name):
 
 def functions(text, names):
     """Functions with and without contracts, in the macro that removes these."""
-    text = text.replace("pub unsafe extern \"C\" fn ", "fn ").replace("unsafe fn ", "fn ")
+    text = re.sub(r'(?:pub )?unsafe (?:extern "C" )?fn ', 'fn ', text)
     return "verus! {\n" + "".join(function(text, n) for n in names.split()) + "}\n"
 
 
