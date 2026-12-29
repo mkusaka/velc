@@ -8568,11 +8568,12 @@
       "subopt::first",
       "subopt::cursor",
       "subopt::prefix",
-      "subopt::match_key"
+      "subopt::match_key",
+      "subopt::getsubopt"
     ],
-    "property": "Verified first token separator, exact next cursor, key match and value offset bounds.",
-    "trust": "Raw C pointer and buffer ownership, null-terminated pointer array and exact primitive copies.",
-    "remaining": "No complete C pointer lifetime proof."
+    "property": "First separator, cursor step, key match, bounded table walk, output initialization and pointer bounds.",
+    "trust": "The caller lends the string, pointer slots, table and key strings; the existing text helpers expose slices.",
+    "remaining": "No entry-level proof of first matching key or search completeness."
   },
   {
     "symbols": [
