@@ -22,14 +22,13 @@ verus! {
 const ROOM: usize = 4097;
 
 /// The bytes `start` to `end`.
-#[verifier::external_body]
 #[inline(always)]
 fn part<const N: usize>(buf: &[u8; N], start: usize, end: usize) -> (r: &[u8])
     requires start <= end <= N,
     ensures r@ == buf@.subrange(start as int, end as int),
 {
     // SAFETY: the precondition.
-    unsafe { core::slice::from_raw_parts(buf.as_ptr().add(start), end - start) }
+    unsafe { buf.as_slice().get_unchecked(start..end) }
 }
 
 #[verifier::external_body]

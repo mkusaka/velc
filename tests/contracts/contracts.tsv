@@ -158,7 +158,6 @@ crates/velc-ldso/src/tables.rs:string	common	1dddffb84848		ghost: it returns onl
 crates/velc-linux/src/path.rs:ask_directory	common	17f02af2b6ca	linux/path_calls	
 crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers	
 crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	
-crates/velc-linux/src/path.rs:part	common	54ea3c4c28f8	linux/path_buffers	
 crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers	
 crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers	
 crates/velc-linux/src/path.rs:read_link	common	ca7a77f30f56	linux/path_calls	
