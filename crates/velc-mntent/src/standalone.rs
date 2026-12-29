@@ -440,7 +440,10 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char,
             broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
             assert(text.len() == n && needle.len() == k);
             assert(i + k <= n);
+            assert(caller::holds(*options, p as *mut u8, n + 1));
             assert(caller::width::<u8>() == 1);
+            assert((n + 1) * caller::width::<u8>() == n + 1) by (nonlinear_arith)
+                requires caller::width::<u8>() == 1;
             assert(p@.addr + n + 1 <= usize::MAX);
             assert(i == 0 || options.map[i - 1].value() == 44);
             assert forall|j: int| 0 <= j < k implies #[trigger] name.map[j].value() == options.map[i + j].value() by {
