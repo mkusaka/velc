@@ -55,9 +55,16 @@ fn ctermid_bytes()->(p:[u8;9])
 { CTERMID_BYTES }
 
 #[allow(unused_braces)] // The static's ensures clause requires a block.
-pub exec static CTERMID_PATH: [u8; 9]
+exec static CTERMID_PATH: [u8; 9]
     ensures CTERMID_PATH@ == seq![47u8,100,101,118,47,116,116,121,0],
 { CTERMID_BYTES }
+
+#[inline(always)]
+pub closed spec fn path_at(r: *mut c_char, cells: caller::Cells<u8>) -> bool {
+    &&& caller::holds(cells, r as *mut u8, 9)
+    &&& caller::valued(cells, 9)
+    &&& caller::content(cells, 9) == seq![47u8,100,101,118,47,116,116,121,0]
+}
 
 /// # Safety
 /// A non-null out supplies at least 9 exclusive writable bytes. A null
@@ -70,7 +77,8 @@ pub unsafe extern "C" fn ctermid(out: *mut c_char,
 ) -> (r: *mut c_char)
     requires out@.addr != 0 ==> *old(slot) is Some && old(slot)->0.ptr() == out as *mut [u8; 9],
     ensures if out@.addr == 0 {
-        r == &CTERMID_PATH as *const [u8; 9] as *mut c_char && *final(slot) == *old(slot)
+        &&& *final(slot) == *old(slot) && r@.addr != 0
+        &&& exists|cells: &caller::Cells<u8>| #[trigger] path_at(r, *cells)
     } else {
         &&& r == out && *final(slot) is Some && final(slot)->0.ptr() == out as *mut [u8; 9]
         &&& final(slot)->0.is_init()
@@ -78,7 +86,12 @@ pub unsafe extern "C" fn ctermid(out: *mut c_char,
     },
 {
     if out.addr() == 0 {
-        &CTERMID_PATH as *const [u8; 9] as *mut c_char
+        let (p, Tracked(cells)) = caller::cells_of(&CTERMID_PATH);
+        proof {
+            assert(caller::content(*cells, 9) =~= CTERMID_PATH@);
+            assert(path_at(p as *mut c_char, *cells));
+        }
+        p as *mut c_char
     } else {
         ptr_mut_write(out as *mut [u8; 9], Tracked(slot.tracked_borrow_mut()), ctermid_bytes());
         out
