@@ -15,7 +15,7 @@ pub(crate) struct Rights;
 pub(crate) type Rights = Map<int, vstd::raw_ptr::PointsTo<u8>>;
 
 verus! {
-pub(crate) open spec fn shows(m: Rights, p: *const u8, view: Seq<u8>) -> bool {
+pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bool {
     &&& p@.addr + view.len() <= usize::MAX
     &&& forall|i: int| 0 <= i < view.len() ==> m.dom().contains(i) &&
         m[i].ptr() == place(p as *mut u8, i) && m[i].is_init() && m[i].value() == #[trigger] view[i]
@@ -47,7 +47,7 @@ pub(super) proof fn within(view: Seq<u8>, limit: usize, i: usize)
 #[verifier::external_body]
 #[inline(always)]
 pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (b: u8)
-    requires shows(*mv, s, view), i < view.len()
+    requires scan_right(*mv, s, view), i < view.len()
     ensures b == view[i as int]
 {
     // SAFETY: the right to read the bytes of view, and i is one of them.
@@ -63,7 +63,7 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Right
 #[inline(always)]
 pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires shows(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+    requires scan_right(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
     ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
 {
@@ -99,7 +99,7 @@ pub(super) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8
 #[inline(always)]
 pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
     Ghost(i): Ghost<usize>, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
-    requires shows(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
+    requires scan_right(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
         loadable(at@.addr - left, s, i - left, view)
     ensures forall |j: int| 0 <= j < 16 && 0 <= i - left + j < view.len() ==>
         #[trigger] byte_mark(mask, j) == (view[i - left + j] == 0 || (KEYED && view[i - left + j] == c))
@@ -140,7 +140,7 @@ proof fn quiet_marked<const KEYED: bool>(view: Seq<u8>, n: usize, c: u8, mask: u
 #[inline(always)]
 pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires shows(*mv, s, view), i < n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0
+    requires scan_right(*mv, s, view), i < n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0
     ensures r <= room((s as usize).wrapping_add(i) as int), i + r <= n, i + r <= view.len(), quiet(view, c, i as int, i + r)
 {
     proof { crate::caller::layouts(); }
@@ -163,7 +163,7 @@ pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n
 #[inline(always)]
 pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires shows(*mv, s, view), i + 16 <= _n, i < view.len(), covers(view, _n), nonnul_prefix(view, i as int), KEYED || c == 0,
+    requires scan_right(*mv, s, view), i + 16 <= _n, i < view.len(), covers(view, _n), nonnul_prefix(view, i as int), KEYED || c == 0,
         in_page((s as usize).wrapping_add(i)),
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
         r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
@@ -182,7 +182,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usiz
 #[inline(always)]
 pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires shows(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+    requires scan_right(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
     ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
 {
@@ -194,7 +194,7 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     if first < whole { return from + first; }
     let mut i = from + whole;
     while n - i >= 16
-        invariant shows(*mv, s, view), from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
+        invariant scan_right(*mv, s, view), from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
             quiet(view, c, 0, i as int), (s as usize).wrapping_add(i) % 16 == 0,
         decreases n - i
     {
@@ -238,13 +238,13 @@ proof fn block_in_page(address: usize)
 #[inline(always)]
 unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires shows(*mv, s, view), base + WIDTH <= _n, base <= view.len(), covers(view, _n), nonnul_prefix(view, base as int)
+    requires scan_right(*mv, s, view), base + WIDTH <= _n, base <= view.len(), covers(view, _n), nonnul_prefix(view, base as int)
     ensures r >= base, r <= base + WIDTH, r <= view.len(), nonnul_prefix(view, r as int),
         r < base + WIDTH ==> r < view.len() && view[r as int] == 0
 {
     let mut k = 0usize;
     while k < WIDTH
-        invariant shows(*mv, s, view), k <= WIDTH, base + WIDTH <= _n, base + k <= view.len(),
+        invariant scan_right(*mv, s, view), k <= WIDTH, base + WIDTH <= _n, base + k <= view.len(),
                   covers(view, _n), nonnul_prefix(view, base + k)
         decreases WIDTH - k
     {
@@ -260,7 +260,7 @@ unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
 
 #[inline(always)]
 pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires shows(*mv, s, view), covers(view, n), WIDTH > 0
+    requires scan_right(*mv, s, view), covers(view, n), WIDTH > 0
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0
 {
@@ -274,7 +274,7 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
         i = 1;
     }
     while n - i >= WIDTH
-        invariant shows(*mv, s, view), WIDTH > 0, i <= n, i <= view.len(), covers(view, n), nonnul_prefix(view, i as int)
+        invariant scan_right(*mv, s, view), WIDTH > 0, i <= n, i <= view.len(), covers(view, n), nonnul_prefix(view, i as int)
         decreases n - i
     {
         // SAFETY: The helper proves each accessed position before reading,
@@ -285,7 +285,7 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     }
 
     while i < n
-        invariant shows(*mv, s, view), i <= n, i <= view.len(), covers(view, n), nonnul_prefix(view, i as int)
+        invariant scan_right(*mv, s, view), i <= n, i <= view.len(), covers(view, n), nonnul_prefix(view, i as int)
         decreases n - i
     {
         proof { within(view, n, i); }

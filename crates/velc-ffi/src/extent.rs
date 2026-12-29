@@ -163,7 +163,7 @@ impl Extent<u8> {
     /// Lend the scanner the existing permissions, including their provenance.
     pub(crate) proof fn read(tracked &self, p: *const u8, view: Seq<u8>) -> (tracked r: &crate::strings::length::Rights)
         requires self.shows(p, view),
-        ensures crate::strings::length::shows(*r, p, view),
+        ensures crate::strings::length::scan_right(*r, p, view),
     {
         self.bytes_of();
         use_type_invariant(self);

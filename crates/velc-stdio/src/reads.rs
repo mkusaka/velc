@@ -157,7 +157,7 @@ fn take(f: &mut Stream<'_>, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes
 /// vector may extend beyond them in the same page (I16), not the view.
 proof fn scan_view(p: *const u8, n: int, tracked cells: &Cells<u8>) -> (view: Seq<u8>)
     requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n),
-    ensures length::shows(cells.map, p, view), length::covers(view, usize::MAX),
+    ensures length::scan_right(cells.map, p, view), length::covers(view, usize::MAX),
         view.len() == n + 1, forall|i: int| 0 <= i <= n ==> (#[trigger] view[i] == 0 <==> i == n),
 {
     layouts();
