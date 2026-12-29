@@ -74,12 +74,18 @@ def compile_one(job):
 
 
 def expansions(out):
-    """A source for every file of a crate with macros that other crates use without arguments. rustc says
-    nothing about what a macro of another crate becomes, so here each is used beside its own text."""
+    """Expand exported macros beside their definitions so rustc reports their unsafe spans."""
     for source in sorted(p for c in crates.graph(ROOT) for p in (ROOT / "crates" / c / "src").rglob("*.rs")):
-        if names := re.findall(r"#\[macro_export\]\s*macro_rules! (\w+) \{\s*\(\) =>", source.read_text()):
+        names = re.findall(r"#\[macro_export\]\s*macro_rules! (\w+) \{\s*\(\) =>", source.read_text())
+        calls = "".join(f"{n}!();\n" for n in names)
+        if source == ROOT / "crates/velc-base/src/contracts.rs":
+            # Plain declarations and the unsafe comparison otherwise expand only
+            # in downstream crates. Use the declared function as the comparison
+            # target, so the probe adds no unsafe sites of its own.
+            calls += "sqrt! { declare }\nlinked! { __velc_open_plain }\ndefined! { __velc_open_plain }\n"
+        if calls:
             at = pathlib.Path(out) / f"{len(list(pathlib.Path(out).iterdir()))}.rs"
-            at.write_text(f'#![no_std]\n#[macro_use]\n#[path = "{source}"]\nmod text;\n' + "".join(f"{n}!();\n" for n in names))
+            at.write_text(f'#![no_std]\n#[macro_use]\n#[path = "{source}"]\nmod text;\n' + calls)
             yield "macros of " + str(source.relative_to(ROOT / "crates")), str(at)
 
 
