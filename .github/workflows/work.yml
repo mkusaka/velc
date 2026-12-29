@@ -96,7 +96,8 @@ jobs:
   x86_64:
     if: inputs.arch != 'aarch64'
     name: x86_64 ${{ matrix.part }}
-    runs-on: ubuntu-24.04
+    # The variable names a machine outside the shared job limit; without it GitHub's own is used.
+    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -121,7 +122,8 @@ jobs:
         run: tools/lab/ci-x86.sh make bootstrap refs libc-test-source
       - name: Prepare the machine
         run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # A kernel without AppArmor has no such limit to lift.
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
       - name: Do the work
         env:
