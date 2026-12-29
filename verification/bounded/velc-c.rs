@@ -3,8 +3,8 @@
 //! answer to the two probes is free.
 use super::complex::{cimag, cimagf, conj, conjf, cproj, cprojf, creal, crealf};
 use super::pthread::*;
-use velc_math::complex::{C32, C64};
 use core::sync::atomic::Ordering;
+use velc_math::complex::{C32, C64};
 use velc_thread::attributes::{PI, ROBUST, ThreadAttr};
 
 type Raw = [u32; 14];

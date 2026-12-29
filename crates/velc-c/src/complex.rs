@@ -63,7 +63,12 @@ pub extern "C" fn carg(a: C64) -> f64 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn clog(z: C64) -> C64 {
-    complex::clog(z, |x, y| hypot(x, y), |y, x| crate::math::atan2(y, x), |x| crate::math::log(x))
+    complex::clog(
+        z,
+        |x, y| hypot(x, y),
+        |y, x| crate::math::atan2(y, x),
+        |x| crate::math::log(x),
+    )
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -73,7 +78,12 @@ type FloatResult = C32;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn clogf(z: C32) -> FloatResult {
-    complex::clogf(z, |x, y| unsafe { hypotf(x, y) }, |y, x| crate::math::atan2f(y, x), |x| crate::math::logf(x))
+    complex::clogf(
+        z,
+        |x, y| unsafe { hypotf(x, y) },
+        |y, x| crate::math::atan2f(y, x),
+        |x| crate::math::logf(x),
+    )
 }
 
 #[unsafe(no_mangle)]

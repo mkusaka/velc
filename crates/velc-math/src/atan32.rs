@@ -1,9 +1,9 @@
 //! Native binary32 Sun scalar atan/atan2 port; no f64 or host-libm forwarding.
 //! See ATAN32-PROVENANCE and existing Sun/FreeBSD notices.
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
 use vstd::prelude::*;
 
 verus! {

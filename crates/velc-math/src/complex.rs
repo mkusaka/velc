@@ -134,7 +134,12 @@ fn clog_fields(real_bits:u64,phase_bits:u64)->(r:(u64,u64))
 
 // Pinned musl composition: compute norm, then argument, then log(norm).
 #[inline(always)]
-pub fn clog(z: C64, hypot: impl Fn(f64, f64) -> f64, atan2: impl Fn(f64, f64) -> f64, log: impl Fn(f64) -> f64) -> C64 {
+pub fn clog(
+    z: C64,
+    hypot: impl Fn(f64, f64) -> f64,
+    atan2: impl Fn(f64, f64) -> f64,
+    log: impl Fn(f64) -> f64,
+) -> C64 {
     let norm = cabs(z, hypot);
     let phase = carg(z, atan2);
     let re = log(norm);
@@ -147,7 +152,12 @@ pub fn clog(z: C64, hypot: impl Fn(f64, f64) -> f64, atan2: impl Fn(f64, f64) ->
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-pub fn clogf(z: C32, hypotf: impl Fn(f32, f32) -> f32, atan2f: impl Fn(f32, f32) -> f32, logf: impl Fn(f32) -> f32) -> f64 {
+pub fn clogf(
+    z: C32,
+    hypotf: impl Fn(f32, f32) -> f32,
+    atan2f: impl Fn(f32, f32) -> f32,
+    logf: impl Fn(f32) -> f32,
+) -> f64 {
     let norm = cabsf(z, hypotf);
     let phase = cargf(z, atan2f);
     let re = logf(norm);
@@ -158,7 +168,12 @@ pub fn clogf(z: C32, hypotf: impl Fn(f32, f32) -> f32, atan2f: impl Fn(f32, f32)
 
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
-pub fn clogf(z: C32, hypotf: impl Fn(f32, f32) -> f32, atan2f: impl Fn(f32, f32) -> f32, logf: impl Fn(f32) -> f32) -> C32 {
+pub fn clogf(
+    z: C32,
+    hypotf: impl Fn(f32, f32) -> f32,
+    atan2f: impl Fn(f32, f32) -> f32,
+    logf: impl Fn(f32) -> f32,
+) -> C32 {
     // AAPCS64 returns the two lanes separately, in s0 and s1.
     let norm = cabsf(z, hypotf);
     let phase = cargf(z, atan2f);

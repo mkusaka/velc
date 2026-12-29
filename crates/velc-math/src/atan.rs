@@ -23,10 +23,10 @@
  * ====================================================
  *
  */
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch::fp::{add64 as add_hw, narrow};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{add64 as add_hw, narrow};
 use vstd::prelude::*;
 const PI: f64 = f64::from_bits(0x400921fb54442d18);
 const PI_LO: f64 = f64::from_bits(0x3ca1a62633145c07);
