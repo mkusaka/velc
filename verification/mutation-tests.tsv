@@ -89,7 +89,6 @@ ldso	test	python3 -B tests/loader/crafted.py --cc {musl}/bin/musl-gcc --musl {mu
 runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
 runtime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
 runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
-sqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 trig32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 float32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 pow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

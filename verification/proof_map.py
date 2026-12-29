@@ -307,6 +307,12 @@ class Everything:
             self.macros[path] = collections.defaultdict(list)
             for m in re.finditer(r"macro_rules!\s*(\w+)\s*\{", text):
                 self.macros[path][m[1]].append(closed(text, m.end() - 1))
+        # A macro imported from a sibling file can make entries in its caller.
+        self.macro_users = collections.defaultdict(set)
+        for path, fact in self.source.facts.items():
+            for name, _, _ in fact["uses"]:
+                if name not in self.macros.get(path, {}):
+                    self.macro_users[pathlib.PurePath(path).parent, name].add(path)
         self.entries = {(r["function"], r["arch"]): r for r in entries}
         self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
 
@@ -332,9 +338,15 @@ class Everything:
             self.bodies[key, whole] = contracts.plain_text(text)
         return self.bodies[key, whole]
 
+    def uses_text(self, path, macro):
+        paths = {path}
+        if macro in self.macros.get(path, {}):
+            paths.update(self.macro_users[pathlib.PurePath(path).parent, macro])
+        return "\n".join(contracts.plain_text(self.source.text[p]) for p in sorted(paths))
+
     def given(self, path, macro):
-        """The words in all uses of a macro in a file."""
-        text = contracts.plain_text(self.source.text[path])
+        """The words in all uses of a macro in the file and its importing siblings."""
+        text = self.uses_text(path, macro)
         return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
 
     def passed(self, path, macro, name):
@@ -363,7 +375,7 @@ class Everything:
             if any(not re.fullmatch(r"\$\w+\s*:\s*\w+", part) for part in inner):
                 return None
             rows.append((bool(many), [re.match(r"\$\w+", part)[0] for part in inner]))
-        text = contracts.plain_text(self.source.text[path])
+        text = self.uses_text(path, macro)
         for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text):
             use = closed(text, m.end() - 1)[1:-1]
             fits = False

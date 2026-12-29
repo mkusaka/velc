@@ -79,7 +79,7 @@ for module in $modules; do
         math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        fenv|fmod|paths|scale|wmem) obj=velc_c ;;
+        fenv|fmod|paths|scale|sqrt|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
@@ -207,7 +207,7 @@ for module in $modules; do
             bash tests/atan/owned.sh tests/atan/smoke.c "$out/owned" "$core" "$MUSL_PREFIX" ;;
         sqrt)
             grep -Fxq 'sqrtdiff 161600 calls digest aff9d609eb30d50f' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/sqrt.so" "$core/sqrt.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/sqrt.so" -u sqrt -u sqrtf "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/sqrt/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/sqrt.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"

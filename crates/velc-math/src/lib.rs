@@ -7,3 +7,4 @@ pub mod fmod;
 pub mod remquo;
 pub mod scalb;
 pub mod significand;
+pub mod sqrt;

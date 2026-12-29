@@ -1,14 +1,9 @@
-//! Native scalar IEEE-754 square root on x86-64.
-#![no_std]
+//! Native scalar IEEE-754 square root.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{sqrt32, sqrt64};
 use vstd::prelude::*;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
-defined! { sqrt }
 
 verus! {
 #[inline(always)]
@@ -31,8 +26,8 @@ fn unchanged32(bits: u32) -> (r: bool)
 
 // Hardware rounds and raises flags in caller's actual MXCSR. Do not assign
 // errno, pre-quiet NaNs, or substitute a fabricated result for negative input.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn sqrt(mut x: f64) -> f64 {
+#[inline(always)]
+pub fn root64(mut x: f64) -> f64 {
     if unchanged64(x.to_bits()) {
         return x;
     }
@@ -46,8 +41,8 @@ pub extern "C" fn sqrt(mut x: f64) -> f64 {
     }
     x
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn sqrtf(mut x: f32) -> f32 {
+#[inline(always)]
+pub fn root32(mut x: f32) -> f32 {
     if unchanged32(x.to_bits()) {
         return x;
     }

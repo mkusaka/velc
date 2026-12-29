@@ -387,11 +387,49 @@ def imported_declaration(path, name):
 
 
 @functools.cache
+def forwarded(path):
+    """Local names that an owned! wrapper forwards to an extern C function."""
+    text = code(path)
+    arm = re.search(r"(?ms)^macro_rules! owned \{(.*?)^\}", text)
+    if not arm or not re.search(r"fn \$name\(", arm[1]):
+        return {}
+    aliases = {}
+    for use in re.finditer(r"(?ms)^owned! \{([^}]*)\}", text):
+        if re.search(r"(?:c::)?\$c\(", arm[1]):
+            aliases.update(re.findall(r"(\w+)\s*=\s*(\w+);", use[1]))
+        elif "c::$name(" in arm[1]:
+            aliases.update((n, n) for n in re.findall(r"\w+", use[1]))
+    return aliases
+
+
+@functools.cache
 def sayers(path, name, called):
     """The functions in this file that say the name, or only those that call it; None is outside of all."""
     text, found = code(path), set()
-    for at in words(path).get(name, ()):
-        line, end = text[text.rfind("\n", 0, at) + 1:at], at + len(name)
+    if path.endswith(".S"):
+        # Count every reference, including ones outside a sized function.
+        ranges = []
+        for m in re.finditer(r"(?m)^([.\w]+):[ \t]*$", text):
+            end = re.search(rf"(?m)^[ \t]*\.size\s+{re.escape(m[1])},", text[m.end():])
+            if end:
+                ranges.append((m.start(), m.end() + end.end(), m[1]))
+        if ranges:
+            return {next((f for a, b, f in ranges if a <= at < b), None) for at in words(path).get(name, ())}
+    # Declarations are not calls. Resolve the local name of a forwarding wrapper
+    # before attributing its uses, including sqrt = sqrtf in binary32.
+    aliases = forwarded(path) if path.endswith(".rs") else {}
+    declarations = [(m.start(), m.end()) for m in re.finditer(r"(?m)^(?:linked|plain)!\s*\{[^{}]*\}", text)]
+    if aliases:
+        declarations += [(m.start(), m.end()) for m in re.finditer(r"(?m)^owned! \{[^{}]*\}", text)]
+    names = {n for n, target in aliases.items() if target == name}
+    if name not in aliases or aliases[name] == name:
+        names.add(name)
+    for at, word in ((pos, n) for n in names for pos in words(path).get(n, ())):
+        if any(a <= at < b for a, b in declarations):
+            continue
+        line, end = text[text.rfind("\n", 0, at) + 1:at], at + len(word)
+        if line.endswith("$") and re.search(rf"\${re.escape(word)}:ident\b", text):
+            continue  # The invocation supplies the name, not the parameter.
         if re.search(r"\bfn $|\bstatic (mut )?$", line) or at in imported_declaration(path, name):
             continue
         if line.endswith('link_name = "'):
@@ -613,7 +651,8 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
                 continue
             to = defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
-            if other == "velc-c" and said and all((p, who, name) in public for p in said for who in sayers(p, name, False)):
+            calls = {(p, who, name) for p in said for who in sayers(p, name, False)} if other == "velc-c" else set()
+            if calls and calls <= public:
                 continue  # A program with a function of this name gets it here too, so an entry is called.
             seen = set().union(*(homes(p, name) for p in said if p.split("/")[1] == home[unit] or declares(p, name)))
             if not seen and any(re.search(rf"\b{re.escape(name)}\b", (ROOT / p).read_text()) for p in files if p.split("/")[1] == home.get(unit)):
@@ -712,6 +751,8 @@ def planted(symbols, source):
         ("no such call any more, remove the row: crates/velc-c/src/binary80.S: scalbnl calls scalbnl", call("ldexpl", "scalbnl", function="scalbnl")),
         ("no such call any more, remove the row: crates/velc-fma80/src/fma80.S: fmal calls scalbn",
          call("fma", "scalbn", place="crates/velc-fma80/src/fma80.S", function="fmal")),
+        ("no such call any more, remove the row: crates/velc-bessel0/src/binary32_aarch64.rs: common0 calls sqrt", call("common0", "sqrtf", calls="sqrt")),
+        ("no such call any more, remove the row: crates/velc-bessel0/src/bessel1f.S: .Lvelc_bessel1f_common calls sqrt", call(".Lvelc_bessel1f_common", "sqrtf", calls="sqrt")),
         ("no such call any more, remove the row: crates/velc-c/src/math.rs: scalbf calls scalbn", call("scalb", "scalbn", function="scalbf")),
         ("either musl makes the call or it is there until a unit moves: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{until: "dup"})),
         ("src/string/wcslen of musl has no such function: crates/velc-dup/src/standalone.rs: wcsdup calls wcslen", call("wcsdup", "wcslen", **{"musl source": "src/string/wcslen"})),

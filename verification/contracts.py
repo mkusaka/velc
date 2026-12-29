@@ -281,8 +281,8 @@ WRONG = [
     ("crates/velc-exp/src/standalone.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
     ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "defined! { exp }\nlinked! { ", "exp: `defined!` in 2 places"),
     # The function is safe for rustc, but something that it calls is not proven.
-    ("crates/velc-sqrt/src/standalone.rs", "    if unchanged64(x.to_bits()) {",
-     "    if unsafe { (&raw const x).read() } == 1.0 {", "sqrt: called plain, but it may reach velc-sqrt/src/standalone.rs:sqrt"),
+    ("crates/velc-math/src/sqrt.rs", "    if unchanged64(x.to_bits()) {",
+     "    if unsafe { (&raw const x).read() } == 1.0 {", "sqrt: called plain, but it may reach velc-math/src/sqrt.rs:root64"),
 ]
 # A definition that rustc has to refuse beside its entry: type, ABI, safety.
 REFUSED = [

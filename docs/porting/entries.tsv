@@ -3272,10 +3272,10 @@ splice	aarch64	filexfer	code	-	!system-call __errno_location
 splice	x86_64	filexfer	code	-	!system-call __errno_location
 sprintf	aarch64	stdio	code	-	vsprintf
 sprintf	x86_64	stdio	code	-	vsprintf
-sqrt	aarch64	sqrt	code	-	-
-sqrt	x86_64	sqrt	code	-	-
-sqrtf	aarch64	sqrt	code	-	-
-sqrtf	x86_64	sqrt	code	-	-
+sqrt	aarch64	velc_c	code	-	-
+sqrt	x86_64	velc_c	code	-	-
+sqrtf	aarch64	velc_c	code	-	-
+sqrtf	x86_64	velc_c	code	-	-
 sqrtl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt
 sqrtl	x86_64	x87round	code	-	-
 srand	aarch64	rng	code	-	velc_rng::STATE

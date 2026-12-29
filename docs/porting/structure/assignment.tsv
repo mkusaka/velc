@@ -102,7 +102,6 @@ unit sigmask	velc-thread	2	5	mask
 unit signal	velc-thread	2	5	signal	
 unit sigwait	velc-thread	2	5	sigwait	
 unit spawn	velc-os	2	7		
-unit sqrt	velc-math	3	11		
 unit stdio	velc-stdio	3	18		
 unit strftime	velc-text	3	17		
 unit strptime	velc-text	3	17		

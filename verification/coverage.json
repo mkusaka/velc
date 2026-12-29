@@ -4359,7 +4359,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sqrt::unchanged64"
+      "velc_math::sqrt::unchanged64"
     ],
     "property": "Fast path exactly recognizes binary64 signed zeros and positive infinity.",
     "trust": "SSE2 arithmetic, floating environment, exceptions and ABI are hardware/compiler assumptions.",
@@ -4371,7 +4371,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sqrt::unchanged32"
+      "velc_math::sqrt::unchanged32"
     ],
     "property": "Fast path exactly recognizes binary32 signed zeros and positive infinity.",
     "trust": "SSE2 arithmetic, floating environment, exceptions and ABI are hardware/compiler assumptions.",

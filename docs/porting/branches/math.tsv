@@ -427,8 +427,8 @@ math/aarch64/rint.c:rint	crates/velc-math/src/rounding_aarch64.rs:rint	0	same	te
 math/aarch64/rintf.c:rintf	crates/velc-math/src/rounding_aarch64.rs:rintf	0	same	tests/math-edges/edges.c	
 math/aarch64/round.c:round	crates/velc-math/src/rounding_aarch64.rs:round	0	same	tests/math-edges/edges.c	
 math/aarch64/roundf.c:roundf	crates/velc-math/src/rounding_aarch64.rs:roundf	0	same	tests/math-edges/edges.c	
-math/aarch64/sqrt.c:sqrt	crates/velc-sqrt/src/standalone.rs:sqrt	0	same	tests/math-edges/edges.c	
-math/aarch64/sqrtf.c:sqrtf	crates/velc-sqrt/src/standalone.rs:sqrtf	0	same	tests/math-edges/edges.c	
+math/aarch64/sqrt.c:sqrt	crates/velc-c/src/math.rs:sqrt	0	same	tests/math-edges/edges.c	
+math/aarch64/sqrtf.c:sqrtf	crates/velc-c/src/math.rs:sqrtf	0	same	tests/math-edges/edges.c	
 math/aarch64/trunc.c:trunc	crates/velc-math/src/rounding_aarch64.rs:trunc	0	same	tests/math-edges/edges.c	
 math/aarch64/truncf.c:truncf	crates/velc-math/src/rounding_aarch64.rs:truncf	0	same	tests/math-edges/edges.c	
 math/x86_64/__invtrigl.s:*	-	0	same	none: empty file	the other assembly needs no helper
@@ -463,7 +463,7 @@ math/x86_64/lrintl.c:lrintl	crates/velc-x87round/src/x87round.S:lrintl	0	same	te
 math/x86_64/remainderl.c:remainderl	crates/velc-rem80/src/rem80.S:remainderl	1	same	tests/math-edges/edges.c	
 math/x86_64/remquol.c:remquol	crates/velc-rem80/src/rem80.S:remquol	2	same	tests/math-edges/edges.c	
 math/x86_64/rintl.c:rintl	crates/velc-x87round/src/x87round.S:rintl	0	same	tests/math-edges/edges.c	
-math/x86_64/sqrt.c:sqrt	crates/velc-sqrt/src/standalone.rs:sqrt	0	same	tests/math-edges/edges.c	
-math/x86_64/sqrtf.c:sqrtf	crates/velc-sqrt/src/standalone.rs:sqrtf	0	same	tests/math-edges/edges.c	
+math/x86_64/sqrt.c:sqrt	crates/velc-c/src/math.rs:sqrt	0	same	tests/math-edges/edges.c	
+math/x86_64/sqrtf.c:sqrtf	crates/velc-c/src/math.rs:sqrtf	0	same	tests/math-edges/edges.c	
 math/x86_64/sqrtl.c:sqrtl	crates/velc-x87round/src/x87round.S:sqrtl	0	same	tests/math-edges/edges.c	
 math/x86_64/truncl.s:*	-	0	same	none: empty file	in floorl.s

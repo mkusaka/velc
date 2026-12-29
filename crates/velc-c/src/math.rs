@@ -141,19 +141,9 @@ pub extern "C" fn remainderf(x: f32, y: f32) -> f32 {
     velc_math::remquo::do32(x, y).0
 }
 
-macro_rules! quotient_entry {
-    ($name:ident, $t:ty, $inner:ident) => {
-        /// # Safety
-        /// The caller must supply a pointer writable for one C int.
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name(x: $t, y: $t, q: *mut i32) -> $t {
-            unsafe { q.write_volatile(0) };
-            let (f, i) = velc_math::remquo::$inner(x, y);
-            unsafe { q.write(i) };
-            f
-        }
-    };
-}
+#[macro_use]
+#[path = "quotient_entry.rs"]
+mod quotient_entry;
 quotient_entry!(remquo, f64, do64);
 quotient_entry!(remquof, f32, do32);
 
@@ -163,3 +153,18 @@ core::arch::global_asm!(
     ".weak dremf",
     ".set dremf, remainderf"
 );
+
+#[macro_use]
+#[path = "../../velc-contract/src/lib.rs"]
+mod contracts;
+defined! { sqrt }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sqrt(x: f64) -> f64 {
+    velc_math::sqrt::root64(x)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sqrtf(x: f32) -> f32 {
+    velc_math::sqrt::root32(x)
+}

@@ -63,7 +63,7 @@ signal	velc_signal	signal/crates/velc-signal/src/standalone.rs	signal/crates/vel
 sincos-trig	velc_trig	sincos-trig/standalone.rs	sincos-trig/standalone.rs	crates/velc-trig/src/standalone.rs
 sincos-trig32	velc_trig32	sincos-trig32/standalone.rs	sincos-trig32/standalone.rs	crates/velc-trig32/src/standalone.rs
 sort	velc	crates/velc-ffi/src/lib.rs	crates/velc-sort/src/lib.rs	crates/velc-sort/src/lib.rs
-sqrt	velc_sqrt	sqrt/crates/velc-sqrt/src/standalone.rs	sqrt/crates/velc-sqrt/src/standalone.rs	crates/velc-sqrt/src/standalone.rs
+sqrt	velc_math	sqrt/crates/velc-math/src/lib.rs	sqrt/crates/velc-math/src/sqrt.rs	crates/velc-math/src/sqrt.rs
 stdio	velc_stdio	stdio/crates/velc-stdio/src/standalone.rs	stdio/crates/velc-stdio/src/vararg_verified.rs	crates/velc-stdio/src/vararg_verified.rs
 stdio_default_readv	velc_stdio	stdio_default_readv/crates/velc-stdio/src/standalone.rs	stdio_default_readv/crates/velc-stdio/src/buffer_math.rs	crates/velc-stdio/src/buffer_math.rs
 stdio_fast_waiter	velc_stdio	stdio_fast_waiter/crates/velc-stdio/src/standalone.rs	stdio_fast_waiter/crates/velc-stdio/src/stream_lock.rs	crates/velc-stdio/src/stream_lock.rs
