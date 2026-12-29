@@ -52,22 +52,11 @@ fn syscall6(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usiz
 fn syscall3(nr: usize, a: usize, b: usize, c: usize) -> usize {
     syscall6(nr, a, b, c, 0, 0, 0)
 }
-unsafe extern "C" {
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
-}
 /// The same operation as a cancellation point.
 #[inline(always)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 verus! {
 /// The thread register gives the record of the calling thread, which has its `errno`.

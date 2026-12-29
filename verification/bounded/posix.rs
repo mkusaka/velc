@@ -85,7 +85,7 @@ fn adjusted_clock() {
 
 point!(crate::arch::syscall);
 flows! { [crate::arch::native_syscall = calls::kernel, crate::posix::__errno_location = calls::errno,
-          crate::posix::__velc_syscall_cp = point]
+          velc_thread::cancel::syscall_cp = point]
     waiting {
         let (clock, flags): (i32, i32) = (kani::any(), kani::any());
         let (time, left): (*const Timespec, *mut Timespec) = (Argument::free(), Argument::free());

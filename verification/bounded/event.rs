@@ -8,7 +8,7 @@ mod numbers;
 
 point!(crate::arch::syscall);
 
-calls! { all, crate::arch::native_syscall, crate::__errno_location, crate::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
     call epoll_create1(f) => epoll_create1 [f];
     call epoll_ctl(d,o,w,e) => epoll_ctl [d,o,w,e];
     point epoll_pwait(d,e,n,t,m) => epoll_pwait [d,e,n,t,m,8usize];

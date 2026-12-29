@@ -9,15 +9,6 @@ use vstd::prelude::*;
 
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
     fn read(fd: i32, p: *mut c_void, n: usize) -> isize;
     fn write(fd: i32, p: *const c_void, n: usize) -> isize;
 }
@@ -86,7 +77,7 @@ fn publish(r: usize) -> i32 {
 fn point(n: usize, args: [usize; 6]) -> usize {
     let [a, b, c, d, e, f] = args;
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 #[inline(always)]
 fn syscall(n: usize, args: [usize; 6]) -> usize {

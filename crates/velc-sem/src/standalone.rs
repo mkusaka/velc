@@ -68,15 +68,6 @@ const _: () = assert!(
 unsafe extern "C" {
     fn pthread_testcancel();
     fn pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
     /// Whether a handler without SA_RESTART was ever installed.
     static __velc_interrupts: AtomicU32;
 }
@@ -196,7 +187,7 @@ fn futex_wait<T>(at: *mut u32, op: usize, value: u32, time: *const T) -> i32 {
     // SAFETY: the word belongs to a live semaphore, and the deadline is null or
     // one that the caller lets us read. The kernel writes no memory.
     let e = error(unsafe {
-        __velc_syscall_cp(
+        velc_thread::cancel::syscall_cp(
             202,
             at.expose_provenance(),
             op,
