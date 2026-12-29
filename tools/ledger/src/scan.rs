@@ -52,6 +52,7 @@ struct Function {
     raw: bool,
     /// Takes numbers only.
     plain: bool,
+    forwards: bool,
     condition: String,
     digest: String,
     /// The signature with its whole contract of a trusted function; all of a specification.
@@ -181,6 +182,26 @@ const NUMBERS: &[&str] = &[
     "f64", "bool", "c_int", "c_uint", "c_long", "c_ulong", "c_char", "c_double", "c_float", "Pair",
     "Pair64", "C32", "C64", "Lanes",
 ];
+
+// A single call with the original parameters, not just values of the same origin.
+fn forwards(sig: &Signature, body: &Block) -> bool {
+    let [Stmt::Expr(Expr::Unsafe(u), _)] = body.stmts.as_slice() else {
+        return false;
+    };
+    let [Stmt::Expr(Expr::Call(c), _)] = u.block.stmts.as_slice() else {
+        return false;
+    };
+    matches!(&*c.func, Expr::Path(_))
+        && !c.args.is_empty()
+        && sig.inputs.len() == c.args.len()
+        && sig.inputs.iter().zip(&c.args).all(|(input, arg)| {
+            let verus_syn::FnArgKind::Typed(p) = &input.kind else {
+                return false;
+            };
+            matches!((&*p.pat, arg), (verus_syn::Pat::Ident(i), Expr::Path(a))
+                if i.by_ref.is_none() && i.subpat.is_none() && a.path.is_ident(&i.ident))
+        })
+}
 
 fn plain(sig: &Signature) -> bool {
     sig.inputs.iter().all(|i| match &i.kind {
@@ -594,6 +615,7 @@ impl Scan<'_> {
             requires: requires.is_some(),
             raw,
             plain: plain(sig),
+            forwards: block.is_some_and(|b| forwards(sig, b)),
             condition: condition.clone(),
             digest: digest(&whole),
             contract: if verifier(attrs, "external_body").is_some() {
@@ -985,6 +1007,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             requires: false,
                             raw: matches!(&f.sig.output, verus_syn::ReturnType::Type(_, _, _, ty) if depth(ty) > 0),
                             plain: false,
+                            forwards: false,
                             condition: String::new(),
                             digest: String::new(),
                             contract: String::new(),
@@ -1377,7 +1400,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"place\":[{},{},{},{},{},{}]}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"forwards\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"place\":[{},{},{},{},{},{}]}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1389,6 +1412,7 @@ impl Found {
                 f.requires,
                 f.raw,
                 f.plain,
+                f.forwards,
                 json::text(&f.condition),
                 json::text(&f.digest),
                 json::text(&f.contract),

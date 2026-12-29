@@ -361,6 +361,18 @@ fn inner(p: *mut u8, s: &[u8], n: &Node) {
         self.assertEqual([r["provable"].split(";")[0] for r in rows if r["kind"] != "asm"],
                          ["verus: proven here"] * 2 + ["boundary: processor or kernel"])
 
+    def test_forwarded_c_contract(self):
+        safety = '/// # Safety\n/// Both pointers must be writable.\n'
+        rows = rows_of({
+            'velc-one/src/standalone.rs': ''.join(
+                safety + f'#[unsafe(no_mangle)] unsafe extern "C" fn {name}(p: *mut u8, q: *mut u8) {{ unsafe {{ velc_lib::store({args}) }} }}\n'
+                for name, args in [('entry', 'p, q'), ('changed', 'q, p')]),
+            'velc-lib/src/lib.rs': safety + 'pub unsafe fn store(p: *mut u8, q: *mut u8) { unsafe { p.write(1) } }',
+        }, [('one', 'crates/velc-one/src/standalone.rs', BOTH), ('velc-lib', 'crates/velc-lib/src/lib.rs', BOTH)])
+        ledger.contracts(rows)
+        self.assertEqual({r['function']: (r['class'], r['provable'].split(':')[0]) for r in rows if r['kind'] == 'unsafe-block'},
+                         {'entry': ('D', 'boundary'), 'changed': ('unknown', 'unknown'), 'store': ('D', 'boundary')})
+
     def test_functions_of_velc(self):
         rows = rows_of({"velc-one/src/standalone.rs": '''
 unsafe extern "C" { fn log(x: f64) -> f64; fn text(p: *const u8) -> i32; fn free(n: usize); fn odd(n: i32); fn __errno_location() -> *mut i32; }
