@@ -503,10 +503,13 @@ ROWS = [
     ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        pi", "kind & 4 != 0 {\n        pi"),
     ("wait", "standalone.rs", "unlock_answer", "if status != 0 {", "if status == 95 {"),
     # A thread that is not the owner, or that has one more lock of a recursive mutex.
-    ("wait", "robust.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
-    ("wait", "robust.rs", "unlock", "        return 0;\n", ""),
-    ("wait", "robust.rs", "unlock_inheriting", "if !owned(old, me) {", "if old == 0 {"),
-    ("wait", "robust.rs", "unlock_inheriting", "if kind == 1 {", "if kind == 2 {"),
+    ("wait", "robust.rs", "release_listed", "if !owned(old, me) {", "if old == 0 {"),
+    ("wait", "robust.rs", "release_listed", "        return 0;\n", ""),
+    ("wait", "robust.rs", "release_listed", "if !owned(old, me) {", "if !inherits && !owned(old, me) {"),
+    ("wait", "robust.rs", "release_listed", "if kind == 1 {", "if kind == 2 {"),
+    ("wait", "robust.rs", "unlock", "release_listed(m, false,", "release_listed(m, true,"),
+    ("wait", "robust.rs", "unlock_inheriting", "release_listed(m, true,", "release_listed(m, false,"),
+    ("wait", "robust.rs", "release_listed", "    if inherits {\n", "    if !inherits {\n"),
     ("wait", "pi.rs", "unlock", "if !owned(old, me) {", "if old == 0 {"),
     ("wait", "pi.rs", "unlock", "if kind == 1 {", "if kind == 2 {"),
     ("wait", "pi.rs", "unlock", "        owner::keep(m, n, Relaxed, Tracked(&mut l));\n        proof { body.hand = Some(l.rest(m)); }\n        return 0;\n",
@@ -514,14 +517,14 @@ ROWS = [
     ("wait", "pi.rs", "unlock", "    forget(m, Tracked(&mut l));\n", ""),
     # From a review: the unlock ends before it has done all, and says that it has. The contracts before
     # accepted these.
-    ("wait", "robust.rs", "unlock", "    tell(target, new, was, waiting, shared, Tracked(&mut l));\n", ""),
-    ("wait", "robust.rs", "unlock", "    owner::settle(&h.pending, Tracked(&mut l));\n", ""),
-    ("wait", "robust.rs", "unlock", "        owner::keep(m, n, SeqCst, Tracked(&mut l));\n", ""),
-    ("wait", "robust.rs", "unlock", "    let waiting = owner::waiting(m, Tracked(&mut l));", "    let waiting = 0;"),
-    ("wait", "robust.rs", "unlock", "    let h = own_list();",
+    ("wait", "robust.rs", "release_listed", "        tell(target, new, was, waiting, shared, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "release_listed", "owner::settle(&h.pending, Tracked(&mut l));\n        tell(", "tell("),
+    ("wait", "robust.rs", "release_listed", "        owner::keep(m, n, SeqCst, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "release_listed", "    let waiting = owner::waiting(m, Tracked(&mut l));", "    let waiting = 0;"),
+    ("wait", "robust.rs", "release_listed", "    let h = own_list();",
      "    if old < 0x8000_0000 {\n        proof { body.hand = Some(l.rest(m)); }\n        return 0;\n    }\n    let h = own_list();"),
-    ("wait", "robust.rs", "unlock_inheriting", "    owner::settle(&h.pending, Tracked(&mut l));\n", ""),
-    ("wait", "robust.rs", "unlock_inheriting", "        owner::keep(m, n, SeqCst, Tracked(&mut l));\n", ""),
+    ("wait", "robust.rs", "release_listed", "owner::settle(&h.pending, Tracked(&mut l));\n    } else {", "\n    } else {"),
+    ("wait", "robust.rs", "release_listed", "owner::keep(m, n, SeqCst, Tracked(&mut l));", "if !inherits { owner::keep(m, n, SeqCst, Tracked(&mut l)); }"),
     ("wait", "pi.rs", "unlock", "let r = if owner::leave_plain(m, me, Tracked(&mut l)) { 0 } else { hand_over(m, shared, Tracked(&mut l)) };", "let r = 0;"),
     ("wait", "pi.rs", "unlock", "        owner::keep(m, n, Relaxed, Tracked(&mut l));\n", ""),
     ("wait", "normal.rs", "keeps", "            owner::keep(m, n, Relaxed, Tracked(&mut l));\n", ""),
@@ -529,8 +532,8 @@ ROWS = [
     # The count of a recursive mutex is one less, and not another number.
     ("wait", "normal.rs", "keeps", "owner::keep(m, n, Relaxed,", "owner::keep(m, 0, Relaxed,"),
     # Nobody repaired the state, and the next owner does not hear of it, or not all.
-    ("wait", "robust.rs", "unlock", "let new = release_word(old);", "let new = 0;"),
-    ("wait", "robust.rs", "unlock_inheriting", "if new != 0 {", "if new == 0 {"),
+    ("wait", "robust.rs", "release_listed", "let new = release_word(old);", "let new = 0;"),
+    ("wait", "robust.rs", "release_listed", "if new != 0 {", "if new == 0 {"),
     # A mutex that the thread does not own, one that it gave back before, and one of two.
     ("wait", "robust.rs", None, "", """fn stranger(h: &Head, m: &Mutex, Tracked(hand): Tracked<seen::Hand>, guest: &Guest)
     requires stays(*guest, m.kind & 128 != 0),
@@ -554,16 +557,16 @@ ROWS = [
 }"""),
     # The evidence goes to another thread.
     ("wait", "robust.rs", None, "", "proof fn sent() { must_send::<Look>(); }\nproof fn must_send<T: Send>() {}"),
-    ("wait", "robust.rs", "unlock", "    let was = owner::give(m, new, Tracked(&mut l));", "    let was = old;"),
-    ("wait", "robust.rs", "unlock", "if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 }", "0"),
+    ("wait", "robust.rs", "release_listed", "    let was = owner::give(m, new, Tracked(&mut l));", "    let was = old;"),
+    ("wait", "robust.rs", "release_listed", "if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 }", "0"),
     ("wait", "pi.rs", "unlock", "if kind == 1 { owner::depth(m, Relaxed, Tracked(&mut l)) } else { 0 }", "0"),
     ("wait", "normal.rs", "keeps", "if !owned(old, owner::me(Tracked(&l))) {", "if old == 0 {"),
     ("wait", "robust.rs", "tell", "Tracked(l));\n    }", "Tracked(l));\n    } else {\n        call(target, 1, shared, Tracked(l));\n    }"),
     ("wait", "robust.rs", "tell", "if new == INVALID { i32::MAX as u32 } else { 1 }", "1"),
     ("wait", "robust.rs", "tell", "exit_wakes(unlock_wakes(was), waiting)", "unlock_wakes(was)"),
-    ("wait", "robust.rs", "unlock_inheriting", "unlock_wakes(old) || ", ""),
+    ("wait", "robust.rs", "release_listed", "unlock_wakes(old) || ", ""),
     # The mappings go, or stay for ever.
-    ("wait", "robust.rs", "unlock", "let (kind, shared) = mutex_type(m.kind);", "let (kind, _) = mutex_type(m.kind); let shared = false;"),
+    ("wait", "robust.rs", "release_listed", "let (kind, shared) = mutex_type(m.kind);", "let (kind, _) = mutex_type(m.kind); let shared = false;"),
     # What the owner reads need not be the latest count, and says something only with
     # the orders of the code.
     ("wait", "normal.rs", None, "", """fn latest(a: &AtomicU32, Tracked(p): Tracked<&Permission>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: u32)

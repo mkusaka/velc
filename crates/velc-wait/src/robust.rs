@@ -112,6 +112,12 @@ fn register(h: &Head) {
     if h.offset.load(SeqCst) != 0 {
         return;
     }
+    register_head(h);
+}
+
+// Only the first registration in a thread needs the syscall.
+#[inline(never)]
+fn register_head(h: &Head) {
     // Registration can fail. Keep the userspace drain even on that path.
     core::hint::black_box(__velc_robust_cleanup as *const ());
     // A successful registration cannot precede kernel visibility of the offset.
@@ -345,6 +351,15 @@ pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     requires (m.kind & !140u32) <= 2, m.kind & 12 == 4, able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
+    release_listed(m, false, Tracked(body))
+}
+
+// Both robust kinds use the same ownership, depth, list and mapping protocol.
+#[inline(never)]
+fn release_listed(m: &Mutex, inherits: bool, Tracked(body): Tracked<&mut Body>) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == (if inherits { 12u32 } else { 4u32 }), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
+{
     let (kind, shared) = mutex_type(m.kind);
     let (old, Tracked(l)) = owner::look(m, SeqCst, Tracked(body.hand.tracked_take()));
     let tracked mut l = l;
@@ -360,14 +375,26 @@ pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
         return 0;
     }
     let h = own_list();
-    let target = address(m);
+    let target = if inherits { 0 } else { address(m) };
     let guest = stay(shared, Tracked(body));
     announce(h, m, Tracked(&mut l), &guest);
-    let waiting = owner::waiting(m, Tracked(&mut l));
     let new = release_word(old);
-    let was = owner::give(m, new, Tracked(&mut l));
-    owner::settle(&h.pending, Tracked(&mut l));
-    tell(target, new, was, waiting, shared, Tracked(&mut l));
+    if inherits {
+        assert(m.kind & 12 == 12);
+        if unlock_wakes(old) || !owner::leave_free(m, old, new, Tracked(&mut l)) {
+            if new != 0 {
+                owner::spoil(m, Tracked(&mut l));
+            }
+            hand_over(m, shared, Tracked(&mut l));
+        }
+        owner::settle(&h.pending, Tracked(&mut l));
+    } else {
+        assert(m.kind & 12 == 4);
+        let waiting = owner::waiting(m, Tracked(&mut l));
+        let was = owner::give(m, new, Tracked(&mut l));
+        owner::settle(&h.pending, Tracked(&mut l));
+        tell(target, new, was, waiting, shared, Tracked(&mut l));
+    }
     depart(guest, Tracked(body));
     proof { body.hand = Some(l.rest(m)); }
     0
@@ -461,38 +488,12 @@ fn hand_over(m: &Mutex, shared: bool, Tracked(l): Tracked<&mut Look>)
 }
 
 /// The same as `unlock`. Linux has the queue, so if a thread waits, it hands the word on.
+#[inline(always)]
 pub(super) fn unlock_inheriting(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     requires (m.kind & !140u32) <= 2, m.kind & 12 == 12, able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    let (kind, shared) = mutex_type(m.kind);
-    let (old, Tracked(l)) = owner::look(m, SeqCst, Tracked(body.hand.tracked_take()));
-    let tracked mut l = l;
-    let me = owner::me(Tracked(&l));
-    if !owned(old, me) {
-        proof { body.hand = Some(l.rest(m)); }
-        return 1;
-    }
-    let depth = if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 };
-    if let Some(n) = recurse_release(depth) {
-        owner::keep(m, n, SeqCst, Tracked(&mut l));
-        proof { body.hand = Some(l.rest(m)); }
-        return 0;
-    }
-    let h = own_list();
-    let guest = stay(shared, Tracked(body));
-    announce(h, m, Tracked(&mut l), &guest);
-    let new = release_word(old);
-    if unlock_wakes(old) || !owner::leave_free(m, old, new, Tracked(&mut l)) {
-        if new != 0 {
-            owner::spoil(m, Tracked(&mut l));
-        }
-        hand_over(m, shared, Tracked(&mut l));
-    }
-    owner::settle(&h.pending, Tracked(&mut l));
-    depart(guest, Tracked(body));
-    proof { body.hand = Some(l.rest(m)); }
-    0
+    release_listed(m, true, Tracked(body))
 }
 }
 #[unsafe(no_mangle)]
