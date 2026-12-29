@@ -1044,7 +1044,7 @@ cbrt	x86_64	core	code	-	-
 cbrtf	aarch64	core	code	-	-
 cbrtf	x86_64	core	code	-	-
 cbrtl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub
-cbrtl	x86_64	cbrt80	code	-	velc_cbrt80::cube_plan velc_cbrt80::cube_seed
+cbrtl	x86_64	velc_c	code	-	velc_c::math::cube_plan80 velc_c::math::cube_seed80
 ccos	aarch64	cexp	code	-	ccosh
 ccos	x86_64	cexp	code	-	ccosh
 ccosf	aarch64	cexp	code	-	velc_cexp::csinh::ccoshf
@@ -1388,24 +1388,24 @@ execvpe	aarch64	execpath	code	__execvpe	__errno_location execve getenv strlen ve
 execvpe	x86_64	execpath	code	__execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_runtime::runtime::run_exit_hooks
 exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_runtime::runtime::run_exit_hooks
-exp	aarch64	exp	code	-	velc_exp::EXP
-exp	x86_64	exp	code	-	-
+exp	aarch64	velc_c	code	-	velc_c::math::exp::EXP
+exp	x86_64	velc_c	code	-	-
 exp10	aarch64	exp10	code	pow10	exp2 modf pow
 exp10	x86_64	exp10	code	pow10	exp2 modf pow
 exp10f	aarch64	exp10	code	pow10f	exp2 exp2f modff
 exp10f	x86_64	exp10	code	pow10f	exp2 exp2f modff
 exp10l	aarch64	quad	code	pow10l	<velc_quad::soft::Qascore::ops::arith::Mul>::mul velc_quad::exponential::exp2 velc_quad::exponential::pow velc_quad::tables::EXP10_P10
 exp10l	x86_64	exp10	code	pow10l	exp2l modfl p10.0 powl velc_exp10::exp10l_slot
-exp2	aarch64	exp	code	-	velc_exp::exp2_finite::C
-exp2	x86_64	exp	code	-	-
-exp2f	aarch64	float32	code	-	-
-exp2f	x86_64	float32	code	-	-
+exp2	aarch64	velc_c	code	-	velc_c::math::exp2::C
+exp2	x86_64	velc_c	code	-	-
+exp2f	aarch64	velc_c	code	-	-
+exp2f	x86_64	velc_c	code	-	-
 exp2l	aarch64	quad	code	-	velc_quad::exponential::exp2
-exp2l	x86_64	exp80	code	-	velc_exp80::exp2_route
-expf	aarch64	float32	code	-	velc_float32::EXPF
-expf	x86_64	float32	code	-	-
+exp2l	x86_64	velc_c	code	-	velc_c::math::exp2_route
+expf	aarch64	velc_c	code	-	velc_c::math::expf::EXPF
+expf	x86_64	velc_c	code	-	-
 expl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow exp
-expl	x86_64	exp80	code	-	exp2l velc_exp80::exp_route
+expl	x86_64	velc_c	code	-	exp2l velc_c::math::exp_route
 explicit_bzero	aarch64	core	code	-	memset
 explicit_bzero	x86_64	core	code	-	memset
 expm1	aarch64	core	code	-	-
@@ -1413,7 +1413,7 @@ expm1	x86_64	core	code	-	-
 expm1f	aarch64	core	code	-	-
 expm1f	x86_64	core	code	-	-
 expm1l	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow expm1
-expm1l	x86_64	exp80	code	-	exp2l
+expm1l	x86_64	velc_c	code	-	exp2l
 fabs	aarch64	core	code	-	-
 fabs	x86_64	core	code	-	-
 fabsf	aarch64	core	code	-	-
@@ -1546,12 +1546,12 @@ floorf	aarch64	core	code	-	-
 floorf	x86_64	core	code	-	-
 floorl	aarch64	quad	code	-	-
 floorl	x86_64	x87round	code	-	velc_x87round::__velc_x87word
-fma	aarch64	fma64	code	-	-
-fma	x86_64	fma64	code	-	scalbn
-fmaf	aarch64	fmaf	code	-	-
-fmaf	x86_64	fmaf	code	-	feclearexcept fegetround feraiseexcept fetestexcept
+fma	aarch64	velc_c	code	-	-
+fma	x86_64	velc_c	code	-	scalbn
+fmaf	aarch64	velc_c	code	-	-
+fmaf	x86_64	velc_c	code	-	feclearexcept fegetround feraiseexcept fetestexcept
 fmal	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul
-fmal	x86_64	fma80	code	-	__fpclassifyl copysignl feclearexcept fegetround feraiseexcept fesetround fetestexcept frexpl ilogbl nextafterl scalbnl velc_fma80::fma80_spread
+fmal	x86_64	velc_c	code	-	__fpclassifyl copysignl feclearexcept fegetround feraiseexcept fesetround fetestexcept frexpl ilogbl nextafterl scalbnl velc_c::math::spread80
 fmax	aarch64	core	code	-	-
 fmax	x86_64	core	code	-	-
 fmaxf	aarch64	core	code	-	-
@@ -2202,38 +2202,38 @@ localtime_r	aarch64	timezone	code	__localtime_r	!system-call __errno_location __
 localtime_r	x86_64	timezone	code	__localtime_r	!system-call __errno_location __gmtime_r velc_timezone::resolve
 lockf	aarch64	linux	code	-	__errno_location fcntl getpid
 lockf	x86_64	linux	code	-	__errno_location fcntl getpid
-log	aarch64	log	code	-	velc_log::DATA
-log	x86_64	log	code	-	velc_log::DATA
+log	aarch64	velc_c	code	-	velc_c::math::log::DATA
+log	x86_64	velc_c	code	-	velc_c::math::log::DATA
 log10	aarch64	core	code	-	-
 log10	x86_64	core	code	-	-
 log10f	aarch64	core	code	-	-
 log10f	x86_64	core	code	-	-
 log10l	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log10
-log10l	x86_64	log80	code	-	-
+log10l	x86_64	velc_c	code	-	-
 log1p	aarch64	core	code	-	-
 log1p	x86_64	core	code	-	-
 log1pf	aarch64	core	code	-	-
 log1pf	x86_64	core	code	-	-
 log1pl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log1p
-log1pl	x86_64	log80	code	-	velc_log80::small_log1p
+log1pl	x86_64	velc_c	code	-	velc_c::math::small_log80
 log2	aarch64	core	code	-	-
 log2	x86_64	core	code	-	-
 log2f	aarch64	core	code	-	-
 log2f	x86_64	core	code	-	-
 log2l	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log2
-log2l	x86_64	log80	code	-	-
+log2l	x86_64	velc_c	code	-	-
 logb	aarch64	core	code	-	-
 logb	x86_64	core	code	-	-
 logbf	aarch64	core	code	-	-
 logbf	x86_64	core	code	-	-
 logbl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul
 logbl	x86_64	velc_c	code	-	__fpclassifyl ilogbl
-logf	aarch64	float32	code	-	-
-logf	x86_64	float32	code	-	-
+logf	aarch64	velc_c	code	-	-
+logf	x86_64	velc_c	code	-	-
 login_tty	aarch64	termios	code	-	!system-call __errno_location
 login_tty	x86_64	termios	code	-	!system-call __errno_location
 logl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log
-logl	x86_64	log80	code	-	-
+logl	x86_64	velc_c	code	-	-
 longjmp	aarch64	velc_c	code	_longjmp	__velc_jump_resume
 longjmp	x86_64	velc_c	code	_longjmp	__velc_jump_resume
 lrand48	aarch64	rng	code	-	velc_rng::STATE48
@@ -2578,16 +2578,16 @@ posix_spawnattr_setsigmask	aarch64	spawn	code	-	-
 posix_spawnattr_setsigmask	x86_64	spawn	code	-	-
 posix_spawnp	aarch64	spawn	code	-	!system-call velc_spawn::spawn
 posix_spawnp	x86_64	spawn	code	-	!system-call velc_spawn::spawn
-pow	aarch64	pow	code	-	velc_pow::EXP_CONSTANTS velc_pow::LOG_CONSTANTS
-pow	x86_64	pow	code	-	-
+pow	aarch64	velc_c	code	-	velc_c::math::pow::EXP_CONSTANTS velc_c::math::pow::LOG_CONSTANTS
+pow	x86_64	velc_c	code	-	-
 pow10	aarch64	exp10	code	exp10	exp2 modf pow
 pow10	x86_64	exp10	code	exp10	exp2 modf pow
 pow10f	aarch64	exp10	code	exp10f	exp2 exp2f modff
 pow10f	x86_64	exp10	code	exp10f	exp2 exp2f modff
 pow10l	aarch64	quad	code	exp10l	<velc_quad::soft::Qascore::ops::arith::Mul>::mul velc_quad::exponential::exp2 velc_quad::exponential::pow velc_quad::tables::EXP10_P10
 pow10l	x86_64	exp10	code	exp10l	exp2l modfl p10.0 powl velc_exp10::exp10l_slot
-powf	aarch64	float32	code	-	-
-powf	x86_64	float32	code	-	-
+powf	aarch64	velc_c	code	-	-
+powf	x86_64	velc_c	code	-	-
 powl	aarch64	quad	code	-	velc_quad::exponential::pow
 powl	x86_64	pow80	code	-	A B P Q R __fpclassifyl __signbitl fabsl floorl frexpl scalbnl twom10000 velc_pow80::pow80_split
 ppoll	aarch64	vector	code	-	__errno_location __velc_syscall_cp
