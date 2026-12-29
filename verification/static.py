@@ -819,7 +819,7 @@ def check_comers(owner, path, source):
 def check_report(prefix, file):
     report = json.loads(Path(file).read_text())
     s = report["verification-results"]
-    if report["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
+    if report["verus"]["commit"] != "fb5279106582f89d3b3124a4650f55c31780443c":
         raise SystemExit("unknown verifier version")
     threshold, modules = units[prefix]
     required = {"::".join(filter(None, ("velc_" + prefix, module, f)))

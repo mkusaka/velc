@@ -65,7 +65,7 @@ jobs:
           tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
           tools/aarch64/refs.sh "$REFS"
           # The machines of others have a cache of their own, which main may not have filled.
-          tar -c --zstd -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst" --exclude=velc-aarch64/verus/verus/source/target \
+          tar -c --zstd -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst" \
               --exclude='.rustup/toolchains/stable-*' velc-aarch64 .cargo/registry .rustup/toolchains
       - name: Leave the tools to the next run of this branch
         if: steps.tools.outputs.cache-hit != 'true'

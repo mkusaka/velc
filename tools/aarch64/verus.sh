@@ -1,33 +1,20 @@
 #!/usr/bin/env bash
-# Build the pinned Verus, which has no AArch64 Linux release, from source.
+# Install the pinned AArch64 Linux release. The last line is the VERUS directory for check.sh.
 # usage: verus.sh DIR
-# The last line is the directory for the VERUS argument of check.sh. Needs
-# rustup, gcc, curl and unzip.
 set -euo pipefail
 test "$(uname -sm)" = 'Linux aarch64'
-commit=c2ee7483d80a0141c54b29955b53c1b4f8774bf6
-z3=06be7345658204eea8ce892a2fbe7741bd5bbde30d25842b8e395430ec88b94a
+version=0.2026.12.27.fb52791
+archive=verus-$version-arm64-linux.zip
 mkdir -p "${1:?directory for Verus}"
 cd "$1"
-if [[ ! -e verus ]]; then
-    git init -q verus.part
-    git -C verus.part fetch -q --depth=1 https://github.com/verus-lang/verus.git "$commit"
-    git -C verus.part checkout -q --detach FETCH_HEAD
-    mv -T verus.part verus
+if [[ ! -f $archive ]]; then
+    curl -fLsS --retry 3 --proto '=https' --proto-redir '=https' \
+        "https://github.com/verus-lang/verus/releases/download/release/$version/$archive" -o "$archive.part"
+    mv "$archive.part" "$archive"
 fi
-[[ $(git -C verus rev-parse HEAD) == "$commit" ]] || { echo 'not the pinned Verus' >&2; exit 1; }
-cd verus/source
-if [[ ! -x target-verus/release/verus || ! -e target-verus/release/libvstd.rlib ]]; then
-    rustup component add rustc-dev llvm-tools rustfmt --toolchain 1.100.1
-    [[ -x z3 ]] || bash tools/get-z3.sh
-    echo "$z3  z3" | sha256sum --check --quiet -
-    export VERUS_Z3_PATH=$PWD/z3
-    set +u
-    # shellcheck source=/dev/null
-    . ../tools/activate
-    set -u
-    vargo build --release
-fi
-echo "$z3  target-verus/release/z3" | sha256sum --check --quiet -
-target-verus/release/verus --version >&2
-echo "$PWD/target-verus/release"
+echo "ddbe77ddad5d4b790c0cad567b45a1445baab3bc12335178791467f7e223f7a2  $archive" | sha256sum --check --quiet -
+unzip -oq "$archive"
+cd verus-arm64-linux
+echo '06be7345658204eea8ce892a2fbe7741bd5bbde30d25842b8e395430ec88b94a  z3' | sha256sum --check --quiet -
+./verus --version >&2
+echo "$PWD"

@@ -38,7 +38,7 @@ archive apps/make.tgz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz \
 archive apps/sq.zip https://sqlite.org/2025/sqlite-amalgamation-3500400.zip \
     1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032 & f=$!
 pinned verus-tla https://github.com/anvil-verifier/verus-tla.git ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8 & g=$!
-pinned verus https://github.com/verus-lang/verus.git c2ee7483d80a0141c54b29955b53c1b4f8774bf6 & h=$!
+pinned verus https://github.com/verus-lang/verus.git fb5279106582f89d3b3124a4650f55c31780443c & h=$!
 archive kani.tgz https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-aarch64-unknown-linux-gnu.tar.gz \
     dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec & i=$!
 wait $g; wait $h; wait $i; wait $a; wait $b; wait $c; wait $d; wait $e; wait $f

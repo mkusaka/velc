@@ -15,7 +15,7 @@ if not (
     and not summary["encountered-vir-error"]
     and summary["verified"] >= 78  # start_fields and exit_fields are checked once in velc-thread
     and summary["errors"] == 0
-    and data["verus"]["commit"] == "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+    and data["verus"]["commit"] == "fb5279106582f89d3b3124a4650f55c31780443c"
 ):
     raise SystemExit(f"runtime arithmetic verification incomplete: {summary}")
 required = {

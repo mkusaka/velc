@@ -45,7 +45,7 @@ import time
 
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+PIN = "fb5279106582f89d3b3124a4650f55c31780443c"
 # Everything else in the environment is left out: a flag or a path in it could change the result.
 KEPT = ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME", "TMPDIR")
 
