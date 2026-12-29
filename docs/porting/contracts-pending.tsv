@@ -53,7 +53,6 @@ free	crates/velc-scan/src/text.rs
 free	crates/velc-stdio/src/streams.rs
 free	crates/velc-stdio/src/wide_scan.rs
 free	crates/velc-wordexp/src/standalone.rs
-hypot	crates/velc-complex/src/standalone.rs
 malloc	crates/velc-accounts/src/nscd.rs
 malloc	crates/velc-alloc/src/allocator.rs
 malloc	crates/velc-dirfd/src/names.rs
