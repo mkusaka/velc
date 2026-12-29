@@ -8,7 +8,6 @@ use velc_base::arch;
 mod contracts;
 mod allocator;
 mod block;
-#[path = "../../velc-contract/src/blocks.rs"]
 mod blocks;
 #[cfg(verus_keep_ghost)]
 use block::Rest;
