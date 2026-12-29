@@ -32,8 +32,8 @@ Kani gives nothing to safety and termination here.
 every argument, property tests and fuzzing count for nothing here.
 
 The calls come from the source by name, too many rather than too few, and
-between units by symbol. A method whose receiver is unclear counts for every
-plausible type in scope. A circle means a path back to the same function in
+between units by symbol. Scoped imports can add to the name search, never
+remove a candidate. A circle means a path back to the same function in
 this conservative graph, not necessarily recursion at run time.
 Where nothing is found that could go on for ever, the instructions of the objects must have no
 system call and no call of a pointer either. What a symbol is comes from docs/porting/entries.tsv,
@@ -204,7 +204,6 @@ class Unit:
         self.parents = collections.defaultdict(set)
         self.mounts = collections.defaultdict(set)
         self.namespaces = functools.cache(self.namespaces)
-        self.structs = collections.defaultdict(set)
         self.forward = collections.defaultdict(set)
         self.ghost = set()
         self.imports = collections.defaultdict(lambda: collections.defaultdict(set))
@@ -225,8 +224,6 @@ class Unit:
                 included = source.facts.get(target, {})
                 if any(included.get(field) for field in ("functions", "imports", "modules", "macros")):
                     self.uncertain.add(f"include! in {p}")
-            for name in re.findall(r"\bstruct\s+(\w+)", everything.plain[p]):
-                self.structs[name].add(p)
             for f in source.facts[p]["functions"]:
                 if f["ghost"]:
                     for home in self.modules[p] | {f["path"].rpartition("::")[0]}:
@@ -237,31 +234,33 @@ class Unit:
                 self.imports[p][full.split("::")[-1] if alias == "self" else alias].add(full)
                 if file.stem == "mod" and "::" in full:
                     self.forward[module, alias].add(tuple(full.split("::")[-2:]))
-        self.visible = functools.cache(self.visible)
-        self.reachable_types = functools.cache(self.reachable_types)
-        self.field_type = functools.cache(self.field_type)
         # A macro makes the name of a function: the words that its uses have in that place, or all of their words.
         self.macro = collections.defaultdict(set)
         for (path, i) in (k for n, keys in self.by_name.items() if "$" in n for k in keys):
             maker = source.facts[path]["functions"][i]["path"].split("!")[0].split("::")[-1]
-            words = everything.passed(path, maker, source.facts[path]["functions"][i]["name"])
-            for word in everything.given(path, maker) if words is None else words:
-                self.macro[word].add((path, i))
+            for view in everything.views:
+                words = view.passed(path, maker, source.facts[path]["functions"][i]["name"])
+                for word in view.given(path, maker) if words is None else words:
+                    self.macro[word].add((path, i))
         self.scopes = functools.cache(self.scopes)
         self.bind_imports()
         # `linked! { name }` declares a function of another unit.
-        self.linked = {word for path in self.files for word in everything.given(path, "linked")}
+        self.linked = {word for view in everything.views for path in self.files for word in view.given(path, "linked")}
+        self.unread = {view: self.unread_functions(view) for view in everything.views}
+
+    def unread_functions(self, view):
         # Verified functions in a macro whose grammar the scanner does not know: their text up to the next one.
-        self.unread = collections.defaultdict(str)
+        unread = collections.defaultdict(str)
         for path in self.files:
-            names = {f["name"] for f in source.facts[path]["functions"]}
-            for text in (one for same in everything.macros[path].values() for one in same):
+            names = {f["name"] for f in self.all.source.facts[path]["functions"]}
+            for text in (one for same in view.macros[path].values() for one in same):
                 if re.search(r"\bmod\s+", text) and set(re.findall(r"\bfn\s+(\w+)", text)) - names:
                     self.uncertain.add(f"macro module in {path}")
                 if "verus!" in text:
                     for part in re.split(r"\bfn\s+(?=\w)", text)[1:]:
                         if (name := re.match(r"\w+", part)[0]) not in names:
-                            self.unread[name] += part
+                            unread[name] += part
+        return unread
 
     def owner(self, k):
         """The enclosing type or inline module, not a macro that makes a free function."""
@@ -280,169 +279,6 @@ class Unit:
         file = pathlib.PurePath(path)
         root = (file.parts[1].replace("-", "_"), *file.parts[3:-1])
         return {root} if file.stem in ("lib", "standalone", "mod") else {(*root, file.stem)}
-
-    def matching(self, key, parts, candidates):
-        """Compare every path component, not just `common` in `a::common::f`."""
-        parts = tuple(parts)
-        if not parts:
-            return set()
-        wanted, roots = set(), set()
-        for home in self.namespaces(key[0]):
-            scope = home + tuple(self.all.function(key)["path"].split("::")[:-1])
-            if self.owner(key)[:1].isupper() or " as " in self.owner(key):
-                scope = scope[:-1]
-            if parts[0] in ("crate", "self", "super"):
-                if parts[0] == "crate":
-                    scope = home[:1]
-                at = 0
-                while at < len(parts) and parts[at] in ("super", "self", "crate"):
-                    if parts[at] == "super":
-                        scope = scope[:-1]
-                    at += 1
-                wanted.add(scope + parts[at:])
-            else:
-                # Relative paths start here, imports can start at the crate
-                # root, and dependencies name their own crate explicitly.
-                wanted.add(scope + parts)
-                roots.update((home[:1] + parts, parts))
-        result, fallback = set(), set()
-        for k in candidates:
-            inline = tuple(self.all.function(k)["path"].split("::")[:-1])
-            for home in self.namespaces(k[0]):
-                full = home + inline
-                if full in wanted:
-                    result.add(k)
-                elif full in roots:
-                    fallback.add(k)
-        return result or fallback
-
-    def reachable_types(self, path):
-        """Types a file can use without naming: returned values and their fields.
-
-        For example, `ERROR.lock.hold()` needs the method of Lock even when
-        only ERROR, not File or Lock, is imported. Follow type aliases too.
-        """
-        if not hasattr(self, "type_links"):
-            self.type_links = collections.defaultdict(set)
-            for p in self.files:
-                for name, types in self.all.declarations(p):
-                    self.type_links[name].update(types)
-        text = self.all.plain[path]
-        names = set(re.findall(r"\b[A-Z]\w*|(?<=::)\w+", text)) | set(self.imports[path])
-        names.update(name for name, _ in self.all.declarations(path))
-        todo = list(names & self.type_links.keys())
-        while todo:
-            for name in self.type_links.get(todo.pop(), ()):
-                if name not in names:
-                    names.add(name)
-                    todo.append(name)
-        return names
-
-    def visible(self, p, q, owner):
-        """A receiver may come through a module, a glob or an imported value, too."""
-        if p == q or " as " in owner:
-            return True
-        text = self.all.plain[p]
-        modules = self.modules[q] - {"lib", "standalone"}
-        if any(re.search(rf"\b{re.escape(m)}\s*::", text) for m in modules):
-            return True
-        if owner in self.reachable_types(p):
-            return True
-        for paths in self.imports[p].values():
-            for full in paths:
-                if full.split("::")[0] in self.libraries:
-                    continue
-                parts = full.split("::")
-                if modules.intersection(parts) or parts[-1] in (owner, "*"):
-                    return True
-        return False
-
-    def field_type(self, p, owner, field):
-        """A simple named field or the first field of a tuple struct."""
-        text = self.all.plain[p]
-        definition = re.search(rf"\bstruct\s+{re.escape(owner)}\b(?:\s*<[^;{{]*?>)?\s*([({{])", text)
-        if not definition:
-            return None
-        fields = re.sub(r"\s*::\s*", "::", closed(text, definition.end() - 1)[1:-1])
-        if definition[1] == "(":
-            if field != "0":
-                return None
-            start = r"^\s*(?:pub(?:\([^)]*\))?\s+)?"
-        else:
-            start = rf"\b{field}\s*:\s*"
-        match = re.search(start + r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)", fields)
-        return match[1] if match else None
-
-    def written_receiver(self, key, receiver):
-        """Only self, its own field, or a parameter used solely for reads."""
-        name, dot, field = receiver.partition(".")
-        if name == "self":
-            owner = self.owner(key)
-            if not dot:
-                return {owner}
-            p = key[0]
-            if self.structs[owner] == {p} and len(re.findall(rf"\bstruct\s+{re.escape(owner)}\b", self.all.plain[p])) == 1:
-                kind = self.field_type(p, owner, field)
-                if kind:
-                    return {kind}
-            return set()
-        if dot:
-            return set()
-        text = self.all.body(key)
-        header = re.search(r"\bfn\s+\w+[^({;]*\(", text)
-        if not header:
-            return set()
-        params = closed(text, header.end() - 1)
-        annotation = rf"[(,]\s*(?:mut\s+)?{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)"
-        # Nested fn types, patterns and attributes can declare unrelated
-        # names. Never search inside them for a parameter of this function.
-        if re.search(r"[(){}\[\]!]", params[1:-1]):
-            return set()
-        written = re.search(annotation, re.sub(r"\s*::\s*", "::", params))
-        if not written:
-            return set()
-        # Whitelist reads rather than trying to enumerate Rust binding patterns.
-        # Check the complete source (including contracts), not just active cfg.
-        rest = text[header.end() - 1 + len(params):]
-        word = rf"\b{name}\b"
-        if len(re.findall(word, params)) != 1 or any(re.search(word, m) for m in self.expansions(key)):
-            return set()
-        for m in re.finditer(r"!\s*[({\[]|\b\w+\s*\{", rest):
-            if re.search(word, closed(rest, m.end() - 1)):
-                return set()
-        if re.search(word + r"(?!\s*\.\s*\w+\s*(?:\(|::\s*<))", rest):
-            return set()
-        return {written[1]}
-
-    def methods(self, key, short, text):
-        """Only methods take a receiver. Narrow each occurrence separately."""
-        p = key[0]
-        candidates = [k for k in self.by_name[short] if self.all.function(k)["types"][:1] == ["self"]]
-        if not candidates:
-            return set()
-        possible = {k for k in candidates if self.visible(p, k[0], self.owner(k))}
-        result = set()
-        # Rust permits whitespace around field separators. Never start a
-        # receiver at the tail of a longer projection or qualified path.
-        text = re.sub(r"\s*([.:])\s*", r"\1", text)
-        # A turbofish already identifies the method; its types can contain
-        # arbitrary nested delimiters, including tuples and function types.
-        for m in re.finditer(rf"(?:(?<![.:\w])(\w+\.\w+|\w+))?\.{re.escape(short)}\s*(?:\(|::<)", text):
-            kinds = self.written_receiver(key, m[1]) if m[1] else set()
-            paths = {full for kind in kinds for full in self.imports[p].get(kind, {kind})}
-            if paths and all(full.split("::")[0] in self.libraries - {"Self"} or full == "*" for full in paths):
-                # A trait in scope can still extend an external type.
-                result.update(k for k in possible if " as " in self.owner(k))
-                continue
-            kinds.update(full.split("::")[-1] for full in paths)
-            typed = {k for k in candidates if self.owner(k) in kinds or
-                     any(self.owner(k).startswith(f"<{kind} as ") for kind in kinds)}
-            qualified = {k for full in paths for k in self.matching(key, full.split("::") if "::" in full else ("self", full), typed)}
-            if m[1] == "self":
-                qualified = {k for k in typed if k[0] == p and self.all.function(k)["path"].split("::")[:-1] ==
-                             self.all.function(key)["path"].split("::")[:-1]}
-            result |= qualified or typed or possible
-        return result
 
     def scopes(self, key):
         parts = self.all.function(key)["path"].split("::")[:-1]
@@ -475,7 +311,6 @@ class Unit:
         self.bindings = collections.defaultdict(lambda: collections.defaultdict(set))
         self.items = collections.defaultdict(set)
         self.aliases = set()
-        self.globs, self.local_globs = set(), set()
         self.macro_names = collections.defaultdict(set)
         uses = []
 
@@ -487,7 +322,7 @@ class Unit:
             fact = self.all.source.facts[p]
             # A macro can manufacture a binding which never reaches the use visitor.
             # Its name can escape through reexports, so do not certify the unit.
-            text = re.sub(r"\bbroadcast\s+use\b", " ", self.all.plain[p])
+            text = re.sub(r"\bbroadcast\s+use\b", " ", self.all.scoped.plain[p])
             if (len(re.findall(r"\buse(?=\s|::|\{)", text)) != len(fact["import_scopes"]) or
                     any("__dollar_" in alias + full for alias, full in fact["imports"]) or
                     re.search(r"\bcfg_attr\s*\([^]]*\bpath\s*=|\b(?:fn|mod)\s+r#", text)):
@@ -504,9 +339,7 @@ class Unit:
                         parts = full.replace("r#", "").removesuffix("::self").split("::")
                         # Even a library name can be bound locally, possibly on a later pass.
                         uses.append((scope, local, parts[-1] if alias == "self" else alias, parts))
-                        if alias == "*":
-                            self.globs.add(local or scope)
-                        elif alias != parts[-1]:
+                        if alias != "*" and alias != parts[-1]:
                             self.macro_names[alias].add(parts[-1])
                     start = end
         for name, keys in (*self.by_name.items(), *self.macro.items()):
@@ -523,8 +356,6 @@ class Unit:
                 dest = self.bindings[local or scope]
                 if alias == "*":
                     modules = self.lookup(scope, parts[:-1], local)
-                    if modules or parts[0] not in LIBRARIES:
-                        self.local_globs.add(local or scope)
                     additions = ((n, targets) for m in modules for n, targets in self.bindings[m].items())
                 else:
                     additions = [(alias, self.lookup(scope, parts, local))]
@@ -556,7 +387,7 @@ class Unit:
         """An import may add candidates even when a local or generated name matches."""
         parts = word.split("::")
         found = self.direct(key, word)
-        if not found and called:
+        if called:
             found.update(self.macro.get(word, ()))
         for scope in self.scopes(key):
             for path in self.lookup(scope, parts, key):
@@ -566,35 +397,19 @@ class Unit:
                     if "$" in self.all.function(k)["name"] and path == scope + (word,):
                         continue
                     found.add(k)
-        if not found and called and len(parts) == 1 and (key in self.globs or self.scopes(key) & self.globs):
-            # A missed module binding must not hide an inline child of this file.
-            found.update(k for k in self.by_name[word] if k[0] == key[0] and self.all.function(k)["types"][:1] != ["self"])
         return found
 
     def direct(self, key, word):
-        """Keep the qualifier. A module's free function is not an impl in its file."""
+        """Include paths via parent imports and partially indexed modules."""
         p = key[0]
         source = self.all.source
         module, _, short = word.rpartition("::")
         if not module:
-            local = {self.all.function(key)["name"], self.owner(key)}
-            paths = self.imports[p].get(short, ())
-            # A definition inside an inline module hides names in the file's
-            # outer scope. Keep the full module chain, including inside impls.
-            inline = self.matching(key, ("self",), (k for k in self.by_name[short]
-                                   if k[0] == p and self.owner(k)[:1].islower() and "!" not in self.all.function(k)["path"]))
-            if inline and not paths:
-                return inline
-            # Imports in the ledger include both targets. A local definition
-            # on one target can replace an import on the other.
-            nearby = inline or {k for k in self.by_name[short] if k[0] == p and (not self.owner(k) or
-                                self.owner(k) in local and self.owner(k)[:1].islower())}
-            if paths and all("::" in full for full in paths):
-                return nearby.union(*(self.direct(key, "::".join(parts)) for full in paths
-                                      for parts in self.inherited(p, tuple(full.split("::")))))
-            # The ledger can see a mounted file whose complete module path is missing.
-            if key in self.local_globs or self.scopes(key) & self.local_globs:
-                nearby.update(k for k in source.meant(self.by_name, p, word) if k[0] != p and not self.owner(k))
+            nearby = set(source.meant(self.by_name, p, word))
+            for full in self.imports[p].get(short, ()):
+                for parts in self.inherited(p, tuple(full.split("::"))):
+                    if len(parts) > 1:
+                        nearby.update(self.direct(key, "::".join(parts)))
             return nearby
         root, *rest = module.split("::")
         prefixes = self.imports[p].get(root, {root})
@@ -609,15 +424,6 @@ class Unit:
                 parent = self.all.function(key)["path"].rpartition("::")[0]
                 found.update(k for k in self.by_name[short] if k[0] == p and self.all.function(k)["path"] == f"{parent}::{short}")
                 continue
-            # A repeated module leaf is not an identity. Look in the current
-            # scope for an unimported type or module. Keep implementations
-            # when the direct item is a trait declaration.
-            scope = parts if len(parts) > 1 or home in ("self", "super", "crate") else ("self", home)
-            direct = self.matching(key, scope, self.by_name[short])
-            if direct:
-                found.update(direct)
-                found.update(k for k in self.by_name[short] if self.owner(k).endswith(f" as {home}>"))
-                continue
             found.update(k for k in self.macro.get(short, ()) if home in self.modules[k[0]])
             ways = [(home, short), *self.forward[home, short]]
             for mod, name in source.passed_on(ways):
@@ -627,7 +433,7 @@ class Unit:
                     if owner:
                         if owner.startswith("$"):
                             maker = self.all.function(k)["path"].partition("!")[0]
-                            if mod in self.all.given(q, maker):
+                            if mod in self.all.scoped.given(q, maker):
                                 found.add(k)
                         elif owner == mod or owner.endswith(f" as {mod}>"):
                             found.add(k)
@@ -646,57 +452,87 @@ class Unit:
     def calls(self, key):
         """Functions of the unit, and names of functions of others, that this function may call."""
         if key not in self.edges:
-            source, (path, index) = self.all.source, key
-            text = on(self.all.body(key), self.arch)
-            # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
-            found = {k for k, kind in self.hidden if " as " in self.owner(k) and re.search(rf"\b{kind}\b", text)
-                     and (k[0] == path or source.named(path, k[0], kind, text))}
-            # The type in an operator's own signature does not call that operator.
+            basic = self.candidates(key, self.all.basic)
+            scoped = self.candidates(key, self.all.scoped)
+            self.edges[key] = basic | scoped
+        return self.edges[key]
+
+    def candidates(self, key, view):
+        source, (path, index) = self.all.source, key
+        text = on(view.body(key), self.arch)
+        body = view.body(key, whole=False)
+        # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
+        found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", text) and (k[0] == path or source.named(path, k[0], kind, text))}
+        macros = " ".join(self.expansions(key, view))
+        used = view.used(key, macros, self.arch)
+        given = set()
+        whole = source.facts[path]["functions"][index]["path"]
+        params = set(re.findall(r"\$\w+(?=\s*\()", body)) if "!" in whole else set()
+        # `$run(..)` is the function that the same use makes under this name,
+        made = {n: k for n in params for k in self.by_name[n] if k[0] == path and self.all.function(k)["path"].split("!")[0] == whole.split("!")[0]}
+        found.update(made.values())
+        if params - set(made):
+            # or any function that a use of the macro names.
+            maker = whole.split("!")[0].split("::")[-1]
+            places = [view.passed(path, maker, name) for name in params - set(made)]
+            given = view.given(path, maker) if None in places else set().union(*places)
+            used |= given
+        if view.scoped:
             found.discard(key)
-            macros = " ".join(self.expansions(key))
-            used = self.all.used(key, macros, self.arch)
-            given = set()
-            whole = source.facts[path]["functions"][index]["path"]
-            params = set(re.findall(r"\$\w+(?=\s*\()", self.all.body(key, whole=False))) if "!" in whole else set()
-            # `$run(..)` is the function that the same use makes under this name,
-            made = {n: k for n in params for k in self.by_name[n] if k[0] == path and self.all.function(k)["path"].split("!")[0] == whole.split("!")[0]}
-            found.update(made.values())
-            if params - set(made):
-                # or any function that a use of the macro names.
-                maker = whole.split("!")[0].split("::")[-1]
-                places = [self.all.passed(path, maker, name) for name in params - set(made)]
-                given = self.all.given(path, maker) if None in places else set().union(*places)
-                used |= given
             for word in used:
                 short = word.split("::")[-1]
                 if word.startswith("."):
-                    found.update(self.methods(key, word[1:], text + " " + macros))
+                    found.update(source.meant(self.by_name, path, word))
                 elif short in self.by_name or short in self.imports[path] or short in self.macro or short in self.aliases:
                     called = short in given or re.search(rf"(?<!\.)\b{re.escape(short)}\s*\(", text)
                     found.update(self.resolve(key, word, called))
-            # A name without a source here is that of another unit, if it is declared so.
-            far = {word for use in used for word in [use.split("::")[-1]]
-                   if word in self.linked or word in given and (word, self.arch) in self.all.entries}
-            self.edges[key] = [*sorted(found), *sorted(word for word in far if not source.meant(self.by_name, path, word))]
-        return self.edges[key]
+            used = {word.split("::")[-1] for word in used}
+        else:
+            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
+                short = re.split(r"\.|::", word)[-1]
+                if ("." if word.startswith(".") else "") + short in used:
+                    found.update(source.meant(self.by_name, path, word))
+                    if short in given or re.search(rf"(?<!\.)\b{re.escape(short)}\s*\(", text):
+                        found.update(self.macro.get(short, ()))
+            # `self.field.f()` in a method `f` is of the type of the field, which is not its own type.
+            f = self.all.function(key)
+            others = re.sub(rf"\bself\.\w+\.{f['name']}\(", "", text)
+            if key in found and "::" in f["path"] and not re.search(rf"(?:\.|::){f['name']}\s*(?:::<[^>()]*>)?\(", others):
+                found.discard(key)
+            # An entry `wmemcpy` that says only `wmem::wmemcpy` calls that one, not itself.
+            here = {"self", "super", "crate", pathlib.PurePath(path).stem, *source.names.mounted[path]}
+            if key in found and "::" not in f["path"] and (said := re.findall(rf"(?:(\w+)::)?\b{f['name']}\b", re.sub(rf"\bfn\s+{f['name']}\b", "", text))) \
+                    and all(module and module not in here for module in said):
+                found.discard(key)
+            # A path that leads nowhere may be any function of this name, unless it is one of a library.
+            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", on(body, self.arch) + macros):
+                parts = path_.split("::")[:-1]
+                roots = {parts[0], *(full.split("::")[0] for alias, full in source.facts[path]["imports"] if alias == parts[0])}
+                if short in self.by_name and not roots & LIBRARIES and not source.meant(self.by_name, path, f"{parts[-1]}::{short}"):
+                    found.update(self.by_name[short])
+                    self.guessed.add((path, path_ + short))
+        # A name without a source here is that of another unit, if it is declared so.
+        far = {word for word in used if word in self.linked or word in given and (word, self.arch) in self.all.entries}
+        return found | {word for word in far if not source.meant(self.by_name, path, word)}
 
-    def expansions(self, key):
+    def expansions(self, key, view):
         """What the macros of this unit that a function uses put there, and the functions that only a macro has."""
-        todo, seen = [self.all.body(key)], {}
+        todo, seen = [view.body(key)], {}
+        unread = self.unread[view]
         while todo:
             text = todo.pop()
             for name in re.findall(r"(?<!\.)\b(\w+)\s*\(", text):
-                if name in self.unread and name + "()" not in seen:
-                    seen[name + "()"] = self.unread[name]
-                    todo.append(self.unread[name])
-            for name in re.findall(r"\b(\w+)\s*!\s*[({\[]", text):
+                if name in unread and name + "()" not in seen:
+                    seen[name + "()"] = unread[name]
+                    todo.append(unread[name])
+            for name in re.findall(rf"\b(\w+){view.bang}\s*[({{\[]", text):
                 if name not in seen:
-                    names, pending = set(), [name]
+                    names, pending = {name}, [name] if view.scoped else []
                     while pending:
                         alias = pending.pop()
                         names.add(alias)
                         pending.extend(self.macro_names[alias] - names)
-                    seen[name] = "".join(one for p in self.files for n in sorted(names) for one in self.all.macros[p].get(n, ()))
+                    seen[name] = "".join(one for p in self.files for n in sorted(names) for one in view.macros[p].get(n, ()))
                     todo.append(seen[name])
         return [text for text in seen.values() if text]
 
@@ -715,34 +551,22 @@ class Unit:
         return sorted(set(found))
 
 
-class Everything:
-    def __init__(self, entries, whole=frozenset(WHOLE), changed=None, assumptions=None):
-        self.source = contracts.Source(ledger, changed)
-        # Keep caches local to this snapshot, including the altered inputs of --test.
-        self.named = functools.cache(self.named)
-        self.pointers = functools.cache(self.pointers)
+class CallText:
+    """Keep the original spelling search independent even before macro expansion."""
+
+    def __init__(self, source, scoped):
+        self.source, self.scoped = source, scoped
+        self.clean = plain if scoped else contracts.plain_text
+        self.bang = r"\s*!" if scoped else "!"
+        definition = r"macro_rules\s*!\s*(\w+)\s*[({\[]" if scoped else r"macro_rules!\s*(\w+)\s*\{"
         self.given = functools.cache(self.given)
         self.passed = functools.cache(self.passed)
-        self.declarations = functools.cache(self.declarations)
-        notes = (ROOT / ledger.NOTES).read_text()
-        rows = ledger.ledger(self.source.facts, self.source.units, notes=notes)
-        notes = notes.splitlines(keepends=True)
-        # A changed function has no judgement.
-        here = {(r["key"], r["_digest"]) for r in rows}
-        ledger.annotate(rows, "".join(n for n in notes if not changed or not n.startswith(tuple(changed)) or tuple(n.split("\t")[:2]) in here))
-        ledger.contracts(rows)
-        self.rows = collections.defaultdict(list)
-        for row in rows:
-            if row["context"] == "shipped" and row["_function"]:
-                self.rows[row["_function"]].append(row)
-        self.known, self.places = places((ROOT / ASSUMPTIONS).read_text() if assumptions is None else assumptions)
-        self.whole, self.units, self.bodies = whole, {}, {}
-        self.macros, self.plain = {}, {}
+        self.macros, self.plain, self.bodies = {}, {}, {}
         for path, text in self.source.text.items():
-            self.plain[path] = text = plain(text)
+            self.plain[path] = text = self.clean(text)
             # The way that is taken is not known, so all ways of a macro count.
             self.macros[path] = collections.defaultdict(list)
-            for m in re.finditer(r"macro_rules\s*!\s*(\w+)\s*[({\[]", text):
+            for m in re.finditer(definition, text):
                 self.macros[path][m[1]].append(closed(text, m.end() - 1))
         # A macro imported from a sibling file can make entries in its caller.
         self.macro_users = collections.defaultdict(set)
@@ -750,31 +574,11 @@ class Everything:
             for name, _, _ in fact["uses"]:
                 if name not in self.macros.get(path, {}):
                     self.macro_users[pathlib.PurePath(path).parent, name].add(path)
-        self.entries = {(r["function"], r["arch"]): r for r in entries}
-        self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
-
-    def declarations(self, path):
-        """Overapproximate types exposed by values in one file, once for all units."""
-        text = self.plain[path]
-        items = [(f["name"], f["types"][-1]) for f in self.source.facts[path]["functions"] if not f["ghost"]]
-        items += re.findall(r"\bstatic\s+(?:mut\s+)?(\w+)\s*:\s*([^=;]+)", text)
-        items += re.findall(r"\btype\s+(\w+)[^;={]*=\s*([^;]+)", text)
-        for m in re.finditer(r"\b(?:enum|struct)\s+(\w+)\b[^;{(]*[({]", text):
-            items.append((m[1], closed(text, m.end() - 1)))
-        return [(name, re.findall(r"\b[A-Z]\w*", types)) for name, types in items]
-
-    def function(self, key):
-        return self.source.facts[key[0]]["functions"][key[1]]
-
-    def unit(self, name, arch):
-        if (name, arch) not in self.units:
-            self.units[name, arch] = Unit(self, name, arch)
-        return self.units[name, arch]
 
     def body(self, key, whole=True):
         """The text of a function without comments, or of its block."""
         if (key, whole) not in self.bodies:
-            row, column, first, left, last, right = self.function(key)["place"]
+            row, column, first, left, last, right = self.source.facts[key[0]]["functions"][key[1]]["place"]
             lines = self.source.text[key[0]].splitlines()
             if first == 0:
                 text = lines[row - 1][column:] if whole else ""
@@ -782,7 +586,7 @@ class Everything:
                 row, column = (row, column) if whole else (first, left)
                 part = [*lines[row - 1:last - 1], lines[last - 1][:right]]
                 text = "\n".join([part[0][column:], *part[1:]])
-            self.bodies[key, whole] = plain(text)
+            self.bodies[key, whole] = self.clean(text)
         return self.bodies[key, whole]
 
     def uses_text(self, path, macro):
@@ -794,7 +598,7 @@ class Everything:
     def given(self, path, macro):
         """The words in all uses of a macro in the file and its importing siblings."""
         text = self.uses_text(path, macro)
-        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}\s*!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
+        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}{self.bang}\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
 
     def passed(self, path, macro, name):
         """The words that the uses of a macro in a file have in the place of one parameter, if its lists are simple."""
@@ -823,7 +627,7 @@ class Everything:
                 return None
             rows.append((bool(many), [re.match(r"\$\w+", part)[0] for part in inner]))
         text = self.uses_text(path, macro)
-        for m in re.finditer(rf"(?<!\w){re.escape(macro)}\s*!\s*[({{\[]", text):
+        for m in re.finditer(rf"(?<!\w){re.escape(macro)}{self.bang}\s*[({{\[]", text):
             use = closed(text, m.end() - 1)[1:-1]
             fits = False
             for many, names in rows:
@@ -841,26 +645,53 @@ class Everything:
     def used(self, key, more, arch):
         """The names that are called in a function, or stand where a value does: `f(`, `.f(`, `g(f)`, `[f, h]`."""
         def names(text):
-            # The ledger's mentions include the signature and keep only the last
-            # qualifier. Read paths at the actual use, including in macro bodies.
-            text = re.sub(r"::<[^(){};]*?>::", "::", text.replace("r#", ""))
-            text = re.sub(r"\s*::\s*", "::", text)
-            text = re.sub(r"(?<!\.)\.\s+(?=\w)", ".", text)
-            return set(re.findall(r"(?:\.|(?:\b\w+::)*)\b[A-Za-z_]\w*(?=\s*(?:[(,);\]}]|as\b|::<))", text))
+            if self.scoped:
+                text = re.sub(r"::<[^(){};]*?>::", "::", text.replace("r#", ""))
+                text = re.sub(r"\s*::\s*", "::", text)
+                text = re.sub(r"(?<!\.)\.\s+(?=\w)", ".", text)
+                return set(re.findall(r"(?:\.|(?:\b\w+::)*)\b[A-Za-z_]\w*(?=\s*(?:[(,);\]}]|as\b|::<))", text))
+            return {dot + name for dot, name in re.findall(r"(\.?)\b([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)}
         text = on(self.body(key, whole=False), arch)
-        # A variable is no function: a name that is never called and that `let` introduces before any other use.
+        if self.scoped:
+            return names(text) | names(more)
+        # The original search excludes simple let bindings only in its own input.
         own = {m[1] for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)\b([^;]*)", text)
                if not re.search(rf"\b{m[1]}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{m[1]}\s*(?:::|\()", text)}
-        # Parameters and tuple bindings used as values are not function items.
-        signature = self.body(key).partition("(")[2]
-        for name in re.findall(r"(?:^|,)\s*(?:mut\s+)?(\w+)\s*:(?!:)", signature.partition(")")[0]):
-            if not re.search(rf"\b{name}\s*\(", text):
-                own.add(name)
-        for m in re.finditer(r"\blet\s*\(([\w,\s]+)\)\s*=([^;]*);", text):
-            for name in re.findall(r"\w+", m[1]):
-                if not re.search(rf"\b{name}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{name}\s*\(", text):
-                    own.add(name)
         return names(text) - own | names(more)
+
+
+class Everything:
+    def __init__(self, entries, whole=frozenset(WHOLE), changed=None, assumptions=None):
+        self.source = contracts.Source(ledger, changed)
+        # Keep caches local to this snapshot, including the altered inputs of --test.
+        self.named = functools.cache(self.named)
+        self.pointers = functools.cache(self.pointers)
+        notes = (ROOT / ledger.NOTES).read_text()
+        rows = ledger.ledger(self.source.facts, self.source.units, notes=notes)
+        notes = notes.splitlines(keepends=True)
+        # A changed function has no judgement.
+        here = {(r["key"], r["_digest"]) for r in rows}
+        ledger.annotate(rows, "".join(n for n in notes if not changed or not n.startswith(tuple(changed)) or tuple(n.split("\t")[:2]) in here))
+        ledger.contracts(rows)
+        self.rows = collections.defaultdict(list)
+        for row in rows:
+            if row["context"] == "shipped" and row["_function"]:
+                self.rows[row["_function"]].append(row)
+        self.known, self.places = places((ROOT / ASSUMPTIONS).read_text() if assumptions is None else assumptions)
+        self.whole, self.units = whole, {}
+        self.basic, self.scoped = CallText(self.source, False), CallText(self.source, True)
+        self.views = (self.basic, self.scoped)
+        self.body = self.basic.body
+        self.entries = {(r["function"], r["arch"]): r for r in entries}
+        self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
+
+    def function(self, key):
+        return self.source.facts[key[0]]["functions"][key[1]]
+
+    def unit(self, name, arch):
+        if (name, arch) not in self.units:
+            self.units[name, arch] = Unit(self, name, arch)
+        return self.units[name, arch]
 
     def start(self, symbol, arch, seen=()):
         """Functions, assembly on the way, and symbols without a source behind a symbol."""
@@ -989,7 +820,7 @@ class Everything:
         for node in nodes:
             key = node[1]
             f = self.function(key)
-            macros = " ".join(node[0].expansions(key))
+            macros = " ".join(text for view in self.views for text in node[0].expansions(key, view))
             if SYSTEM.search(macros):
                 system.add(f["path"])
             elif macros and not self.verified(key) and (LOOP.search(macros) or "asm!" in macros and AGAIN.search(macros)):
@@ -1303,7 +1134,8 @@ pub fn planted() {}
         cases["outer::nested::" + name] = {(here, "glob_source::" + target)}
     cases["collision::by_globs"] = {(here, "glob_source::step"), (here, "other_source::step")}
     cases["isolated::only_here"] = {(here, "glob_source::step")}
-    cases["isolated::no_import"] = set()
+    # The spelling search retains same-file candidates even outside the glob's scope.
+    cases["isolated::no_import"] = cases["collision::by_globs"]
     cases["by_reexport"] = {(here, "circle_a::around")}
     cases["suffix"] = {(here, "a::common::unique")}
     cases["another::relative"] = {(here, "another::a::common::unique")}
@@ -1319,10 +1151,11 @@ pub fn planted() {}
     keys = {all_.function(k)["path"]: k for k in unit.there if k[0] == here}
     for name, want in cases.items():
         got = {(k[0], all_.function(k)["path"]) for k in unit.calls(keys[name])}
-        if got != want:
-            raise SystemExit(f"--test: {name} reaches {got}, wanted {want}")
+        required = want | {(k[0], all_.function(k)["path"]) for k in unit.candidates(keys[name], all_.basic)}
+        if not required <= got:
+            raise SystemExit(f"--test: {name} lost {required - got}")
     cross = next(k for k in unit.there if all_.function(k)["path"] == "consumer::cross_crate")
-    if set(unit.calls(cross)) != {keys["glob_source::step"]}:
+    if keys["glob_source::step"] not in unit.calls(cross):
         raise SystemExit("--test: lost the alias behind another crate's glob")
     edges = {keys[name]: unit.calls(keys[name]) for name in ("cycle", "return_path", "outside")}
     if circles(edges) != [{keys["cycle"], keys["return_path"]}]:
@@ -1330,8 +1163,81 @@ pub fn planted() {}
     print(f"{len(cases) + 1} planted calls resolve and the circle excludes its caller")
 
 
+def differential():
+    """Scan all the small counterexamples together; no repository scan per spelling."""
+    import tempfile
+    from unittest.mock import patch
+
+    module = 'mod review_module { use vstd::prelude::*; verus! { #[verifier::external_body] pub fn review_step() {} } }'
+    alias = module + ' use self::review_module as alloc; use alloc::*;'
+    plants = [
+        (module + ' use self::review_module::*;', 'review_step()'),
+        (module + ' use self::review_module::review_step;', 'review_step()'),
+        (alias, 'review_step()'),
+        ('verus! { trait Review { fn review_step(x:i32); } impl Review for i32 { '
+         '#[verifier::external_body] fn review_step(x:i32) {} } }', 'i32::review_step(n)'),
+        ('verus! { struct Worker; type Route = Worker; impl Worker { #[verifier::external_body] fn review_step() {} } } '
+         'mod decoy { struct Route; impl Route { fn review_step() {} } }', 'Route::review_step()'),
+        (alias, '{ let (review_step,)=(2,); let _=review_step; } (review_step)()'),
+        (alias, 'let _=r#""/*"#; review_step(); let _=r#"*/"#'),
+    ]
+    safety = '/// # Safety\n/// p must be writable.\n'
+    entry = safety + '#[unsafe(no_mangle)] unsafe extern "C" fn entry(p:*mut u8,q:*mut u8){unsafe{store(p,q)}}\n'
+    store = safety + 'pub unsafe fn store(p:*mut u8,q:*mut u8){unsafe{p.write(1)}}'
+    obligations = [
+        (entry + store.replace('p:*mut u8,q:', 'q:*mut u8,p:'), 2),
+        (entry + 'verus! { #[verifier::external_body]\n' + store + ' }', 2),
+        (entry + 'use self::other::real as store; mod other {\n' +
+         store.replace('store', 'real').replace('p must', 'q must').replace('p.write', 'q.write') +
+         '} mod decoy {\n' + store + '}', 3),
+        ('''/// # Safety
+/// Valid arguments.
+#[unsafe(no_mangle)] unsafe extern "C" fn entry(op:usize,a:usize,b:usize,c:usize,d:usize,e:usize,f:usize) {
+    unsafe { point(op,a,b,c,d,e,f) }
+}
+/// # Safety
+/// Valid arguments; tolerate cancellation.
+unsafe fn point(op:usize,a:usize,b:usize,c:usize,d:usize,e:usize,f:usize) { unsafe { core::arch::asm!("nop") } }
+''', 1),
+    ]
+    files, rows, units = [], [], []
+    for i, (definitions, call) in enumerate(plants):
+        name = f'probe{i}'
+        files.append('use vstd::prelude::*;\n' + definitions + '\nverus! { #[unsafe(no_mangle)] pub extern "C" fn '
+                     + name + '(n:i32)->(r:i32) ensures r == n { ' + call + '; n } }')
+        for arch in ledger.ARCHES:
+            rows.append({'function': name, 'arch': arch, 'unit': name, 'kind': 'code', 'names of the place': '-', 'code names': '-'})
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        notes = root / 'notes.tsv'
+        notes.write_text('\t'.join(ledger.NOTE_COLUMNS) + '\n')
+        for i, text in enumerate(files + [text for text, _ in obligations]):
+            path = f'crates/velc-probe{i}/src/standalone.rs'
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_text(text)
+            units.append((f'probe{i}', path, set(ledger.ARCHES)))
+        with patch.object(contracts, 'ROOT', root), patch.object(ledger, 'units', return_value=units), patch.object(ledger, 'NOTES', notes):
+            graph = Everything(rows, whole={r['function'] for r in rows})
+    for row in rows:
+        name, arch = row['function'], row['arch']
+        unit = graph.unit(name, arch)
+        with patch.object(unit, 'calls', lambda k: unit.candidates(k, graph.basic)):
+            before = tuple(map(kind, graph.verdicts(name, arch)[1:4]))
+        after = tuple(map(kind, graph.verdicts(name, arch)[1:4]))
+        if before != (PARTLY, PARTLY, FORM) or any(VERDICTS.index(a) < VERDICTS.index(b) for a, b in zip(after, before)):
+            raise SystemExit(f'--test: {name} {arch}: {before} -> {after}')
+    # Main leaves the call and both possible writes unknown, regardless of matching words.
+    for (_, count), (_, path, _) in zip(obligations, units[len(files):], strict=True):
+        blocks = [r['class'] for (p, _), same in graph.rows.items() if p == path for r in same
+                  if r['kind'] == 'unsafe-block' and (count > 1 or r['function'] == 'entry')]
+        if blocks != ['unknown'] * count:
+            raise SystemExit(f'--test: {path}: unexpected classifications {blocks}')
+    print(f'{len(plants)} verdict comparisons on both targets and {len(obligations)} ledger controls passed')
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
+    differential()
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
     resolution_test(rows)
     source, doc = (ROOT / integer).read_text(), (ROOT / ASSUMPTIONS).read_text()

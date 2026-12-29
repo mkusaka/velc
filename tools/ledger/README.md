@@ -61,14 +61,6 @@ and nothing more can say so, as long as it fits the function. An internal
 `unsafe fn` asks its callers for what its body needs, so it has the classes of
 the places in its body once all of them are judged, with confidence `medium`.
 
-A thin C entry must make one call with unchanged arguments. To carry the C
-boundary across it, the two functions must have the same parameter names and
-type spellings in order and the same nonempty safety condition. The call and
-the origins of the parameters are judged together. A trusted target or missing
-or unknown body obligations stop this rule. The cancellation bridge has
-different wording; its call is judged by a digest-bound annotation, not by
-the numeric types.
-
 `verus` is about the function around the place, not about its component:
 
 - `body proven`: the function is in `verus!`, and every unsafe function that the
