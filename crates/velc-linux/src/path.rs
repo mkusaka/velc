@@ -3,7 +3,7 @@
 #![allow(clippy::unnecessary_cast)] // `c_char` has a sign on x86-64 only.
 #[cfg(verus_keep_ghost)]
 use crate::caller::layouts;
-use crate::caller::{Room, extent};
+use crate::caller::{Room, extent, head, tail};
 use crate::checks::{self, CwdSize, PATH_MAX};
 use crate::errno::set_errno;
 use crate::heap::request;
@@ -27,8 +27,10 @@ fn part<const N: usize>(buf: &[u8; N], start: usize, end: usize) -> (r: &[u8])
     requires start <= end <= N,
     ensures r@ == buf@.subrange(start as int, end as int),
 {
-    // SAFETY: the precondition.
-    unsafe { buf.as_slice().get_unchecked(start..end) }
+    // Taking the suffix first preserves the code generated for pointer addition.
+    let bytes = head(tail(buf.as_slice(), start), end - start);
+    assert(bytes@ =~= buf@.subrange(start as int, end as int));
+    bytes
 }
 
 #[verifier::external_body]
