@@ -7,6 +7,8 @@
 # the proofs need no objects and start beside it. Each suite reports by
 # itself, so one failure does not hide the rest; the run passes only if every
 # job does.
+# The variables CI_X86_RUNNER and CI_ARM_RUNNER name machines outside the shared job
+# limit; without them, and for pull requests, GitHub's own are used.
 name: velc
 on:
   push:
@@ -28,7 +30,7 @@ jobs:
     # A commit gets to main after a push to check/* passed with it. For the same
     # commit main then only makes the tools for work.yml. Without such a run, or
     # without an answer, everything runs.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       actions: read
@@ -47,7 +49,7 @@ jobs:
           echo "${run:-No passed run of this commit: everything runs.}" | tee -a "$GITHUB_STEP_SUMMARY"
   x86_64-prepare:
     name: x86_64 / prepare
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +79,7 @@ jobs:
     name: x86_64 / verify
     needs: [tested, x86_64-prepare]
     if: needs.tested.outputs.run == ''
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,7 +109,7 @@ jobs:
     name: x86_64 / mutants-${{ strategy.job-index }}
     needs: [tested, x86_64-prepare]
     if: needs.tested.outputs.run == ''
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 350
     strategy:
       fail-fast: false
@@ -136,7 +138,7 @@ jobs:
   x86_64-check:
     name: x86_64 / test ${{ matrix.shard }}
     needs: x86_64-verify
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 350
     strategy:
       fail-fast: false
@@ -157,7 +159,7 @@ jobs:
           tar -x -f "$RUNNER_TEMP/built.tar.zst"
           rm "$RUNNER_TEMP/built.tar.zst"
           # Some tests make a user namespace of their own.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
       - name: Show the processor and the smallest signal stack
@@ -176,7 +178,7 @@ jobs:
   x86_64-applications:
     name: x86_64 / apps
     needs: x86_64-verify
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -190,7 +192,7 @@ jobs:
         run: |
           tar -x -f "$RUNNER_TEMP/built.tar.zst"
           rm "$RUNNER_TEMP/built.tar.zst"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
       - name: Run applications with both libraries
@@ -208,7 +210,7 @@ jobs:
     # Only the saved inputs, so that a commit has the same result each time. fuzz.yml searches for new ones.
     name: x86_64 / fuzz
     needs: x86_64-verify
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -222,14 +224,14 @@ jobs:
         run: |
           tar -x -f "$RUNNER_TEMP/built.tar.zst"
           rm "$RUNNER_TEMP/built.tar.zst"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Replay with the shipped library
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --shipped --velc target/velc
       - name: Replay with the instrumented units
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
   aarch64-prepare:
     name: aarch64 / prepare
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 120
     env:
       WORK: /home/runner/velc-aarch64
@@ -269,7 +271,7 @@ jobs:
     name: aarch64 / ${{ matrix.name }}
     needs: [tested, aarch64-prepare]
     if: needs.tested.outputs.run == ''
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 350
     env:
       WORK: /home/runner/velc-aarch64
@@ -301,7 +303,7 @@ jobs:
         run: |
           tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
       - name: Build, then prove or compare with musl
@@ -318,7 +320,7 @@ jobs:
     name: aarch64 / mutation of changed functions
     needs: [tested, aarch64-prepare]
     if: needs.tested.outputs.run == ''
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 30
     env:
       WORK: /home/runner/velc-aarch64
@@ -335,7 +337,7 @@ jobs:
         run: |
           tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
       - name: Try the mutants for four minutes
         env:
@@ -352,7 +354,7 @@ jobs:
     # for a commit whose own run on check/* passed: then all of them are skipped.
     needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check, aarch64-mutation]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Require that every job passed
