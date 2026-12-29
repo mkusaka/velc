@@ -59,8 +59,8 @@ __duplocale	aarch64	mb	code	duplocale	__errno_location __velc_malloc velc_mb::mu
 __duplocale	x86_64	mb	code	duplocale	__errno_location __velc_malloc velc_mb::multibyte::locale_ext::GLOBAL
 __environ	aarch64	runtime	data	___environ _environ environ	-
 __environ	x86_64	runtime	data	___environ _environ environ	-
-__errno_location	aarch64	runtime	code	-	-
-__errno_location	x86_64	runtime	code	-	-
+__errno_location	aarch64	velc_c	code	-	-
+__errno_location	x86_64	velc_c	code	-	-
 __execvpe	aarch64	execpath	code	execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 __execvpe	x86_64	execpath	code	execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 __fbufsize	aarch64	stdio	code	-	-
@@ -137,8 +137,8 @@ __gettextdomain	aarch64	cat	code	-	-
 __gettextdomain	x86_64	cat	code	-	-
 __gmtime_r	aarch64	civil	code	gmtime_r	__errno_location velc_civil::tm_at
 __gmtime_r	x86_64	civil	code	gmtime_r	__errno_location velc_civil::tm_at
-__h_errno_location	aarch64	runtime	code	-	h_errno
-__h_errno_location	x86_64	runtime	code	-	h_errno
+__h_errno_location	aarch64	velc_c	code	-	h_errno
+__h_errno_location	x86_64	velc_c	code	-	h_errno
 __inet_aton	aarch64	net	code	inet_aton	memcpy strtoul
 __inet_aton	x86_64	net	code	inet_aton	memcpy strtoul
 __init_array_end	aarch64	ldso	data	__fini_array_end __fini_array_start __init_array_start	-
@@ -1904,8 +1904,8 @@ gmtime_r	aarch64	civil	code	__gmtime_r	__errno_location velc_civil::tm_at
 gmtime_r	x86_64	civil	code	__gmtime_r	__errno_location velc_civil::tm_at
 grantpt	aarch64	termios	code	-	-
 grantpt	x86_64	termios	code	-	-
-h_errno	aarch64	runtime	data	-	-
-h_errno	x86_64	runtime	data	-	-
+h_errno	aarch64	velc_base	data	-	-
+h_errno	x86_64	velc_base	data	-	-
 hasmntopt	aarch64	mntent	code	-	strlen
 hasmntopt	x86_64	mntent	code	-	strlen
 hcreate	aarch64	search	code	-	__errno_location calloc free malloc velc_search::HTAB

@@ -18,6 +18,8 @@ pub mod errno;
 pub mod files;
 pub mod gate;
 pub mod heap;
+pub mod raw;
+pub mod raw_checks;
 pub mod translate;
 mod vdso;
 pub mod words;

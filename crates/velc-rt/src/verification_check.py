@@ -13,15 +13,15 @@ if not (
     and summary["is-verifying-entire-crate"]
     and not summary["encountered-error"]
     and not summary["encountered-vir-error"]
-    and summary["verified"] >= 78  # start_fields and exit_fields are checked once in velc-thread
+    and summary["verified"] >= 71  # five error decisions in base, entry and agreement in velc-c
     and summary["errors"] == 0
     and data["verus"]["commit"] == "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 ):
     raise SystemExit(f"runtime arithmetic verification incomplete: {summary}")
 required = {
-    "open_args", "host_error_offset", "errno_from_raw", "argc_offset", "legacy_argv_offset", "phdr_shape", "phdr_kind", "image_address",
+    "open_args", "argc_offset", "legacy_argv_offset", "phdr_shape", "phdr_kind", "image_address",
     "residue_sum", "residue_padding", "tls_plan", "tcb_envelope", "tcb_place",
-    "privileged_image", "describe_static", "guard_from_entropy", "wrap_result", "pid_word", "robust_words",
+    "privileged_image", "describe_static", "guard_from_entropy", "pid_word", "robust_words",
 }
 actual = set(data["func-details"])
 prefix = "velc_runtime::startup_checks::"

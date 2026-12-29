@@ -271,7 +271,7 @@ src/exit/atexit.c:__funcs_on_exit	velc-rt/src/lib.rs:exit	2	same	tests/exit-regi
 src/exit/atexit.c:call	velc-rt/src/lib.rs:exit	0	same	tests/exit-registry/fixture.c	base.tsv has the public functions of src/exit
 src/exit/at_quick_exit.c:__funcs_on_quick_exit	velc-rt/src/lib.rs:quick_exit	1	same	tests/aarch64/process/exit.c	
 src/exit/exit.c:libc_exit_fini	velc-rt/src/lib.rs:exit	1	same	tests/musl-crt/main.c	
-src/internal/syscall_ret.c:__syscall_ret	velc-rt/src/lib.rs:wrap	1	same	every program	each unit has its own copy with a proof
+src/internal/syscall_ret.c:__syscall_ret	velc-base/src/raw.rs:wrap	1	same	every program	each unit has its own copy with a proof
 src/internal/vdso.c:checkver	-	4	intended: only speed	none: only speed	
 src/internal/vdso.c:count_syms_gnu	-	4	intended: only speed	none: only speed	
 src/internal/vdso.c:__vdsosym	-	27	intended: only speed	none: only speed	

@@ -315,9 +315,9 @@ crates/velc-resolver/src/query.rs:encode	pbt	resolver/encoded_query	ok	no ensure
 crates/velc-resolver/src/query.rs:set_h_errno	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
 crates/velc-resolver/src/transport.rs:guarded	pbt		not-executable	it needs a DNS server; its contract only repeats the lengths of the slices
 crates/velc-rt/src/lib.rs:close_on_exec	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function
-crates/velc-rt/src/lib.rs:errno_pointer	pbt	runtime/own_errno_word	ok	
+crates/velc-base/src/raw.rs:errno_pointer	pbt	velc-base/own_errno_word	ok	
 crates/velc-rt/src/lib.rs:open_call	pbt	runtime/open_named_file	ok	no ensures; the check follows the words beside the function
-crates/velc-rt/src/lib.rs:set_errno	pbt	runtime/own_errno_word	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/raw.rs:set_errno	pbt	velc-base/own_errno_word	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:Args	pbt		not-executable	a type: it has no body and no contract of its own

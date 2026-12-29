@@ -1,6 +1,11 @@
 //! Verified arithmetic and decision logic called by the static startup object.
 use velc_base::auxv::StartupAux;
 #[cfg(verus_keep_ghost)]
+use velc_base::raw_checks::ERRNO_OFFSET;
+#[cfg(verus_keep_ghost)]
+pub(super) use velc_base::raw_checks::ERR_START;
+pub(super) use velc_base::raw_checks::TCB_BYTES;
+#[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;
 use vstd::prelude::*;
 
@@ -9,25 +14,7 @@ verus! {
 pub const PHDR_BYTES: usize = 56;
 pub const PHDR_ALIGN: usize = 8;
 pub const MIN_TP_ALIGN: usize = 16;
-pub const TCB_BYTES: usize = 2640;
 pub const CANARY_OFFSET: usize = 40;
-pub const ERRNO_OFFSET: usize = 52;
-pub const ERR_LIMIT: usize = 4095;
-pub const ERR_START: usize = usize::MAX - ERR_LIMIT + 1;
-
-#[inline(always)]
-pub(super) fn errno_from_raw(raw: usize) -> (r: i32)
-    ensures
-        if raw >= ERR_START {
-            1 <= r <= ERR_LIMIT && r as int == usize::MAX as int + 1 - raw as int
-        } else { r == 0 }
-{
-    if raw >= ERR_START {
-        (usize::MAX - raw + 1) as i32
-    } else {
-        0
-    }
-}
 
 pub(super) fn argc_offset(argc: usize) -> (r: Option<usize>)
     ensures
@@ -281,23 +268,6 @@ pub(super) fn tcb_place(
 } // verus!
 
 verus! {
-/// A zero errno action preserves the previous TLS errno; a nonzero action
-/// reports the exact Linux error and returns -1. Successful high raw values
-/// retain their two's-complement signed interpretation.
-#[inline(always)]
-pub(super) fn wrap_result(raw:usize) -> (r:(isize,i32))
-    ensures
-        raw >= ERR_START ==> r.0 == -1 && 1<=r.1<=ERR_LIMIT &&
-            r.1 as int == usize::MAX as int + 1 - raw,
-        raw < ERR_START ==> r.1 == 0 && r.0 as int ==
-            (if raw<=isize::MAX { raw as int } else { raw as int-usize::MAX as int-1 })
-{
-    let error=errno_from_raw(raw);
-    if error!=0 { (-1,error) }
-    else if raw<=isize::MAX as usize { (raw as isize,0) }
-    else { (-1-((usize::MAX-raw) as isize),0) }
-}
-
 /// Linux x86-64 returns pid_t in the low word. This has no errno branch.
 /// The pid chosen by the kernel remains external.
 #[inline(always)]
@@ -412,12 +382,6 @@ pub(super) fn key_table(tp:usize)->(r:usize)
         tp+KEYS_OFFSET
     }
 }
-
-#[inline(always)]
-pub(super) fn host_error_offset(stack:usize)->(r:Option<usize>)
- ensures r.is_none()==(stack==0),
-   r.is_some() ==> r.unwrap()==160 && r.unwrap()%4==0 && r.unwrap()+4<=TCB_BYTES
-{if stack==0 {None}else{Some(160)}}
 
 }
 

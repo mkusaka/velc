@@ -240,7 +240,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::startup_checks::host_error_offset"
+      "base::raw_checks::host_error_offset"
     ],
     "property": "Original-thread strong object and aligned worker TCB word routing.",
     "trust": "Kernel FS base, thread creation/storage identity, ELF data preemption and externally synchronized main data.",
@@ -692,8 +692,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::startup_checks::errno_from_raw",
-      "runtime::startup_checks::wrap_result"
+      "base::raw_checks::errno_from_raw",
+      "base::raw_checks::wrap_result"
     ],
     "property": "Mapping raw syscall return to errno decision for wrappers using that helper; no syscall correctness theorem.",
     "trust": "Linux syscall ABI, assembly, kernel, pointer lifetime, cancellation behavior and TLS writes.",
@@ -707,8 +707,8 @@
     "classification": "checked-logic",
     "anchors": [
       "runtime::startup_checks::open_args",
-      "runtime::startup_checks::errno_from_raw",
-      "runtime::startup_checks::wrap_result"
+      "base::raw_checks::errno_from_raw",
+      "base::raw_checks::wrap_result"
     ],
     "property": "Actual open/openat wrappers consume an exact Linux syscall selector and argument plan for path, fd, O_LARGEFILE, and supplied mode; checked errno conversion.",
     "trust": "C variadic entry assembly, raw path validity, Linux kernel effects, cancellation, and TLS writes.",

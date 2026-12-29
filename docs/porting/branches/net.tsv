@@ -50,7 +50,7 @@ network/getservbyport.c:getservbyport	crates/velc-netdb/src/service.rs:getservby
 network/getservbyport_r.c:getservbyport_r	crates/velc-netdb/src/service.rs:getservbyport_r	13	same	tests/aarch64/gaps/addrinfo.c	
 network/getsockname.c:getsockname	crates/velc-net/src/sockets.rs:getsockname	0	same	tests/net/smoke.c	
 network/getsockopt.c:getsockopt	crates/velc-net/src/sockets.rs:getsockopt	14	same	tests/net/smoke.c	the old forms of the time options are only for 32-bit systems
-network/h_errno.c:__h_errno_location	crates/velc-rt/src/lib.rs:__h_errno_location	1	same	tests/aarch64/gaps/resolver.c	
+network/h_errno.c:__h_errno_location	crates/velc-base/src/raw.rs:h_errno_location	1	same	tests/aarch64/gaps/resolver.c	
 network/herror.c:herror	crates/velc-stdio/src/err.rs:herror	2	same	tests/aarch64/gaps/texts.c	
 network/hstrerror.c:hstrerror	crates/velc-netdb/src/standalone.rs:hstrerror	4	same	tests/aarch64/gaps/texts.c	
 network/htonl.c:htonl	crates/velc-net/src/ip.rs:htonl	1	same	tests/aarch64/gaps/texts.c	

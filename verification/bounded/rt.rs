@@ -10,7 +10,7 @@ const HERE: i32 = -100;
 
 point!(crate::arch::syscall);
 
-calls! { all, crate::arch::native_syscall, crate::runtime::errno_pointer, crate::runtime::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, velc_base::raw::errno_pointer, crate::runtime::__velc_syscall_cp:
     point read(d,b,n) => read [d,b,n];
     point write(d,b,n) => write [d,b,n];
     point pread(d,b,n,o) => pread64 [d,b,n,o];
@@ -37,7 +37,7 @@ unsafe fn vectors(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f:
         calls::kernel(n, a, b, c, d, e, f)
     }
 }
-flows! { [crate::arch::native_syscall = vectors, crate::runtime::errno_pointer = calls::errno_pointer,
+flows! { [crate::arch::native_syscall = vectors, velc_base::raw::errno_pointer = calls::errno_pointer,
           crate::runtime::__velc_syscall_cp = point, crate::runtime::__velc_aio_close = no_operations]
     closing {
         let fd: i32 = kani::any();

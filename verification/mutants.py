@@ -76,13 +76,13 @@ ROWS = [
     ("velc-alloc", ENTRY, None, "requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }",
      "requires { at@.addr != 0 ==> own is Some }"),
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
-    ("rt", "lib.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
+    ("velc-c", "errno.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
     # A path of which nobody knows that it ends.
     ("rt", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
     ("rt", "lib.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { open_path(path, 0, 0) }"),
     # Another call than the one that reads the path, a descriptor for an error.
     ("rt", "lib.rs", "open_path", "open_args(None, path as usize, flags", "open_args(Some(0), path as usize, flags"),
-    ("rt", "lib.rs", "wrap", "    value\n", "    0\n"),
+    ("velc-base", "raw.rs", "wrap", "    value\n", "    0\n"),
     ("netdb", "local.rs", None, "", """fn anywhere(path: *const core::ffi::c_char) -> i32 {
     unsafe { __velc_open_plain(path, 0, 0) }
 }"""),

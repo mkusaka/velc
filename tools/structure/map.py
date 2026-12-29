@@ -712,12 +712,23 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
             if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
                 wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
         place["bridge", name], step["bridge", name], module["bridge", name] = "velc-thread", 5, part
+    # Public errno entries still used by units forward to base, never back
+    # through its caller-side declaration of __errno_location.
+    base_entries = {
+        "__errno_location": ("errno", "errno_pointer()"),
+        "__h_errno_location": ("netdb", "velc_base::raw::h_errno_location()"),
+    }
+    for name, (header, call) in base_entries.items():
+        body = rf'fn {name}\(\)[^{{]*\{{\s*{re.escape(call)}\s*\}}'
+        if not re.search(body, code(f"crates/velc-c/src/{header}.rs")):
+            wrong.append(f"not a forwarding entry: {name}")
+        place["bridge", name], step["bridge", name], module["bridge", name] = "velc-base", 1, ""
     needs = collections.defaultdict(set)
     for unit, other, kind, name, _, how in links:
         if kind == "call" and how != "compiler" and name not in hooks:
             if name in HEAP and not name.startswith("__velc_"):
                 continue
-            to = ("bridge", name) if other == "velc-c" and name in bridges else defined(other, name)
+            to = ("bridge", name) if other == "velc-c" and ("bridge", name) in place else defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
             calls = {(p, who, name) for p in said for who in sayers(p, name, False)} if other == "velc-c" else set()
             if calls and calls <= public:
@@ -806,7 +817,7 @@ def planted(symbols, source):
         ("no unit includes velc-nothing any more", change("velc-base", shared="velc-nothing")),
         ("crates/velc-rt/src/lib.rs is compiled by units and by a crate, and defines the static __velc_cancel_lease_fork_child", change("velc-base", shared="velc-rt")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
-        ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
+        ("velc-base may not use velc-os", change("unit dirfd", crate="velc-base", layer="1")),
         # It calls fdopen by another name.
         ("velc-os may not use velc-stdio", change("name crates/velc-tmpfile/src/standalone.rs:tmpfile", crate="velc-os", layer="2")),
         ("step 3 needs something of step 9", change("shared bytes", step="9")),
