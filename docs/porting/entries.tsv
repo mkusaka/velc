@@ -1808,11 +1808,11 @@ getppid	aarch64	runtime	code	-	!system-call
 getppid	x86_64	runtime	code	-	!system-call
 getpriority	aarch64	procfd	code	-	!system-call __errno_location
 getpriority	x86_64	procfd	code	-	!system-call __errno_location
-getprotobyname	aarch64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR
+getprotobyname	aarch64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
 getprotobyname	x86_64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
-getprotobynumber	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR
+getprotobynumber	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
 getprotobynumber	x86_64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
-getprotoent	aarch64	velc_c	code	-	velc_net::protocol::CURSOR
+getprotoent	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
 getprotoent	x86_64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
 getpwent	aarch64	accounts	code	-	fopen velc_accounts::PW velc_accounts::PW_FILE velc_accounts::iterate_pw
 getpwent	x86_64	accounts	code	-	fopen velc_accounts::PW velc_accounts::PW_FILE velc_accounts::iterate_pw

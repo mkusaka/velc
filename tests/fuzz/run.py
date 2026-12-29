@@ -38,8 +38,8 @@ TARGETS = {
     "strtod": (["strtod"], ["strtod"], False),
     "fnmatch": (["wctype"], ["wctype"], False),
     "regex": (["regex"], ["regex"], False),
-    "dns": (["net", "protocol"], ["net"], False),
-    "mo": (["mo", "pleval"], ["mo", "pleval"], False),
+    "dns": (["net", "velc-net", "velc-c"], ["net_unit", "net"], False),
+    "mo": (["velc-text", "velc-c", "pleval"], ["text", "pleval"], False),
     "cat": (["cat"], ["cat"], False),
     "iconv": (["iconv"], ["iconv"], False),
     "printf": (["stdio"], ["stdio"], False),
@@ -124,10 +124,16 @@ class Build:
         imports = self.crates.imports("rustc")
 
         def one(unit):
-            source, crate, edition, base = table[unit]
+            if unit in self.crates.uses:
+                source, crate, edition = self.crates.source(unit), self.crates.name(unit), "2024"
+                base = [f for f in self.crates.flags if f != "--edition=2024"]
+                below = self.crates.imports("rustc", unit)
+            else:
+                source, crate, edition, base = table[unit]
+                below = imports
             out = self.work / f"{unit}.{kind}.o"
             base = [f for f in base if f != "-Dwarnings"]
-            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", *(["-g"] if debug else []), *flags, *imports,
+            run(["rustc", "--crate-name", crate, "--edition", edition, *base, "-Awarnings", *(["-g"] if debug else []), *flags, *below,
                  "--extern", f"vstd={self.args.verus}/libvstd.rlib", "-L", f"dependency={self.args.verus}",
                  "--emit=obj", "-o", out, source], cwd=ROOT)
             return out
