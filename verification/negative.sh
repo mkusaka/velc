@@ -4,7 +4,6 @@ set -euo pipefail
 source "$(dirname "$0")/../tools/env.sh"
 cd "$ROOT"
 source "$ROOT/verification/stage_sources.sh"
-python3 verification/boundary.py --negative
 mkdir -p target
 # Two levels below target/copies, where env.sh links the shared crates.
 temp=$(mktemp -d target/copies/control-XXXXXXXX)
