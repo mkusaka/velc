@@ -255,9 +255,8 @@ for what, to in {"no name": "", "the tree by a dot": ".", "the tree": small, "a 
 
 real = crates.of(root, out / "real", tools)
 copy = out / "copy"
-for crate in real.uses:
-    for home in real.homes(crate):
-        shutil.copytree(home, copy / home.relative_to(root))
+for home in dict.fromkeys(home for crate in real.uses for home in real.homes(crate)):  # two crates can share a folder
+    shutil.copytree(home, copy / home.relative_to(root))
 
 
 def recorded(crate):
