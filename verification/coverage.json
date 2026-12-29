@@ -8665,11 +8665,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "makeshim::ctermid",
       "makeshim::ctermid_bytes"
     ],
     "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; null returns read-only static storage.",
-    "trust": "C caller supplies nine exclusive writable bytes for the non-null case; actual raw write and lifetime of the read-only static image.",
-    "remaining": "No actual access to a terminal, discovery, kernel claim, or mechanized raw-pointer proof."
+    "trust": "C caller supplies nine exclusive writable bytes for the non-null case.",
+    "remaining": "No actual access to a terminal, discovery or kernel claim."
   },
   {
     "symbols": [

@@ -1712,6 +1712,8 @@ ROWS = [
     ("civil", "standalone.rs", "__year_to_secs", "if is_leap.addr() != 0", "if is_leap.addr() == 0"),
     ("civil", "standalone.rs", "__year_to_secs", "Tracked(slot.tracked_borrow_mut()), leap", "Tracked(slot.tracked_borrow_mut()), 0"),
     ("civil", "standalone.rs", "__year_to_secs", "None => 0,", "None => 1,"),
+    ("makeshim", "standalone.rs", "ctermid", "if out.addr() == 0", "if out.addr() != 0"),
+    ("makeshim", "standalone.rs", "ctermid", "Tracked(slot.tracked_borrow_mut()), ctermid_bytes()", "Tracked(slot.tracked_borrow_mut()), [0; 9]"),
     ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),
     ("net", "ip.rs", "htons", "checks::swap16(x)", "x"),
     ("net", "ip.rs", "ntohl", "checks::swap32(x)", "x"),

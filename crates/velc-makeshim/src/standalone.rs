@@ -7,7 +7,10 @@ use core::{ffi::c_char, ptr};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 use velc_base::caller;
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::MemContents;
 include!("signals.rs");
@@ -51,22 +54,37 @@ fn ctermid_bytes()->(p:[u8;9])
             forall |i:int| 0<=i<8 ==> #[trigger] p@[i]!=0
 { CTERMID_BYTES }
 
-}
-static CTERMID_PATH: [u8; 9] = CTERMID_BYTES;
+pub exec static CTERMID_PATH: [u8; 9]
+    ensures CTERMID_PATH@ == seq![47u8,100,101,118,47,116,116,121,0],
+{ CTERMID_BYTES }
 
 /// # Safety
 /// A non-null out supplies at least 9 exclusive writable bytes. A null
 /// out returns read-only static storage, despite the historical char * ABI.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ctermid(out: *mut c_char) -> *mut c_char {
-    if out.is_null() {
-        CTERMID_PATH.as_ptr().cast::<c_char>().cast_mut()
+pub unsafe extern "C" fn ctermid(out: *mut c_char,
+    Tracked(slot): Tracked<&mut Option<PointsTo<[u8; 9]>>>,
+) -> (r: *mut c_char)
+    requires out@.addr != 0 ==> *old(slot) is Some && old(slot)->0.ptr() == out as *mut [u8; 9],
+    ensures if out@.addr == 0 {
+        r == CTERMID_PATH.as_ptr() as *mut c_char && *final(slot) == *old(slot)
     } else {
-        // One alignment-1 write, no read of caller storage and no syscall.
-        unsafe { out.cast::<[u8; 9]>().write(ctermid_bytes()) };
+        &&& r == out && *final(slot) is Some && final(slot)->0.ptr() == out as *mut [u8; 9]
+        &&& final(slot)->0.is_init()
+        &&& final(slot)->0.value()@ == seq![47u8,100,101,118,47,116,116,121,0]
+    },
+{
+    if out.addr() == 0 {
+        CTERMID_PATH.as_ptr() as *mut c_char
+    } else {
+        ptr_mut_write(out as *mut [u8; 9], Tracked(slot.tracked_borrow_mut()), ctermid_bytes());
         out
     }
 }
+}
+const _: () = assert!(size_of::<Tracked<&mut Option<PointsTo<[u8; 9]>>>>() == 0);
 static mut TTY: [c_char; 32] = [0; 32];
 #[unsafe(no_mangle)]
 pub extern "C" fn ttyname(fd: i32) -> *mut c_char {
