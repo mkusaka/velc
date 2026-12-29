@@ -1,4 +1,4 @@
-//! hooks: net crates/velc-net/src/ether.rs
+//! hooks: net crates/velc-net_unit/src/ether.rs
 use super::*;
 use crate::pbt::*;
 

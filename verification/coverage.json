@@ -196,10 +196,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::query::query_fields",
-      "net::query::time_id",
-      "net::query::finish_packet",
-      "net::query::question"
+      "net_unit::query::query_fields",
+      "net_unit::query::time_id",
+      "net_unit::query::finish_packet",
+      "net_unit::query::question"
     ],
     "property": "Checks the complete admissible header and return-width range, exact clock folding and frame-preserving output fields around the encoded question name.",
     "trust": "The C caller's string and output, and the clock.",
@@ -2049,7 +2049,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::sockmark::mark_result"
+      "net_unit::sockmark::mark_result"
     ],
     "property": "Actual negative ioctl status becomes -1; a successful native SIOCATMARK status publishes its signed integer output without normalization.",
     "trust": "Linux descriptor and urgent mark state, writes to the native aligned ioctl word, and errno effects of existing ioctl.",
@@ -2062,8 +2062,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::raw_errno",
-      "net::checks::socket_fallback"
+      "net_unit::checks::raw_errno",
+      "net_unit::checks::socket_fallback"
     ],
     "property": "Error range and unsupported native flags fallback predicate.",
     "trust": "Native kernel ABI and raw socket effects, descriptor state/ownership, pointers and thread cancellation.",
@@ -2075,9 +2075,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::raw_errno",
-      "net::checks::accept_fallback",
-      "net::checks::only_flags"
+      "net_unit::checks::raw_errno",
+      "net_unit::checks::accept_fallback",
+      "net_unit::checks::only_flags"
     ],
     "property": "Error range and legal native fallback flags.",
     "trust": "Native kernel ABI and raw socket effects, descriptor state/ownership, pointers and thread cancellation.",
@@ -2101,7 +2101,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::raw_errno"
+      "net_unit::checks::raw_errno"
     ],
     "property": "Negative Linux result range for native socket wrappers; data effects are tested.",
     "trust": "Native kernel ABI and raw socket effects, descriptor state/ownership, pointers and thread cancellation.",
@@ -2114,7 +2114,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::swap16"
+      "net_unit::checks::swap16"
     ],
     "property": "Exact byte lane at each position of the native 16-bit reversal; reversing again reconstructs all input values.",
     "trust": "Little-endian C value and wrapper ABI.",
@@ -2127,7 +2127,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::swap32"
+      "net_unit::checks::swap32"
     ],
     "property": "Exact byte lane at each position of the native 32-bit reversal; reversing again reconstructs all input values.",
     "trust": "Little-endian C value and wrapper ABI.",
@@ -2139,16 +2139,16 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::decimal",
-      "net::checks::ipv4",
-      "net::checks::hex_number",
-      "net::checks::group_slot",
-      "net::checks::expand_plan",
-      "net::checks::expand_slot",
-      "net::checks::expand_groups",
-      "net::checks::overlay_ipv4",
-      "net::checks::ipv6",
-      "net::ip::read_address"
+      "net_unit::checks::decimal",
+      "net_unit::checks::ipv4",
+      "net_unit::checks::hex_number",
+      "net_unit::checks::group_slot",
+      "net_unit::checks::expand_plan",
+      "net_unit::checks::expand_slot",
+      "net_unit::checks::expand_groups",
+      "net_unit::checks::overlay_ipv4",
+      "net_unit::checks::ipv6",
+      "net_unit::ip::read_address"
     ],
     "property": "Actual IPv4 octet spans, numeric group bounds, IPv6 expansion with a single hole and dotted-tail placement.",
     "trust": "The C caller's string and output of 4 or 16 bytes, as assumption I1 in docs/assumptions.md states it; strnlen.",
@@ -2160,17 +2160,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::zero_len",
-      "net::checks::compression",
-      "net::checks::append_at",
-      "net::checks::hex_ascii",
-      "net::checks::octet_dec",
-      "net::checks::text_put",
-      "net::checks::dotted_text",
-      "net::checks::serialize4",
-      "net::checks::serialize6",
-      "net::checks::output_plan",
-      "net::ip::write_text"
+      "net_unit::checks::zero_len",
+      "net_unit::checks::compression",
+      "net_unit::checks::append_at",
+      "net_unit::checks::hex_ascii",
+      "net_unit::checks::octet_dec",
+      "net_unit::checks::text_put",
+      "net_unit::checks::dotted_text",
+      "net_unit::checks::serialize4",
+      "net_unit::checks::serialize6",
+      "net_unit::checks::output_plan",
+      "net_unit::ip::write_text"
     ],
     "property": "Longest leftmost IPv6 zero run, digit conversion, actual output-capacity checks and bounded formatting.",
     "trust": "The C caller's address and output, as assumption I1 in docs/assumptions.md states it.",
@@ -6931,10 +6931,10 @@
       "inet_network"
     ],
     "anchors": [
-      "net::legacy::unpack_addr",
-      "net::legacy::octet",
-      "net::legacy::lex_accept",
-      "net::legacy::put_prefix",
+      "net_unit::legacy::unpack_addr",
+      "net_unit::legacy::octet",
+      "net_unit::legacy::lex_accept",
+      "net_unit::legacy::put_prefix",
       "intparse::scanner::scan"
     ],
     "classification": "checked-logic",
@@ -6947,8 +6947,8 @@
       "inet_ntoa"
     ],
     "anchors": [
-      "net::checks::serialize4",
-      "net::checks::dotted_text"
+      "net_unit::checks::serialize4",
+      "net_unit::checks::dotted_text"
     ],
     "classification": "checked-logic",
     "property": "Four octets use the same bounded decimal serializer as inet_ntop.",
@@ -6961,7 +6961,7 @@
       "inet_netof"
     ],
     "anchors": [
-      "net::legacy::class_pair"
+      "net_unit::legacy::class_pair"
     ],
     "classification": "checked-logic",
     "property": "Exact native classful host and network masks, including the pinned raw by-value representation.",
@@ -6973,7 +6973,7 @@
       "inet_makeaddr"
     ],
     "anchors": [
-      "net::legacy::class_join"
+      "net_unit::legacy::class_join"
     ],
     "classification": "checked-logic",
     "property": "Native by-value network and host bit union for all u32 inputs.",
@@ -8322,8 +8322,8 @@
       "ns_get16"
     ],
     "anchors": [
-      "net::wire::decode16",
-      "net::wire::load16"
+      "net_unit::wire::decode16",
+      "net_unit::wire::load16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8335,8 +8335,8 @@
       "ns_get32"
     ],
     "anchors": [
-      "net::wire::decode32",
-      "net::wire::load32"
+      "net_unit::wire::decode32",
+      "net_unit::wire::load32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8348,8 +8348,8 @@
       "ns_put16"
     ],
     "anchors": [
-      "net::wire::encode16",
-      "net::wire::store16"
+      "net_unit::wire::encode16",
+      "net_unit::wire::store16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8361,8 +8361,8 @@
       "ns_put32"
     ],
     "anchors": [
-      "net::wire::encode32",
-      "net::wire::store32"
+      "net_unit::wire::encode32",
+      "net_unit::wire::store32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8374,8 +8374,8 @@
       "dn_skipname"
     ],
     "anchors": [
-      "net::wire_names::octets",
-      "net::wire_names::skip"
+      "net_unit::wire_names::octets",
+      "net_unit::wire_names::skip"
     ],
     "classification": "checked-logic",
     "property": "Bounded wire extent traversal with cursor finishing at a terminating octet or two-octet reference.",
@@ -8391,17 +8391,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::wire_records::flags",
-      "net::wire_records::choose_index",
-      "net::wire_records::record_start",
-      "net::wire_records::next_record",
-      "net::wire_records::following_index",
-      "net::wire_records::skip",
-      "net::wire::decode16",
-      "net::wire::decode32",
-      "net::wire_records::parse",
-      "net::wire_records::layout",
-      "net::wire_records::tail"
+      "net_unit::wire_records::flags",
+      "net_unit::wire_records::choose_index",
+      "net_unit::wire_records::record_start",
+      "net_unit::wire_records::next_record",
+      "net_unit::wire_records::following_index",
+      "net_unit::wire_records::skip",
+      "net_unit::wire::decode16",
+      "net_unit::wire::decode32",
+      "net_unit::wire_records::parse",
+      "net_unit::wire_records::layout",
+      "net_unit::wire_records::tail"
     ],
     "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
     "trust": "The C caller's message, handle and record; plain Rust stores the results field by field.",
@@ -8413,19 +8413,19 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::wire_comp::ascii_label",
-      "net::wire_comp::text_marks",
-      "net::wire_comp::pointer",
-      "net::wire_comp::wire_marks",
-      "net::wire_comp::label_equal",
-      "net::wire_comp::matching",
-      "net::wire_comp::extent",
-      "net::wire_comp::wire_ref",
-      "net::wire_comp::wire_image",
-      "net::wire_comp::append_hint",
-      "net::wire_comp::improved",
-      "net::wire_comp::compress",
-      "net::wire_comp::remember"
+      "net_unit::wire_comp::ascii_label",
+      "net_unit::wire_comp::text_marks",
+      "net_unit::wire_comp::pointer",
+      "net_unit::wire_comp::wire_marks",
+      "net_unit::wire_comp::label_equal",
+      "net_unit::wire_comp::matching",
+      "net_unit::wire_comp::extent",
+      "net_unit::wire_comp::wire_ref",
+      "net_unit::wire_comp::wire_image",
+      "net_unit::wire_comp::append_hint",
+      "net_unit::wire_comp::improved",
+      "net_unit::wire_comp::compress",
+      "net_unit::wire_comp::remember"
     ],
     "property": "Delimited label ranges, bounded traversed prefix, exact byte-equal longest suffix for an observed name, checked output extent and local length/body/wire reference/terminator, and reserve of the hint-table terminator slot.",
     "trust": "The C caller's string, output and table, as assumptions I1 and I6 in docs/assumptions.md state.",
@@ -8437,9 +8437,9 @@
       "ns_name_uncompress"
     ],
     "anchors": [
-      "net::wire_names::target",
-      "net::wire_names::label",
-      "net::wire_names::expand"
+      "net_unit::wire_names::target",
+      "net_unit::wire_names::label",
+      "net_unit::wire_names::expand"
     ],
     "classification": "checked-logic",
     "property": "Exact reference offsets, preserved original wire endpoint, bounded output cursor and label ranges with room for NUL.",
@@ -8504,10 +8504,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "subopt::first",
-      "subopt::cursor",
-      "subopt::prefix",
-      "subopt::match_key"
+      "misc::subopt::first",
+      "misc::subopt::cursor",
+      "misc::subopt::prefix",
+      "misc::subopt::match_key"
     ],
     "property": "Verified first token separator, exact next cursor, key match and value offset bounds.",
     "trust": "Raw C pointer and buffer ownership, null-terminated pointer array and exact primitive copies.",
@@ -8840,12 +8840,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "mo::table_room",
-      "mo::extent",
-      "mo::index_offset",
-      "mo::pin_room",
-      "mo::search_mid",
-      "mo::step_search"
+      "text::mo::table_room",
+      "text::mo::extent",
+      "text::mo::index_offset",
+      "text::mo::pin_room",
+      "text::mo::search_mid",
+      "text::mo::step_search"
     ],
     "property": "Executable GNU MO interval bounds, row indexing and shrinking legacy search branches.",
     "trust": "Coherent immutable C catalog buffer and C key string. Scalar byte comparisons and raw pointer publication remain checked only by Rust bounds and differential tests.",
@@ -8870,9 +8870,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "mo::extent",
-      "mo::table_room",
-      "mo::index_offset",
+      "text::mo::extent",
+      "text::mo::table_room",
+      "text::mo::index_offset",
       "cat::gettext::index_ok",
       "pleval::value::binary",
       "cat::gettext::delivery_category",
@@ -9073,11 +9073,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "protocol::take",
-      "protocol::same",
-      "protocol::find_id",
-      "protocol::find_name",
-      "protocol::plan"
+      "net::protocol::take",
+      "net::protocol::same",
+      "net::protocol::find_id",
+      "net::protocol::find_name",
+      "net::protocol::plan"
     ],
     "property": "Exact cursor saturation, index safety, first-match-or-miss linear search and last-published result plan in executable protocol lookup. Compile-time certificate for ordered ID and complete NUL-terminated entry literals.",
     "trust": "Borrowed C lifetime and serialization, static table data and C-string pointer provenance.",
@@ -9482,9 +9482,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::ether_checked::octet",
-      "net::ether_checked::valid_delim",
-      "net::ether_checked::end_ok"
+      "net_unit::ether_checked::octet",
+      "net_unit::ether_checked::valid_delim",
+      "net_unit::ether_checked::end_ok"
     ],
     "property": "Base-16 parsed value fits exactly in an octet; separator and terminal-NUL gates match the supported syntax.",
     "trust": "Native strtoul contract, C pointer and end-pointer association, raw copy, errno effects and exclusive static-storage lifetime are not proved here.",
@@ -9497,8 +9497,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::ether_checked::hex_pair",
-      "net::ether_checked::field_offset"
+      "net_unit::ether_checked::hex_pair",
+      "net_unit::ether_checked::field_offset"
     ],
     "property": "Each uppercase hexadecimal pair reconstructs the original octet; all six three-byte positions and intermediate terminators fit the 18-byte output.",
     "trust": "C input/output buffers, optional overlap order, static-storage exclusion and raw writes are not proved.",

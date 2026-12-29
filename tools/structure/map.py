@@ -712,14 +712,21 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
         "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults()) };\n    0"),
         "__pthread_key_atfork": ("keys", "", "keys::atfork(who)"),
     }
+    bridges.update({
+        "__velc_mo_translation": ("mo", r" -> \*const u8", "unsafe { velc_text::mo::translation(data, size, key, key_size, out) }"),
+        "__mo_lookup": ("mo", r" -> \*const c_char", "unsafe { velc_text::mo::lookup(data, size, key) }"),
+    })
     for name, (part, result, call) in bridges.items():
+        header = "libintl" if part == "mo" else "pthread"
         body = rf'fn {name}\([^)]*\){result}\s*\{{\s*{re.escape(call)}\s*\}}'
-        if not re.search(body, code("crates/velc-c/src/pthread.rs")):
+        if not re.search(body, code(f"crates/velc-c/src/{header}.rs")):
             wrong.append(f"not a forwarding entry: {name}")
+        # The loader hides __mo_lookup at the final link, not in the archive.
+        visibility = "DEFAULT" if name == "__mo_lookup" else "HIDDEN"
         for arch, objects in symbols.items():
-            if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
-                wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
-        place["bridge", name], step["bridge", name], module["bridge", name] = "velc-thread", 5, part
+            if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == visibility and r[5] for r in objects.get("velc-c", [])):
+                wrong.append(f"no {visibility.lower()} definition of {name} in velc-c on {arch}")
+        place["bridge", name], step["bridge", name], module["bridge", name] = ("velc-text", 16, "") if part == "mo" else ("velc-thread", 5, part)
     needs = collections.defaultdict(set)
     for unit, other, kind, name, _, how in links:
         if kind == "call" and how != "compiler" and name not in hooks:

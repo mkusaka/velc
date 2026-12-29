@@ -249,8 +249,8 @@ __mkostemps	aarch64	temp	code	mkostemps	!system-call __errno_location velc_temp:
 __mkostemps	x86_64	temp	code	mkostemps	!system-call __errno_location velc_temp::tempfile::create
 __mmap	aarch64	linux	code	mmap	!system-call __errno_location velc_lock::vm::WORDS
 __mmap	x86_64	linux	code	mmap	!system-call __errno_location velc_lock::vm::WORDS
-__mo_lookup	aarch64	mo	code	-	<velc_mo::Mo>::translation strlen
-__mo_lookup	x86_64	mo	code	-	<velc_mo::Mo>::translation strlen
+__mo_lookup	aarch64	velc_c	code	-	<velc_text::mo::Mo>::translation strlen
+__mo_lookup	x86_64	velc_c	code	-	<velc_text::mo::Mo>::translation strlen
 __month_to_secs	aarch64	civil	code	-	-
 __month_to_secs	x86_64	civil	code	-	-
 __mprotect	aarch64	linux	code	mprotect	!system-call __errno_location velc_base::auxv::value
@@ -588,8 +588,8 @@ __velc_memalign	aarch64	velc_alloc	code	memalign	aligned_alloc
 __velc_memalign	x86_64	velc_alloc	code	memalign	aligned_alloc
 __velc_mntent_fork_gate	aarch64	mntent	code	-	!system-call velc_lock::sleeping::wait velc_mntent::SCRATCH
 __velc_mntent_fork_gate	x86_64	process	code	-	-
-__velc_mo_translation	aarch64	mo	code	-	<velc_mo::Mo>::translation
-__velc_mo_translation	x86_64	mo	code	-	<velc_mo::Mo>::translation
+__velc_mo_translation	aarch64	velc_c	code	-	<velc_text::mo::Mo>::translation
+__velc_mo_translation	x86_64	velc_c	code	-	<velc_text::mo::Mo>::translation
 __velc_mq_open_impl	aarch64	posixmq	code	-	!system-call __errno_location
 __velc_mq_open_impl	x86_64	posixmq	code	-	!system-call __errno_location
 __velc_mremap	aarch64	linux	code	-	!system-call __errno_location velc_lock::vm::WORDS
@@ -1268,8 +1268,8 @@ dlopen	aarch64	dl	code	__velc_dl_static	__velc_free __velc_malloc snprintf
 dlopen	x86_64	dl	code	__velc_dl_static	__velc_free __velc_malloc snprintf
 dlsym	aarch64	dl	code	-	__velc_dlsym
 dlsym	x86_64	dl	code	-	__velc_dlsym
-dn_comp	aarch64	net	code	-	memcpy velc_net::wire_comp::improved
-dn_comp	x86_64	net	code	-	memcpy velc_net::wire_comp::improved
+dn_comp	aarch64	net	code	-	memcpy velc_net_unit::wire_comp::improved
+dn_comp	x86_64	net	code	-	memcpy velc_net_unit::wire_comp::improved
 dn_expand	aarch64	net	code	__dn_expand	-
 dn_expand	x86_64	net	code	__dn_expand	-
 dn_skipname	aarch64	net	code	-	-
@@ -1306,8 +1306,8 @@ endmntent	aarch64	mntent	code	-	fclose
 endmntent	x86_64	mntent	code	-	fclose
 endnetent	aarch64	netdb	code	endhostent	-
 endnetent	x86_64	netdb	code	endhostent	-
-endprotoent	aarch64	protocol	code	-	velc_protocol::CURSOR
-endprotoent	x86_64	protocol	code	-	velc_protocol::CURSOR
+endprotoent	aarch64	velc_c	code	-	velc_net::protocol::CURSOR
+endprotoent	x86_64	velc_c	code	-	velc_net::protocol::CURSOR
 endpwent	aarch64	accounts	code	setpwent	fclose velc_accounts::PW_FILE
 endpwent	x86_64	accounts	code	setpwent	fclose velc_accounts::PW_FILE
 endservent	aarch64	netdb	code	-	-
@@ -1350,16 +1350,16 @@ err	aarch64	stdio	code	-	verr
 err	x86_64	stdio	code	-	verr
 errx	aarch64	stdio	code	-	verrx
 errx	x86_64	stdio	code	-	verrx
-ether_aton	aarch64	net	code	-	ether_aton_r velc_net::ether::ATON
-ether_aton	x86_64	net	code	-	ether_aton_r velc_net::ether::ATON
+ether_aton	aarch64	net	code	-	ether_aton_r velc_net_unit::ether::ATON
+ether_aton	x86_64	net	code	-	ether_aton_r velc_net_unit::ether::ATON
 ether_aton_r	aarch64	net	code	-	strtoul
 ether_aton_r	x86_64	net	code	-	strtoul
 ether_hostton	aarch64	net	code	-	-
 ether_hostton	x86_64	net	code	-	-
 ether_line	aarch64	net	code	-	-
 ether_line	x86_64	net	code	-	-
-ether_ntoa	aarch64	net	code	-	ether_ntoa_r velc_net::ether::NTOA
-ether_ntoa	x86_64	net	code	-	ether_ntoa_r velc_net::ether::NTOA
+ether_ntoa	aarch64	net	code	-	ether_ntoa_r velc_net_unit::ether::NTOA
+ether_ntoa	x86_64	net	code	-	ether_ntoa_r velc_net_unit::ether::NTOA
 ether_ntoa_r	aarch64	net	code	-	-
 ether_ntoa_r	x86_64	net	code	-	-
 ether_ntohost	aarch64	net	code	-	-
@@ -1808,12 +1808,12 @@ getppid	aarch64	runtime	code	-	!system-call
 getppid	x86_64	runtime	code	-	!system-call
 getpriority	aarch64	procfd	code	-	!system-call __errno_location
 getpriority	x86_64	procfd	code	-	!system-call __errno_location
-getprotobyname	aarch64	protocol	code	-	strlen velc_protocol::ALIASES velc_protocol::CURSOR
-getprotobyname	x86_64	protocol	code	-	strlen velc_protocol::ALIASES velc_protocol::CURSOR velc_protocol::RESULT
-getprotobynumber	aarch64	protocol	code	-	velc_protocol::ALIASES velc_protocol::CURSOR
-getprotobynumber	x86_64	protocol	code	-	velc_protocol::ALIASES velc_protocol::CURSOR velc_protocol::RESULT
-getprotoent	aarch64	protocol	code	-	velc_protocol::CURSOR
-getprotoent	x86_64	protocol	code	-	velc_protocol::ALIASES velc_protocol::CURSOR velc_protocol::RESULT
+getprotobyname	aarch64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotobyname	x86_64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotobynumber	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotobynumber	x86_64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotoent	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotoent	x86_64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
 getpwent	aarch64	accounts	code	-	fopen velc_accounts::PW velc_accounts::PW_FILE velc_accounts::iterate_pw
 getpwent	x86_64	accounts	code	-	fopen velc_accounts::PW velc_accounts::PW_FILE velc_accounts::iterate_pw
 getpwnam	aarch64	accounts	code	-	__errno_location free strlen velc_accounts::PW velc_accounts::lookup_pw
@@ -1858,8 +1858,8 @@ getspnam	aarch64	shadow	code	-	__errno_location getspnam_r malloc velc_shadow::g
 getspnam	x86_64	shadow	code	-	__errno_location getspnam_r malloc velc_shadow::getspnam::RECORD velc_shadow::getspnam::TEXT
 getspnam_r	aarch64	shadow	code	-	!system-call __errno_location __velc_syscall_cp _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen strlen velc_shadow::close_stream
 getspnam_r	x86_64	shadow	code	-	!system-call __errno_location __velc_syscall_cp _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen memset strlen velc_shadow::close_stream
-getsubopt	aarch64	subopt	code	-	strlen
-getsubopt	x86_64	subopt	code	-	strlen
+getsubopt	aarch64	velc_c	code	-	strlen
+getsubopt	x86_64	velc_c	code	-	strlen
 gettext	aarch64	textdomain	code	-	dgettext
 gettext	x86_64	textdomain	code	-	dgettext
 gettid	aarch64	linux	code	-	!system-call __errno_location
@@ -1976,12 +1976,12 @@ inet_netof	aarch64	net	code	-	-
 inet_netof	x86_64	net	code	-	-
 inet_network	aarch64	net	code	-	__inet_aton
 inet_network	x86_64	net	code	-	__inet_aton
-inet_ntoa	aarch64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text velc_net::legacy::NTOA
-inet_ntoa	x86_64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text velc_net::legacy::NTOA
-inet_ntop	aarch64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text
-inet_ntop	x86_64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text
-inet_pton	aarch64	net	code	-	__errno_location memcpy strnlen velc_net::checks::expand_groups velc_net::checks::finish6 velc_net::checks::ipv4
-inet_pton	x86_64	net	code	-	__errno_location memcpy strnlen velc_net::checks::expand_groups velc_net::checks::finish6 velc_net::checks::ipv4
+inet_ntoa	aarch64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text velc_net_unit::legacy::NTOA
+inet_ntoa	x86_64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text velc_net_unit::legacy::NTOA
+inet_ntop	aarch64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text
+inet_ntop	x86_64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text
+inet_pton	aarch64	net	code	-	__errno_location memcpy strnlen velc_net_unit::checks::expand_groups velc_net_unit::checks::finish6 velc_net_unit::checks::ipv4
+inet_pton	x86_64	net	code	-	__errno_location memcpy strnlen velc_net_unit::checks::expand_groups velc_net_unit::checks::finish6 velc_net_unit::checks::ipv4
 init_module	aarch64	sysadmin	code	-	!system-call __errno_location
 init_module	x86_64	sysadmin	code	-	!system-call __errno_location
 initgroups	aarch64	setxid	code	-	!system-call __errno_location __velc_synccall free getgrouplist malloc velc_setxid::change
@@ -2460,14 +2460,14 @@ ns_initparse	aarch64	net	code	-	__errno_location
 ns_initparse	x86_64	net	code	-	__errno_location
 ns_name_uncompress	aarch64	net	code	-	__dn_expand __errno_location
 ns_name_uncompress	x86_64	net	code	-	__dn_expand __errno_location
-ns_parserr	aarch64	net	code	-	__errno_location velc_net::wire_records::skip
-ns_parserr	x86_64	net	code	-	__errno_location velc_net::wire_records::skip
+ns_parserr	aarch64	net	code	-	__errno_location velc_net_unit::wire_records::skip
+ns_parserr	x86_64	net	code	-	__errno_location velc_net_unit::wire_records::skip
 ns_put16	aarch64	net	code	-	-
 ns_put16	x86_64	net	code	-	-
 ns_put32	aarch64	net	code	-	-
 ns_put32	x86_64	net	code	-	-
-ns_skiprr	aarch64	net	code	-	__errno_location velc_net::wire_records::skip
-ns_skiprr	x86_64	net	code	-	__errno_location velc_net::wire_records::skip
+ns_skiprr	aarch64	net	code	-	__errno_location velc_net_unit::wire_records::skip
+ns_skiprr	x86_64	net	code	-	__errno_location velc_net_unit::wire_records::skip
 ntohl	aarch64	net	code	-	-
 ntohl	x86_64	net	code	-	-
 ntohs	aarch64	net	code	-	-
@@ -3128,8 +3128,8 @@ setpgrp	aarch64	dirfd	code	-	!system-call __errno_location
 setpgrp	x86_64	dirfd	code	-	!system-call __errno_location
 setpriority	aarch64	procfd	code	-	!system-call __errno_location
 setpriority	x86_64	procfd	code	-	!system-call __errno_location
-setprotoent	aarch64	protocol	code	-	velc_protocol::CURSOR
-setprotoent	x86_64	protocol	code	-	velc_protocol::CURSOR
+setprotoent	aarch64	velc_c	code	-	velc_net::protocol::CURSOR
+setprotoent	x86_64	velc_c	code	-	velc_net::protocol::CURSOR
 setpwent	aarch64	accounts	code	endpwent	fclose velc_accounts::PW_FILE
 setpwent	x86_64	accounts	code	endpwent	fclose velc_accounts::PW_FILE
 setregid	aarch64	setxid	code	-	!system-call __errno_location __velc_synccall velc_setxid::change

@@ -49,7 +49,6 @@ unit makeshim	velc-os	2	9
 unit mb	velc-text	3	16		
 unit memadvice	velc-os	2	8		
 unit mntent	velc-misc	3	20		a table in a file, read through a stream
-unit mo	velc-text	3	16		
 unit mqnotify	velc-os	2	10		
 unit msg	velc-os	2	9		
 unit namedsem	velc-os	2	7		
@@ -62,7 +61,6 @@ unit postimer	velc-os	2	10
 unit pow80	velc-math	3	15		
 unit process	velc-os	2	7		
 unit procfd	velc-os	2	9		
-unit protocol	velc-net	3	19		
 unit quad	velc-math	3	15		
 unit random	velc-os	2	7		
 unit regex	velc-misc	3	21		nothing below uses it, except four files in velc-base
@@ -80,7 +78,6 @@ unit stdio	velc-stdio	3	18
 unit strftime	velc-text	3	17		
 unit strptime	velc-text	3	17		
 unit strtod	velc-text	3	16		
-unit subopt	velc-misc	3	21		as getopt
 unit sync	velc-thread	2	6	rwlock	
 unit sysadmin	velc-os	2	10		
 unit temp	velc-os	2	9		
@@ -155,8 +152,8 @@ name crates/velc-rt/src/lib.rs:fsync	velc-os	2	8		plain calls of the kernel; the
 name crates/velc-rt/src/lib.rs:__velc_open	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_openat	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:current_tp	velc-base	1	1		errno is at a place from the thread pointer
-file crates/velc-net/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
-file crates/velc-net/src/sockmark.rs	velc-os	2	9		as sockets.rs
+file crates/velc-net_unit/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
+file crates/velc-net_unit/src/sockmark.rs	velc-os	2	9		as sockets.rs
 file crates/velc-thread_meta/src/nice.rs	velc-os	2	9		a call for the process, beside getpriority
 name crates/velc-tmpfile/src/standalone.rs:tmpfile	velc-stdio	3	18		makes a stream
 name crates/velc-stdio/src/err.rs:herror	velc-net	3	19		the only use of the resolver in stdio

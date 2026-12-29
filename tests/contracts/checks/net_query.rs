@@ -1,4 +1,4 @@
-//! hooks: net crates/velc-net/src/query.rs
+//! hooks: net crates/velc-net_unit/src/query.rs
 use super::*;
 use crate::pbt::*;
 

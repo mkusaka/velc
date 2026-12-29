@@ -256,12 +256,12 @@ crates/velc-mem/src/transfer.rs:fixed	pbt	core/fixed_group	ok
 crates/velc-mem/src/transfer.rs:pair	pbt	core/endpoint_windows	ok	
 crates/velc-msg/src/standalone.rs:clear_pads	pbt	msg/message_padding	ok	
 crates/velc-msg/src/standalone.rs:send_one	pbt	msg/one_message	ok	
-crates/velc-net/src/ether.rs:octet_at	pbt	net/address_octet	ok	no ensures; the check follows the words beside the function
-crates/velc-net/src/legacy.rs:unsigned	pbt	net/net_unsigned	ok	
-crates/velc-net/src/query.rs:clock	pbt	net/wall_clock	ok	no ensures; the check follows the words beside the function
-crates/velc-net/src/sockets.rs:control	pbt	net/pair_of_sockets	ok	no ensures; the check follows the words beside the function
-crates/velc-net/src/sockets.rs:new_pair	pbt	net/pair_of_sockets	ok	
-crates/velc-net/src/sockmark.rs:ask	pbt	net/urgent_mark	ok	no ensures; the check follows the words beside the function
+crates/velc-net_unit/src/ether.rs:octet_at	pbt	net/address_octet	ok	no ensures; the check follows the words beside the function
+crates/velc-net_unit/src/legacy.rs:unsigned	pbt	net/net_unsigned	ok	
+crates/velc-net_unit/src/query.rs:clock	pbt	net/wall_clock	ok	no ensures; the check follows the words beside the function
+crates/velc-net_unit/src/sockets.rs:control	pbt	net/pair_of_sockets	ok	no ensures; the check follows the words beside the function
+crates/velc-net_unit/src/sockets.rs:new_pair	pbt	net/pair_of_sockets	ok	
+crates/velc-net_unit/src/sockmark.rs:ask	pbt	net/urgent_mark	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/local.rs:close_file	pbt	netdb/services_file	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/local.rs:fill	pbt	netdb/services_file	ok	
 crates/velc-netdb/src/local.rs:open_file	pbt	netdb/services_file	ok	no ensures; the check follows the words beside the function

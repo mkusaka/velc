@@ -1,5 +1,3 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
 use core::ffi::{CStr, c_char};
 use core::ptr;
 use vstd::prelude::*;
@@ -116,6 +114,7 @@ fn find_id(table:&[(i32,&[u8])],key:i32)->(r:Option<usize>)
     }
     None
 }
+#[inline]
 fn find_name(table:&[(i32,&[u8])],key:&[u8])->(r:Option<usize>)
     ensures
         r.is_some() ==> r.unwrap()<table@.len() && table@[r.unwrap() as int].1@==key@,
@@ -153,21 +152,21 @@ fn plan(start: Option<usize>, n:usize) -> (p:(usize,Option<usize>,bool))
 /// # Safety
 /// The non-reentrant protocol APIs and borrowed result objects must be
 /// externally serialized. Optional stayopen is ignored by this profile.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn setprotoent(_stayopen: i32) {
+#[inline]
+pub unsafe fn setprotoent(_stayopen: i32) {
     unsafe { (&raw mut CURSOR).write(0) };
 }
 /// # Safety
 /// The non-reentrant protocol APIs and borrowed results require serialization.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn endprotoent() {
+#[inline]
+pub unsafe fn endprotoent() {
     unsafe { (&raw mut CURSOR).write(0) };
 }
 /// # Safety
 /// Calls and subsequent use of the borrowed record must be serialized.
 /// The string in the record is read-only.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn getprotoent() -> *mut ProtoEnt {
+#[inline]
+pub unsafe fn getprotoent() -> *mut ProtoEnt {
     let cur = unsafe { (&raw const CURSOR).read() };
     let Some((idx, next)) = take(cur, TABLE.len()) else {
         return ptr::null_mut();
@@ -206,14 +205,14 @@ unsafe fn finish(found: Option<usize>) -> *mut ProtoEnt {
 /// # Safety
 /// Name is a readable NUL-terminated string; borrowed protocol API storage
 /// is externally serialized as in getprotoent.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn getprotobyname(name: *const c_char) -> *mut ProtoEnt {
+#[inline]
+pub unsafe fn getprotobyname(name: *const c_char) -> *mut ProtoEnt {
     let bytes = unsafe { CStr::from_ptr(name) }.to_bytes_with_nul();
     unsafe { finish(find_name(&TABLE, bytes)) }
 }
 /// # Safety
 /// Borrowed protocol API storage is externally serialized as in getprotoent.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn getprotobynumber(id: i32) -> *mut ProtoEnt {
+#[inline]
+pub unsafe fn getprotobynumber(id: i32) -> *mut ProtoEnt {
     unsafe { finish(find_id(&TABLE, id)) }
 }

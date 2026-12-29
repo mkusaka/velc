@@ -1,12 +1,9 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr::null,
     slice,
 };
 use vstd::prelude::*;
-core::arch::global_asm!(".hidden __velc_mo_translation");
 verus! {
 fn extent(n:usize,at:usize,len:usize)->(r:bool)
     ensures r==((at as int+len as int) < n as int),
@@ -64,6 +61,7 @@ struct Mo<'a> {
 impl<'a> Mo<'a> {
     /// The revision is not looked at, and any other magic number counts as a
     /// swapped one, as in the reference.
+    #[inline]
     fn parse(data: &'a [u8]) -> Option<Self> {
         let swap = !matches!(data.get(..4)?, [0xde, 0x12, 0x04, 0x95]);
         let mut m = Self {
@@ -125,8 +123,8 @@ fn input_ok(data: *const u8, size: usize) -> bool {
 ///
 /// # Safety
 /// The data and key spans must be live, read-only objects, with an independent writable size output.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_mo_translation(
+#[inline]
+pub unsafe fn translation(
     data: *const u8,
     size: usize,
     key: *const u8,
@@ -148,12 +146,8 @@ pub unsafe extern "C" fn __velc_mo_translation(
 }
 /// # Safety
 /// The data is a live immutable byte object of size bytes; key is a valid C string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __mo_lookup(
-    data: *const c_void,
-    size: usize,
-    key: *const c_char,
-) -> *const c_char {
+#[inline]
+pub unsafe fn lookup(data: *const c_void, size: usize, key: *const c_char) -> *const c_char {
     if !input_ok(data.cast(), size) || key.is_null() {
         return null();
     }

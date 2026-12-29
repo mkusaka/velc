@@ -5,14 +5,14 @@ cd "$ROOT"
 t=$(mktemp -d); trap 'rm -rf -- "$t"' EXIT
 for mutation in threshold offset; do
     mkdir "$t/$mutation"
-    cp crates/velc-net/src/*.rs "$t/$mutation/"
+    cp crates/velc-net_unit/src/*.rs "$t/$mutation/"
     sed -i "s|\.\./\.\./velc-|$ROOT/crates/velc-|" "$t/$mutation/standalone.rs"
     p=$t/$mutation/ether_checked.rs
     case $mutation in
         threshold) sed -i 's/if n <= 255 { Some/if n <= 254 { Some/' "$p" ;;
         offset) sed -i 's/Some(3 \* i)/Some(2 * i)/' "$p" ;;
     esac
-    if verus --compile --crate-name velc_net --crate-type=lib --edition 2024 \
+    if verus --compile --crate-name velc_net_unit --crate-type=lib --edition 2024 \
        --emit obj -C panic=abort "$t/$mutation/standalone.rs" \
        -o "$t/$mutation.o" >"$t/$mutation.log" 2>&1; then
         echo "Verus accepted $mutation" >&2; exit 1

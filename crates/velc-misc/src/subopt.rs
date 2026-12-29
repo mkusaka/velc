@@ -1,5 +1,3 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
 use core::{
     ffi::{CStr, c_char},
     ptr, slice,
@@ -39,6 +37,7 @@ fn prefix(b:&[u8],k:&[u8])->(r:bool)
  }
  true
 }
+#[inline]
 fn match_key(b:&[u8],k:&[u8])->(r:(bool,Option<usize>))
  ensures r.0==(k.len()<=b.len() && (forall|i:int| 0<=i<k.len() ==> #[trigger] k[i]==b[i]) &&
                   (k.len()==b.len() || b[k.len() as int]==61)),
@@ -53,8 +52,8 @@ fn match_key(b:&[u8],k:&[u8])->(r:(bool,Option<usize>))
 /// # Safety
 /// Input is a writable C string, keys a readable NULL-terminated pointer
 /// array of readable C strings, and opt/value writable pointer slots.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn getsubopt(
+#[inline]
+pub unsafe fn getsubopt(
     opt: *mut *mut c_char,
     keys: *const *mut c_char,
     value: *mut *mut c_char,
