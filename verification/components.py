@@ -15,7 +15,6 @@ STATIC = {
     "intparse": "intparse",
     "wintparse": "wintparse",
     "strtod": "strtod",
-    "signal": "signal",
     "linux": "linux",
     "inotify": "inotify",
     "memadvice": "memadvice",

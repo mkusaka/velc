@@ -59,7 +59,7 @@ scandir	velc_dirfd	scandir/crates/velc-dirfd/src/standalone.rs	scandir/crates/ve
 search	velc	crates/velc-ffi/src/lib.rs	crates/velc-string/src/verified_find.rs	crates/velc-string/src/verified_find.rs
 search_probe	velc_search	search_probe/crates/velc-search/src/standalone.rs	search_probe/crates/velc-search/src/standalone.rs	crates/velc-search/src/standalone.rs
 selection	velc_sel	selection/standalone.rs	selection/selection.rs	crates/velc-math/src/selection.rs
-signal	velc_signal	signal/crates/velc-signal/src/standalone.rs	signal/crates/velc-signal/src/standalone.rs	crates/velc-signal/src/standalone.rs
+signal	velc_thread	signal/crates/velc-thread/src/lib.rs	signal/crates/velc-thread/src/signal.rs	crates/velc-thread/src/signal.rs
 sincos-trig	velc_trig	sincos-trig/standalone.rs	sincos-trig/standalone.rs	crates/velc-trig/src/standalone.rs
 sincos-trig32	velc_trig32	sincos-trig32/standalone.rs	sincos-trig32/standalone.rs	crates/velc-trig32/src/standalone.rs
 sort	velc	crates/velc-ffi/src/lib.rs	crates/velc-sort/src/lib.rs	crates/velc-sort/src/lib.rs

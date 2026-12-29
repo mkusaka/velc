@@ -261,9 +261,6 @@ units = {
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
                    "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
     }),
-    "signal": (26, {
-        "": "supported_sig errno kernel_flags min_alt_stack userspace_flags stack_error mask_for_abort legacy_bit restart_edit mask_operation pause_word previous_hold",
-    }),
     "stdio": (700, {
         "sink": ("claim others none reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal send Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
@@ -563,7 +560,8 @@ crate_words = {
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
-    "velc-c/src/signal.rs": {"unsafe": 51, "extern": 21, "no_mangle": 21, "verifier::assume_unsupported_attributes": 2},
+    "velc-thread/src/signal.rs": {"unsafe": 31, "extern": 2, "global_asm!": 2, "asm!": 5, "no_mangle": 3, "assume_init": 1},
+    "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
     "velc-c/src/pthread.rs": {"unsafe": 90, "extern": 32, "no_mangle": 32, "global_asm!": 3, "link_section": 7,
                               "verifier::assume_unsupported_attributes": 4},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
@@ -687,7 +685,7 @@ BOOT = ("Window::from Window::covers Image::writable headers map_at image ordina
 MATH = "sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
-crate_proofs = {**{("velc-thread", m): (100, ATTRIBUTES + " sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
+crate_proofs = {**{("velc-thread", m): (126, ATTRIBUTES + " signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (137, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),

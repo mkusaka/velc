@@ -66,8 +66,6 @@ crates/velc-mqnotify/src/standalone.rs	mq_notify	pthread_attr_init		mqnotify
 crates/velc-mqnotify/src/standalone.rs	mq_notify	pthread_attr_setdetachstate		mqnotify
 crates/velc-postimer/src/callback.rs	create	pthread_attr_init		postimer
 crates/velc-postimer/src/callback.rs	create	pthread_attr_setdetachstate		postimer
-crates/velc-signal/src/standalone.rs	change_legacy_mask	sigprocmask		signal
-crates/velc-signal/src/standalone.rs	sigpause	sigprocmask		signal
-crates/velc-signal/src/standalone.rs	sigset	sigprocmask		signal
 crates/velc-stdio/src/popen.rs	run	sigprocmask		stdio
-crates/velc-signal/src/standalone.rs	sigpause	sigsuspend		signal
+crates/velc-stdio/src/popen.rs	run	sigaction		stdio
+crates/velc-stdio/src/assert.rs	__assert_fail	abort		stdio

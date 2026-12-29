@@ -503,7 +503,7 @@ mkdir -p "$out"
 "$musl" -static -no-pie -o "$out/musl" "$out/smoke.o"
 ld -static -z noexecstack -Map="$out/velc.map" -o "$out/velc" \
     "$core/crt1.o" "$out/smoke.o" "$core/libvelc.a"
-grep -Fq "$core/libvelc.a(signal-" "$out/velc.map"
+grep -Fq "$core/libvelc.a(velc_c-sigaltstack" "$out/velc.map"
 test -z "$(nm -u "$out/velc")"
 if readelf -lW "$out/velc" | grep -E 'INTERP|DYNAMIC'; then exit 1; fi
 python3 - "$out" <<'PY'
