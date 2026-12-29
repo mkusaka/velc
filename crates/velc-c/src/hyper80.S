@@ -97,7 +97,7 @@ begin coshl,{cosh_route}
     fmulp st(1),st(0)
     jmp .Lcout
 .Lctiny:
-    fadd dword ptr [rip+.Lpow120]
+    fadd dword ptr [rip+.Lhyper_pow120]
     fstp tbyte ptr [rsp+32]
     fld1
     jmp .Lcout
@@ -172,7 +172,9 @@ begin tanhl,{tanh_route}
 1:
 done tanhl
 
-.section .rodata
+.purgem begin
+.purgem done
+.section .rodata.hyper80,"a",@progbits
 .p2align 4
 .Lhalf80:
     .quad 0x8000000000000000
@@ -180,6 +182,6 @@ done tanhl
 .Lhalf: .long 0x3f000000
 .Ltwo: .long 0x40000000
 .Lnegtwo: .long 0xc0000000
-.Lpow120: .long 0x7b800000
+.Lhyper_pow120: .long 0x7b800000
 .Lneg120: .long 0x03800000
 .section .note.GNU-stack,"",@progbits

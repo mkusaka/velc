@@ -154,14 +154,84 @@ core::arch::global_asm!(
     ".set dremf, remainderf"
 );
 
-use velc_base::defined;
+use velc_base::{defined, linked};
+linked! { expm1 expm1f }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sinh(x: f64) -> f64 {
+    velc_math::hyper::sinh(x, |v| exp(v), |v| expm1(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sinhf(x: f32) -> f32 {
+    velc_math::hyper::sinhf(x, |v| expf(v), |v| expm1f(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cosh(x: f64) -> f64 {
+    velc_math::hyper::cosh(x, |v| exp(v), |v| expm1(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn coshf(x: f32) -> f32 {
+    velc_math::hyper::coshf(x, |v| expf(v), |v| expm1f(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tanh(x: f64) -> f64 {
+    velc_math::hyper::tanh(x, |v| expm1(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tanhf(x: f32) -> f32 {
+    velc_math::hyper::tanhf(x, |v| expm1f(v))
+}
+
+unsafe extern "C" {
+    fn log1p(x: f64) -> f64;
+    fn log1pf(x: f32) -> f32;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn asinh(x: f64) -> f64 {
+    velc_math::invhyper::asinh(x, |v| log(v), |v| sqrt(v), |v| unsafe { log1p(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn asinhf(x: f32) -> f32 {
+    velc_math::invhyper::asinhf(x, |v| logf(v), |v| sqrtf(v), |v| unsafe { log1pf(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acosh(x: f64) -> f64 {
+    velc_math::invhyper::acosh(x, |v| log(v), |v| sqrt(v), |v| unsafe { log1p(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acoshf(x: f32) -> f32 {
+    velc_math::invhyper::acoshf(x, |v| logf(v), |v| sqrtf(v), |v| unsafe { log1pf(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn atanh(x: f64) -> f64 {
+    velc_math::invhyper::atanh(x, |v| unsafe { log1p(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn atanhf(x: f32) -> f32 {
+    velc_math::invhyper::atanhf(x, |v| unsafe { log1pf(v) })
+}
+
+// The inverse hyperbolic functions must still call a program's replacement.
 defined! { sqrt }
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn sqrt(x: f64) -> f64 {
     velc_math::sqrt::root64(x)
 }
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn sqrtf(x: f32) -> f32 {
     velc_math::sqrt::root32(x)
@@ -359,3 +429,23 @@ extern "C" fn cube_seed80(word: u32) -> u32 {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("cbrt80.S"),cube_plan=sym cube_plan80,cube_seed=sym cube_seed80);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn sinh_route(se: u16, w: u32) -> u32 {
+    velc_math::hyper80::sinh_route(se, w)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn cosh_route(se: u16, w: u32) -> u32 {
+    velc_math::hyper80::cosh_route(se, w)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn tanh_route(se: u16, w: u32) -> u32 {
+    velc_math::hyper80::tanh_route(se, w)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(
+    include_str!("hyper80.S"),
+    sinh_route=sym sinh_route,
+    cosh_route=sym cosh_route,
+    tanh_route=sym tanh_route
+);

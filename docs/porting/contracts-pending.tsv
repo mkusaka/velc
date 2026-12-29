@@ -67,4 +67,3 @@ malloc	crates/velc-textdomain/src/standalone.rs
 sqrt	crates/velc-bessel0/src/binary64_aarch64.rs
 sqrt	crates/velc-besseln/src/binary64_aarch64.rs
 sqrt	crates/velc-cexp/src/ctanh.rs
-sqrt	crates/velc-invhyper/src/standalone.rs

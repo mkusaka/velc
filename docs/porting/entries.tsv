@@ -868,10 +868,10 @@ acos	aarch64	core	code	-	-
 acos	x86_64	core	code	-	-
 acosf	aarch64	core	code	-	-
 acosf	x86_64	core	code	-	-
-acosh	aarch64	invhyper	code	-	log log1p sqrt
-acosh	x86_64	invhyper	code	-	log log1p sqrt
-acoshf	aarch64	invhyper	code	-	log1pf logf sqrtf
-acoshf	x86_64	invhyper	code	-	log1pf logf sqrtf
+acosh	aarch64	velc_c	code	-	log log1p sqrt
+acosh	x86_64	velc_c	code	-	log log1p sqrt
+acoshf	aarch64	velc_c	code	-	log1pf logf sqrtf
+acoshf	x86_64	velc_c	code	-	log1pf logf sqrtf
 acoshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow acosh
 acoshl	x86_64	invhyper80	code	-	log1pl logl sqrtl velc_invhyper80::acosh_route
 acosl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::inverse::ratio
@@ -911,10 +911,10 @@ asin	aarch64	core	code	-	-
 asin	x86_64	core	code	-	-
 asinf	aarch64	core	code	-	-
 asinf	x86_64	core	code	-	-
-asinh	aarch64	invhyper	code	-	log log1p sqrt
-asinh	x86_64	invhyper	code	-	log log1p sqrt
-asinhf	aarch64	invhyper	code	-	log1pf logf sqrtf
-asinhf	x86_64	invhyper	code	-	log1pf logf sqrtf
+asinh	aarch64	velc_c	code	-	log log1p sqrt
+asinh	x86_64	velc_c	code	-	log log1p sqrt
+asinhf	aarch64	velc_c	code	-	log1pf logf sqrtf
+asinhf	x86_64	velc_c	code	-	log1pf logf sqrtf
 asinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow asinh
 asinhl	x86_64	invhyper80	code	-	log1pl logl sqrtl velc_invhyper80::asinh_route
 asinl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::inverse::ratio
@@ -933,10 +933,10 @@ atan2l	aarch64	quad	code	-	velc_quad::inverse::atan2
 atan2l	x86_64	x87round	code	-	-
 atanf	aarch64	atan	code	-	-
 atanf	x86_64	atan	code	-	-
-atanh	aarch64	invhyper	code	-	log1p
-atanh	x86_64	invhyper	code	-	log1p
-atanhf	aarch64	invhyper	code	-	log1pf
-atanhf	x86_64	invhyper	code	-	log1pf
+atanh	aarch64	velc_c	code	-	log1p
+atanh	x86_64	velc_c	code	-	log1p
+atanhf	aarch64	velc_c	code	-	log1pf
+atanhf	x86_64	velc_c	code	-	log1pf
 atanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub log1p
 atanhl	x86_64	invhyper80	code	-	log1pl velc_invhyper80::atanh_route
 atanl	aarch64	quad	code	-	velc_quad::inverse::atan
@@ -1164,12 +1164,12 @@ cos	aarch64	trig	code	-	velc_trig::trig
 cos	x86_64	trig	code	-	velc_trig::trig
 cosf	aarch64	trig32	code	-	velc_trig32::trig
 cosf	x86_64	trig32	code	-	velc_trig32::trig
-cosh	aarch64	hyper	code	-	exp expm1
-cosh	x86_64	hyper	code	-	exp expm1
-coshf	aarch64	hyper	code	-	expf expm1f
-coshf	x86_64	hyper	code	-	expf expm1f
+cosh	aarch64	velc_c	code	-	exp expm1
+cosh	x86_64	velc_c	code	-	exp expm1
+coshf	aarch64	velc_c	code	-	expf expm1f
+coshf	x86_64	velc_c	code	-	expf expm1f
 coshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow cosh
-coshl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::cosh_route
+coshl	x86_64	velc_c	code	-	expl expm1l velc_c::math::cosh_route
 cosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
 cosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 cpow	aarch64	cpow	code	-	cexp clog velc_cpow::recover64
@@ -3250,12 +3250,12 @@ sincosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <ve
 sincosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 sinf	aarch64	trig32	code	-	velc_trig32::trig
 sinf	x86_64	trig32	code	-	velc_trig32::trig
-sinh	aarch64	hyper	code	-	exp expm1
-sinh	x86_64	hyper	code	-	exp expm1
-sinhf	aarch64	hyper	code	-	expf expm1f
-sinhf	x86_64	hyper	code	-	expf expm1f
+sinh	aarch64	velc_c	code	-	exp expm1
+sinh	x86_64	velc_c	code	-	exp expm1
+sinhf	aarch64	velc_c	code	-	expf expm1f
+sinhf	x86_64	velc_c	code	-	expf expm1f
 sinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow sinh
-sinhl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::sinh_route
+sinhl	x86_64	velc_c	code	-	expl expm1l velc_c::math::sinh_route
 sinl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
 sinl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 sleep	aarch64	posix	code	-	__errno_location __velc_syscall_cp
@@ -3446,12 +3446,12 @@ tan	aarch64	trig	code	-	velc_trig::large velc_trig::medium
 tan	x86_64	trig	code	-	velc_trig::large velc_trig::medium
 tanf	aarch64	trig32	code	-	velc_trig32::large velc_trig32::medium
 tanf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
-tanh	aarch64	hyper	code	-	expm1
-tanh	x86_64	hyper	code	-	expm1
-tanhf	aarch64	hyper	code	-	expm1f
-tanhf	x86_64	hyper	code	-	expm1f
+tanh	aarch64	velc_c	code	-	expm1
+tanh	x86_64	velc_c	code	-	expm1
+tanhf	aarch64	velc_c	code	-	expm1f
+tanhf	x86_64	velc_c	code	-	expm1f
 tanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow tanh
-tanhl	x86_64	hyper80	code	-	expm1l velc_hyper80::tanh_route
+tanhl	x86_64	velc_c	code	-	expm1l velc_c::math::tanh_route
 tanl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_tan
 tanl	x86_64	trig80	code	-	__velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::reduce_chunks80 velc_trig80::tan_odd80
 tcdrain	aarch64	termios	code	-	__errno_location __velc_syscall_cp

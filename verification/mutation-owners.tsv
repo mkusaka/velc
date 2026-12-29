@@ -23,12 +23,12 @@ float32	velc_math	float32/crates/velc-math/src/lib.rs	float32/crates/velc-math/s
 fmod	velc_math	fmod/crates/velc-math/src/lib.rs	fmod/crates/velc-math/src/fmod.rs	crates/velc-math/src/fmod.rs
 fsstat	velc_fsstat	fsstat/crates/velc-fsstat/src/standalone.rs	fsstat/crates/velc-fsstat/src/standalone.rs	crates/velc-fsstat/src/standalone.rs
 glob	velc_glob	glob/crates/velc-glob/src/standalone.rs	glob/crates/velc-glob/src/standalone.rs	crates/velc-glob/src/standalone.rs
-hyper	velc_hyper	hyper/standalone.rs	hyper/standalone.rs	crates/velc-hyper/src/standalone.rs
+hyper	velc_math	hyper/crates/velc-math/src/lib.rs	hyper/crates/velc-math/src/hyper.rs	crates/velc-math/src/hyper.rs
 hypot	velc_hypot	hypot/standalone.rs	hypot/hypot.rs	crates/velc-math/src/hypot.rs
 hypot80	velc_hypot80	hypot80/standalone.rs	hypot80/standalone.rs	crates/velc-hypot80/src/standalone.rs
 ilogb	velc_ilogb	ilogb/standalone.rs	ilogb/decomp.rs	crates/velc-math/src/decomp.rs
 inverse32	velc_inverse32	inverse32/standalone.rs	inverse32/inverse32.rs	crates/velc-math/src/inverse32.rs
-invhyper	velc_invhyper	invhyper/standalone.rs	invhyper/standalone.rs	crates/velc-invhyper/src/standalone.rs
+invhyper	velc_math	invhyper/crates/velc-math/src/lib.rs	invhyper/crates/velc-math/src/invhyper.rs	crates/velc-math/src/invhyper.rs
 ipc	velc_ipc	ipc/crates/velc-ipc/src/standalone.rs	ipc/crates/velc-ipc/src/standalone.rs	crates/velc-ipc/src/standalone.rs
 jump	velc_thread	jump/crates/velc-thread/src/lib.rs	jump/crates/velc-thread/src/jump.rs	crates/velc-thread/src/jump.rs
 ldso	velc_ldso	ldso/crates/velc-ldso/src/standalone.rs	ldso/crates/velc-ldso/src/stores.rs	crates/velc-ldso/src/stores.rs

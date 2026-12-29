@@ -1,5 +1,4 @@
 //! Native inverse hyperbolic kernels for the pinned musl x86_64 profile.
-#![no_std]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
@@ -7,20 +6,6 @@ use velc_base::arch::fp::{
     add32, add64, bits32, bits64, div32, div64, mul32, mul64, narrow, sub32, sub64,
 };
 use vstd::prelude::*;
-unsafe extern "C" {
-    #[link_name = "log"]
-    fn owned_log(x: f64) -> f64;
-    #[link_name = "logf"]
-    fn owned_logf(x: f32) -> f32;
-    #[link_name = "log1p"]
-    fn owned_log1p(x: f64) -> f64;
-    #[link_name = "log1pf"]
-    fn owned_log1pf(x: f32) -> f32;
-    #[link_name = "sqrt"]
-    fn owned_sqrt(x: f64) -> f64;
-    #[link_name = "sqrtf"]
-    fn owned_sqrtf(x: f32) -> f32;
-}
 verus! {
 #[inline(always)]
 fn split64(b:u64)->(r:(u64,u32,bool))
@@ -102,8 +87,13 @@ fn bits64(x: f64) -> u64 {
     r
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn asinh(x: f64) -> f64 {
+#[inline(always)]
+pub fn asinh(
+    x: f64,
+    owned_log: impl FnOnce(f64) -> f64,
+    owned_sqrt: impl FnOnce(f64) -> f64,
+    owned_log1p: impl FnOnce(f64) -> f64,
+) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m};
     let (x, w, sg) = split64(bits64(x));
     let x = f64::from_bits(x);
@@ -114,36 +104,41 @@ pub extern "C" fn asinh(x: f64) -> f64 {
         }
         1 => {
             let x2 = m(x, x);
-            let y = unsafe { owned_sqrt(a(x2, 1.0)) };
-            unsafe { owned_log1p(a(x, d(x2, a(y, 1.0)))) }
+            let y = owned_sqrt(a(x2, 1.0));
+            owned_log1p(a(x, d(x2, a(y, 1.0))))
         }
         2 => {
-            let y = unsafe { owned_sqrt(a(m(x, x), 1.0)) };
-            unsafe { owned_log(a(m(2.0, x), d(1.0, a(y, x)))) }
+            let y = owned_sqrt(a(m(x, x), 1.0));
+            owned_log(a(m(2.0, x), d(1.0, a(y, x))))
         }
-        _ => a(unsafe { owned_log(x) }, f64::from_bits(0x3fe62e42fefa39ef)),
+        _ => a(owned_log(x), f64::from_bits(0x3fe62e42fefa39ef)),
     };
     if sg { -z } else { z }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn acosh(x: f64) -> f64 {
+#[inline(always)]
+pub fn acosh(
+    x: f64,
+    owned_log: impl FnOnce(f64) -> f64,
+    owned_sqrt: impl FnOnce(f64) -> f64,
+    owned_log1p: impl FnOnce(f64) -> f64,
+) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let (_, w, sg) = split64(bits64(x));
     match acosh_route(w, sg, false) {
         0 => {
             let v = s(x, 1.0);
-            let y = unsafe { owned_sqrt(a(m(v, v), m(2.0, v))) };
-            unsafe { owned_log1p(a(v, y)) }
+            let y = owned_sqrt(a(m(v, v), m(2.0, v)));
+            owned_log1p(a(v, y))
         }
         1 => {
-            let y = unsafe { owned_sqrt(s(m(x, x), 1.0)) };
-            unsafe { owned_log(s(m(2.0, x), d(1.0, a(x, y)))) }
+            let y = owned_sqrt(s(m(x, x), 1.0));
+            owned_log(s(m(2.0, x), d(1.0, a(x, y))))
         }
-        _ => a(unsafe { owned_log(x) }, f64::from_bits(0x3fe62e42fefa39ef)),
+        _ => a(owned_log(x), f64::from_bits(0x3fe62e42fefa39ef)),
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn atanh(x: f64) -> f64 {
+#[inline(always)]
+pub fn atanh(x: f64, owned_log1p: impl FnOnce(f64) -> f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let (b, w, sg) = split64(bits64(x));
     let xx = f64::from_bits(b);
@@ -161,9 +156,9 @@ pub extern "C" fn atanh(x: f64) -> f64 {
         }
         1 => {
             let u = m(2.0, xx);
-            m(0.5, unsafe { owned_log1p(a(u, d(m(u, xx), s(1.0, xx)))) })
+            m(0.5, owned_log1p(a(u, d(m(u, xx), s(1.0, xx)))))
         }
-        _ => m(0.5, unsafe { owned_log1p(m(2.0, d(xx, s(1.0, xx)))) }),
+        _ => m(0.5, owned_log1p(m(2.0, d(xx, s(1.0, xx))))),
     };
     if sg { -y } else { y }
 }
@@ -185,8 +180,13 @@ fn bits32(x: f32) -> u32 {
     r
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn asinhf(x: f32) -> f32 {
+#[inline(always)]
+pub fn asinhf(
+    x: f32,
+    owned_logf: impl FnOnce(f32) -> f32,
+    owned_sqrtf: impl FnOnce(f32) -> f32,
+    owned_log1pf: impl FnOnce(f32) -> f32,
+) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m};
     let (x, w, sg) = split32(bits32(x));
     let x = f32::from_bits(x);
@@ -197,36 +197,41 @@ pub extern "C" fn asinhf(x: f32) -> f32 {
         }
         1 => {
             let x2 = m(x, x);
-            let y = unsafe { owned_sqrtf(a(x2, 1.0)) };
-            unsafe { owned_log1pf(a(x, d(x2, a(y, 1.0)))) }
+            let y = owned_sqrtf(a(x2, 1.0));
+            owned_log1pf(a(x, d(x2, a(y, 1.0))))
         }
         2 => {
-            let y = unsafe { owned_sqrtf(a(m(x, x), 1.0)) };
-            unsafe { owned_logf(a(m(2.0, x), d(1.0, a(y, x)))) }
+            let y = owned_sqrtf(a(m(x, x), 1.0));
+            owned_logf(a(m(2.0, x), d(1.0, a(y, x))))
         }
-        _ => a(unsafe { owned_logf(x) }, f32::from_bits(0x3f317218)),
+        _ => a(owned_logf(x), f32::from_bits(0x3f317218)),
     };
     if sg { -z } else { z }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn acoshf(x: f32) -> f32 {
+#[inline(always)]
+pub fn acoshf(
+    x: f32,
+    owned_logf: impl FnOnce(f32) -> f32,
+    owned_sqrtf: impl FnOnce(f32) -> f32,
+    owned_log1pf: impl FnOnce(f32) -> f32,
+) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m, sub32 as s};
     let (_, w, sg) = split32(bits32(x));
     match acosh_route(w, sg, true) {
         0 => {
             let v = s(x, 1.0);
-            let y = unsafe { owned_sqrtf(a(m(v, v), m(2.0, v))) };
-            unsafe { owned_log1pf(a(v, y)) }
+            let y = owned_sqrtf(a(m(v, v), m(2.0, v)));
+            owned_log1pf(a(v, y))
         }
         1 => {
-            let y = unsafe { owned_sqrtf(s(m(x, x), 1.0)) };
-            unsafe { owned_logf(s(m(2.0, x), d(1.0, a(x, y)))) }
+            let y = owned_sqrtf(s(m(x, x), 1.0));
+            owned_logf(s(m(2.0, x), d(1.0, a(x, y))))
         }
-        _ => a(unsafe { owned_logf(x) }, f32::from_bits(0x3f317218)),
+        _ => a(owned_logf(x), f32::from_bits(0x3f317218)),
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn atanhf(x: f32) -> f32 {
+#[inline(always)]
+pub fn atanhf(x: f32, owned_log1pf: impl FnOnce(f32) -> f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m, sub32 as s};
     let (b, w, sg) = split32(bits32(x));
     let xx = f32::from_bits(b);
@@ -239,9 +244,9 @@ pub extern "C" fn atanhf(x: f32) -> f32 {
         }
         1 => {
             let u = m(2.0, xx);
-            m(0.5, unsafe { owned_log1pf(a(u, d(m(u, xx), s(1.0, xx)))) })
+            m(0.5, owned_log1pf(a(u, d(m(u, xx), s(1.0, xx)))))
         }
-        _ => m(0.5, unsafe { owned_log1pf(m(2.0, d(xx, s(1.0, xx)))) }),
+        _ => m(0.5, owned_log1pf(m(2.0, d(xx, s(1.0, xx))))),
     };
     if sg { -y } else { y }
 }
