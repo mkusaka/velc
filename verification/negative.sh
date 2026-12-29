@@ -71,7 +71,7 @@ done
 # Additional real proof failures: alter executable logic, not trusted adapters.
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
-    if [[ $unit == signal || $unit == jump ]]; then src_unit=thread; fi
+    if [[ $unit == signal || $unit == jump || $unit == sync ]]; then src_unit=thread; fi
     if [[ $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
@@ -246,7 +246,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/base.wrapping_add(entry)/base.wrapping_add(0)/' "$work/$source_file"
             ;;
         sync)
-            source_file=state.rs
+            source_file=rwlock/state.rs
             sed -i 's/if word==0 {Ok(EXCLUSIVE)}/if word==0 {Ok(1)}/' "$work/$source_file"
             ;;
         signal)
