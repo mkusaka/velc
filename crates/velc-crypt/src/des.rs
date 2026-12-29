@@ -343,8 +343,6 @@ fn healthy(extended: bool) -> bool {
     wrong == 0
 }
 
-core::arch::global_asm!(".hidden __crypt_des");
-
 /// # Safety
 /// `key` and `setting` are strings and `output` has room for 21 bytes. It may be the memory of
 /// the setting, which is not read any more when the result is written. A refused setting
@@ -445,6 +443,8 @@ unsafe fn store(key: Schedule) {
 }
 
 }
+
+core::arch::global_asm!(".hidden __crypt_des");
 
 static mut BLOCK_KEY: Schedule = Schedule {
     l: [0; 16],
