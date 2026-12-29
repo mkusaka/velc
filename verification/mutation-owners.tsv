@@ -34,8 +34,8 @@ jump	velc_jump	jump/crates/velc-jump/src/standalone.rs	jump/crates/velc-jump/src
 ldso	velc_ldso	ldso/crates/velc-ldso/src/standalone.rs	ldso/crates/velc-ldso/src/stores.rs	crates/velc-ldso/src/stores.rs
 ldso_tls	velc_ldso	ldso_tls/crates/velc-ldso/src/standalone.rs	ldso_tls/crates/velc-ldso/src/plan.rs	crates/velc-ldso/src/plan.rs
 legacyip	velc_net	legacyip/crates/velc-net/src/standalone.rs	legacyip/crates/velc-net/src/legacy.rs	crates/velc-net/src/legacy.rs
-log	velc_log	log/crates/velc-log/src/standalone.rs	log/crates/velc-log/src/standalone.rs	crates/velc-log/src/standalone.rs
-log80	velc_log80	log80/standalone.rs	log80/standalone.rs	crates/velc-log80/src/standalone.rs
+log	velc_math	log/crates/velc-math/src/lib.rs	log/crates/velc-math/src/log.rs	crates/velc-math/src/log.rs
+log80	velc_math	log80/crates/velc-math/src/lib.rs	log80/crates/velc-math/src/log80.rs	crates/velc-math/src/log80.rs
 logbase	velc_logbase	logbase/standalone.rs	logbase/logbase.rs	crates/velc-math/src/logbase.rs
 lua_inverse	velc_lua_inverse	lua_inverse/standalone.rs	lua_inverse/inverse.rs	crates/velc-math/src/inverse.rs
 lua_tan	velc_lua_tan	lua_tan/standalone.rs	lua_tan/standalone.rs	crates/velc-trig/src/standalone.rs
@@ -44,8 +44,8 @@ namedsem	velc_namedsem	namedsem/crates/velc-namedsem/src/standalone.rs	namedsem/
 near	velc_near	near/standalone.rs	near/near.rs	crates/velc-math/src/near.rs
 netdb	velc_netdb	netdb/crates/velc-netdb/src/standalone.rs	netdb/crates/velc-netdb/src/standalone.rs	crates/velc-netdb/src/standalone.rs
 boot	velc_boot	boot/crates/velc-boot/src/lib.rs	boot/crates/velc-boot/src/lib.rs	crates/velc-boot/src/lib.rs
-pow	velc_pow	pow/crates/velc-pow/src/standalone.rs	pow/crates/velc-pow/src/standalone.rs	crates/velc-pow/src/standalone.rs
-pow_mask	velc_pow	pow_mask/crates/velc-pow/src/standalone.rs	pow_mask/crates/velc-pow/src/standalone.rs	crates/velc-pow/src/standalone.rs
+pow	velc_math	pow/crates/velc-math/src/lib.rs	pow/crates/velc-math/src/pow.rs	crates/velc-math/src/pow.rs
+pow_mask	velc_math	pow_mask/crates/velc-math/src/lib.rs	pow_mask/crates/velc-math/src/pow.rs	crates/velc-math/src/pow.rs
 powf	velc_math	powf/crates/velc-math/src/lib.rs	powf/crates/velc-math/src/float32/powf.rs	crates/velc-math/src/float32/powf.rs
 procfd	velc_procfd	procfd/crates/velc-procfd/src/standalone.rs	procfd/crates/velc-procfd/src/standalone.rs	crates/velc-procfd/src/standalone.rs
 random	velc_random	random/crates/velc-random/src/standalone.rs	random/crates/velc-random/src/standalone.rs	crates/velc-random/src/standalone.rs

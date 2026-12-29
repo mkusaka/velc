@@ -1,9 +1,8 @@
-#![no_std]
-use core::arch::global_asm;
 use vstd::prelude::*;
 verus! {
 // Packed x87 exponent of the output scale and the exponent to leave in x.
-extern "C" fn cube_plan(e:i32)->(r:u32)
+#[inline(always)]
+pub fn cube_plan(e:i32)->(r:u32)
  ensures
     -16503<=e<=16383 ==> {
         let scale=(r&0xffff) as int;
@@ -24,7 +23,8 @@ extern "C" fn cube_plan(e:i32)->(r:u32)
        requires r==scale|(remainder<<16), scale<0x7fff,remainder<3;
     r
 }
-extern "C" fn cube_seed(word:u32)->(r:u32)
+#[inline(always)]
+pub fn cube_seed(word:u32)->(r:u32)
  ensures r==(word&0x7fff_ffff)/3+709958130,
          709958130<=r<=1425786012,
 {
@@ -33,4 +33,3 @@ extern "C" fn cube_seed(word:u32)->(r:u32)
     magnitude/3+709958130
 }
 }
-global_asm!(include_str!("cbrt80.S"),cube_plan=sym cube_plan,cube_seed=sym cube_seed);

@@ -322,3 +322,42 @@ extern "C" fn exp2_route(se: u16) -> u8 {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("exp80.S"), exp_route=sym exp_route, exp2_route=sym exp2_route, options(att_syntax));
+
+#[unsafe(no_mangle)]
+pub extern "C" fn log(x: f64) -> f64 {
+    static DATA: velc_math::log::Data = velc_math::log::COEFFICIENTS;
+    velc_math::log::logarithm64(x, &DATA)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pow(x: f64, y: f64) -> f64 {
+    static EXP_CONSTANTS: ([f64; 3], [f64; 4]) = velc_math::pow::EXP_COEFFICIENTS;
+    #[cfg(target_arch = "aarch64")]
+    static LOG_CONSTANTS: ([f64; 2], [f64; 7]) = velc_math::pow::LOG_COEFFICIENTS;
+    velc_math::pow::power64(
+        x,
+        y,
+        &EXP_CONSTANTS,
+        #[cfg(target_arch = "aarch64")]
+        &LOG_CONSTANTS,
+    )
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+extern "C" fn small_log80(high: u32) -> bool {
+    velc_math::log80::small_log1p(high)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("log80.S"), small=sym small_log80);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn cube_plan80(e: i32) -> u32 {
+    velc_math::cbrt80::cube_plan(e)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn cube_seed80(word: u32) -> u32 {
+    velc_math::cbrt80::cube_seed(word)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("cbrt80.S"),cube_plan=sym cube_plan80,cube_seed=sym cube_seed80);

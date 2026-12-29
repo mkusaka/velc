@@ -1,6 +1,6 @@
 // Pinned FreeBSD/Sun cube root port: retain SSE2 seed refinements and the
 // distinct x87 final refinement. The two local Rust tails do only integers.
-.text
+.section .text.cbrtl,"ax",@progbits
 .p2align 4
 .globl cbrtl
 .type cbrtl,@function
@@ -106,7 +106,7 @@ cbrtl:
     ret
 .size cbrtl, .-cbrtl
 
-.section .rodata
+.section .rodata.cbrtl,"a",@progbits
 .p2align 4
 .Lroundup:
     .quad 0x8000000000000001

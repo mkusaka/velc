@@ -24,6 +24,6 @@ v=re.findall(r"0x[\da-f]+",e.split(".tab = {")[1])
 assert len(v)==256
 out+=["pub(super) const EXP: [u64; 256] = ["]+["    "+x+"," for x in v]+["];"]
 text="\n".join(out)+"\n"
-p=pathlib.Path(__file__).resolve().parent/"table.rs"
+p=pathlib.Path(__file__).resolve().parent/"src/pow/table.rs"
 if "--check" in sys.argv: assert p.read_text()==text
 else: p.write_text(text)

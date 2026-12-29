@@ -5864,15 +5864,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pow::parity",
-      "pow::log_slot",
-      "pow::log_window",
-      "pow::exp_slot",
-      "pow::extreme",
-      "pow::y_exception",
-      "pow::neg_odd",
-      "pow::exp_range",
-      "pow::split_mask"
+      "velc_math::pow::parity",
+      "velc_math::pow::log_slot",
+      "velc_math::pow::log_window",
+      "velc_math::pow::exp_slot",
+      "velc_math::pow::extreme",
+      "velc_math::pow::y_exception",
+      "velc_math::pow::neg_odd",
+      "velc_math::pow::exp_range",
+      "velc_math::pow::split_mask"
     ],
     "property": "Executable signed/integer parity, exceptional operand routing, reduction table windows and exponent-range decisions. The mask applied by the native XMM split clears exactly the bottom 27 bits for every word.",
     "trust": "Native FP instruction semantics, flags and rounding, table constants, implementation of polynomial log/exp; sampled test is not a theorem. The SSE2 ANDPD implementation of this bitwise operation is hardware trust.",
@@ -5884,9 +5884,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "log::domain",
-      "log::near",
-      "log::reduce"
+      "velc_math::log::domain",
+      "velc_math::log::near",
+      "velc_math::log::reduce"
     ],
     "property": "All binary64 bit-pattern domain routes; bounded 128-way table choice; normalized significand range and exact equivalence with the reference exponent/mantissa split.",
     "trust": "Arm MIT coefficients, binary64 scalar SSE2, masking/rounding and foreign callers.",
@@ -8790,7 +8790,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "log80::small_log1p"
+      "velc_math::log80::small_log1p"
     ],
     "property": "The actual x87 FYL2XP1 selection uses the exact pinned sign-independent threshold and bounds the input exponent and mantissa prefix.",
     "trust": "Canonical binary80 input interpretation, x87 arithmetic/status and stack ABI are trusted and native-tested.",
@@ -9703,8 +9703,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "cbrt80::cube_plan",
-      "cbrt80::cube_seed"
+      "velc_math::cbrt80::cube_plan",
+      "velc_math::cbrt80::cube_seed"
     ],
     "property": "Executable finite exponent reduction decomposes e=3q+r, r in [0,3), uses a normal exponent field for the signed scale, and exact integer seed extraction for binary80 via binary32.",
     "trust": "x87 raw SysV, normalized subnormal arithmetic, SSE2 and x87 estimate/refinement and special/rounding semantics are tested, not proved. Pinned rounding is not universally mathematical correct rounding.",

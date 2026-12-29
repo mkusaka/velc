@@ -7,7 +7,6 @@ unit bessel0	velc-math	3	14
 unit besseln	velc-math	3	14		
 unit cancel	velc-thread	2	5	cancel	
 unit cat	velc-text	3	17		
-unit cbrt80	velc-math	3	12		
 unit cexp	velc-math	3	14		
 unit civil	velc-text	3	17		
 unit clone	velc-os	2	7		
@@ -54,8 +53,6 @@ unit legacy	velc-misc	3	20		old functions of the terminal and of users, and gets
 unit lgammal	velc-math	3	15		
 unit lgammar	velc-math	3	14		
 unit linux	velc-os	2	8		
-unit log	velc-math	3	12		
-unit log80	velc-math	3	12		
 unit makeshim	velc-os	2	9		
 unit mb	velc-text	3	16		
 unit memadvice	velc-os	2	8		
@@ -71,7 +68,6 @@ unit pleval	velc-text	3	17
 unit posix	velc-os	2	8		
 unit posixmq	velc-os	2	10		
 unit postimer	velc-os	2	10		
-unit pow	velc-math	3	12		
 unit pow80	velc-math	3	15		
 unit process	velc-os	2	7		
 unit procfd	velc-os	2	9		

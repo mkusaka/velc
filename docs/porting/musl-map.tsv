@@ -476,7 +476,7 @@ src/math/lgammaf_r	lgammaf_r	lgammar	-	lgammar=3
 src/math/lgammal	__lgammal_r lgammal lgammal_r	quad	-	quad=61
 src/math/llrintl	llrintl	quad	-	quad=61
 src/math/llroundl	llroundl	quad	-	quad=61
-src/math/log	log	log	-	log=11
+src/math/log	log	velc_c	-	velc_c=4
 src/math/log10	log10	core	-	core=620
 src/math/log10f	log10f	core	-	core=620
 src/math/log10l	log10l	quad	-	quad=61
@@ -510,7 +510,7 @@ src/math/nextafterl	nextafterl	quad	-	quad=61
 src/math/nexttoward	nexttoward	quad	-	quad=61
 src/math/nexttowardf	nexttowardf	quad	-	quad=61
 src/math/nexttowardl	nexttowardl	quad	-	quad=61
-src/math/pow	pow	pow	-	pow=17
+src/math/pow	pow	velc_c	-	velc_c=4
 src/math/pow_data	-	-	-	-
 src/math/powf	powf	velc_c	-	velc_c=4
 src/math/powf_data	-	-	-	-

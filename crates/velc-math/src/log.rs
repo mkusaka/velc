@@ -1,7 +1,6 @@
-#![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 // Scalar binary64 logarithm. Numerical algorithm and tables ported from
-// musl v1.2.6 src/math/log.c (Arm 2018, MIT); see LICENSE-MIT.
+// musl v1.2.6 src/math/log.c (Arm 2018, MIT); see LICENSE-LOG-MIT.
 // The split centres in TAB2 only serve the unfused x86_64 reduction.
 #[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 mod table;
@@ -110,13 +109,13 @@ fn scale_subnormal(x: f64) -> f64 {
     mul64(x, 4503599627370496.0)
 }
 /// The constants of both branches, next to each other.
-struct Data {
+pub struct Data {
     ln2: [u64; 2],
     poly: [u64; 5],
     poly1: [u64; 11],
     tab: [u64; 256],
 }
-static DATA: Data = Data {
+pub const COEFFICIENTS: Data = Data {
     ln2: [table::LN2HI[0], table::LN2LO[0]],
     poly: table::POLY,
     poly1: table::POLY1,
@@ -127,14 +126,14 @@ static DATA: Data = Data {
 fn together<T>(table: &'static T) -> &'static T {
     table
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn log(x: f64) -> f64 {
+#[inline(always)]
+pub fn logarithm64(x: f64, coefficients: &'static Data) -> f64 {
     let mut ix = x.to_bits();
     if near(ix) {
         if ix == 0x3ff0000000000000 {
             return 0.0;
         }
-        let data = together(&DATA);
+        let data = together(coefficients);
         let b = |i: usize| bin(data.poly1[i]);
         let r = x - 1.0;
         let r2 = r * r;
@@ -170,7 +169,7 @@ pub extern "C" fn log(x: f64) -> f64 {
     }
     let (i, k, iz) = reduce(ix);
     let i = i * 2;
-    let data = together(&DATA);
+    let data = together(coefficients);
     let inv = bin(data.tab[i]);
     let logc = bin(data.tab[i + 1]);
     let z = bin(iz);

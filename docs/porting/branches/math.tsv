@@ -148,7 +148,7 @@ math/atanhl.c:atanhl	crates/velc-quad/src/exponential.rs:atanhl crates/velc-invh
 math/atanl.c:atanl	crates/velc-quad/src/inverse.rs:atanl	11	same	tests/math-edges/edges.c	AArch64 only
 math/cbrt.c:cbrt	crates/velc-math/src/cbrt.rs:cbrt	3	same	tests/math-edges/edges.c	
 math/cbrtf.c:cbrtf	crates/velc-math/src/cbrt.rs:cbrtf	3	same	tests/math-edges/edges.c	
-math/cbrtl.c:cbrtl	crates/velc-quad/src/basic.rs:cbrtl crates/velc-cbrt80/src/cbrt80.S:cbrtl	7	same	tests/math-edges/edges.c	
+math/cbrtl.c:cbrtl	crates/velc-quad/src/basic.rs:cbrtl crates/velc-c/src/cbrt80.S:cbrtl	7	same	tests/math-edges/edges.c	
 math/ceil.c:ceil	crates/velc-math/src/rounding.rs:ceil	6	same	tests/math-edges/edges.c	x86-64 only
 math/ceilf.c:ceilf	crates/velc-math/src/rounding.rs:ceilf	6	same	tests/math-edges/edges.c	x86-64 only
 math/ceill.c:ceill	crates/velc-quad/src/basic.rs:ceill	6	fixed fix(quad): raise invalid in ceill and floorl for a signaling NaN	tests/math-edges/edges.c	AArch64 only
@@ -275,8 +275,8 @@ math/llrintl.c:llrintl	crates/velc-quad/src/basic.rs:llrintl	3	same	tests/math-e
 math/llround.c:llround	crates/velc-math/src/rounding.rs:llround	0	same	tests/math-edges/edges.c	x86-64 only
 math/llroundf.c:llroundf	crates/velc-math/src/rounding.rs:llroundf	0	same	tests/math-edges/edges.c	x86-64 only
 math/llroundl.c:llroundl	crates/velc-quad/src/abi.rs:llroundl crates/velc-round80/src/round80.S:llroundl	0	same	tests/math-edges/edges.c	
-math/log.c:top16	crates/velc-log/src/standalone.rs:log	0	same	tests/math-edges/edges.c	
-math/log.c:log	crates/velc-log/src/standalone.rs:log	8	same	tests/math-edges/edges.c	
+math/log.c:top16	crates/velc-math/src/log.rs:logarithm64	0	same	tests/math-edges/edges.c	
+math/log.c:log	crates/velc-math/src/log.rs:logarithm64	8	same	tests/math-edges/edges.c	
 math/log10.c:log10	crates/velc-math/src/logbase.rs:log10	7	same	tests/math-edges/edges.c	
 math/log10f.c:log10f	crates/velc-math/src/logbase.rs:log10f	6	same	tests/math-edges/edges.c	
 math/log10l.c:log10l	crates/velc-quad/src/exponential.rs:log10l	8	same	tests/math-edges/edges.c	AArch64 only
@@ -289,7 +289,7 @@ math/log2_data.c:*	crates/velc-math/src/logbase.rs:log2	0	same	tests/math-edges/
 math/log2f.c:log2f	crates/velc-math/src/logbase.rs:log2f	7	same	tests/math-edges/edges.c	
 math/log2f_data.c:*	crates/velc-math/src/logbase.rs:log2f	0	same	tests/math-edges/edges.c	
 math/log2l.c:log2l	crates/velc-quad/src/exponential.rs:log2l	8	same	tests/math-edges/edges.c	AArch64 only
-math/log_data.c:*	crates/velc-log/src/table.rs:TAB	0	same	tests/math-edges/edges.c	
+math/log_data.c:*	crates/velc-math/src/log/table.rs:TAB	0	same	tests/math-edges/edges.c	
 math/logb.c:logb	crates/velc-math/src/decomp.rs:logb	2	same	tests/math-edges/edges.c	
 math/logbf.c:logbf	crates/velc-math/src/decomp.rs:logbf	2	same	tests/math-edges/edges.c	
 math/logbl.c:logbl	crates/velc-quad/src/basic.rs:logbl crates/velc-c/src/logb80.S:logbl	2	same	tests/math-edges/edges.c	
@@ -318,14 +318,14 @@ math/nextafterl.c:nextafterl	crates/velc-quad/src/basic.rs:nextafterl crates/vel
 math/nexttoward.c:nexttoward	crates/velc-quad/src/basic.rs:nexttoward crates/velc-math/src/toward.S:nexttoward	10	same	tests/math-edges/edges.c	
 math/nexttowardf.c:nexttowardf	crates/velc-quad/src/basic.rs:nexttowardf crates/velc-math/src/toward.S:nexttowardf	10	same	tests/math-edges/edges.c	
 math/nexttowardl.c:nexttowardl	crates/velc-quad/src/basic.rs:nexttowardl crates/velc-math/src/adjacent80.S:nexttowardl	0	same	tests/math-edges/edges.c	
-math/pow.c:top12	crates/velc-pow/src/standalone.rs:pow	0	same	tests/math-edges/edges.c	
-math/pow.c:log_inline	crates/velc-pow/src/standalone.rs:pow	0	same	tests/math-edges/edges.c	
-math/pow.c:specialcase	crates/velc-pow/src/standalone.rs:pow	4	same	tests/math-edges/edges.c	
-math/pow.c:exp_inline	crates/velc-pow/src/standalone.rs:pow	7	same	tests/math-edges/edges.c	
-math/pow.c:checkint	crates/velc-pow/src/standalone.rs:pow	4	same	tests/math-edges/edges.c	
-math/pow.c:zeroinfnan	crates/velc-pow/src/standalone.rs:pow	0	same	tests/math-edges/edges.c	
-math/pow.c:pow	crates/velc-pow/src/standalone.rs:pow	25	same	tests/math-edges/edges.c	
-math/pow_data.c:*	crates/velc-pow/src/table.rs:LOG	0	same	tests/math-edges/edges.c	
+math/pow.c:top12	crates/velc-math/src/pow.rs:power64	0	same	tests/math-edges/edges.c	
+math/pow.c:log_inline	crates/velc-math/src/pow.rs:power64	0	same	tests/math-edges/edges.c	
+math/pow.c:specialcase	crates/velc-math/src/pow.rs:power64	4	same	tests/math-edges/edges.c	
+math/pow.c:exp_inline	crates/velc-math/src/pow.rs:power64	7	same	tests/math-edges/edges.c	
+math/pow.c:checkint	crates/velc-math/src/pow.rs:power64	4	same	tests/math-edges/edges.c	
+math/pow.c:zeroinfnan	crates/velc-math/src/pow.rs:power64	0	same	tests/math-edges/edges.c	
+math/pow.c:pow	crates/velc-math/src/pow.rs:power64	25	same	tests/math-edges/edges.c	
+math/pow_data.c:*	crates/velc-math/src/pow/table.rs:LOG	0	same	tests/math-edges/edges.c	
 math/powf.c:log2_inline	crates/velc-math/src/float32/powf.rs:power32	0	same	tests/math-edges/edges.c	
 math/powf.c:exp2_inline	crates/velc-math/src/float32/powf.rs:power32	0	same	tests/math-edges/edges.c	
 math/powf.c:checkint	crates/velc-math/src/float32/powf.rs:power32	4	same	tests/math-edges/edges.c	
@@ -453,10 +453,10 @@ math/x86_64/fmodl.c:fmodl	crates/velc-c/src/rem80.S:fmodl	1	same	tests/math-edge
 math/x86_64/llrint.c:llrint	crates/velc-math/src/rounding.rs:llrint	0	same	tests/math-edges/edges.c	
 math/x86_64/llrintf.c:llrintf	crates/velc-math/src/rounding.rs:llrintf	0	same	tests/math-edges/edges.c	
 math/x86_64/llrintl.c:llrintl	crates/velc-x87round/src/x87round.S:llrintl	0	same	tests/math-edges/edges.c	
-math/x86_64/log10l.s:log10l	crates/velc-log80/src/log80.S:log10l	0	same	tests/math-edges/edges.c	
-math/x86_64/log1pl.s:log1pl	crates/velc-log80/src/log80.S:log1pl	1	same	tests/math-edges/edges.c	
-math/x86_64/log2l.s:log2l	crates/velc-log80/src/log80.S:log2l	0	same	tests/math-edges/edges.c	
-math/x86_64/logl.s:logl	crates/velc-log80/src/log80.S:logl	0	same	tests/math-edges/edges.c	
+math/x86_64/log10l.s:log10l	crates/velc-c/src/log80.S:log10l	0	same	tests/math-edges/edges.c	
+math/x86_64/log1pl.s:log1pl	crates/velc-c/src/log80.S:log1pl	1	same	tests/math-edges/edges.c	
+math/x86_64/log2l.s:log2l	crates/velc-c/src/log80.S:log2l	0	same	tests/math-edges/edges.c	
+math/x86_64/logl.s:logl	crates/velc-c/src/log80.S:logl	0	same	tests/math-edges/edges.c	
 math/x86_64/lrint.c:lrint	crates/velc-math/src/rounding.rs:lrint	0	same	tests/math-edges/edges.c	
 math/x86_64/lrintf.c:lrintf	crates/velc-math/src/rounding.rs:lrintf	0	same	tests/math-edges/edges.c	
 math/x86_64/lrintl.c:lrintl	crates/velc-x87round/src/x87round.S:lrintl	0	same	tests/math-edges/edges.c	

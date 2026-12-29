@@ -1044,7 +1044,7 @@ cbrt	x86_64	core	code	-	-
 cbrtf	aarch64	core	code	-	-
 cbrtf	x86_64	core	code	-	-
 cbrtl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub
-cbrtl	x86_64	cbrt80	code	-	velc_cbrt80::cube_plan velc_cbrt80::cube_seed
+cbrtl	x86_64	velc_c	code	-	velc_c::math::cube_plan80 velc_c::math::cube_seed80
 ccos	aarch64	cexp	code	-	ccosh
 ccos	x86_64	cexp	code	-	ccosh
 ccosf	aarch64	cexp	code	-	velc_cexp::csinh::ccoshf
@@ -2202,26 +2202,26 @@ localtime_r	aarch64	timezone	code	__localtime_r	!system-call __errno_location __
 localtime_r	x86_64	timezone	code	__localtime_r	!system-call __errno_location __gmtime_r velc_timezone::resolve
 lockf	aarch64	linux	code	-	__errno_location fcntl getpid
 lockf	x86_64	linux	code	-	__errno_location fcntl getpid
-log	aarch64	log	code	-	velc_log::DATA
-log	x86_64	log	code	-	velc_log::DATA
+log	aarch64	velc_c	code	-	velc_c::math::log::DATA
+log	x86_64	velc_c	code	-	velc_c::math::log::DATA
 log10	aarch64	core	code	-	-
 log10	x86_64	core	code	-	-
 log10f	aarch64	core	code	-	-
 log10f	x86_64	core	code	-	-
 log10l	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log10
-log10l	x86_64	log80	code	-	-
+log10l	x86_64	velc_c	code	-	-
 log1p	aarch64	core	code	-	-
 log1p	x86_64	core	code	-	-
 log1pf	aarch64	core	code	-	-
 log1pf	x86_64	core	code	-	-
 log1pl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log1p
-log1pl	x86_64	log80	code	-	velc_log80::small_log1p
+log1pl	x86_64	velc_c	code	-	velc_c::math::small_log80
 log2	aarch64	core	code	-	-
 log2	x86_64	core	code	-	-
 log2f	aarch64	core	code	-	-
 log2f	x86_64	core	code	-	-
 log2l	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log2
-log2l	x86_64	log80	code	-	-
+log2l	x86_64	velc_c	code	-	-
 logb	aarch64	core	code	-	-
 logb	x86_64	core	code	-	-
 logbf	aarch64	core	code	-	-
@@ -2233,7 +2233,7 @@ logf	x86_64	velc_c	code	-	-
 login_tty	aarch64	termios	code	-	!system-call __errno_location
 login_tty	x86_64	termios	code	-	!system-call __errno_location
 logl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log
-logl	x86_64	log80	code	-	-
+logl	x86_64	velc_c	code	-	-
 longjmp	aarch64	jump	code	_longjmp	__velc_jump_resume
 longjmp	x86_64	jump	code	_longjmp	__velc_jump_resume
 lrand48	aarch64	rng	code	-	velc_rng::STATE48
@@ -2578,8 +2578,8 @@ posix_spawnattr_setsigmask	aarch64	spawn	code	-	-
 posix_spawnattr_setsigmask	x86_64	spawn	code	-	-
 posix_spawnp	aarch64	spawn	code	-	!system-call velc_spawn::spawn
 posix_spawnp	x86_64	spawn	code	-	!system-call velc_spawn::spawn
-pow	aarch64	pow	code	-	velc_pow::EXP_CONSTANTS velc_pow::LOG_CONSTANTS
-pow	x86_64	pow	code	-	-
+pow	aarch64	velc_c	code	-	velc_c::math::pow::EXP_CONSTANTS velc_c::math::pow::LOG_CONSTANTS
+pow	x86_64	velc_c	code	-	-
 pow10	aarch64	exp10	code	exp10	exp2 modf pow
 pow10	x86_64	exp10	code	exp10	exp2 modf pow
 pow10f	aarch64	exp10	code	exp10f	exp2 exp2f modff
