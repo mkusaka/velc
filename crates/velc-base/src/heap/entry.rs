@@ -1,14 +1,11 @@
 //! The caller's view of the allocator entries. Its opaque right is the same
 //! `Dealloc` as for a block returned by `resize`.
-#[allow(clippy::duplicate_mod)]
-#[macro_use]
-#[path = "../../../velc-contract/src/lib.rs"]
-mod contracts;
 #[cfg(verus_keep_ghost)]
 use self::entry_owns as owns;
 use super::Fresh;
 #[cfg(verus_keep_ghost)]
 use super::{ALIGNMENT, frees};
+use crate::linked;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::Dealloc;

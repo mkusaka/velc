@@ -614,9 +614,9 @@ crate_words = {
     # the addresses of the classes and the number of the thread
     "velc-alloc/src/pool.rs": {"verifier::type_invariant": 1, "verifier::external_body": 6, "assume_new": 1, "uninterp": 1, "unsafe": 5, "asm!": 1,
                                "no_mangle": 1, "extern": 1, "global_asm!": 1},
-    # The contracts between units. The base and allocator still include the declaration macros.
+    # The contracts between units. The base exports the entry macros.
     "velc-base/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
-    "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
+    "velc-base/src/contracts.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
     "velc-base/src/words.rs": {"uninterp": 2},
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
@@ -833,10 +833,9 @@ def check_source(prefix):
     crates = Path(__file__).resolve().parents[1] / "crates"
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
-    # These are no units of their own: their users include them.
-    for part in ("lock", "contract"):
-        if any(f"velc-{part}/src" in path.read_text() for _, path in files):
-            files += [(part, path) for path in sorted((crates / f"velc-{part}/src").glob("*.rs"))]
+    # Some units still include the lock sources.
+    if any("velc-lock/src" in path.read_text() for _, path in files):
+        files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
     if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
         files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
     for owner, path in files:
@@ -846,7 +845,7 @@ def check_source(prefix):
 def check_file(owner, path, prefix):
     """One file that the unit or crate `prefix` has."""
     source = re.sub(r"//[^\n]*", "", path.read_text())
-    if (owner, path.stem) == ("contract", "lib"):
+    if (owner, path.stem) == ("base", "contracts"):
         # The caller's side of an entry; verification/contracts.py has the other one.
         source = source.replace("pub assume_specification[ $name ]", "")
     if re.search(r"\b(?:assume|admit|assume_specification|axiom)\s*[(<\[]", source):

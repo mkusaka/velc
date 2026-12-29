@@ -10,6 +10,7 @@ use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use velc_base::auxv::{self as initial, AUXV, SECURE};
+use velc_base::defined;
 use velc_lock::{
     alone::{Alone, Raw, Settled},
     threads, vm,

@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"
 s=$(mktemp -d); trap 'rm -rf -- "$s"' EXIT
-cp -r "$ROOT"/crates/velc-{glob,contract} "$s/"
+cp -r "$ROOT"/crates/velc-glob "$s/"
 unit=$s/velc-glob/src/standalone.rs
 sed 's/Some((cursor, cursor + 1))/Some((cursor + 1, cursor + 1))/'     "$ROOT/crates/velc-glob/src/standalone.rs" >"$unit"
 if verus --crate-name velc_glob --crate-type lib --edition 2024 --compile --emit obj -o "$s/must-not-exist.o" "$unit" >"$s/log" 2>&1; then

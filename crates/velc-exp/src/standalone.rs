@@ -7,10 +7,8 @@
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{add64 as add, mul64 as mul, sub64 as sub, together};
+use velc_base::defined;
 use vstd::prelude::*;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
 defined! { exp }
 
 verus! {
