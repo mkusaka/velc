@@ -457,7 +457,7 @@ fn stack_default(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (stack: usize)
     let mut stack: usize = 131072;
     if address == 0 || step != 56 || count > u16::MAX as usize { return stack; }
     let n = table_bytes(count);
-    if address > usize::MAX - n { return stack; }
+    if address.checked_add(n).is_none() { return stack; }
     let data = vstd::raw_ptr::with_exposed_provenance::<u8>(address, headers);
     proof { caller::layouts(); }
     // SAFETY: AT_PHDR and AT_PHNUM describe the mapped ELF64 table (E7).
@@ -475,6 +475,7 @@ fn stack_default(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (stack: usize)
         let off = table_offset(i, count);
         let kind = u32::from_le_bytes([byte(off), byte(off+1), byte(off+2), byte(off+3)]);
         let j = off + 40;
+        assert(j + 7 < n);
         let sz = u64::from_le_bytes([byte(j), byte(j+1), byte(j+2), byte(j+3),
                                     byte(j+4), byte(j+5), byte(j+6), byte(j+7)]);
         stack = default_stack(stack, kind, sz as usize);
