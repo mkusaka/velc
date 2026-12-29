@@ -35,7 +35,7 @@
 .Lsin_tail:
     fmul st(0),st(1)
     fld tbyte ptr [rsp+24]
-    fmul dword ptr [rip+.Lhalf]
+    fmul dword ptr [rip+.Ltrig80_half]
     fsubrp st(1),st(0)
     fmul st(0),st(2)
     fld tbyte ptr [rsp+24]
@@ -63,7 +63,7 @@
     faddp st(1),st(0)
     fmul st(0),st(1)
     fld st(1)
-    fmul dword ptr [rip+.Lhalf]
+    fmul dword ptr [rip+.Ltrig80_half]
     fld1
     fsub st(0),st(1)
     // Stack: w0, hz, r, z. Preserve the compensated leading expression.
@@ -90,7 +90,7 @@
 .Lc1:
     .quad 0xaaaaaaaaaaaaaa9b
     .short 0x3ffa
-.Lhalf:
+.Ltrig80_half:
     .long 0x3f000000
 .align 8
 .Ls2:
