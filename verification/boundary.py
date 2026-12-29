@@ -324,7 +324,7 @@ def inspect(path, data):
         source, conditions = re.subn(r"\bkani::assume\(", "condition(", source)
         if conditions:
             result["harness_conditions"] = conditions
-    if path == "crates/velc-contract/src/lib.rs":
+    if path == "crates/velc-base/src/contracts.rs":
         # The caller's side of an entry; verification/contracts.py finds the other side.
         source, assumed = re.subn(r"pub assume_specification\[ \$name \]", "", source)
         result["assumed_from_entries"] = assumed

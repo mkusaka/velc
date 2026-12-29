@@ -3,9 +3,6 @@
 #![allow(clippy::missing_safety_doc)]
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
 mod allocator;
 mod block;
 mod blocks;

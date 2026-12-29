@@ -42,7 +42,7 @@ import crates  # noqa: E402
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 CRYPT = "velc-crypt/src/"
 LOCK, VM = "sleeping.rs", "vm.rs"
-ENTRY = "velc-contract/src/lib.rs"
+ENTRY = "velc-base/src/contracts.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
 QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
@@ -3216,15 +3216,15 @@ def check(row, command, below):
             at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
-        if not whole and (crate := file.partition("/")[0]) in below.uses:
-            # A macro of a crate that only units expand: the crate is proved with the wrong one, for it makes
-            # nothing of it itself, and the unit that imports this crate has to be refused.
+        if (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
+            # Prove the changed dependency and the other imports with it. The
+            # caller of the macro must fail, not one of its dependencies.
             wrongly = crates.Crates(below.uses, pathlib.Path(scratch), pathlib.Path(scratch) / "made", below.verus, below.machine, below.shared)
-            for one in wrongly.uses:
+            for one in wrongly.below(unit) if whole else wrongly.uses:
                 if problem := wrongly.verify(one)[1]:
                     return label, f"{one} itself does not pass, so the row belongs there: {problem[:300]}"
-            command = [*plain, *wrongly.imports("verus")]
-            macro = re.findall(r"^macro_rules! (\w+)", text[:start], re.M)[-1]
+            command = [*plain, *wrongly.imports("verus", unit if whole else None)]
+            macro = re.findall(r"^macro_rules! (\w+)", text[:at], re.M)[-1]
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
         # First the changed function alone, which is the same question to the solver as in
@@ -3260,7 +3260,7 @@ def check(row, command, below):
         if macro:
             # The verifier names the line where the unit calls the macro.
             called = {(p.name, n) for p in root.parent.rglob("*.rs") for n, line in enumerate(p.read_text().splitlines(), 1)
-                      if line.startswith(f"{macro}!")}
+                      if (line.startswith("defined! {") and macro in line.split() if file == ENTRY else line.startswith(f"{macro}!"))}
             if not called & set(places):
                 return label, f"rejected elsewhere: {places or run.stderr[:300]}"
         elif not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):

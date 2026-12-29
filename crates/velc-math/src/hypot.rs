@@ -6,6 +6,7 @@
 use super::fp::{
     add32, add64, bits32, bits64, mul32, mul64, narrow, sqrt32, sqrt64 as root64, sub64, widen,
 };
+use crate::defined;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;

@@ -10,9 +10,7 @@ use velc_base::arch::fp::{
 };
 use vstd::prelude::*;
 
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
+use velc_base::linked;
 linked! { hypot sqrt }
 
 verus! {

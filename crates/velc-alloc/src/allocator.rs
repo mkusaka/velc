@@ -8,6 +8,7 @@ use core::ffi::{c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 use velc_base::auxv;
+use velc_base::defined;
 use vstd::prelude::*;
 use vstd::raw_ptr::ptr_mut_write;
 

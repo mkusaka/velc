@@ -657,7 +657,7 @@ def short(text, limit=240):
     return text if len(text) <= limit else text[:limit - 3].rstrip() + "..."
 
 
-# crates/velc-contract: an entry is a macro that calls the macro whose name it is given.
+# velc-base/src/contracts.rs: an entry is a macro that calls the macro whose name it is given.
 HANDED = {"linked": "declare", "defined": "compare"}
 
 

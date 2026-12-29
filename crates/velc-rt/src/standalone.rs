@@ -1,9 +1,6 @@
 #![no_std]
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
 #[path = "../../velc-thread/src/cancel_state.rs"]
 mod cancel_state;
 mod dynamic_tls;
