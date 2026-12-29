@@ -243,8 +243,8 @@ units = {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
     }),
-    "linux": (63, {
-        "path": "saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
+    "linux": (64, {
+        "path": "part saved directory getcwd Pending::left Pending::skip_slashes resolve realpath",
         "locks": "plan unlocked owner",
         "checks": ("error mmap_validate mremap_plan mmap_errno protect_pages fcntl_arg long_limit cwd_size "
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
@@ -385,7 +385,7 @@ trust = {
     # malloc and free, the control blocks and the function of the C caller, and the thread that gets a batch.
     ("aio", "list"): {"Operation", "Notice", "obtain", "release", "outcome", "sleep", "begin", "delegate", "notify"},
     # Bytes of a buffer or a new block, the path of the C caller, getcwd and readlink.
-    ("linux", "path"): {"part", "put", "place", "shift", "named", "ask_directory", "read_link", "fill"},
+    ("linux", "path"): {"put", "place", "shift", "named", "ask_directory", "read_link", "fill"},
     # An ioctl that gives a number, and the start of an array.
     ("termios", "standalone"): {"get_ioc", "front"},
     # An array of the call, getgrouplist, and the change in every thread.
