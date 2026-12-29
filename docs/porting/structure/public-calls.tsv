@@ -66,6 +66,9 @@ crates/velc-aio/src/standalone.rs	attributes	pthread_attr_setguardsize		aio
 crates/velc-aio/src/standalone.rs	attributes	pthread_attr_setstacksize		aio
 crates/velc-ldso/src/load.rs	stack_request	pthread_getattr_default_np		ldso
 crates/velc-ldso/src/load.rs	stack_request	pthread_setattr_default_np		ldso
+crates/velc-ldso/src/run.rs	exclusive	pthread_rwlock_wrlock		ldso
+crates/velc-ldso/src/run.rs	shared	pthread_rwlock_rdlock		ldso
+crates/velc-ldso/src/run.rs	unlock	pthread_rwlock_unlock		ldso
 crates/velc-mqnotify/src/standalone.rs	mq_notify	pthread_attr_init		mqnotify
 crates/velc-mqnotify/src/standalone.rs	mq_notify	pthread_attr_setdetachstate		mqnotify
 crates/velc-postimer/src/callback.rs	create	pthread_attr_init		postimer

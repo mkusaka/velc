@@ -1,4 +1,4 @@
-//! hooks: sync crates/velc-sync/src/standalone.rs
+//! hooks: velc-thread crates/velc-thread/src/rwlock.rs
 use super::*;
 use crate::pbt::*;
 

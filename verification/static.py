@@ -223,9 +223,6 @@ units = {
         "checks": ("raw_errno clamp_dent_size dup_route dup_legacy_flags mode_is_dir mode_is_link "
                    "fifo_mode fetch little_u16 little_i64 record cursor_plan"),
     }),
-    "sync": (32, {
-        "": "wait_in_crowd wake_crowd enter tell leave take expired count_waiter unlock", "state": "count attempt leave announce announcement_preserves_conflict choose sharing command deadline waited fresh_attribute configure shared_value pthread_rwlockattr_destroy pthread_rwlock_destroy",
-    }),
     "getopt": (21, {
         "": ("required error_code next_index rotated_index mode selected reset_state short_position "
              "consume_cluster add_match option_class kind token_width prefix_kind occurs permute"),
@@ -305,7 +302,7 @@ units = {
 conjured = {
     ("base", "errno"): 1,
     ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
-    ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
+    ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("thread", "rwlock"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("base", "heap"): 1, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
@@ -341,7 +338,7 @@ trust = {
     # An array of atomics with an index in the record of a thread: this one, and all threads.
     ("thread", "keys"): {"Place", "place", "value", "set_value", "forget"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of"},
-    ("sync", "standalone"): {"live", "address", "deadline_of", "pause"},
+    ("thread", "rwlock"): {"live", "address", "deadline_of", "pause"},
     ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
     # What one thread has seen, and atomic operations with what their orders pass on to
     # other threads.
@@ -546,8 +543,10 @@ crate_words = {
     "velc-c/src/setjmp.rs": {"unsafe": 6, "extern": 2, "no_mangle": 2, "verifier::assume_unsupported_attributes": 2, "global_asm!": 2, "include_str!": 2},
     "velc-thread/src/signal.rs": {"unsafe": 31, "extern": 2, "global_asm!": 2, "asm!": 5, "no_mangle": 3, "assume_init": 1},
     "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
-    "velc-c/src/pthread.rs": {"unsafe": 90, "extern": 32, "no_mangle": 32, "global_asm!": 3, "link_section": 7,
-                              "verifier::assume_unsupported_attributes": 4},
+    "velc-thread/src/rwlock.rs": {"unsafe": 17, "verifier::external_body": 4, "assume_new": 2,
+                                 "verifier::exec_allows_no_decreases_clause": 2, "asm!": 1},
+    "velc-c/src/pthread.rs": {"unsafe": 120, "extern": 42, "no_mangle": 42, "global_asm!": 4, "link_section": 9,
+                              "verifier::assume_unsupported_attributes": 6},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
@@ -667,7 +666,7 @@ BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::giv
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ATTRIBUTES = "attributes::stack_ok attributes::guard_ok attributes::field_ok attributes::clock_ok attributes::scope_result attributes::pack attributes::table_bytes attributes::table_offset attributes::default_stack attributes::modular_add attributes::modular_sub attributes::kernel_error attributes::normal_default attributes::default_parts attributes::default_word attributes::merge_defaults attributes::init_thread attributes::init_word attributes::initialized_image attributes::read_int_attr attributes::set_int_attr attributes::set_guard attributes::set_stack attributes::encode_word attributes::word_admit attributes::update_word attributes::decode_mutex_type attributes::decode_mutex_robust attributes::decode_mutex_protocol attributes::decode_mutex_shared attributes::decode_cond_clock attributes::decode_cond_shared attributes::decode_barrier_shared"
-ENTRIES = "setjmp::__sigsetjmp_tail setjmp::longjmp signal::__libc_current_sigrtmin signal::__libc_current_sigrtmax pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
+ENTRIES = "pthread::pthread_rwlockattr_destroy pthread::pthread_rwlock_destroy setjmp::__sigsetjmp_tail setjmp::longjmp signal::__libc_current_sigrtmin signal::__libc_current_sigrtmax pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
 ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::contended usable::lookup memory::Bytes::split "
          "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
          "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
@@ -687,7 +686,7 @@ BOOT = ("Window::from Window::covers Image::writable headers map_at image ordina
 MATH = "trig::product_end trig::compression_count trig::upper trig::quadrant trig::split_large trig::workspace_end trig::source_index trig::mantissa_scale trig::tan_route trig::tan_odd trig::tan_high trig::tan_complement trig::sincos_route trig32::route trig32::split_large trig32::grow trig32::sincosf_div trig32::sincosf_quadrant trig32::sincosf_phase trig32::tanf::odd_quadrant trig32::tanf::shortcut atan::classify_atan atan::quadrant atan::ratio_regime atan::atan2_route atan32::split32 atan32::angle_route atan32::quadrant atan32::flip csqrt::complex_kind csqrt::sign64 csqrt::sign32 csqrt::unpack32 csqrt::pack32 complex::project80 complex::project32 complex::project64 complex::flip32 complex::flip64 complex::clog_pack complex::clog_fields hyper::split64 hyper::split32 hyper::sinh_route hyper::cosh_route hyper::tanh_route hyper::power64 hyper::power32 invhyper::split64 invhyper::split32 invhyper::asinh_route invhyper::acosh_route invhyper::atanh_route log::domain log::near log::reduce pow::split_mask pow::log_slot pow::exp_slot pow::extreme pow::sign pow::parity pow::log_window pow::y_exception pow::neg_odd pow::exp_range exp::input_class exp::table_split exp::shift_range exp::exp2_usual exp::exp2_class exp::exp2_adjust float32::exp_scale float32::exp_usual float32::exp_route float32::log_usual float32::log_route float32::log_split float32::exp2f_class float32::powf::log_split_pow float32::powf::parity float32::powf::special float32::powf::pow_exponent float32::powf::scale_key fma64::mantissa fma64::product fma64::jam fma64::jam_tail fma64::min_subnormal_marker fmaf::midpoint fmaf::tweak fmaf::product_inputs fmaf::finite_product fmaf::locate_binade sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
-crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jump::mask_address jump::direction jump::reentry_value signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
+crate_proofs = {**{("velc-thread", m): (162, ATTRIBUTES + " rwlock::wait_in_crowd rwlock::wake_crowd rwlock::enter rwlock::tell rwlock::leave rwlock::take rwlock::expired rwlock::count_waiter rwlock::unlock rwlock::state::count rwlock::state::attempt rwlock::state::leave rwlock::state::announce rwlock::state::announcement_preserves_conflict rwlock::state::choose rwlock::state::sharing rwlock::state::command rwlock::state::deadline rwlock::state::waited rwlock::state::fresh_attribute rwlock::state::configure rwlock::state::shared_value jump::mask_route jump::mask_address jump::direction jump::reentry_value signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (143, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (141, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
@@ -702,7 +701,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 **{("velc-text", m): (6, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (6, "subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (12, ENTRIES) for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (14, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -770,7 +769,7 @@ makers = {
     "velc-stdio/src/sink.rs": {"claim": 1},
     "velc-stdio/src/stream_lock.rs": {"live_marked": 4, "kernel_calls": 1},
     "velc-stdio/src/streams.rs": {"reopen": 1},
-    "velc-sync/src/standalone.rs": {"kernel_calls": 1},
+    "velc-thread/src/rwlock.rs": {"kernel_calls": 1},
     "velc-sysadmin/src/standalone.rs": {"from_word": 1},
     "velc-thread_unit/src/standalone.rs": {"comer": 2, "from_word": 2},
     "velc-thread_meta/src/standalone.rs": {"from_word": 1},
@@ -874,7 +873,7 @@ def check_file(owner, path, prefix):
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-        if owner in ("intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
+        if owner in ("intparse", "wintparse", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
@@ -883,7 +882,7 @@ def check_file(owner, path, prefix):
             "velc-alloc": "malloc free",
             "velc-c": {"setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
-                       "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+                       "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
@@ -896,7 +895,6 @@ def check_file(owner, path, prefix):
             "cryptsha512": "__crypt_sha512",
             "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
-            "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
             "wait": "mtx_destroy cnd_destroy",
             "stdio": "contended",
             "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",

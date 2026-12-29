@@ -75,7 +75,7 @@ stdio_wide_positional	velc_stdio	stdio_wide_positional/crates/velc-stdio/src/sta
 stdio_wprintf	velc_stdio	stdio_wprintf/crates/velc-stdio/src/standalone.rs	stdio_wprintf/crates/velc-stdio/src/wide_print.rs	crates/velc-stdio/src/wide_print.rs
 stdio_wprintf_ptr	velc_stdio	stdio_wprintf_ptr/crates/velc-stdio/src/standalone.rs	stdio_wprintf_ptr/crates/velc-stdio/src/wide_print.rs	crates/velc-stdio/src/wide_print.rs
 strftime	velc_strftime	strftime/crates/velc-strftime/src/standalone.rs	strftime/crates/velc-strftime/src/standalone.rs	crates/velc-strftime/src/standalone.rs
-sync	velc_sync	sync/crates/velc-sync/src/standalone.rs	sync/crates/velc-sync/src/state.rs	crates/velc-sync/src/state.rs
+sync	velc_thread	sync/crates/velc-thread/src/lib.rs	sync/crates/velc-thread/src/rwlock/state.rs	crates/velc-thread/src/rwlock/state.rs
 tanf	velc_trig32	tanf/standalone.rs	tanf/tanf.rs	crates/velc-math/src/trig32/tanf.rs
 termios	velc_termios	termios/crates/velc-termios/src/standalone.rs	termios/crates/velc-termios/src/standalone.rs	crates/velc-termios/src/standalone.rs
 tmpfile	velc_tmpfile	tmpfile/crates/velc-tmpfile/src/standalone.rs	tmpfile/crates/velc-tmpfile/src/standalone.rs	crates/velc-tmpfile/src/standalone.rs

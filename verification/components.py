@@ -19,7 +19,6 @@ STATIC = {
     "inotify": "inotify",
     "memadvice": "memadvice",
     "confquery": "confquery",
-    "sync": "sync",
     "getopt": "getopt",
     "dirfd": "dirfd",
     "glob": "glob",

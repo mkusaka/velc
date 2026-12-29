@@ -146,7 +146,7 @@ ROWS = [
     # A signal took the thread out of the line of the kernel, and its call goes on:
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
-    ("sync", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
+    ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
     ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("sem", "standalone.rs", "wait_once", "if leaves(before.queue@, c.queue@) {", "if false {"),
@@ -629,29 +629,29 @@ ROWS = [
     # The count is what tells a thread that took the mutex without the mark.
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
-    ("sync", "standalone.rs", "enter", "word, observed, next,", "word, next, next,"),
-    ("sync", "standalone.rs", "tell", "if wake || more {", "if more {"),
-    ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
-    ("sync", "standalone.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
-    ("sync", "standalone.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
-    ("sync", "standalone.rs", "leave", "state::command(rw.shared, true)", "129"),
-    ("sync", "standalone.rs", "enter", "state::command(shared, false)", "128"),
-    ("sync", "standalone.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
+    ("velc-thread", "rwlock.rs", "enter", "word, observed, next,", "word, next, next,"),
+    ("velc-thread", "rwlock.rs", "tell", "if wake || more {", "if more {"),
+    ("velc-thread", "rwlock.rs", "leave", "word, old, next,", "word, old, old,"),
+    ("velc-thread", "rwlock.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
+    ("velc-thread", "rwlock.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
+    ("velc-thread", "rwlock.rs", "leave", "state::command(rw.shared, true)", "129"),
+    ("velc-thread", "rwlock.rs", "enter", "state::command(shared, false)", "128"),
+    ("velc-thread", "rwlock.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
     # Success without the lock, and the lock with an error.
-    ("sync", "standalone.rs", "enter", "return (late, Tracked(mine));", "return (0, Tracked(mine));"),
-    ("sync", "standalone.rs", "enter", "return (0, Tracked(mine));", "return (16, Tracked(mine));"),
+    ("velc-thread", "rwlock.rs", "enter", "return (late, Tracked(mine));", "return (0, Tracked(mine));"),
+    ("velc-thread", "rwlock.rs", "enter", "return (0, Tracked(mine));", "return (16, Tracked(mine));"),
     # The thread gets the other kind of part.
-    ("sync", "standalone.rs", "take", "enter(rw, writer, blocking,", "enter(rw, !writer, blocking,"),
-    ("sync", "standalone.rs", "unlock", "if free { 0 } else { state::INVALID }", "if free { state::INVALID } else { 0 }"),
-    ("sync", "standalone.rs", "expired", "if until.addr() == 0 {", "if until.addr() == 8 {"),
+    ("velc-thread", "rwlock.rs", "take", "enter(rw, writer, blocking,", "enter(rw, !writer, blocking,"),
+    ("velc-thread", "rwlock.rs", "unlock", "if free { 0 } else { state::INVALID }", "if free { state::INVALID } else { 0 }"),
+    ("velc-thread", "rwlock.rs", "expired", "if until.addr() == 0 {", "if until.addr() == 8 {"),
     # A part is given back twice, or by a thread that has none.
-    ("sync", "standalone.rs", None, "", """fn twice(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    ("velc-thread", "rwlock.rs", None, "", """fn twice(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
     requires of(rw, inv), owns(share, inv, writer()),
 {
     unlock(rw, Tracked(inv), Tracked(share));
     unlock(rw, Tracked(inv), Tracked(share));
 }"""),
-    ("sync", "standalone.rs", None, "", """fn stranger(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>)
+    ("velc-thread", "rwlock.rs", None, "", """fn stranger(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>)
     requires of(rw, inv),
 {
     unlock(rw, Tracked(inv), arrive_in_crowd(Tracked(inv)));

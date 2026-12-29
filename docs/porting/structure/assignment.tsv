@@ -77,7 +77,6 @@ unit stdio	velc-stdio	3	18
 unit strftime	velc-text	3	17		
 unit strptime	velc-text	3	17		
 unit strtod	velc-text	3	16		
-unit sync	velc-thread	2	6	rwlock	
 unit sysadmin	velc-os	2	10		
 unit temp	velc-os	2	9		
 unit termios	velc-os	2	9		
