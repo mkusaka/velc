@@ -1,6 +1,6 @@
 //! English C-locale responses measured with a statically linked, pinned
 //! x86-64 musl v1.2.6 strerror oracle. All table entries include their nul.
-pub(super) static C_TEXT: [&[u8]; 132] = [
+const MESSAGES: [&[u8]; super::UNTRANSLATED_COUNT] = [
     b"No error information\0",                     // 0
     b"Operation not permitted\0",                  // 1
     b"No such file or directory\0",                // 2
@@ -134,3 +134,52 @@ pub(super) static C_TEXT: [&[u8]; 132] = [
     b"Previous owner died\0",                      // 130
     b"State not recoverable\0",                    // 131
 ];
+
+// The holes share message zero. Only the packed bytes and offsets are linked.
+const fn entry(i: usize) -> &'static [u8] {
+    match MESSAGES[i] {
+        b"No error information\0" if i != 0 => b"",
+        text => text,
+    }
+}
+const BYTES: usize = {
+    let (mut i, mut size) = (0, 0);
+    while i < MESSAGES.len() {
+        size += entry(i).len();
+        i += 1;
+    }
+    size
+};
+struct Catalog {
+    offsets: [u16; MESSAGES.len()],
+    bytes: [u8; BYTES],
+}
+static C_TEXT: Catalog = {
+    assert!(BYTES <= u16::MAX as usize);
+    let mut table = Catalog {
+        offsets: [0; MESSAGES.len()],
+        bytes: [0; BYTES],
+    };
+    let (mut i, mut at) = (0, 0);
+    while i < MESSAGES.len() {
+        let text = entry(i);
+        if !text.is_empty() {
+            assert!(text[text.len() - 1] == 0);
+            table.offsets[i] = at as u16;
+            let mut j = 0;
+            while j < text.len() {
+                table.bytes[at] = text[j];
+                at += 1;
+                j += 1;
+            }
+        }
+        i += 1;
+    }
+    table
+};
+
+#[inline(always)]
+pub(super) fn pointer(index: usize) -> *const u8 {
+    let offset = C_TEXT.offsets[index];
+    C_TEXT.bytes.as_ptr().wrapping_add(offset as usize)
+}
