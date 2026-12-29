@@ -62,9 +62,12 @@ that have one definition.
 
 The end of a thread needs the most from elsewhere, and finds all of it by the record of the
 thread, so the rule of the cutter is not enough for it. Streams, keys and the mutex list are optional, see
-the table. The memory for thread-local variables and the text of `dlerror` are not:
-`pthread_exit` refers to `__velc_tls_drop` and `__velc_free` by strong names.
-Who makes one of them optional has to answer the question of the table first. The checker
+the table. The text of `dlerror` still needs `__velc_free` unconditionally.
+
+Static TLS is part of the thread mapping, including in static PIE. Like the startup hooks,
+`__velc_tls_images` has its strong definition only in the interpreter, not in the archive.
+Every shared program gets it, including one which loads its first TLS module after creating
+threads. It covers allocation, partial failure, an abandoned child and normal thread exit. The checker
 asks for it, since it refuses a hook without a line in `NEEDS`.
 
 `NEEDS` in `tools/archive_check.py` has the functions of the third column. The checker

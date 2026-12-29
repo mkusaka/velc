@@ -188,6 +188,42 @@ int main(int c, char **v) { pthread_t a, b; sem_init(&go, 0, 0); sem_init(&done,
             (["./main", "./libie.so"], {})]
 
 
+def case_loaded_thread_cleanup(b):
+    # The executable knows neither the key nor the mutex. A destructor still needs the image.
+    b.so("libend.so", """
+static pthread_key_t key;
+static pthread_mutex_t mutex;
+static __thread int value = 41;
+static int last;
+static void finish(void *p) { if (p == &value) last = value; }
+void *work(void *unused) {
+    pthread_mutexattr_t a;
+    if (pthread_key_create(&key, finish) || pthread_setspecific(key, &value) ||
+        pthread_mutexattr_init(&a) || pthread_mutexattr_setrobust(&a, PTHREAD_MUTEX_ROBUST) ||
+        pthread_mutex_init(&mutex, &a) || pthread_mutexattr_destroy(&a) || pthread_mutex_lock(&mutex))
+        return (void *)1;
+    value++;
+    return 0;
+}
+int check(void) {
+    if (last != 42 || value != 41 || pthread_mutex_trylock(&mutex) != EOWNERDEAD) return 1;
+    return pthread_mutex_consistent(&mutex) || pthread_mutex_unlock(&mutex) ||
+           pthread_mutex_destroy(&mutex) || pthread_key_delete(key);
+}""", DESCRIPTORS)
+    b.exe("""
+int main(void) {
+    void *h = dlopen("./libend.so", RTLD_NOW), *result;
+    if (!h) return 1;
+    void *(*work)(void *) = dlsym(h, "work");
+    int (*check)(void) = dlsym(h, "check");
+    pthread_t t;
+    if (!work || !check || pthread_create(&t, 0, work, 0) || pthread_join(t, &result) || result) return 2;
+    say("cleanup %d", check());
+    return 0;
+}""")
+    return [(["./main"], {})]
+
+
 def case_many_tls(b):
     for i in range(40):
         b.so(f"m/lib{i}.so", f"__thread int v{i} = {i}; __thread char pad{i}[{i * 7 + 1}]; "

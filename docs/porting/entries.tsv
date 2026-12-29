@@ -541,6 +541,8 @@ __velc_ld_begin	aarch64	runtime	code	-	!system-call _Exit __environ __progname _
 __velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
 __velc_ld_hold	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
 __velc_ld_hold	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
+__velc_ld_images	aarch64	runtime	code	-	!system-call _Exit memcpy velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
+__velc_ld_images	x86_64	runtime	code	-	!system-call _Exit velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
 __velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
 __velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
 __velc_ld_module	aarch64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
@@ -731,10 +733,10 @@ __velc_syslog_fork_gate	aarch64	process	code	-	-
 __velc_syslog_fork_gate	x86_64	stdio	code	-	!system-call velc_stdio::syslog::LOCK
 __velc_temp_letters	aarch64	tmpname	code	-	!system-call velc_base::clock::gettime
 __velc_temp_letters	x86_64	tmpname	code	-	!system-call velc_base::clock::gettime
-__velc_thread_abandon	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
-__velc_thread_abandon	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
-__velc_thread_allocate	aarch64	runtime	code	-	!system-call _Exit memcpy velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::drop_images velc_runtime::runtime::populate_at
-__velc_thread_allocate	x86_64	runtime	code	-	!system-call _Exit velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::drop_images velc_runtime::runtime::populate_at
+__velc_thread_abandon	aarch64	runtime	code	-	__velc_tls_images
+__velc_thread_abandon	x86_64	runtime	code	-	__velc_tls_images
+__velc_thread_allocate	aarch64	runtime	code	-	!system-call __velc_tls_images velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::populate_at
+__velc_thread_allocate	x86_64	runtime	code	-	!system-call __velc_tls_images velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::populate_at
 __velc_thread_launch	aarch64	thread	code	-	!system-call __velc_child_start
 __velc_thread_launch	x86_64	thread	code	-	!system-call __velc_child_start
 __velc_thread_renew	aarch64	thread	code	-	!system-call _Exit __velc_tls_reset __velc_tsd_destructors
@@ -751,8 +753,10 @@ __velc_timezone_lock	aarch64	timezone	data	-	-
 __velc_timezone_lock	x86_64	timezone	data	-	-
 __velc_tls_address	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use
 __velc_tls_address	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use
-__velc_tls_drop	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
-__velc_tls_drop	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::drop_images
+__velc_tls_drop	aarch64	runtime	code	-	__velc_tls_images
+__velc_tls_drop	x86_64	runtime	code	-	__velc_tls_images
+__velc_tls_images	aarch64	ldso	code	-	__velc_ld_images
+__velc_tls_images	x86_64	runtime	code	-	-
 __velc_tls_reset	aarch64	runtime	code	-	memcpy memset velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
 __velc_tls_reset	x86_64	runtime	code	-	memcpy memset velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
 __velc_tlsdesc_create	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::first_use

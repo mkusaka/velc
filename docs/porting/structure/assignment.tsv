@@ -183,6 +183,7 @@ hook __velc_robust_cleanup	velc-thread	2			mutex acquisition can register a list
 hook __velc_tsd_destructors	velc-thread	2			the key table brings its thread exit callbacks
 hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
+hook __velc_tls_images	velc-ldso	3			only the interpreter can publish dynamic thread images
 hook __velc_loader_start	velc-ldso	3			only libc.so has the interpreter
 hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter
 hook __velc_fini_optional	velc-ldso	3			only libc.so has the interpreter
