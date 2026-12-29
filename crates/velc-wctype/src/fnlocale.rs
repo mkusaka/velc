@@ -148,7 +148,7 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
     if let Some(dst) = name.get_mut(..p.len()) {
         dst.copy_from_slice(p);
     }
-    let (at, cells) = velc_base::caller::cells_of(&name);
+    let (at, cells) = super::caller::cells_of(&name);
     let tag = unsafe { wctype(at.cast(), cells) };
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
