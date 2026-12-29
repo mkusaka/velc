@@ -5,7 +5,8 @@
 //! array stays within the bound. The allocator may fail at any time, and then
 //! the elements stay.
 use super::*;
-use crate::block::{free, realloc};
+use crate::block::realloc;
+use crate::heap::{Own, free};
 use core::ffi::c_void;
 
 const MOST: usize = 9;
@@ -50,11 +51,11 @@ static mut OLD: usize = 0;
 /// Blocks that nobody freed yet.
 static mut LIVE: usize = 0;
 
-unsafe extern "C" fn free_counted(p: *mut c_void) {
+unsafe extern "C" fn free_counted(p: *mut u8, _own: Tracked<Option<Own>>) {
     // SAFETY: the contract of `free`; the harness has one thread.
     unsafe {
         LIVE -= 1;
-        release(p);
+        release(p.cast());
     }
 }
 

@@ -5,6 +5,9 @@
 mod entry;
 use core::{ffi::c_void, ptr::NonNull};
 pub use entry::request;
+// The buffer harness stubs the same imported free that release calls.
+#[cfg(kani)]
+pub(crate) use entry::{Own, free};
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::{mul::*, power2::is_pow2};
 #[cfg(verus_keep_ghost)]
