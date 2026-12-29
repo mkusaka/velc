@@ -8,7 +8,6 @@ unit cat	velc-text	3	17
 unit cexp	velc-math	3	14		
 unit civil	velc-text	3	17		
 unit clone	velc-os	2	7		
-unit complex	velc-math	3	13		
 unit confquery	velc-os	2	10		
 unit core	velc-c	4	16		its own files are only the C entries; the functions are in the shared folders
 unit cpow	velc-math	3	14		

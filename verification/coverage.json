@@ -8674,11 +8674,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "complex::project32",
-      "complex::project64",
-      "complex::project80",
-      "complex::flip32",
-      "complex::flip64"
+      "velc_math::complex::project32",
+      "velc_math::complex::project64",
+      "velc_math::complex::project80",
+      "velc_math::complex::flip32",
+      "velc_math::complex::flip64"
     ],
     "property": "Proved canonical infinity detection, real non-projection passthrough, projected imaginary zero sign and only-sign conjugation in SSE widths.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
@@ -9576,8 +9576,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "complex::clog_pack",
-      "complex::clog_fields"
+      "velc_math::complex::clog_pack",
+      "velc_math::complex::clog_fields"
     ],
     "property": "Exact raw real/phase field transport with binary32 lane packing and signed phase preservation after composing owned norm/argument/log.",
     "trust": "ABI transport and numerical behavior of the constituent operations are native-tested, not formally proved.",

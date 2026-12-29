@@ -24,8 +24,8 @@ complex/__cexp.c:__frexp_exp	crates/velc-cexp/src/standalone.rs:scaled64	0	same	
 complex/__cexp.c:__ldexp_cexp	crates/velc-cexp/src/standalone.rs:scaled64	0	fixed fix(cexp): let the exponent split take the smallest arguments of csinh	tests/math-edges/edges.c	the contract of velc excluded the smallest arguments of csinh and ccosh, results were the same
 complex/__cexpf.c:__frexp_expf	crates/velc-cexp/src/standalone.rs:scaled32	0	same	tests/math-edges/edges.c	
 complex/__cexpf.c:__ldexp_cexpf	crates/velc-cexp/src/standalone.rs:scaled32	0	same	tests/math-edges/edges.c	
-complex/cabs.c:cabs	crates/velc-complex/src/standalone.rs:cabs	0	same	tests/math-edges/edges.c	
-complex/cabsf.c:cabsf	crates/velc-complex/src/standalone.rs:cabsf	0	same	tests/math-edges/edges.c	
+complex/cabs.c:cabs	crates/velc-math/src/complex.rs:cabs	0	same	tests/math-edges/edges.c	
+complex/cabsf.c:cabsf	crates/velc-math/src/complex.rs:cabsf	0	same	tests/math-edges/edges.c	
 complex/cabsl.c:cabsl	crates/velc-quad/src/complex.rs:cabsl crates/velc-hypot80/src/hypot80.S:cabsl	0	same	tests/math-edges/edges.c	
 complex/cacos.c:cacos	crates/velc-cexp/src/casin.rs:cacos	0	same	tests/math-edges/edges.c	
 complex/cacosf.c:cacosf	crates/velc-cexp/src/casin.rs:cacosf	0	same	tests/math-edges/edges.c	
@@ -33,8 +33,8 @@ complex/cacosh.c:cacosh	crates/velc-cexp/src/casin.rs:cacosh	1	same	tests/math-e
 complex/cacoshf.c:cacoshf	crates/velc-cexp/src/casin.rs:cacoshf	1	same	tests/math-edges/edges.c	
 complex/cacoshl.c:cacoshl	crates/velc-quad/src/complex.rs:cacoshl crates/velc-x87round/src/cacos80.S:cacoshl	1	same	tests/math-edges/edges.c	
 complex/cacosl.c:cacosl	crates/velc-quad/src/complex.rs:cacosl crates/velc-x87round/src/cacos80.S:cacosl	0	same	tests/math-edges/edges.c	
-complex/carg.c:carg	crates/velc-complex/src/standalone.rs:carg	0	same	tests/math-edges/edges.c	
-complex/cargf.c:cargf	crates/velc-complex/src/standalone.rs:cargf	0	same	tests/math-edges/edges.c	
+complex/carg.c:carg	crates/velc-math/src/complex.rs:carg	0	same	tests/math-edges/edges.c	
+complex/cargf.c:cargf	crates/velc-math/src/complex.rs:cargf	0	same	tests/math-edges/edges.c	
 complex/cargl.c:cargl	crates/velc-quad/src/complex.rs:cargl crates/velc-x87round/src/atan80.S:cargl	0	same	tests/math-edges/edges.c	
 complex/casin.c:casin	crates/velc-cexp/src/casin.rs:casin	0	same	tests/math-edges/edges.c	
 complex/casinf.c:casinf	crates/velc-cexp/src/casin.rs:casinf	0	same	tests/math-edges/edges.c	
@@ -57,24 +57,24 @@ complex/ccosl.c:ccosl	crates/velc-quad/src/complex.rs:ccosl crates/velc-x87round
 complex/cexp.c:cexp	crates/velc-cexp/src/standalone.rs:cexp	8	same	tests/math-edges/edges.c	
 complex/cexpf.c:cexpf	crates/velc-cexp/src/standalone.rs:cexpf	7	same	tests/math-edges/edges.c	
 complex/cexpl.c:cexpl	crates/velc-quad/src/complex.rs:cexpl crates/velc-x87round/src/complex80-compat.S:cexpl	0	same	tests/math-edges/edges.c	
-complex/cimag.c:cimag	crates/velc-complex/src/standalone.rs:cimag	0	same	tests/math-edges/edges.c	
-complex/cimagf.c:cimagf	crates/velc-complex/src/standalone.rs:cimagf	0	same	tests/math-edges/edges.c	
-complex/cimagl.c:cimagl	crates/velc-quad/src/abi.rs:cimagl crates/velc-complex/src/complex80.S:cimagl	0	same	tests/math-edges/edges.c	
-complex/clog.c:clog	crates/velc-complex/src/standalone.rs:clog	0	same	tests/math-edges/edges.c	
-complex/clogf.c:clogf	crates/velc-complex/src/standalone.rs:clogf	0	same	tests/math-edges/edges.c	
+complex/cimag.c:cimag	crates/velc-math/src/complex.rs:cimag	0	same	tests/math-edges/edges.c	
+complex/cimagf.c:cimagf	crates/velc-math/src/complex.rs:cimagf	0	same	tests/math-edges/edges.c	
+complex/cimagl.c:cimagl	crates/velc-quad/src/abi.rs:cimagl crates/velc-c/src/complex80.S:cimagl	0	same	tests/math-edges/edges.c	
+complex/clog.c:clog	crates/velc-math/src/complex.rs:clog	0	same	tests/math-edges/edges.c	
+complex/clogf.c:clogf	crates/velc-math/src/complex.rs:clogf	0	same	tests/math-edges/edges.c	
 complex/clogl.c:clogl	crates/velc-quad/src/complex.rs:clogl crates/velc-x87round/src/clogl.S:clogl	0	same	tests/math-edges/edges.c	
-complex/conj.c:conj	crates/velc-complex/src/standalone.rs:conj	0	same	tests/math-edges/edges.c	
-complex/conjf.c:conjf	crates/velc-complex/src/standalone.rs:conjf	0	same	tests/math-edges/edges.c	
-complex/conjl.c:conjl	crates/velc-quad/src/abi.rs:conjl crates/velc-complex/src/complex80.S:conjl	0	same	tests/math-edges/edges.c	
+complex/conj.c:conj	crates/velc-math/src/complex.rs:conj	0	same	tests/math-edges/edges.c	
+complex/conjf.c:conjf	crates/velc-math/src/complex.rs:conjf	0	same	tests/math-edges/edges.c	
+complex/conjl.c:conjl	crates/velc-quad/src/abi.rs:conjl crates/velc-c/src/complex80.S:conjl	0	same	tests/math-edges/edges.c	
 complex/cpow.c:cpow	crates/velc-cpow/src/standalone.rs:cpow	0	same	tests/math-edges/edges.c	
 complex/cpowf.c:cpowf	crates/velc-cpow/src/standalone.rs:cpowf	0	same	tests/math-edges/edges.c	
 complex/cpowl.c:cpowl	crates/velc-quad/src/complex.rs:cpowl crates/velc-x87round/src/cpowl.S:cpowl	0	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
-complex/cproj.c:cproj	crates/velc-complex/src/standalone.rs:cproj	2	same	tests/math-edges/edges.c	
-complex/cprojf.c:cprojf	crates/velc-complex/src/standalone.rs:cprojf	2	same	tests/math-edges/edges.c	
-complex/cprojl.c:cprojl	crates/velc-quad/src/complex.rs:cprojl crates/velc-complex/src/complex80.S:cprojl	2	same	tests/math-edges/edges.c	
-complex/creal.c:creal	crates/velc-complex/src/standalone.rs:creal	0	same	tests/math-edges/edges.c	
-complex/crealf.c:crealf	crates/velc-complex/src/standalone.rs:crealf	0	same	tests/math-edges/edges.c	
-complex/creall.c:creall	crates/velc-quad/src/abi.rs:creall crates/velc-complex/src/complex80.S:creall	0	same	tests/math-edges/edges.c	
+complex/cproj.c:cproj	crates/velc-math/src/complex.rs:cproj	2	same	tests/math-edges/edges.c	
+complex/cprojf.c:cprojf	crates/velc-math/src/complex.rs:cprojf	2	same	tests/math-edges/edges.c	
+complex/cprojl.c:cprojl	crates/velc-quad/src/complex.rs:cprojl crates/velc-c/src/complex80.S:cprojl	2	same	tests/math-edges/edges.c	
+complex/creal.c:creal	crates/velc-math/src/complex.rs:creal	0	same	tests/math-edges/edges.c	
+complex/crealf.c:crealf	crates/velc-math/src/complex.rs:crealf	0	same	tests/math-edges/edges.c	
+complex/creall.c:creall	crates/velc-quad/src/abi.rs:creall crates/velc-c/src/complex80.S:creall	0	same	tests/math-edges/edges.c	
 complex/csin.c:csin	crates/velc-cexp/src/csinh.rs:csin	0	same	tests/math-edges/edges.c	
 complex/csinf.c:csinf	crates/velc-cexp/src/csinh.rs:csinf	0	same	tests/math-edges/edges.c	
 complex/csinh.c:csinh	crates/velc-cexp/src/csinh.rs:csinh	16	same	tests/math-edges/edges.c	

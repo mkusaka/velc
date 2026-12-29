@@ -71,7 +71,6 @@ STATIC = {
     "pow80": "pow80",
     "trig": "trig",
     "trig80": "trig80",
-    "complex": "complex",
     "erf": "erf",
     "hypot80": "hypot80",
     "round80": "round80",

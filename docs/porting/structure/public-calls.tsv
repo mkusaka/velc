@@ -109,7 +109,11 @@ crates/velc-bessel0/src/binary32_aarch64.rs	kernel_y1	logf		bessel0
 crates/velc-besseln/src/besselnf.S	jnf	logf	src/math/jnf	
 crates/velc-besseln/src/binary32_aarch64.rs	backward	logf		besseln
 crates/velc-cexp/src/catan.rs	atan32	logf		cexp
-crates/velc-complex/src/standalone.rs	clogf	logf	src/complex/clogf	
+crates/velc-c/src/complex.rs	cabsf	hypotf	src/complex/cabsf	
+crates/velc-c/src/complex.rs	cargf	atan2f	src/complex/cargf	
+crates/velc-c/src/complex.rs	clogf	hypotf	src/complex/clogf	
+crates/velc-c/src/complex.rs	clogf	atan2f	src/complex/clogf	
+crates/velc-c/src/complex.rs	clogf	logf	src/complex/clogf	
 crates/velc-invhyper/src/standalone.rs	acoshf	logf	src/math/acoshf	
 crates/velc-invhyper/src/standalone.rs	asinhf	logf	src/math/asinhf	
 crates/velc-lgammar/src/binary32_aarch64.rs	ln	logf		lgammar
@@ -127,7 +131,11 @@ crates/velc-bessel0/src/binary64_aarch64.rs	kernel_y1	log		bessel0
 crates/velc-besseln/src/besseln.S	jn	log	src/math/jn	
 crates/velc-besseln/src/binary64_aarch64.rs	backward	log		besseln
 crates/velc-cexp/src/catan.rs	atan64	log		cexp
-crates/velc-complex/src/standalone.rs	clog	log	src/complex/clog	
+crates/velc-c/src/complex.rs	cabs	hypot	src/complex/cabs	
+crates/velc-c/src/complex.rs	carg	atan2	src/complex/carg	
+crates/velc-c/src/complex.rs	clog	hypot	src/complex/clog	
+crates/velc-c/src/complex.rs	clog	atan2	src/complex/clog	
+crates/velc-c/src/complex.rs	clog	log	src/complex/clog	
 crates/velc-invhyper/src/standalone.rs	acosh	log	src/math/acosh	
 crates/velc-invhyper/src/standalone.rs	asinh	log	src/math/asinh	
 crates/velc-lgammar/src/binary64_aarch64.rs	ln	log		lgammar

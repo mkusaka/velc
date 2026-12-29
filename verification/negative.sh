@@ -618,12 +618,12 @@ test ! -e "$temp/x87round.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/x87round.stderr"
 echo 'PASS x87round intentional proof failure, no emitted object'
 # A projected binary80 imaginary zero must preserve the input sign.
-stage_suffix_owner complex complex
-sed -i 's/{1|(ye\&0x8000)}else{0}/{1}else{0}/' "$temp/complex/standalone.rs"
-! cmp -s crates/velc-complex/src/standalone.rs "$temp/complex/standalone.rs"
-if verus --output-json --compile --crate-name velc_complex --crate-type lib \
+work=$(stage_verifier_sources "$temp/complex" math)
+sed -i 's/{1|(ye\&0x8000)}else{0}/{1}else{0}/' "$work/complex.rs"
+! cmp -s crates/velc-math/src/complex.rs "$work/complex.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    --emit obj -o "$temp/complex.o" "$temp/complex/standalone.rs" \
+    --emit obj -o "$temp/complex.o" "$work/lib.rs" \
     >"$temp/complex.json" 2>"$temp/complex.stderr"; then exit 1; fi
 test ! -e "$temp/complex.o"
 grep -q 'postcondition not satisfied' "$temp/complex.stderr"

@@ -1,4 +1,4 @@
-.section .rodata
+.section .rodata.cprojl,"a",@progbits
 .p2align 2
 .Lcxinf: .long 0x7f800000
 .section .text.creall,"ax",@progbits
