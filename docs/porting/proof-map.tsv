@@ -565,10 +565,10 @@ chown	aarch64	fsmeta	partly: the entry is ordinary Rust; ordinary Rust: <*constT
 chown	x86_64	fsmeta	partly: the entry is ordinary Rust; ordinary Rust: errno, path_chown, raw and 1 more; trusted without a named assumption: errno_pointer	partly: Kani compares it with musl for AArch64 only	partly: a system call returns: raw	A9
 chroot	aarch64	identity	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 8 more; trusted without a named assumption: errno_pointer	checked within limits by Kani: the kernel answers zero or an error	partly: a system call returns: native_syscall	-
 chroot	x86_64	identity	partly: the entry is ordinary Rust; ordinary Rust: raw, result; trusted without a named assumption: errno_pointer	partly: Kani compares it with musl for AArch64 only	partly: a system call returns: raw	-
-cimag	aarch64	complex	not proven: the entry is ordinary Rust	checked completely by Kani	by form, not by Verus	-
-cimag	x86_64	complex	not proven: the entry is ordinary Rust	partly: Kani compares it with musl for AArch64 only	by form, not by Verus	-
-cimagf	aarch64	complex	not proven: the entry is ordinary Rust	checked completely by Kani	by form, not by Verus	-
-cimagf	x86_64	complex	not proven: the entry is ordinary Rust	partly: Kani compares it with musl for AArch64 only	by form, not by Verus	-
+cimag	aarch64	complex	proven by Verus	proven by Verus	proven by Verus	-
+cimag	x86_64	complex	proven by Verus	proven by Verus	proven by Verus	-
+cimagf	aarch64	complex	proven by Verus	proven by Verus	proven by Verus	-
+cimagf	x86_64	complex	proven by Verus	proven by Verus	proven by Verus	-
 cimagl	aarch64	quad	partly: assembly of lgamma; the entry is ordinary Rust; ordinary Rust: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 198 more	checked completely by Kani	partly: assembly of lgamma; a loop without a measure: finish_reduction, kernel, large and 2 more; calls that may go round: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 22 more	-
 cimagl	x86_64	complex	not proven: assembly of cimagl	not proven: no contract about it	not proven: assembly of cimagl	-
 clearenv	aarch64	env	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 9 more; trusted without a named assumption: pause	partly: Prove frame and release of each owned allocation after clearing.	partly: may run for ever: queue; a loop without a measure: clearenv, release, unlink; a system call returns: native_syscall	A1 A3 A4 A6 A9 C1 I1 I12 M2
@@ -659,10 +659,10 @@ cprojf	aarch64	complex	partly: the entry is ordinary Rust	checked completely by 
 cprojf	x86_64	complex	partly: the entry is ordinary Rust	partly: Kani compares it with musl for AArch64 only	by form, not by Verus	-
 cprojl	aarch64	quad	partly: assembly of lgamma; the entry is ordinary Rust; ordinary Rust: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 198 more	checked completely by Kani	partly: assembly of lgamma; a loop without a measure: finish_reduction, kernel, large and 2 more; calls that may go round: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 22 more	-
 cprojl	x86_64	complex	partly: assembly of cprojl	partly: Mechanize ST0/ST1 transport and status semantics.	partly: assembly of cprojl	-
-creal	aarch64	complex	not proven: the entry is ordinary Rust	checked completely by Kani	by form, not by Verus	-
-creal	x86_64	complex	not proven: the entry is ordinary Rust	partly: Kani compares it with musl for AArch64 only	by form, not by Verus	-
-crealf	aarch64	complex	not proven: the entry is ordinary Rust	checked completely by Kani	by form, not by Verus	-
-crealf	x86_64	complex	not proven: the entry is ordinary Rust	partly: Kani compares it with musl for AArch64 only	by form, not by Verus	-
+creal	aarch64	complex	proven by Verus	proven by Verus	proven by Verus	-
+creal	x86_64	complex	proven by Verus	proven by Verus	proven by Verus	-
+crealf	aarch64	complex	proven by Verus	proven by Verus	proven by Verus	-
+crealf	x86_64	complex	proven by Verus	proven by Verus	proven by Verus	-
 creall	aarch64	quad	partly: assembly of lgamma; the entry is ordinary Rust; ordinary Rust: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 198 more	checked completely by Kani	partly: assembly of lgamma; a loop without a measure: finish_reduction, kernel, large and 2 more; calls that may go round: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 22 more	-
 creall	x86_64	complex	not proven: assembly of creall	not proven: no contract about it	not proven: assembly of creall	-
 creat	aarch64	tmpfile	partly: assembly of __velc_cp_cancel, __velc_cp_gate, open; the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 15 more; trusted without a named assumption: close_on_exec, errno_pointer, set_errno	partly: Machine-check full path and descriptor lifetime composition.	partly: assembly of __velc_cp_cancel, __velc_cp_gate, open; a function that it gets returns: cancel; a system call returns: native_syscall	I1 I3
