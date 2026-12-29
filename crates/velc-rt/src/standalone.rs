@@ -4,8 +4,7 @@ use velc_base::arch;
 #[macro_use]
 #[path = "../../velc-contract/src/lib.rs"]
 mod contracts;
-#[path = "../../velc-thread/src/cancel_state.rs"]
-mod cancel_state;
+use velc_thread::cancel_state;
 mod dynamic_tls;
 mod exit_plan;
 #[path = "lib.rs"]

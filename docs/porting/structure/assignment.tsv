@@ -217,7 +217,6 @@ hook __velc_lctrans	velc-text	3			messages are translated only if a catalogue ca
 hook dlopen	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
 hook dladdr	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
 hook dl_iterate_phdr	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
-file crates/velc-thread/src/cancel_state.rs	velc-thread	2	5	record	moves earlier than the unit: the start of a thread resets it
 file crates/velc-wait/src/cond.rs	velc-thread	2	6	condition	a wait on a condition can be cancelled, so it stands above the thread
 file crates/velc-wait/src/cond_state.rs	velc-thread	2	6	condition	as cond.rs
 file crates/velc-wait/src/cond_steps.rs	velc-thread	2	6	condition	as cond.rs

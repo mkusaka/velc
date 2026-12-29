@@ -15,7 +15,6 @@ use velc_base::arch;
 use velc_base::auxv;
 mod cancel_lease;
 mod cancel_modes;
-mod cancel_state;
 mod state;
 use state::*;
 use velc_lock::{
@@ -24,6 +23,7 @@ use velc_lock::{
     threads::{self, LIST, LIVE, MODE},
     vm,
 };
+use velc_thread::cancel_state;
 
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("clone.S"));

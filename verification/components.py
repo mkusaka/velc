@@ -45,7 +45,7 @@ STATIC = {
     "execpath": "execpath",
     "dl": "dl",
     "pattr": "pattr",
-    "thread": "thread",
+    "thread_unit": "thread",
     "tsd": "tsd",
     "wait": "wait",
     "thread_sync_extra": "thread_sync_extra",

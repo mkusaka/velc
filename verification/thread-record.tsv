@@ -5,39 +5,39 @@ prev	16	8	rt
 succ	24	8	rt	
 sysinfo	32	8	-	
 canary	40	8	rt	
-tid	48	4	thread	rt alloc stdio wait thread_meta sysadmin lock
+tid	48	4	thread_unit	rt alloc stdio wait thread_meta sysadmin lock
 errno	52	4	rt	
-phase	56	4	thread	rt thread_meta
-cancel	60	12	thread	cancel
-stack_map	72	8	thread	
-stack_length	80	8	thread	
-stack_top	88	8	thread	rt thread_meta
-stack_size	96	8	thread	thread_meta
-guard	104	8	thread	thread_meta
-result	112	8	thread	
-cancel_buf	120	8	thread	
+phase	56	4	thread_unit	rt thread_meta
+cancel	60	12	thread_unit	cancel thread
+stack_map	72	8	thread_unit	
+stack_length	80	8	thread_unit	
+stack_top	88	8	thread_unit	rt thread_meta
+stack_size	96	8	thread_unit	thread_meta
+guard	104	8	thread_unit	thread_meta
+result	112	8	thread_unit	
+cancel_buf	120	8	thread_unit	
 tsd	128	8	rt	
 robust	136	24	wait	rt
 h_errno	160	4	rt	
 timer	164	4	-	
 locale	168	8	mb	
-signal_lock	176	4	thread	thread_meta sysadmin
+signal_lock	176	4	thread_unit	thread_meta sysadmin thread
 align	180	4	-	
 dlerror	184	8	-	
 stdio	192	8	stdio	
 images	200	16	rt	
-tls_map	216	8	rt	thread
-tls_length	224	8	rt	thread
-alive	232	4	thread	rt
-gate	236	4	thread	
-entry	240	8	thread	
-arg	248	8	thread	
-mask	256	8	thread	
-claimed	264	4	thread	
-c11	268	4	thread	
-diagnostic	272	16	dl	thread
-policy	288	4	thread	
-priority	292	4	thread	
+tls_map	216	8	rt	thread_unit
+tls_length	224	8	rt	thread_unit
+alive	232	4	thread_unit	rt
+gate	236	4	thread_unit	
+entry	240	8	thread_unit	
+arg	248	8	thread_unit	
+mask	256	8	thread_unit	
+claimed	264	4	thread_unit	
+c11	268	4	thread_unit	
+diagnostic	272	16	dl	thread_unit
+policy	288	4	thread_unit	
+priority	292	4	thread_unit	
 next	296	8	lock	
 tls_size	304	8	rt	
 back	312	8	lock	

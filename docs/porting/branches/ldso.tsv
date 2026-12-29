@@ -67,7 +67,7 @@ src/ldso/dl_iterate_phdr.c:static_dl_iterate_phdr	velc-rt/src/lib.rs:__velc_iter
 src/ldso/dladdr.c:stub_dladdr	velc-rt/src/lib.rs:__velc_static_dladdr	0	same	tests/aarch64/gaps/loader.c	
 src/ldso/dlclose.c:dlclose	velc-dl/src/standalone.rs:dlclose	0	same	tests/aarch64/gaps/loader.c	
 src/ldso/dlerror.c:dlerror	velc-dl/src/standalone.rs:dlerror	2	same	tests/aarch64/dynamic/cases.py errors_in_threads; tests/aarch64/gaps/loader.c	
-src/ldso/dlerror.c:__dl_thread_cleanup	velc-thread/src/standalone.rs:pthread_exit	3	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py errors_in_threads, malloc_replaced	freed at once by the thread; musl leaves it to the next caller
+src/ldso/dlerror.c:__dl_thread_cleanup	velc-thread_unit/src/standalone.rs:pthread_exit	3	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py errors_in_threads, malloc_replaced	freed at once by the thread; musl leaves it to the next caller
 src/ldso/dlerror.c:__dl_vseterr	velc-dl/src/standalone.rs:record	6	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py malloc_replaced	
 src/ldso/dlerror.c:__dl_seterr	velc-dl/src/standalone.rs:record	0	fixed fix(dl): keep the text of dlerror in the library's own memory	tests/aarch64/dynamic/cases.py malloc_replaced	
 src/ldso/dlerror.c:stub_invalid_handle	velc-dl/src/standalone.rs:invalid	0	same	tests/aarch64/gaps/loader.c	

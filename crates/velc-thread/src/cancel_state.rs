@@ -7,9 +7,9 @@ pub const SIGNAL_LOCK_OFFSET: usize = 176;
 
 #[repr(C)]
 pub struct CancelState {
-    pub(super) pending: AtomicU32,
-    pub(super) disable: AtomicU8,
-    pub(super) asynchronous: AtomicU8,
+    pub pending: AtomicU32,
+    pub disable: AtomicU8,
+    pub asynchronous: AtomicU8,
     reserved: [u8; 6],
 }
 
@@ -34,7 +34,6 @@ fn exit_fields() -> (s: (u8,u8))
 
 // These paths are used by separate archive members. Keep the layout definition
 // shared while emitting only the used inline adapters in each member.
-#[allow(dead_code)]
 impl CancelState {
     /// # Safety
     /// tp names an exclusive newly allocated native TCB, preceding publication.

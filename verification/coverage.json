@@ -3960,7 +3960,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::cancel_modes::update"
+      "thread_unit::cancel_modes::update"
     ],
     "property": "Exactly the enabled, disabled and masked self modes are accepted; old value projects to the C int result and an invalid request changes neither field nor optional output.",
     "trust": "Live self TCB, atomic field access, exclusive C old-state output and outside-TCB requirements.",
@@ -3972,8 +3972,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::cancel_modes::explicit_pending",
-      "thread::cancel_modes::checkpoint_result"
+      "thread_unit::cancel_modes::explicit_pending",
+      "thread_unit::cancel_modes::checkpoint_result"
     ],
     "property": "A self-only explicit checkpoint returns without consuming the pending word unless enabled and pending; its exit then receives the exact all-ones cancellation sentinel.",
     "trust": "Live self TCB, atomic state and native pthread_exit effect; cleanup, TSD, retirement, and joining are separately native-tested.",
@@ -3988,8 +3988,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::state::join_status",
-      "thread::cancel_modes::checkpoint_result"
+      "thread_unit::state::join_status",
+      "thread_unit::cancel_modes::checkpoint_result"
     ],
     "property": "Join lifecycle decisions and the existing cancellation sentinel decision are checked. The blocking entry wrappers check enabled pending state before inspecting or claiming a target; C11 join uses the same wrapper. Tryjoin checks after readiness and before claiming; live-target EBUSY does not deliver.",
     "trust": "Live self TCB and target handle, atomic and kernel effects. Entry order, cleanup, caller-canceled result and target reaping are native-tested, not a verified concurrency theorem.",
@@ -4007,9 +4007,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::state::join_status",
-      "thread::state::plan",
-      "thread::state::cleanup_route"
+      "thread_unit::state::join_status",
+      "thread_unit::state::plan",
+      "thread_unit::state::cleanup_route"
     ],
     "property": "Native thread stack envelope and lifecycle result choices; exit cleanup releases detached TLS only after successful robust-list unregistration.",
     "trust": "Valid handles, clone assembly, kernel and C pointer/thread effects",
@@ -13278,14 +13278,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::cancel_lease::can_lock",
-      "thread::cancel_lease::retire_slot",
-      "thread::cancel_modes::explicit_pending",
-      "thread::cancel_modes::implicit_pending",
+      "thread_unit::cancel_lease::can_lock",
+      "thread_unit::cancel_lease::retire_slot",
+      "thread_unit::cancel_modes::explicit_pending",
+      "thread_unit::cancel_modes::implicit_pending",
       "thread::cancel_state::exit_fields",
-      "thread::state::cleanup_route",
-      "thread::state::error",
-      "thread::state::release_owner"
+      "thread_unit::state::cleanup_route",
+      "thread_unit::state::error",
+      "thread_unit::state::release_owner"
     ],
     "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
@@ -13297,15 +13297,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::cancel_lease::can_lock",
-      "thread::cancel_lease::retire_slot",
-      "thread::cancel_modes::checkpoint_result",
-      "thread::cancel_modes::explicit_pending",
-      "thread::cancel_modes::update",
+      "thread_unit::cancel_lease::can_lock",
+      "thread_unit::cancel_lease::retire_slot",
+      "thread_unit::cancel_modes::checkpoint_result",
+      "thread_unit::cancel_modes::explicit_pending",
+      "thread_unit::cancel_modes::update",
       "thread::cancel_state::exit_fields",
-      "thread::state::cleanup_route",
-      "thread::state::error",
-      "thread::state::release_owner"
+      "thread_unit::state::cleanup_route",
+      "thread_unit::state::error",
+      "thread_unit::state::release_owner"
     ],
     "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",

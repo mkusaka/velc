@@ -20,7 +20,7 @@ NUMBER = r"((?:\w+::)*\w+)"
 SIZES = {"usize": 8, "u64": 8, "i64": 8, "i32": 4, "u32": 4, "u8": 1, "AtomicI32": 4, "AtomicU32": 4, "AtomicUsize": 8,
          "cancel_state::CancelState": 12}
 # These hand the address on, or have code that this program cannot read.
-PASS = {"velc-base/src/arch/mod.rs": "defines it", "velc-thread/src/standalone.rs": "uses the structure",
+PASS = {"velc-base/src/arch/mod.rs": "defines it", "velc-thread_unit/src/standalone.rs": "uses the structure",
         "velc-thread_meta/src/standalone.rs": "uses the structure", "velc-rt/src/loaded.rs": "slots of TLS images"}
 
 
@@ -126,7 +126,7 @@ def main():
             count += known
             if re.search(BASE, text) and not known and file not in PASS:
                 bad.append(f"{file} takes the address of the record, and no use of it is found")
-    for unit in ("thread", "thread_meta"):
+    for unit in ("thread_unit", "thread_meta"):
         text = (tree / f"crates/velc-{unit}/src/standalone.rs").read_text()
         for field, (at, size) in structure(text, "Thread").items():
             if field in fields and (fields[field][0] != at or size > fields[field][1]):
