@@ -1,15 +1,15 @@
 //! Verified control flow for length and unsigned first-difference comparison.
 //! What a caller promises of its memory is an `Extent`; the loads that use it are trusted.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
-#[cfg(target_arch = "aarch64")]
-use crate::extent::element;
 use super::length as scan;
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
-#[cfg(verus_keep_ghost)]
-use super::length::{no_match, within};
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use super::length::{in_page, loadable, quiet};
+#[cfg(verus_keep_ghost)]
+use super::length::{no_match, within};
+#[cfg(target_arch = "aarch64")]
+use crate::extent::element;
 use crate::extent::Extent;
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use crate::lanes::byte_mark;
