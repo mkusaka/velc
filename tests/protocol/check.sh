@@ -29,7 +29,10 @@ ld -r --gc-sections "${roots[@]}" "$r/velc_c.o" "$r/velc_net.o" -o "$d/member.o"
 # Cross-crate Rust symbols are global in the objects, not C exports.
 objcopy -w -L '_R*' "$d/member.o"
 [[ $(readelf -sW "$d/member.o"|awk '$5=="GLOBAL" && $6=="DEFAULT" && $7!="UND"{print $8}'|sort|xargs) == "$expected" ]]
-[[ $(nm -u "$d/member.o"|xargs) == 'U strlen' ]]
+# ld -r keeps undefined symbols from discarded sections. Check every live relocation instead.
+nm -u -P "$d/member.o" >"$d/undefined"
+readelf -rW "$d/member.o" >"$d/relocs"
+[[ $(awk 'NR==FNR {undef[$1]=1; next} $5 in undef {print $5}' "$d/undefined" "$d/relocs" | sort -u) == strlen ]]
 for lang in c c++;do
  if [[ $lang == c ]];then compiler=cc;std=c11;else compiler=c++;std=c++17;fi
  for feature in -D_GNU_SOURCE -U_GNU_SOURCE;do
