@@ -29,7 +29,6 @@ STATIC = {
     "protocol": "protocol",
     "env": "env",
     "dup": "dup",
-    "jump": "jump",
     "fsmeta": "fsmeta",
     "civil": "civil",
     "vector": "vector",

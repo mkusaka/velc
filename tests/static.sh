@@ -79,7 +79,7 @@ for module in $modules; do
         math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        sigmask|sigwait) obj=velc_c ;;
+        jump|sigmask|sigwait) obj=velc_c ;;
         fenv|fmod|paths|pattr|scale|sqrt|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
@@ -310,7 +310,7 @@ for module in $modules; do
             echo 'PASS pthread attributes: empty, custom and capped GNU_STACK requests' ;;
         jump)
             grep -Fxq 'guarded jump contexts and masks passed' "$out/velc.stdout"
-            readelf -Ws "$core/jump.o" | grep -Eq 'FUNC +GLOBAL +HIDDEN +[0-9]+ +__sigsetjmp_tail$' ;;
+            readelf -Ws "$core/velc_c.o" | grep -Eq 'FUNC +GLOBAL +HIDDEN +[0-9]+ +__sigsetjmp_tail$' ;;
         temp)
             for impl in velc musl; do
                 denied="$scratch/temp-$impl-denied"

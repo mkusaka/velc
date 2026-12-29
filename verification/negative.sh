@@ -71,7 +71,7 @@ done
 # Additional real proof failures: alter executable logic, not trusted adapters.
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
-    if [[ $unit == signal ]]; then src_unit=thread; fi
+    if [[ $unit == signal || $unit == jump ]]; then src_unit=thread; fi
     if [[ $unit == fmod || $unit == sqrt ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
@@ -226,7 +226,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/prev.secure = prev.secure || value != 0/prev.secure = value != 0/' "$work/$source_file"
             ;;
         jump)
-            source_file=standalone.rs
+            source_file=jump.rs
             sed -i 's/^    if input == 0 { 1 } else { input }/    if input == 0 { 0 } else { input }/' "$work/$source_file"
             ;;
         dl)

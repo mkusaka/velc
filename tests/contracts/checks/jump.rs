@@ -1,4 +1,4 @@
-//! hooks: jump crates/velc-jump/src/standalone.rs
+//! hooks: velc-thread crates/velc-thread/src/jump.rs
 use super::*;
 use crate::pbt::*;
 

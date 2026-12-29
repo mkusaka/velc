@@ -124,8 +124,6 @@ crates/velc-glob/src/system.rs:Pattern::matches	common	088065894fb2	glob/glob_pa
 crates/velc-glob/src/system.rs:Pattern::new	common	0abadd8235ff	glob/glob_pattern	
 crates/velc-glob/src/system.rs:mode	common	b94f1eb9d5c9	glob/glob_status	
 crates/velc-glob/src/system.rs:there	common	8d7bc8152f4d	glob/glob_status	
-crates/velc-jump/src/standalone.rs:kernel_mask	common	555e11068c84	jump/jump_mask	
-crates/velc-jump/src/standalone.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-ldso/src/audit.rs:Memory::row	x86_64	e8cce1b18c17		a proof function: there is no code
 crates/velc-ldso/src/audit.rs:memory	x86_64	9d33fed418e0		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/mapping.rs:clear	common	39f71f531e54	ldso/loader_pages	
@@ -442,6 +440,8 @@ crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
 crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal_number	
 crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
+crates/velc-thread/src/jump.rs:kernel_mask	common	555e11068c84	velc-thread/jump_mask	
+crates/velc-thread/src/jump.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/own_slots	
 crates/velc-thread/src/keys.rs:Place::value	common	9e1147c28e8e	velc-thread/own_slots	
 crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten	

@@ -53,7 +53,6 @@ unit intparse	velc-text	3	16
 unit invhyper	velc-math	3	13		
 unit invhyper80	velc-math	3	15		
 unit ipc	velc-os	2	9		
-unit jump	velc-thread	2	5	jump	
 unit ldso	velc-ldso	3	22		
 unit legacy	velc-misc	3	20		old functions of the terminal and of users, and gets, which reads a stream
 unit lgammal	velc-math	3	15		

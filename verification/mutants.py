@@ -1154,7 +1154,7 @@ ROWS = [
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
     ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
-    ("jump", "standalone.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
+    ("velc-thread", "jump.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
     ("velc-math", "sqrt.rs", "unchanged64", "bits << 1 == 0 || bits == 0x7ff0000000000000", "bits << 1 == 0 || bits == 0xfff0000000000000"),
     ("velc-math", "fmod.rs", "compute64", "if a<b {return (x,0);}", "if a<b {return (0,0);}"),
     ("velc-math", "fmod.rs", "compute32", "if a<b {return (x,0);}", "if a<b {return (0,0);}"),

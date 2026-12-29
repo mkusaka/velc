@@ -69,3 +69,5 @@ crates/velc-postimer/src/callback.rs	create	pthread_attr_setdetachstate		postime
 crates/velc-stdio/src/popen.rs	run	sigprocmask		stdio
 crates/velc-stdio/src/popen.rs	run	sigaction		stdio
 crates/velc-stdio/src/assert.rs	__assert_fail	abort		stdio
+crates/velc-c/src/jump.S	siglongjmp	longjmp	src/signal/siglongjmp	
+crates/velc-c/src/jump_aarch64.S	siglongjmp	longjmp	src/signal/siglongjmp	

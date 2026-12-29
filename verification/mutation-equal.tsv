@@ -64,8 +64,8 @@ crates/velc-execpath/src/variadic.rs:region	exec limit	usize::MAX -> (usize::MAX
 crates/velc-execpath/src/variadic.rs:__velc_exec_list	exec const+1	16 -> 17	1	9816b5366859953d	one place more that nobody uses
 crates/velc-execpath/src/variadic.rs:__velc_exec_list	exec const+1	0 -> 1	2	0a2d993a82ed2e68	the kernel does not read this argument of the call
 crates/velc-execpath/src/variadic.rs:__velc_exec_list	exec const+1	0 -> 1	3	15d0b646acd8ea0e	the kernel does not read this argument of the call
-crates/velc-jump/src/standalone.rs:kernel_mask	exec const+1	0 -> 1	1	6976f399e69bf2cb	the kernel does not read this argument of the call
-crates/velc-jump/src/standalone.rs:kernel_mask	exec const+1	0 -> 1	2	5b2b1570dd1102be	the kernel does not read this argument of the call
+crates/velc-thread/src/jump.rs:kernel_mask	exec const+1	0 -> 1	1	e5e134ca91c0381a	the kernel does not read this argument of the call
+crates/velc-thread/src/jump.rs:kernel_mask	exec const+1	0 -> 1	2	0a072dec03f53947	the kernel does not read this argument of the call
 crates/velc-sync/src/standalone.rs:futex	exec const+1	0usize -> 1usize	1	e062259da7b67b03	neither a wait nor a wake reads the second address
 crates/velc-sync/src/standalone.rs:futex	exec limit	u32::MAX -> (u32::MAX - 1)	1	586a59ca35cc2fb7	waits and wakes have the same set, so each wake finds each wait
 crates/velc-sync/src/standalone.rs:count_waiter	exec negate	more -> !(more)	1	8dc1e8dbe6e41b37	the count goes down and up again instead: it is 0 without a waiter and not 0 with some, which is all that is read
