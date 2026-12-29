@@ -236,9 +236,9 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (56, {
+    "dirfd": (58, {
         "io": "break_query",
-        "directory": "next", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
+        "directory": "next dirfd telldir", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
         "scan": "get_plan selected finish_error collect",
         "lifecycle": ("initial descriptor position state discard refill advance take_close "
                       "seek_call seek_complete identity_call unsigned_id signed_id"),
@@ -895,6 +895,7 @@ def check_file(owner, path, prefix):
                       "res_state": "res_init"}.get(path.stem, ""),
             "civil": "__month_to_secs",
             "spawn": SPAWN_ENTRIES,
+            "dirfd": "dirfd telldir",
             "net": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
             "velc-alloc": "malloc free",

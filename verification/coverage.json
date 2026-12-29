@@ -2294,6 +2294,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::dirfd",
       "dirfd::lifecycle::descriptor"
     ],
     "property": "Return current descriptor from live directory state.",
@@ -2306,6 +2307,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::telldir",
       "dirfd::lifecycle::position"
     ],
     "property": "Current logical position, including seek failures.",
