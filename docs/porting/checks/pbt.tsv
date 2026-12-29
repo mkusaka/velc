@@ -370,7 +370,6 @@ crates/velc-sort/src/lib.rs:raw_compare	pbt	core/sort_callback	ok
 crates/velc-sort/src/lib.rs:raw_search_compare	pbt	core/search_callback	ok	
 crates/velc-sort/src/lib.rs:swap_bytes	pbt	core/swap_window	ok	
 crates/velc-spawn/src/actions.rs:Actions	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-spawn/src/actions.rs:field	pbt	spawn/action_field	ok	
 crates/velc-spawn/src/actions.rs:kept	pbt	spawn/action_field	ok	
 crates/velc-spawn/src/actions.rs:lent	pbt	spawn/action_field	ok	
 crates/velc-spawn/src/actions.rs:obtain	pbt	spawn/action_blocks	ok	
