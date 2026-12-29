@@ -1,6 +1,5 @@
 //! Static Linux x86-64 reader/writer lock. Uses the musl 1.2.6 LP64
 //! lock-word layout, a bounded spin and absolute-deadline futex parking.
-#![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)]
 // The public entry points all require valid, aligned C lock/attribute
@@ -8,7 +7,6 @@
 // A non-null timed-lock argument must be a readable absolute timespec.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::arch::global_asm;
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering};
 mod state;
@@ -27,7 +25,7 @@ pub struct RwLock {
     reserved: [u32; 11],
 }
 }
-use state::Attribute;
+pub use state::Attribute;
 const _: () = {
     assert!(size_of::<RwLock>() == 56 && align_of::<RwLock>() == 8);
     assert!(core::mem::offset_of!(RwLock, waiters) == 4);
@@ -36,25 +34,25 @@ const _: () = {
     assert!(size_of::<Deadline>() == 16);
 };
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_init(a: *mut Attribute) -> i32 {
+#[inline(always)]
+pub unsafe fn rwlockattr_init(a: *mut Attribute) -> i32 {
     // SAFETY: the caller gives writable memory for an attribute.
     unsafe { a.write(state::fresh_attribute()) };
     0
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
+#[inline(always)]
+pub unsafe fn rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
     // SAFETY: the caller gives an initialized attribute that no one else uses.
     unsafe { state::configure(&mut *a, mode) }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_getpshared(a: *const Attribute, out: *mut i32) -> i32 {
+#[inline(always)]
+pub unsafe fn rwlockattr_getpshared(a: *const Attribute, out: *mut i32) -> i32 {
     // SAFETY: the caller gives an initialized attribute and a writable result.
     unsafe { out.write(state::shared_value(&*a)) };
     0
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlock_init(rw: *mut RwLock, a: *const Attribute) -> i32 {
+#[inline(always)]
+pub unsafe fn rwlock_init(rw: *mut RwLock, a: *const Attribute) -> i32 {
     let mode = if a.is_null() {
         0
     } else {
@@ -91,14 +89,14 @@ fn futex(word: *const AtomicU32, op: usize, arg: u32, until: *const Deadline) ->
         lateout("rcx") _, lateout("r11") _,options(nostack));
         #[cfg(target_arch = "aarch64")]
         {
-            result = crate::arch::syscall(
-                crate::arch::Word::word(202isize),
-                crate::arch::Word::word(word),
-                crate::arch::Word::word(op),
-                crate::arch::Word::word(arg as usize),
-                crate::arch::Word::word(until),
-                crate::arch::Word::word(0usize),
-                crate::arch::Word::word(u32::MAX as usize),
+            result = arch::syscall(
+                arch::Word::word(202isize),
+                arch::Word::word(word),
+                arch::Word::word(op),
+                arch::Word::word(arg as usize),
+                arch::Word::word(until),
+                arch::Word::word(0usize),
+                arch::Word::word(u32::MAX as usize),
             ) as _;
         }
     }
@@ -327,7 +325,7 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
 
 /// The result for C: 0 with a part of the lock, an error without one.
 #[inline(always)]
-unsafe fn take(ptr: *mut RwLock, writer: bool, blocking: bool, until: *const Deadline) -> i32 {
+pub unsafe fn take(ptr: *mut RwLock, writer: bool, blocking: bool, until: *const Deadline) -> i32 {
     // SAFETY: the caller's lock.
     let (rw, Tracked(inv)) = unsafe { live(ptr) };
     let Tracked(share) = arrive_in_crowd(Tracked(inv));
@@ -351,56 +349,11 @@ fn unlock(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Trac
 }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __pthread_rwlock_unlock(ptr: *mut RwLock) -> i32 {
+#[inline(always)]
+pub unsafe fn rwlock_unlock(ptr: *mut RwLock) -> i32 {
     // SAFETY: the caller's lock.
     let (rw, inv) = unsafe { live(ptr) };
     // The caller has a part of the lock, from a call that got it. So this is the
     // only place that makes one, once for each unlock.
     unlock(rw, inv, Tracked::assume_new())
 }
-
-macro_rules! basic {
-    ($name:ident,$write:expr,$blocking:expr) => {
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name(lock: *mut RwLock) -> i32 {
-            // SAFETY: the caller gives a live lock.
-            unsafe { take(lock, $write, $blocking, ptr::null()) }
-        }
-    };
-}
-basic!(__pthread_rwlock_tryrdlock, false, false);
-basic!(__pthread_rwlock_trywrlock, true, false);
-basic!(__pthread_rwlock_rdlock, false, true);
-basic!(__pthread_rwlock_wrlock, true, true);
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __pthread_rwlock_timedrdlock(
-    rw: *mut RwLock,
-    until: *const Deadline,
-) -> i32 {
-    // SAFETY: the caller gives a live lock and null or a readable deadline.
-    unsafe { take(rw, false, true, until) }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __pthread_rwlock_timedwrlock(
-    rw: *mut RwLock,
-    until: *const Deadline,
-) -> i32 {
-    // SAFETY: the caller gives a live lock and null or a readable deadline.
-    unsafe { take(rw, true, true, until) }
-}
-global_asm!(
-    ".macro weak_rw name",
-    ".hidden __pthread_rwlock_\\name",
-    ".weak pthread_rwlock_\\name",
-    ".set pthread_rwlock_\\name, __pthread_rwlock_\\name",
-    ".endm",
-    "weak_rw rdlock",
-    "weak_rw wrlock",
-    "weak_rw tryrdlock",
-    "weak_rw trywrlock",
-    "weak_rw timedrdlock",
-    "weak_rw timedwrlock",
-    "weak_rw unlock"
-);

@@ -305,20 +305,20 @@ __pthread_mutex_unlock	aarch64	wait	code	pthread_mutex_unlock	!system-call velc_
 __pthread_mutex_unlock	x86_64	wait	code	pthread_mutex_unlock	!system-call velc_wait::unlock_special
 __pthread_once	aarch64	thread_sync_extra	code	pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
 __pthread_once	x86_64	thread_sync_extra	code	pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
-__pthread_rwlock_rdlock	aarch64	sync	code	pthread_rwlock_rdlock	!system-call
-__pthread_rwlock_rdlock	x86_64	sync	code	pthread_rwlock_rdlock	!system-call
-__pthread_rwlock_timedrdlock	aarch64	sync	code	pthread_rwlock_timedrdlock	!system-call
-__pthread_rwlock_timedrdlock	x86_64	sync	code	pthread_rwlock_timedrdlock	!system-call
-__pthread_rwlock_timedwrlock	aarch64	sync	code	pthread_rwlock_timedwrlock	!system-call
-__pthread_rwlock_timedwrlock	x86_64	sync	code	pthread_rwlock_timedwrlock	!system-call
-__pthread_rwlock_tryrdlock	aarch64	sync	code	pthread_rwlock_tryrdlock	-
-__pthread_rwlock_tryrdlock	x86_64	sync	code	pthread_rwlock_tryrdlock	-
-__pthread_rwlock_trywrlock	aarch64	sync	code	pthread_rwlock_trywrlock	-
-__pthread_rwlock_trywrlock	x86_64	sync	code	pthread_rwlock_trywrlock	-
-__pthread_rwlock_unlock	aarch64	sync	code	pthread_rwlock_unlock	!system-call
-__pthread_rwlock_unlock	x86_64	sync	code	pthread_rwlock_unlock	!system-call
-__pthread_rwlock_wrlock	aarch64	sync	code	pthread_rwlock_wrlock	!system-call
-__pthread_rwlock_wrlock	x86_64	sync	code	pthread_rwlock_wrlock	!system-call
+__pthread_rwlock_rdlock	aarch64	velc_c	code	pthread_rwlock_rdlock	!system-call
+__pthread_rwlock_rdlock	x86_64	velc_c	code	pthread_rwlock_rdlock	!system-call
+__pthread_rwlock_timedrdlock	aarch64	velc_c	code	pthread_rwlock_timedrdlock	!system-call
+__pthread_rwlock_timedrdlock	x86_64	velc_c	code	pthread_rwlock_timedrdlock	!system-call
+__pthread_rwlock_timedwrlock	aarch64	velc_c	code	pthread_rwlock_timedwrlock	!system-call
+__pthread_rwlock_timedwrlock	x86_64	velc_c	code	pthread_rwlock_timedwrlock	!system-call
+__pthread_rwlock_tryrdlock	aarch64	velc_c	code	pthread_rwlock_tryrdlock	-
+__pthread_rwlock_tryrdlock	x86_64	velc_c	code	pthread_rwlock_tryrdlock	-
+__pthread_rwlock_trywrlock	aarch64	velc_c	code	pthread_rwlock_trywrlock	-
+__pthread_rwlock_trywrlock	x86_64	velc_c	code	pthread_rwlock_trywrlock	-
+__pthread_rwlock_unlock	aarch64	velc_c	code	pthread_rwlock_unlock	!system-call
+__pthread_rwlock_unlock	x86_64	velc_c	code	pthread_rwlock_unlock	!system-call
+__pthread_rwlock_wrlock	aarch64	velc_c	code	pthread_rwlock_wrlock	!system-call
+__pthread_rwlock_wrlock	x86_64	velc_c	code	pthread_rwlock_wrlock	!system-call
 __pthread_setcancelstate	aarch64	thread	code	__velc_cancel_mode_metadata pthread_setcancelstate	-
 __pthread_setcancelstate	x86_64	thread	code	__velc_cancel_mode_metadata pthread_setcancelstate	-
 __pthread_testcancel	aarch64	thread	code	pthread_testcancel	__velc_cancel_checkpoint
@@ -2768,32 +2768,32 @@ pthread_mutexattr_settype	aarch64	velc_c	code	-	-
 pthread_mutexattr_settype	x86_64	velc_c	code	-	-
 pthread_once	aarch64	thread_sync_extra	code	__pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
 pthread_once	x86_64	thread_sync_extra	code	__pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
-pthread_rwlock_destroy	aarch64	sync	code	-	-
-pthread_rwlock_destroy	x86_64	sync	code	-	-
-pthread_rwlock_init	aarch64	sync	code	-	-
-pthread_rwlock_init	x86_64	sync	code	-	-
-pthread_rwlock_rdlock	aarch64	sync	code	__pthread_rwlock_rdlock	!system-call
-pthread_rwlock_rdlock	x86_64	sync	code	__pthread_rwlock_rdlock	!system-call
-pthread_rwlock_timedrdlock	aarch64	sync	code	__pthread_rwlock_timedrdlock	!system-call
-pthread_rwlock_timedrdlock	x86_64	sync	code	__pthread_rwlock_timedrdlock	!system-call
-pthread_rwlock_timedwrlock	aarch64	sync	code	__pthread_rwlock_timedwrlock	!system-call
-pthread_rwlock_timedwrlock	x86_64	sync	code	__pthread_rwlock_timedwrlock	!system-call
-pthread_rwlock_tryrdlock	aarch64	sync	code	__pthread_rwlock_tryrdlock	-
-pthread_rwlock_tryrdlock	x86_64	sync	code	__pthread_rwlock_tryrdlock	-
-pthread_rwlock_trywrlock	aarch64	sync	code	__pthread_rwlock_trywrlock	-
-pthread_rwlock_trywrlock	x86_64	sync	code	__pthread_rwlock_trywrlock	-
-pthread_rwlock_unlock	aarch64	sync	code	__pthread_rwlock_unlock	!system-call
-pthread_rwlock_unlock	x86_64	sync	code	__pthread_rwlock_unlock	!system-call
-pthread_rwlock_wrlock	aarch64	sync	code	__pthread_rwlock_wrlock	!system-call
-pthread_rwlock_wrlock	x86_64	sync	code	__pthread_rwlock_wrlock	!system-call
-pthread_rwlockattr_destroy	aarch64	sync	code	-	-
-pthread_rwlockattr_destroy	x86_64	sync	code	-	-
-pthread_rwlockattr_getpshared	aarch64	sync	code	-	-
-pthread_rwlockattr_getpshared	x86_64	sync	code	-	-
-pthread_rwlockattr_init	aarch64	sync	code	-	-
-pthread_rwlockattr_init	x86_64	sync	code	-	-
-pthread_rwlockattr_setpshared	aarch64	sync	code	-	-
-pthread_rwlockattr_setpshared	x86_64	sync	code	-	-
+pthread_rwlock_destroy	aarch64	velc_c	code	-	-
+pthread_rwlock_destroy	x86_64	velc_c	code	-	-
+pthread_rwlock_init	aarch64	velc_c	code	-	-
+pthread_rwlock_init	x86_64	velc_c	code	-	-
+pthread_rwlock_rdlock	aarch64	velc_c	code	__pthread_rwlock_rdlock	!system-call
+pthread_rwlock_rdlock	x86_64	velc_c	code	__pthread_rwlock_rdlock	!system-call
+pthread_rwlock_timedrdlock	aarch64	velc_c	code	__pthread_rwlock_timedrdlock	!system-call
+pthread_rwlock_timedrdlock	x86_64	velc_c	code	__pthread_rwlock_timedrdlock	!system-call
+pthread_rwlock_timedwrlock	aarch64	velc_c	code	__pthread_rwlock_timedwrlock	!system-call
+pthread_rwlock_timedwrlock	x86_64	velc_c	code	__pthread_rwlock_timedwrlock	!system-call
+pthread_rwlock_tryrdlock	aarch64	velc_c	code	__pthread_rwlock_tryrdlock	-
+pthread_rwlock_tryrdlock	x86_64	velc_c	code	__pthread_rwlock_tryrdlock	-
+pthread_rwlock_trywrlock	aarch64	velc_c	code	__pthread_rwlock_trywrlock	-
+pthread_rwlock_trywrlock	x86_64	velc_c	code	__pthread_rwlock_trywrlock	-
+pthread_rwlock_unlock	aarch64	velc_c	code	__pthread_rwlock_unlock	!system-call
+pthread_rwlock_unlock	x86_64	velc_c	code	__pthread_rwlock_unlock	!system-call
+pthread_rwlock_wrlock	aarch64	velc_c	code	__pthread_rwlock_wrlock	!system-call
+pthread_rwlock_wrlock	x86_64	velc_c	code	__pthread_rwlock_wrlock	!system-call
+pthread_rwlockattr_destroy	aarch64	velc_c	code	-	-
+pthread_rwlockattr_destroy	x86_64	velc_c	code	-	-
+pthread_rwlockattr_getpshared	aarch64	velc_c	code	-	-
+pthread_rwlockattr_getpshared	x86_64	velc_c	code	-	-
+pthread_rwlockattr_init	aarch64	velc_c	code	-	-
+pthread_rwlockattr_init	x86_64	velc_c	code	-	-
+pthread_rwlockattr_setpshared	aarch64	velc_c	code	-	-
+pthread_rwlockattr_setpshared	x86_64	velc_c	code	-	-
 pthread_self	aarch64	thread	code	__velc_self thrd_current	-
 pthread_self	x86_64	thread	code	__velc_self thrd_current	-
 pthread_setaffinity_np	aarch64	sysadmin	code	-	!system-call __velc_self velc_lock::sleeping::wait
