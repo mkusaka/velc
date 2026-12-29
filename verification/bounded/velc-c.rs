@@ -1,7 +1,9 @@
 //! The exported functions on pthread attributes against the statements of
 //! musl 1.2.6, for all contents of an object and all arguments. The kernel's
 //! answer to the two probes is free.
-use super::*;
+use super::pthread::*;
+use core::sync::atomic::Ordering;
+use velc_thread::attributes::{PI, ROBUST, ThreadAttr};
 
 type Raw = [u32; 14];
 fn attr(words: &mut Raw) -> *mut ThreadAttr {
@@ -163,7 +165,7 @@ fn thread_getters() {
 }
 
 #[kani::proof]
-#[kani::stub(super::raw, kernel)]
+#[kani::stub(velc_thread::attributes::raw, kernel)]
 fn word_attributes() {
     let (old, n): (u32, i32) = (kani::any(), kani::any());
     let mut a = old;

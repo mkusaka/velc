@@ -44,7 +44,6 @@ STATIC = {
     "sigwait": "sigwait",
     "execpath": "execpath",
     "dl": "dl",
-    "pattr": "pattr",
     "thread_unit": "thread",
     "wait": "wait",
     "thread_sync_extra": "thread_sync_extra",

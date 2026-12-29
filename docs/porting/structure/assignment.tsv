@@ -71,7 +71,6 @@ unit msg	velc-os	2	9
 unit namedsem	velc-os	2	7		
 unit net	velc-net	3	19		
 unit netdb	velc-net	3	19		
-unit pattr	velc-thread	2	5	attributes	
 unit pleval	velc-text	3	17		
 unit posix	velc-os	2	8		
 unit posixmq	velc-os	2	10		

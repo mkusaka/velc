@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -O2 -fPIE -Werror -Wall -Wextra -c tests/pattr-lenses/smoke.c -o "$d/app.o"
 "$m" -static -no-pie -Wl,-z,stack-size=262144 "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -z stack-size=262144 -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(pattr-' "$d/map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(velc_c-' "$d/map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$d/velc"|grep -Eq 'NEEDED|INTERP'
 ! readelf -ldW "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader,-z,stack-size=262144" "$d/app.o" -o "$d/owned"
@@ -25,8 +25,9 @@ for owner in musl velc;do
   cmp "$d/musl-static.out" "$d/$owner-$form.out"
  done
 done
-cp "$r/pattr.o" "$d/pattr.o"
-readelf -sW "$d/pattr.o" | awk '$4=="FUNC" && $5=="GLOBAL" && $6=="DEFAULT" && $7!="UND"{print $8}' |sort >"$d/names"
+# The entry object now also contains unrelated headers. Require all forty attribute names.
+readelf -sW "$r/velc_c.o" | awk '$4=="FUNC" && $5=="GLOBAL" && $6=="DEFAULT" && $7!="UND" && $8 ~ /^pthread_(mutex|cond|barrier|get|set)?attr_/ {print $8}' |sort >"$d/names"
+test "$(wc -l <"$d/names")" -eq 40
 for f in "$MUSL_SO" "$r/libc.so";do
  readelf --dyn-syms -W "$f"|awk 'FNR==NR{need[$1]=1;next} $8 in need && $4=="FUNC" && $5=="GLOBAL" && $6=="DEFAULT" && $7!="UND"{print $8}' "$d/names" -|sort >"$d/observed"
  cmp "$d/names" "$d/observed"

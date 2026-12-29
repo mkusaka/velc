@@ -56,3 +56,13 @@ crates/velc-c/src/logb80.S	logbl	ilogbl	src/math/logbl
 crates/velc-fma80/src/fma80.S	fmal	frexpl	src/math/fmal	
 crates/velc-pow80/src/pow80.S	powl	frexpl	src/math/powl	
 crates/velc-exp10/src/exp10l.S	exp10l	modfl	src/math/exp10l	
+crates/velc-aio/src/standalone.rs	attributes	pthread_attr_init		aio
+crates/velc-aio/src/standalone.rs	attributes	pthread_attr_setdetachstate		aio
+crates/velc-aio/src/standalone.rs	attributes	pthread_attr_setguardsize		aio
+crates/velc-aio/src/standalone.rs	attributes	pthread_attr_setstacksize		aio
+crates/velc-ldso/src/load.rs	stack_request	pthread_getattr_default_np		ldso
+crates/velc-ldso/src/load.rs	stack_request	pthread_setattr_default_np		ldso
+crates/velc-mqnotify/src/standalone.rs	mq_notify	pthread_attr_init		mqnotify
+crates/velc-mqnotify/src/standalone.rs	mq_notify	pthread_attr_setdetachstate		mqnotify
+crates/velc-postimer/src/callback.rs	create	pthread_attr_init		postimer
+crates/velc-postimer/src/callback.rs	create	pthread_attr_setdetachstate		postimer

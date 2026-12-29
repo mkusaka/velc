@@ -12,10 +12,10 @@ function of the program; it is about termination only.
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 69 | 0 | 0 | 0 | 1420 | 132 | 36 |
 | aarch64 | result | 43 | 265 | 0 | 90 | 1126 | 97 | 36 |
-| aarch64 | termination | 67 | 0 | 512 | 0 | 1017 | 8 | 53 |
+| aarch64 | termination | 67 | 0 | 511 | 0 | 1018 | 8 | 53 |
 | x86_64 | safety | 70 | 0 | 0 | 0 | 1428 | 126 | 33 |
 | x86_64 | result | 43 | 0 | 0 | 0 | 1486 | 95 | 33 |
-| x86_64 | termination | 67 | 0 | 515 | 0 | 996 | 29 | 50 |
+| x86_64 | termination | 67 | 0 | 514 | 0 | 997 | 29 | 50 |
 
 ## What is missing alone
 
@@ -23,5 +23,5 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
-| aarch64 | 197 | 2 | 11 | 7 |
-| x86_64 | 183 | 1 | 41 | 56 |
+| aarch64 | 195 | 2 | 11 | 7 |
+| x86_64 | 181 | 1 | 41 | 56 |

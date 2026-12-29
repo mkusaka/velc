@@ -10,3 +10,7 @@ mod pthread;
 mod string;
 mod threads;
 mod wchar;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/velc-c.rs"]
+mod bounded;

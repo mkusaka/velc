@@ -17,7 +17,7 @@ src/thread/x86_64/__unmapself.s:__unmapself	velc-thread_unit/src/clone.S:__velc_
 src/thread/clone.c:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	the generic C is not built for either target
 src/thread/aarch64/clone.s:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	pthread_create has a copy of its own in clone_aarch64.S
 src/thread/x86_64/clone.s:__clone	velc-clone/src/standalone.rs:clone	0	same	tests/aarch64/gaps/clone.c	run by CI only
-src/thread/default_attr.c:__default_stacksize	velc-pattr/src/standalone.rs:default_stack	0	same	tests/aarch64/dynamic/cases.py stack_sources	the program, its libraries, LD_PRELOAD and dlopen raise it alike
+src/thread/default_attr.c:__default_stacksize	velc-thread/src/attributes.rs:default_stack	0	same	tests/aarch64/dynamic/cases.py stack_sources	the program, its libraries, LD_PRELOAD and dlopen raise it alike
 src/thread/lock_ptc.c:__inhibit_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	both targets use velc-ldso
 src/thread/lock_ptc.c:__acquire_ptc	velc-rt/src/loaded.rs:__velc_threads_enter	0	same	tests/aarch64/dynamic/cases.py	both targets use velc-ldso
 src/thread/lock_ptc.c:__release_ptc	velc-rt/src/loaded.rs:__velc_threads_leave	0	same	tests/aarch64/dynamic/cases.py	both targets use velc-ldso
@@ -36,45 +36,45 @@ src/thread/mtx_trylock.c:mtx_trylock	velc-wait/src/c11.rs:mtx_trylock	4	same	tes
 src/thread/mtx_unlock.c:mtx_unlock	velc-wait/src/c11.rs:mtx_unlock	0	same	tests/thread/c11.c	
 src/thread/pthread_atfork.c:__fork_handler	velc-process/src/atfork.rs:run	9	same	tests/aarch64/gaps/forks.c	the list as it is at the begin of a fork is used for all three phases
 src/thread/pthread_atfork.c:pthread_atfork	velc-process/src/atfork.rs:pthread_atfork	2	fixed fix(process): use the own memory in functions that a malloc may call	tests/aarch64/gaps/own.c	
-src/thread/pthread_attr_destroy.c:pthread_attr_destroy	velc-pattr/src/standalone.rs:pthread_attr_destroy	0	same	tests/cvt/matrix.c	
-src/thread/pthread_attr_get.c:pthread_attr_getdetachstate	velc-pattr/src/standalone.rs:pthread_attr_getdetachstate	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_attr_getguardsize	velc-pattr/src/standalone.rs:pthread_attr_getguardsize	0	same	tests/aarch64/gaps/pages.c	
-src/thread/pthread_attr_get.c:pthread_attr_getinheritsched	velc-pattr/src/standalone.rs:pthread_attr_getinheritsched	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_attr_getschedparam	velc-pattr/src/standalone.rs:pthread_attr_getschedparam	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_attr_getschedpolicy	velc-pattr/src/standalone.rs:pthread_attr_getschedpolicy	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_attr_getscope	velc-pattr/src/standalone.rs:pthread_attr_getscope	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_attr_getstack	velc-pattr/src/standalone.rs:pthread_attr_getstack	1	same	tests/aarch64/gaps/pages.c	
-src/thread/pthread_attr_get.c:pthread_attr_getstacksize	velc-pattr/src/standalone.rs:pthread_attr_getstacksize	0	same	tests/aarch64/gaps/mq.c	
-src/thread/pthread_attr_get.c:pthread_barrierattr_getpshared	velc-pattr/src/standalone.rs:pthread_barrierattr_getpshared	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_condattr_getclock	velc-pattr/src/standalone.rs:pthread_condattr_getclock	0	same	tests/aarch64/threads/clocks.c	
-src/thread/pthread_attr_get.c:pthread_condattr_getpshared	velc-pattr/src/standalone.rs:pthread_condattr_getpshared	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_mutexattr_getprotocol	velc-pattr/src/standalone.rs:pthread_mutexattr_getprotocol	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_mutexattr_getpshared	velc-pattr/src/standalone.rs:pthread_mutexattr_getpshared	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_mutexattr_getrobust	velc-pattr/src/standalone.rs:pthread_mutexattr_getrobust	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_get.c:pthread_mutexattr_gettype	velc-pattr/src/standalone.rs:pthread_mutexattr_gettype	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_destroy.c:pthread_attr_destroy	velc-c/src/pthread.rs:pthread_attr_destroy	0	same	tests/cvt/matrix.c	
+src/thread/pthread_attr_get.c:pthread_attr_getdetachstate	velc-c/src/pthread.rs:pthread_attr_getdetachstate	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getguardsize	velc-c/src/pthread.rs:pthread_attr_getguardsize	0	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_attr_get.c:pthread_attr_getinheritsched	velc-c/src/pthread.rs:pthread_attr_getinheritsched	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getschedparam	velc-c/src/pthread.rs:pthread_attr_getschedparam	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getschedpolicy	velc-c/src/pthread.rs:pthread_attr_getschedpolicy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getscope	velc-c/src/pthread.rs:pthread_attr_getscope	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_attr_getstack	velc-c/src/pthread.rs:pthread_attr_getstack	1	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_attr_get.c:pthread_attr_getstacksize	velc-c/src/pthread.rs:pthread_attr_getstacksize	0	same	tests/aarch64/gaps/mq.c	
+src/thread/pthread_attr_get.c:pthread_barrierattr_getpshared	velc-c/src/pthread.rs:pthread_barrierattr_getpshared	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_condattr_getclock	velc-c/src/pthread.rs:pthread_condattr_getclock	0	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_attr_get.c:pthread_condattr_getpshared	velc-c/src/pthread.rs:pthread_condattr_getpshared	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_getprotocol	velc-c/src/pthread.rs:pthread_mutexattr_getprotocol	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_getpshared	velc-c/src/pthread.rs:pthread_mutexattr_getpshared	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_getrobust	velc-c/src/pthread.rs:pthread_mutexattr_getrobust	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_get.c:pthread_mutexattr_gettype	velc-c/src/pthread.rs:pthread_mutexattr_gettype	0	same	tests/pattr/smoke.c	
 src/thread/pthread_attr_get.c:pthread_rwlockattr_getpshared	velc-sync/src/standalone.rs:pthread_rwlockattr_getpshared	0	same	tests/sync/smoke.c	
-src/thread/pthread_attr_init.c:pthread_attr_init	velc-pattr/src/standalone.rs:pthread_attr_init	0	same	tests/aarch64/gaps/mq.c	
-src/thread/pthread_attr_setdetachstate.c:pthread_attr_setdetachstate	velc-pattr/src/standalone.rs:pthread_attr_setdetachstate	1	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_setguardsize.c:pthread_attr_setguardsize	velc-pattr/src/standalone.rs:pthread_attr_setguardsize	1	same	tests/aarch64/gaps/pages.c	
-src/thread/pthread_attr_setinheritsched.c:pthread_attr_setinheritsched	velc-pattr/src/standalone.rs:pthread_attr_setinheritsched	1	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_setschedparam.c:pthread_attr_setschedparam	velc-pattr/src/standalone.rs:pthread_attr_setschedparam	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_setschedpolicy.c:pthread_attr_setschedpolicy	velc-pattr/src/standalone.rs:pthread_attr_setschedpolicy	0	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_setscope.c:pthread_attr_setscope	velc-pattr/src/standalone.rs:pthread_attr_setscope	2	same	tests/pattr/smoke.c	
-src/thread/pthread_attr_setstack.c:pthread_attr_setstack	velc-pattr/src/standalone.rs:pthread_attr_setstack	1	same	tests/aarch64/threads/stack.c	
-src/thread/pthread_attr_setstacksize.c:pthread_attr_setstacksize	velc-pattr/src/standalone.rs:pthread_attr_setstacksize	1	same	tests/aarch64/gaps/pages.c	
-src/thread/pthread_barrierattr_destroy.c:pthread_barrierattr_destroy	velc-pattr/src/standalone.rs:pthread_barrierattr_destroy	0	same	tests/pattr/smoke.c	
-src/thread/pthread_barrierattr_init.c:pthread_barrierattr_init	velc-pattr/src/standalone.rs:pthread_barrierattr_init	0	same	tests/aarch64/gaps/locks.c	
-src/thread/pthread_barrierattr_setpshared.c:pthread_barrierattr_setpshared	velc-pattr/src/standalone.rs:pthread_barrierattr_setpshared	2	same	tests/aarch64/gaps/locks.c	
-src/thread/pthread_condattr_destroy.c:pthread_condattr_destroy	velc-pattr/src/standalone.rs:pthread_condattr_destroy	0	same	tests/pattr/smoke.c	
-src/thread/pthread_condattr_init.c:pthread_condattr_init	velc-pattr/src/standalone.rs:pthread_condattr_init	0	same	tests/aarch64/threads/clocks.c	
-src/thread/pthread_condattr_setclock.c:pthread_condattr_setclock	velc-pattr/src/standalone.rs:pthread_condattr_setclock	2	same	tests/aarch64/threads/clocks.c	
-src/thread/pthread_condattr_setpshared.c:pthread_condattr_setpshared	velc-pattr/src/standalone.rs:pthread_condattr_setpshared	1	same	tests/aarch64/threads/clocks.c	
-src/thread/pthread_mutexattr_destroy.c:pthread_mutexattr_destroy	velc-pattr/src/standalone.rs:pthread_mutexattr_destroy	0	same	tests/pattr/smoke.c	
-src/thread/pthread_mutexattr_init.c:pthread_mutexattr_init	velc-pattr/src/standalone.rs:pthread_mutexattr_init	0	same	tests/aarch64/gaps/locks.c	
-src/thread/pthread_mutexattr_setprotocol.c:pthread_mutexattr_setprotocol	velc-pattr/src/standalone.rs:pthread_mutexattr_setprotocol	5	same	tests/aarch64/gaps/locks.c	
-src/thread/pthread_mutexattr_setpshared.c:pthread_mutexattr_setpshared	velc-pattr/src/standalone.rs:pthread_mutexattr_setpshared	1	same	tests/pattr/smoke.c	
-src/thread/pthread_mutexattr_setrobust.c:pthread_mutexattr_setrobust	velc-pattr/src/standalone.rs:pthread_mutexattr_setrobust	4	same	tests/aarch64/gaps/locks.c	
-src/thread/pthread_mutexattr_settype.c:pthread_mutexattr_settype	velc-pattr/src/standalone.rs:pthread_mutexattr_settype	1	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_attr_init.c:pthread_attr_init	velc-c/src/pthread.rs:pthread_attr_init	0	same	tests/aarch64/gaps/mq.c	
+src/thread/pthread_attr_setdetachstate.c:pthread_attr_setdetachstate	velc-c/src/pthread.rs:pthread_attr_setdetachstate	1	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setguardsize.c:pthread_attr_setguardsize	velc-c/src/pthread.rs:pthread_attr_setguardsize	1	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_attr_setinheritsched.c:pthread_attr_setinheritsched	velc-c/src/pthread.rs:pthread_attr_setinheritsched	1	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setschedparam.c:pthread_attr_setschedparam	velc-c/src/pthread.rs:pthread_attr_setschedparam	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setschedpolicy.c:pthread_attr_setschedpolicy	velc-c/src/pthread.rs:pthread_attr_setschedpolicy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setscope.c:pthread_attr_setscope	velc-c/src/pthread.rs:pthread_attr_setscope	2	same	tests/pattr/smoke.c	
+src/thread/pthread_attr_setstack.c:pthread_attr_setstack	velc-c/src/pthread.rs:pthread_attr_setstack	1	same	tests/aarch64/threads/stack.c	
+src/thread/pthread_attr_setstacksize.c:pthread_attr_setstacksize	velc-c/src/pthread.rs:pthread_attr_setstacksize	1	same	tests/aarch64/gaps/pages.c	
+src/thread/pthread_barrierattr_destroy.c:pthread_barrierattr_destroy	velc-c/src/pthread.rs:pthread_barrierattr_destroy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_barrierattr_init.c:pthread_barrierattr_init	velc-c/src/pthread.rs:pthread_barrierattr_init	0	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_barrierattr_setpshared.c:pthread_barrierattr_setpshared	velc-c/src/pthread.rs:pthread_barrierattr_setpshared	2	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_condattr_destroy.c:pthread_condattr_destroy	velc-c/src/pthread.rs:pthread_condattr_destroy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_condattr_init.c:pthread_condattr_init	velc-c/src/pthread.rs:pthread_condattr_init	0	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_condattr_setclock.c:pthread_condattr_setclock	velc-c/src/pthread.rs:pthread_condattr_setclock	2	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_condattr_setpshared.c:pthread_condattr_setpshared	velc-c/src/pthread.rs:pthread_condattr_setpshared	1	same	tests/aarch64/threads/clocks.c	
+src/thread/pthread_mutexattr_destroy.c:pthread_mutexattr_destroy	velc-c/src/pthread.rs:pthread_mutexattr_destroy	0	same	tests/pattr/smoke.c	
+src/thread/pthread_mutexattr_init.c:pthread_mutexattr_init	velc-c/src/pthread.rs:pthread_mutexattr_init	0	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutexattr_setprotocol.c:pthread_mutexattr_setprotocol	velc-c/src/pthread.rs:pthread_mutexattr_setprotocol	5	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutexattr_setpshared.c:pthread_mutexattr_setpshared	velc-c/src/pthread.rs:pthread_mutexattr_setpshared	1	same	tests/pattr/smoke.c	
+src/thread/pthread_mutexattr_setrobust.c:pthread_mutexattr_setrobust	velc-c/src/pthread.rs:pthread_mutexattr_setrobust	4	same	tests/aarch64/gaps/locks.c	
+src/thread/pthread_mutexattr_settype.c:pthread_mutexattr_settype	velc-c/src/pthread.rs:pthread_mutexattr_settype	1	same	tests/aarch64/gaps/locks.c	
 src/thread/pthread_barrier_destroy.c:pthread_barrier_destroy	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_destroy	3	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	
 src/thread/pthread_barrier_init.c:pthread_barrier_init	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_init	2	same	tests/aarch64/threads/barrier.c	
 src/thread/pthread_barrier_wait.c:pshared_barrier_wait	velc-thread_sync_extra/src/standalone.rs:meet	14	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	also unmap2 in verification/orders.py
@@ -156,8 +156,8 @@ src/thread/pthread_rwlockattr_destroy.c:pthread_rwlockattr_destroy	velc-sync/src
 src/thread/pthread_rwlockattr_init.c:pthread_rwlockattr_init	velc-sync/src/standalone.rs:pthread_rwlockattr_init	0	same	tests/sync/smoke.c	
 src/thread/pthread_rwlockattr_setpshared.c:pthread_rwlockattr_setpshared	velc-sync/src/standalone.rs:pthread_rwlockattr_setpshared	1	same	tests/sync/smoke.c	
 src/thread/pthread_self.c:__pthread_self_internal	velc-thread_unit/src/standalone.rs:__velc_self	0	same	tests/aarch64/threads/run.py	
-src/thread/pthread_setattr_default_np.c:pthread_setattr_default_np	velc-pattr/src/standalone.rs:pthread_setattr_default_np	1	same	tests/pdefault/smoke.c	
-src/thread/pthread_setattr_default_np.c:pthread_getattr_default_np	velc-pattr/src/standalone.rs:pthread_getattr_default_np	0	same	tests/pdefault/smoke.c	
+src/thread/pthread_setattr_default_np.c:pthread_setattr_default_np	velc-c/src/pthread.rs:pthread_setattr_default_np	1	same	tests/pdefault/smoke.c	
+src/thread/pthread_setattr_default_np.c:pthread_getattr_default_np	velc-c/src/pthread.rs:pthread_getattr_default_np	0	same	tests/pdefault/smoke.c	
 src/thread/pthread_setcancelstate.c:__pthread_setcancelstate	velc-thread_unit/src/cancel_modes.rs:pthread_setcancelstate	2	same	tests/aarch64/threads/cancel.c	
 src/thread/pthread_setcanceltype.c:pthread_setcanceltype	velc-thread_unit/src/cancel_modes.rs:pthread_setcanceltype	3	same	tests/aarch64/threads/cancel.c	
 src/thread/pthread_testcancel.c:__pthread_testcancel	velc-thread_unit/src/cancel_modes.rs:pthread_testcancel	0	same	tests/aarch64/threads/cancel.c	

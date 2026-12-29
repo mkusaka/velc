@@ -79,7 +79,7 @@ for module in $modules; do
         math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        fenv|fmod|paths|scale|sqrt|wmem) obj=velc_c ;;
+        fenv|fmod|paths|pattr|scale|sqrt|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"

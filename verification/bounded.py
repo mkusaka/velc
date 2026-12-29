@@ -42,7 +42,7 @@ HARNESSES = {
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
     "net": "all new_socket accept_with_flags",
-    "pattr": "thread_setters thread_getters word_attributes word_getters",
+    "velc-c": "thread_setters thread_getters word_attributes word_getters",
     "posix": "all rename_with_flags adjusted_clock waiting file_times",
     "posixmq": "all",
     "postimer": "all",
@@ -79,7 +79,7 @@ COMPLETE = {
     "fsstat": {"native": "stat_native fstat_native"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll"},
-    "pattr": {
+    "velc-c": {
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -110,7 +110,7 @@ COMPLETE = {
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
-    ("pattr", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
+    ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
     ("rng", "numbers48"): "what Verus proves of `advance48`",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
@@ -126,7 +126,7 @@ LIMITED = {
            "wcrtomb": "no null pointer", "c16rtomb": "the states that a call leaves"},
     "memadvice": {n: "the kernel answers zero or an error" for n in ("posix_madvise", "mlock2")},
     "net": {n: SHORT for n in ("socket", "accept4")},
-    "pattr": {n: "the kernel answers zero or an error" for n in ("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol")},
+    "velc-c": {n: "the kernel answers zero or an error" for n in ("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol")},
     "posix": {n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
     "procfd": {"getpriority": "the kernel answers 1 to 40 or an error"},
     "quad": {**{n: BEHIND for n in "floorl ceill truncl modfl roundl rintl nearbyintl frexpl ilogbl scalbnl ldexpl nextafterl "
@@ -164,10 +164,10 @@ ROWS = [
     ("mb", "lib.rs", "*word=0;\n    (i,p.v)", "(i,p.v)", "multibyte::read_character"),
     ("mb", "uchar.rs", "*w=lo;", "", "multibyte::read_utf16"),
     ("net", "sockets.rs", "accept = point 43", "accept = raw 43", "all"),
-    ("pattr", "standalone.rs", "    unsafe { size.write(value) };\n    result\n", "    result\n", "thread_getters"),
-    ("pattr", "standalone.rs", "set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)", "set_int_attr(unsafe { &mut *a }, IntAttr::Inherit, n)",
+    ("velc-c", "pthread.rs", "    unsafe { size.write(value) };\n    result\n", "    result\n", "thread_getters"),
+    ("velc-c", "pthread.rs", "set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)", "set_int_attr(unsafe { &mut *a }, IntAttr::Inherit, n)",
      "thread_setters"),
-    ("pattr", "standalone.rs", "update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)", "update_word(unsafe { &mut *a }, WordAttr::$kind, n & 1, 0)",
+    ("velc-c", "pthread.rs", "update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)", "update_word(unsafe { &mut *a }, WordAttr::$kind, n & 1, 0)",
      "word_attributes"),
     ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all"),
     ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all"),

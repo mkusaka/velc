@@ -180,7 +180,6 @@ units = {
     "mb": (61, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "sigwait": (4, {"": "errno_code retry wait_result copy_signo"}),
     "execpath": (17, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
-    "pattr": (60, {"": "stack_ok guard_ok field_ok clock_ok scope_result pack table_bytes table_offset default_stack modular_add modular_sub kernel_error normal_default default_parts default_word merge_defaults init_thread init_word initialized_image read_int_attr set_int_attr set_guard set_stack encode_word word_admit update_word decode_mutex_type decode_mutex_robust decode_mutex_protocol decode_mutex_shared decode_cond_clock decode_cond_shared decode_barrier_shared"}),
     "dl": (7, {"": "publish consume close_status info_route symbol_route bytes"}),
     "ldso": (344, {
         "audit": ("Guards::add Guards::spares Memory::covers Memory::readable Memory::reads Memory::writable Memory::writes Object::cells "
@@ -563,7 +562,9 @@ WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b
 crate_words = {
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
     "velc-thread/src/keys.rs": {"verifier::external_body": 5, "unsafe": 10, "extern": 1, "asm!": 1},
-    "velc-c/src/pthread.rs": {"unsafe": 11, "extern": 7, "no_mangle": 7, "global_asm!": 2},
+    "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
+    "velc-c/src/pthread.rs": {"unsafe": 90, "extern": 32, "no_mangle": 32, "global_asm!": 3, "link_section": 7,
+                              "verifier::assume_unsupported_attributes": 4},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
@@ -664,7 +665,8 @@ BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::giv
         "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 "\
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
-ENTRIES = "string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
+ATTRIBUTES = "attributes::stack_ok attributes::guard_ok attributes::field_ok attributes::clock_ok attributes::scope_result attributes::pack attributes::table_bytes attributes::table_offset attributes::default_stack attributes::modular_add attributes::modular_sub attributes::kernel_error attributes::normal_default attributes::default_parts attributes::default_word attributes::merge_defaults attributes::init_thread attributes::init_word attributes::initialized_image attributes::read_int_attr attributes::set_int_attr attributes::set_guard attributes::set_stack attributes::encode_word attributes::word_admit attributes::update_word attributes::decode_mutex_type attributes::decode_mutex_robust attributes::decode_mutex_protocol attributes::decode_mutex_shared attributes::decode_cond_clock attributes::decode_cond_shared attributes::decode_barrier_shared"
+ENTRIES = "pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
 ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::contended usable::lookup memory::Bytes::split "
          "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
          "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
@@ -684,7 +686,7 @@ BOOT = ("Window::from Window::covers Image::writable headers map_at image ordina
 MATH = "sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
-crate_proofs = {**{("velc-thread", m): (18, "cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
+crate_proofs = {**{("velc-thread", m): (74, ATTRIBUTES + " cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (137, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
@@ -695,7 +697,7 @@ crate_proofs = {**{("velc-thread", m): (18, "cancel_state::start_fields cancel_s
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (142, MATH),
                 ("velc-math", "x86_64"): (159, MATH + " rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
-                **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (8, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -868,14 +870,15 @@ def check_file(owner, path, prefix):
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-        if owner in ("intparse", "wintparse", "pattr", "sync", "wait"):
+        if owner in ("intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             funcs = [name for _, name in pairs]
         exports = {
             "velc-alloc": "malloc free",
-            "velc-c": {"string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
+            "velc-c": {"pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+                       "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
@@ -890,7 +893,6 @@ def check_file(owner, path, prefix):
             "sigmask": "__libc_current_sigrtmin __libc_current_sigrtmax",
             "jump": "__sigsetjmp_tail longjmp",
             "sync": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
-            "pattr": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
             "wait": "mtx_destroy cnd_destroy",
             "stdio": "contended",
             "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",

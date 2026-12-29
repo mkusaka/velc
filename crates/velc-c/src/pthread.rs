@@ -79,3 +79,251 @@ core::arch::global_asm!(
     .set tss_get, __velc_tsd_get
 "#
 );
+
+use velc_thread::attributes::{
+    IntAttr, ThreadAttr, WordAttr, decode_barrier_shared, decode_cond_clock, decode_cond_shared,
+    decode_mutex_protocol, decode_mutex_robust, decode_mutex_shared, decode_mutex_type, get_scope,
+    get_stack, init_word, live_defaults, protocol_probe, read_guard, read_int_attr, read_stack,
+    robust_probe, scope_result, set_defaults, set_guard, set_int_attr, set_stack, update_word,
+};
+use vstd::prelude::*;
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// Input names a writable native attribute object.
+#[unsafe(link_section = ".text.velc.pthread_attr_init")]
+pub unsafe extern "C" fn pthread_attr_init(a: *mut ThreadAttr) -> i32 {
+    unsafe { a.write(live_defaults()) };
+    0
+}
+/// `pthread_attr_init` for `thrd_create`: a program of ISO C may have a function of that name.
+/// # Safety
+/// Input names a writable native attribute object.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr) -> i32 {
+    unsafe { a.write(live_defaults()) };
+    0
+}
+core::arch::global_asm!(".hidden __velc_attr_init");
+/// # Safety
+/// Input names a writable native attribute object.
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_getattr_default_np")]
+pub unsafe extern "C" fn pthread_getattr_default_np(a: *mut ThreadAttr) -> i32 {
+    unsafe {
+        a.write(live_defaults());
+    }
+    0
+}
+/// # Safety
+/// Input names a complete readable initialized native attribute object,
+/// not mutated concurrently by the caller.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_setattr_default_np(a: *const ThreadAttr) -> i32 {
+    let a = unsafe { &*a };
+    set_defaults(a)
+}
+
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_attr_destroy")]
+pub extern "C" fn pthread_attr_destroy(_a: *mut ThreadAttr) -> (r:i32)
+    ensures r==0
+{0}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_mutexattr_destroy")]
+pub extern "C" fn pthread_mutexattr_destroy(_a: *mut u32) -> (r:i32)
+    ensures r==0
+{0}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_condattr_destroy")]
+pub extern "C" fn pthread_condattr_destroy(_a: *mut u32) -> (r:i32)
+    ensures r==0
+{0}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_barrierattr_destroy")]
+pub extern "C" fn pthread_barrierattr_destroy(_a: *mut u32) -> (r:i32)
+    ensures r==0
+{0}
+}
+
+macro_rules! thread_attr_getter {
+    ($get:ident,$read:ident,$ty:ty) => {
+        #[unsafe(no_mangle)]
+        #[doc = "# Safety\nThe attribute is initialized and the separate output is writable."]
+        pub unsafe extern "C" fn $get(a: *const ThreadAttr, out: *mut $ty) -> i32 {
+            let (value, result) = $read(unsafe { &*a });
+            unsafe { out.write(value) };
+            result
+        }
+    };
+}
+macro_rules! thread_int_setter {
+    ($set:ident,$kind:ident) => {
+        #[unsafe(no_mangle)]
+        #[doc = "# Safety\nThe attribute is initialized, writable and exclusively borrowed."]
+        pub unsafe extern "C" fn $set(a: *mut ThreadAttr, n: i32) -> i32 {
+            set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)
+        }
+    };
+}
+thread_attr_getter!(pthread_attr_getguardsize, read_guard, usize);
+macro_rules! thread_int_getter {
+    ($get:ident,$kind:ident) => {
+        #[unsafe(no_mangle)]
+        #[doc = "# Safety\nThe native attribute is initialized and a separate output slot is writable."]
+        pub unsafe extern "C" fn $get(a:*const ThreadAttr,out:*mut i32)->i32{
+            let (v,r)=read_int_attr(unsafe{&*a},IntAttr::$kind);
+            unsafe {out.write(v)};
+            r
+        }
+    };
+}
+thread_int_getter!(pthread_attr_getdetachstate, Detach);
+thread_int_getter!(pthread_attr_getinheritsched, Inherit);
+thread_int_getter!(pthread_attr_getschedpolicy, Policy);
+thread_int_setter!(pthread_attr_setdetachstate, Detach);
+thread_int_setter!(pthread_attr_setinheritsched, Inherit);
+thread_int_setter!(pthread_attr_setschedpolicy, Policy);
+/// # Safety
+/// The attribute is initialized, writable and exclusively borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_attr_setguardsize(a: *mut ThreadAttr, n: usize) -> i32 {
+    set_guard(unsafe { &mut *a }, n)
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Both operands point to valid native objects, with writable sched_param.
+pub unsafe extern "C" fn pthread_attr_getschedparam(a: *const ThreadAttr, out: *mut i32) -> i32 {
+    let (value, result) = read_int_attr(unsafe { &*a }, IntAttr::Priority);
+    unsafe { out.write(value) };
+    result
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Both operands point to valid native objects, with writable attribute.
+pub unsafe extern "C" fn pthread_attr_setschedparam(a: *mut ThreadAttr, param: *const i32) -> i32 {
+    let n = unsafe { param.read() };
+    set_int_attr(unsafe { &mut *a }, IntAttr::Priority, n)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> i32 {
+    scope_result(n)
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Scope output must be writable.
+pub unsafe extern "C" fn pthread_attr_getscope(_a: *const ThreadAttr, out: *mut i32) -> i32 {
+    let (value, result) = get_scope();
+    unsafe { out.write(value) };
+    result
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Initialized attribute and all writable outputs are valid native objects.
+pub unsafe extern "C" fn pthread_attr_getstack(
+    a: *const ThreadAttr,
+    addr: *mut *mut u8,
+    size: *mut usize,
+) -> i32 {
+    let (status, base, n) = get_stack(unsafe { &*a });
+    if status == 0 {
+        unsafe {
+            size.write(n);
+            addr.write(core::ptr::with_exposed_provenance_mut(base));
+        }
+    }
+    status
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// Initialized attribute and the writable output must be valid native objects.
+pub unsafe extern "C" fn pthread_attr_getstacksize(a: *const ThreadAttr, size: *mut usize) -> i32 {
+    let (value, result) = read_stack(unsafe { &*a });
+    unsafe { size.write(value) };
+    result
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// The attribute is initialized and writable; the supplied stack is not dereferenced.
+pub unsafe extern "C" fn pthread_attr_setstack(a: *mut ThreadAttr, addr: *mut u8, n: usize) -> i32 {
+    set_stack(unsafe { &mut *a }, Some(addr.expose_provenance()), n)
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// The attribute is initialized and writable.
+pub unsafe extern "C" fn pthread_attr_setstacksize(a: *mut ThreadAttr, n: usize) -> i32 {
+    set_stack(unsafe { &mut *a }, None, n)
+}
+
+macro_rules! word_init {
+    ($fn:ident, $own_section:literal) => {
+        #[unsafe(no_mangle)]
+        #[unsafe(link_section = $own_section)]
+        #[doc = "# Safety\nThe output must name a writable 4-byte attribute."]
+        pub unsafe extern "C" fn $fn(a: *mut u32) -> i32 {
+            let (value, result) = init_word();
+            unsafe { a.write(value) };
+            result
+        }
+    };
+}
+word_init!(pthread_condattr_init, ".text.velc.pthread_condattr_init");
+word_init!(pthread_mutexattr_init, ".text.velc.pthread_mutexattr_init");
+word_init!(
+    pthread_barrierattr_init,
+    ".text.velc.pthread_barrierattr_init"
+);
+
+macro_rules! getter {
+    ($fn:ident,$extract:expr) => {
+        #[unsafe(no_mangle)]
+        #[doc = "# Safety\nBoth operands must name valid native objects, with writable output."]
+        pub unsafe extern "C" fn $fn(a: *const u32, out: *mut i32) -> i32 {
+            let (value, result) = ($extract)(unsafe { a.read() });
+            unsafe { out.write(value) };
+            result
+        }
+    };
+}
+getter!(pthread_mutexattr_gettype, decode_mutex_type);
+getter!(pthread_mutexattr_getrobust, decode_mutex_robust);
+getter!(pthread_mutexattr_getprotocol, decode_mutex_protocol);
+getter!(pthread_mutexattr_getpshared, decode_mutex_shared);
+getter!(pthread_condattr_getclock, decode_cond_clock);
+getter!(pthread_condattr_getpshared, decode_cond_shared);
+getter!(pthread_barrierattr_getpshared, decode_barrier_shared);
+
+macro_rules! word_setter {
+    ($fn:ident,$kind:ident) => {
+        #[unsafe(no_mangle)]
+        #[doc = "# Safety\nThe attribute must be initialized and exclusively writable."]
+        pub unsafe extern "C" fn $fn(a: *mut u32, n: i32) -> i32 {
+            update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)
+        }
+    };
+}
+word_setter!(pthread_mutexattr_settype, Kind);
+word_setter!(pthread_mutexattr_setpshared, Shared);
+word_setter!(pthread_condattr_setclock, Clock);
+word_setter!(pthread_condattr_setpshared, CondShared);
+word_setter!(pthread_barrierattr_setpshared, BarrierShared);
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// The attribute must be initialized and writable. PI capability is probed on a private futex.
+pub unsafe extern "C" fn pthread_mutexattr_setprotocol(a: *mut u32, n: i32) -> i32 {
+    let probe = protocol_probe(n);
+    update_word(unsafe { &mut *a }, WordAttr::Protocol, n, probe)
+}
+#[unsafe(no_mangle)]
+/// # Safety
+/// The attribute must be initialized and exclusively writable.
+pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32 {
+    let probe = robust_probe(n);
+    update_word(unsafe { &mut *a }, WordAttr::Robust, n, probe)
+}

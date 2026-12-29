@@ -649,6 +649,7 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     bridges = {
         "__velc_syscall_cp": ("cancel", r" -> usize", "unsafe { velc_thread::cancel::syscall_cp(op, a, b, c, d, e, f) }"),
         "__velc_tsd_destructors": ("keys", "", "keys::destructors()"),
+        "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults()) };\n    0"),
         "__pthread_key_atfork": ("keys", "", "keys::atfork(who)"),
     }
     for name, (part, result, call) in bridges.items():

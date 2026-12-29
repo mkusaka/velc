@@ -9224,11 +9224,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pattr::table_bytes",
-      "pattr::table_offset",
-      "pattr::default_stack",
-      "pattr::initialized_image",
-      "pattr::init_thread"
+      "thread::attributes::table_bytes",
+      "thread::attributes::table_offset",
+      "thread::attributes::default_stack",
+      "thread::attributes::initialized_image",
+      "thread::attributes::init_thread"
     ],
     "property": "Capped ELF/default stack selection and the entire initialized typed pthread_attr_t image including all reserved words; native compile-time layout has no unaccounted padding.",
     "trust": "Mapped ELF ABI, atomic default snapshot range, raw exclusive destination storage and native store.",
@@ -9240,7 +9240,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pattr::scope_result"
+      "thread::attributes::scope_result"
     ],
     "property": "Pinned process/system scope return policy; not a scheduler or state change.",
     "trust": "Raw field updates and C storage.",
@@ -9254,7 +9254,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pattr::init_word"
+      "thread::attributes::init_word"
     ],
     "property": "The actual initializer uses a zero word and returns success; all selected packed projections of the fresh word are exactly zero (private sharing, default kind/robustness/protocol and realtime clock).",
     "trust": "C writable, aligned four-byte storage and exact native field write.",
@@ -9294,12 +9294,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pattr::init_thread",
-      "pattr::normal_default",
-      "pattr::default_parts",
-      "pattr::default_word",
-      "pattr::merge_defaults",
-      "pattr::initialized_image"
+      "thread::attributes::init_thread",
+      "thread::attributes::normal_default",
+      "thread::attributes::default_parts",
+      "thread::attributes::default_word",
+      "thread::attributes::merge_defaults",
+      "thread::attributes::initialized_image"
     ],
     "property": "Verified exact default-attribute checks, default construction, packed size pair round-trip, and capped monotone maximum merge. Shared constructor proves resulting complete native field image.",
     "trust": "Caller-owned native attribute objects and x86_64 AtomicU64 linearization; process-creation runtime and good ELF program-header mapping.",
@@ -9324,13 +9324,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pattr::read_int_attr",
-      "pattr::set_int_attr",
-      "pattr::read_guard",
-      "pattr::set_guard",
-      "pattr::read_stack",
-      "pattr::get_stack",
-      "pattr::set_stack"
+      "thread::attributes::read_int_attr",
+      "thread::attributes::set_int_attr",
+      "thread::attributes::read_guard",
+      "thread::attributes::set_guard",
+      "thread::attributes::read_stack",
+      "thread::attributes::get_stack",
+      "thread::attributes::set_stack"
     ],
     "property": "Actual typed in-place getter/setter lenses: reject leaves entire image unchanged; successful setters preserve every unrelated field/reserved word. Stack size change clears explicit base and selected nonzero tops recover their numerical base.",
     "trust": "C object initialization, valid unique mutable/read-only live storage, raw output stores and exposed C pointer provenance.",
@@ -9355,16 +9355,16 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pattr::word_admit",
-      "pattr::encode_word",
-      "pattr::update_word",
-      "pattr::decode_mutex_type",
-      "pattr::decode_mutex_robust",
-      "pattr::decode_mutex_protocol",
-      "pattr::decode_mutex_shared",
-      "pattr::decode_cond_clock",
-      "pattr::decode_cond_shared",
-      "pattr::decode_barrier_shared"
+      "thread::attributes::word_admit",
+      "thread::attributes::encode_word",
+      "thread::attributes::update_word",
+      "thread::attributes::decode_mutex_type",
+      "thread::attributes::decode_mutex_robust",
+      "thread::attributes::decode_mutex_protocol",
+      "thread::attributes::decode_mutex_shared",
+      "thread::attributes::decode_cond_clock",
+      "thread::attributes::decode_cond_shared",
+      "thread::attributes::decode_barrier_shared"
     ],
     "property": "Actual packed getter and setter lenses share field observation model; encode/decode read back the accepted value exactly, rejecting status preserves whole word, ignored bits preserved on success except barrier which overwrites the whole ABI word.",
     "trust": "Valid initialized C attribute storage, raw getter stores, kernel priority/robust capability probe outcomes and atomic cached publication.",

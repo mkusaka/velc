@@ -432,8 +432,8 @@ __velc_alloc_fork_gate	aarch64	process	code	-	-
 __velc_alloc_fork_gate	x86_64	process	code	-	-
 __velc_ascii_fnmatch	aarch64	core	code	-	strlen velc::fnmatch::part
 __velc_ascii_fnmatch	x86_64	core	code	-	velc::fnmatch::part
-__velc_attr_init	aarch64	pattr	code	-	velc_pattr::live_defaults
-__velc_attr_init	x86_64	pattr	code	-	velc_pattr::live_defaults
+__velc_attr_init	aarch64	velc_c	code	-	velc_thread::attributes::live_defaults
+__velc_attr_init	x86_64	velc_c	code	-	velc_thread::attributes::live_defaults
 __velc_calloc	aarch64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
 __velc_calloc	x86_64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
 __velc_cancel	aarch64	velc_thread	code	-	!pointer-call __velc_cancel_exit
@@ -2620,56 +2620,56 @@ psignal	aarch64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_e
 psignal	x86_64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave fprintf strsignal velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 pthread_atfork	aarch64	process	code	-	!system-call __velc_free __velc_malloc velc_lock::sleeping::wait velc_process::atfork::FIRST velc_process::atfork::GATE velc_process::atfork::LAST
 pthread_atfork	x86_64	process	code	-	!system-call __velc_free __velc_malloc velc_lock::sleeping::wait velc_process::atfork::COUNT velc_process::atfork::FIRST velc_process::atfork::GATE velc_process::atfork::LAST
-pthread_attr_destroy	aarch64	pattr	code	-	-
-pthread_attr_destroy	x86_64	pattr	code	-	-
-pthread_attr_getdetachstate	aarch64	pattr	code	-	-
-pthread_attr_getdetachstate	x86_64	pattr	code	-	-
-pthread_attr_getguardsize	aarch64	pattr	code	-	-
-pthread_attr_getguardsize	x86_64	pattr	code	-	-
-pthread_attr_getinheritsched	aarch64	pattr	code	-	-
-pthread_attr_getinheritsched	x86_64	pattr	code	-	-
-pthread_attr_getschedparam	aarch64	pattr	code	-	-
-pthread_attr_getschedparam	x86_64	pattr	code	-	-
-pthread_attr_getschedpolicy	aarch64	pattr	code	-	-
-pthread_attr_getschedpolicy	x86_64	pattr	code	-	-
-pthread_attr_getscope	aarch64	pattr	code	-	-
-pthread_attr_getscope	x86_64	pattr	code	-	-
-pthread_attr_getstack	aarch64	pattr	code	-	-
-pthread_attr_getstack	x86_64	pattr	code	-	-
-pthread_attr_getstacksize	aarch64	pattr	code	-	-
-pthread_attr_getstacksize	x86_64	pattr	code	-	-
-pthread_attr_init	aarch64	pattr	code	-	velc_pattr::live_defaults
-pthread_attr_init	x86_64	pattr	code	-	velc_pattr::live_defaults
-pthread_attr_setdetachstate	aarch64	pattr	code	-	-
-pthread_attr_setdetachstate	x86_64	pattr	code	-	-
-pthread_attr_setguardsize	aarch64	pattr	code	-	-
-pthread_attr_setguardsize	x86_64	pattr	code	-	-
-pthread_attr_setinheritsched	aarch64	pattr	code	-	-
-pthread_attr_setinheritsched	x86_64	pattr	code	-	-
-pthread_attr_setschedparam	aarch64	pattr	code	-	-
-pthread_attr_setschedparam	x86_64	pattr	code	-	-
-pthread_attr_setschedpolicy	aarch64	pattr	code	-	-
-pthread_attr_setschedpolicy	x86_64	pattr	code	-	-
-pthread_attr_setscope	aarch64	pattr	code	-	-
-pthread_attr_setscope	x86_64	pattr	code	-	-
-pthread_attr_setstack	aarch64	pattr	code	-	-
-pthread_attr_setstack	x86_64	pattr	code	-	-
-pthread_attr_setstacksize	aarch64	pattr	code	-	-
-pthread_attr_setstacksize	x86_64	pattr	code	-	-
+pthread_attr_destroy	aarch64	velc_c	code	-	-
+pthread_attr_destroy	x86_64	velc_c	code	-	-
+pthread_attr_getdetachstate	aarch64	velc_c	code	-	-
+pthread_attr_getdetachstate	x86_64	velc_c	code	-	-
+pthread_attr_getguardsize	aarch64	velc_c	code	-	-
+pthread_attr_getguardsize	x86_64	velc_c	code	-	-
+pthread_attr_getinheritsched	aarch64	velc_c	code	-	-
+pthread_attr_getinheritsched	x86_64	velc_c	code	-	-
+pthread_attr_getschedparam	aarch64	velc_c	code	-	-
+pthread_attr_getschedparam	x86_64	velc_c	code	-	-
+pthread_attr_getschedpolicy	aarch64	velc_c	code	-	-
+pthread_attr_getschedpolicy	x86_64	velc_c	code	-	-
+pthread_attr_getscope	aarch64	velc_c	code	-	-
+pthread_attr_getscope	x86_64	velc_c	code	-	-
+pthread_attr_getstack	aarch64	velc_c	code	-	-
+pthread_attr_getstack	x86_64	velc_c	code	-	-
+pthread_attr_getstacksize	aarch64	velc_c	code	-	-
+pthread_attr_getstacksize	x86_64	velc_c	code	-	-
+pthread_attr_init	aarch64	velc_c	code	-	velc_thread::attributes::live_defaults
+pthread_attr_init	x86_64	velc_c	code	-	velc_thread::attributes::live_defaults
+pthread_attr_setdetachstate	aarch64	velc_c	code	-	-
+pthread_attr_setdetachstate	x86_64	velc_c	code	-	-
+pthread_attr_setguardsize	aarch64	velc_c	code	-	-
+pthread_attr_setguardsize	x86_64	velc_c	code	-	-
+pthread_attr_setinheritsched	aarch64	velc_c	code	-	-
+pthread_attr_setinheritsched	x86_64	velc_c	code	-	-
+pthread_attr_setschedparam	aarch64	velc_c	code	-	-
+pthread_attr_setschedparam	x86_64	velc_c	code	-	-
+pthread_attr_setschedpolicy	aarch64	velc_c	code	-	-
+pthread_attr_setschedpolicy	x86_64	velc_c	code	-	-
+pthread_attr_setscope	aarch64	velc_c	code	-	-
+pthread_attr_setscope	x86_64	velc_c	code	-	-
+pthread_attr_setstack	aarch64	velc_c	code	-	-
+pthread_attr_setstack	x86_64	velc_c	code	-	-
+pthread_attr_setstacksize	aarch64	velc_c	code	-	-
+pthread_attr_setstacksize	x86_64	velc_c	code	-	-
 pthread_barrier_destroy	aarch64	thread_sync_extra	code	-	!system-call velc_lock::vm::WORDS
 pthread_barrier_destroy	x86_64	thread_sync_extra	code	-	!system-call velc_lock::vm::WORDS
 pthread_barrier_init	aarch64	thread_sync_extra	code	-	-
 pthread_barrier_init	x86_64	thread_sync_extra	code	-	-
 pthread_barrier_wait	aarch64	thread_sync_extra	code	-	!system-call velc_lock::vm::WORDS
 pthread_barrier_wait	x86_64	thread_sync_extra	code	-	!system-call velc_lock::vm::WORDS
-pthread_barrierattr_destroy	aarch64	pattr	code	-	-
-pthread_barrierattr_destroy	x86_64	pattr	code	-	-
-pthread_barrierattr_getpshared	aarch64	pattr	code	-	-
-pthread_barrierattr_getpshared	x86_64	pattr	code	-	-
-pthread_barrierattr_init	aarch64	pattr	code	-	-
-pthread_barrierattr_init	x86_64	pattr	code	-	-
-pthread_barrierattr_setpshared	aarch64	pattr	code	-	-
-pthread_barrierattr_setpshared	x86_64	pattr	code	-	-
+pthread_barrierattr_destroy	aarch64	velc_c	code	-	-
+pthread_barrierattr_destroy	x86_64	velc_c	code	-	-
+pthread_barrierattr_getpshared	aarch64	velc_c	code	-	-
+pthread_barrierattr_getpshared	x86_64	velc_c	code	-	-
+pthread_barrierattr_init	aarch64	velc_c	code	-	-
+pthread_barrierattr_init	x86_64	velc_c	code	-	-
+pthread_barrierattr_setpshared	aarch64	velc_c	code	-	-
+pthread_barrierattr_setpshared	x86_64	velc_c	code	-	-
 pthread_cancel	aarch64	thread	code	-	!system-call __velc_cancel_exit velc_thread_unit::cancel_modes::deliver velc_thread_unit::cancel_modes::finish_cancelled velc_thread_unit::cancel_modes::install::READY velc_thread_unit::send
 pthread_cancel	x86_64	thread	code	-	!system-call __velc_cancel_exit __velc_cancel_return velc_thread_unit::cancel_modes::deliver velc_thread_unit::cancel_modes::finish_cancelled velc_thread_unit::cancel_modes::install::READY velc_thread_unit::send
 pthread_cond_broadcast	aarch64	wait	code	-	!system-call velc_wait::signal
@@ -2684,18 +2684,18 @@ pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!system-call _
 pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
 pthread_cond_wait	aarch64	wait	code	-	__pthread_cond_timedwait
 pthread_cond_wait	x86_64	wait	code	-	__pthread_cond_timedwait
-pthread_condattr_destroy	aarch64	pattr	code	-	-
-pthread_condattr_destroy	x86_64	pattr	code	-	-
-pthread_condattr_getclock	aarch64	pattr	code	-	-
-pthread_condattr_getclock	x86_64	pattr	code	-	-
-pthread_condattr_getpshared	aarch64	pattr	code	-	-
-pthread_condattr_getpshared	x86_64	pattr	code	-	-
-pthread_condattr_init	aarch64	pattr	code	-	-
-pthread_condattr_init	x86_64	pattr	code	-	-
-pthread_condattr_setclock	aarch64	pattr	code	-	-
-pthread_condattr_setclock	x86_64	pattr	code	-	-
-pthread_condattr_setpshared	aarch64	pattr	code	-	-
-pthread_condattr_setpshared	x86_64	pattr	code	-	-
+pthread_condattr_destroy	aarch64	velc_c	code	-	-
+pthread_condattr_destroy	x86_64	velc_c	code	-	-
+pthread_condattr_getclock	aarch64	velc_c	code	-	-
+pthread_condattr_getclock	x86_64	velc_c	code	-	-
+pthread_condattr_getpshared	aarch64	velc_c	code	-	-
+pthread_condattr_getpshared	x86_64	velc_c	code	-	-
+pthread_condattr_init	aarch64	velc_c	code	-	-
+pthread_condattr_init	x86_64	velc_c	code	-	-
+pthread_condattr_setclock	aarch64	velc_c	code	-	-
+pthread_condattr_setclock	x86_64	velc_c	code	-	-
+pthread_condattr_setpshared	aarch64	velc_c	code	-	-
+pthread_condattr_setpshared	x86_64	velc_c	code	-	-
 pthread_create	aarch64	thread	code	__pthread_create	!system-call velc_thread_unit::create
 pthread_create	x86_64	thread	code	__pthread_create	!system-call velc_thread_unit::create
 pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!system-call velc_thread_unit::finish
@@ -2706,8 +2706,8 @@ pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit
 pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_lock::vm::WORDS velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task
 pthread_getaffinity_np	aarch64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getaffinity_np	x86_64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
-pthread_getattr_default_np	aarch64	pattr	code	-	velc_pattr::live_defaults
-pthread_getattr_default_np	x86_64	pattr	code	-	velc_pattr::live_defaults
+pthread_getattr_default_np	aarch64	velc_c	code	-	velc_thread::attributes::live_defaults
+pthread_getattr_default_np	x86_64	velc_c	code	-	velc_thread::attributes::live_defaults
 pthread_getattr_np	aarch64	thread_meta	code	-	!system-call __velc_initial_auxv velc_base::auxv::value
 pthread_getattr_np	x86_64	thread_meta	code	-	!system-call __velc_initial_auxv velc_base::auxv::value
 pthread_getconcurrency	aarch64	thread_meta	code	-	-
@@ -2746,26 +2746,26 @@ pthread_mutex_trylock	aarch64	wait	code	__pthread_mutex_trylock	!system-call vel
 pthread_mutex_trylock	x86_64	wait	code	__pthread_mutex_trylock	!system-call velc_wait::mutex_lock
 pthread_mutex_unlock	aarch64	wait	code	__pthread_mutex_unlock	!system-call velc_wait::unlock_special
 pthread_mutex_unlock	x86_64	wait	code	__pthread_mutex_unlock	!system-call velc_wait::unlock_special
-pthread_mutexattr_destroy	aarch64	pattr	code	-	-
-pthread_mutexattr_destroy	x86_64	pattr	code	-	-
-pthread_mutexattr_getprotocol	aarch64	pattr	code	-	-
-pthread_mutexattr_getprotocol	x86_64	pattr	code	-	-
-pthread_mutexattr_getpshared	aarch64	pattr	code	-	-
-pthread_mutexattr_getpshared	x86_64	pattr	code	-	-
-pthread_mutexattr_getrobust	aarch64	pattr	code	-	-
-pthread_mutexattr_getrobust	x86_64	pattr	code	-	-
-pthread_mutexattr_gettype	aarch64	pattr	code	-	-
-pthread_mutexattr_gettype	x86_64	pattr	code	-	-
-pthread_mutexattr_init	aarch64	pattr	code	-	-
-pthread_mutexattr_init	x86_64	pattr	code	-	-
-pthread_mutexattr_setprotocol	aarch64	pattr	code	-	!system-call velc_pattr::PI
-pthread_mutexattr_setprotocol	x86_64	pattr	code	-	!system-call velc_pattr::PI
-pthread_mutexattr_setpshared	aarch64	pattr	code	-	-
-pthread_mutexattr_setpshared	x86_64	pattr	code	-	-
-pthread_mutexattr_setrobust	aarch64	pattr	code	-	!system-call velc_pattr::ROBUST
-pthread_mutexattr_setrobust	x86_64	pattr	code	-	!system-call velc_pattr::ROBUST
-pthread_mutexattr_settype	aarch64	pattr	code	-	-
-pthread_mutexattr_settype	x86_64	pattr	code	-	-
+pthread_mutexattr_destroy	aarch64	velc_c	code	-	-
+pthread_mutexattr_destroy	x86_64	velc_c	code	-	-
+pthread_mutexattr_getprotocol	aarch64	velc_c	code	-	-
+pthread_mutexattr_getprotocol	x86_64	velc_c	code	-	-
+pthread_mutexattr_getpshared	aarch64	velc_c	code	-	-
+pthread_mutexattr_getpshared	x86_64	velc_c	code	-	-
+pthread_mutexattr_getrobust	aarch64	velc_c	code	-	-
+pthread_mutexattr_getrobust	x86_64	velc_c	code	-	-
+pthread_mutexattr_gettype	aarch64	velc_c	code	-	-
+pthread_mutexattr_gettype	x86_64	velc_c	code	-	-
+pthread_mutexattr_init	aarch64	velc_c	code	-	-
+pthread_mutexattr_init	x86_64	velc_c	code	-	-
+pthread_mutexattr_setprotocol	aarch64	velc_c	code	-	!system-call velc_thread::attributes::probes::PI
+pthread_mutexattr_setprotocol	x86_64	velc_c	code	-	!system-call velc_thread::attributes::probes::PI
+pthread_mutexattr_setpshared	aarch64	velc_c	code	-	-
+pthread_mutexattr_setpshared	x86_64	velc_c	code	-	-
+pthread_mutexattr_setrobust	aarch64	velc_c	code	-	!system-call velc_thread::attributes::probes::ROBUST
+pthread_mutexattr_setrobust	x86_64	velc_c	code	-	!system-call velc_thread::attributes::probes::ROBUST
+pthread_mutexattr_settype	aarch64	velc_c	code	-	-
+pthread_mutexattr_settype	x86_64	velc_c	code	-	-
 pthread_once	aarch64	thread_sync_extra	code	__pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
 pthread_once	x86_64	thread_sync_extra	code	__pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
 pthread_rwlock_destroy	aarch64	sync	code	-	-
@@ -2798,8 +2798,8 @@ pthread_self	aarch64	thread	code	__velc_self thrd_current	-
 pthread_self	x86_64	thread	code	__velc_self thrd_current	-
 pthread_setaffinity_np	aarch64	sysadmin	code	-	!system-call __velc_self velc_lock::sleeping::wait
 pthread_setaffinity_np	x86_64	sysadmin	code	-	!system-call __velc_self velc_lock::sleeping::wait
-pthread_setattr_default_np	aarch64	pattr	code	-	velc_pattr::DEFAULT_OVERRIDE
-pthread_setattr_default_np	x86_64	pattr	code	-	velc_pattr::DEFAULT_OVERRIDE
+pthread_setattr_default_np	aarch64	velc_c	code	-	velc_thread::attributes::DEFAULT_OVERRIDE
+pthread_setattr_default_np	x86_64	velc_c	code	-	velc_thread::attributes::DEFAULT_OVERRIDE
 pthread_setcancelstate	aarch64	thread	code	__pthread_setcancelstate __velc_cancel_mode_metadata	-
 pthread_setcancelstate	x86_64	thread	code	__pthread_setcancelstate __velc_cancel_mode_metadata	-
 pthread_setcanceltype	aarch64	thread	code	-	__velc_cancel_checkpoint

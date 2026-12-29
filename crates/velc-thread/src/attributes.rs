@@ -1,4 +1,3 @@
-#![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -14,14 +13,14 @@ use vstd::prelude::*;
 verus! {
 #[repr(C)]
 pub struct ThreadAttr {
-    stack: usize,
-    guard: usize,
-    end: usize,
-    detach: i32,
-    inherit: i32,
-    policy: i32,
-    priority: i32,
-    reserved: [i32; 4],
+    pub stack: usize,
+    pub guard: usize,
+    pub end: usize,
+    pub detach: i32,
+    pub inherit: i32,
+    pub policy: i32,
+    pub priority: i32,
+    pub reserved: [i32; 4],
 }
 }
 const _: () = assert!(
@@ -71,7 +70,8 @@ fn merge_defaults(s:usize,g:usize,ns:usize,ng:usize)->(p:(usize,usize))
          s<=p.0<=8388608,g<=p.1<=1048576
 {(s.max(ns.min(8388608)),g.max(ng.min(1048576)))}
 
-fn init_word()->(r:(u32,i32))
+#[inline]
+pub fn init_word()->(r:(u32,i32))
  ensures r==(0u32,0i32),
      word_observed(WordAttr::Kind,r.0)==0,
      word_observed(WordAttr::Robust,r.0)==0,
@@ -89,11 +89,13 @@ fn init_word()->(r:(u32,i32))
     (0,0)
 }
 
-fn get_scope()->(r:(i32,i32))
+#[inline]
+pub fn get_scope()->(r:(i32,i32))
  ensures r==(0i32,0i32)
 {(0,0)}
 
-fn get_stack(a:&ThreadAttr)->(r:(i32,usize,usize))
+#[inline]
+pub fn get_stack(a:&ThreadAttr)->(r:(i32,usize,usize))
  ensures
    a.end==0 ==> r==(22i32,0usize,0usize),
    a.end!=0 ==> r.0==0 && r.2==a.stack
@@ -103,57 +105,66 @@ fn get_stack(a:&ThreadAttr)->(r:(i32,usize,usize))
  if a.end==0 {(22,0,0)}else{(0,modular_sub(a.end,a.stack),a.stack)}
 }
 
-fn read_guard(a:&ThreadAttr)->(r:(usize,i32))
+#[inline]
+pub fn read_guard(a:&ThreadAttr)->(r:(usize,i32))
  ensures r.0==a.guard, r.1==0
 {(a.guard,0)}
 
-fn read_stack(a:&ThreadAttr)->(r:(usize,i32))
+#[inline]
+pub fn read_stack(a:&ThreadAttr)->(r:(usize,i32))
  ensures r.0==a.stack, r.1==0
 {(a.stack,0)}
 
-fn decode_mutex_type(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_mutex_type(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::Kind,w), r.0>=0, r.0 as u32 == w%4, r.1==0
 {
  assert((w&3) == w%4) by(bit_vector);
  ((w&3) as i32,0)
 }
 
-fn decode_mutex_robust(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_mutex_robust(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::Robust,w), r.0>=0, r.0 as u32 == (w/4)%2, r.1==0
 {
  assert(((w>>2)&1) == (w/4)%2) by(bit_vector);
  (((w>>2)&1) as i32,0)
 }
 
-fn decode_mutex_protocol(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_mutex_protocol(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::Protocol,w), r.0>=0, r.0 as u32 == (w/8)%2, r.1==0
 {
  assert(((w>>3)&1) == (w/8)%2) by(bit_vector);
  (((w>>3)&1) as i32,0)
 }
 
-fn decode_mutex_shared(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_mutex_shared(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::Shared,w), r.0>=0, r.0 as u32 == (w/128)%2, r.1==0
 {
  assert(((w>>7)&1) == (w/128)%2) by(bit_vector);
  (((w>>7)&1) as i32,0)
 }
 
-fn decode_cond_clock(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_cond_clock(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::Clock,w), r.0>=0, r.0 as u32 == w%0x80000000, r.1==0
 {
  assert((w&0x7fffffff) == w%0x80000000) by(bit_vector);
  ((w&0x7fffffff) as i32,0)
 }
 
-fn decode_cond_shared(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_cond_shared(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::CondShared,w), r.0>=0, r.0 as u32 == w/0x80000000, r.1==0
 {
  assert((w>>31) == w/0x80000000) by(bit_vector);
  ((w>>31) as i32,0)
 }
 
-fn decode_barrier_shared(w:u32)->(r:(i32,i32))
+#[inline]
+pub fn decode_barrier_shared(w:u32)->(r:(i32,i32))
  ensures r.0 as u32==word_observed(WordAttr::BarrierShared,w), r.0==if w==0 {0i32}else{1i32}, r.1==0
 {(if w==0 {0}else{1},0)}
 fn stack_ok(n:usize)->(r:bool)
@@ -172,7 +183,8 @@ fn clock_ok(n:i32)->(r:bool)
  ensures r==(n>=0 && n!=2 && n!=3)
 {n>=0 && n!=2 && n!=3}
 
-fn scope_result(n:i32)->(r:i32)
+#[inline]
+pub fn scope_result(n:i32)->(r:i32)
  ensures r==if n==0 {0i32}else if n==1{95i32}else{22i32}
 {match n {0=>0,1=>95,_=>22}}
 
@@ -215,18 +227,20 @@ fn modular_sub(a:usize,b:usize)->(n:usize)
 fn kernel_error(r:usize)->(e:i32)
  ensures if r>=usize::MAX-4094 {1<=e<=4095 && r as int+e as int==usize::MAX as int+1} else {e==0}
 {if r>=usize::MAX-4094 {(usize::MAX-r+1) as i32}else{0}}
-spec fn stable_head(a:&ThreadAttr,b:&ThreadAttr)->bool {
+#[inline(always)]
+pub open spec fn stable_head(a:&ThreadAttr,b:&ThreadAttr)->bool {
     a.stack==b.stack && a.guard==b.guard && a.end==b.end && a.reserved@==b.reserved@
 }
 #[derive(Clone,Copy)]
-enum IntAttr { Detach, Inherit, Policy, Priority }
+pub enum IntAttr { Detach, Inherit, Policy, Priority }
 
-spec fn int_observed(a:&ThreadAttr,k:IntAttr)->i32 {
+#[inline(always)]
+pub open spec fn int_observed(a:&ThreadAttr,k:IntAttr)->i32 {
     match k {IntAttr::Detach=>a.detach,IntAttr::Inherit=>a.inherit,
         IntAttr::Policy=>a.policy,IntAttr::Priority=>a.priority}
 }
 #[inline(always)]
-fn read_int_attr(a:&ThreadAttr,k:IntAttr)->(r:(i32,i32))
+pub fn read_int_attr(a:&ThreadAttr,k:IntAttr)->(r:(i32,i32))
     ensures r.0==int_observed(a,k),r.1==0
 {
     (match k {IntAttr::Detach=>a.detach,IntAttr::Inherit=>a.inherit,
@@ -234,7 +248,7 @@ fn read_int_attr(a:&ThreadAttr,k:IntAttr)->(r:(i32,i32))
 }
 
 #[inline(always)]
-fn set_int_attr(a:&mut ThreadAttr,field:IntAttr,n:i32)->(r:i32)
+pub fn set_int_attr(a:&mut ThreadAttr,field:IntAttr,n:i32)->(r:i32)
     ensures
         r==if matches!(field,IntAttr::Detach|IntAttr::Inherit) && !(0<=n<=1){22i32}else{0i32},
         stable_head(old(a),final(a)),
@@ -252,12 +266,13 @@ fn set_int_attr(a:&mut ThreadAttr,field:IntAttr,n:i32)->(r:i32)
     }
     0
 }
-spec fn stable_tail(a:&ThreadAttr,b:&ThreadAttr)->bool {
+#[inline(always)]
+pub open spec fn stable_tail(a:&ThreadAttr,b:&ThreadAttr)->bool {
     a.detach==b.detach && a.inherit==b.inherit && a.policy==b.policy &&
     a.priority==b.priority && a.reserved@==b.reserved@
 }
 #[inline(always)]
-fn set_guard(a:&mut ThreadAttr,n:usize)->(r:i32)
+pub fn set_guard(a:&mut ThreadAttr,n:usize)->(r:i32)
     ensures
       r==if n<=usize::MAX/8 {0i32}else{22i32},
       final(a).guard==if r==0 {n}else{old(a).guard},
@@ -267,11 +282,12 @@ fn set_guard(a:&mut ThreadAttr,n:usize)->(r:i32)
     a.guard=n;
     0
 }
-spec fn wrap_add(a:usize,b:usize)->int {
+#[inline(always)]
+pub open spec fn wrap_add(a:usize,b:usize)->int {
     if a as int+b as int<=usize::MAX as int {a as int+b as int}else{a as int+b as int-usize::MAX as int-1}
 }
 #[inline(always)]
-fn set_stack(a:&mut ThreadAttr,addr:Option<usize>,n:usize)->(r:i32)
+pub fn set_stack(a:&mut ThreadAttr,addr:Option<usize>,n:usize)->(r:i32)
     ensures
       r==if 2048<=n && n as int<=2048+(usize::MAX/4) as int{0i32}else{22i32},
       final(a).guard==old(a).guard && stable_tail(old(a),final(a)),
@@ -288,15 +304,17 @@ fn set_stack(a:&mut ThreadAttr,addr:Option<usize>,n:usize)->(r:i32)
 }
 
 #[derive(Clone,Copy)]
-enum WordAttr { Kind, Robust, Protocol, Shared, Clock, CondShared, BarrierShared }
-spec fn word_layout(k:WordAttr)->(u32,u32) {
+pub enum WordAttr { Kind, Robust, Protocol, Shared, Clock, CondShared, BarrierShared }
+#[inline(always)]
+pub open spec fn word_layout(k:WordAttr)->(u32,u32) {
     match k {
         WordAttr::Kind=>(3,0),WordAttr::Robust=>(4,2),WordAttr::Protocol=>(8,3),
         WordAttr::Shared=>(128,7),WordAttr::Clock=>(0x7fffffff,0),
         WordAttr::CondShared=>(0x80000000,31),WordAttr::BarrierShared=>(0xffffffff,31),
     }
 }
-spec fn word_observed(k:WordAttr,word:u32)->u32 {
+#[inline(always)]
+pub open spec fn word_observed(k:WordAttr,word:u32)->u32 {
     match k {
         WordAttr::Kind=>word&3,
         WordAttr::Robust=>(word>>2)&1,
@@ -308,7 +326,8 @@ spec fn word_observed(k:WordAttr,word:u32)->u32 {
     }
 }
 
-spec fn admitted_word(k:WordAttr,n:i32)->bool {
+#[inline(always)]
+pub open spec fn admitted_word(k:WordAttr,n:i32)->bool {
     match k {
         WordAttr::Kind=>0<=n<=2,
         WordAttr::Clock=>n>=0 && n!=2 && n!=3,
@@ -407,7 +426,7 @@ fn word_admit(k:WordAttr,n:i32,probe:i32)->(r:i32)
 }
 
 #[inline(always)]
-fn update_word(w:&mut u32,k:WordAttr,n:i32,probe:i32)->(r:i32)
+pub fn update_word(w:&mut u32,k:WordAttr,n:i32,probe:i32)->(r:i32)
     ensures
         r==if matches!(k,WordAttr::Protocol) && n==2 {95i32}
            else if !admitted_word(k,n){22i32}
@@ -467,43 +486,13 @@ fn ptr_at(address: usize) -> *const u8 {
 // external pthread dependency. Its only writers use verified default_word.
 static DEFAULT_OVERRIDE: AtomicU64 = AtomicU64::new(8192 * 16777216 + 131072);
 #[inline(never)]
-fn live_defaults() -> ThreadAttr {
+pub fn live_defaults() -> ThreadAttr {
     let (s, g) = default_parts(DEFAULT_OVERRIDE.load(Ordering::Acquire));
     initialized_image(s, g, stack_default())
 }
-#[unsafe(no_mangle)]
-/// # Safety
-/// Input names a writable native attribute object.
-#[unsafe(link_section = ".text.velc.pthread_attr_init")]
-pub unsafe extern "C" fn pthread_attr_init(a: *mut ThreadAttr) -> i32 {
-    unsafe { a.write(live_defaults()) };
-    0
-}
-/// `pthread_attr_init` for `thrd_create`: a program of ISO C may have a function of that name.
-/// # Safety
-/// Input names a writable native attribute object.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr) -> i32 {
-    unsafe { a.write(live_defaults()) };
-    0
-}
-core::arch::global_asm!(".hidden __velc_attr_init");
-/// # Safety
-/// Input names a writable native attribute object.
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_getattr_default_np")]
-pub unsafe extern "C" fn pthread_getattr_default_np(a: *mut ThreadAttr) -> i32 {
-    unsafe {
-        a.write(live_defaults());
-    }
-    0
-}
-/// # Safety
-/// Input names a complete readable initialized native attribute object,
-/// not mutated concurrently by the caller.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_setattr_default_np(a: *const ThreadAttr) -> i32 {
-    let a = unsafe { &*a };
+
+#[inline]
+pub fn set_defaults(a: &ThreadAttr) -> i32 {
     if !normal_default(a) {
         return 22;
     }
@@ -523,217 +512,38 @@ pub unsafe extern "C" fn pthread_setattr_default_np(a: *const ThreadAttr) -> i32
     }
 }
 
-verus! {
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_attr_destroy")]
-pub extern "C" fn pthread_attr_destroy(_a: *mut ThreadAttr) -> (r:i32)
-    ensures r==0
-{0}
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_mutexattr_destroy")]
-pub extern "C" fn pthread_mutexattr_destroy(_a: *mut u32) -> (r:i32)
-    ensures r==0
-{0}
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_condattr_destroy")]
-pub extern "C" fn pthread_condattr_destroy(_a: *mut u32) -> (r:i32)
-    ensures r==0
-{0}
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_barrierattr_destroy")]
-pub extern "C" fn pthread_barrierattr_destroy(_a: *mut u32) -> (r:i32)
-    ensures r==0
-{0}
-}
+// The bounded harness replaces only the kernel answer, and sets both caches.
+#[cfg(kani)]
+pub use probes::{PI, ROBUST, raw};
+#[cfg(not(kani))]
+use probes::{PI, ROBUST, raw};
 
-macro_rules! thread_attr_getter {
-    ($get:ident,$read:ident,$ty:ty) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute is initialized and the separate output is writable."]
-        pub unsafe extern "C" fn $get(a: *const ThreadAttr, out: *mut $ty) -> i32 {
-            let (value, result) = $read(unsafe { &*a });
-            unsafe { out.write(value) };
-            result
-        }
-    };
-}
-macro_rules! thread_int_setter {
-    ($set:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute is initialized, writable and exclusively borrowed."]
-        pub unsafe extern "C" fn $set(a: *mut ThreadAttr, n: i32) -> i32 {
-            set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)
-        }
-    };
-}
-thread_attr_getter!(pthread_attr_getguardsize, read_guard, usize);
-macro_rules! thread_int_getter {
-    ($get:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe native attribute is initialized and a separate output slot is writable."]
-        pub unsafe extern "C" fn $get(a:*const ThreadAttr,out:*mut i32)->i32{
-            let (v,r)=read_int_attr(unsafe{&*a},IntAttr::$kind);
-            unsafe {out.write(v)};
-            r
-        }
-    };
-}
-thread_int_getter!(pthread_attr_getdetachstate, Detach);
-thread_int_getter!(pthread_attr_getinheritsched, Inherit);
-thread_int_getter!(pthread_attr_getschedpolicy, Policy);
-thread_int_setter!(pthread_attr_setdetachstate, Detach);
-thread_int_setter!(pthread_attr_setinheritsched, Inherit);
-thread_int_setter!(pthread_attr_setschedpolicy, Policy);
-/// # Safety
-/// The attribute is initialized, writable and exclusively borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_attr_setguardsize(a: *mut ThreadAttr, n: usize) -> i32 {
-    set_guard(unsafe { &mut *a }, n)
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// Both operands point to valid native objects, with writable sched_param.
-pub unsafe extern "C" fn pthread_attr_getschedparam(a: *const ThreadAttr, out: *mut i32) -> i32 {
-    let (value, result) = read_int_attr(unsafe { &*a }, IntAttr::Priority);
-    unsafe { out.write(value) };
-    result
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// Both operands point to valid native objects, with writable attribute.
-pub unsafe extern "C" fn pthread_attr_setschedparam(a: *mut ThreadAttr, param: *const i32) -> i32 {
-    let n = unsafe { param.read() };
-    set_int_attr(unsafe { &mut *a }, IntAttr::Priority, n)
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> i32 {
-    scope_result(n)
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// Scope output must be writable.
-pub unsafe extern "C" fn pthread_attr_getscope(_a: *const ThreadAttr, out: *mut i32) -> i32 {
-    let (value, result) = get_scope();
-    unsafe { out.write(value) };
-    result
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// Initialized attribute and all writable outputs are valid native objects.
-pub unsafe extern "C" fn pthread_attr_getstack(
-    a: *const ThreadAttr,
-    addr: *mut *mut u8,
-    size: *mut usize,
-) -> i32 {
-    let (status, base, n) = get_stack(unsafe { &*a });
-    if status == 0 {
+mod probes {
+    use super::*;
+    #[inline(always)]
+    pub fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+        let out;
         unsafe {
-            size.write(n);
-            addr.write(core::ptr::with_exposed_provenance_mut(base));
+            #[cfg(target_arch = "x86_64")]
+            asm!("syscall",inlateout("rax") n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack));
+            #[cfg(target_arch = "aarch64")]
+            {
+                out = arch::syscall(
+                    arch::Word::word(n),
+                    arch::Word::word(a),
+                    arch::Word::word(b),
+                    arch::Word::word(c),
+                    arch::Word::word(d),
+                    0,
+                    0,
+                ) as _;
+            }
         }
+        out
     }
-    status
+    pub static PI: AtomicI32 = AtomicI32::new(-1);
+    pub static ROBUST: AtomicI32 = AtomicI32::new(-1);
 }
-#[unsafe(no_mangle)]
-/// # Safety
-/// Initialized attribute and the writable output must be valid native objects.
-pub unsafe extern "C" fn pthread_attr_getstacksize(a: *const ThreadAttr, size: *mut usize) -> i32 {
-    let (value, result) = read_stack(unsafe { &*a });
-    unsafe { size.write(value) };
-    result
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// The attribute is initialized and writable; the supplied stack is not dereferenced.
-pub unsafe extern "C" fn pthread_attr_setstack(a: *mut ThreadAttr, addr: *mut u8, n: usize) -> i32 {
-    set_stack(unsafe { &mut *a }, Some(addr.expose_provenance()), n)
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// The attribute is initialized and writable.
-pub unsafe extern "C" fn pthread_attr_setstacksize(a: *mut ThreadAttr, n: usize) -> i32 {
-    set_stack(unsafe { &mut *a }, None, n)
-}
-
-macro_rules! word_init {
-    ($fn:ident, $own_section:literal) => {
-        #[unsafe(no_mangle)]
-        #[unsafe(link_section = $own_section)]
-        #[doc = "# Safety\nThe output must name a writable 4-byte attribute."]
-        pub unsafe extern "C" fn $fn(a: *mut u32) -> i32 {
-            let (value, result) = init_word();
-            unsafe { a.write(value) };
-            result
-        }
-    };
-}
-word_init!(pthread_condattr_init, ".text.velc.pthread_condattr_init");
-word_init!(pthread_mutexattr_init, ".text.velc.pthread_mutexattr_init");
-word_init!(
-    pthread_barrierattr_init,
-    ".text.velc.pthread_barrierattr_init"
-);
-
-macro_rules! getter {
-    ($fn:ident,$extract:expr) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nBoth operands must name valid native objects, with writable output."]
-        pub unsafe extern "C" fn $fn(a: *const u32, out: *mut i32) -> i32 {
-            let (value, result) = ($extract)(unsafe { a.read() });
-            unsafe { out.write(value) };
-            result
-        }
-    };
-}
-getter!(pthread_mutexattr_gettype, decode_mutex_type);
-getter!(pthread_mutexattr_getrobust, decode_mutex_robust);
-getter!(pthread_mutexattr_getprotocol, decode_mutex_protocol);
-getter!(pthread_mutexattr_getpshared, decode_mutex_shared);
-getter!(pthread_condattr_getclock, decode_cond_clock);
-getter!(pthread_condattr_getpshared, decode_cond_shared);
-getter!(pthread_barrierattr_getpshared, decode_barrier_shared);
-
-macro_rules! word_setter {
-    ($fn:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute must be initialized and exclusively writable."]
-        pub unsafe extern "C" fn $fn(a: *mut u32, n: i32) -> i32 {
-            update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)
-        }
-    };
-}
-word_setter!(pthread_mutexattr_settype, Kind);
-word_setter!(pthread_mutexattr_setpshared, Shared);
-word_setter!(pthread_condattr_setclock, Clock);
-word_setter!(pthread_condattr_setpshared, CondShared);
-word_setter!(pthread_barrierattr_setpshared, BarrierShared);
-
-fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
-    let out;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("syscall",inlateout("rax") n=>out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack));
-        #[cfg(target_arch = "aarch64")]
-        {
-            out = crate::arch::syscall(
-                crate::arch::Word::word(n),
-                crate::arch::Word::word(a),
-                crate::arch::Word::word(b),
-                crate::arch::Word::word(c),
-                crate::arch::Word::word(d),
-                0,
-                0,
-            ) as _;
-        }
-    }
-    out
-}
-static PI: AtomicI32 = AtomicI32::new(-1);
-static ROBUST: AtomicI32 = AtomicI32::new(-1);
 fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> i32 {
     let p = cell.load(Ordering::Relaxed);
     if p >= 0 {
@@ -743,35 +553,27 @@ fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> i32 {
     cell.store(p, Ordering::Relaxed);
     p
 }
-#[unsafe(no_mangle)]
-/// # Safety
-/// The attribute must be initialized and writable. PI capability is probed on a private futex.
-pub unsafe extern "C" fn pthread_mutexattr_setprotocol(a: *mut u32, n: i32) -> i32 {
-    let probe = if n == 1 {
+
+#[inline]
+pub fn protocol_probe(n: i32) -> i32 {
+    if n == 1 {
         cached(&PI, || {
             let mut local = 0u32;
             raw(202, &raw mut local as usize, 6, 0, 0)
         })
     } else {
         0
-    };
-    update_word(unsafe { &mut *a }, WordAttr::Protocol, n, probe)
+    }
 }
-#[unsafe(no_mangle)]
-/// # Safety
-/// The attribute must be initialized and exclusively writable.
-pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32 {
-    let probe = if n == 1 {
+
+#[inline]
+pub fn robust_probe(n: i32) -> i32 {
+    if n == 1 {
         cached(&ROBUST, || {
             let (mut head, mut len) = (0usize, 0usize);
             raw(274, 0, &raw mut head as usize, &raw mut len as usize, 0)
         })
     } else {
         0
-    };
-    update_word(unsafe { &mut *a }, WordAttr::Robust, n, probe)
+    }
 }
-
-#[cfg(kani)]
-#[path = "../../../verification/bounded/pattr.rs"]
-mod bounded;

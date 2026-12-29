@@ -580,7 +580,9 @@ class Everything:
         safety = self.verdict(lacks, helped)
 
         stated = own and all(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in own)
-        unit = next((p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == entry["unit"]), "")
+        owner = entry["unit"]
+        unit = owner.replace("_", "-") if owner.startswith("velc_") else next(
+            (p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == owner), "")
         checked = bounded.kinds(unit)
         by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
         if symbol in self.whole:

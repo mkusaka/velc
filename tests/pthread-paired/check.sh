@@ -18,7 +18,7 @@ for item in pdefault:70 pshared-barrier:71;do
  "$cc" -std=c11 -fPIE -O2 -Wall -Wextra -Werror -c "tests/$s/smoke.c" -o "$p/app.o"
  "$cc" -static -no-pie "${ccflags[@]}" "$p/app.o" -o "$p/musl"
  ld -static -z noexecstack "${ldflags[@]}" -Map="$p/archive.map" "$core/crt1.o" "$p/app.o" "$core/libvelc.a" -o "$p/velc"
- component=pattr;if [[ $s == pshared-barrier ]]; then component=thread_sync_extra; fi
+ component=velc_c;if [[ $s == pshared-barrier ]]; then component=thread_sync_extra; fi
  grep -Fq "libvelc.a($component-" "$p/archive.map"
  test -z "$(nm -u "$p/velc")"
  for owner in musl velc;do ! readelf -ldW "$p/$owner" | grep -Eq 'NEEDED|INTERP';done
