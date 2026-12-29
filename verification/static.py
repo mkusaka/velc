@@ -546,6 +546,7 @@ crate_words = {
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
+    "velc-thread/src/process.rs": {"unsafe": 4, "extern": 1, "global_asm!": 1, "export_name": 1},
     "velc-os/src/rng.rs": {"unsafe": 25, "asm!": 1},
     "velc-thread/src/jump.rs": {"verifier::external_body": 2, "unsafe": 5, "asm!": 1, "extern": 1},
     "velc-c/src/setjmp.rs": {"unsafe": 6, "extern": 2, "no_mangle": 2, "verifier::assume_unsupported_attributes": 2, "global_asm!": 2, "include_str!": 2},

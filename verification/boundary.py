@@ -25,6 +25,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
     "crates/velc-alloc/src/allocator.rs": "malloc free",
     "crates/velc-c/src/errno.rs": "__errno_location",
+    "crates/velc-rt/src/lib.rs": "__cxa_finalize",
     "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",

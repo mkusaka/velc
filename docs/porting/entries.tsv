@@ -502,8 +502,8 @@ __velc_exec_list	aarch64	execpath	code	-	!system-call __environ __errno_location
 __velc_exec_list	x86_64	execpath	code	-	!system-call __environ __errno_location __execvpe execve
 __velc_exit_fork_gate	aarch64	runtime	code	-	!system-call __velc_exit_registry_state
 __velc_exit_fork_gate	x86_64	runtime	code	-	!system-call __velc_exit_registry_state
-__velc_exit_registry_state	aarch64	runtime	data	-	-
-__velc_exit_registry_state	x86_64	runtime	data	-	-
+__velc_exit_registry_state	aarch64	velc_thread	data	-	-
+__velc_exit_registry_state	x86_64	velc_thread	data	-	-
 __velc_fcntl	aarch64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 __velc_fcntl	x86_64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 __velc_fini_optional	aarch64	ldso	code	-	!pointer-call pthread_cond_wait pthread_mutex_lock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_self velc_ldso::run::CALLS velc_ldso::state::STATE
@@ -555,6 +555,8 @@ __velc_ld_run	aarch64	ldso	code	-	<velc_ldso::object::Dso>::decode __errno_locat
 __velc_ld_run	x86_64	ldso	code	-	<velc_ldso::object::Dso>::decode __errno_location __velc_close_plain __velc_dl_debug_state __velc_dl_register __velc_free __velc_ld_begin __velc_ld_module __velc_ld_secure __velc_ld_static __velc_malloc __velc_open_plain _exit dprintf getenv memset strerror strlen velc_ldso::api::find velc_ldso::api::known velc_ldso::audit::collect velc_ldso::audit::fits velc_ldso::audit::usable velc_ldso::load::dependencies velc_ldso::load::kernel_mapped velc_ldso::load::library velc_ldso::load::map velc_ldso::reloc::all velc_ldso::run::queue velc_ldso::start::__velc_ld_run::NONE velc_ldso::start::no_tls velc_ldso::start::refuse velc_ldso::start::usage velc_ldso::state::APP velc_ldso::state::DEBUG velc_ldso::state::LIBC velc_ldso::state::STATE velc_ldso::state::VDSO velc_ldso::state::errno
 __velc_ld_secure	aarch64	runtime	code	-	!system-call velc_runtime::runtime::enter_secure
 __velc_ld_secure	x86_64	runtime	code	-	!system-call velc_runtime::runtime::enter_secure
+__velc_ld_startup_images	aarch64	runtime	code	-	velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
+__velc_ld_startup_images	x86_64	runtime	code	-	velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
 __velc_ld_static	aarch64	runtime	code	-	!system-call velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::enter
 __velc_ld_static	x86_64	runtime	code	-	!system-call velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::enter
 __velc_ld_symbols	aarch64	ldso	code	-	<velc_ldso::object::Dso>::decode velc_ldso::reloc::one velc_ldso::state::LIBC velc_ldso::state::STATE
@@ -654,6 +656,8 @@ __velc_reverse_name	aarch64	resolver	code	-	!pointer-call !system-call __errno_l
 __velc_reverse_name	x86_64	resolver	code	-	!pointer-call !system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_robust_cleanup	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
 __velc_robust_cleanup	x86_64	wait	code	-	!system-call velc_lock::vm::WORDS
+__velc_run_exit_hooks	aarch64	runtime	code	-	!pointer-call !system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_BUILTIN velc_runtime::runtime::EXIT_HEAD velc_runtime::runtime::EXIT_PHASE
+__velc_run_exit_hooks	x86_64	runtime	code	-	!pointer-call !system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_BUILTIN velc_runtime::runtime::EXIT_HEAD velc_runtime::runtime::EXIT_PHASE
 __velc_scale80	x86_64	velc_c	code	-	__velc_scale80_plan
 __velc_scale80_plan	x86_64	velc_c	code	-	-
 __velc_scan_float	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>
@@ -677,6 +681,8 @@ __velc_start	aarch64	runtime	code	-	!pointer-call !system-call velc_runtime::run
 __velc_start	x86_64	runtime	code	-	!pointer-call !system-call velc_runtime::runtime::start
 __velc_start_pie	aarch64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
 __velc_start_pie	x86_64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
+__velc_startup_images	aarch64	ldso	code	-	__velc_ld_startup_images
+__velc_startup_images	x86_64	runtime	code	-	-
 __velc_static_dladdr	aarch64	runtime	code	dladdr	-
 __velc_static_dladdr	x86_64	runtime	code	dladdr	-
 __velc_stderr_buffer	aarch64	stdio	data	-	-
@@ -919,7 +925,7 @@ asinl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::
 asinl	x86_64	x87round	code	-	-
 asprintf	aarch64	stdio	code	-	vasprintf
 asprintf	x86_64	stdio	code	-	vasprintf
-at_quick_exit	aarch64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_PHASE velc_runtime::runtime::QUICK_COUNT
+at_quick_exit	aarch64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::loaded::STARTING
 at_quick_exit	x86_64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
 atan	aarch64	velc_c	code	-	-
 atan	x86_64	velc_c	code	-	-
@@ -1384,8 +1390,8 @@ execvp	aarch64	execpath	code	-	__environ __execvpe
 execvp	x86_64	execpath	code	-	__environ __execvpe
 execvpe	aarch64	execpath	code	__execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 execvpe	x86_64	execpath	code	__execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
-exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_runtime::runtime::run_exit_hooks
-exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_runtime::runtime::run_exit_hooks
+exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_thread::process::run_exit_hooks
+exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_thread::process::run_exit_hooks
 exp	aarch64	velc_c	code	-	velc_c::math::exp::EXP
 exp	x86_64	velc_c	code	-	-
 exp10	aarch64	exp10	code	pow10	exp2 modf pow
@@ -2878,7 +2884,7 @@ qsort	aarch64	core	code	-	!pointer-call
 qsort	x86_64	core	code	-	!pointer-call
 qsort_r	aarch64	core	code	__qsort_r	!pointer-call
 qsort_r	x86_64	core	code	__qsort_r	!pointer-call
-quick_exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::EXIT_PHASE velc_runtime::runtime::QUICK_COUNT
+quick_exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::loaded::STARTING
 quick_exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
 quotactl	aarch64	sysadmin	code	-	!system-call __errno_location
 quotactl	x86_64	sysadmin	code	-	!system-call __errno_location

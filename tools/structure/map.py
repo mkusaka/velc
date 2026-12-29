@@ -696,13 +696,17 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
         return next((of_file(p) for p in mine if p.split("/")[1] != home[unit] and re.search(rf"\b{re.escape(name)}", text[p])), ("unit", unit))
 
     several = collections.defaultdict(set)
+    defaults, strong = set(), set()
     for arch in symbols:
         for unit, there in symbols[arch].items():
             for r in there:
                 if r[1] != "LOCAL" and r[5]:
                     several[r[0], arch].add(unit)
+                    (defaults if r[1] == "WEAK" else strong).add((r[0], arch))
     hooks = {w for k, w in place if k == "hook"}
     double = {n for (n, _), u in several.items() if len({place[defined(x, n)] for x in u if ("unit", x) in place}) > 1} if not wrong else hooks
+    # Two units assigned to the same future crate can already share an archive hook.
+    double.update(n for n, arch in defaults & strong if len(several[n, arch]) > 1)
     wrong += [f"two crates define it: {n}" for n in sorted(double - hooks)] + [f"is no hook: {n}" for n in sorted(hooks - double)]
     # A private entry used by unmoved units has the dependency of the Rust
     # function it forwards to. Check both the forwarding body and ELF visibility.
