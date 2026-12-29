@@ -2592,7 +2592,7 @@
     "sha256": "8b8e0bd71062367f9f8a1d90e28278f10d1ef32816f91a91b19c3de37b43ad49"
   },
   "crates/velc-math/src/fma64.rs": {
-    "sha256": "e46aa34fa9c05b2f1bf79c9a6ce2087c757f7257f060d78c7d6ff659263597a3"
+    "sha256": "ee3d58657e9a1ea699fc179113b46bf94e341a22bd981411e4c5beea67a226cd"
   },
   "crates/velc-math/src/fma80.rs": {
     "sha256": "cd2ee40e55928542e679ffb3d9f05b41ddaeea6e6d5e03ea27f99697a6c1f383"
