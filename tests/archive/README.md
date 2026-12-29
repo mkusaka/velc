@@ -64,6 +64,11 @@ The end of a thread needs the most from elsewhere, and finds all of it by the re
 thread, so the rule of the cutter is not enough for it. Streams, keys and the mutex list are optional, see
 the table. The text of `dlerror` still needs `__velc_free` unconditionally.
 
+Special mutex release is a separate member reached by unlock and condition waits, not by
+thread creation, initialization or lock alone. It cannot depend on a local attribute setter:
+a process can acquire a shared PI or robust mutex initialized by another process. `hooks.py`
+checks both sides of that boundary without section garbage collection.
+
 Static TLS is part of the thread mapping, including in static PIE. Like the startup hooks,
 `__velc_tls_images` has its strong definition only in the interpreter, not in the archive.
 Every shared program gets it, including one which loads its first TLS module after creating

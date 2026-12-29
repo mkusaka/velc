@@ -107,6 +107,19 @@ def main():
             # The default is a definition in the member of its user. The hook is in a member of its unit.
             return any(re.search(rf"\({re.escape(library.hooks[hook][0])}[-.][^)]*\): definition of {hook}\b", line) for line in (run.stdout + run.stderr).splitlines())
 
+        # The mutex may have been initialized in another process. Only dispatchers
+        # that can release it need the special paths, independent of attribute calls.
+        if not a.wrong:
+            for name in ("pthread_create", "pthread_mutex_init", "pthread_mutex_lock", "pthread_mutex_destroy",
+                         "pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"):
+                exe = work / name
+                subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
+                                a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
+                shown = subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
+                if ("unlock_special" in shown) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
+                    bad.append(f"wrong special unlock linkage for {name}")
+                count += 1
+
         rows, _ = check.members(archive.read_bytes())
         parts = [(name, blob, check.Elf(blob, name)) for name, blob in rows]
 
