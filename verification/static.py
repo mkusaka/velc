@@ -30,7 +30,6 @@ units = {
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
     "mntent": (18, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
-    "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
     "textdomain": (2, {"":"choose_domain domain_count"}),
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
@@ -543,6 +542,8 @@ LOCKS = (
 WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
                    r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
 crate_words = {
+    "velc-text/src/mo.rs": {"unsafe": 7},
+    "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
     "velc-thread/src/keys.rs": {"verifier::external_body": 5, "unsafe": 10, "extern": 1, "asm!": 1},
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
@@ -692,6 +693,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (236, MATH),
                 ("velc-math", "x86_64"): (262, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
+                **{("velc-text", m): (6, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (12, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

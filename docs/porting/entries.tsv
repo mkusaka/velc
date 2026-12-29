@@ -249,8 +249,8 @@ __mkostemps	aarch64	temp	code	mkostemps	!system-call __errno_location velc_temp:
 __mkostemps	x86_64	temp	code	mkostemps	!system-call __errno_location velc_temp::tempfile::create
 __mmap	aarch64	linux	code	mmap	!system-call __errno_location velc_lock::vm::WORDS
 __mmap	x86_64	linux	code	mmap	!system-call __errno_location velc_lock::vm::WORDS
-__mo_lookup	aarch64	mo	code	-	<velc_mo::Mo>::translation strlen
-__mo_lookup	x86_64	mo	code	-	<velc_mo::Mo>::translation strlen
+__mo_lookup	aarch64	velc_c	code	-	<velc_text::mo::Mo>::translation strlen
+__mo_lookup	x86_64	velc_c	code	-	<velc_text::mo::Mo>::translation strlen
 __month_to_secs	aarch64	civil	code	-	-
 __month_to_secs	x86_64	civil	code	-	-
 __mprotect	aarch64	linux	code	mprotect	!system-call __errno_location velc_base::auxv::value
@@ -588,8 +588,8 @@ __velc_memalign	aarch64	velc_alloc	code	memalign	aligned_alloc
 __velc_memalign	x86_64	velc_alloc	code	memalign	aligned_alloc
 __velc_mntent_fork_gate	aarch64	mntent	code	-	!system-call velc_lock::sleeping::wait velc_mntent::SCRATCH
 __velc_mntent_fork_gate	x86_64	process	code	-	-
-__velc_mo_translation	aarch64	mo	code	-	<velc_mo::Mo>::translation
-__velc_mo_translation	x86_64	mo	code	-	<velc_mo::Mo>::translation
+__velc_mo_translation	aarch64	velc_c	code	-	<velc_text::mo::Mo>::translation
+__velc_mo_translation	x86_64	velc_c	code	-	<velc_text::mo::Mo>::translation
 __velc_mq_open_impl	aarch64	posixmq	code	-	!system-call __errno_location
 __velc_mq_open_impl	x86_64	posixmq	code	-	!system-call __errno_location
 __velc_mremap	aarch64	linux	code	-	!system-call __errno_location velc_lock::vm::WORDS

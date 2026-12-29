@@ -55,7 +55,6 @@ unit makeshim	velc-os	2	9
 unit mb	velc-text	3	16		
 unit memadvice	velc-os	2	8		
 unit mntent	velc-misc	3	20		a table in a file, read through a stream
-unit mo	velc-text	3	16		
 unit mqnotify	velc-os	2	10		
 unit msg	velc-os	2	9		
 unit namedsem	velc-os	2	7		

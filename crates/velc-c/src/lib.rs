@@ -5,6 +5,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 mod fenv;
+mod libintl;
 mod math;
 mod pthread;
 mod setjmp;

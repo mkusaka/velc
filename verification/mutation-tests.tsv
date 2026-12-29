@@ -42,7 +42,8 @@ mb	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out
 mb	test	python3 tests/aarch64/locale/run.py --musl {musl} --velc {velc} --out {out}/l.json --jobs 2
 wctype	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 characters multibyte
 cat	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
-mo	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
+velc-text	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
+velc-c	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
 pleval	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
 textdomain	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 catalogs translations
 glob	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 globs

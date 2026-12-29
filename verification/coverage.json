@@ -8840,12 +8840,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "mo::table_room",
-      "mo::extent",
-      "mo::index_offset",
-      "mo::pin_room",
-      "mo::search_mid",
-      "mo::step_search"
+      "text::mo::table_room",
+      "text::mo::extent",
+      "text::mo::index_offset",
+      "text::mo::pin_room",
+      "text::mo::search_mid",
+      "text::mo::step_search"
     ],
     "property": "Executable GNU MO interval bounds, row indexing and shrinking legacy search branches.",
     "trust": "Coherent immutable C catalog buffer and C key string. Scalar byte comparisons and raw pointer publication remain checked only by Rust bounds and differential tests.",
@@ -8870,9 +8870,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "mo::extent",
-      "mo::table_room",
-      "mo::index_offset",
+      "text::mo::extent",
+      "text::mo::table_room",
+      "text::mo::index_offset",
       "cat::gettext::index_ok",
       "pleval::value::binary",
       "cat::gettext::delivery_category",

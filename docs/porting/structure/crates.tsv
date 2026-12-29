@@ -6,7 +6,7 @@ velc-boot	1	yes		velc-base		what runs before relocation: entry of a program, its
 velc-alloc	2	yes		velc-base velc-lock		the allocator
 velc-thread	2	yes		velc-base velc-lock velc-alloc	record cancel process mask sigwait signal attributes keys mutex thread once condition rwlock scheduling jump	threads, their data and TLS, mutexes and conditions, cancellation, signals, start and exit of the process
 velc-os	2			velc-base velc-lock velc-bytes velc-alloc velc-thread		the calls of the kernel, processes, directories, sockets, asynchronous I/O
-velc-text	3			velc-base velc-lock velc-bytes velc-alloc velc-os		locale, wide characters, conversion of numbers, time as text
+velc-text	3	yes		velc-base velc-lock velc-bytes velc-alloc velc-os		locale, wide characters, conversion of numbers, time as text
 velc-stdio	3			velc-base velc-lock velc-bytes velc-thread velc-os velc-text		streams, printf, scanf, syslog
 velc-net	3			velc-base velc-bytes velc-thread velc-os velc-text velc-stdio		addresses, resolver, databases of the network
 velc-misc	3			velc-base velc-lock velc-bytes velc-alloc velc-thread velc-os velc-text velc-stdio		users, trees, patterns, iconv, options, password hashes, static side of dl

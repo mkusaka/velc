@@ -52,7 +52,6 @@ STATIC = {
     "cat": "cat",
     "textdomain": "textdomain",
     "pleval": "pleval",
-    "mo": "mo",
     "iconv": "iconv",
     "ipc": "ipc",
     "posixmq": "posixmq",
