@@ -122,7 +122,6 @@ jobs:
         if: steps.tools.outputs.cache-hit != 'true'
         run: tools/lab/ci-x86.sh make bootstrap refs libc-test-source
       - name: Prepare the machine
-        if: inputs.task != 'verify' && inputs.task != 'script'
         run: |
           # A kernel without AppArmor has no such limit to lift.
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
