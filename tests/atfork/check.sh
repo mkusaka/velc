@@ -12,7 +12,11 @@ LOCK
 )
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fPIE -fno-builtin -c tests/atfork/smoke.c -o "$d/smoke.o"
 "$cc" -std=c11 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Werror -fPIE -fno-builtin -c tests/atfork/oom.c -o "$d/oom.o"
-ld -static -z noexecstack --wrap=__velc_malloc "$core/crt1.o" "$d/oom.o" "$core/libvelc.a" -o "$d/oom";timeout 15 "$d/oom"
+ld -static -z noexecstack --defsym=__velc_malloc=registry_allocate "$core/crt1.o" "$d/oom.o" "$core/libvelc.a" -o "$d/oom"
+timeout 15 "$d/oom"
+rc=0; timeout 15 "$d/oom" control || rc=$?
+test "$rc" = 2
+echo "atfork without allocation failure: exit $rc"
 for f in regression/pthread_atfork-errno-clobber common/print common/setrlim;do "$cc" -O2 -fPIE -I"$u/common" -c "$u/$f.c" -o "$d/${f##*/}.o";done
 for suite in smoke upstream;do
  in=("$d/smoke.o");if [[ $suite = upstream ]];then in=("$d/pthread_atfork-errno-clobber.o" "$d/print.o" "$d/setrlim.o");fi

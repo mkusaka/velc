@@ -58,8 +58,7 @@ for module in $modules; do
         temp) wraps=(--wrap=open --wrap=mkdir) ;;
         lines) wraps=(--wrap=realloc) ;;
         paths) wraps=(--wrap=malloc) ;;
-        locale) wraps=(--wrap=__velc_malloc --wrap=__velc_free)
-            loads=(-u __velc_malloc -u __velc_free) ;;  # the fixture has only weak names of them
+        locale) loads=(--defsym=__velc_malloc=locale_allocate --defsym=__velc_free=locale_release) ;;
         dirlife) wraps=(--wrap=close --wrap=lseek --wrap=free) ;;
     esac
     wrappers=()
@@ -286,6 +285,12 @@ for module in $modules; do
         locale)
             test "$(tail -c8 "$out/velc.stdout" | od -An -tu8 | tr -d '[:space:]')" = 2793
             timeout 5 env -i LC_ALL=C "$out/velc" negative
+            for control in 1:44 2:39; do
+                rc=0
+                timeout 5 env -i LC_ALL=C "$out/velc" negative "${control%:*}" || rc=$?
+                test "$rc" = "${control#*:}"
+                echo "locale without failure ${control%:*}: exit $rc"
+            done
             echo 'PASS built-in locales: 2793 paired records plus unsupported names rejected' ;;
         pattr)
             for variant in custom capped; do

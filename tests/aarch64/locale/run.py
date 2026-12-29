@@ -76,8 +76,9 @@ def catalogues(root):
     return root / "text"
 
 
-# The allocator that each library uses itself; an archive has it only if somebody asks for it.
-WRAPPED = {"exhausted": {"musl": "__libc_malloc", "velc": "__velc_malloc"}}
+# Leave the public alias alone. The fixture calls it when memory is available.
+WRAPPED = {"exhausted": {"musl": ["-Wl,--wrap=__libc_malloc", "-u", "__libc_malloc"],
+                         "velc": ["-Wl,--defsym=__velc_malloc=locale_allocate"]}}
 ENVIRONMENTS = {
     "empty": {}, "lang": {"LANG": "de_DE"}, "lang-c": {"LANG": "C"}, "all": {"LC_ALL": "fr_FR.UTF-8", "LANG": "de_DE"},
     "all-first": {"LC_ALL": "fr_FR", "LC_TIME": "sv", "LANG": "de_DE"}, "all-empty": {"LC_ALL": "", "LC_TIME": "sv", "LANG": "de_DE"},
@@ -101,7 +102,7 @@ def build(work, musl, velc, name):
         libc = lib / "libc.a" if side == "musl" else next(p for p in (velc / "libc.a", velc / "libvelc.a") if p.exists())
         programs["static", side] = work / f"{name}-static-{side}"
         commands.append(["gcc", "-static", "-no-pie", "-nostdlib", "-o", programs["static", side], *first, obj,
-                         *(f"-Wl,--wrap={n}" for n in WRAPPED.get(name, {}).values()), *(["-u", WRAPPED[name][side]] if name in WRAPPED else []),
+                         *WRAPPED.get(name, {}).get(side, []),
                          "-Wl,--start-group", libc, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *last])
         if name not in WRAPPED:
             # The same bytes run under both interpreters, chosen by argument.
@@ -130,6 +131,11 @@ def main():
         work = pathlib.Path(work)
         path, text = locale_files(work), catalogues(work)
         programs = {n: build(work, a.musl, a.velc, n) for n in ("names", "messages", "exhausted", "translated")}
+
+        control = run([programs["exhausted"]["static", "velc"], text, "control"], env={"MUSL_LOCPATH": path}, timeout=60)
+        if control.returncode != 77 or b"files 1 0" not in control.stdout:
+            raise SystemExit(f"without failure the locale file must stay mapped: {control.returncode} {control.stdout[:200]!r}")
+        print("exhausted without allocation failure: file retained, exit 77")
 
         def once(key):
             name, mode, side, env = key

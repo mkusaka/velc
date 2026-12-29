@@ -11,15 +11,14 @@
 #include <string.h>
 _Static_assert(sizeof(struct lconv)==96,"LP64 lconv");
 _Static_assert(offsetof(struct lconv,int_frac_digits)==80,"lconv flags offset");
-/* The allocator of the library itself, as a malloc of the program is not
- * called. musl has no such names, and only velc runs the part that needs them. */
-extern __attribute__((weak)) void *__real___velc_malloc(size_t);
-extern __attribute__((weak)) void __real___velc_free(void *);
-/* A weak name takes nothing out of an archive; this one does. */
-void *(*volatile allocator)(size_t)=malloc;
-static unsigned inject, frees;
-void *__wrap___velc_malloc(size_t n){if(inject){inject=0;errno=ENOMEM;return NULL;}return __real___velc_malloc(n);}
-void __wrap___velc_free(void *p){frees++;__real___velc_free(p);}
+/* Only the private names are redirected. Their public aliases still reach
+ * the original allocator. The controls let one request through. */
+static unsigned inject, frees, control;
+void *locale_allocate(size_t n){
+ if(inject){unsigned request=inject;inject=0;if(request!=control){errno=ENOMEM;return NULL;}}
+ return malloc(n);
+}
+void locale_release(void *p){frees++;free(p);}
 static uint64_t b[4096],cases;static unsigned used;
 static void flush(void){size_t n=used*sizeof *b;char*p=(char*)b;while(n){ssize_t k=write(1,p,n);if(k<=0)_exit(18);p+=k;n-=(size_t)k;}used=0;}
 static void o(uint64_t x){b[used++]=x;if(used==4096)flush();}
@@ -39,8 +38,8 @@ static void active(void){
  for(unsigned i=0;i<4;i++)o((unsigned char)dst[i]);
 }
 int main(int argc,char **argv){
- (void)argv;
  if(argc>1){
+   if(argc>2)control=(unsigned)(argv[2][0]-'0');
    if(!setlocale(LC_ALL,"C"))return 31;
    locale_t utf=newlocale(LC_ALL_MASK,"C.UTF-8",NULL);
    if(!utf||uselocale(utf)!=LC_GLOBAL_LOCALE)return 32;
@@ -54,12 +53,12 @@ int main(int argc,char **argv){
    freelocale(ja);
    /* Without memory for a new name the character type falls back to C.UTF-8. */
    inject=1;
-   if(newlocale(LC_CTYPE_MASK,"xx_UNSEEN",utf)!=utf||inject)return 44;
+   if(newlocale(LC_CTYPE_MASK,"xx_UNSEEN",utf)!=utf||inject||strcmp(nl_langinfo_l(NL_LOCALE_NAME(LC_CTYPE),utf),"C.UTF-8"))return 44;
    locale_t dup=duplocale(utf);
    if(!dup||dup==utf)return 36;
    if(newlocale(LC_CTYPE_MASK,"fr_FR.UTF-8",dup)!=dup||strcmp(nl_langinfo_l(NL_LOCALE_NAME(LC_CTYPE),dup),"fr_FR.UTF-8"))return 37;
    if(nl_langinfo_l(CODESET,dup)[0]!='U'||uselocale(NULL)!=utf)return 38;
-   inject=1;
+   inject=2;
    errno=0;if(duplocale(LC_GLOBAL_LOCALE)||errno!=ENOMEM||inject||uselocale(NULL)!=utf)return 39;
    if(uselocale(LC_GLOBAL_LOCALE)!=utf||MB_CUR_MAX!=1)return 35;
    unsigned before=frees;

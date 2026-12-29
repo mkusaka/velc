@@ -1,23 +1,31 @@
 /* A locale file when there is no memory for its record: it may not stay mapped. The library's
- * own allocator fails, which --wrap reaches in musl and in velc. */
+ * own allocator fails. The public malloc of velc remains available. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <locale.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-static int none;
-#define FAILING(name) \
-	extern __attribute__((weak)) void *__real_##name(size_t); \
-	void *__wrap_##name(size_t n) \
-	{ \
-		if (none) { errno = ENOMEM; return 0; } \
-		return __real_##name(n); \
-	}
-FAILING(__libc_malloc)
-FAILING(__velc_malloc)
+static int none, denied, control;
+static int fail(void)
+{
+	if (!none || control) return 0;
+	denied++;
+	errno = ENOMEM;
+	return 1;
+}
+extern __attribute__((weak)) void *__real___libc_malloc(size_t);
+void *__wrap___libc_malloc(size_t n)
+{
+	return fail() ? NULL : __real___libc_malloc(n);
+}
+void *locale_allocate(size_t n)
+{
+	return fail() ? NULL : malloc(n);
+}
 
 /* How often a locale file is mapped. */
 static int mapped(const char *name)
@@ -40,12 +48,15 @@ static void row(int category, const char *name)
 	printf(" now %s", r ? r : "(null)");
 	printf(" files %d %d\n", mapped("/first/de_DE"), mapped("/second/two"));
 }
-int main(void)
+int main(int argc, char **argv)
 {
+	(void)argv;
+	control = argc > 2;
 	static const char *names[] = {"de_DE", "two", "xx", ""};
 	for (int turn = 0; turn < 3; turn++) {
 		none = turn != 1;
 		for (int c = 0; c < 7; c++) for (int i = 0; i < 4; i++) row(c, names[i]);
+		if (!turn && !denied) return 77;
 		none = 0;
 		setlocale(LC_ALL, "C");
 	}
