@@ -65,6 +65,7 @@ unsafe extern "C" fn mtx_timedlock(m: *mut Mutex, time: *const Timespec) -> i32 
     )
 }
 verus! {
+#[allow(improper_ctypes_definitions)] // Same erased arguments as __pthread_mutex_unlock.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.mtx_unlock")]

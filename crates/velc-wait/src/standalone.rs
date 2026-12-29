@@ -572,8 +572,16 @@ pub unsafe extern "C" fn __pthread_mutex_timedlock(p: *mut Mutex, t: *const Time
     let (m, comer) = unsafe { (&*p, seen::comer()) };
     mutex_lock(m, false, t, comer)
 }
+// U3: the two unlock witnesses must not contribute arguments to the C ABI.
+const _: () = assert!(
+    size_of::<Tracked<normal::Held>>() == 0
+        && align_of::<Tracked<normal::Held>>() == 1
+        && size_of::<Tracked<Comer>>() == 0
+        && align_of::<Tracked<Comer>>() == 1
+);
 verus! {
 /// C1 and C3: the caller lends the live mutex and supplies its ownership right.
+#[allow(improper_ctypes_definitions)] // The last two arguments have no size.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
