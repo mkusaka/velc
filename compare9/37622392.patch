@@ -1,0 +1,470 @@
+diff --git a/crates/velc-base/src/errno.rs b/crates/velc-base/src/errno.rs
+index 7f6b8c3d..3c1ea454 100644
+--- a/crates/velc-base/src/errno.rs
++++ b/crates/velc-base/src/errno.rs
+@@ -4,9 +4,12 @@
+ #[macro_use]
+ #[path = "../../velc-contract/src/lib.rs"]
+ mod contracts;
+-#[cfg(verus_keep_ghost)]
+-use crate::words::own_errno;
++#[allow(clippy::duplicate_mod)] // Another module of the unit may name the same words.
++#[path = "../../velc-contract/src/words.rs"]
++mod words;
+ use vstd::prelude::*;
++#[cfg(verus_keep_ghost)]
++use words::own_errno;
+ 
+ linked! { __errno_location }
+ 
+diff --git a/crates/velc-base/src/files.rs b/crates/velc-base/src/files.rs
+deleted file mode 100644
+index 511f8508..00000000
+--- a/crates/velc-base/src/files.rs
++++ /dev/null
+@@ -1,9 +0,0 @@
+-//! The runtime's own `open`, which is no cancellation point, for a unit that needs it.
+-#[allow(clippy::duplicate_mod)] // Macros only, for each file that needs them.
+-#[macro_use]
+-#[path = "../../velc-contract/src/lib.rs"]
+-mod contracts;
+-#[cfg(verus_keep_ghost)]
+-use crate::words::terminated;
+-
+-linked! { __velc_open_plain }
+diff --git a/crates/velc-base/src/lib.rs b/crates/velc-base/src/lib.rs
+index 4f92bb19..77947b8c 100644
+--- a/crates/velc-base/src/lib.rs
++++ b/crates/velc-base/src/lib.rs
+@@ -14,9 +14,7 @@ pub mod caller;
+ pub mod clock;
+ pub mod environment;
+ pub mod errno;
+-pub mod files;
+ pub mod gate;
+ pub mod heap;
+ pub mod translate;
+ mod vdso;
+-pub mod words;
+diff --git a/crates/velc-base/src/words.rs b/crates/velc-base/src/words.rs
+deleted file mode 100644
+index 72fbc0df..00000000
+--- a/crates/velc-base/src/words.rs
++++ /dev/null
+@@ -1,17 +0,0 @@
+-//! The words that the contracts use. Their meaning is the text here.
+-use vstd::prelude::*;
+-
+-verus! {
+-
+-/// This is the `errno` of the thread that made the call: aligned, with a value, and no
+-/// other thread uses it as long as the thread runs. It is a fact about the place and no right
+-/// to use it, since every thread could know it; that is `Mine` in `errno.rs`.
+-#[inline(always)]
+-pub uninterp spec fn own_errno(at: *mut i32) -> bool;
+-
+-/// A string that ends with a zero: every byte up to the zero can be read, and nobody
+-/// writes to one of them during the call.
+-#[inline(always)]
+-pub uninterp spec fn terminated(text: *const core::ffi::c_char) -> bool;
+-
+-}
+diff --git a/crates/velc-cat/src/standalone.rs b/crates/velc-cat/src/standalone.rs
+index f3c24171..ec096bd1 100644
+--- a/crates/velc-cat/src/standalone.rs
++++ b/crates/velc-cat/src/standalone.rs
+@@ -587,5 +587,6 @@ pub unsafe extern "C" fn catclose(d: *mut c_void) -> i32 {
+ 
+ use velc_base::auxv;
+ use velc_base::caller;
+-use velc_base::files;
++#[path = "../../velc-contract/src/files.rs"]
++mod files;
+ mod gettext;
+diff --git a/crates/velc-contract/src/files.rs b/crates/velc-contract/src/files.rs
+new file mode 100644
+index 00000000..9ab1c948
+--- /dev/null
++++ b/crates/velc-contract/src/files.rs
+@@ -0,0 +1,11 @@
++//! The runtime's own `open`, which is no cancellation point, for a unit that needs it.
++#[allow(clippy::duplicate_mod)] // Macros only, for each file that needs them.
++#[macro_use]
++#[path = "lib.rs"]
++mod contracts;
++#[path = "words.rs"]
++mod words;
++#[cfg(verus_keep_ghost)]
++use words::terminated;
++
++linked! { __velc_open_plain }
+diff --git a/crates/velc-contract/src/lib.rs b/crates/velc-contract/src/lib.rs
+index 4ff33bc2..953c8c3f 100644
+--- a/crates/velc-contract/src/lib.rs
++++ b/crates/velc-contract/src/lib.rs
+@@ -58,7 +58,7 @@ macro_rules! declare {
+         #[allow(improper_ctypes, invalid_runtime_symbol_definitions)] // The ghost argument.
+         unsafe extern "C" {
+             $(#[$note])*
+-            pub fn $name($($p: $t,)* $($g: $gt)?) -> $u;
++            pub(crate) fn $name($($p: $t,)* $($g: $gt)?) -> $u;
+         }
+         ::vstd::prelude::verus! {
+         pub assume_specification[ $name ]($($p: $t,)* $(Tracked($g): $gt)?) -> ($r: $u)
+diff --git a/crates/velc-contract/src/words.rs b/crates/velc-contract/src/words.rs
+new file mode 100644
+index 00000000..d661060a
+--- /dev/null
++++ b/crates/velc-contract/src/words.rs
+@@ -0,0 +1,15 @@
++//! The words that the contracts use. Their meaning is the text here.
++use vstd::prelude::*;
++
++verus! {
++
++/// This is the `errno` of the thread that made the call: aligned, with a value, and no
++/// other thread uses it as long as the thread runs. It is a fact about the place and no right
++/// to use it, since every thread could know it; that is `Mine` in `errno.rs`.
++pub uninterp spec fn own_errno(at: *mut i32) -> bool;
++
++/// A string that ends with a zero: every byte up to the zero can be read, and nobody
++/// writes to one of them during the call.
++pub uninterp spec fn terminated(text: *const core::ffi::c_char) -> bool;
++
++}
+diff --git a/crates/velc-ldso/src/standalone.rs b/crates/velc-ldso/src/standalone.rs
+index 3e5e122b..ac0d041f 100644
+--- a/crates/velc-ldso/src/standalone.rs
++++ b/crates/velc-ldso/src/standalone.rs
+@@ -4,7 +4,8 @@
+ mod api;
+ #[cfg(target_arch = "x86_64")]
+ mod audit;
+-use velc_base::files;
++#[path = "../../velc-contract/src/files.rs"]
++mod files;
+ mod load;
+ mod lookup;
+ #[cfg(target_arch = "aarch64")]
+diff --git a/crates/velc-netdb/src/standalone.rs b/crates/velc-netdb/src/standalone.rs
+index 6b06f486..888a6d71 100644
+--- a/crates/velc-netdb/src/standalone.rs
++++ b/crates/velc-netdb/src/standalone.rs
+@@ -13,7 +13,8 @@
+ //! supplies names from literals, /etc/hosts and DNS; there is no NSS.
+ use velc_base::caller;
+ use velc_base::errno;
+-use velc_base::files;
++#[path = "../../velc-contract/src/files.rs"]
++mod files;
+ use velc_base::heap;
+ mod hostent;
+ mod local;
+diff --git a/crates/velc-resolver/src/standalone.rs b/crates/velc-resolver/src/standalone.rs
+index 82e92259..b415dd7d 100644
+--- a/crates/velc-resolver/src/standalone.rs
++++ b/crates/velc-resolver/src/standalone.rs
+@@ -27,7 +27,8 @@ mod transport;
+ use velc_base::caller;
+ #[path = "../../velc-gate/src/lib.rs"]
+ mod cancel;
+-use velc_base::files;
++#[path = "../../velc-contract/src/files.rs"]
++mod files;
+ use velc_base::gate;
+ use velc_base::heap;
+ 
+diff --git a/crates/velc-rt/src/standalone.rs b/crates/velc-rt/src/standalone.rs
+index ec975204..3b373d57 100644
+--- a/crates/velc-rt/src/standalone.rs
++++ b/crates/velc-rt/src/standalone.rs
+@@ -12,8 +12,8 @@ mod exit_plan;
+ mod runtime;
+ mod startup_checks;
+ mod tls_above;
+-#[cfg(verus_keep_ghost)]
+-use velc_base::words;
++#[path = "../../velc-contract/src/words.rs"]
++mod words;
+ 
+ #[cfg(kani)]
+ #[path = "../../../verification/bounded/rt.rs"]
+diff --git a/crates/velc-stdio/src/standalone.rs b/crates/velc-stdio/src/standalone.rs
+index 276f1745..a96fbdba 100644
+--- a/crates/velc-stdio/src/standalone.rs
++++ b/crates/velc-stdio/src/standalone.rs
+@@ -6,7 +6,8 @@ mod buffer;
+ mod buffer_math;
+ use velc_base::caller;
+ mod compat_cvt;
+-use velc_base::files;
++#[path = "../../velc-contract/src/files.rs"]
++mod files;
+ #[cfg(target_arch = "aarch64")]
+ mod float128;
+ mod float80_decimal;
+diff --git a/crates/velc-timezone/src/standalone.rs b/crates/velc-timezone/src/standalone.rs
+index d3d59a5a..22806138 100644
+--- a/crates/velc-timezone/src/standalone.rs
++++ b/crates/velc-timezone/src/standalone.rs
+@@ -8,9 +8,10 @@ use core::ptr::{null, null_mut};
+ use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
+ use velc_base::auxv;
+ use velc_base::caller;
+-use velc_base::files;
+ use velc_lock::sleeping;
+ use vstd::prelude::*;
++#[path = "../../velc-contract/src/files.rs"]
++mod files;
+ mod tzif;
+ use caller::{Text, measured};
+ use files::__velc_open_plain;
+diff --git a/docs/porting/contracts.tsv b/docs/porting/contracts.tsv
+index 360016c5..b637626b 100644
+--- a/docs/porting/contracts.tsv
++++ b/docs/porting/contracts.tsv
+@@ -1,6 +1,6 @@
+ function	kind	defined in	linked in	rests on
+ __errno_location	safe	velc-rt/src/lib.rs	aio cat clone confquery cryptsha256 cryptsha512 dirfd dl execpath fsmeta ftw glob iconv ifaddr inotify intparse ldso legacy linux mb mntent mqnotify net netdb pattr posix postimer process procfd random resolver runtime search sem setxid shadow sigmask signal spawn stdio strftime sysadmin temp termios thread thread_meta timezone tmpname tsd velc-alloc velc-base velc-lock wait wintparse wordexp	velc-base/src/alone.rs:Settled::get velc-base/src/arch/syscall.rs:legacy velc-base/src/arch/syscall.rs:native_syscall velc-base/src/arch/syscall.rs:syscall velc-base/src/errno.rs:load velc-base/src/gate.rs:raw velc-lock/src/locked.rs:Locked::new velc-lock/src/locked.rs:Locked::open velc-lock/src/seen.rs:swap velc-lock/src/sleeping.rs:<Guard as Drop>::drop velc-lock/src/threads.rs:<Records as Iterator>::next velc-lock/src/threads.rs:Held::insert velc-lock/src/threads.rs:call velc-lock/src/word.rs:word!::$module::swap velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:syscall6
+-__velc_open_plain	unsafe	velc-rt/src/lib.rs	cat ldso netdb resolver stdio timezone velc-base	velc-base/src/alone.rs:Settled::get velc-base/src/arch/syscall.rs:legacy velc-base/src/arch/syscall.rs:native_syscall velc-base/src/arch/syscall.rs:syscall velc-base/src/errno.rs:load velc-base/src/gate.rs:raw velc-lock/src/locked.rs:Locked::new velc-lock/src/locked.rs:Locked::open velc-lock/src/seen.rs:swap velc-lock/src/sleeping.rs:<Guard as Drop>::drop velc-lock/src/threads.rs:<Records as Iterator>::next velc-lock/src/threads.rs:Held::insert velc-lock/src/threads.rs:call velc-lock/src/word.rs:word!::$module::swap velc-rt/src/lib.rs:close_on_exec velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:open_call velc-rt/src/lib.rs:set_errno velc-rt/src/lib.rs:syscall6
++__velc_open_plain	unsafe	velc-rt/src/lib.rs	cat ldso netdb resolver stdio timezone	velc-base/src/alone.rs:Settled::get velc-base/src/arch/syscall.rs:legacy velc-base/src/arch/syscall.rs:native_syscall velc-base/src/arch/syscall.rs:syscall velc-base/src/errno.rs:load velc-base/src/gate.rs:raw velc-lock/src/locked.rs:Locked::new velc-lock/src/locked.rs:Locked::open velc-lock/src/seen.rs:swap velc-lock/src/sleeping.rs:<Guard as Drop>::drop velc-lock/src/threads.rs:<Records as Iterator>::next velc-lock/src/threads.rs:Held::insert velc-lock/src/threads.rs:call velc-lock/src/word.rs:word!::$module::swap velc-rt/src/lib.rs:close_on_exec velc-rt/src/lib.rs:errno_pointer velc-rt/src/lib.rs:open_call velc-rt/src/lib.rs:set_errno velc-rt/src/lib.rs:syscall6
+ exp	plain	velc-exp/src/standalone.rs	hyper	-
+ expf	plain	velc-float32/src/standalone.rs	hyper	-
+ expm1	plain	velc-math/src/near.rs	hyper	-
+diff --git a/docs/porting/trust-ledger.tsv b/docs/porting/trust-ledger.tsv
+index 1c6d98e4..d174a051 100644
+--- a/docs/porting/trust-ledger.tsv
++++ b/docs/porting/trust-ledger.tsv
+@@ -533,13 +533,13 @@ crates/velc-base/src/environment.rs:210	search	base	velc-base	common	shipped		un
+ crates/velc-base/src/environment.rs:219	search	base	velc-base	common	shipped		unsafe-block	unsafe fn name_bytes	`name` is the right to read the string at `key`, and `all` the one to read the vector at `base`. requires name . at () == key , c_string (name . bytes ()) , base as usize != 0 ==> all . lives (base) , base as usize == 0 ==> all . env ()...	contract of the function around it	C caller	body proven	A+D	verus: proven here	every read is inside the string or the vector to which the right belongs	high	reading		crates/velc-base/src/environment.rs:search:unsafe-block:6f677af155
+ crates/velc-base/src/environment.rs:227	search	base	velc-base	common	shipped		unsafe-block	unsafe fn record	`name` is the right to read the string at `key`, and `all` the one to read the vector at `base`. requires name . at () == key , c_string (name . bytes ()) , base as usize != 0 ==> all . lives (base) , base as usize == 0 ==> all . env ()...	contract of the function around it	C caller	body proven	A+D	verus: proven here	every read is inside the string or the vector to which the right belongs	high	reading		crates/velc-base/src/environment.rs:search:unsafe-block:6f79de7264
+ crates/velc-base/src/environment.rs:238	search	base	velc-base	common	shipped		unsafe-block	unsafe fn compare	`name` is the right to read the string at `key`, and `all` the one to read the vector at `base`. requires name . at () == key , c_string (name . bytes ()) , base as usize != 0 ==> all . lives (base) , base as usize == 0 ==> all . env ()...	contract of the function around it	C caller	body proven	A+D	verus: proven here	every read is inside the string or the vector to which the right belongs	high	reading		crates/velc-base/src/environment.rs:search:unsafe-block:72525ddd86
+-crates/velc-base/src/errno.rs:17	Mine	base	velc-base	common	shipped		external-body		The right of a thread to its own `errno`. The marker is the reason that it does not go to another thread. Only `place` makes one.	contract	none	external_body trusted	B	other: a type that does not go to another thread; A9 of docs/assumptions.md	the right of a thread to its own errno; only place makes one	high	reading		crates/velc-base/src/errno.rs:Mine:external-body:03fa3aa5af
+-crates/velc-base/src/errno.rs:26	place	base	velc-base	common	shipped		external-body		trusted: ensures r . 1 @ . at () == r . 0 ,	contract	none	external_body trusted	B	other: the contract of __errno_location, in the thread that calls it; A9 of docs/assumptions.md	the errno of the thread that asks	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:place:external-body:eca242a201
+-crates/velc-base/src/errno.rs:31	place	base	velc-base	common	shipped		tracked-assume-new				none	external_body trusted	B	other: the contract of __errno_location, in the thread that calls it; A9 of docs/assumptions.md	the errno of the thread that asks	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:place:tracked-assume-new:1832e9435f
+-crates/velc-base/src/errno.rs:34	load	base	velc-base	common	shipped		external-body	raw read	requires _mine . at () == at ,	contract	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:load:external-body:bb779871d7
+-crates/velc-base/src/errno.rs:40	load	base	velc-base	common	shipped		unsafe-block	raw read	the precondition.	SAFETY comment	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:load:unsafe-block:112e1ce7e2
+-crates/velc-base/src/errno.rs:43	store	base	velc-base	common	shipped		external-body	raw write	requires _mine . at () == at ,	contract	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:store:external-body:cf093cd668
+-crates/velc-base/src/errno.rs:49	store	base	velc-base	common	shipped		unsafe-block	raw write	the precondition.	SAFETY comment	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:store:unsafe-block:fceb42077d
++crates/velc-base/src/errno.rs:20	Mine	base	velc-base	common	shipped		external-body		The right of a thread to its own `errno`. The marker is the reason that it does not go to another thread. Only `place` makes one.	contract	none	external_body trusted	B	other: a type that does not go to another thread; A9 of docs/assumptions.md	the right of a thread to its own errno; only place makes one	high	reading		crates/velc-base/src/errno.rs:Mine:external-body:03fa3aa5af
++crates/velc-base/src/errno.rs:29	place	base	velc-base	common	shipped		external-body		trusted: ensures r . 1 @ . at () == r . 0 ,	contract	none	external_body trusted	B	other: the contract of __errno_location, in the thread that calls it; A9 of docs/assumptions.md	the errno of the thread that asks	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:place:external-body:eca242a201
++crates/velc-base/src/errno.rs:34	place	base	velc-base	common	shipped		tracked-assume-new				none	external_body trusted	B	other: the contract of __errno_location, in the thread that calls it; A9 of docs/assumptions.md	the errno of the thread that asks	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:place:tracked-assume-new:1832e9435f
++crates/velc-base/src/errno.rs:37	load	base	velc-base	common	shipped		external-body	raw read	requires _mine . at () == at ,	contract	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:load:external-body:bb779871d7
++crates/velc-base/src/errno.rs:43	load	base	velc-base	common	shipped		unsafe-block	raw read	the precondition.	SAFETY comment	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:load:unsafe-block:112e1ce7e2
++crates/velc-base/src/errno.rs:46	store	base	velc-base	common	shipped		external-body	raw write	requires _mine . at () == at ,	contract	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:store:external-body:cf093cd668
++crates/velc-base/src/errno.rs:52	store	base	velc-base	common	shipped		unsafe-block	raw write	the precondition.	SAFETY comment	unknown	external_body trusted	B	other: verus proves the pointer for every use; that own_errno is the right to the word is the statement of the runtime	the errno of this thread: the right to it does not go to another thread	high	reading	pbt: velc-base/entry_errno	crates/velc-base/src/errno.rs:store:unsafe-block:fceb42077d
+ crates/velc-base/src/gate.rs:38	raw	base	velc-base	common	shipped		unsafe-fn		The arguments must satisfy the memory contract of the operation.	Safety section	unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	what its body needs, whose places are all judged	medium	machine		crates/velc-base/src/gate.rs:raw:unsafe-fn:f4741e6a72
+ crates/velc-base/src/gate.rs:41	raw	base	velc-base	common	shipped		unsafe-block	asm syscall; unsafe fn arch::syscall	forwarded from the caller; memory effects are the kernel's.	SAFETY comment	unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly; system call	medium	machine		crates/velc-base/src/gate.rs:raw:unsafe-block:e3d87c286b
+ crates/velc-base/src/gate.rs:43	raw	base	velc-base	x86_64	shipped		asm	asm syscall	forwarded from the caller; memory effects are the kernel's.	SAFETY comment of the block around it	unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-base/src/gate.rs:raw:asm:e1dcb911d0
+@@ -939,12 +939,12 @@ crates/velc-confquery/src/standalone.rs:93	confstr	confquery	confquery	common	sh
+ crates/velc-confquery/src/standalone.rs:104	getdtablesize	confquery	confquery	common	shipped		unsafe-block	C symbol getrlimit (execpath)			none	unverified	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	a live structure	high	reading		crates/velc-confquery/src/standalone.rs:getdtablesize:unsafe-block:c9c2b8e44e
+ crates/velc-contract/src/heap.rs:22	Rest	contract	iconv linux setxid	common	shipped		external-body		What only the allocator knows about a block.	contract	unknown	external_body trusted	C1	boundary: an opaque ghost type; only the allocator looks inside	what the allocator knows about a block, in the hand of its owner	high	reading		crates/velc-contract/src/heap.rs:Rest:external-body:e5e4be06f0
+ crates/velc-contract/src/heap.rs:85	unboxed	contract	iconv linux setxid	common	shipped		unsafe-block	call Some	the whole block, which `boxed` made.	SAFETY comment	unknown	partly	B	verus: a contract of the called code of velc states it	free through its entry; the right comes from boxed	high	reading		crates/velc-contract/src/heap.rs:unboxed:unsafe-block:0409b7183f
+-crates/velc-contract/src/lib.rs:37	declare!	contract	csqrt hyper iconv linux setxid velc-base	common	shipped		unsafe-extern	declares $name			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-contract/src/lib.rs:declare!:unsafe-extern:516de4b17d
+-crates/velc-contract/src/lib.rs:42	declare!	contract	csqrt hyper iconv linux setxid velc-base	common	shipped		assume-specification		pub assume_specification [$name] ($p : $t) -> $u ;	contract	unknown	assumption trusted	B	other: verification/contracts.py; the unit that defines the function proves the same text	the caller's side of an entry	high	reading		crates/velc-contract/src/lib.rs:declare!:assume-specification:1f8843ed80
+-crates/velc-contract/src/lib.rs:47	declare!	contract	csqrt hyper iconv linux setxid velc-base	common	shipped		unsafe-extern	declares $name			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-contract/src/lib.rs:declare!:unsafe-extern:9519a89a29
+-crates/velc-contract/src/lib.rs:52	declare!	contract	csqrt hyper iconv linux setxid velc-base	common	shipped		assume-specification		pub assume_specification [$name] ($p : $t , Tracked ($g) : $gt) -> ($r : $u) ensures $e ;	contract	unknown	assumption trusted	B	other: verification/contracts.py; the unit that defines the function proves the same text	the caller's side of an entry	high	reading		crates/velc-contract/src/lib.rs:declare!:assume-specification:fcd41b2b5b
+-crates/velc-contract/src/lib.rs:59	declare!	contract	csqrt hyper iconv linux setxid velc-base	common	shipped		unsafe-extern	declares $name			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-contract/src/lib.rs:declare!:unsafe-extern:f3809786a2
+-crates/velc-contract/src/lib.rs:64	declare!	contract	csqrt hyper iconv linux setxid velc-base	common	shipped		assume-specification		pub assume_specification [$name] ($p : $t , Tracked ($g) : $gt) -> ($r : $u) requires $q ensures $e ;	contract	unknown	assumption trusted	B	other: verification/contracts.py; the unit that defines the function proves the same text	the caller's side of an entry	high	reading		crates/velc-contract/src/lib.rs:declare!:assume-specification:b830cefbe3
++crates/velc-contract/src/lib.rs:37	declare!	contract	cat csqrt hyper iconv ldso linux netdb resolver setxid stdio timezone velc-base	common	shipped		unsafe-extern	declares $name			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-contract/src/lib.rs:declare!:unsafe-extern:516de4b17d
++crates/velc-contract/src/lib.rs:42	declare!	contract	cat csqrt hyper iconv ldso linux netdb resolver setxid stdio timezone velc-base	common	shipped		assume-specification		pub assume_specification [$name] ($p : $t) -> $u ;	contract	unknown	assumption trusted	B	other: verification/contracts.py; the unit that defines the function proves the same text	the caller's side of an entry	high	reading		crates/velc-contract/src/lib.rs:declare!:assume-specification:1f8843ed80
++crates/velc-contract/src/lib.rs:47	declare!	contract	cat csqrt hyper iconv ldso linux netdb resolver setxid stdio timezone velc-base	common	shipped		unsafe-extern	declares $name			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-contract/src/lib.rs:declare!:unsafe-extern:9519a89a29
++crates/velc-contract/src/lib.rs:52	declare!	contract	cat csqrt hyper iconv ldso linux netdb resolver setxid stdio timezone velc-base	common	shipped		assume-specification		pub assume_specification [$name] ($p : $t , Tracked ($g) : $gt) -> ($r : $u) ensures $e ;	contract	unknown	assumption trusted	B	other: verification/contracts.py; the unit that defines the function proves the same text	the caller's side of an entry	high	reading		crates/velc-contract/src/lib.rs:declare!:assume-specification:fcd41b2b5b
++crates/velc-contract/src/lib.rs:59	declare!	contract	cat csqrt hyper iconv ldso linux netdb resolver setxid stdio timezone velc-base	common	shipped		unsafe-extern	declares $name			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-contract/src/lib.rs:declare!:unsafe-extern:0e82d9be5d
++crates/velc-contract/src/lib.rs:64	declare!	contract	cat csqrt hyper iconv ldso linux netdb resolver setxid stdio timezone velc-base	common	shipped		assume-specification		pub assume_specification [$name] ($p : $t , Tracked ($g) : $gt) -> ($r : $u) requires $q ensures $e ;	contract	unknown	assumption trusted	B	other: verification/contracts.py; the unit that defines the function proves the same text	the caller's side of an entry	high	reading		crates/velc-contract/src/lib.rs:declare!:assume-specification:b830cefbe3
+ crates/velc-contract/src/lib.rs:100	compare!::$name::as_agreed	contract	core exp float32 runtime sqrt velc-alloc	common	shipped		unsafe-fn		requires $q	requires	unknown	body proven	B	verus: the definition is proven against the entry here; nothing calls this function	the definer's side of an entry	high	reading		crates/velc-contract/src/lib.rs:compare!::$name::as_agreed:unsafe-fn:e5ed0e39cc
+ crates/velc-contract/src/lib.rs:105	compare!::$name::as_agreed	contract	core exp float32 runtime sqrt velc-alloc	common	shipped		unsafe-block	unsafe fn super::$name	the contract, which is the one of the entry.	SAFETY comment	unknown	partly	B	verus: the definition is proven against the entry here; nothing calls this function	the definer's side of an entry	high	reading		crates/velc-contract/src/lib.rs:compare!::$name::as_agreed:unsafe-block:ccc84a9f6b
+ crates/velc-cpow/src/standalone.rs:15	-	cpow	cpow	common	shipped		unsafe-extern	declares clog cexp clogf cexpf			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-cpow/src/standalone.rs:-:unsafe-extern:a9413d7c24
+@@ -3079,39 +3079,39 @@ crates/velc-netdb/src/service.rs:483	getservbyname	netdb	netdb	common	shipped		u
+ crates/velc-netdb/src/service.rs:490	getservbyname	netdb	netdb	common	shipped		unsafe-block	unsafe fn getservbyname_r; address of a raw place x2	the caller serializes the calls; the sizes are those of the statics.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading		crates/velc-netdb/src/service.rs:getservbyname:unsafe-block:60dbb94760
+ crates/velc-netdb/src/service.rs:506	getservbyport	netdb	netdb	common	shipped		unsafe-fn		Optional protocol is a readable C string. Access to the borrowed result for this non-reentrant interface is serialized by the caller.	Safety section	component: file, host names	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-netdb/src/service.rs:getservbyport:unsafe-fn:a251848b60
+ crates/velc-netdb/src/service.rs:510	getservbyport	netdb	netdb	common	shipped		unsafe-block	unsafe fn getservbyport_r; address of a raw place x2	the caller serializes the calls; the sizes are those of the statics.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading		crates/velc-netdb/src/service.rs:getservbyport:unsafe-block:2adb2a0c36
+-crates/velc-netdb/src/standalone.rs:58	-	netdb	netdb	common	shipped		unsafe-extern	declares free inet_ntop if_indextoname socket connect close pthread_setcancelstate __velc_lookup_name __velc_reverse_name			component: file, host names	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-netdb/src/standalone.rs:-:unsafe-extern:614dd2596a
+-crates/velc-netdb/src/standalone.rs:78	-	netdb	netdb	common	shipped		global-asm	asm			component: file, host names	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-netdb/src/standalone.rs:-:global-asm:a638c74126
+-crates/velc-netdb/src/standalone.rs:210	look_up	netdb	netdb	common	shipped		external-body	C symbol __velc_lookup_name (resolver)	requires name @ . addr == match text { Some (text) => text . start () , None => 0 } ,	contract	network, files, host names	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	arrays of the sizes that the callee states; that the pointer is a string or null is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:look_up:external-body:7a9013fc29
+-crates/velc-netdb/src/standalone.rs:218	look_up	netdb	netdb	common	shipped		unsafe-block	C symbol __velc_lookup_name (resolver)	arrays of the sizes that the resolver states, and a string that ends or null.	SAFETY comment	network, files, host names	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	arrays of the sizes that the callee states; that the pointer is a string or null is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:look_up:unsafe-block:0051f2ca58
+-crates/velc-netdb/src/standalone.rs:234	reverse_name	netdb	netdb	common	shipped		external-body	C symbol __velc_reverse_name (resolver)	requires family == 2 && ip . len () >= 4 || family == 10 && ip . len () >= 16 ,	contract	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: reads 4 or 16 bytes and writes at most 256; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/loopback_name	crates/velc-netdb/src/standalone.rs:reverse_name:external-body:1a96242ab8
+-crates/velc-netdb/src/standalone.rs:240	reverse_name	netdb	netdb	common	shipped		unsafe-block	C symbol __velc_reverse_name (resolver)	the bytes of an address of this family, and an array of 256 bytes.	SAFETY comment	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: reads 4 or 16 bytes and writes at most 256; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/loopback_name	crates/velc-netdb/src/standalone.rs:reverse_name:unsafe-block:ebfffb9a78
+-crates/velc-netdb/src/standalone.rs:243	write_address	netdb	netdb	common	shipped		external-body	C symbol inet_ntop (net)	requires family == 2 && ip . len () >= 4 || family == 10 && ip . len () >= 16 ,	contract	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: inet_ntop with the size of the output; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:write_address:external-body:72b5a338df
+-crates/velc-netdb/src/standalone.rs:249	write_address	netdb	netdb	common	shipped		unsafe-block	C symbol inet_ntop (net)	the bytes of an address of this family, and an array of 256 bytes.	SAFETY comment	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: inet_ntop with the size of the output; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:write_address:unsafe-block:9115aeb05b
+-crates/velc-netdb/src/standalone.rs:252	interface	netdb	netdb	common	shipped		external-body	C symbol if_indextoname (ifaddr)			C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: an output of IF_NAMESIZE bytes	high	reading	pbt: netdb/interface_name	crates/velc-netdb/src/standalone.rs:interface:external-body:9b63a09590
+-crates/velc-netdb/src/standalone.rs:256	interface	netdb	netdb	common	shipped		unsafe-block	C symbol if_indextoname (ifaddr)	the buffer has the IF_NAMESIZE bytes of the interface.	SAFETY comment	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: an output of IF_NAMESIZE bytes	high	reading	pbt: netdb/interface_name	crates/velc-netdb/src/standalone.rs:interface:unsafe-block:587782d4f2
+-crates/velc-netdb/src/standalone.rs:521	datagrams	netdb	netdb	common	shipped		external-body	C symbol socket (net)			none	external_body trusted	D	boundary: kernel	trusted: socket has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:datagrams:external-body:c890886c82
+-crates/velc-netdb/src/standalone.rs:525	datagrams	netdb	netdb	common	shipped		unsafe-block	C symbol socket (net)	no pointers.	SAFETY comment	none	external_body trusted	D	boundary: kernel	trusted: socket has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:datagrams:unsafe-block:b1369ddeeb
+-crates/velc-netdb/src/standalone.rs:528	cancelability	netdb	netdb	common	shipped		external-body	C symbol pthread_setcancelstate (thread)			none	external_body trusted	B	other: reading; no contract crosses a C symbol	a live integer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:cancelability:external-body:3e5fe51d45
+-crates/velc-netdb/src/standalone.rs:533	cancelability	netdb	netdb	common	shipped		unsafe-block	C symbol pthread_setcancelstate (thread)	a live integer.	SAFETY comment	none	external_body trusted	B	other: reading; no contract crosses a C symbol	a live integer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:cancelability:unsafe-block:44409acfd0
+-crates/velc-netdb/src/standalone.rs:536	connect_to	netdb	netdb	common	shipped		external-body	C symbol connect	requires len <= 28 ,	contract	network	external_body trusted	D	boundary: kernel	trusted: connect reads the bytes of the address; that they are in it is a requires clause	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:connect_to:external-body:a7cfc3de84
+-crates/velc-netdb/src/standalone.rs:542	connect_to	netdb	netdb	common	shipped		unsafe-block	C symbol connect	`len` live bytes.	SAFETY comment	network	external_body trusted	D	boundary: kernel	trusted: connect reads the bytes of the address; that they are in it is a requires clause	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:connect_to:unsafe-block:8e20df3f90
+-crates/velc-netdb/src/standalone.rs:544	discard	netdb	netdb	common	shipped		external-body	C symbol close (rt)			none	external_body trusted	D	boundary: kernel	trusted: close has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:discard:external-body:710e8176c1
+-crates/velc-netdb/src/standalone.rs:548	discard	netdb	netdb	common	shipped		unsafe-block	C symbol close (rt)	no pointers; `reachable` opened the descriptor and closes it once.	SAFETY comment	none	external_body trusted	D	boundary: kernel	trusted: close has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:discard:unsafe-block:b06fbc3aac
+-crates/velc-netdb/src/standalone.rs:595	name_info	netdb	netdb	common	shipped		unsafe-fn		As for `getnameinfo`. requires sl > 0 ==> lendable (sa as * mut u8 , sl as int) , node @ . addr != 0 ==> lendable (node , nodelen as int) , serv @ . addr != 0 ==> lendable (serv , servlen as int) ,	Safety section	C caller	body proven	D	boundary: C caller	the contract of the C caller; the lengths are proven	high	reading		crates/velc-netdb/src/standalone.rs:name_info:unsafe-fn:0520b84247
+-crates/velc-netdb/src/standalone.rs:603	name_info	netdb	netdb	common	shipped		unsafe-block	unsafe fn bytes	caller contract: `sl` bytes.	SAFETY comment	C caller	body proven	D	boundary: C caller	the contract of the C caller; the lengths are proven	high	reading		crates/velc-netdb/src/standalone.rs:name_info:unsafe-block:2e16f5adc7
+-crates/velc-netdb/src/standalone.rs:608	name_info	netdb	netdb	common	shipped		unsafe-block	unsafe fn bytes; unsafe fn Room::new x2	caller contract; the length was compared. A null output has no bytes.	SAFETY comment	C caller	body proven	D	boundary: C caller	the contract of the C caller; the lengths are proven	high	reading		crates/velc-netdb/src/standalone.rs:name_info:unsafe-block:dc03f60b98
+-crates/velc-netdb/src/standalone.rs:686	getaddrinfo	netdb	netdb	common	shipped		unsafe-fn		C pointers must satisfy the addrinfo API: optional valid strings/hints; out points to writable storage and does not alias inputs.	Safety section	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-fn:971ecac5d3
+-crates/velc-netdb/src/standalone.rs:696	getaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	caller contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:257820ec1b
+-crates/velc-netdb/src/standalone.rs:714	getaddrinfo	netdb	netdb	common	shipped		unsafe-block	unsafe fn Text::bytes	caller contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:eadcfe4c8d
+-crates/velc-netdb/src/standalone.rs:733	getaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw write	caller contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:16acec825e
+-crates/velc-netdb/src/standalone.rs:740	freeaddrinfo	netdb	netdb	common	shipped		unsafe-fn		Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	Safety section	component: file, host names	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-fn:02ec395aec
+-crates/velc-netdb/src/standalone.rs:744	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:e67df8f890
+-crates/velc-netdb/src/standalone.rs:748	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:c8cfad4cfd
+-crates/velc-netdb/src/standalone.rs:750	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:7df87fed83
+-crates/velc-netdb/src/standalone.rs:758	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	C symbol free (alloc)	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:8be721456b
+-crates/velc-netdb/src/standalone.rs:765	getnameinfo	netdb	netdb	common	shipped		unsafe-fn		Valid aligned sockaddr of the supplied family and writable nonoverlapping optional output buffers of the given lengths.	Safety section	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading		crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-fn:774f85a87f
+-crates/velc-netdb/src/standalone.rs:775	getnameinfo	netdb	netdb	common	shipped		unsafe-block	unsafe fn name_info	the same contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading		crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-block:e875625f21
+-crates/velc-netdb/src/standalone.rs:796	message	netdb	netdb	common	shipped		unsafe-block	unsafe fn translate::translated	null selects the calling thread's locale.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	a constant text and a type that translate gives back as they are	high	reading		crates/velc-netdb/src/standalone.rs:message:unsafe-block:12d71c0bf6
++crates/velc-netdb/src/standalone.rs:59	-	netdb	netdb	common	shipped		unsafe-extern	declares free inet_ntop if_indextoname socket connect close pthread_setcancelstate __velc_lookup_name __velc_reverse_name			component: file, host names	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-netdb/src/standalone.rs:-:unsafe-extern:614dd2596a
++crates/velc-netdb/src/standalone.rs:79	-	netdb	netdb	common	shipped		global-asm	asm			component: file, host names	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-netdb/src/standalone.rs:-:global-asm:a638c74126
++crates/velc-netdb/src/standalone.rs:211	look_up	netdb	netdb	common	shipped		external-body	C symbol __velc_lookup_name (resolver)	requires name @ . addr == match text { Some (text) => text . start () , None => 0 } ,	contract	network, files, host names	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	arrays of the sizes that the callee states; that the pointer is a string or null is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:look_up:external-body:7a9013fc29
++crates/velc-netdb/src/standalone.rs:219	look_up	netdb	netdb	common	shipped		unsafe-block	C symbol __velc_lookup_name (resolver)	arrays of the sizes that the resolver states, and a string that ends or null.	SAFETY comment	network, files, host names	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	arrays of the sizes that the callee states; that the pointer is a string or null is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:look_up:unsafe-block:0051f2ca58
++crates/velc-netdb/src/standalone.rs:235	reverse_name	netdb	netdb	common	shipped		external-body	C symbol __velc_reverse_name (resolver)	requires family == 2 && ip . len () >= 4 || family == 10 && ip . len () >= 16 ,	contract	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: reads 4 or 16 bytes and writes at most 256; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/loopback_name	crates/velc-netdb/src/standalone.rs:reverse_name:external-body:1a96242ab8
++crates/velc-netdb/src/standalone.rs:241	reverse_name	netdb	netdb	common	shipped		unsafe-block	C symbol __velc_reverse_name (resolver)	the bytes of an address of this family, and an array of 256 bytes.	SAFETY comment	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: reads 4 or 16 bytes and writes at most 256; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/loopback_name	crates/velc-netdb/src/standalone.rs:reverse_name:unsafe-block:ebfffb9a78
++crates/velc-netdb/src/standalone.rs:244	write_address	netdb	netdb	common	shipped		external-body	C symbol inet_ntop (net)	requires family == 2 && ip . len () >= 4 || family == 10 && ip . len () >= 16 ,	contract	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: inet_ntop with the size of the output; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:write_address:external-body:72b5a338df
++crates/velc-netdb/src/standalone.rs:250	write_address	netdb	netdb	common	shipped		unsafe-block	C symbol inet_ntop (net)	the bytes of an address of this family, and an array of 256 bytes.	SAFETY comment	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: inet_ntop with the size of the output; the length of the address is a requires clause	high	reading	fuzz: tests/fuzz resolver; pbt: netdb/numeric_address	crates/velc-netdb/src/standalone.rs:write_address:unsafe-block:9115aeb05b
++crates/velc-netdb/src/standalone.rs:253	interface	netdb	netdb	common	shipped		external-body	C symbol if_indextoname (ifaddr)			C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: an output of IF_NAMESIZE bytes	high	reading	pbt: netdb/interface_name	crates/velc-netdb/src/standalone.rs:interface:external-body:9b63a09590
++crates/velc-netdb/src/standalone.rs:257	interface	netdb	netdb	common	shipped		unsafe-block	C symbol if_indextoname (ifaddr)	the buffer has the IF_NAMESIZE bytes of the interface.	SAFETY comment	C caller	external_body trusted	B	other: tests (tests/aarch64/gaps/addrinfo.c); no contract crosses a C symbol	trusted: an output of IF_NAMESIZE bytes	high	reading	pbt: netdb/interface_name	crates/velc-netdb/src/standalone.rs:interface:unsafe-block:587782d4f2
++crates/velc-netdb/src/standalone.rs:522	datagrams	netdb	netdb	common	shipped		external-body	C symbol socket (net)			none	external_body trusted	D	boundary: kernel	trusted: socket has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:datagrams:external-body:c890886c82
++crates/velc-netdb/src/standalone.rs:526	datagrams	netdb	netdb	common	shipped		unsafe-block	C symbol socket (net)	no pointers.	SAFETY comment	none	external_body trusted	D	boundary: kernel	trusted: socket has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:datagrams:unsafe-block:b1369ddeeb
++crates/velc-netdb/src/standalone.rs:529	cancelability	netdb	netdb	common	shipped		external-body	C symbol pthread_setcancelstate (thread)			none	external_body trusted	B	other: reading; no contract crosses a C symbol	a live integer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:cancelability:external-body:3e5fe51d45
++crates/velc-netdb/src/standalone.rs:534	cancelability	netdb	netdb	common	shipped		unsafe-block	C symbol pthread_setcancelstate (thread)	a live integer.	SAFETY comment	none	external_body trusted	B	other: reading; no contract crosses a C symbol	a live integer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:cancelability:unsafe-block:44409acfd0
++crates/velc-netdb/src/standalone.rs:537	connect_to	netdb	netdb	common	shipped		external-body	C symbol connect	requires len <= 28 ,	contract	network	external_body trusted	D	boundary: kernel	trusted: connect reads the bytes of the address; that they are in it is a requires clause	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:connect_to:external-body:a7cfc3de84
++crates/velc-netdb/src/standalone.rs:543	connect_to	netdb	netdb	common	shipped		unsafe-block	C symbol connect	`len` live bytes.	SAFETY comment	network	external_body trusted	D	boundary: kernel	trusted: connect reads the bytes of the address; that they are in it is a requires clause	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:connect_to:unsafe-block:8e20df3f90
++crates/velc-netdb/src/standalone.rs:545	discard	netdb	netdb	common	shipped		external-body	C symbol close (rt)			none	external_body trusted	D	boundary: kernel	trusted: close has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:discard:external-body:710e8176c1
++crates/velc-netdb/src/standalone.rs:549	discard	netdb	netdb	common	shipped		unsafe-block	C symbol close (rt)	no pointers; `reachable` opened the descriptor and closes it once.	SAFETY comment	none	external_body trusted	D	boundary: kernel	trusted: close has no pointer	high	reading	pbt: netdb/netdb_sockets	crates/velc-netdb/src/standalone.rs:discard:unsafe-block:b06fbc3aac
++crates/velc-netdb/src/standalone.rs:596	name_info	netdb	netdb	common	shipped		unsafe-fn		As for `getnameinfo`. requires sl > 0 ==> lendable (sa as * mut u8 , sl as int) , node @ . addr != 0 ==> lendable (node , nodelen as int) , serv @ . addr != 0 ==> lendable (serv , servlen as int) ,	Safety section	C caller	body proven	D	boundary: C caller	the contract of the C caller; the lengths are proven	high	reading		crates/velc-netdb/src/standalone.rs:name_info:unsafe-fn:0520b84247
++crates/velc-netdb/src/standalone.rs:604	name_info	netdb	netdb	common	shipped		unsafe-block	unsafe fn bytes	caller contract: `sl` bytes.	SAFETY comment	C caller	body proven	D	boundary: C caller	the contract of the C caller; the lengths are proven	high	reading		crates/velc-netdb/src/standalone.rs:name_info:unsafe-block:2e16f5adc7
++crates/velc-netdb/src/standalone.rs:609	name_info	netdb	netdb	common	shipped		unsafe-block	unsafe fn bytes; unsafe fn Room::new x2	caller contract; the length was compared. A null output has no bytes.	SAFETY comment	C caller	body proven	D	boundary: C caller	the contract of the C caller; the lengths are proven	high	reading		crates/velc-netdb/src/standalone.rs:name_info:unsafe-block:dc03f60b98
++crates/velc-netdb/src/standalone.rs:687	getaddrinfo	netdb	netdb	common	shipped		unsafe-fn		C pointers must satisfy the addrinfo API: optional valid strings/hints; out points to writable storage and does not alias inputs.	Safety section	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-fn:971ecac5d3
++crates/velc-netdb/src/standalone.rs:697	getaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	caller contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:257820ec1b
++crates/velc-netdb/src/standalone.rs:715	getaddrinfo	netdb	netdb	common	shipped		unsafe-block	unsafe fn Text::bytes	caller contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:eadcfe4c8d
++crates/velc-netdb/src/standalone.rs:734	getaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw write	caller contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:getaddrinfo:unsafe-block:16acec825e
++crates/velc-netdb/src/standalone.rs:741	freeaddrinfo	netdb	netdb	common	shipped		unsafe-fn		Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	Safety section	component: file, host names	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-fn:02ec395aec
++crates/velc-netdb/src/standalone.rs:745	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:e67df8f890
++crates/velc-netdb/src/standalone.rs:749	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:c8cfad4cfd
++crates/velc-netdb/src/standalone.rs:751	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	raw deref	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:7df87fed83
++crates/velc-netdb/src/standalone.rs:759	freeaddrinfo	netdb	netdb	common	shipped		unsafe-block	C symbol free (alloc)	Nonnull input is a valid exclusively owned, noncyclic, disjoint chain produced by this resolver, or a detached segment of one such chain.	contract of the function around it	C caller	unverified	D	boundary: C caller	the contract of the C caller: a chain from getaddrinfo; not proven	high	reading	fuzz: tests/fuzz resolver	crates/velc-netdb/src/standalone.rs:freeaddrinfo:unsafe-block:8be721456b
++crates/velc-netdb/src/standalone.rs:766	getnameinfo	netdb	netdb	common	shipped		unsafe-fn		Valid aligned sockaddr of the supplied family and writable nonoverlapping optional output buffers of the given lengths.	Safety section	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading		crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-fn:774f85a87f
++crates/velc-netdb/src/standalone.rs:776	getnameinfo	netdb	netdb	common	shipped		unsafe-block	unsafe fn name_info	the same contract.	SAFETY comment	C caller	unverified	D	boundary: C caller	the contract of the C caller; the sizes are proven	high	reading		crates/velc-netdb/src/standalone.rs:getnameinfo:unsafe-block:e875625f21
++crates/velc-netdb/src/standalone.rs:797	message	netdb	netdb	common	shipped		unsafe-block	unsafe fn translate::translated	null selects the calling thread's locale.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	a constant text and a type that translate gives back as they are	high	reading		crates/velc-netdb/src/standalone.rs:message:unsafe-block:12d71c0bf6
+ crates/velc-path/src/lib.rs:13	literal	path	core	common	shipped		external-body		trusted: ensures literal_at (slash , p) ,	contract	none	external_body trusted	D	boundary: compiler, which keeps a literal	gives a pointer to a constant text; the contract does not say that two calls give the same one	high	reading	pbt: core/literals	crates/velc-path/src/lib.rs:literal:external-body:9cc7f369c0
+ crates/velc-path/src/lib.rs:130	basename	path	core	common	shipped		unsafe-fn		Nonnull inputs are writable C strings; literal results are read-only. requires s @ . addr < usize :: MAX ,	Safety section	C caller	body proven	D	boundary: C caller, whose promise the contract states	takes the rights to the string from `own_string`	high	reading		crates/velc-path/src/lib.rs:basename:unsafe-fn:a0161d16e0
+ crates/velc-path/src/lib.rs:126	basename	path	core	common	shipped		unchecked-attribute		Nonnull inputs are writable C strings; literal results are read-only. requires s @ . addr < usize :: MAX ,	contract of the function around it	none	assumption trusted	D	boundary: linker	Verus does not look at no_mangle and link_section, which only give the function its name and section	high	reading		crates/velc-path/src/lib.rs:basename:unchecked-attribute:ce23763063
+@@ -6474,42 +6474,42 @@ crates/velc-thread_sync_extra/src/standalone.rs:1055	pthread_barrier_wait	thread
+ crates/velc-thread_sync_extra/src/standalone.rs:1050	pthread_barrier_wait	thread_sync_extra	thread_sync_extra	common	shipped		unchecked-attribute		Pointer names a live native barrier. Process-shared users must share the backing storage; no new arrivals may start during destruction. requires seated (p , 8) ,	contract of the function around it	none	assumption trusted	D	boundary: linker	Verus does not look at no_mangle, which only gives the function its name	high	reading		crates/velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait:unchecked-attribute:c7835efcb6
+ crates/velc-thread_sync_extra/src/standalone.rs:1060	pthread_barrier_wait	thread_sync_extra	thread_sync_extra	common	shipped		unsafe-block	unsafe fn live_barrier	the caller's promise.	SAFETY comment	none	body proven	D	boundary: C caller; C1 of docs/assumptions.md	a live barrier; what is done with it is proven	high	reading		crates/velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait:unsafe-block:97031f2c57
+ crates/velc-thread_sync_extra/src/standalone.rs:1062	pthread_barrier_wait	thread_sync_extra	thread_sync_extra	common	shipped		unsafe-block	unsafe fn seen::comer	once in this call from C.	SAFETY comment	none	partly	D	boundary: C caller; M6 and M8 of docs/assumptions.md	takes the promise of the entry from C, once in this call; the promise itself is stated at comer_at_rest	high	reading		crates/velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait:unsafe-block:5e04f17fbd
+-crates/velc-timezone/src/standalone.rs:45	-	timezone	timezone	common	shipped		unsafe-extern	declares getenv __errno_location __gmtime_r __asctime_r asctime __velc_tm_seconds __mmap __munmap __fstat __velc_close_plain			component: file, environment	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-timezone/src/standalone.rs:-:unsafe-extern:f694222389
+-crates/velc-timezone/src/standalone.rs:592	Lock::zone	timezone	timezone	common	shipped		unsafe-block	raw deref	only here, by the owner of the lock, and this borrows it.	SAFETY comment	none	unverified	C1	boundary: the zone is static mut, which the pinned Verus does not support; the lock keeps other threads out	the only place that names it; it needs the guard of the lock, which cannot be copied	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:Lock::zone:unsafe-block:05cb2b5f17
+-crates/velc-timezone/src/standalone.rs:610	__velc_timezone_fork_gate	timezone	timezone	common	shipped		unsafe-block	unsafe fn reopen	fork calls this in pairs.	SAFETY comment	none	unverified	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	the caller called the closing half before	high	reading		crates/velc-timezone/src/standalone.rs:__velc_timezone_fork_gate:unsafe-block:4a7bb57a3f
+-crates/velc-timezone/src/standalone.rs:613	-	timezone	timezone	common	shipped		global-asm	asm			component: file, environment	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-timezone/src/standalone.rs:-:global-asm:9f7bee7f7f
+-crates/velc-timezone/src/standalone.rs:617	set_errno	timezone	timezone	common	shipped		unsafe-block	raw write; C symbol __errno_location (rt)	the runtime owns one slot for each thread.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	errno of this thread	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:set_errno:unsafe-block:87c7788242
+-crates/velc-timezone/src/standalone.rs:673	map_file	timezone	timezone	common	shipped		unsafe-block	C symbol __velc_close_plain (rt)	this function opened the descriptor.	SAFETY comment	file system	unverified	B	other: reading; no contract crosses a C symbol	a path that ends, and one descriptor that is opened and closed here	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:map_file:unsafe-block:86885bb1dd
+-crates/velc-timezone/src/standalone.rs:678	open_file	timezone	timezone	common	shipped		unsafe-block	call __velc_open_plain	`map_file` leaves a zero at the end of the name.	SAFETY comment	file system	unverified	B	other: reading; no contract crosses a C symbol	a path that ends, and one descriptor that is opened and closed here	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:open_file:unsafe-block:7cc115d313
+-crates/velc-timezone/src/standalone.rs:686	size_of_file	timezone	timezone	common	shipped		unsafe-block	C symbol __fstat (posix)	the array has room for a struct stat.	SAFETY comment	file system	unverified	B	other: reading; no contract crosses a C symbol	a path that ends, and one descriptor that is opened and closed here	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:size_of_file:unsafe-block:bf8fb735a5
+-crates/velc-timezone/src/standalone.rs:692	map	timezone	timezone	common	shipped		unsafe-block	C symbol __mmap (linux)	a new mapping, at a place that the kernel chooses.	SAFETY comment	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:map:unsafe-block:4e6ae23fc0
+-crates/velc-timezone/src/standalone.rs:697	map	timezone	timezone	common	shipped		unsafe-block	slice from raw	the kernel mapped so many bytes, and only `unmap` takes them away.	SAFETY comment	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:map:unsafe-block:3c4bed4077
+-crates/velc-timezone/src/standalone.rs:703	unmap	timezone	timezone	common	shipped		unsafe-fn		`bytes` came from `map`, and no reference to them is used any more.	Safety section	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:unmap:unsafe-fn:c2037fd535
+-crates/velc-timezone/src/standalone.rs:705	unmap	timezone	timezone	common	shipped		unsafe-block	C symbol __munmap (linux)	the contract.	SAFETY comment	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:unmap:unsafe-block:eb524d5737
+-crates/velc-timezone/src/standalone.rs:815	current	timezone	timezone	common	shipped		unsafe-block	C symbol getenv (rt)	the name is a string.	SAFETY comment	environment	unverified	D	boundary: the environment; I8 of docs/assumptions.md	TZ is a string that stays during the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:current:unsafe-block:4b1b71c6a0
+-crates/velc-timezone/src/standalone.rs:818	current	timezone	timezone	common	shipped		unsafe-block	unsafe fn Text::bytes	the environment has strings, which stay during the call.	SAFETY comment	environment	unverified	D	boundary: the environment; I8 of docs/assumptions.md	TZ is a string that stays during the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:current:unsafe-block:a0ed6bc7ea
+-crates/velc-timezone/src/standalone.rs:830	follow	timezone	timezone	common	shipped		unsafe-block	unsafe fn measured	as in `current`.	SAFETY comment	environment	unverified	D	boundary: the environment; I8 of docs/assumptions.md	TZ is a string that stays during the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:follow:unsafe-block:b1eab806d2
+-crates/velc-timezone/src/standalone.rs:849	follow	timezone	timezone	common	shipped		unsafe-block	unsafe fn unmap	the zone had the only reference.	SAFETY comment	zone file	unverified	D	boundary: kernel	the mapping of the last zone, after nothing refers to it any more	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:follow:unsafe-block:94fdc3f79d
+-crates/velc-timezone/src/standalone.rs:869	follow	timezone	timezone	common	shipped		unsafe-block	unsafe fn unmap	nothing of it was kept.	SAFETY comment	zone file	unverified	D	boundary: kernel	the mapping of the last zone, after nothing refers to it any more	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:follow:unsafe-block:a60dbedd73
+-crates/velc-timezone/src/standalone.rs:1021	convert	timezone	timezone	common	shipped		unsafe-block	C symbol __gmtime_r (civil)	references to a number and a struct tm.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:convert:unsafe-block:831d106bb1
+-crates/velc-timezone/src/standalone.rs:1028	__localtime_r	timezone	timezone	common	shipped		unsafe-fn		Input points at readable time_t; output at one writable disjoint LP64 tm.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:__localtime_r:unsafe-fn:97e640bb1c
+-crates/velc-timezone/src/standalone.rs:1030	__localtime_r	timezone	timezone	common	shipped		unsafe-block	raw read	the contract.	SAFETY comment	component: file, environment	unverified	D	boundary: C caller, who gave the pointer	pointer from the C caller	medium	machine		crates/velc-timezone/src/standalone.rs:__localtime_r:unsafe-block:44bc1a58df
+-crates/velc-timezone/src/standalone.rs:1030	__localtime_r	timezone	timezone	common	shipped		unsafe-block	raw deref	the contract.	SAFETY comment	component: file, environment	unverified	D	boundary: C caller, who gave the pointer	pointer from the C caller	medium	machine		crates/velc-timezone/src/standalone.rs:__localtime_r:unsafe-block:dd59382a3e
+-crates/velc-timezone/src/standalone.rs:1042	mktime	timezone	timezone	common	shipped		unsafe-fn		Input valid writable tm with initialized C clock, calendar and DST fields.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-fn:793548c0e8
+-crates/velc-timezone/src/standalone.rs:1044	mktime	timezone	timezone	common	shipped		unsafe-block	raw read; C symbol __errno_location (rt)	the runtime owns one slot for each thread.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	errno of this thread	high	reading	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:70177f08a5
+-crates/velc-timezone/src/standalone.rs:1046	mktime	timezone	timezone	common	shipped		unsafe-block	raw deref	the contract.	SAFETY comment	C caller	unverified	D	boundary: C caller; I1 of docs/assumptions.md	the objects of the call; members without a value are not read	high	reading	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:47a5f109ad
+-crates/velc-timezone/src/standalone.rs:1048	mktime	timezone	timezone	common	shipped		unsafe-block	assume init; C symbol __velc_tm_seconds (civil)	the contract.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:794f6a440b
+-crates/velc-timezone/src/standalone.rs:1079	localtime	timezone	timezone	common	shipped		unsafe-fn		Input is readable and use of the shared buffer is serialized.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:localtime:unsafe-fn:e9ae9eef16
+-crates/velc-timezone/src/standalone.rs:1081	localtime	timezone	timezone	common	shipped		unsafe-block	unsafe fn __localtime_r; static mut SAVED	the contract.	SAFETY comment	none	unverified	C1+D	boundary: statics of functions that C calls not reentrant	the result, which C lets one thread use at a time	high	reading		crates/velc-timezone/src/standalone.rs:localtime:unsafe-block:61d7d76c80
+-crates/velc-timezone/src/standalone.rs:1087	ctime_r	timezone	timezone	common	shipped		unsafe-fn		Input is readable and output writable for 26 disjoint bytes.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:ctime_r:unsafe-fn:ab691b6396
+-crates/velc-timezone/src/standalone.rs:1090	ctime_r	timezone	timezone	common	shipped		unsafe-block	unsafe fn __localtime_r	the contract.	SAFETY comment	C caller	unverified	D	boundary: C caller; I1 of docs/assumptions.md	the objects of the call; members without a value are not read	high	reading		crates/velc-timezone/src/standalone.rs:ctime_r:unsafe-block:056da0e49f
+-crates/velc-timezone/src/standalone.rs:1094	ctime_r	timezone	timezone	common	shipped		unsafe-block	C symbol __asctime_r (civil)	Input is readable and output writable for 26 disjoint bytes.	contract of the function around it	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading		crates/velc-timezone/src/standalone.rs:ctime_r:unsafe-block:41d57c5150
+-crates/velc-timezone/src/standalone.rs:1100	ctime	timezone	timezone	common	shipped		unsafe-fn		Input is readable and use of the shared buffer is serialized.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:ctime:unsafe-fn:771ed149bf
+-crates/velc-timezone/src/standalone.rs:1101	ctime	timezone	timezone	common	shipped		unsafe-block	unsafe fn localtime	Input is readable and use of the shared buffer is serialized.	contract of the function around it	none	unverified	C1+D	boundary: statics of functions that C calls not reentrant	the result, which C lets one thread use at a time	high	reading		crates/velc-timezone/src/standalone.rs:ctime:unsafe-block:d942751c7f
+-crates/velc-timezone/src/standalone.rs:1105	ctime	timezone	timezone	common	shipped		unsafe-block	C symbol asctime (civil)	Input is readable and use of the shared buffer is serialized.	contract of the function around it	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading		crates/velc-timezone/src/standalone.rs:ctime:unsafe-block:5e2eee0a93
+-crates/velc-timezone/src/standalone.rs:1108	-	timezone	timezone	common	shipped		global-asm	asm			component: file, environment	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-timezone/src/standalone.rs:-:global-asm:64f94b6747
+-crates/velc-timezone/src/standalone.rs:1118	-	timezone	timezone	common	shipped		unsafe-extern	declares __velc_civil_utc_name			component: file, environment	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-timezone/src/standalone.rs:-:unsafe-extern:b1dfc50a92
+-crates/velc-timezone/src/standalone.rs:1121	-	timezone	timezone	common	shipped		global-asm	asm			component: file, environment	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-timezone/src/standalone.rs:-:global-asm:32181713f2
++crates/velc-timezone/src/standalone.rs:46	-	timezone	timezone	common	shipped		unsafe-extern	declares getenv __errno_location __gmtime_r __asctime_r asctime __velc_tm_seconds __mmap __munmap __fstat __velc_close_plain			component: file, environment	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-timezone/src/standalone.rs:-:unsafe-extern:f694222389
++crates/velc-timezone/src/standalone.rs:593	Lock::zone	timezone	timezone	common	shipped		unsafe-block	raw deref	only here, by the owner of the lock, and this borrows it.	SAFETY comment	none	unverified	C1	boundary: the zone is static mut, which the pinned Verus does not support; the lock keeps other threads out	the only place that names it; it needs the guard of the lock, which cannot be copied	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:Lock::zone:unsafe-block:05cb2b5f17
++crates/velc-timezone/src/standalone.rs:611	__velc_timezone_fork_gate	timezone	timezone	common	shipped		unsafe-block	unsafe fn reopen	fork calls this in pairs.	SAFETY comment	none	unverified	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	the caller called the closing half before	high	reading		crates/velc-timezone/src/standalone.rs:__velc_timezone_fork_gate:unsafe-block:4a7bb57a3f
++crates/velc-timezone/src/standalone.rs:614	-	timezone	timezone	common	shipped		global-asm	asm			component: file, environment	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-timezone/src/standalone.rs:-:global-asm:9f7bee7f7f
++crates/velc-timezone/src/standalone.rs:618	set_errno	timezone	timezone	common	shipped		unsafe-block	raw write; C symbol __errno_location (rt)	the runtime owns one slot for each thread.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	errno of this thread	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:set_errno:unsafe-block:87c7788242
++crates/velc-timezone/src/standalone.rs:674	map_file	timezone	timezone	common	shipped		unsafe-block	C symbol __velc_close_plain (rt)	this function opened the descriptor.	SAFETY comment	file system	unverified	B	other: reading; no contract crosses a C symbol	a path that ends, and one descriptor that is opened and closed here	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:map_file:unsafe-block:86885bb1dd
++crates/velc-timezone/src/standalone.rs:679	open_file	timezone	timezone	common	shipped		unsafe-block	call __velc_open_plain	`map_file` leaves a zero at the end of the name.	SAFETY comment	file system	unverified	B	other: reading; no contract crosses a C symbol	a path that ends, and one descriptor that is opened and closed here	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:open_file:unsafe-block:7cc115d313
++crates/velc-timezone/src/standalone.rs:687	size_of_file	timezone	timezone	common	shipped		unsafe-block	C symbol __fstat (posix)	the array has room for a struct stat.	SAFETY comment	file system	unverified	B	other: reading; no contract crosses a C symbol	a path that ends, and one descriptor that is opened and closed here	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:size_of_file:unsafe-block:bf8fb735a5
++crates/velc-timezone/src/standalone.rs:693	map	timezone	timezone	common	shipped		unsafe-block	C symbol __mmap (linux)	a new mapping, at a place that the kernel chooses.	SAFETY comment	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:map:unsafe-block:4e6ae23fc0
++crates/velc-timezone/src/standalone.rs:698	map	timezone	timezone	common	shipped		unsafe-block	slice from raw	the kernel mapped so many bytes, and only `unmap` takes them away.	SAFETY comment	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:map:unsafe-block:3c4bed4077
++crates/velc-timezone/src/standalone.rs:704	unmap	timezone	timezone	common	shipped		unsafe-fn		`bytes` came from `map`, and no reference to them is used any more.	Safety section	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:unmap:unsafe-fn:c2037fd535
++crates/velc-timezone/src/standalone.rs:706	unmap	timezone	timezone	common	shipped		unsafe-block	C symbol __munmap (linux)	the contract.	SAFETY comment	zone file	unverified	D	boundary: kernel	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif	crates/velc-timezone/src/standalone.rs:unmap:unsafe-block:eb524d5737
++crates/velc-timezone/src/standalone.rs:816	current	timezone	timezone	common	shipped		unsafe-block	C symbol getenv (rt)	the name is a string.	SAFETY comment	environment	unverified	D	boundary: the environment; I8 of docs/assumptions.md	TZ is a string that stays during the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:current:unsafe-block:4b1b71c6a0
++crates/velc-timezone/src/standalone.rs:819	current	timezone	timezone	common	shipped		unsafe-block	unsafe fn Text::bytes	the environment has strings, which stay during the call.	SAFETY comment	environment	unverified	D	boundary: the environment; I8 of docs/assumptions.md	TZ is a string that stays during the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:current:unsafe-block:a0ed6bc7ea
++crates/velc-timezone/src/standalone.rs:831	follow	timezone	timezone	common	shipped		unsafe-block	unsafe fn measured	as in `current`.	SAFETY comment	environment	unverified	D	boundary: the environment; I8 of docs/assumptions.md	TZ is a string that stays during the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:follow:unsafe-block:b1eab806d2
++crates/velc-timezone/src/standalone.rs:850	follow	timezone	timezone	common	shipped		unsafe-block	unsafe fn unmap	the zone had the only reference.	SAFETY comment	zone file	unverified	D	boundary: kernel	the mapping of the last zone, after nothing refers to it any more	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:follow:unsafe-block:94fdc3f79d
++crates/velc-timezone/src/standalone.rs:870	follow	timezone	timezone	common	shipped		unsafe-block	unsafe fn unmap	nothing of it was kept.	SAFETY comment	zone file	unverified	D	boundary: kernel	the mapping of the last zone, after nothing refers to it any more	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:follow:unsafe-block:a60dbedd73
++crates/velc-timezone/src/standalone.rs:1022	convert	timezone	timezone	common	shipped		unsafe-block	C symbol __gmtime_r (civil)	references to a number and a struct tm.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading	fuzz: tests/fuzz tz, tests/fuzz tzif; mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:convert:unsafe-block:831d106bb1
++crates/velc-timezone/src/standalone.rs:1029	__localtime_r	timezone	timezone	common	shipped		unsafe-fn		Input points at readable time_t; output at one writable disjoint LP64 tm.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:__localtime_r:unsafe-fn:97e640bb1c
++crates/velc-timezone/src/standalone.rs:1031	__localtime_r	timezone	timezone	common	shipped		unsafe-block	raw read	the contract.	SAFETY comment	component: file, environment	unverified	D	boundary: C caller, who gave the pointer	pointer from the C caller	medium	machine		crates/velc-timezone/src/standalone.rs:__localtime_r:unsafe-block:44bc1a58df
++crates/velc-timezone/src/standalone.rs:1031	__localtime_r	timezone	timezone	common	shipped		unsafe-block	raw deref	the contract.	SAFETY comment	component: file, environment	unverified	D	boundary: C caller, who gave the pointer	pointer from the C caller	medium	machine		crates/velc-timezone/src/standalone.rs:__localtime_r:unsafe-block:dd59382a3e
++crates/velc-timezone/src/standalone.rs:1043	mktime	timezone	timezone	common	shipped		unsafe-fn		Input valid writable tm with initialized C clock, calendar and DST fields.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-fn:793548c0e8
++crates/velc-timezone/src/standalone.rs:1045	mktime	timezone	timezone	common	shipped		unsafe-block	raw read; C symbol __errno_location (rt)	the runtime owns one slot for each thread.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	errno of this thread	high	reading	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:70177f08a5
++crates/velc-timezone/src/standalone.rs:1047	mktime	timezone	timezone	common	shipped		unsafe-block	raw deref	the contract.	SAFETY comment	C caller	unverified	D	boundary: C caller; I1 of docs/assumptions.md	the objects of the call; members without a value are not read	high	reading	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:47a5f109ad
++crates/velc-timezone/src/standalone.rs:1049	mktime	timezone	timezone	common	shipped		unsafe-block	assume init; C symbol __velc_tm_seconds (civil)	the contract.	SAFETY comment	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading	mutation: timezone on aarch64 (survived)	crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:794f6a440b
++crates/velc-timezone/src/standalone.rs:1080	localtime	timezone	timezone	common	shipped		unsafe-fn		Input is readable and use of the shared buffer is serialized.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:localtime:unsafe-fn:e9ae9eef16
++crates/velc-timezone/src/standalone.rs:1082	localtime	timezone	timezone	common	shipped		unsafe-block	unsafe fn __localtime_r; static mut SAVED	the contract.	SAFETY comment	none	unverified	C1+D	boundary: statics of functions that C calls not reentrant	the result, which C lets one thread use at a time	high	reading		crates/velc-timezone/src/standalone.rs:localtime:unsafe-block:61d7d76c80
++crates/velc-timezone/src/standalone.rs:1088	ctime_r	timezone	timezone	common	shipped		unsafe-fn		Input is readable and output writable for 26 disjoint bytes.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:ctime_r:unsafe-fn:ab691b6396
++crates/velc-timezone/src/standalone.rs:1091	ctime_r	timezone	timezone	common	shipped		unsafe-block	unsafe fn __localtime_r	the contract.	SAFETY comment	C caller	unverified	D	boundary: C caller; I1 of docs/assumptions.md	the objects of the call; members without a value are not read	high	reading		crates/velc-timezone/src/standalone.rs:ctime_r:unsafe-block:056da0e49f
++crates/velc-timezone/src/standalone.rs:1095	ctime_r	timezone	timezone	common	shipped		unsafe-block	C symbol __asctime_r (civil)	Input is readable and output writable for 26 disjoint bytes.	contract of the function around it	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading		crates/velc-timezone/src/standalone.rs:ctime_r:unsafe-block:41d57c5150
++crates/velc-timezone/src/standalone.rs:1101	ctime	timezone	timezone	common	shipped		unsafe-fn		Input is readable and use of the shared buffer is serialized.	Safety section	component: file, environment	unverified	D	boundary: C caller, who has to keep this contract	contract of the C caller	high	machine		crates/velc-timezone/src/standalone.rs:ctime:unsafe-fn:771ed149bf
++crates/velc-timezone/src/standalone.rs:1102	ctime	timezone	timezone	common	shipped		unsafe-block	unsafe fn localtime	Input is readable and use of the shared buffer is serialized.	contract of the function around it	none	unverified	C1+D	boundary: statics of functions that C calls not reentrant	the result, which C lets one thread use at a time	high	reading		crates/velc-timezone/src/standalone.rs:ctime:unsafe-block:d942751c7f
++crates/velc-timezone/src/standalone.rs:1106	ctime	timezone	timezone	common	shipped		unsafe-block	C symbol asctime (civil)	Input is readable and use of the shared buffer is serialized.	contract of the function around it	none	unverified	B	other: reading; no contract crosses a C symbol	the unit civil gets live objects of the call	high	reading		crates/velc-timezone/src/standalone.rs:ctime:unsafe-block:5e2eee0a93
++crates/velc-timezone/src/standalone.rs:1109	-	timezone	timezone	common	shipped		global-asm	asm			component: file, environment	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-timezone/src/standalone.rs:-:global-asm:64f94b6747
++crates/velc-timezone/src/standalone.rs:1119	-	timezone	timezone	common	shipped		unsafe-extern	declares __velc_civil_utc_name			component: file, environment	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-timezone/src/standalone.rs:-:unsafe-extern:b1dfc50a92
++crates/velc-timezone/src/standalone.rs:1122	-	timezone	timezone	common	shipped		global-asm	asm			component: file, environment	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-timezone/src/standalone.rs:-:global-asm:32181713f2
+ crates/velc-tmpfile/src/standalone.rs:15	-	tmpfile	tmpfile	common	shipped		unsafe-extern	declares __errno_location open __velc_temp_letters __procfdname __fdopen			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-tmpfile/src/standalone.rs:-:unsafe-extern:d938b93ae6
+ crates/velc-tmpfile/src/standalone.rs:39	raw	tmpfile	tmpfile	common	shipped		unsafe-block	asm syscall; unsafe fn crate::arch::syscall			unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly; system call	medium	machine		crates/velc-tmpfile/src/standalone.rs:raw:unsafe-block:a4d4b01e61
+ crates/velc-tmpfile/src/standalone.rs:41	raw	tmpfile	tmpfile	x86_64	shipped		asm	asm syscall			unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-tmpfile/src/standalone.rs:raw:asm:02e3e14128
+diff --git a/tests/contracts/contracts.tsv b/tests/contracts/contracts.tsv
+index 2bf86e28..95a227e7 100644
+--- a/tests/contracts/contracts.tsv
++++ b/tests/contracts/contracts.tsv
+@@ -274,8 +274,8 @@ crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_qu
+ crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
+ crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
+ crates/velc-rt/src/lib.rs:close_on_exec	common	740a93605de3	runtime/open_named_file	
+-crates/velc-rt/src/lib.rs:errno_pointer	common	1aee236943a5	runtime/own_errno_word	
+-crates/velc-rt/src/lib.rs:open_call	common	7939b0333ee9	runtime/open_named_file	
++crates/velc-rt/src/lib.rs:errno_pointer	common	ee8ea824ef95	runtime/own_errno_word	
++crates/velc-rt/src/lib.rs:open_call	common	e162e2c08b8b	runtime/open_named_file	
+ crates/velc-rt/src/lib.rs:set_errno	common	d632a70f8930	runtime/own_errno_word	
+ crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
+ crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
+diff --git a/verification/mutants.py b/verification/mutants.py
+index b39f26fc..618c3af2 100644
+--- a/verification/mutants.py
++++ b/verification/mutants.py
+@@ -102,7 +102,7 @@ ROWS = [
+     ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
+     # The place is that of an errno, but of another thread, and the right to it goes there.
+     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
+-    requires crate::words::own_errno(at),
++    requires words::own_errno(at),
+ {
+     let (_, Tracked(mine)) = place();
+     store(at, 1, Tracked(&mine))
+diff --git a/verification/static.py b/verification/static.py
+index aa409af2..c36211dc 100644
+--- a/verification/static.py
++++ b/verification/static.py
+@@ -619,7 +619,7 @@ crate_words = {
+     "velc-base/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
+     "velc-contract/src/heap.rs": {"verifier::external_body": 1, "uninterp": 2, "unsafe": 1},
+     "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
+-    "velc-base/src/words.rs": {"uninterp": 2},
++    "velc-contract/src/words.rs": {"uninterp": 2},
+     # the line of the kernel and its two calls, which a unit makes with a macro
+     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
+     # the state behind a lock
