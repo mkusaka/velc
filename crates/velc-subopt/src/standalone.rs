@@ -60,7 +60,7 @@ fn match_key(b:&[u8],k:&[u8])->(r:(bool,Option<usize>))
 }
 
 #[inline(always)]
-spec fn dictionary(keys: *const *mut u8, table: Cells<*mut u8>, lengths: Seq<int>, names: Map<int, &Cells<u8>>) -> bool {
+pub open spec fn dictionary(keys: *const *mut u8, table: Cells<*mut u8>, lengths: Seq<int>, names: Map<int, &Cells<u8>>) -> bool {
     &&& caller::holds(table, keys as *mut *mut u8, lengths.len() as int + 1)
     &&& caller::ends(table, lengths.len() as int)
     &&& forall|i: int| 0 <= i < lengths.len() ==> {
