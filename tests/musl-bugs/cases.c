@@ -632,11 +632,12 @@ static int M93(void)
 /* The end of an operation can be seen before its queue is gone, and `close` does not wait for that. A
  * pipe with the number of the closed file is then read like that file, with a position. Many
  * operations that end together, and threads that ask for operations of another descriptor, make the
- * last worker slower. Still not every round hits the gap, so there are many. */
+ * last worker slower. Still not every round hits the gap, so there are many, and some processes hit it
+ * much less than others, so there are four. Each of them has to be right. */
 static void *M104_ask(void *no) { for (;;) aio_cancel(999, 0); }
-static int M104(void)
+static int M104_rounds(void)
 {
-	time_t end = time(0) + 4;
+	time_t end = time(0) + 2;
 	pthread_t t;
 	for (int i = 0; i < 6; i++) if (pthread_create(&t, 0, M104_ask, 0)) _exit(9);
 	do {
@@ -657,6 +658,17 @@ static int M104(void)
 		close(p[0]);
 		close(p[1]);
 	} while (time(0) < end);
+	return 1;
+}
+static int M104(void)
+{
+	for (int i = 0; i < 4; i++) {
+		int st;
+		pid_t p = fork();
+		if (!p) _exit(M104_rounds() == 1 ? 0 : 1);
+		if (p < 0 || waitpid(p, &st, 0) != p || (WIFEXITED(st) && WEXITSTATUS(st) == 9)) _exit(9);
+		if (st) return 0;
+	}
 	return 1;
 }
 
