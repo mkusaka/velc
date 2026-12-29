@@ -2,7 +2,6 @@
 //! the reverse edge is release-published under the short registry lock. No registry lock
 //! is held during a user callback. Registrations live until process termination.
 use core::{
-    ffi::c_void,
     ptr,
     sync::atomic::{AtomicPtr, AtomicUsize, Ordering},
 };
@@ -21,14 +20,8 @@ static GATE: Lock = Lock::new();
 static FIRST: AtomicPtr<Entry> = AtomicPtr::new(ptr::null_mut());
 static LAST: AtomicPtr<Entry> = AtomicPtr::new(ptr::null_mut());
 static COUNT: AtomicUsize = AtomicUsize::new(0);
-unsafe extern "C" {
-    // Its own memory, as in musl: a malloc of the program may call this unit.
-    #[link_name = "__velc_malloc"]
-    fn malloc(z: usize) -> *mut c_void;
-    #[link_name = "__velc_free"]
-    fn free(p: *mut c_void);
-}
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free");
+// Its own memory, as in musl: a malloc of the program may call this unit.
+use velc_alloc::private::{free, malloc};
 #[derive(Clone, Copy)]
 pub(super) struct Snapshot {
     first: *mut Entry,

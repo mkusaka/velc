@@ -3,7 +3,7 @@
 use super::machine::TLS_START;
 use super::object::{Descriptor, Dso};
 use super::shelf::Shelf;
-use core::ffi::{c_char, c_int, c_void};
+use core::ffi::{c_char, c_int};
 use core::ptr;
 
 pub(crate) struct State {
@@ -112,15 +112,14 @@ pub(crate) unsafe fn publish_debug() {
 /// A run-time failure that has been reported and must be rolled back.
 pub(crate) struct Stop;
 
+pub(crate) use velc_alloc::private::{free as __velc_free, malloc as __velc_malloc};
 unsafe extern "C" {
-    pub(crate) fn __velc_malloc(size: usize) -> *mut c_void;
-    pub(crate) fn __velc_free(p: *mut c_void);
     pub(crate) fn dprintf(fd: c_int, format: *const c_char, ...) -> c_int;
     pub(crate) fn snprintf(to: *mut c_char, size: usize, format: *const c_char, ...) -> c_int;
     pub(crate) fn __velc_dl_post(text: *mut c_char);
     pub(crate) fn __errno_location() -> *mut c_int;
 }
-core::arch::global_asm!(".hidden __velc_malloc, __velc_free, __velc_dl_post");
+core::arch::global_asm!(".hidden __velc_dl_post");
 
 pub(crate) fn errno() -> c_int {
     unsafe { __errno_location().read() }
