@@ -78,6 +78,7 @@ htons ntohs htonl ntohl inet_makeaddr inet_lnaof inet_netof
 ether_line ether_hostton ether_ntohost
 __month_to_secs
 gethostid lckpwdf ulckpwdf getspent
+gethostent getnetent getnetbyaddr getnetbyname getservent res_init
 getutent getutxent getutid getutxid getutline getutxline pututline pututxline
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")

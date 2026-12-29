@@ -9961,11 +9961,21 @@
       "setnetent",
       "setservent"
     ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Exact pinned no-entry/no-operation dispositions (link compatibility only); no database lookup or enumeration capability.",
-    "trust": "ABI, toolchain and reference disposition; actual static and dynamic state/pointer identity checked.",
-    "remaining": "No runtime database feature or machine-checked function claim; gethostbyname and DNS are separate, unadmitted APIs."
+    "classification": "checked-logic",
+    "anchors": [
+      "netdb::reference_empty::sethostent",
+      "netdb::reference_empty::endhostent",
+      "netdb::reference_empty::gethostent",
+      "netdb::reference_empty::getnetent",
+      "netdb::reference_empty::getnetbyaddr",
+      "netdb::reference_empty::getnetbyname",
+      "netdb::reference_empty::setservent",
+      "netdb::reference_empty::endservent",
+      "netdb::reference_empty::getservent"
+    ],
+    "property": "The entries accept arbitrary arguments and return null where a record is expected.",
+    "trust": "The C ABI, weak aliases and pointer identities are checked by native tests.",
+    "remaining": "No database lookup or enumeration; gethostbyname and DNS are separate."
   },
   {
     "symbols": [
@@ -10069,12 +10079,23 @@
   },
   {
     "symbols": [
-      "__res_state",
       "res_init"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "netdb::res_state::res_init"
+    ],
+    "property": "The legacy initializer returns zero.",
+    "trust": "Native C ABI.",
+    "remaining": "No claim about shared resolver state."
+  },
+  {
+    "symbols": [
+      "__res_state"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Legacy resolver state is a zero-initialized, process-global, writable 568-byte aligned C object; res_init is an exact reference no-op.",
+    "property": "Legacy resolver state is a zero-initialized, process-global, writable 568-byte aligned C object.",
     "trust": "Linux x86-64 LP64 C ABI and loader/storage semantics, runtime and C/C++ layout comparisons.",
     "remaining": "Caller synchronization for shared state; no resolver consumption, ambient configuration or DNS transport."
   },

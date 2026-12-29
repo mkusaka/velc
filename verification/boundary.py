@@ -14,6 +14,8 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-netdb/src/reference_empty.rs": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
+    "crates/velc-netdb/src/res_state.rs": "res_init",
     "crates/velc-accounts/src/reference_empty.rs": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
     "crates/velc-accounts/src/utmp.rs": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
     "crates/velc-civil/src/standalone.rs": "__month_to_secs",
@@ -419,6 +421,7 @@ def inspect(path, data):
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
+                "crates/velc-netdb/src/reference_empty.rs",
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
                 "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs", "crates/velc-sync/src/state.rs",
             ):

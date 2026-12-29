@@ -95,7 +95,9 @@ units = {
         "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
     "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
-    "netdb": (100, {
+    "netdb": (110, {
+        "reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
+        "res_state": "res_init",
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
              "terminated names build_sock allocate fill sock_of append_num append_scope hand_out describe reachable without "
              "address_config name_info"),
@@ -867,7 +869,8 @@ def check_file(owner, path, prefix):
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-        if owner in ("accounts", "intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
+        if owner in ("accounts", "intparse", "wintparse", "sync", "wait") or (prefix, path.stem) in (
+                ("velc-c", "pthread"), ("netdb", "reference_empty")):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
@@ -881,6 +884,8 @@ def check_file(owner, path, prefix):
         exports = {
             "accounts": {"reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
                          "utmp": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx"}.get(path.stem, ""),
+            "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
+                      "res_state": "res_init"}.get(path.stem, ""),
             "civil": "__month_to_secs",
             "net": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof"}.get(path.stem, ""),
