@@ -864,10 +864,11 @@ def check_file(owner, path, prefix):
         # Exact syntax/profile constraints are also checked by boundary.py.
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
         if owner in ("intparse", "wintparse", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
-            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*(?:pub )?(?:unsafe )?extern "C" fn (\w+)', source)
-            if any(label != name for label, name in pairs):
-                raise SystemExit(f"entry section/name mismatch: {path}")
-            funcs = [name for _, name in pairs]
+            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*(pub )?(?:unsafe )?extern "C" fn (\w+)', source)
+            private = {"mtx_unlock", "__pthread_mutex_unlock"} if owner == "wait" else set()
+            if any(label != name or (not public) != (name in private) for label, public, name in pairs):
+                raise SystemExit(f"entry section/name or visibility mismatch: {path}")
+            funcs = [name for _, _, name in pairs]
         exports = {
             "velc-alloc": "malloc free",
             "velc-c": {"setjmp": "__sigsetjmp_tail longjmp",
