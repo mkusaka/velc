@@ -23,7 +23,7 @@ src/errno/strerror.c:strerror_l	velc-string/src/errors.rs:strerror_l	4	same	test
 src/exit/_Exit.c:_Exit	velc-rt/src/lib.rs:_Exit	1	same	tests/pie/smoke.c	
 src/exit/abort.c:abort	velc-signal/src/standalone.rs:abort	0	same	tests/rng/smoke.c	
 src/exit/abort_lock.c:__abort_lock	velc-signal/src/standalone.rs:ABORT_LOCK	0	same	tests/aarch64/gaps/clone.c	
-src/exit/assert.c:__assert_fail	velc-signal/src/standalone.rs:__assert_fail	0	same	tests/signal/smoke.c	
+src/exit/assert.c:__assert_fail	velc-stdio/src/assert.rs:__assert_fail	0	same	tests/signal/smoke.c	
 src/exit/at_quick_exit.c:at_quick_exit	velc-rt/src/lib.rs:at_quick_exit	2	same	tests/aarch64/process/exit.c	
 src/exit/atexit.c:__cxa_atexit	velc-rt/src/lib.rs:__cxa_atexit	4	same	tests/exit-registry/fixture.c	
 src/exit/atexit.c:__cxa_finalize	velc-rt/src/lib.rs:__cxa_finalize	0	same	crates/velc-rt/src/exit_hooks.c	

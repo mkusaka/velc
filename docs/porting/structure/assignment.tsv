@@ -177,7 +177,6 @@ name crates/velc-rt/src/lib.rs:current_tp	velc-base	1	1		errno is at a place fro
 file crates/velc-net/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
 file crates/velc-net/src/sockmark.rs	velc-os	2	9		as sockets.rs
 file crates/velc-thread_meta/src/nice.rs	velc-os	2	9		a call for the process, beside getpriority
-name crates/velc-signal/src/standalone.rs:__assert_fail	velc-stdio	3	18		prints a message
 name crates/velc-tmpfile/src/standalone.rs:tmpfile	velc-stdio	3	18		makes a stream
 name crates/velc-stdio/src/err.rs:herror	velc-net	3	19		the only use of the resolver in stdio
 name crates/velc-strptime/src/standalone.rs:getdate	velc-misc	3	20		reads a file; strptime itself needs no stream
