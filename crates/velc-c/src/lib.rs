@@ -8,4 +8,5 @@ mod fenv;
 mod math;
 mod pthread;
 mod string;
+mod threads;
 mod wchar;

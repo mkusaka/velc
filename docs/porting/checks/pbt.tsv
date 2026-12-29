@@ -508,6 +508,11 @@ crates/velc-temp/src/tempfile.rs:attempt	pbt	temp/temp_attempt	ok	no ensures; th
 crates/velc-temp/src/tempfile.rs:writable	pbt	temp/temp_template	ok	
 crates/velc-termios/src/standalone.rs:front	pbt	termios/terminal_number	ok	
 crates/velc-termios/src/standalone.rs:get_ioc	pbt	termios/terminal_number	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/keys.rs:Place	pbt		not-executable	a type: it has no body and no contract of its own
+crates/velc-thread/src/keys.rs:Place::set_value	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/keys.rs:Place::value	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/keys.rs:forget	pbt	velc-thread/forgotten	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/keys.rs:place	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:Init	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-thread_sync_extra/src/standalone.rs:call	pbt	thread_sync_extra/extra_objects	ok	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
@@ -519,11 +524,6 @@ crates/velc-thread_sync_extra/src/standalone.rs:name_of	pbt	thread_sync_extra/ex
 crates/velc-thread_sync_extra/src/standalone.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:Place	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-tsd/src/standalone.rs:Place::set_value	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:Place::value	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:forget	pbt	tsd/forgotten	ok	no ensures; the check follows the words beside the function
-crates/velc-tsd/src/standalone.rs:place	pbt	tsd/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-wait/src/cond.rs:store_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/cond.rs:subtract_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/gate.rs:Promise	pbt		not-executable	a type: it has no body and no contract of its own

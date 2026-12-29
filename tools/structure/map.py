@@ -646,9 +646,13 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     wrong += [f"two crates define it: {n}" for n in sorted(double - hooks)] + [f"is no hook: {n}" for n in sorted(hooks - double)]
     # A private entry used by unmoved units has the dependency of the Rust
     # function it forwards to. Check both the forwarding body and ELF visibility.
-    bridges = {"__velc_syscall_cp": ("cancel", "syscall_cp", "op, a, b, c, d, e, f")}
-    for name, (part, target, args) in bridges.items():
-        body = rf'fn {name}\([^)]*\)\s*-> usize\s*\{{\s*unsafe \{{ velc_thread::{part}::{target}\({args}\) \}}\s*\}}'
+    bridges = {
+        "__velc_syscall_cp": ("cancel", r" -> usize", "unsafe { velc_thread::cancel::syscall_cp(op, a, b, c, d, e, f) }"),
+        "__velc_tsd_destructors": ("keys", "", "keys::destructors()"),
+        "__pthread_key_atfork": ("keys", "", "keys::atfork(who)"),
+    }
+    for name, (part, result, call) in bridges.items():
+        body = rf'fn {name}\([^)]*\){result}\s*\{{\s*{re.escape(call)}\s*\}}'
         if not re.search(body, code("crates/velc-c/src/pthread.rs")):
             wrong.append(f"not a forwarding entry: {name}")
         for arch, objects in symbols.items():

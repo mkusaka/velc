@@ -442,6 +442,10 @@ crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
 crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal_number	
 crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
+crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/own_slots	
+crates/velc-thread/src/keys.rs:Place::value	common	9e1147c28e8e	velc-thread/own_slots	
+crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten	
+crates/velc-thread/src/keys.rs:place	common	1e4cbf0c3300	velc-thread/own_slots	
 crates/velc-thread_sync_extra/src/standalone.rs:call	common	717cf02dae1c	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
@@ -450,10 +454,6 @@ crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	th
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
-crates/velc-tsd/src/standalone.rs:Place::set_value	common	50a6927c8fd9	tsd/own_slots	
-crates/velc-tsd/src/standalone.rs:Place::value	common	9e1147c28e8e	tsd/own_slots	
-crates/velc-tsd/src/standalone.rs:forget	common	9b0c15cce2bd	tsd/forgotten	
-crates/velc-tsd/src/standalone.rs:place	common	1e4cbf0c3300	tsd/own_slots	
 crates/velc-wait/src/cond.rs:store_at	common	ad6e40220042	wait/words_of_a_waiter	
 crates/velc-wait/src/cond.rs:subtract_at	common	4186e649fa6f	wait/words_of_a_waiter	
 crates/velc-wait/src/gate.rs:live	common	e9094bc83753	wait/condition_edges	

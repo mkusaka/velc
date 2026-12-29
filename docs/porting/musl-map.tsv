@@ -1161,9 +1161,9 @@ src/thread/pthread_getconcurrency	pthread_getconcurrency	thread_meta	-	thread_me
 src/thread/pthread_getcpuclockid	pthread_getcpuclockid	thread_meta	-	thread_meta=62
 src/thread/pthread_getname_np	pthread_getname_np	thread_meta	-	thread_meta=62
 src/thread/pthread_getschedparam	pthread_getschedparam	thread_meta	-	thread_meta=62
-src/thread/pthread_getspecific	pthread_getspecific tss_get	tsd	-	tsd=39
+src/thread/pthread_getspecific	pthread_getspecific tss_get	velc_c	-	velc_c=4
 src/thread/pthread_join	pthread_join pthread_timedjoin_np pthread_tryjoin_np	thread	-	thread=73
-src/thread/pthread_key_create	pthread_key_create pthread_key_delete	tsd	-	tsd=39
+src/thread/pthread_key_create	pthread_key_create pthread_key_delete	velc_c	-	velc_c=4
 src/thread/pthread_kill	pthread_kill	thread	-	thread=73
 src/thread/pthread_mutex_consistent	pthread_mutex_consistent	wait	-	wait=91
 src/thread/pthread_mutex_destroy	pthread_mutex_destroy	wait	-	wait=91
@@ -1201,7 +1201,7 @@ src/thread/pthread_setconcurrency	pthread_setconcurrency	thread_meta	-	thread_me
 src/thread/pthread_setname_np	pthread_setname_np	thread_meta	-	thread_meta=62
 src/thread/pthread_setschedparam	pthread_setschedparam	thread_meta	-	thread_meta=62
 src/thread/pthread_setschedprio	pthread_setschedprio	thread_meta	-	thread_meta=62
-src/thread/pthread_setspecific	pthread_setspecific	tsd	-	tsd=39
+src/thread/pthread_setspecific	pthread_setspecific	velc_c	-	velc_c=4
 src/thread/pthread_sigmask	pthread_sigmask	sigmask	-	sigmask=26
 src/thread/pthread_spin_destroy	pthread_spin_destroy	thread_sync_extra	-	thread_sync_extra=48
 src/thread/pthread_spin_init	pthread_spin_init	thread_sync_extra	-	thread_sync_extra=48
@@ -1225,9 +1225,9 @@ src/thread/thrd_join	thrd_join	thread	-	thread=73
 src/thread/thrd_sleep	thrd_sleep	thread	-	thread=73
 src/thread/thrd_yield	thrd_yield	thread	-	thread=73
 src/thread/tls	-	-	-	-
-src/thread/tss_create	tss_create	tsd	-	tsd=39
-src/thread/tss_delete	tss_delete	tsd	-	tsd=39
-src/thread/tss_set	tss_set	tsd	-	tsd=39
+src/thread/tss_create	tss_create	velc_c	-	velc_c=4
+src/thread/tss_delete	tss_delete	velc_c	-	velc_c=4
+src/thread/tss_set	tss_set	velc_c	-	velc_c=4
 src/thread/vmlock	-	-	-	-
 src/time/__map_file	-	-	-	-
 src/time/__month_to_secs	__month_to_secs	civil	-	civil=26

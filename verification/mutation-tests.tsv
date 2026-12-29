@@ -79,9 +79,12 @@ thread	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out 
 velc-thread	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
 thread	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads timer_async
 velc-thread	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads timer_async
-tsd	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
-tsd	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
-tsd	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor
+velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
+velc-thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/thread/tsd.c
+velc-c	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
+velc-thread	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads keys
+velc-c	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor
+velc-thread	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/pthread_tsd regression/pthread_exit-dtor
 thread_sync_extra	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/pshared-barrier/ tests/thread/once.c
 thread_sync_extra	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out {out}/threads barrier
 thread_sync_extra	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/pthread_once-deadlock
@@ -167,7 +170,7 @@ sync	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out
 temp	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 termios	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 thread_sync_extra	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-tsd	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+velc-thread	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 wait	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 velc-base	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 velc-bytes	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

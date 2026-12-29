@@ -46,7 +46,6 @@ STATIC = {
     "dl": "dl",
     "pattr": "pattr",
     "thread_unit": "thread",
-    "tsd": "tsd",
     "wait": "wait",
     "thread_sync_extra": "thread_sync_extra",
     "sem": "sem",

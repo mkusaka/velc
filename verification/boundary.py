@@ -95,7 +95,7 @@ OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
                 "crates/velc-aio/src/list.rs": ("pub(super) tracked struct Operation", "pub(super) tracked struct Notice"),
-                "crates/velc-tsd/src/standalone.rs": "struct Place",
+                "crates/velc-thread/src/keys.rs": "struct Place",
                 "crates/velc-contract/src/heap.rs": "pub tracked struct Rest",
                 "crates/velc-base/src/errno.rs": "tracked struct Mine",
                 "crates/velc-sem/src/shared.rs": "pub tracked struct Call",

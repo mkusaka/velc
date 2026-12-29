@@ -10,10 +10,10 @@ function of the program; it is about termination only.
 
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aarch64 | safety | 70 | 0 | 0 | 0 | 1419 | 132 | 36 |
+| aarch64 | safety | 69 | 0 | 0 | 0 | 1420 | 132 | 36 |
 | aarch64 | result | 43 | 265 | 0 | 90 | 1126 | 97 | 36 |
 | aarch64 | termination | 67 | 0 | 512 | 0 | 1017 | 8 | 53 |
-| x86_64 | safety | 71 | 0 | 0 | 0 | 1427 | 126 | 33 |
+| x86_64 | safety | 70 | 0 | 0 | 0 | 1428 | 126 | 33 |
 | x86_64 | result | 43 | 0 | 0 | 0 | 1486 | 95 | 33 |
 | x86_64 | termination | 67 | 0 | 515 | 0 | 996 | 29 | 50 |
 
@@ -23,5 +23,5 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
-| aarch64 | 179 | 2 | 10 | 7 |
-| x86_64 | 175 | 1 | 40 | 51 |
+| aarch64 | 197 | 2 | 11 | 7 |
+| x86_64 | 183 | 1 | 41 | 56 |

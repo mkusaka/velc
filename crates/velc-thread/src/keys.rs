@@ -1,6 +1,4 @@
-#![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-#![allow(clippy::missing_safety_doc)]
 use core::{
     ffi::c_void,
     ptr,
@@ -15,11 +13,10 @@ use velc_lock::{
 };
 use vstd::prelude::*;
 
-type Key = u32;
-type Dtor = unsafe extern "C" fn(*mut c_void);
+pub type Key = u32;
+pub type Dtor = unsafe extern "C" fn(*mut c_void);
 const KEYS: usize = 128;
 const ROUNDS: usize = 4;
-const EAGAIN: i32 = 11;
 
 verus! {
 const EINVAL: i32 = 22;
@@ -225,6 +222,7 @@ unsafe fn slot<'a>(record: *mut u8, i: usize) -> &'a AtomicPtr<u8> {
 
 /// The caller has the lock of the keys, so no other thread makes the key again meanwhile,
 /// and every signal but 34 blocked.
+#[inline]
 fn forget_everywhere(i: usize) {
     if !LIST.is_empty_for_the_only_thread() {
         for record in LIST.lock().records() {
@@ -238,20 +236,13 @@ fn forget_everywhere(i: usize) {
     unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __pthread_key_create(out: *mut Key, dtor: Option<Dtor>) -> i32 {
-    match make(&STATE, dtor) {
-        Some(key) => {
-            // SAFETY: the promise of the C caller.
-            unsafe { out.write(key) };
-            0
-        }
-        None => EAGAIN,
-    }
+#[inline]
+pub fn key_create(dtor: Option<Dtor>) -> Option<Key> {
+    make(&STATE, dtor)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn __pthread_key_delete(key: Key) -> i32 {
+#[inline]
+pub fn key_delete(key: Key) -> i32 {
     // A handler that forks needs the lock of the keys too. Signal 34 stays open: a
     // change for all threads can have the list, and then the thread with the lock of the
     // keys waits for that change, which waits for this thread.
@@ -261,18 +252,18 @@ pub extern "C" fn __pthread_key_delete(key: Key) -> i32 {
     r
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn __velc_tsd_get(key: Key) -> *mut c_void {
+#[inline]
+pub fn key_get(key: Key) -> *mut c_void {
     look(key).cast()
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn pthread_setspecific(key: Key, value: *const c_void) -> i32 {
+#[inline]
+pub fn key_set(key: Key, value: *const c_void) -> i32 {
     keep(key, value.cast_mut().cast())
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn __velc_tsd_destructors() {
+#[inline]
+pub fn destructors() {
     for round in 1..=ROUNDS {
         let mut called = false;
         for i in 0..KEYS {
@@ -289,8 +280,8 @@ pub extern "C" fn __velc_tsd_destructors() {
     }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn __pthread_key_atfork(who: i32) {
+#[inline]
+pub fn atfork(who: i32) {
     if who < 0 {
         STATE.close();
     } else {
@@ -298,43 +289,3 @@ pub extern "C" fn __pthread_key_atfork(who: i32) {
         unsafe { STATE.reopen() };
     }
 }
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn tss_create(out: *mut Key, dtor: Option<Dtor>) -> i32 {
-    // SAFETY: the promise of the C caller.
-    if unsafe { __pthread_key_create(out, dtor) } == 0 {
-        0
-    } else {
-        2
-    }
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn tss_delete(key: Key) {
-    __pthread_key_delete(key);
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn tss_set(key: Key, value: *mut c_void) -> i32 {
-    if pthread_setspecific(key, value) == 0 {
-        0
-    } else {
-        2
-    }
-}
-
-core::arch::global_asm!(
-    r#"
-    .hidden __pthread_key_create
-    .hidden __pthread_key_delete
-    .hidden __pthread_key_atfork
-    .hidden __velc_tsd_get
-    .hidden __velc_tsd_destructors
-    .weak pthread_key_create
-    .set pthread_key_create, __pthread_key_create
-    .weak pthread_key_delete
-    .set pthread_key_delete, __pthread_key_delete
-    .weak pthread_getspecific
-    .set pthread_getspecific, __velc_tsd_get
-    .weak tss_get
-    .set tss_get, __velc_tsd_get
-"#
-);

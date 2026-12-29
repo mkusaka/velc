@@ -3812,14 +3812,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "tsd::key_index",
-      "tsd::find_free",
-      "tsd::make",
-      "tsd::retire",
-      "tsd::look",
-      "tsd::keep",
-      "tsd::take",
-      "tsd::keep_round"
+      "thread::keys::key_index",
+      "thread::keys::find_free",
+      "thread::keys::make",
+      "thread::keys::retire",
+      "thread::keys::look",
+      "thread::keys::keep",
+      "thread::keys::take",
+      "thread::keys::keep_round"
     ],
     "property": "Key index, the search for a free key and the destructor round bound, for every value of a key. The table of keys is used under its lock only, and every place in it and in the record of a thread is inside.",
     "trust": "The place of the values in the record of a thread, the list of the threads and its lock, the order of the atomics, the destructors of the C caller and the exit path of a thread.",

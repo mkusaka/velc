@@ -1,4 +1,4 @@
-//! hooks: tsd crates/velc-tsd/src/standalone.rs
+//! hooks: velc-thread crates/velc-thread/src/keys.rs
 use super::*;
 use crate::pbt::*;
 
