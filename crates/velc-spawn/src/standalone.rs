@@ -150,10 +150,11 @@ verus! {
 pub unsafe extern "C" fn posix_spawnattr_init(a: *mut Attr, Tracked(p): Tracked<&mut PointsTo<Attr>>) -> (r: i32)
     requires old(p).ptr() == a,
     ensures r == 0, final(p).ptr() == a, final(p).is_init(),
-        final(p).value() == (Attr {
-            flags: 0, pgroup: 0, defaults: [0; 16], mask: [0; 16],
-            priority: 0, policy: 0, function: 0, rest: [0; 56],
-        }),
+        final(p).value().flags == 0, final(p).value().pgroup == 0,
+        final(p).value().priority == 0, final(p).value().policy == 0, final(p).value().function == 0,
+        forall|i: int| 0 <= i < 16 ==> #[trigger] final(p).value().defaults[i] == 0,
+        forall|i: int| 0 <= i < 16 ==> #[trigger] final(p).value().mask[i] == 0,
+        forall|i: int| 0 <= i < 56 ==> #[trigger] final(p).value().rest[i] == 0,
 {
     ptr_mut_write(a, Tracked(p), Attr {
         flags: 0, pgroup: 0, defaults: [0; 16], mask: [0; 16],
