@@ -373,6 +373,56 @@ fn inner(p: *mut u8, s: &[u8], n: &Node) {
         self.assertEqual({r['function']: (r['class'], r['provable'].split(':')[0]) for r in rows if r['kind'] == 'unsafe-block'},
                          {'entry': ('D', 'boundary'), 'changed': ('unknown', 'unknown'), 'store': ('D', 'boundary')})
 
+    def test_refuse_forwarded_c_contract(self):
+        safety = '/// # Safety\n/// p must be writable.\n'
+        entry = safety + '''#[unsafe(no_mangle)]
+unsafe extern "C" fn entry(p: *mut u8, q: *mut u8) { unsafe { store(p, q) } }
+'''
+        store = safety + 'unsafe fn store(p: *mut u8, q: *mut u8) { unsafe { p.write(1) } }'
+        for case, target in {
+            'swapped formals': store.replace('p: *mut u8, q:', 'q: *mut u8, p:'),
+            'renamed formal': store.replace('q:', 'other:'),
+            'different type': store.replace('q: *mut', 'q: *const'),
+            'different condition': store.replace('p must', 'q must'),
+            'missing condition': store.removeprefix(safety),
+            'external body': 'verus! { #[verifier::external_body]\n' + store + ' }',
+            'external': 'verus! { #[verifier::external]\n' + store + ' }',
+            'no obligations': store.replace('unsafe { p.write(1) }', ''),
+            'unknown block': store.replace('unsafe {', 'unsafe { mystery(q) }; unsafe {'),
+            'unknown in same block': store.replace('p.write', 'mystery(q); p.write'),
+            'unknown nested block': store.replace('p.write', 'unsafe { mystery(q) }; p.write'),
+            'unresolved method': store.replace('p.write', 'q.mystery(); p.write'),
+            'assumption': 'verus! { ' + store.replace('unsafe {', 'proof { assume(true); } unsafe {') + ' }',
+        }.items():
+            with self.subTest(case):
+                rows = one(entry + target)
+                ledger.contracts(rows)
+                affected = [r for r in rows if r['kind'] == 'unsafe-block' or
+                            r['kind'] == 'unsafe-fn' and r['function'] == 'store']
+                self.assertGreaterEqual(len(affected), 2)
+                self.assertTrue(all(r['class'] == 'unknown' for r in affected), brief(affected, 'function', 'class', 'basis'))
+
+    def test_kernel_rule_cannot_rescue_a_rejected_forward(self):
+        safety = '/// # Safety\n/// The operation is valid.\n'
+        entry = safety + '#[unsafe(no_mangle)] unsafe extern "C" fn entry(n: usize) { unsafe { go(n) } }\n'
+        body = safety + 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0") } }'
+        for target, expected in ((body, 'D'), (body.replace('valid', 'permitted'), 'unknown'),
+                                 ('verus! { #[verifier::external_body]\n' + body + ' }', 'unknown')):
+            with self.subTest(target):
+                rows = one(entry + target)
+                ledger.contracts(rows)
+                self.assertEqual([r['class'] for r in rows if r['function'] == 'entry' and r['kind'] == 'unsafe-block'], [expected])
+
+    def test_changed_actuals_and_extra_calls(self):
+        safety = '/// # Safety\n/// p must be writable.\n'
+        store = safety + 'unsafe fn store(p: *mut u8, q: *mut u8) { unsafe { p.write(1) } }\n'
+        for call in ('store(q, p)', 'store(p, p)', 'store(p.add(1), q)', 'store(p, q); store(p, q)'):
+            with self.subTest(call):
+                rows = one(store + safety + '#[unsafe(no_mangle)] unsafe extern "C" fn entry(p: *mut u8, q: *mut u8) '
+                           + '{ unsafe { ' + call + ' } }')
+                ledger.contracts(rows)
+                self.assertEqual(brief([r for r in rows if r['kind'] == 'unsafe-block'], 'class'), [('unknown',)] * 2)
+
     def test_functions_of_velc(self):
         rows = rows_of({"velc-one/src/standalone.rs": '''
 unsafe extern "C" { fn log(x: f64) -> f64; fn text(p: *const u8) -> i32; fn free(n: usize); fn odd(n: i32); fn __errno_location() -> *mut i32; }
@@ -441,6 +491,46 @@ class Annotations(unittest.TestCase):
         note = self.note(rows[0])
         with self.assertRaisesRegex(SystemExit, "twice"):
             ledger.annotate(rows, note + note.splitlines()[1] + "\n")
+
+    def test_forward_respects_a_body_reading(self):
+        safety = '/// # Safety\n/// p must be writable.\n'
+        source = (safety + '#[unsafe(no_mangle)] unsafe extern "C" fn entry(p: *mut u8) { unsafe { store(p) } }\n'
+                  + safety + 'unsafe fn store(p: *mut u8) { unsafe { p.write(1) }; unsafe { other(p) } }')
+        for decision in ('unknown', 'D'):
+            with self.subTest(decision):
+                rows = one(source)
+                other = next(r for r in rows if r['operations'] == 'call other')
+                why = 'unknown' if decision == 'unknown' else 'boundary: C caller'
+                ledger.annotate(rows, self.note(other, **{'class': decision, 'provable': why}))
+                ledger.contracts(rows)
+                self.assertEqual([r['class'] for r in rows if r['kind'] == 'unsafe-block'], [decision] * 3)
+                self.assertEqual(other['decided by'], 'reading')
+
+    def test_numeric_forward_needs_a_current_reading(self):
+        args = 'op, a, b, c, d, e, f'
+        params = ', '.join(name + ': usize' for name in args.split(', '))
+        source = f'''/// # Safety
+/// Valid arguments; tolerate cancellation.
+#[unsafe(no_mangle)] unsafe extern "C" fn entry({params}) {{ unsafe {{ point({args}) }} }}
+/// # Safety
+/// Valid arguments; cancellation may abandon the frame.
+unsafe fn point({params}) {{ unsafe {{ core::arch::asm!("nop") }} }}
+'''
+
+        def call(rows):
+            return next(r for r in rows if r['function'] == 'entry' and r['kind'] == 'unsafe-block')
+
+        rows = one(source)
+        ledger.contracts(rows)
+        self.assertEqual(call(rows)['class'], 'unknown')
+        note = self.note(call(rows), **{'class': 'D', 'provable': 'boundary: C caller'})
+        ledger.annotate(rows, note)
+        self.assertEqual(call(rows)['class'], 'D')
+        changed = one(source.replace('; tolerate cancellation', ''))
+        ledger.contracts(changed)
+        self.assertEqual(call(changed)['class'], 'unknown')
+        with self.assertRaisesRegex(SystemExit, 'stale'):
+            ledger.annotate(changed, note)
 
     def test_a_function_that_only_makes_a_system_call_is_the_boundary(self):
         kernel = 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }\n'

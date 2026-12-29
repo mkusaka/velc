@@ -3308,6 +3308,16 @@ def asked(units, rows):
     return [r for r in rows if not units or r[0] in units]
 
 
+def shard(rows, first, parts):
+    # One positive control per function, then one check per wrong version.
+    loads, owner = [0] * parts, {}
+    for key, count in collections.Counter(r[:3] for r in rows).most_common():
+        part = loads.index(min(loads))
+        owner[key] = part
+        loads[part] += count + 1
+    return [r for r in rows if owner[r[:3]] == first]
+
+
 def test():
     """Names that have no row are refused, alone and beside others."""
     rows, bad = [("one", 1), ("two", 2), ("one", 3)], 0
@@ -3320,6 +3330,11 @@ def test():
         if got != want:
             bad += 1
             print(f"wrong: {units}: {got}")
+    for n in (1, 2, 3, 4, 6):
+        groups = [shard(ROWS, i, n) for i in range(n)]
+        if (collections.Counter(r for group in groups for r in group) != collections.Counter(ROWS)
+                or sum(len({r[:3] for r in group}) for group in groups) != len({r[:3] for r in ROWS})):
+            raise SystemExit(f"lost, duplicated or split a function in {n} parts")
     print(f"7 lists of names, {bad} wrong")
     return bool(bad)
 
@@ -3327,8 +3342,8 @@ def test():
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
-    cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth function from the Kth on")
+    cli.add_argument("--jobs", type=int, default=min(8, len(os.sched_getaffinity(0))) if hasattr(os, 'sched_getaffinity') else 4)
+    cli.add_argument("units", nargs="*", help="only these; MUTANTS=K/N selects part K of N balanced by function")
     cli.add_argument("--test", action="store_true", help="only try which names of units are refused")
     args = cli.parse_args()
     if args.test:
@@ -3341,9 +3356,7 @@ def main():
         if not 0 <= first < parts:
             raise ValueError(f"no part {part}")
         print(f"part {first} of 0 to {parts - 1}, {len(rows)} wrong versions in all")
-        # The rows of one function stay together, for its right version is proved once.
-        functions = {key: at for at, key in enumerate(dict.fromkeys(r[:3] for r in rows))}
-        rows = [r for r in rows if functions[r[:3]] % parts == first]
+        rows = shard(rows, first, parts)
     # One row of each function, then the second ones, so that few wait for the same right version.
     turn = collections.Counter()
     turns = [turn.update([r[:3]]) or turn[r[:3]] for r in rows]

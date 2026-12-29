@@ -517,6 +517,8 @@ def operations(row, path, names, forwarded=False):
                     weak.append((f"unsafe fn {name}", None, ""))
             elif definition and own is not False:
                 (sure if own and kind != "raw" else weak).append((f"unsafe fn {name}", None, ""))
+            elif forwarded and not definition:
+                weak.append((f"method {name}", None, ""))
         elif what == "call":
             parts = name.split("::")
             short = "::".join(re.sub(r"<.*", "", p) for p in parts[-2:])
@@ -543,6 +545,9 @@ def operations(row, path, names, forwarded=False):
                 sure.append((f"{short}", None, ""))
             elif parts[0] not in ("Ghost", "Tracked"):
                 calls.append((f"call {name}", None, ""))
+    # A known pointer access must not hide a second, unresolved obligation.
+    if forwarded and (weak or calls):
+        return sure, True
     # What is left is a name that a macro makes, or a parameter of one.
     weak = weak or calls
     # rustc accepts no unsafe block without an unsafe operation, so a single
@@ -699,13 +704,14 @@ def ledger(facts, unit_list, root=ROOT, notes=""):
     # Splitting an entry leaves its parameter accesses in a Rust function.
     # Only an unchanged argument list and the same stated contract carry the
     # C boundary across that call. Do not mark the Rust function exported.
-    entries, forwarded, numeric = set(), set(), {}
+    entries = {}
     for path, fact in facts.items():
         for row in fact['rows']:
             if row['kind'] != 'unsafe-block' or row['function'] is None:
                 continue
             entry = fact['functions'][row['function']]
-            if not (entry['exported'] and entry['unsafe'] and entry['forwards'] and entry['condition']):
+            if not (entry['exported'] and entry['unsafe'] and entry['forwards'] and entry['condition']
+                    and entry['formals'] and not entry['trusted']):
                 continue
             calls = [name for what, name, _ in row['ops'] if what == 'call']
             if len(calls) != 1:
@@ -713,15 +719,12 @@ def ledger(facts, unit_list, root=ROOT, notes=""):
             unsafe, definition = names.function(path, calls[0])
             if unsafe and definition['target']:
                 source, target = definition['target']
-                callee = (source, facts[source]['functions'].index(target))
-                caller = (path, row['function'])
-                if target['exported'] or target['symbol'] or not target['condition']:
+                if (target['exported'] or target['symbol'] or target['trusted'] or target['ghost']
+                        or target['formals'] != entry['formals'] or target['condition'] != entry['condition']
+                        or target['requires'] != entry['requires']):
                     continue
-                if target['condition'] == entry['condition']:
-                    entries.add(caller)
-                    forwarded.add(callee)
-                elif entry['plain'] and target['plain']:
-                    numeric[caller] = callee
+                entries[path, row['function']] = (source, facts[source]['functions'].index(target))
+    forwarded = set(entries.values())
 
     def places(path, cfg, macro, depth=0):
         """(unit, targets, all cfg) of every way in which code is compiled."""
@@ -764,9 +767,8 @@ def ledger(facts, unit_list, root=ROOT, notes=""):
             flags = "" if () in flags or not flags else " | ".join(sorted(" ".join(f) for f in flags))
             function = fact["functions"][row["function"]] if row["function"] is not None else None
             current = (path, row['function']) if function else None
-            ops, weak = operations(row, path, names, current in forwarded)
-            if row['kind'] == 'unsafe-block' and current in entries and len(ops) == 1 and not ops[0][1]:
-                ops = [(ops[0][0], 'D', 'unchanged contract from the C caller')]
+            ops, weak = operations(row, path, names)
+            target = entries.get(current) if row['kind'] == 'unsafe-block' and len(ops) == 1 else None
             counted = collections.Counter(t for t, *_ in ops)
             if row["kind"] == "unsafe-extern":
                 listed = [n for w, n, _ in row["ops"] if w == "declares"]
@@ -782,6 +784,21 @@ def ledger(facts, unit_list, root=ROOT, notes=""):
                 condition, source = function["condition"], "contract of the function around it"
             kind_class, basis, confidence = classify(row, function, ops, weak)
             state = status(row, fact["functions"], assumed, path, names)
+            # Keep the ordinary judgement until annotations and every body row are available.
+            proposal = None
+            if current in forwarded and row['kind'] == 'unsafe-block':
+                proposal = classify(row, function, *operations(row, path, names, forwarded=True))
+            elif (function and function['exported'] and function['forwards'] and basis == 'system call'
+                  and len(ops) == 1 and ops[0][0].startswith('unsafe fn ')):
+                # The independent syscall rule must not bypass the thin-entry checks.
+                proposal = (kind_class, basis, confidence)
+                kind_class, basis, confidence = classify(row, function, [], True)
+            elif target and kind_class == 'unknown':
+                proposal = ('D', 'unchanged contract from the C caller', 'medium')
+            if proposal:
+                c, reason, level = proposal
+                proposal = {'class': c, 'basis': reason, 'confidence': level,
+                            'provable': provable(row, function, state, c, reason)}
             rows.append({
                 "location": f"{path}:{row['line']}", "function": row["path"] or "-", "component": path.split("/")[1].removeprefix("velc-"),
                 "units": " ".join(shown) or "-", "arch": arch, "context": context, "flags": flags, "kind": row["kind"],
@@ -789,7 +806,7 @@ def ledger(facts, unit_list, root=ROOT, notes=""):
                 "external input": "unknown", "verus": state, "class": kind_class, "provable": provable(row, function, state, kind_class, basis),
                 "basis": basis, "confidence": confidence, "decided by": "machine", "checked by": "",
                 "key": key[path, number], "_digest": function["digest"] if function else "-",
-                "_function": current, "_forwarded": current in forwarded, "_numeric": numeric.get(current),
+                "_function": current, "_target": target, "_proposal": proposal,
                 "_arches": set(found), "_place": (path, row["line"], row["column"]), "_macro": row["macro"]})
     return rows
 
@@ -851,15 +868,29 @@ def annotate(rows, text):
 def contracts(rows):
     """An internal unsafe function asks its callers for what its body needs."""
     inside = collections.defaultdict(list)
+    blocked = set()
     for row in rows:
         if row["kind"] in ("unsafe-block", "asm") and row["_function"]:
             inside[row["_function"]].append(row)
+        elif row['kind'] != 'unsafe-fn' or (row['decided by'] != 'machine' and row['class'] == 'unknown'):
+            blocked.add(row['_function'])
+
+    # Accept the call and the parameter origins together, never over a reading.
+    def proposed(r):
+        return r['_proposal'] if r['_proposal'] and r['decided by'] == 'machine' else r
+
+    for entry in rows:
+        target = entry['_target']
+        if not target or target in blocked or not inside[target]:
+            continue
+        needs = inside[target]
+        if proposed(entry)['class'] == 'D' and all(proposed(r)['class'] != 'unknown' for r in needs):
+            for r in [entry, *needs]:
+                r.update(proposed(r))
+
     for row in rows:
         needs = inside[row["_function"]] if row["kind"] == "unsafe-fn" and row["basis"] == CALLERS else []
         if not needs or any(r["class"] == "unknown" for r in needs):
-            if row['basis'] == CALLERS and row['_forwarded']:
-                row.update({'class': 'D', 'basis': 'unchanged contract from the C caller', 'confidence': 'medium',
-                            'provable': 'boundary: C caller, who has to keep this contract'})
             continue
         row["class"] = "+".join(sorted({c for r in needs for c in r["class"].split("+")}))
         row["basis"], row["confidence"] = "what its body needs, whose places are all judged", "medium"
@@ -869,15 +900,6 @@ def contracts(rows):
         elif row['provable'] == 'unknown' and row['class'] == 'D' and all(w.startswith('boundary:') for w in ways):
             reasons = (w.removeprefix('boundary: ') for w in sorted(ways))
             row['provable'] = 'boundary: ' + '; '.join(dict.fromkeys(r for w in reasons for r in w.split('; ')))
-
-    # A numeric entry can pass a boundary operation on without any pointer in its signature.
-    targets = {r['_function']: r for r in rows if r['kind'] == 'unsafe-fn'}
-    for row in rows:
-        target = targets.get(row['_numeric'])
-        if (target and row['kind'] == 'unsafe-block' and row['class'] == 'unknown' and
-                target['class'] == 'D' and target['provable'].startswith('boundary:')):
-            row.update({'class': 'D', 'basis': 'unchanged arguments to a boundary operation',
-                        'confidence': 'medium', 'provable': target['provable']})
 
 
 def place_of(row):

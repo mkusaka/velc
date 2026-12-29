@@ -53,6 +53,8 @@ struct Function {
     /// Takes numbers only.
     plain: bool,
     forwards: bool,
+    /// Ordered bindings with their types, for comparison across a thin entry.
+    formals: Vec<String>,
     condition: String,
     digest: String,
     /// The signature with its whole contract of a trusted function; all of a specification.
@@ -193,7 +195,7 @@ fn forwards(sig: &Signature, body: &Block) -> bool {
     let [Stmt::Expr(Expr::Call(c), _)] = u.block.stmts.as_slice() else {
         return false;
     };
-    matches!(&*c.func, Expr::Path(_))
+    matches!(&*c.func, Expr::Path(p) if p.qself.is_none())
         && !c.args.is_empty()
         && sig.inputs.len() == c.args.len()
         && sig.inputs.iter().zip(&c.args).all(|(input, arg)| {
@@ -201,7 +203,9 @@ fn forwards(sig: &Signature, body: &Block) -> bool {
                 return false;
             };
             matches!((&*p.pat, arg), (verus_syn::Pat::Ident(i), Expr::Path(a))
-                if i.by_ref.is_none() && i.subpat.is_none() && a.path.is_ident(&i.ident))
+                if input.tracked.is_none() && p.attrs.is_empty() && i.by_ref.is_none()
+                    && i.subpat.is_none() && a.attrs.is_empty() && a.qself.is_none()
+                    && a.path.is_ident(&i.ident))
         })
 }
 
@@ -618,6 +622,17 @@ impl Scan<'_> {
             raw,
             plain: plain(sig),
             forwards: block.is_some_and(|b| forwards(sig, b)),
+            formals: if sig.unsafety.is_some()
+                && sig.variadic.is_none()
+                && sig.generics.params.is_empty()
+            {
+                sig.inputs
+                    .iter()
+                    .map(|p| p.to_token_stream().to_string())
+                    .collect()
+            } else {
+                vec![]
+            },
             condition: condition.clone(),
             digest: digest(&whole),
             contract: if verifier(attrs, "external_body").is_some() {
@@ -1010,6 +1025,7 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             raw: matches!(&f.sig.output, verus_syn::ReturnType::Type(_, _, _, ty) if depth(ty) > 0),
                             plain: false,
                             forwards: false,
+                            formals: vec![],
                             condition: String::new(),
                             digest: String::new(),
                             contract: String::new(),
@@ -1405,7 +1421,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"forwards\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"place\":[{},{},{},{},{},{}]}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"forwards\":{},\"formals\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"place\":[{},{},{},{},{},{}]}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1418,6 +1434,7 @@ impl Found {
                 f.raw,
                 f.plain,
                 f.forwards,
+                json::texts(&f.formals),
                 json::text(&f.condition),
                 json::text(&f.digest),
                 json::text(&f.contract),

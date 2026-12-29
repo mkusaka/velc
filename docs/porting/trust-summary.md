@@ -43,19 +43,19 @@ Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test,
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 6 | 318 | 0 | 458 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 1 | 0 | 1 | 1 | 22 | 490 | 38 | 2 | 34 | 195 | 128 | 2 | 2497 | 11 | 3422 |
-| **all** | 423 | 37 | 1 | 1 | 77 | 633 | 38 | 2 | 73 | 206 | 133 | 14 | 3319 | 11 | 4968 |
+| unverified | 1 | 0 | 1 | 1 | 22 | 490 | 38 | 2 | 34 | 200 | 128 | 2 | 2492 | 11 | 3422 |
+| **all** | 423 | 37 | 1 | 1 | 77 | 633 | 38 | 2 | 73 | 211 | 133 | 14 | 3314 | 11 | 4968 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 531 | 11 | 0 | 48 | 0 | 139 | 729 |
+| verus | 531 | 11 | 0 | 48 | 0 | 140 | 730 |
 | other | 3 | 4 | 4 | 81 | 0 | 734 | 826 |
 | boundary | 385 | 148 | 2 | 329 | 0 | 2537 | 3401 |
-| unknown | 0 | 0 | 0 | 0 | 0 | 12 | 12 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 
-Provable with Verus and not proven: 198.
+Provable with Verus and not proven: 199.
 
 ## x86_64: unsafe blocks, functions, implementations and extern blocks
 
@@ -66,23 +66,23 @@ Provable with Verus and not proven: 198.
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 6 | 305 | 0 | 445 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 0 | 0 | 1 | 1 | 28 | 499 | 38 | 2 | 34 | 195 | 128 | 2 | 2607 | 11 | 3546 |
-| **all** | 370 | 37 | 1 | 1 | 83 | 643 | 38 | 2 | 73 | 206 | 133 | 14 | 3420 | 11 | 5032 |
+| unverified | 0 | 0 | 1 | 1 | 28 | 499 | 38 | 2 | 34 | 200 | 128 | 2 | 2602 | 11 | 3546 |
+| **all** | 370 | 37 | 1 | 1 | 83 | 643 | 38 | 2 | 73 | 211 | 133 | 14 | 3415 | 11 | 5032 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 478 | 11 | 0 | 48 | 0 | 127 | 664 |
+| verus | 478 | 11 | 0 | 48 | 0 | 128 | 665 |
 | other | 3 | 5 | 4 | 81 | 0 | 750 | 843 |
 | boundary | 388 | 150 | 2 | 316 | 0 | 2657 | 3513 |
-| unknown | 0 | 0 | 0 | 0 | 0 | 12 | 12 |
+| unknown | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 
-Provable with Verus and not proven: 186.
+Provable with Verus and not proven: 187.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 1752 by machine (11 of them unknown), 3539 by reading, 51 after an attempted proof.
+Classes of shipped unsafe code: 1738 by machine (11 of them unknown), 3553 by reading, 51 after an attempted proof.
 
 No safety condition is written: unsafe-block 989, unsafe-extern 179, unsafe-fn 396, unsafe-impl 3.
 

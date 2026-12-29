@@ -647,6 +647,7 @@ static int M104(void)
 		if (aio_read(&cb)) _exit(9);
 		while (aio_error(&cb) == EINPROGRESS);
 		close(fd);
+		if (aio_error(&cb) || aio_return(&cb)) _exit(9);
 		if (pipe(p) || p[0] != fd || write(p[1], "x", 1) != 1) _exit(9);
 		if (aio_read(&cb)) _exit(9);
 		while (aio_error(&cb) == EINPROGRESS);
@@ -696,12 +697,13 @@ int main(int argc, char **argv)
 		if (argc > 1 && strcmp(argv[1], all[i].name)) continue;
 		int st;
 		pid_t p = fork();
+		if (p < 0) return 2;
 		if (!p) {
 			setrlimit(RLIMIT_CORE, &(struct rlimit){0, 0});
 			alarm(all[i].f == M64 || all[i].f == M19 ? 100 : 10);
 			_exit(all[i].f() == 1 ? 0 : 1);
 		}
-		waitpid(p, &st, 0);
+		while (waitpid(p, &st, 0) != p) if (errno != EINTR) return 2;
 		printf("%s %s", all[i].name, st ? "wrong" : "right");
 		if (WIFSIGNALED(st)) printf(" signal %d", WTERMSIG(st));
 		putchar('\n');
