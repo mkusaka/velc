@@ -20,7 +20,10 @@ tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sd
 
 Full CI runs all of this together with `make check` and the applications on x86-64
 (`.github/workflows/ci.yml`). One job builds the SDK; the others audit and test those
-same files. The bounded checks need only Kani and the pinned sources. `MUTANTS=K/N`
+same files. The SDK and test references travel separately from the pinned Rust
+and Verus tools. Applications take only the former, handwritten mutants only
+the latter. The bounded checks need only Kani and the pinned sources. The
+musl bug cases run without concurrent suites on their machine. `MUTANTS=K/N`
 selects part K of N, keeping each function with its positive control and balancing
 by the number of versions. `passed` requires all jobs except for unchecked prose
 or a commit on main with successful full evidence on a check branch.

@@ -325,29 +325,45 @@ jobs:
           JOBS=2 tools/aarch64/refs.sh "$WORK/refs" "$mode" & refs=$!
           tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
           wait "$refs"
-      - name: Pack
+      - name: Pack the verifier and compiler
         run: |
           cd "$HOME"
-          # Distribute the release directory, not the compiler build tree or duplicate sources.
-          tar -c -I 'zstd -T2 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
+          # Only building Verus from source needs the compiler development components.
+          components=$(rustup component list --installed --toolchain 1.100.1)
+          for tool in rustc-dev llvm-tools; do
+            if grep -q "^$tool-" <<<"$components"; then rustup component remove --toolchain 1.100.1 "$tool"; fi
+          done
+          release=$(cat "$WORK/verus.path")
+          "$release/verus" --version
+          # Main also leaves a complete standalone cache for work.yml, including Kani.
+          extra=()
+          if [[ $GITHUB_REF == refs/heads/main ]]; then extra+=(velc-aarch64/refs); fi
+          tar -c -I 'zstd -T4 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
               --exclude='.rustup/toolchains/stable-*' --exclude=velc-aarch64/refs/kani.tgz \
               --exclude=velc-aarch64/refs/musl-tree --exclude=velc-aarch64/refs/musl-build \
-              velc-aarch64/verus.path velc-aarch64/verus/verus/source/target-verus/release \
-              velc-aarch64/refs .cargo/registry .rustup/toolchains
+              velc-aarch64/verus.path "${release#"$HOME/"}" .cargo/registry/cache .cargo/registry/index \
+              .rustup/toolchains "${extra[@]}"
       - name: Build the SDK once, separate from the tools left for work.yml
         if: needs.tested.outputs.run == ''
         run: |
           tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" library
-          tar -c -I 'zstd -T2 -1' -C "$WORK/run" -f "$RUNNER_TEMP/library.tar.zst" objs sdk log
+          tar -c -I 'zstd -T4 -3' -C "$WORK" -f "$RUNNER_TEMP/library.tar.zst" \
+              run/objs run/sdk run/log refs/musl-prefix refs/libc-test refs/apps refs/verus-tla
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.tested.outputs.run == ''
+        with:
+          name: aarch64-library
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          path: ${{ runner.temp }}/library.tar.zst
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aarch64-tools
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-          path: |
-            ${{ runner.temp }}/tools.tar.zst
-            ${{ runner.temp }}/library.tar.zst
+          path: ${{ runner.temp }}/tools.tar.zst
       - name: Leave the tools to work.yml
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -382,18 +398,31 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.groups != 'apps'
         with:
           name: aarch64-tools
           path: ${{ runner.temp }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.groups != 'mutants'
+        with:
+          name: aarch64-library
+          path: ${{ runner.temp }}
       - name: Unpack and prepare the machine
         run: |
-          tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
-          rm "$RUNNER_TEMP/tools.tar.zst"
+          mkdir -p "$WORK/refs"
+          if [[ '${{ matrix.groups }}' == apps ]]; then
+            # Apps use only the two SDKs and application sources.
+            echo "$WORK" >"$WORK/verus.path"
+          else
+            tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
+            rm "$RUNNER_TEMP/tools.tar.zst"
+          fi
+          if [[ '${{ matrix.groups }}' != mutants ]]; then
+            tar -x -C "$WORK" -f "$RUNNER_TEMP/library.tar.zst"
+          fi
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
-          mkdir -p "$WORK/run"
-          tar -x -C "$WORK/run" -f "$RUNNER_TEMP/library.tar.zst"
       - name: Prove or compare with musl
         run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -419,12 +448,17 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: aarch64-library
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
           name: aarch64-tools
           path: ${{ runner.temp }}
       - name: Unpack and prepare the machine
         run: |
           tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
+          tar -x -C "$WORK" -f "$RUNNER_TEMP/library.tar.zst" refs/musl-prefix
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
       - name: Try the mutants for four minutes
