@@ -2425,8 +2425,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::empty_word",
-      "sigmask::app_signals"
+      "thread::mask::empty_word",
+      "thread::mask::app_signals"
     ],
     "property": "Empty and full application signal words with internal numbers excluded.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
@@ -2440,12 +2440,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::status_signal",
-      "sigmask::mutable_signal",
-      "sigmask::signal_index",
-      "sigmask::insert",
-      "sigmask::remove",
-      "sigmask::contains"
+      "thread::mask::status_signal",
+      "thread::mask::mutable_signal",
+      "thread::mask::signal_index",
+      "thread::mask::insert",
+      "thread::mask::remove",
+      "thread::mask::contains"
     ],
     "property": "Range, reserved mask, bit indexing, update and query policies.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
@@ -2459,9 +2459,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::unite",
-      "sigmask::intersect",
-      "sigmask::is_empty"
+      "thread::mask::unite",
+      "thread::mask::intersect",
+      "thread::mask::is_empty"
     ],
     "property": "Set operations on the native signal word.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
@@ -2475,10 +2475,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::public_word",
-      "sigmask::valid_how",
-      "sigmask::status_code",
-      "sigmask::errno_code"
+      "thread::mask::public_word",
+      "thread::mask::valid_how",
+      "thread::mask::status_code",
+      "thread::mask::errno_code"
     ],
     "property": "Filtering, how classification and status conventions.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
@@ -2491,7 +2491,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::errno_code"
+      "thread::mask::errno_code"
     ],
     "property": "Linux syscall error classification for process/same-thread signal requests.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
@@ -3242,8 +3242,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::__libc_current_sigrtmin",
-      "sigmask::__libc_current_sigrtmax"
+      "c::signal::__libc_current_sigrtmin",
+      "c::signal::__libc_current_sigrtmax"
     ],
     "property": "The actual C bounds return 35 and 64, after excluding the three reserved kernel real-time numbers.",
     "trust": "Linux x86-64 numbering and musl reservation policy are external facts.",
@@ -9417,11 +9417,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::queue_head",
-      "sigmask::queue_word",
-      "sigmask::queue_args",
-      "sigmask::app_signals",
-      "sigmask::errno_code"
+      "thread::mask::queue_head",
+      "thread::mask::queue_word",
+      "thread::mask::queue_args",
+      "thread::mask::app_signals",
+      "thread::mask::errno_code"
     ],
     "property": "Checked true queue struct sender/status rendering, signed argument words and reserved-signal exclusion in temporary kernel mask.",
     "trust": "SysV sigval union transport, raw saved-mask syscall and kernel destination/delivery/restore semantics.",
@@ -10332,7 +10332,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sigmask::group_target"
+      "thread::mask::group_target"
     ],
     "property": "Only nonnegative group arguments are converted to their negation, including zero, and negative inputs are rejected before native kill.",
     "trust": "Existing kill syscall ABI, kernel ownership and errno effects.",

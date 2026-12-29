@@ -55,7 +55,7 @@ M59	files	both	src/temp/__randname.c; velc-temp	names from the clock and the num
 M60	files	both	src/misc/mntent.c; velc-mntent	a buffer of no or negative size: reads old bytes	null, ERANGE	bug	C11 7.1.4p1: an argument with an invalid value is undefined	keep	tests/aarch64/gaps/texts.c
 M61	memory	both	src/mman/{mmap,munmap,mremap}.c; velc-lock/src/vm.rs	waits for users of shared memory	the same	none	fixed by 0533cb55; base.tsv still said "open"	none left	tests/aarch64/gaps/forks.c
 M62	memory	both	src/legacy/valloc.c; velc-alloc	aligns to the page of the kernel	the same	none	fixed by ed509e3e; net.tsv still said "open"	none left	none: needs a kernel with larger pages
-M63	signals	both	src/signal/sigqueue.c; velc-sigmask	goes on if the mask cannot be read	returns the error	none	the kernel cannot fail there	follow musl when the code moves	tests/threadclock-sigqueue
+M63	signals	both	src/signal/sigqueue.c; velc-thread/src/mask.rs	goes on if the mask cannot be read	returns the error	none	the kernel cannot fail there	follow musl when the code moves	tests/threadclock-sigqueue
 M64	string	both	src/string/wcswidth.c; velc-string/src/width.rs	a sum above INT_MAX overflows	-1	bug	signed overflow, C11 6.5p5	keep	tests/width
 M65	network	both	src/network/sendmsg.c; velc-msg	a last control header without data keeps its padding, and the kernel gives EINVAL if that is not zero	clears it	bug	POSIX sendmsg has no such error, and a program cannot know the padding	keep	tests/aarch64/gaps/bounds.c
 M66	network	both	src/network/sendmsg.c, recvmsg.c; velc-msg	a null pointer with a length, or a null message, crashes	EFAULT	bug	C11 7.1.4p1: an argument with an invalid value is undefined	keep	tests/aarch64/gaps/bounds.c

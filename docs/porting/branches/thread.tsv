@@ -162,7 +162,7 @@ src/thread/pthread_setcancelstate.c:__pthread_setcancelstate	velc-thread_unit/sr
 src/thread/pthread_setcanceltype.c:pthread_setcanceltype	velc-thread_unit/src/cancel_modes.rs:pthread_setcanceltype	3	same	tests/aarch64/threads/cancel.c	
 src/thread/pthread_testcancel.c:__pthread_testcancel	velc-thread_unit/src/cancel_modes.rs:pthread_testcancel	0	same	tests/aarch64/threads/cancel.c	
 src/thread/pthread_setspecific.c:pthread_setspecific	velc-thread/src/keys.rs:key_set	1	intended: EINVAL for a key from 128, with which musl writes beyond its table	none: undefined for the caller	
-src/thread/pthread_sigmask.c:pthread_sigmask	velc-sigmask/src/standalone.rs:pthread_sigmask	5	same	tests/aarch64/gaps/ids.c	
+src/thread/pthread_sigmask.c:pthread_sigmask	velc-thread/src/mask.rs:pthread_sigmask	5	same	tests/aarch64/gaps/ids.c	
 src/thread/pthread_spin_destroy.c:pthread_spin_destroy	velc-thread_sync_extra/src/standalone.rs:pthread_spin_destroy	0	same	verification/orders.py	spin2, spin3
 src/thread/pthread_spin_init.c:pthread_spin_init	velc-thread_sync_extra/src/standalone.rs:pthread_spin_init	0	same	verification/orders.py	spin2, spin3
 src/thread/pthread_spin_lock.c:pthread_spin_lock	velc-thread_sync_extra/src/standalone.rs:pthread_spin_lock	2	same	verification/orders.py	spin2, spin3

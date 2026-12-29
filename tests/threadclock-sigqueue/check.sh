@@ -6,7 +6,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -O2 -fPIE -Wall -Wextra -Werror -c tests/threadclock-sigqueue/smoke.c -o "$d/app.o"
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
-grep -Fq 'libvelc.a(sigmask-' "$d/map"
+grep -Fq 'libvelc.a(velc_c-sigqueue' "$d/map"
 grep -Fq 'libvelc.a(thread_meta-' "$d/map"
 [[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$d/velc"|grep -Eq 'NEEDED|INTERP'
