@@ -132,7 +132,6 @@ unit wintparse	velc-text	3	16
 unit wordexp	velc-misc	3	20		starts a shell and needs users and patterns
 unit x87round	velc-math	3	14		
 unit xattr	velc-os	2	8		
-shared contract	velc-base	1	1		
 shared gate	velc-thread	2	5	cancel	a cancellation point needs the thread; the plain calls are in velc-base
 shared math	velc-math	3	11		
 shared mem	velc-bytes	1	3		

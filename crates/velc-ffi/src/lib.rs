@@ -12,9 +12,6 @@
 )))]
 compile_error!("velc requires Linux x86_64 or AArch64 with LP64 pointers");
 
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
 mod extent;
 #[cfg(target_arch = "aarch64")]
 mod lanes;
@@ -29,6 +26,7 @@ mod strings;
 mod ctype;
 
 use velc_base::caller;
+use velc_base::defined;
 
 #[path = "../../velc-sort/src/lib.rs"]
 mod sort;

@@ -1,9 +1,6 @@
 //! `errno` for a unit that does not define it.
 #![allow(dead_code)]
-#[allow(clippy::duplicate_mod)] // Macros only, for each file that needs them.
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
+use crate::linked;
 #[cfg(verus_keep_ghost)]
 use crate::words::own_errno;
 use vstd::prelude::*;

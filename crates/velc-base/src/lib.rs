@@ -12,6 +12,7 @@ pub mod block;
 pub mod buffer;
 pub mod caller;
 pub mod clock;
+mod contracts;
 pub mod environment;
 pub mod errno;
 pub mod files;

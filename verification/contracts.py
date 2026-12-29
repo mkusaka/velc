@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that calls between units rest on the entries of crates/velc-contract.
+"""Check that calls between units rest on the entries of velc-base.
 
 usage: contracts.py            write docs/porting/contracts.tsv
        contracts.py --check    fail if it is out of date
@@ -24,7 +24,7 @@ import tempfile
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/ledger"))
-PLACE = "crates/velc-contract/src/lib.rs"
+PLACE = "crates/velc-base/src/contracts.rs"
 TABLE = "docs/porting/contracts.tsv"
 PENDING = "docs/porting/contracts-pending.tsv"
 HIDDEN = ("add sub mul div rem neg not bitand bitor bitxor shl shr eq ne partial_cmp cmp lt le gt ge index index_mut "
@@ -42,7 +42,7 @@ def entries(text):
     for block in re.findall(r"^plain! \{\n(.*?)^\}", text, re.S | re.M):
         for name in re.findall(r"^\s*(\w+)\(", block, re.M):
             found[name] = "plain" if name not in found else "twice"
-    for macro, kind, name in re.findall(r"macro_rules! (\w+) \{\s*\(\$side:ident\) => \{\s*\$side! \{\s*(safe |plain )?fn (\w+)\(", text):
+    for macro, kind, name in re.findall(r"macro_rules! (\w+) \{\s*\(\$side:ident\) => \{\s*\$crate::\$side! \{\s*(safe |plain )?fn (\w+)\(", text):
         if macro != name or name in found:
             raise SystemExit(f"{PLACE}: the entry {macro} is for {name}")
         found[name] = kind.strip() or "unsafe"
@@ -306,10 +306,14 @@ def wrong():
             raise SystemExit(f"{path}: {other!r} was refused for another reason: {error}")
         raise SystemExit(f"{path}: {other!r} was accepted")
     with tempfile.TemporaryDirectory() as scratch:
+        # Exercise the exported macros from a different crate, as in the library.
+        library = pathlib.Path(scratch) / "libentries.rlib"
+        subprocess.run(["rustc", "--crate-name", "entries", "--crate-type", "rlib", "--edition", "2024",
+                        "-o", str(library), str(ROOT / PLACE)], cwd=ROOT, check=True)
         for definition in REFUSED:
             file = pathlib.Path(scratch) / "one.rs"
-            file.write_text(f'#![no_std]\n#[macro_use]\n#[path = "{ROOT / PLACE}"]\nmod contracts;\n{definition}\ndefined! {{ sqrt }}\n')
-            run = subprocess.run(["rustc", "--crate-type", "lib", "--edition", "2024", "--emit", "metadata", "-o", f"{scratch}/one", str(file)],
+            file.write_text(f'#![no_std]\nuse entries::defined;\n{definition}\ndefined! {{ sqrt }}\n')
+            run = subprocess.run(["rustc", "--crate-type", "lib", "--edition", "2024", "--extern", f"entries={library}", "--emit", "metadata", "-o", f"{scratch}/one", str(file)],
                                  cwd=ROOT, text=True, capture_output=True)
             if (run.returncode == 0) != (definition is REFUSED[0]) or run.returncode and "E0308" not in run.stderr:
                 raise SystemExit(f"rustc on {definition!r}: {run.stderr or 'accepted'}")

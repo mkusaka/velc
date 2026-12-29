@@ -4,10 +4,8 @@
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{sqrt32, sqrt64};
+use velc_base::defined;
 use vstd::prelude::*;
-#[macro_use]
-#[path = "../../velc-contract/src/lib.rs"]
-mod contracts;
 defined! { sqrt }
 
 verus! {
