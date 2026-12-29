@@ -176,6 +176,7 @@ core::arch::global_asm!(
 use velc_base::defined;
 defined! { sqrt }
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn sqrt(x: f64) -> f64 {
     velc_math::sqrt::root64(x)

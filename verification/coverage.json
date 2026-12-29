@@ -9389,8 +9389,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "csqrt::complex_kind",
-      "csqrt::sign64"
+      "velc_math::csqrt::complex_kind",
+      "velc_math::csqrt::sign64"
     ],
     "property": "The actual binary64 path uses checked NaN/infinity priority and exact payload-preserving signs.",
     "trust": "Hardware comparisons, signed-zero detection, ABI and SSE execution, plus owned hypot/sqrt, are native-tested. Exact real overflow bound is separate.",
@@ -9402,10 +9402,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "csqrt::complex_kind",
-      "csqrt::sign32",
-      "csqrt::unpack32",
-      "csqrt::pack32"
+      "velc_math::csqrt::complex_kind",
+      "velc_math::csqrt::sign32",
+      "velc_math::csqrt::unpack32",
+      "velc_math::csqrt::pack32"
     ],
     "property": "The actual packed f32 complex lanes, sign/payload bits and exceptional priority are checked.",
     "trust": "x86 ABI, widening, final rounding and hardware arithmetic are natively tested, not proved.",

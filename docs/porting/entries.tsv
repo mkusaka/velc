@@ -1208,10 +1208,10 @@ csinhl	aarch64	quad	code	-	velc_quad::complex::sinh
 csinhl	x86_64	x87round	code	-	csinh
 csinl	aarch64	quad	code	-	velc_quad::complex::sinh
 csinl	x86_64	x87round	code	-	csinhl
-csqrt	aarch64	csqrt	code	-	hypot sqrt
-csqrt	x86_64	csqrt	code	-	hypot sqrt
-csqrtf	aarch64	csqrt	code	-	velc_csqrt::csqrtf
-csqrtf	x86_64	csqrt	code	-	hypot sqrt
+csqrt	aarch64	velc_c	code	-	hypot sqrt
+csqrt	x86_64	velc_c	code	-	hypot sqrt
+csqrtf	aarch64	velc_c	code	-	hypot sqrt
+csqrtf	x86_64	velc_c	code	-	hypot sqrt
 csqrtl	aarch64	quad	code	-	velc_quad::complex::sqrt
 csqrtl	x86_64	x87round	code	-	csqrt
 ctan	aarch64	cexp	code	-	cos exp sin sinh sqrt tan

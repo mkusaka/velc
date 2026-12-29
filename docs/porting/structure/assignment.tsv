@@ -17,7 +17,6 @@ unit crypt	velc-misc	3	21		password hashes; only programs use them
 unit cryptmd5	velc-misc	3	21		as crypt
 unit cryptsha256	velc-misc	3	21		as crypt
 unit cryptsha512	velc-misc	3	21		as crypt
-unit csqrt	velc-math	3	13		
 unit dirfd	velc-os	2	9		
 unit dl	velc-misc	3	21		dlerror and the small dlopen of libc.a; velc-ldso stands above
 unit dup	velc-bytes	1	3		

@@ -10,7 +10,7 @@ atfork	velc_process	atfork/crates/velc-process/src/standalone.rs	atfork/crates/v
 avl	velc_avl	avl/crates/velc-avl/src/standalone.rs	avl/crates/velc-avl/src/standalone.rs	crates/velc-avl/src/standalone.rs
 cbrt	velc_cbrt	cbrt/standalone.rs	cbrt/cbrt.rs	crates/velc-math/src/cbrt.rs
 complex	velc_complex	complex/standalone.rs	complex/standalone.rs	crates/velc-complex/src/standalone.rs
-csqrt	velc_csqrt	csqrt/standalone.rs	csqrt/standalone.rs	crates/velc-csqrt/src/standalone.rs
+csqrt	velc_math	csqrt/crates/velc-math/src/lib.rs	csqrt/crates/velc-math/src/csqrt.rs	crates/velc-math/src/csqrt.rs
 decomp-values	velc_math_decomp	decomp-values/lib.rs	decomp-values/decomp.rs	crates/velc-math/src/decomp.rs
 dl	velc_dl	dl/crates/velc-dl/src/standalone.rs	dl/crates/velc-dl/src/standalone.rs	crates/velc-dl/src/standalone.rs
 erf	velc_erf	erf/standalone.rs	erf/standalone.rs	crates/velc-erf/src/standalone.rs

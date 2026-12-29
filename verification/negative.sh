@@ -733,12 +733,12 @@ done
 echo 'PASS exp2 intentional proof failure, no emitted object'
 
 # Replacing the imaginary sign source by the magnitude sign changes complex bits.
-stage_suffix_owner csqrt csqrt
-sed -i '/^ let r=(a\&0x7fff_ffff)|(b\&0x8000_0000);$/s/(b\&0x8000_0000)/(a\&0x8000_0000)/' "$temp/csqrt/standalone.rs"
-! cmp -s crates/velc-csqrt/src/standalone.rs "$temp/csqrt/standalone.rs"
-if verus --output-json --compile --crate-name velc_csqrt --crate-type lib \
+work=$(stage_verifier_sources "$temp/csqrt" math)
+sed -i '/^ let r=(a\&0x7fff_ffff)|(b\&0x8000_0000);$/s/(b\&0x8000_0000)/(a\&0x8000_0000)/' "$work/csqrt.rs"
+! cmp -s crates/velc-math/src/csqrt.rs "$work/csqrt.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/csqrt.o" "$temp/csqrt/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/csqrt.o" "$work/lib.rs" \
     >"$temp/csqrt.json" 2>"$temp/csqrt.stderr"; then exit 1; fi
 test ! -e "$temp/csqrt.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/csqrt.stderr"

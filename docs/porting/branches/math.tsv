@@ -81,8 +81,8 @@ complex/csinh.c:csinh	crates/velc-cexp/src/csinh.rs:csinh	16	same	tests/math-edg
 complex/csinhf.c:csinhf	crates/velc-cexp/src/csinh.rs:csinhf	16	same	tests/math-edges/edges.c	
 complex/csinhl.c:csinhl	crates/velc-quad/src/complex.rs:csinhl crates/velc-x87round/src/complex80-compat.S:csinhl	0	same	tests/math-edges/edges.c	
 complex/csinl.c:csinl	crates/velc-quad/src/complex.rs:csinl crates/velc-x87round/src/complex80-compat.S:csinl	0	same	tests/math-edges/edges.c	
-complex/csqrt.c:csqrt	crates/velc-csqrt/src/standalone.rs:csqrt	9	same	tests/math-edges/edges.c	
-complex/csqrtf.c:csqrtf	crates/velc-csqrt/src/standalone.rs:csqrtf	6	same	tests/math-edges/edges.c	
+complex/csqrt.c:csqrt	crates/velc-math/src/csqrt.rs:csqrt	9	same	tests/math-edges/edges.c	
+complex/csqrtf.c:csqrtf	crates/velc-math/src/csqrt.rs:csqrtf	6	same	tests/math-edges/edges.c	
 complex/csqrtl.c:csqrtl	crates/velc-quad/src/complex.rs:csqrtl crates/velc-x87round/src/complex80-compat.S:csqrtl	0	same	tests/math-edges/edges.c	
 complex/ctan.c:ctan	crates/velc-cexp/src/ctanh.rs:ctan	0	same	tests/math-edges/edges.c	
 complex/ctanf.c:ctanf	crates/velc-cexp/src/ctanh.rs:ctanf	0	same	tests/math-edges/edges.c	

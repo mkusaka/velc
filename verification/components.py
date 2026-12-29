@@ -72,7 +72,6 @@ STATIC = {
     "trig": "trig",
     "trig80": "trig80",
     "complex": "complex",
-    "csqrt": "csqrt",
     "erf": "erf",
     "hypot80": "hypot80",
     "round80": "round80",

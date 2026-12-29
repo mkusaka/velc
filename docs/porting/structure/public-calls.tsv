@@ -47,8 +47,10 @@ crates/velc-besseln/src/binary64_aarch64.rs	forward	sqrt		besseln
 crates/velc-besseln/src/binary64_aarch64.rs	kernel_yn	sqrt		besseln
 crates/velc-cexp/src/ctanh.rs	tanh64	sqrt		cexp
 crates/velc-cexp/src/ctanh.rs	tanh32	sqrtf		cexp
-crates/velc-csqrt/src/standalone.rs	csqrt	sqrt	src/complex/csqrt	
-crates/velc-csqrt/src/standalone.rs	csqrtf	sqrt		csqrt
+crates/velc-c/src/complex.rs	csqrt	sqrt	src/complex/csqrt	
+crates/velc-c/src/complex.rs	csqrt	hypot	src/complex/csqrt	
+crates/velc-c/src/complex.rs	csqrtf	sqrt	src/complex/csqrtf	
+crates/velc-c/src/complex.rs	csqrtf	hypot	src/complex/csqrtf	
 crates/velc-invhyper/src/standalone.rs	acosh	sqrt	src/math/acosh	
 crates/velc-invhyper/src/standalone.rs	asinh	sqrt	src/math/asinh	
 crates/velc-invhyper/src/standalone.rs	acoshf	sqrtf	src/math/acoshf	
