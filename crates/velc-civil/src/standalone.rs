@@ -246,6 +246,7 @@ fn legacy_year(t:i64)->(r:Option<(i64,i32)>)
     let days=epoch_day(year,1,1);
     Some((days*86400,leap as i32))
 }
+#[inline(always)]
 pub open spec fn common_prefix(m:int)->int {
     if m==0 {0} else if m==1 {31} else if m==2 {59} else if m==3 {90}
     else if m==4 {120} else if m==5 {151} else if m==6 {181} else if m==7 {212}
