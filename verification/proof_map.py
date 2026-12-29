@@ -443,10 +443,16 @@ class Unit:
         if not module:
             local = {self.all.function(key)["name"], self.owner(key)}
             paths = self.imports[p].get(short, ())
+            # A definition inside an inline module hides names in the file's
+            # outer scope. Keep the full module chain, including inside impls.
+            inline = self.matching(key, ("self",), (k for k in self.by_name[short]
+                                   if k[0] == p and self.owner(k)[:1].islower() and "!" not in self.all.function(k)["path"]))
+            if inline and not paths:
+                return inline
             # Imports in the ledger include both targets. A local definition
             # on one target can replace an import on the other.
-            nearby = {k for k in self.by_name[short] if k[0] == p and (not self.owner(k) or
-                      self.owner(k) in local and self.owner(k)[:1].islower())}
+            nearby = inline or {k for k in self.by_name[short] if k[0] == p and (not self.owner(k) or
+                                self.owner(k) in local and self.owner(k)[:1].islower())}
             if paths and all("::" in full for full in paths):
                 return nearby.union(*(self.resolve(key, "::".join(parts)) for full in paths
                                       for parts in self.inherited(p, tuple(full.split("::")))))
@@ -1029,6 +1035,7 @@ fn by_name() { planted(); }
 mod inline {
     pub fn planted() {}
     fn local_call() { self::planted(); }
+    fn bare_call() { planted(); }
     fn parent_call() { super::planted(); }
 }
 fn by_type() { Far::make(); }
@@ -1086,7 +1093,7 @@ pub fn planted() {}
                  "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract",
                  "spaced", "chained", "callback", "generic_unknown"):
         cases[name] = cases["ambiguous"]
-    cases["inline::local_call"] = {(here, "inline::planted")}
+    cases["inline::bare_call"] = cases["inline::local_call"] = {(here, "inline::planted")}
     cases["inline::parent_call"] = {(here, "planted")}
     cases["generic"] = cases["by_receiver"]
     cases["by_parent"] = {(there, "planted")}
