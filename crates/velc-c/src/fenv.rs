@@ -6,21 +6,25 @@ type Except = u16;
 #[cfg(target_arch = "aarch64")]
 type Except = u32;
 
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[unsafe(no_mangle)]
 pub extern "C" fn feclearexcept(mask: i32) -> i32 {
     environment::feclearexcept(mask)
 }
 
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[unsafe(no_mangle)]
 pub extern "C" fn feraiseexcept(mask: i32) -> i32 {
     environment::feraiseexcept(mask)
 }
 
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[unsafe(no_mangle)]
 pub extern "C" fn fetestexcept(mask: i32) -> i32 {
     environment::fetestexcept(mask)
 }
 
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[unsafe(no_mangle)]
 pub extern "C" fn fegetround() -> i32 {
     environment::fegetround()

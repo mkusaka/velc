@@ -376,7 +376,7 @@ math-inverse32-parity: build
 .PHONY: math-tanf-parity
 math-tanf-parity: build
 	bash tests/math-tanf/parity.sh target/velc
-	python3 verification/real-math/powf-real.py crates/velc-float32/src/powf.rs
+	python3 verification/real-math/powf-real.py crates/velc-math/src/float32/powf.rs
 	python3 verification/real-math/tanf-real.py crates/velc-trig32/src/tanf.rs
 .PHONY: math-powf-parity
 math-powf-parity: build

@@ -17,4 +17,4 @@ def vals(name,n):
 q=['// Data for binary64 log. Copyright (c) 2018, Arm Limited. SPDX-License-Identifier: MIT.','// Generated offline by gen_table.py; no runtime dependency on the reference.','// Source data SHA-256 '+hashlib.sha256(b).hexdigest()]
 for name,n in [('ln2hi',1),('ln2lo',1),('poly',5),('poly1',11),('tab',256),('tab2',256)]:
  w=vals(name,n);q+=['#[rustfmt::skip]',f'pub const {name.upper()}: [u64; {n}] = [',*['    '+', '.join(f'0x{x:016x}' for x in w[i:i+4])+',' for i in range(0,n,4)],'];']
-(Path(__file__).parent/'table.rs').write_text('\n'.join(q)+'\n')
+(Path(__file__).parent/'src/log/table.rs').write_text('\n'.join(q)+'\n')

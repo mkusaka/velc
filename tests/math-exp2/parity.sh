@@ -38,7 +38,7 @@ timeout 45 "$t/oracle-velc" >"$t/oracle-velc.txt"
 cmp "$t/oracle-musl.txt" "$t/oracle-velc.txt"
 python3 tests/math-exp2/oracle.py "$t/oracle-velc.txt"
 
-python3 verification/real-math/exp2-real.py crates/velc-exp/src/standalone.rs crates/velc-float32/src/standalone.rs
+python3 verification/real-math/exp2-real.py crates/velc-math/src/exp.rs crates/velc-math/src/float32.rs crates/velc-c/src/math.rs
 cat >"$t/sdk.c" <<'SRC'
 #include <math.h>
 double (*sdk_f64)(double) = exp2;

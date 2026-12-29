@@ -33,7 +33,14 @@ def polynomial(path, fn, names, shapes):
         assert shape in compact,shape
     if not isinstance(names,int):
         return [decode(int(re.search(rf'const{n}:f64=f64::from_bits\((0x[0-9a-f]+)\);',compact)[1],16)) for n in names]
-    table=re.search(rf'staticC:\[f64;{names}\]=\[([^\]]*)\];',compact)[1]
+    # Follow both paths from the only static in the public entry.
+    entry=re.sub(r'\s+','',Path(sys.argv[3]).read_text()).split('fnexp2(x:f64)->f64{',1)[1].split('}',1)[0]
+    assert entry.endswith('velc_math::exp::base_two64(x,&C)')
+    body=re.sub(r'\s+','',s).split('fnbase_two64(',1)[1].split('fnexp2_finite(',1)[0]
+    assert body.count('exp2_finite(')==2
+    assert 'returnexp2_finite(x,false,coefficients);' in body
+    assert 'exp2_finite(x,class==5,coefficients)' in body
+    table=re.search(rf'staticC:\[f64;{names}\]=\[([^\]]*)\];',entry)[1]
     bits=re.fullmatch(r'(?:f64::from_bits\(0x[0-9a-f]+\),)+',table)[0]
     out=[decode(int(b,16)) for b in re.findall(r'0x[0-9a-f]+',bits)]
     assert len(out)==names
@@ -77,14 +84,14 @@ def bounds(coeff, top):
 
 
 f64=polynomial(sys.argv[1],"exp2_finite",5,[
-    'let&[c1,c2,c3,c4,c5]=together(&C);',
+    'let&[c1,c2,c3,c4,c5]=together(coefficients);',
     'letr2=mul(r,r);',
     'letfirst=add(f64::from_bits(tail),mul(r,c1));',
     'letmiddle=mul(r2,add(c2,mul(r,c3)));',
     'letend=mul(mul(r2,r2),add(c4,mul(r,c5)));',
     'letcorrection=add(add(first,middle),end);',
 ])
-f32=polynomial(sys.argv[2],"exp2f",['C2','C1','C0'],[
+f32=polynomial(sys.argv[2],"base_two32",['C2','C1','C0'],[
     'letz=add(mul(C0,r),C1);',
     'letr2=mul(r,r);',
     'lety=add(mul(C2,r),1.0);',

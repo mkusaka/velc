@@ -80,7 +80,7 @@ for module in $modules; do
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
         jump|sigmask|sigwait) obj=velc_c ;;
-        fenv|fmod|paths|pattr|scale|sqrt|wmem) obj=velc_c ;;
+        exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
@@ -222,14 +222,14 @@ for module in $modules; do
             echo 'PASS trig32: 2432896 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         float32)
             grep -Fxq 'f32strict 2432896 calls digest 812504e0ee50c32d' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/float32.so" "$core/float32.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/float32.so" -u expf -u exp2f -u logf -u powf "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/float32/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/float32.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"
             echo 'PASS float32: 2432896 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         log)
             grep -Fxq 'logdiff 267744 calls digest 550529b5dcc9de47' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/log.so" "$core/log.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/log.so" -u log "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/log/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/log.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"
@@ -243,7 +243,7 @@ for module in $modules; do
             echo 'PASS trig: 2445568 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         exp)
             grep -Fxq 'expdiff 257504 calls digest ca9b43d92f245dfe' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/exp.so" "$core/exp.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/exp.so" -u exp -u exp2 "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/exp/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/exp.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"

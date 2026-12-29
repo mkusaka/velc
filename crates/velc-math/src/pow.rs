@@ -1,4 +1,3 @@
-#![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 // Adapted from musl v1.2.6 src/math/pow.c, Copyright (c) 2018 Arm Limited, MIT.
 #[cfg(target_arch = "x86_64")]
@@ -52,9 +51,11 @@ fn split_mask() -> (mask: u64)
     mask
 }
 
+#[inline]
 fn log_slot(tmp:u64)->(i:usize)
  ensures i<128, i as u64==(tmp>>45)&127
 {let j=(tmp>>45)&127; assert(j<128) by(bit_vector) requires j==(tmp>>45)&127; j as usize}
+#[inline]
 fn exp_slot(k:u64)->(i:usize)
  ensures i<=254, i as int==2*(k%128) as int
 {
@@ -62,15 +63,18 @@ fn exp_slot(k:u64)->(i:usize)
  assert(k&127==k%128) by(bit_vector);
  (2*j) as usize
 }
+#[inline]
 fn extreme(x:u64)->(b:bool)
  ensures b==(x&0x7fffffffffffffff==0 || x&0x7fffffffffffffff>=0x7ff0000000000000)
 {let a=x&0x7fffffffffffffff;a==0 || a>=0x7ff0000000000000}
+#[inline]
 fn sign(x:u64)->(b:bool)
  ensures b==(x>=0x8000000000000000)
 {
  assert((x>>63!=0)==(x>=0x8000000000000000)) by(bit_vector);
  x>>63!=0
 }
+#[inline]
 fn parity(x:u64)->(r:u8)
  ensures r<=2,
   ((x>>52)&2047)<1023 ==> r==0,
@@ -86,11 +90,13 @@ fn parity(x:u64)->(r:u8)
  assert(mask!=0) by(bit_vector) requires 1023<=e<=1075, mask==1u64<<(1075-e) as u64;
  if x & (mask-1)!=0 {0}else if x & mask!=0 {1}else{2}
 }
+#[inline]
 fn log_window(i:usize)->(n:usize)
  requires i<128
  ensures n as int==3*i as int,n+2<384
 {i*3}
 
+#[inline]
 fn y_exception(x:u64,y:u64)->(route:u8)
  requires extreme_spec(y)
  ensures route==if y&0x7fffffffffffffff==0 || x==0x3ff0000000000000 {0u8}
@@ -111,17 +117,20 @@ spec fn extreme_spec(y:u64)->bool {
  y&0x7fffffffffffffff==0 || y&0x7fffffffffffffff>=0x7ff0000000000000
 }
 
+#[inline]
 fn neg_odd(x:u64,y:u64)->(r:bool)
  ensures r ==> x>=0x8000000000000000,
  !r || ((y>>52)&2047)>=1023 && ((y>>52)&2047)<=1075
 {sign(x) && parity(y)==1}
 
+#[inline]
 fn exp_range(e:u32)->(r:u8)
  ensures r==if e<969 {0u8}else if e<1032{1u8}else if e<1033{2u8}else{3u8}
 {if e<969 {0}else if e<1032{1}else if e<1033{2}else{3}}
 }
 
 #[cfg(target_arch = "x86_64")]
+#[inline]
 fn log_inline(ix: u64) -> (f64, f64) {
     let tmp = ix.wrapping_sub(OFF);
     let i = log_window(log_slot(tmp));
@@ -169,16 +178,17 @@ fn flip(x: f64) -> f64 {
     f64::from_bits(x.to_bits() ^ (1 << 63))
 }
 #[cfg(target_arch = "aarch64")]
-static LOG_CONSTANTS: ([f64; 2], [f64; 7]) = (LN, LP);
+pub const LOG_COEFFICIENTS: ([f64; 2], [f64; 7]) = (LN, LP);
 // See log_inline above: this is the form the pinned source selects when the
 // target has a fast FMA, which AArch64 always has. It needs no split of z.
 #[cfg(target_arch = "aarch64")]
-fn log_inline(ix: u64) -> (f64, f64) {
+#[inline]
+fn log_inline(ix: u64, coefficients: &'static ([f64; 2], [f64; 7])) -> (f64, f64) {
     let tmp = ix.wrapping_sub(OFF);
     let i = log_window(log_slot(tmp));
     // One of 128 triples, by the contracts of the two functions.
     let (invc, logc, logctail) = (LOG[i], LOG[i + 1], LOG[i + 2]);
-    let (ln, lp) = together(&LOG_CONSTANTS);
+    let (ln, lp) = together(coefficients);
     let kd = ((tmp as i64) >> 52) as f64;
     let z = f64::from_bits(ix.wrapping_sub(tmp & 0xfff0000000000000));
     let r = fma64(z, invc, -1.0);
@@ -222,6 +232,7 @@ fn split_high(mut x: f64) -> f64 {
     x
 }
 
+#[inline]
 fn flow(negative: bool, overflow: bool) -> f64 {
     let y = f64::from_bits(if overflow {
         1792u64 << 52
@@ -230,6 +241,7 @@ fn flow(negative: bool, overflow: bool) -> f64 {
     });
     mul(if negative { flip(y) } else { y }, y)
 }
+#[inline]
 fn special(tmp: f64, sbits: u64, ki: u64) -> f64 {
     if ki & 0x80000000 == 0 {
         let scale = f64::from_bits(sbits.wrapping_sub(1009u64 << 52));
@@ -260,8 +272,9 @@ fn special(tmp: f64, sbits: u64, ki: u64) -> f64 {
 fn together<T>(table: &'static T) -> &'static T {
     table
 }
-static EXP_CONSTANTS: ([f64; 3], [f64; 4]) = (EN, EP);
-fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
+pub const EXP_COEFFICIENTS: ([f64; 3], [f64; 4]) = (EN, EP);
+#[inline]
+fn exp_inline(x: f64, tail: f64, bias: u64, coefficients: &'static ([f64; 3], [f64; 4])) -> f64 {
     let route = exp_range(((x.to_bits() >> 52) & 2047) as u32);
     if route == 0 {
         let y = add(1.0, x);
@@ -270,7 +283,7 @@ fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
     if route == 3 {
         return flow(bias != 0, !sign(x.to_bits()));
     }
-    let (en, ep) = together(&EXP_CONSTANTS);
+    let (en, ep) = together(coefficients);
     let z = mul(en[0], x);
     let kd = add(z, SHIFT);
     let ki = kd.to_bits();
@@ -296,8 +309,13 @@ fn exp_inline(x: f64, tail: f64, bias: u64) -> f64 {
     let scale = f64::from_bits(sbits);
     add(scale, mul(scale, tmp))
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn pow(x: f64, y: f64) -> f64 {
+#[inline(always)]
+pub fn power64(
+    x: f64,
+    y: f64,
+    exp_coefficients: &'static ([f64; 3], [f64; 4]),
+    #[cfg(target_arch = "aarch64")] log_coefficients: &'static ([f64; 2], [f64; 7]),
+) -> f64 {
     let mut ix = x.to_bits();
     let iy = y.to_bits();
     let mut topx = (ix >> 52) as u32;
@@ -343,7 +361,11 @@ pub extern "C" fn pow(x: f64, y: f64) -> f64 {
             ix = (mul(x, f64::from_bits(1075u64 << 52)).to_bits() & ABS).wrapping_sub(52u64 << 52);
         }
     }
-    let (hi, lo) = log_inline(ix);
+    let (hi, lo) = log_inline(
+        ix,
+        #[cfg(target_arch = "aarch64")]
+        log_coefficients,
+    );
     #[cfg(target_arch = "x86_64")]
     let yhi = split_high(y);
     #[cfg(target_arch = "x86_64")]
@@ -361,5 +383,5 @@ pub extern "C" fn pow(x: f64, y: f64) -> f64 {
     let ehi = mul(y, hi);
     #[cfg(target_arch = "aarch64")]
     let elo = add(mul(y, lo), fma64(y, hi, flip(ehi)));
-    exp_inline(ehi, elo, bias)
+    exp_inline(ehi, elo, bias, exp_coefficients)
 }

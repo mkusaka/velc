@@ -72,7 +72,7 @@ done
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == signal || $unit == jump ]]; then src_unit=thread; fi
-    if [[ $unit == fmod || $unit == sqrt ]]; then src_unit=math; fi
+    if [[ $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
@@ -82,7 +82,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
     if [[ $unit == stdio_wprintf || $unit == stdio_wprintf_ptr ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_popen ]]; then src_unit=stdio; fi
     if [[ $unit == accounts_align || $unit == accounts_colon ]]; then src_unit=accounts; fi
-    case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=pow;; legacyip) src_unit=net;; esac
+    case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=math;; legacyip) src_unit=net;; esac
     work=$(stage_verifier_sources "$temp/$unit" "$src_unit")
     crate=$src_unit
     case "$unit" in
@@ -119,7 +119,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/;h\&mask}/;h}/' "$work/$source_file"
             ;;
         pow_mask)
-            source_file=standalone.rs
+            source_file=pow.rs
             sed -i 's/^    let mask = 0xfffffffff8000000u64;/    let mask = 0xfffffffff0000000u64;/' "$work/$source_file"
             ;;
         avl)
@@ -139,11 +139,11 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/^{i+1}$/{i}/' "$work/$source_file"
             ;;
         pow)
-            source_file=standalone.rs
+            source_file=pow.rs
             sed -i 's/if e<1023 {return 0;}/if e<1023 {return 1;}/' "$work/$source_file"
             ;;
         log)
-            source_file=standalone.rs
+            source_file=log.rs
             sed -i 's/else if i>0x7ff0000000000000u64 {3}/else if i>0x7ff0000000000000u64 {0}/' "$work/$source_file"
             ;;
         tmpfile)
@@ -177,7 +177,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/if a<b {return (x,0);}/if a<b {return (0,0);}/' "$work/$source_file"
             ;;
         exp)
-            source_file=standalone.rs
+            source_file=exp.rs
             sed -i 's/if e<969 {1}/if e<969 {0}/' "$work/$source_file"
             ;;
         atan)
@@ -189,7 +189,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/else {j>=2})/else {j>2})/' "$work/$source_file"
             ;;
         float32)
-            source_file=standalone.rs
+            source_file=float32.rs
             sed -i 's/if a>=0x42b00000 {3}/if a>=0x42b00000 {4}/' "$work/$source_file"
             ;;
         trig32)
@@ -549,13 +549,12 @@ grep -q 'postcondition not satisfied' "$temp/selection.stderr"
 echo 'PASS selection intentional proof failure, no emitted object'
 
 # Mutate the actual binary32 signed-scale key while holding its contract fixed.
-mkdir -p "$temp/powf"
-cp crates/velc-float32/src/{standalone.rs,powf.rs} "$temp/powf/"
-sed -i 's/let out=x.wrapping_add(if negative{65536}else{0});/let out=x.wrapping_add(if negative{32768}else{0});/' "$temp/powf/powf.rs"
-! cmp -s crates/velc-float32/src/powf.rs "$temp/powf/powf.rs"
-if verus --output-json --compile --crate-name velc_float32 --crate-type lib \
+work=$(stage_verifier_sources "$temp/powf" math)
+sed -i 's/let out=x.wrapping_add(if negative{65536}else{0});/let out=x.wrapping_add(if negative{32768}else{0});/' "$work/float32/powf.rs"
+! cmp -s crates/velc-math/src/float32/powf.rs "$work/float32/powf.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/powf.o" "$temp/powf/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/powf.o" "$work/lib.rs" \
     >"$temp/powf.json" 2>"$temp/powf.stderr"; then exit 1; fi
 test ! -e "$temp/powf.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/powf.stderr"
@@ -644,24 +643,24 @@ grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "
 echo 'PASS erf intentional proof failure, no emitted object'
 
 # An altered log1pl cutoff no longer proves the actual x87 route.
-stage_suffix_owner log80 log80
-sed -i 's/let r=(high \& 0x7fff_ffff)<=0x3ffd_9400;/let r=(high \& 0x7fff_ffff)<=0x3ffd_9300;/' "$temp/log80/standalone.rs"
-! cmp -s crates/velc-log80/src/standalone.rs "$temp/log80/standalone.rs"
-if verus --output-json --compile --crate-name velc_log80 --crate-type lib \
+work=$(stage_verifier_sources "$temp/log80" math)
+sed -i 's/let r=(high \& 0x7fff_ffff)<=0x3ffd_9400;/let r=(high \& 0x7fff_ffff)<=0x3ffd_9300;/' "$work/log80.rs"
+! cmp -s crates/velc-math/src/log80.rs "$work/log80.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/log80.o" "$temp/log80/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/log80.o" "$work/lib.rs" \
     >"$temp/log80.json" 2>"$temp/log80.stderr"; then exit 1; fi
 test ! -e "$temp/log80.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/log80.stderr"
 echo 'PASS log80 intentional proof failure, no emitted object'
 
 # The actual expl exponent band cannot shift its lower threshold.
-stage_suffix_owner exp80 exp80
-sed -i 's/if e<0x3fdf {0}/if e<0x3ef0 {0}/' "$temp/exp80/standalone.rs"
-! cmp -s crates/velc-exp80/src/standalone.rs "$temp/exp80/standalone.rs"
-if verus --output-json --compile --crate-name velc_exp80 --crate-type lib \
+work=$(stage_verifier_sources "$temp/exp80" math)
+sed -i 's/if e<0x3fdf {0}/if e<0x3ef0 {0}/' "$work/exp80.rs"
+! cmp -s crates/velc-math/src/exp80.rs "$work/exp80.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/exp80.o" "$temp/exp80/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/exp80.o" "$work/lib.rs" \
     >"$temp/exp80.json" 2>"$temp/exp80.stderr"; then exit 1; fi
 test ! -e "$temp/exp80.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/exp80.stderr"
@@ -718,16 +717,16 @@ echo 'PASS sincos intentional proof failure, no emitted object'
 
 # Each exp2 leaf must reject a wrong real overflow/underflow decisions.
 for leaf in exp float32; do
-    stage_suffix_owner "exp2-$leaf" "$leaf"
+    work=$(stage_verifier_sources "$temp/exp2-$leaf" math)
     if [[ $leaf == exp ]]; then
-        sed -i 's/let upper=k\&0x8000_0000==0;/let upper=k\&0x4000_0000==0;/' "$temp/exp2-$leaf/standalone.rs"
+        sed -i 's/let upper=k\&0x8000_0000==0;/let upper=k\&0x4000_0000==0;/' "$work/$leaf.rs"
     else
-        sed -i '/^ else if bits>=0xc316_0000/s/0xc316_0000/0xc317_0000/' "$temp/exp2-$leaf/standalone.rs"
+        sed -i '/^ else if bits>=0xc316_0000/s/0xc316_0000/0xc317_0000/' "$work/$leaf.rs"
     fi
-    ! cmp -s "crates/velc-$leaf/src/standalone.rs" "$temp/exp2-$leaf/standalone.rs"
-    if verus --output-json --compile --crate-name "velc_$leaf" --crate-type lib \
+    ! cmp -s "crates/velc-math/src/$leaf.rs" "$work/$leaf.rs"
+    if verus --output-json --compile --crate-name velc_math --crate-type lib \
         --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-        -Ccodegen-units=1 --emit obj -o "$temp/exp2-$leaf.o" "$temp/exp2-$leaf/standalone.rs" \
+        -Ccodegen-units=1 --emit obj -o "$temp/exp2-$leaf.o" "$work/lib.rs" \
         >"$temp/exp2-$leaf.json" 2>"$temp/exp2-$leaf.stderr"; then exit 1; fi
     test ! -e "$temp/exp2-$leaf.o"
     grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/exp2-$leaf.stderr"

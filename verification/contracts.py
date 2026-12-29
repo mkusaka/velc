@@ -226,8 +226,15 @@ def table(changed=None):
             continue
         place = next(iter(places))
         uses = [cfg for macro, around, cfg in source.facts[place]["uses"] if macro == "defined" and not around]
+        # The scanner visits invocations in source order. A different
+        # defined! in the same file cannot supply a missing architecture.
+        groups = re.findall(r"^defined! \{([^}]*)\}", plain_text(source.text[place]), re.M)
+        if len(groups) != len(uses):
+            raise SystemExit(f"{place}: cannot match every defined! to its configuration")
         everywhere = collections.defaultdict(set)
-        for cfg in uses:
+        for group, cfg in zip(groups, uses, strict=True):
+            if name not in group.split():
+                continue
             for unit, arches in source.shipped(place, cfg).items():
                 everywhere[unit] |= arches
         needed = {arch for unit in everywhere for u, _, arches in source.units if u == unit for arch in arches}
@@ -277,8 +284,9 @@ WRONG = [
     ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
      'linked! { expf expm1 expm1f }\nunsafe extern "C" { pub safe fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
     ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
-    ("crates/velc-exp/src/standalone.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
-    ("crates/velc-exp/src/standalone.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
+    ("crates/velc-c/src/math.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
+    ("crates/velc-c/src/math.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
+    ("crates/velc-c/src/math.rs", "defined! { expf }", '#[cfg(target_arch = "aarch64")]\ndefined! { expf }', "`defined!` for expf is not compiled in every build"),
     ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "defined! { exp }\nlinked! { ", "exp: `defined!` in 2 places"),
     # The function is safe for rustc, but something that it calls is not proven.
     ("crates/velc-math/src/sqrt.rs", "    if unchanged64(x.to_bits()) {",

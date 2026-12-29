@@ -9,7 +9,7 @@
     "sha256": "2e00d202ecd78c866052ca7875a9560ef2b662254151ee3ac581e3d6c7186fb7"
   },
   "Makefile": {
-    "sha256": "e2153554e7a9de82a15739cc8b1c68d805542441ffce515f1aa151591c701b55"
+    "sha256": "41952c147ce0f9b3932ae702604cb835e998e091205c4b856c56c9cc77c4ef5b"
   },
   "abi/musl/COMPAT-SDK-NOTICE": {
     "sha256": "6e49ea77612cc0b2772d9279de7ec9b061f984d38e5e77cda493427788a8a970"
@@ -1327,11 +1327,20 @@
   "crates/velc-c/src/binary80.S": {
     "sha256": "38c3900ce7fe967bec3010d4802e668ef8aaa762a1e2d1d808a2fb5dd95ad2b4"
   },
+  "crates/velc-c/src/cbrt80.S": {
+    "sha256": "6393bbb2ec9c96e27ad98bafdfc445dd2bc44a562aae0074073d3c00e60172b0"
+  },
   "crates/velc-c/src/decomp80.S": {
     "sha256": "5eadff70cd9f7f74432e10d3d9b7399c35cc50ea9f4c71a56905ca06d4eaa89a"
   },
+  "crates/velc-c/src/exp80.S": {
+    "sha256": "7cc48c41f852944153afa279fecee65fec2295093fb0ecc8e45f91c8e7e64383"
+  },
   "crates/velc-c/src/fenv.rs": {
-    "sha256": "6eaf2ccc284aa2a89bee0ba227cdc7418729eac51996fbf095a351edb694273c"
+    "sha256": "491a665fe8826f064a66155c4c4fd411b4f413129a226f4e77ed1489dfd438f3"
+  },
+  "crates/velc-c/src/fma80.S": {
+    "sha256": "8c5a11c16181f560dd8d010160bbbc44c33ffe6049a4171936842327f7d28fc6"
   },
   "crates/velc-c/src/jump.S": {
     "sha256": "5bda214409b84e6b4eb611769c1caddb52f6d558bbdf17f8770b1492805b3b01"
@@ -1342,11 +1351,14 @@
   "crates/velc-c/src/lib.rs": {
     "sha256": "1c308fec6c94403afce0baa9d2e58ad335817972782a0effcfcf60d5ce174320"
   },
+  "crates/velc-c/src/log80.S": {
+    "sha256": "a462125280a177fcf8359697f502f59123b46f3759d8817fba8b694daf5adcd2"
+  },
   "crates/velc-c/src/logb80.S": {
     "sha256": "45a8759f4c736ea36744c9ca58a1776e77dcd412d85959973534adf0146d4284"
   },
   "crates/velc-c/src/math.rs": {
-    "sha256": "d30c294d059cabf34e1e875ae8ee5c1ef812a331d632cc70020a0fd5792511a7"
+    "sha256": "0a60e627f1b53d777c77166aa726d3479dcaacbf82ad26923a25db9c6abfab5e"
   },
   "crates/velc-c/src/pthread.rs": {
     "linker_only": [
@@ -1432,18 +1444,6 @@
     "type_invariants": [
       "whole"
     ]
-  },
-  "crates/velc-cbrt80/LICENSE-SUN": {
-    "sha256": "e92d402699a8cb319d21eb8989867b8064326680cf032c3316678b1035d35137"
-  },
-  "crates/velc-cbrt80/REFERENCE.sha256": {
-    "sha256": "1a8339c7139fbf190db06ce54e1ad690e15fa5687e9e44ae2ed74e11208f1206"
-  },
-  "crates/velc-cbrt80/src/cbrt80.S": {
-    "sha256": "7f0b737caefd56f92eb34433dea18a2ad529b4332703417a04dd90a1c01a6082"
-  },
-  "crates/velc-cbrt80/src/standalone.rs": {
-    "sha256": "74e7d4cbbfc9b9aa4b373ba3be4f0eeedb653a40bfe3b4fdd87f03823366a0ef"
   },
   "crates/velc-cexp/CASIN-REFERENCE.sha256": {
     "sha256": "723dd749c22e5c449e31c5900d486413f90ca75f2352beade8532a8c1f157df2"
@@ -1768,15 +1768,6 @@
   "crates/velc-execpath/src/variadic.rs": {
     "sha256": "8cb43fa70138d28f247f205bbe162232f2ca2098461b0da7f2a7b65e41b43fca"
   },
-  "crates/velc-exp/EXP2-REFERENCE.sha256": {
-    "sha256": "b11c56040c87eadf832361ad7a820ea774ec4901a179ea3f318cb4878e488e78"
-  },
-  "crates/velc-exp/LICENSE-MIT": {
-    "sha256": "0f2cf229781932dc4e1e3532931185b76da8a9f92920cf018b4c7b4ed6e8eb6b"
-  },
-  "crates/velc-exp/src/standalone.rs": {
-    "sha256": "d818dbca7044baffaef21954dc67d99ed4faed45f43c96fad4e229a26f4417f0"
-  },
   "crates/velc-exp10/EXP10L-REFERENCE.sha256": {
     "sha256": "49d135350e8e4d1549f88b2231ceff1c0e2fa400228f45e103639b8609860592"
   },
@@ -1798,21 +1789,6 @@
   "crates/velc-exp10/src/standalone.rs": {
     "sha256": "4f856ecffd6d5a9603819369a33dc6b4f441109729909637d045c687b73b8269"
   },
-  "crates/velc-exp80/LICENSE-MUSL": {
-    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
-  },
-  "crates/velc-exp80/NUMERICAL-BOUNDARY.md": {
-    "sha256": "65dff11326bc7b34b74a05d130bc8351ea35e304754a38e10f43e14fab9bb0f9"
-  },
-  "crates/velc-exp80/REFERENCE.sha256": {
-    "sha256": "2c3ddd7d9c046b2807e17f597392bd4e541154b39705f21be41067cf4f045380"
-  },
-  "crates/velc-exp80/src/exp80.S": {
-    "sha256": "ac8a7ae56cda5b184f0fbb8ccbeabef7e03cc3cf3c36a15b93db1cf537136410"
-  },
-  "crates/velc-exp80/src/standalone.rs": {
-    "sha256": "80e04b073a8b81ce77070252cf3ecfb9582b93f4ec02bca194af2133c095e25a"
-  },
   "crates/velc-ffi/src/extent.rs": {
     "external_bodies": [
       "element"
@@ -1830,54 +1806,6 @@
   },
   "crates/velc-filexfer/src/standalone.rs": {
     "sha256": "f43b3e12d790edd647c130c38b2bce7c03569e4a60ca2eb4ea570bfa631da16d"
-  },
-  "crates/velc-float32/EXP2F-REFERENCE.sha256": {
-    "sha256": "abf80d2f3c57ffa4ae0694e83fc5fae87dd92cbbf61d6f37efd6f99cb4910d6a"
-  },
-  "crates/velc-float32/POWF-PROVENANCE": {
-    "sha256": "b7c3ebc8e93fa14bade59fe009430e441dc07938ffca15c589e413dcfee75c70"
-  },
-  "crates/velc-float32/UPSTREAM-POWF-SHA256": {
-    "sha256": "07507507b8567c2d126cbb2f6216f6248b3243ff5555b119a0d19e4aec720d96"
-  },
-  "crates/velc-float32/src/powf.rs": {
-    "sha256": "51f13dac9c548a310f9aa5a0bf9073b7cc87a12f09bcd0a235da826feb23bc2c"
-  },
-  "crates/velc-float32/src/standalone.rs": {
-    "sha256": "6d4c3b32e02be20acbba6a54c56f505c30a94d0d6a9d5192524a92805dce53e8"
-  },
-  "crates/velc-fma64/LICENSE-MUSL": {
-    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
-  },
-  "crates/velc-fma64/REFERENCE.sha256": {
-    "sha256": "2989900d3625f21cf321b55fbec7c90beba48271867db6b4dffcf53b05a34f44"
-  },
-  "crates/velc-fma64/src/standalone.rs": {
-    "sha256": "b178aef6afbb74354f4197a82ced5a0b93d9db57c00dd385b2d2255a2bd1c250"
-  },
-  "crates/velc-fma80/LICENSE-FMA80": {
-    "sha256": "bae4c0e8825c87065b64f60d681a2c32d7b86fde9be9d09ca9bfc55f1153ad07"
-  },
-  "crates/velc-fma80/SOURCE.sha256": {
-    "sha256": "b42fe1840d70f225784bcc90210f7cf170520de6e921e0d847b41bf0cea572db"
-  },
-  "crates/velc-fma80/regenerate.py": {
-    "sha256": "2d9d47f37cca0018c44da255a80d4fc5144ff64f48d046b8c4cf70308c084326"
-  },
-  "crates/velc-fma80/src/fma80.S": {
-    "sha256": "8c5a11c16181f560dd8d010160bbbc44c33ffe6049a4171936842327f7d28fc6"
-  },
-  "crates/velc-fma80/src/standalone.rs": {
-    "sha256": "7c0635162cee3e69ecfd6d6901aebffa5dc9d2d105994be3eb6f6a05f0e386c6"
-  },
-  "crates/velc-fmaf/LICENSE-BSD-2": {
-    "sha256": "e4da0cb8e9468a9e309c83a6d06703aba1ae2a9009f89e3b347331ad1db9ea79"
-  },
-  "crates/velc-fmaf/REFERENCE.sha256": {
-    "sha256": "00c31bd5a0992f81aac06d4aa67079b9319b2711f3ecf9b0e050b7c6f41d6861"
-  },
-  "crates/velc-fmaf/src/standalone.rs": {
-    "sha256": "0ba0785e35afa1b0688f8bb3d0e8735e25570fd342686f264e1153695d9cac48"
   },
   "crates/velc-fnmatch/src/lib.rs": {
     "sha256": "1173e9e6d53b4b1f7b87f44984677ff1298e49fed078ea3d0bc11249d7b4f19f"
@@ -2463,38 +2391,20 @@
     "external_type": "pub tracked struct Permission",
     "sha256": "e7097fdb4e1bb44aacff819b44722f6de8f15344364f732527f6b4cb45a7bb3f"
   },
-  "crates/velc-log/LICENSE-MIT": {
-    "sha256": "0f2cf229781932dc4e1e3532931185b76da8a9f92920cf018b4c7b4ed6e8eb6b"
-  },
-  "crates/velc-log/src/gen_table.py": {
-    "sha256": "91ca47a339a0b38f884aff16c9825875e5758c8f3ed6bc4b155b4b92b72bc042"
-  },
-  "crates/velc-log/src/standalone.rs": {
-    "sha256": "2dcda60f1ea9cb9aaacddb203792aed558ba661f68dfbeba51b958b82b2047a6"
-  },
-  "crates/velc-log/src/table.rs": {
-    "sha256": "ff24d16e6b8a848574c7f8167dd3021ce2d6a549974dbfc0640fdab6006dbcaa"
-  },
-  "crates/velc-log80/LICENSE-MUSL": {
-    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
-  },
-  "crates/velc-log80/NUMERICAL-BOUNDARY.md": {
-    "sha256": "718428e31641909494d939b5f5d5286f7364c3fe282283c3531e58683ecbb8c5"
-  },
-  "crates/velc-log80/REFERENCE.sha256": {
-    "sha256": "bdcc57da110193fb28ae7180b40609463fee8c8de691b29a738c33e5d7c9a6ef"
-  },
-  "crates/velc-log80/src/log80.S": {
-    "sha256": "a462125280a177fcf8359697f502f59123b46f3759d8817fba8b694daf5adcd2"
-  },
-  "crates/velc-log80/src/standalone.rs": {
-    "sha256": "912a78fc7393dedcd955f2cedb111eaf243d94f1b099393bd4200f1ed7b996b4"
-  },
   "crates/velc-makeshim/src/signals.rs": {
     "sha256": "55f0f863006e5e006e95513129740276539d8e9a7013766ea9b596d284b61320"
   },
   "crates/velc-makeshim/src/standalone.rs": {
     "sha256": "1386e7ba9164c0ec26d61e1233dda654d5357871aed4d226fee7dcc67ac41fd1"
+  },
+  "crates/velc-math/EXP2-REFERENCE.sha256": {
+    "sha256": "b11c56040c87eadf832361ad7a820ea774ec4901a179ea3f318cb4878e488e78"
+  },
+  "crates/velc-math/EXP2F-REFERENCE.sha256": {
+    "sha256": "abf80d2f3c57ffa4ae0694e83fc5fae87dd92cbbf61d6f37efd6f99cb4910d6a"
+  },
+  "crates/velc-math/EXP80-NUMERICAL-BOUNDARY.md": {
+    "sha256": "65dff11326bc7b34b74a05d130bc8351ea35e304754a38e10f43e14fab9bb0f9"
   },
   "crates/velc-math/INVERSE32-PROVENANCE": {
     "sha256": "b6b7ecaa52a8a9be6f594389b6d4dc087739e12a062e28a41f5f26c37781b41b"
@@ -2505,14 +2415,38 @@
   "crates/velc-math/LICENSE-CBRT": {
     "sha256": "e0286b700d9e1b826fcde87a006e925dd89b11975025744f6ce1b782211e69db"
   },
+  "crates/velc-math/LICENSE-CBRT80-SUN": {
+    "sha256": "e92d402699a8cb319d21eb8989867b8064326680cf032c3316678b1035d35137"
+  },
   "crates/velc-math/LICENSE-DECOMP80-MUSL": {
     "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
+  },
+  "crates/velc-math/LICENSE-EXP-MIT": {
+    "sha256": "0f2cf229781932dc4e1e3532931185b76da8a9f92920cf018b4c7b4ed6e8eb6b"
+  },
+  "crates/velc-math/LICENSE-EXP80-MUSL": {
+    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
+  },
+  "crates/velc-math/LICENSE-FMA64-MUSL": {
+    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
+  },
+  "crates/velc-math/LICENSE-FMA80": {
+    "sha256": "bae4c0e8825c87065b64f60d681a2c32d7b86fde9be9d09ca9bfc55f1153ad07"
+  },
+  "crates/velc-math/LICENSE-FMAF-BSD-2": {
+    "sha256": "e4da0cb8e9468a9e309c83a6d06703aba1ae2a9009f89e3b347331ad1db9ea79"
   },
   "crates/velc-math/LICENSE-HYPOT-MIT": {
     "sha256": "310051402c09485f3613286af015ebca1f194823c27a398b23c3ef123eeadcb1"
   },
   "crates/velc-math/LICENSE-INVERSE-SUN": {
     "sha256": "289f7f39a5a3d1be01286e7ff4566c385caf379aed2658fc17eda9dcca69a8f8"
+  },
+  "crates/velc-math/LICENSE-LOG-MIT": {
+    "sha256": "0f2cf229781932dc4e1e3532931185b76da8a9f92920cf018b4c7b4ed6e8eb6b"
+  },
+  "crates/velc-math/LICENSE-LOG80-MUSL": {
+    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
   },
   "crates/velc-math/LICENSE-LOGB80-MUSL": {
     "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
@@ -2544,17 +2478,41 @@
   "crates/velc-math/LICENSE-SIGNIFICAND-MUSL": {
     "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
   },
+  "crates/velc-math/LOG80-NUMERICAL-BOUNDARY.md": {
+    "sha256": "718428e31641909494d939b5f5d5286f7364c3fe282283c3531e58683ecbb8c5"
+  },
+  "crates/velc-math/POWF-PROVENANCE": {
+    "sha256": "b7c3ebc8e93fa14bade59fe009430e441dc07938ffca15c589e413dcfee75c70"
+  },
   "crates/velc-math/UPSTREAM-CBRT-SHA256": {
     "sha256": "ead4e594afe82e90a55043639888caefaff139dcde23781bba64f8f448f0802e"
   },
+  "crates/velc-math/UPSTREAM-CBRT80-SHA256": {
+    "sha256": "1a8339c7139fbf190db06ce54e1ad690e15fa5687e9e44ae2ed74e11208f1206"
+  },
   "crates/velc-math/UPSTREAM-DECOMP80-SHA256": {
     "sha256": "715618fec535643b259a7b016a727dd1873ca159e927d1ea356fb358bec213a3"
+  },
+  "crates/velc-math/UPSTREAM-EXP80-SHA256": {
+    "sha256": "2c3ddd7d9c046b2807e17f597392bd4e541154b39705f21be41067cf4f045380"
+  },
+  "crates/velc-math/UPSTREAM-FMA64-SHA256": {
+    "sha256": "2989900d3625f21cf321b55fbec7c90beba48271867db6b4dffcf53b05a34f44"
+  },
+  "crates/velc-math/UPSTREAM-FMA80-SHA256": {
+    "sha256": "b42fe1840d70f225784bcc90210f7cf170520de6e921e0d847b41bf0cea572db"
+  },
+  "crates/velc-math/UPSTREAM-FMAF-SHA256": {
+    "sha256": "00c31bd5a0992f81aac06d4aa67079b9319b2711f3ecf9b0e050b7c6f41d6861"
   },
   "crates/velc-math/UPSTREAM-HYPOT-SHA256": {
     "sha256": "5d26bf8e0659f7c9c56e2c22add104d80f02745fef0ae8807668cd1c6d4636fe"
   },
   "crates/velc-math/UPSTREAM-INVERSE-TAN-SHA256": {
     "sha256": "352c9d515815842b699a2866cf703d08c84f4b3477263be6e22ef46bfadf314d"
+  },
+  "crates/velc-math/UPSTREAM-LOG80-SHA256": {
+    "sha256": "bdcc57da110193fb28ae7180b40609463fee8c8de691b29a738c33e5d7c9a6ef"
   },
   "crates/velc-math/UPSTREAM-LOGB80-SHA256": {
     "sha256": "04b378564b7d4ad65b55a73e331e595390e49879741adfa50822e3bdd814486b"
@@ -2564,6 +2522,9 @@
   },
   "crates/velc-math/UPSTREAM-NEAR-SHA256": {
     "sha256": "93d1498cb2c4d0813ec5513e76b50a40fa0476447ef8470e09f61af2ab28370f"
+  },
+  "crates/velc-math/UPSTREAM-POWF-SHA256": {
+    "sha256": "07507507b8567c2d126cbb2f6216f6248b3243ff5555b119a0d19e4aec720d96"
   },
   "crates/velc-math/UPSTREAM-REM80-SHA256": {
     "sha256": "be6ea93ebc27be7ba9b0a09aa360dccb54c27299c4c30597038cee661b76f292"
@@ -2583,8 +2544,17 @@
   "crates/velc-math/UPSTREAM-SIGNIFICAND-SHA256": {
     "sha256": "b527799005f2dc49cc30de8ea6bff4304ecb8090a40b5f313c2d9708c8c3d1a9"
   },
+  "crates/velc-math/gen_table.py": {
+    "sha256": "5a87a2485312737b461907997e1309880160d44bc7766b90df8c999f3ae78835"
+  },
+  "crates/velc-math/generate-pow.py": {
+    "sha256": "4cb996ef5f591f4aec178bb1a2b8b3e5d69ab2a446be84b02d2d5e200eadb084"
+  },
   "crates/velc-math/generate.py": {
     "sha256": "c0c9582a0764130b082d704cb1f1fccdd1c9e62896fd03d7c8caef5feec76a39"
+  },
+  "crates/velc-math/regenerate-fma80.py": {
+    "sha256": "2d9d47f37cca0018c44da255a80d4fc5144ff64f48d046b8c4cf70308c084326"
   },
   "crates/velc-math/src/adjacent80.S": {
     "sha256": "5b2d09e5fa4bef73c2ae97ecdbbe50b24820368b1da648718209a49afbe2b863"
@@ -2598,6 +2568,9 @@
   "crates/velc-math/src/cbrt.rs": {
     "sha256": "bf675d73b58a48fea81062e7b8133b64a01242c1a4a56d20184363206b729791"
   },
+  "crates/velc-math/src/cbrt80.rs": {
+    "sha256": "07a95f78b7997898190a409c1caf6e7f275a38b0723681ebac1cdef41c9b87c9"
+  },
   "crates/velc-math/src/core.rs": {
     "sha256": "74ec49e2769ed9c103b3b2063ed35c1005cb78ef9eb034f2a6fe24a001576f12"
   },
@@ -2606,6 +2579,27 @@
   },
   "crates/velc-math/src/decomp80.rs": {
     "sha256": "706c3bf555249d48ea5650b62c17d3ff307390dfd64e79e89de462d9867e4abe"
+  },
+  "crates/velc-math/src/exp.rs": {
+    "sha256": "1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205"
+  },
+  "crates/velc-math/src/exp80.rs": {
+    "sha256": "f614f25f51395097ad971b4d51584c1be1a979b2dfbc3db8239a4c58f788c760"
+  },
+  "crates/velc-math/src/float32.rs": {
+    "sha256": "350276b13813cb577d299c2cd62780fd824567c6bd4b4ca99b53cf6de1a3ad30"
+  },
+  "crates/velc-math/src/float32/powf.rs": {
+    "sha256": "8b8e0bd71062367f9f8a1d90e28278f10d1ef32816f91a91b19c3de37b43ad49"
+  },
+  "crates/velc-math/src/fma64.rs": {
+    "sha256": "e46aa34fa9c05b2f1bf79c9a6ce2087c757f7257f060d78c7d6ff659263597a3"
+  },
+  "crates/velc-math/src/fma80.rs": {
+    "sha256": "cd2ee40e55928542e679ffb3d9f05b41ddaeea6e6d5e03ea27f99697a6c1f383"
+  },
+  "crates/velc-math/src/fmaf.rs": {
+    "sha256": "0421897824c73ff8c5d37db36c78f73b96e279e65fd27e74de32128e3e74abe7"
   },
   "crates/velc-math/src/fmod.rs": {
     "sha256": "cca9e50b5991295673b53e94d53af2b127a1dd5394080f6467606761cd688989"
@@ -2620,7 +2614,16 @@
     "sha256": "421a862f9a616e5f2ed846309ba35354f9fa80b91aacef98ff1ce7dc31be3295"
   },
   "crates/velc-math/src/lib.rs": {
-    "sha256": "7723e122e3d2b49f3f826a1fd2243677df93453466d3ea24ef76afd8de429403"
+    "sha256": "355f66728c39c13ac8bdc212cedebe2b24a84c7b09084a43e5c8d3ad152163cf"
+  },
+  "crates/velc-math/src/log.rs": {
+    "sha256": "99e7ca39bfefb447263ef95a907fd09f8e4f74f366c86b9de0aa5659cc7c976d"
+  },
+  "crates/velc-math/src/log/table.rs": {
+    "sha256": "ff24d16e6b8a848574c7f8167dd3021ce2d6a549974dbfc0640fdab6006dbcaa"
+  },
+  "crates/velc-math/src/log80.rs": {
+    "sha256": "5c9538dd824b840ebb67e616938862b48e976aecee3e23948239b814cbff084c"
   },
   "crates/velc-math/src/logb80.rs": {
     "sha256": "bc8ec103e455ca73c8c802e7905d35fdc40e117240acabc3ea2ab2ae35536974"
@@ -2633,6 +2636,12 @@
   },
   "crates/velc-math/src/near.rs": {
     "sha256": "45a58a9ae190ce91d44577dbb743abbb4469edd00611d7d8db6265a7c9b862a1"
+  },
+  "crates/velc-math/src/pow.rs": {
+    "sha256": "69ddf6740e9c67321e869052fb8481f47c8effd6867d9f4e21b6ebd413c2bf73"
+  },
+  "crates/velc-math/src/pow/table.rs": {
+    "sha256": "e1df263ca24da000cee58b89e94a82e0050e54c6295d8b7530ca73fc11e72fdb"
   },
   "crates/velc-math/src/rem80.rs": {
     "sha256": "50cc3e0517d840f0357d7b94b4f4076b84d4ce0e644432ced94b3701ddc557ea"
@@ -2921,15 +2930,6 @@
   },
   "crates/velc-postimer/src/standalone.rs": {
     "sha256": "e558004614ee874ef1a25e3551904b1404005b419bf19b7788023e9b6e0b40ea"
-  },
-  "crates/velc-pow/src/generate.py": {
-    "sha256": "59c7deb172d18cc67eb9cb531057e4a736a57af459a47221fc787b24a4ffa672"
-  },
-  "crates/velc-pow/src/standalone.rs": {
-    "sha256": "964f45d5ba9a1bedcba779e6d86eaa8ba44d51d9fa86784114e22932fa985019"
-  },
-  "crates/velc-pow/src/table.rs": {
-    "sha256": "e1df263ca24da000cee58b89e94a82e0050e54c6295d8b7530ca73fc11e72fdb"
   },
   "crates/velc-pow80/LICENSE-POW80": {
     "sha256": "3fb10b04950b661b01fe07c713c7966ae12a65858b19cb9102f7ae7fd4eb59ad"
@@ -5723,7 +5723,7 @@
     "sha256": "0e6dce03daa679fc92516ef59877b3584b0a2b9b08ba271b9b2548f8e5281fab"
   },
   "tests/math-cbrt80/negative.sh": {
-    "sha256": "3d70df6b9f911b78bfc4e1be45e1bbd4bc5dee2e6523cac7e109a5c61495b83e"
+    "sha256": "3021a8a48c0a2e29155dccb01024eebcee174aef63f5ffb65e1cfd1d8436869b"
   },
   "tests/math-cbrt80/oracle.py": {
     "sha256": "65a60dc1f1beeafd08873abf6393d01a6ab7de47f4355414397b4e9da86a8a8f"
@@ -5954,7 +5954,7 @@
     "sha256": "b1f4c335d156d891387dffb18fe5949860a5427ac74e33167ab6632fff670d49"
   },
   "tests/math-exp2/parity.sh": {
-    "sha256": "26ef032dec871acdc0951ff452470dbce351cc7dd6f211556d11a02f241f3b7a"
+    "sha256": "c373fe1a19d4e692d10f5c6f11d3025778450ee45fbf5fe0838a3c02e390408f"
   },
   "tests/math-exp2/performance.sh": {
     "sha256": "d65d945cc72cc1c1fdce41e1aad2d1b982862ef044d688df263012abca353ed7"
@@ -5975,7 +5975,7 @@
     "sha256": "2c710e716dc8dccf0affbc3043c4246f3fa63cbd0d2354f3431b5d310d24e095"
   },
   "tests/math-fma64/negative.sh": {
-    "sha256": "1484e740922798cdd1c60d08001cc4db82fae321872ebf8f7236be71d2673091"
+    "sha256": "a8c24c7bb6c5036964fe7d24af4d6551264a93b2c521490038d38b5270fc4b35"
   },
   "tests/math-fma64/oracle.py": {
     "sha256": "83e61e4ff0f8afd9a41630489f862d446f30ab14ed64b9b4a26f71972b28bd15"
@@ -5990,7 +5990,7 @@
     "sha256": "e3dc6184370d1d62fab188b10384f5871185dc5cd4c98e5bde26ed5b21e7a17e"
   },
   "tests/math-fma80/negative.sh": {
-    "sha256": "12a6208bc5154269f9d5007d19a3edc351f2834d31c9ea8de6e8572f03c20dd3"
+    "sha256": "c93331d4a12d1baa2a578991e022762d1e0996d93e378495cd6baac7ad63ea9d"
   },
   "tests/math-fma80/oracle.py": {
     "sha256": "400eb78fb7ec1b3f0f5fa6d9b149d9d140ff5c4af1c1d1ab7914958d72ff2af7"
@@ -6002,7 +6002,7 @@
     "sha256": "dc4c595e70e6ade7aff1978b20535364010794da6ae96958b76adab1337ce0b6"
   },
   "tests/math-fmaf/negative.sh": {
-    "sha256": "51a67df671ed0c5a4b4d97023a1c327ac856e7de51c7193da051122298a011cf"
+    "sha256": "56248a97ebd9cc7737bd16ac0434db93cd84ec98c9c10a49c9ae41a8d4edab52"
   },
   "tests/math-fmaf/oracle.py": {
     "sha256": "734996b3803c8993fbbe5871019b2318ba07f237bdd12a923db2cef293715d6d"
@@ -6827,7 +6827,7 @@
     "sha256": "f9e354fb7727e5db787ba1ef6c6a06b228ddea689ba49b31250a9529b3e501f0"
   },
   "tests/pow/strict.sh": {
-    "sha256": "0196d0073be049d2cda6ad19ce5fb47724fe74c1acff5cbdcf325bd996c32dbf"
+    "sha256": "7182148a9400045ac6ea06f05131c948239fac879203e964d26b69b5dad4ae15"
   },
   "tests/printable-long/SCOPE.md": {
     "sha256": "c19d7d206a51b832142f23e56e0427ab6b175cb1a5e4e8bdc2253dcd9fd0172a"
@@ -7763,7 +7763,7 @@
     "sha256": "c944d9199bd073567109aef1d8960d8ee6eef70ae41e6fcbadae92669711cbc8"
   },
   "tests/static.sh": {
-    "sha256": "2f9212019b69a1b773f8df33828f68c55359757dd33d5c3af08bc1c2ee998090"
+    "sha256": "4ac4627ae9620af79f63244ec158c242858d47cfdce071c0d5a3b8c2a628bdbe"
   },
   "tests/statx/README.md": {
     "sha256": "678fed3199a502cbf9d059d46249913a055e5b8a018ae6af147dc1b3663f791b"
@@ -8840,7 +8840,7 @@
     "sha256": "baf5df2d369d438df5a46fd224e369944302bf9b7adb94a124f5b4dc55e77551"
   },
   "tools/aarch64/build.py": {
-    "sha256": "50a04a157f25510d364f1430ac998ece69bc7d65a51c340704fb2f777ad8f88f"
+    "sha256": "6e795c64cbd8bfff6d20910e1acdd781fd814d11f874fe6b7c413bae522dd185"
   },
   "tools/aarch64/check.sh": {
     "sha256": "86cc6717d356038bd7ac40b61964ffe05d1753e64257885724c88faf517c177e"
@@ -8852,7 +8852,7 @@
     "sha256": "bd84cd4d657b491127e631cd461865ba5532e49edc9e4461a4432e9c88121ffb"
   },
   "tools/archive_check.py": {
-    "sha256": "31e21d4705c5416bc5b5e7c2fbf3dd6ce65e274850f0b2abb8ab72942f78c473"
+    "sha256": "cd5bf4b2d86e3839abb504798953a6d6770eab37bc461cda4b76e5e93cba6a71"
   },
   "tools/audit.sh": {
     "sha256": "bd9cb19886adccae87af4b5b3ab96ecc9c6de86bd8dfed0fd9a16137af205e93"
@@ -8906,13 +8906,13 @@
     "sha256": "97b027202036f35c6c64e494c8717df048693e9ed2e255378fc6e745ef1205a5"
   },
   "tools/split_unit.py": {
-    "sha256": "cd9d277567bbb5a650fedba28492f4fac36c9ea5b57fbcfa3c0c09c29c362e59"
+    "sha256": "a48e85fc60a2d7f99fc9bfb5b893cef07f8c48a35b8669763d2804899d302860"
   },
   "tools/static.sh": {
     "sha256": "cab2cd8f02364e8cc00bc03e9e80da4b0bf71d030353867cdc57bc189c942df3"
   },
   "tools/structure/map.py": {
-    "sha256": "59bbc44818205cab49153d575c2c76759b01648593daf200551406d73b38264e"
+    "sha256": "e5f0c9eab692284eeea632db83cc554694f60f80b7e977fabfb2a4e16caa818d"
   },
   "tools/structure/moved.py": {
     "sha256": "7a0f0cedc83b7c989f803195939ba53d5644d7440fa0e984bb50571ded5fa75d"
@@ -8933,7 +8933,7 @@
     "sha256": "059e39dbaf3b3a26f169a9cea873530da542e459c398abce25a2e7990e8c06d6"
   },
   "verification/boundary.py": {
-    "sha256": "86079e081cc1c71d20228ba8450c6be5f1fe5e657bf8a604b3ab0ad0d712ea42"
+    "sha256": "072e702c0c284f456f2659fe227a9cd2bad51789a022c663b16720ac8e985304"
   },
   "verification/bounded.py": {
     "sha256": "9e869f488a5dea09493f3845b3b6e19f37de4159dda3c59543df917c20fedf78"
@@ -9082,16 +9082,16 @@
     "sha256": "8447d6acabbaf12afe9000e32a9632a725998e1f2e4f4cdbd8ab596f4f9d902f"
   },
   "verification/components.py": {
-    "sha256": "e23bd3ff08f66a8c5915c847a7e03960533f04e6571a1d435b27946cd6fe4150"
+    "sha256": "d90bc2250991cb6480f72cebb5257628d60918d86b110892375f9017402ce709"
   },
   "verification/contracts.py": {
-    "sha256": "4eee2a2c8c34c7c63bc864e74b6535e881a6078887ddcf383a2f5cf347e3df47"
+    "sha256": "cfd3a95ebe71ef89ac5beb2b44f646122d6282c6f5c938a09a1b346e97709806"
   },
   "verification/coverage.json": {
-    "sha256": "df01c781e194f3a52f715bc8b8eb1dcd7d5646b4f7b1477a1b97dd855d45a862"
+    "sha256": "1e30650a5b7dfa1307a703f9d73822556f7e672c33d430f79e771839ca834996"
   },
   "verification/coverage.py": {
-    "sha256": "3a558c88fccd2a30855cd36e9ac0a6743ffd760e89ba762df0e144e28e32577c"
+    "sha256": "f2f15849c3f5f8959f5ae59f551e3fb56cd1dfea02097aaae6b6f58b0a7dda16"
   },
   "verification/entries.py": {
     "sha256": "11907dd360b02b24580a0db7fd9f2e2708288ae4660b9718202d5f53b771cee3"
@@ -9118,10 +9118,10 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "2a28ab48a5f28d4741f84a6bfb541803c55ae388d1dfca726dc9b33f23c4d270"
+    "sha256": "e8671fdf3303d5a416fbb33a579149b4ebae8ad8c1b28fecff871eae7db915e8"
   },
   "verification/mutation-owners.tsv": {
-    "sha256": "a7327df95d199c33d96841dcc1f8a9f8ac06d4c8aaf2fdfd4adc3eb7ad3ac3cd"
+    "sha256": "4141c44cb1ec00866804053bcf71d48495ef199d8551070069238f4cfc423961"
   },
   "verification/mutation.py": {
     "sha256": "10bd6dd17339a654e840906cab0f47a6def5c5c00397876d2cfb5c86ede55e57"
@@ -9130,7 +9130,7 @@
     "sha256": "4c9ac31400af337f8d50f8655a9bcb091d7c12337859bb250206f7cd8de4b628"
   },
   "verification/negative.sh": {
-    "sha256": "d9313d597b1279ad02571707a29ad06ab720d6452a8046c81835fb8a7a69b949"
+    "sha256": "cc88480961eb5e7a72e2d7996095d149d532e683f99c705885d20d0955f87fc7"
   },
   "verification/orders.py": {
     "sha256": "30ccb2d7b28ea8a38f1641063167c3441f53aabbbcfc0d53ead6a2ebeacbaafc"
@@ -9148,7 +9148,7 @@
     "sha256": "5dc5a1eab9ad6852e061fa85a66fb8c74df44a4ebe722c65113f8af79c7e1c66"
   },
   "verification/real-math/README.md": {
-    "sha256": "4cc05dfe7248bc76b7a4ab9831742cb3339188c83db7ffc7116661bc6a90fbaf"
+    "sha256": "bb08d8825e58c9e9368664075c13ed6ccc5c484bc0aa2b051398adea9380a00f"
   },
   "verification/real-math/csqrt-real.py": {
     "sha256": "23ed5306c4042c5c470d844a347b53a049258464323fe3b9a2f944f1ff25be09"
@@ -9157,7 +9157,7 @@
     "sha256": "a70d136e3875f9a9207fecf74dad03077516c2c05dcc031b27189d76d58db903"
   },
   "verification/real-math/exp2-real.py": {
-    "sha256": "9bf6684c95668874f22f6b5461315de2457d2e1d1ea3ec30fa757e097f29c89e"
+    "sha256": "c0c71d5a1f41fada00e84e51c910fc83459ac7b610b3516ea72c8edab0344fd0"
   },
   "verification/real-math/powf-real.py": {
     "sha256": "b8e59648519b6b2f4f7f494a9c3a7bcc52d3427b08e68759e2140f9a2ee616d8"
@@ -9172,7 +9172,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "bfeebc32b31aa945d68b7ec6ff36f7dbfaa5d809c8dc51d7a0c85a667871065c"
+    "sha256": "9e74bffe4ae26a8160cdc471244857cfaf33a9ddb69daba662bc6837f9e86719"
   },
   "verification/symbol_origins.py": {
     "sha256": "8eb8495b76ba2498552f37fcdc230fe68684c5a5b6f371b5fcd3ace120b729dc"

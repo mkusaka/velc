@@ -2,7 +2,7 @@
 
 Rust translations of the pinned musl v1.2.6 Arm scalar implementations
 and numerical tables, Copyright (c) 2017–2018 Arm Limited, MIT. Preserve
-LICENSE-MIT and UPSTREAM-SHA256. This uses no external libm dependency
+LICENSE-FLOAT32-MIT and UPSTREAM-FLOAT32-SHA256. This uses no external libm dependency
 and is not a binary64 exp/log wrapper.
 
 Verus checks the actual executable bit-domain routing and table

@@ -4839,9 +4839,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp::input_class",
-      "exp::table_split",
-      "exp::shift_range"
+      "velc_math::exp::input_class",
+      "velc_math::exp::table_split",
+      "velc_math::exp::shift_range"
     ],
     "property": "Executable exponent routing, bounded table addressing and prescribed wraparound scaling bits.",
     "trust": "MIT scalar reference algorithm and data, raw SSE2 under selected fenv, C/Rust ABI and floating representation.",
@@ -5864,15 +5864,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "pow::parity",
-      "pow::log_slot",
-      "pow::log_window",
-      "pow::exp_slot",
-      "pow::extreme",
-      "pow::y_exception",
-      "pow::neg_odd",
-      "pow::exp_range",
-      "pow::split_mask"
+      "velc_math::pow::parity",
+      "velc_math::pow::log_slot",
+      "velc_math::pow::log_window",
+      "velc_math::pow::exp_slot",
+      "velc_math::pow::extreme",
+      "velc_math::pow::y_exception",
+      "velc_math::pow::neg_odd",
+      "velc_math::pow::exp_range",
+      "velc_math::pow::split_mask"
     ],
     "property": "Executable signed/integer parity, exceptional operand routing, reduction table windows and exponent-range decisions. The mask applied by the native XMM split clears exactly the bottom 27 bits for every word.",
     "trust": "Native FP instruction semantics, flags and rounding, table constants, implementation of polynomial log/exp; sampled test is not a theorem. The SSE2 ANDPD implementation of this bitwise operation is hardware trust.",
@@ -5884,9 +5884,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "log::domain",
-      "log::near",
-      "log::reduce"
+      "velc_math::log::domain",
+      "velc_math::log::near",
+      "velc_math::log::reduce"
     ],
     "property": "All binary64 bit-pattern domain routes; bounded 128-way table choice; normalized significand range and exact equivalence with the reference exponent/mantissa split.",
     "trust": "Arm MIT coefficients, binary64 scalar SSE2, masking/rounding and foreign callers.",
@@ -6478,10 +6478,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "float32::exp_scale",
-      "float32::exp_route",
-      "float32::log_route",
-      "float32::log_split"
+      "velc_math::float32::exp_scale",
+      "velc_math::float32::exp_route",
+      "velc_math::float32::log_route",
+      "velc_math::float32::log_split"
     ],
     "property": "Native binary32 executable classification and bounded integer table/scaling routes.",
     "trust": "Pinned permissive reference and constants; native floating operations, ABI and numerical reducer refinement.",
@@ -8211,11 +8211,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "float32::powf::special",
-      "float32::powf::parity",
-      "float32::powf::log_split_pow",
-      "float32::powf::pow_exponent",
-      "float32::powf::scale_key"
+      "velc_math::float32::powf::special",
+      "velc_math::float32::powf::parity",
+      "velc_math::float32::powf::log_split_pow",
+      "velc_math::float32::powf::pow_exponent",
+      "velc_math::float32::powf::scale_key"
     ],
     "property": "Verified raw zero/nonfinite priority, binary32 exponent parity, normalized mantissa and table indices, overflow/underflow bit routing, and exact signed reconstruction table key.",
     "trust": "SSE arithmetic, x86 rounding/traps, polynomial error, and final conversion refinements are not fully proved.",
@@ -8790,7 +8790,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "log80::small_log1p"
+      "velc_math::log80::small_log1p"
     ],
     "property": "The actual x87 FYL2XP1 selection uses the exact pinned sign-independent threshold and bounds the input exponent and mantissa prefix.",
     "trust": "Canonical binary80 input interpretation, x87 arithmetic/status and stack ABI are trusted and native-tested.",
@@ -8942,7 +8942,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp80::exp_route"
+      "velc_math::exp80::exp_route"
     ],
     "property": "The native x87 exponential selects tiny, split-product, or hardware-scale routes from the checked raw binary80 exponent thresholds.",
     "trust": "The x87 split product, range arithmetic, exception flags, and stack ABI are native-tested, not proved.",
@@ -8955,7 +8955,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp80::exp2_route"
+      "velc_math::exp80::exp2_route"
     ],
     "property": "The executable shared x87 reduction chooses large/tiny scale, ordinary, or underflow-test bands from the checked encoded exponent.",
     "trust": "x87 instruction effects, remaining branches including binary80 comparisons, and ABI are native-tested, not mechanically proved.",
@@ -9181,9 +9181,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "exp::exp2_class",
-      "exp::table_split",
-      "exp::exp2_adjust"
+      "velc_math::exp::exp2_class",
+      "velc_math::exp::table_split",
+      "velc_math::exp::exp2_adjust"
     ],
     "property": "The actual binary64 base-2 exponential checks its tiny, nonfinite and overflow classes, its shared table index and scale representation, and explicit overflow/subnormal exponent adjustment.",
     "trust": "SSE evaluation, subnormal correction and exception flags are native-tested rather than proved. The separate analytic rational certificate bounds only the real residual polynomial over named cells.",
@@ -9195,8 +9195,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "float32::exp2f_class",
-      "float32::exp_scale"
+      "velc_math::float32::exp2f_class",
+      "velc_math::float32::exp_scale"
     ],
     "property": "The actual binary32 base-2 exponential checks finite/exception range dispatch and uses the proved shared exponent-table scale construction.",
     "trust": "Reduction, SSE status and final binary32 rounding are native-tested rather than proved. The real residual polynomial certificate is separate.",
@@ -9533,11 +9533,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fma64::mantissa",
-      "fma64::product",
-      "fma64::jam",
-      "fma64::jam_tail",
-      "fma64::min_subnormal_marker"
+      "velc_math::fma64::mantissa",
+      "velc_math::fma64::product",
+      "velc_math::fma64::jam",
+      "velc_math::fma64::jam_tail",
+      "velc_math::fma64::min_subnormal_marker"
     ],
     "property": "Actual normalized significands, exact full-width unsigned integer multiplication, exact round-to-odd Euclidean quotient for the actual sticky alignment, equality iff the discarded mathematical remainder vanishes and strict reconstruction error below one alignment unit, and bottom-marker insertion before the min-subnormal-edge conversion.",
     "trust": "Raw binary64 decoding, remaining add/normalize pipeline, active SSE2 floating-point state, integer-to-double conversion and scaling semantics are trusted and differentially tested, not formally proven.",
@@ -9549,9 +9549,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fmaf::midpoint",
-      "fmaf::tweak",
-      "fmaf::product_inputs"
+      "velc_math::fmaf::midpoint",
+      "velc_math::fmaf::tweak",
+      "velc_math::fmaf::product_inputs"
     ],
     "property": "Proves that the product of two finite binary32 magnitude operands admits an exact binary64 normal representation when nonzero, and preserves both raw input carriers. Checks actual rounded binary64 midpoint classification and one-bit adjustment away from the tie on the prescribed side while preserving high fields.",
     "trust": "With DAZ off, the finite-product representability theorem assumes IEEE widening and multiplication. SSE2 operation semantics, sum/correction, DAZ behavior, flags and final narrowing are tested, not proved. This is not a universal correct rounding theorem.",
@@ -9703,8 +9703,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "cbrt80::cube_plan",
-      "cbrt80::cube_seed"
+      "velc_math::cbrt80::cube_plan",
+      "velc_math::cbrt80::cube_seed"
     ],
     "property": "Executable finite exponent reduction decomposes e=3q+r, r in [0,3), uses a normal exponent field for the signed scale, and exact integer seed extraction for binary80 via binary32.",
     "trust": "x87 raw SysV, normalized subnormal arithmetic, SSE2 and x87 estimate/refinement and special/rounding semantics are tested, not proved. Pinned rounding is not universally mathematical correct rounding.",
@@ -10155,7 +10155,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fma80::fma80_spread"
+      "velc_math::fma80::fma80_spread"
     ],
     "property": "Checked executable exact exponent spread in the canonical finite normalized-fraction domain.",
     "trust": "Full binary80 Dekker arithmetic, floating exceptions, conversions and ABI are tested but unproved. Pinned tiny results exhibit known differences from exact rounding and FE_UNDERFLOW.",

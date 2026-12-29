@@ -213,3 +213,151 @@ extern "C" fn stored_nan80(m: u64, se: u16) -> bool {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("decomp80.S"),frexp_plan=sym frexp80, modf_plan=sym modf80, stored_nan=sym stored_nan80);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fma(x: f64, y: f64, z: f64) -> f64 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        velc_math::fma64::fused64(x, y, z, |v, n| scalbn(v, n))
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        velc_math::fma64::fused64(x, y, z)
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fmaf(x: f32, y: f32, z: f32) -> f32 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        velc_math::fmaf::fused32(
+            x,
+            y,
+            z,
+            || crate::fenv::fegetround(),
+            |m| crate::fenv::fetestexcept(m),
+            |m| crate::fenv::feclearexcept(m),
+            |m| crate::fenv::feraiseexcept(m),
+        )
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        velc_math::fmaf::fused32(x, y, z)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn spread80(ex: i32, ey: i32, ez: i32) -> i32 {
+    velc_math::fma80::fma80_spread(ex, ey, ez)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("fma80.S"),spread=sym spread80);
+
+// Keep each coefficient table with its only caller, outside the shared math folder.
+defined! { exp }
+#[unsafe(no_mangle)]
+pub extern "C" fn exp(x: f64) -> f64 {
+    /// 128/ln 2, the two parts of -ln 2/128, and the coefficients.
+    static EXP: [f64; 7] = [
+        f64::from_bits(0x40671547652b82fe),
+        f64::from_bits(0xbf762e42fefa0000),
+        f64::from_bits(0xbd0cf79abc9e3b3a),
+        f64::from_bits(0x3fdffffffffffdbd),
+        f64::from_bits(0x3fc555555555543c),
+        f64::from_bits(0x3fa55555cf172b91),
+        f64::from_bits(0x3f81111167a4d017),
+    ];
+    velc_math::exp::exponential64(x, &EXP)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn exp2(x: f64) -> f64 {
+    static C: [f64; 5] = [
+        f64::from_bits(0x3fe62e42fefa39ef),
+        f64::from_bits(0x3fcebfbdff82c424),
+        f64::from_bits(0x3fac6b08d70cf4b5),
+        f64::from_bits(0x3f83b2abd24650cc),
+        f64::from_bits(0x3f55d7e09b4e3a84),
+    ];
+    velc_math::exp::base_two64(x, &C)
+}
+
+defined! { expf }
+#[unsafe(no_mangle)]
+pub extern "C" fn expf(x: f32) -> f32 {
+    /// 32/ln 2 and the coefficients.
+    static EXPF: [f64; 4] = [
+        f64::from_bits(0x40471547652b82fe),
+        f64::from_bits(0x3ebc6af84b912394),
+        f64::from_bits(0x3f2ebfce50fac4f3),
+        f64::from_bits(0x3f962e42ff0c52d6),
+    ];
+    velc_math::float32::exponential32(x, &EXPF)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn exp2f(x: f32) -> f32 {
+    velc_math::float32::base_two32(x)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn logf(x: f32) -> f32 {
+    velc_math::float32::logarithm32(x)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn powf(x: f32, y: f32) -> f32 {
+    velc_math::float32::powf::power32(x, y)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+extern "C" fn exp_route(se: u16) -> u8 {
+    velc_math::exp80::exp_route(se)
+}
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+extern "C" fn exp2_route(se: u16) -> u8 {
+    velc_math::exp80::exp2_route(se)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("exp80.S"), exp_route=sym exp_route, exp2_route=sym exp2_route, options(att_syntax));
+
+#[unsafe(no_mangle)]
+pub extern "C" fn log(x: f64) -> f64 {
+    static DATA: velc_math::log::Data = velc_math::log::COEFFICIENTS;
+    velc_math::log::logarithm64(x, &DATA)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pow(x: f64, y: f64) -> f64 {
+    static EXP_CONSTANTS: ([f64; 3], [f64; 4]) = velc_math::pow::EXP_COEFFICIENTS;
+    #[cfg(target_arch = "aarch64")]
+    static LOG_CONSTANTS: ([f64; 2], [f64; 7]) = velc_math::pow::LOG_COEFFICIENTS;
+    velc_math::pow::power64(
+        x,
+        y,
+        &EXP_CONSTANTS,
+        #[cfg(target_arch = "aarch64")]
+        &LOG_CONSTANTS,
+    )
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+extern "C" fn small_log80(high: u32) -> bool {
+    velc_math::log80::small_log1p(high)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("log80.S"), small=sym small_log80);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn cube_plan80(e: i32) -> u32 {
+    velc_math::cbrt80::cube_plan(e)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn cube_seed80(word: u32) -> u32 {
+    velc_math::cbrt80::cube_seed(word)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("cbrt80.S"),cube_plan=sym cube_plan80,cube_seed=sym cube_seed80);

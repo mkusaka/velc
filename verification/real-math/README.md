@@ -3,7 +3,7 @@
 Run from a velc checkout containing the native binary32 kernels:
 
 ```sh
-python3 /path/to/powf-real.py crates/velc-float32/src/powf.rs
+python3 /path/to/powf-real.py crates/velc-math/src/float32/powf.rs
 python3 /path/to/tanf-real.py crates/velc-trig32/src/tanf.rs
 ```
 

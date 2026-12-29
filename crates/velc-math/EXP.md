@@ -3,7 +3,7 @@
 MIT sources: musl v1.2.6, commit
 9fa28ece75d8a2191de7c5bb53bed224c5947417, `src/math/exp.c` and
 `exp_data.c` (Copyright (c) 2018, Arm Limited), `exp_data.h`, and
-`__math_{xflow,oflow,uflow}.c`. See `LICENSE-MIT`.
+`__math_{xflow,oflow,uflow}.c`. See `LICENSE-EXP-MIT`.
 Rust implements the algorithm and its 256 table words directly; the
 production object does not link to or forward to musl or another libc.
 The arithmetic uses deliberate scalar SSE2 operations in the pinned

@@ -6,7 +6,6 @@ unit avl	velc-misc	3	21		trees of the caller; only programs use it
 unit bessel0	velc-math	3	14		
 unit besseln	velc-math	3	14		
 unit cat	velc-text	3	17		
-unit cbrt80	velc-math	3	12		
 unit cexp	velc-math	3	14		
 unit civil	velc-text	3	17		
 unit clone	velc-os	2	7		
@@ -27,14 +26,8 @@ unit env	velc-os	2	7
 unit erf	velc-math	3	15		
 unit event	velc-os	2	8		
 unit execpath	velc-os	2	7		
-unit exp	velc-math	3	12		
 unit exp10	velc-math	3	15		
-unit exp80	velc-math	3	12		
 unit filexfer	velc-os	2	8		
-unit float32	velc-math	3	12		
-unit fma64	velc-math	3	12		
-unit fma80	velc-math	3	12		
-unit fmaf	velc-math	3	12		
 unit fsmeta	velc-os	2	8		
 unit fsstat	velc-os	2	8		
 unit ftw	velc-misc	3	20		walks trees with the directories of velc-os and calls the program
@@ -58,8 +51,6 @@ unit legacy	velc-misc	3	20		old functions of the terminal and of users, and gets
 unit lgammal	velc-math	3	15		
 unit lgammar	velc-math	3	14		
 unit linux	velc-os	2	8		
-unit log	velc-math	3	12		
-unit log80	velc-math	3	12		
 unit makeshim	velc-os	2	9		
 unit mb	velc-text	3	16		
 unit memadvice	velc-os	2	8		
@@ -74,7 +65,6 @@ unit pleval	velc-text	3	17
 unit posix	velc-os	2	8		
 unit posixmq	velc-os	2	10		
 unit postimer	velc-os	2	10		
-unit pow	velc-math	3	12		
 unit pow80	velc-math	3	15		
 unit process	velc-os	2	7		
 unit procfd	velc-os	2	9		
