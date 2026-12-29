@@ -125,7 +125,10 @@ units = {
     }),
     "strtod": (259, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
-    "accounts": (70, {"records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
+    "accounts": (83, {
+        "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
+        "utmp": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
+        "records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
     "trig32": (14, {"":"route split_large grow sincosf_div sincosf_quadrant sincosf_phase", "tanf":"odd_quadrant shortcut"}),
     "trig80": (11, {"":"split_exponent source_index product_end grow accepted_chunks refine80 quadrant80 tan_odd80"}),
     "trig": (20, {"":"product_end compression_count upper quadrant split_large workspace_end source_index mantissa_scale tan_route tan_odd tan_high tan_complement sincos_route"}),
@@ -864,7 +867,7 @@ def check_file(owner, path, prefix):
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-        if owner in ("intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
+        if owner in ("accounts", "intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
@@ -876,6 +879,8 @@ def check_file(owner, path, prefix):
             funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                rf'#\[{section}\]\s*pub extern "C" fn \1\b', source)
         exports = {
+            "accounts": {"reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
+                         "utmp": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx"}.get(path.stem, ""),
             "civil": "__month_to_secs",
             "net": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof"}.get(path.stem, ""),

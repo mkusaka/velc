@@ -1669,6 +1669,10 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "let mut done=resume;", "let mut done=skipped;"),
     ("getopt", "standalone.rs", "permute", "while done<n\n", "while done<=n\n"),
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
+    ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
+    ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
+    ("accounts", "utmp.rs", "getutxid", "ptr::null_mut()", "_record as *mut c_void"),
+    ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
     ("accounts", "records.rs", "drop", "            self.data = ptr::null_mut();\n", ""),

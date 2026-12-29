@@ -6069,13 +6069,30 @@
       "setutent",
       "setutxent",
       "updwtmp",
-      "updwtmpx",
+      "updwtmpx"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "accounts::utmp::endutxent",
+      "accounts::utmp::setutxent",
+      "accounts::utmp::getutxent",
+      "accounts::utmp::getutxid",
+      "accounts::utmp::getutxline",
+      "accounts::utmp::pututxline",
+      "accounts::utmp::updwtmpx"
+    ],
+    "property": "The entries accept arbitrary pointers and return null where a record is expected.",
+    "trust": "The C ABI, weak aliases and unchanged errno are checked by native tests.",
+    "remaining": "No record storage or retrieval is implemented."
+  },
+  {
+    "symbols": [
       "utmpname",
       "utmpxname"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Reference ABI dispositions only: no-op, NULL without changing errno, or -1 with ENOTSUP, using the pinned weak aliases.",
+    "property": "The pathname entries return -1 with ENOTSUP, using the pinned weak aliases.",
     "trust": "ELF binding, C ABI layouts, output/errno behavior and absence of record-storage operations are native checks, not Verus claims.",
     "remaining": "No utmp or wtmp record storage, retrieval, update or pathname switching is implemented."
   },
@@ -10211,11 +10228,18 @@
       "setspent",
       "ulckpwdf"
     ],
-    "classification": "unverified",
-    "anchors": [],
+    "classification": "checked-logic",
+    "anchors": [
+      "accounts::reference_empty::gethostid",
+      "accounts::reference_empty::lckpwdf",
+      "accounts::reference_empty::ulckpwdf",
+      "accounts::reference_empty::setspent",
+      "accounts::reference_empty::endspent",
+      "accounts::reference_empty::getspent"
+    ],
     "property": "Exact pinned zero/null/no-operation dispositions only; no actual lock, host identity lookup, or password database enumeration.",
     "trust": "Compiled native ABI symbol/type/identity and return/errno observations.",
-    "remaining": "No functionality or proof credit for these constants. No getspnam or ambient access."
+    "remaining": "No claim about getspnam or ambient access."
   },
   {
     "symbols": [
