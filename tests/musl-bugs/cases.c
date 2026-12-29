@@ -631,14 +631,15 @@ static int M93(void)
 
 /* The end of an operation can be seen before its queue is gone, and `close` does not wait for that. A
  * pipe with the number of the closed file is then read like that file, with a position. Threads that
- * ask for operations of another descriptor make the worker slower. Still not every round hits the gap,
- * so there are many. */
+ * ask for operations of another descriptor make the worker slower, if there are more of them than
+ * processors. Still not every round hits the gap, so there are many. */
 static void *M104_ask(void *no) { for (;;) aio_cancel(999, 0); }
 static int M104(void)
 {
 	time_t end = time(0) + 4;
 	pthread_t t;
-	for (int i = 0; i < 6; i++) if (pthread_create(&t, 0, M104_ask, 0)) _exit(9);
+	long cpus = sysconf(_SC_NPROCESSORS_ONLN), ask = cpus > 4 ? cpus + cpus / 2 : 6;
+	for (long i = 0; i < ask; i++) if (pthread_create(&t, 0, M104_ask, 0)) _exit(9);
 	do {
 		int fd = open("/dev/null", O_RDONLY), p[2];
 		char c = 0;
