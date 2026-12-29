@@ -162,15 +162,6 @@ macro_rules! thread_attr_getter {
         }
     };
 }
-macro_rules! thread_int_setter {
-    ($set:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute is initialized, writable and exclusively borrowed."]
-        pub unsafe extern "C" fn $set(a: *mut ThreadAttr, n: i32) -> i32 {
-            set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)
-        }
-    };
-}
 thread_attr_getter!(pthread_attr_getguardsize, read_guard, usize);
 macro_rules! thread_int_getter {
     ($get:ident,$kind:ident) => {
@@ -186,10 +177,31 @@ macro_rules! thread_int_getter {
 thread_int_getter!(pthread_attr_getdetachstate, Detach);
 thread_int_getter!(pthread_attr_getinheritsched, Inherit);
 thread_int_getter!(pthread_attr_getschedpolicy, Policy);
-thread_int_setter!(pthread_attr_setdetachstate, Detach);
-thread_int_setter!(pthread_attr_setinheritsched, Inherit);
-thread_int_setter!(pthread_attr_setschedpolicy, Policy);
 verus! {
+// The caller lends an initialized, exclusive attribute to each setter.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setdetachstate(a: &mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == if 0 <= n <= 1 { 0i32 } else { 22i32 },
+            final(a).detach == if r == 0 { n } else { old(a).detach },
+{
+    set_int_attr(a, IntAttr::Detach, n)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setinheritsched(a: &mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == if 0 <= n <= 1 { 0i32 } else { 22i32 },
+            final(a).inherit == if r == 0 { n } else { old(a).inherit },
+{
+    set_int_attr(a, IntAttr::Inherit, n)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setschedpolicy(a: &mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == 0, final(a).policy == n,
+{
+    set_int_attr(a, IntAttr::Policy, n)
+}
 /// The C caller provides an initialized, exclusively writable attribute.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
@@ -208,14 +220,14 @@ pub unsafe extern "C" fn pthread_attr_getschedparam(a: *const ThreadAttr, out: *
     unsafe { out.write(value) };
     result
 }
-#[unsafe(no_mangle)]
-/// # Safety
-/// Both operands point to valid native objects, with writable attribute.
-pub unsafe extern "C" fn pthread_attr_setschedparam(a: *mut ThreadAttr, param: *const i32) -> i32 {
-    let n = unsafe { param.read() };
-    set_int_attr(unsafe { &mut *a }, IntAttr::Priority, n)
-}
 verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setschedparam(a: &mut ThreadAttr, param: &i32) -> (r: i32)
+    ensures r == 0, final(a).priority == *param,
+{
+    set_int_attr(a, IntAttr::Priority, *param)
+}
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> (r: i32)
@@ -257,17 +269,24 @@ pub unsafe extern "C" fn pthread_attr_getstacksize(a: *const ThreadAttr, size: *
     unsafe { size.write(value) };
     result
 }
+verus! {
+// The stack pointer is exposed as an address, never dereferenced here.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute is initialized and writable; the supplied stack is not dereferenced.
-pub unsafe extern "C" fn pthread_attr_setstack(a: *mut ThreadAttr, addr: *mut u8, n: usize) -> i32 {
-    set_stack(unsafe { &mut *a }, Some(addr.expose_provenance()), n)
+pub extern "C" fn pthread_attr_setstack(a: &mut ThreadAttr, addr: *mut u8, n: usize) -> (r: i32)
+    ensures r == if 2048 <= n && n as int <= 2048 + (usize::MAX / 4) as int { 0i32 } else { 22i32 },
+            r == 0 ==> final(a).stack == n && final(a).end as int == velc_thread::attributes::wrap_add(addr@.addr, n),
+{
+    set_stack(a, Some(addr as usize), n)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute is initialized and writable.
-pub unsafe extern "C" fn pthread_attr_setstacksize(a: *mut ThreadAttr, n: usize) -> i32 {
-    set_stack(unsafe { &mut *a }, None, n)
+pub extern "C" fn pthread_attr_setstacksize(a: &mut ThreadAttr, n: usize) -> (r: i32)
+    ensures r == if 2048 <= n && n as int <= 2048 + (usize::MAX / 4) as int { 0i32 } else { 22i32 },
+            r == 0 ==> final(a).stack == n && final(a).end == 0,
+{
+    set_stack(a, None, n)
+}
 }
 
 macro_rules! word_init {
@@ -396,10 +415,16 @@ pub unsafe extern "C" fn pthread_rwlockattr_init(a: *mut Attribute) -> i32 {
     unsafe { rwlock::rwlockattr_init(a) }
 }
 
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
-    // SAFETY: the caller supplies the objects required by this operation.
-    unsafe { rwlock::rwlockattr_setpshared(a, mode) }
+pub extern "C" fn pthread_rwlockattr_setpshared(a: &mut Attribute, mode: i32) -> (r: i32)
+    ensures r == if 0 <= mode <= 1 { 0i32 } else { 22i32 },
+            final(a).reserved == old(a).reserved,
+            final(a).shared == if r == 0 { mode as u32 } else { old(a).shared },
+{
+    rwlock::rwlockattr_setpshared(a, mode)
+}
 }
 
 #[unsafe(no_mangle)]

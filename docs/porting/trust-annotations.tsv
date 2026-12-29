@@ -1474,14 +1474,11 @@ crates/velc-process/src/atfork.rs:pthread_atfork:unsafe-block:2f5dca148a	e89f9dc
 crates/velc-process/src/standalone.rs:fork:unsafe-block:85dc4c23ad	d050833469	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	none		high	reading	the caller called the closing half before
 crates/velc-process/src/standalone.rs:fork:unsafe-block:f2bb1186fe	d050833469	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	none		high	reading	the caller called the closing half before
 crates/velc-c/src/pthread.rs:pthread_rwlockattr_init:unsafe-block:628659e987	ced7b762c9	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for an attribute
-crates/velc-c/src/pthread.rs:pthread_rwlockattr_setpshared:unsafe-block:b3adbeda69	58ea92c5a7	D	boundary: C caller	C caller		high	reading	the caller gives an initialized attribute that no one else uses
 crates/velc-c/src/pthread.rs:pthread_rwlockattr_getpshared:unsafe-block:4c3138cfb0	f593f8b141	D	boundary: C caller	C caller		high	reading	the caller gives an initialized attribute and a writable result
 crates/velc-c/src/pthread.rs:pthread_rwlock_init:unsafe-block:fa5effea63	bce0824823	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for a lock that no one uses and a null or initialized attribute
 crates/velc-c/src/pthread.rs:__pthread_rwlock_unlock:unsafe-block:547bb91902	3d5a8f02a4	D	boundary: C caller	C caller		high	reading	C3 of docs/assumptions.md: only an owner unlocks
 crates/velc-thread/src/rwlock.rs:rwlockattr_init:unsafe-fn:017d297058	1b2e47a08b	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for an attribute
 crates/velc-thread/src/rwlock.rs:rwlockattr_init:unsafe-block:fd25650bba	1b2e47a08b	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for an attribute
-crates/velc-thread/src/rwlock.rs:rwlockattr_setpshared:unsafe-fn:ed3e89e72f	a76aad7edb	D	boundary: C caller	C caller		high	reading	the caller gives an initialized attribute that no one else uses
-crates/velc-thread/src/rwlock.rs:rwlockattr_setpshared:unsafe-block:e681863911	a76aad7edb	D	boundary: C caller	C caller		high	reading	the caller gives an initialized attribute that no one else uses
 crates/velc-thread/src/rwlock.rs:rwlockattr_getpshared:unsafe-fn:1b8c2094e3	f0ab9c68e5	D	boundary: C caller	C caller		high	reading	the caller gives an initialized attribute and a writable result
 crates/velc-thread/src/rwlock.rs:rwlockattr_getpshared:unsafe-block:66c9e1252d	f0ab9c68e5	D	boundary: C caller	C caller		high	reading	the caller gives an initialized attribute and a writable result
 crates/velc-thread/src/rwlock.rs:rwlock_init:unsafe-fn:eb10b4781d	f9b0530128	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for a lock that no one uses and a null or initialized attribute

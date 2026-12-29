@@ -55,28 +55,28 @@ fn thread_setters() {
     unsafe {
         match kani::any::<u8>() {
             0 => after(
-                pthread_attr_setdetachstate(a, n),
+                pthread_attr_setdetachstate(&mut *a, n),
                 flag,
                 &o.0,
                 &old,
                 &[(6, n as u32)],
             ),
             1 => after(
-                pthread_attr_setinheritsched(a, n),
+                pthread_attr_setinheritsched(&mut *a, n),
                 flag,
                 &o.0,
                 &old,
                 &[(7, n as u32)],
             ),
             2 => after(
-                pthread_attr_setschedpolicy(a, n),
+                pthread_attr_setschedpolicy(&mut *a, n),
                 0,
                 &o.0,
                 &old,
                 &[(8, n as u32)],
             ),
             3 => after(
-                pthread_attr_setschedparam(a, &n),
+                pthread_attr_setschedparam(&mut *a, &n),
                 0,
                 &o.0,
                 &old,
@@ -101,7 +101,7 @@ fn thread_setters() {
                 );
             }
             6 => {
-                let r = pthread_attr_setstacksize(a, size);
+                let r = pthread_attr_setstacksize(&mut *a, size);
                 after(
                     r,
                     stack,
@@ -112,7 +112,7 @@ fn thread_setters() {
             }
             _ => {
                 let end = at.wrapping_add(size);
-                let r = pthread_attr_setstack(a, core::ptr::without_provenance_mut(at), size);
+                let r = pthread_attr_setstack(&mut *a, core::ptr::without_provenance_mut(at), size);
                 after(
                     r,
                     stack,

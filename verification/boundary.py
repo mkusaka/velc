@@ -22,7 +22,9 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/math.rs": "nan nanf",
     "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
                                      "pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "
-                                     "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared"),
+                                     "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared "
+                                     "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy pthread_attr_setschedparam "
+                                     "pthread_attr_setstack pthread_attr_setstacksize pthread_rwlockattr_setpshared"),
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
