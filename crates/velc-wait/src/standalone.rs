@@ -446,24 +446,45 @@ pub extern "C" fn pthread_mutex_destroy(m: &Mutex) -> (r: i32)
     }
     0
 }
+
+enum Acquisition { Invalid(i32), Plain(i32), Robust, Inheriting, Both }
+
+/// Check the kind before entering the proven core. The special acquisitions
+/// and recording a nonrobust owner still have no contracts.
+#[inline(always)]
+fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> (r: Acquisition)
+    requires came(comer@),
+    ensures
+        r is Invalid <==> (m.kind & !140u32) > 2,
+        r is Invalid ==> r->Invalid_0 == if m.kind & 12 != 0 { 95i32 } else { 22i32 },
+        r is Plain <==> normal::plain(m),
+        r is Robust ==> m.kind & 12 == 4,
+        r is Inheriting ==> m.kind & 12 == 8,
+        r is Both ==> m.kind & 12 == 12,
+{
+    let kind = m.kind;
+    let status = mutex_kind(kind);
+    if status != 0 {
+        return Acquisition::Invalid(status);
+    }
+    assert(kind & 12 == 0 || kind & 12 == 4 || kind & 12 == 8 || kind & 12 == 12) by (bit_vector);
+    match kind & 12 {
+        12 => Acquisition::Both,
+        4 => Acquisition::Robust,
+        8 => Acquisition::Inheriting,
+        _ => Acquisition::Plain(normal::lock(m, try_only, ts, comer)),
+    }
+}
 }
 
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 {
     let kind = m.kind;
-    let status = mutex_kind(kind);
-    if status != 0 {
-        return status;
-    }
-    if kind & 12 == 12 {
-        return robust::lock_inheriting(m, try_only, ts);
-    }
-    if kind & 4 != 0 {
-        return robust::lock(m, try_only, ts);
-    }
-    let e = if kind & 8 != 0 {
-        pi::lock(m, try_only, ts)
-    } else {
-        normal::lock(m, try_only, ts, comer)
+    let e = match acquire_plain(m, try_only, ts, comer) {
+        Acquisition::Invalid(status) => return status,
+        Acquisition::Both => return robust::lock_inheriting(m, try_only, ts),
+        Acquisition::Robust => return robust::lock(m, try_only, ts),
+        Acquisition::Inheriting => pi::lock(m, try_only, ts),
+        Acquisition::Plain(code) => code,
     };
     if kind & 11 != 0 && e == 0 && m.recurse.load(Relaxed) == 0 {
         robust::note(m);

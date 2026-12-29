@@ -50,9 +50,10 @@ What "forced" does not cover for the locks:
   a proof does not see that an unlock gives back what a lock got.
 - `pthread_once` calls a function of the caller. The proof has the thread that ran
   it and the thread that ends in it (`undo_once`, by its promise C6).
-- `mutex_lock` in `standalone.rs` checks the kind of a mutex and chooses its code
-  without a proof; `mutex_unlock` has one. The depth of a recursive mutex, robust and
-  priority-inheriting mutexes have none.
+- `acquire_plain` in `standalone.rs` checks the kind and calls the normal lock core or
+  selects a special acquisition. `mutex_lock` still calls the selected robust and
+  priority-inheriting operations and records the owner without a proof. `mutex_unlock`
+  has a proof, including the special cases described in C11.
 - `signal` and `private_cond_wait` in `standalone.rs` prepare the stack and choose the
   result without a proof, and `__pthread_cond_timedwait` masks cancellation without one.
   `mutex_lock` at the end of a wait is a call whose contract says nothing.

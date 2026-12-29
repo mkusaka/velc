@@ -491,6 +491,8 @@ ROWS = [
     ("wait", "normal.rs", "get", "return (35, Tracked(share)", "return (0, Tracked(share)"),
     ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes));",
      "let Tracked(_share): Tracked<Share> = Tracked(own.share);"),
+    ("wait", "standalone.rs", "acquire_plain", "4 => Acquisition::Robust", "4 => Acquisition::Inheriting"),
+    ("wait", "standalone.rs", "acquire_plain", "if status != 0 {", "if status == 95 {"),
     # A caller gives the mutex back twice, or one that it does not own.
     ("wait", "normal.rs", "unlock", "let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes));",
      "give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes)); let Tracked(_share) = give_back(m, shared, Tracked(inv), Tracked(own), Tracked(&mut body.eyes));"),
