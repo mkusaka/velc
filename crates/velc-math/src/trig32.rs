@@ -255,6 +255,7 @@ fn negf(x: f32) -> f32 {
     f32::from_bits(x.to_bits() ^ (1u32 << 31))
 }
 
+#[inline]
 fn large(ix: u32, neg_input: bool) -> Option<(i32, f64)> {
     let (bits, base, mut q0) = split_large(ix);
     let x = widen(f32::from_bits(bits));
@@ -375,6 +376,7 @@ fn large(ix: u32, neg_input: bool) -> Option<(i32, f64)> {
     }
 }
 
+#[inline]
 fn trig(x: f32, cos: bool) -> f32 {
     let (ix, neg_input, rt) = route(float_bits(x));
     if rt == 0 {

@@ -246,6 +246,7 @@ fn kernel_cos(x: f64, y: f64) -> f64 {
     let w = sub(1.0, hz);
     add(w, add(sub(sub(1.0, w), hz), sub(mul(z, r), mul(x, y))))
 }
+#[inline]
 fn medium(x: f64, ix: u32) -> (i32, f64, f64) {
     let quick = if ix <= 0x400f6a7a && ix & 0xfffff != 0x921fb {
         if ix <= 0x4002d97c { 1 } else { 2 }
@@ -365,7 +366,7 @@ fn finish_reduction<const FOUR: bool>(
     Some((hi, lo))
 }
 
-#[inline(never)]
+#[inline]
 fn large(x: f64, ix: u32) -> Option<(i32, f64, f64)> {
     let (_, base, mut q0) = split_large(ix);
     let base = base as usize;
@@ -499,6 +500,8 @@ fn large(x: f64, ix: u32) -> Option<(i32, f64, f64)> {
     }
 }
 
+// Emit the shared dispatch beside both entries so their branches stay direct.
+#[inline]
 fn trig(x: f64, cos: bool) -> f64 {
     let ix = upper(x.to_bits());
     if ix <= 0x3fe921fb {
