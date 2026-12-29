@@ -362,8 +362,16 @@ pub unsafe extern "C" fn posix_memalign(out: *mut *mut c_void, align: usize, siz
     0
 }
 
+verus! {
+/// # Safety
+/// The C caller supplies null or a live block and leaves the header alone.
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]
-pub unsafe extern "C" fn malloc_usable_size(p: *mut c_void) -> usize {
-    // The promise of the C caller: null, or a block that it has.
-    super::usable::lookup(p.cast(), Tracked::assume_new())
+pub(super) unsafe extern "C" fn malloc_usable_size(p: *mut u8, Tracked(block): Tracked<Option<&Block>>) -> (r: usize)
+    requires p@.addr != 0 ==> block is Some && block->0.valid() && block->0.at(p),
+    ensures r == if p@.addr == 0 { 0 } else { block->0.header().requested },
+{
+    super::usable::lookup(p, Tracked(block))
+}
 }

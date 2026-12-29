@@ -23,14 +23,24 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
-    "crates/velc-alloc/src/allocator.rs": "malloc free",
+    "crates/velc-alloc/src/allocator.rs": "malloc free malloc_usable_size",
     "crates/velc-c/src/errno.rs": "__errno_location",
     "crates/velc-rt/src/lib.rs": "__cxa_finalize",
     "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
-    "crates/velc-c/src/pthread.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy",
+    "crates/velc-c/src/math.rs": "nan nanf",
+    "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
+                                     "pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "
+                                     "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared "
+                                     "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy pthread_attr_setschedparam "
+                                     "pthread_attr_setstack pthread_attr_setstacksize pthread_rwlockattr_setpshared "
+                                     "pthread_attr_getdetachstate pthread_attr_getguardsize pthread_attr_getinheritsched pthread_attr_getschedparam "
+                                     "pthread_attr_getschedpolicy pthread_attr_getscope pthread_attr_getstack pthread_attr_getstacksize "
+                                     "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
+                                     "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared "
+                                     "pthread_attr_init pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
@@ -419,14 +429,15 @@ def inspect(path, data):
                 '#[unsafe(export_name = "__velc_stream_contended")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
+                '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
                 "crates/velc-netdb/src/reference_empty.rs",
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
-                "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs",
-            ):
+                "crates/velc-wait/src/c11.rs",
+            ) or (path == "crates/velc-c/src/pthread.rs" and not re.match(r'\s*pub extern "C" fn pthread_(?:\w+_(?:get|set)\w+|rwlockattr_init)\(', tail)):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[unsafe(no_mangle)]" or not decl or m[1] != decl[1]:

@@ -9289,10 +9289,14 @@
       "thread::attributes::table_offset",
       "thread::attributes::default_stack",
       "thread::attributes::initialized_image",
-      "thread::attributes::init_thread"
+      "thread::attributes::init_thread",
+      "thread::attributes::stack_default",
+      "thread::attributes::live_defaults",
+      "c::pthread::write_defaults",
+      "c::pthread::pthread_attr_init"
     ],
-    "property": "Capped ELF/default stack selection and the entire initialized typed pthread_attr_t image including all reserved words; native compile-time layout has no unaccounted padding.",
-    "trust": "Mapped ELF ABI, atomic default snapshot range, raw exclusive destination storage and native store.",
+    "property": "The ELF walk stays inside the header table and ends. For every atomic snapshot the entry writes a complete typed pthread_attr_t, including all reserved words, given the matching permission.",
+    "trust": "Mapped ELF ABI and auxiliary vector (E7, I8); the caller supplies an exclusive writable destination. The atomic snapshot range is needed for the default limits, not safety.",
     "remaining": "No proof of raw C pointer provenance, executable/kernel ELF validity or future pthread_create effects."
   },
   {

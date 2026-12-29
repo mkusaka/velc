@@ -6,6 +6,7 @@ use super::pthread::*;
 use core::sync::atomic::Ordering;
 use velc_math::complex::{C32, C64};
 use velc_thread::attributes::{PI, ROBUST, ThreadAttr};
+use vstd::prelude::Tracked;
 
 type Raw = [u32; 14];
 fn attr(words: &mut Raw) -> *mut ThreadAttr {
@@ -57,28 +58,28 @@ fn thread_setters() {
     unsafe {
         match kani::any::<u8>() {
             0 => after(
-                pthread_attr_setdetachstate(a, n),
+                pthread_attr_setdetachstate(&mut *a, n),
                 flag,
                 &o.0,
                 &old,
                 &[(6, n as u32)],
             ),
             1 => after(
-                pthread_attr_setinheritsched(a, n),
+                pthread_attr_setinheritsched(&mut *a, n),
                 flag,
                 &o.0,
                 &old,
                 &[(7, n as u32)],
             ),
             2 => after(
-                pthread_attr_setschedpolicy(a, n),
+                pthread_attr_setschedpolicy(&mut *a, n),
                 0,
                 &o.0,
                 &old,
                 &[(8, n as u32)],
             ),
             3 => after(
-                pthread_attr_setschedparam(a, &n),
+                pthread_attr_setschedparam(&mut *a, &n),
                 0,
                 &o.0,
                 &old,
@@ -95,7 +96,7 @@ fn thread_setters() {
             5 => {
                 let want = if size > usize::MAX / 8 { 22 } else { 0 };
                 after(
-                    pthread_attr_setguardsize(a, size),
+                    pthread_attr_setguardsize(&mut *a, size),
                     want,
                     &o.0,
                     &old,
@@ -103,7 +104,7 @@ fn thread_setters() {
                 );
             }
             6 => {
-                let r = pthread_attr_setstacksize(a, size);
+                let r = pthread_attr_setstacksize(&mut *a, size);
                 after(
                     r,
                     stack,
@@ -114,7 +115,7 @@ fn thread_setters() {
             }
             _ => {
                 let end = at.wrapping_add(size);
-                let r = pthread_attr_setstack(a, core::ptr::without_provenance_mut(at), size);
+                let r = pthread_attr_setstack(&mut *a, core::ptr::without_provenance_mut(at), size);
                 after(
                     r,
                     stack,
@@ -142,15 +143,39 @@ fn thread_getters() {
     let a = attr(&mut o.0);
     unsafe {
         match kani::any::<u8>() {
-            0 => assert!(pthread_attr_getdetachstate(a, &mut n) == 0 && n as u32 == old[6]),
-            1 => assert!(pthread_attr_getinheritsched(a, &mut n) == 0 && n as u32 == old[7]),
-            2 => assert!(pthread_attr_getschedpolicy(a, &mut n) == 0 && n as u32 == old[8]),
-            3 => assert!(pthread_attr_getschedparam(a, &mut n) == 0 && n as u32 == old[9]),
-            4 => assert!(pthread_attr_getscope(a, &mut n) == 0 && n == 0),
-            5 => assert!(pthread_attr_getguardsize(a, &mut size) == 0 && size == word(2)),
-            6 => assert!(pthread_attr_getstacksize(a, &mut size) == 0 && size == word(0)),
+            0 => assert!(
+                pthread_attr_getdetachstate(&*a, &mut n, Tracked::assume_new()) == 0
+                    && n as u32 == old[6]
+            ),
+            1 => assert!(
+                pthread_attr_getinheritsched(&*a, &mut n, Tracked::assume_new()) == 0
+                    && n as u32 == old[7]
+            ),
+            2 => assert!(
+                pthread_attr_getschedpolicy(&*a, &mut n, Tracked::assume_new()) == 0
+                    && n as u32 == old[8]
+            ),
+            3 => assert!(
+                pthread_attr_getschedparam(&*a, &mut n, Tracked::assume_new()) == 0
+                    && n as u32 == old[9]
+            ),
+            4 => assert!(pthread_attr_getscope(a, &mut n, Tracked::assume_new()) == 0 && n == 0),
+            5 => assert!(
+                pthread_attr_getguardsize(&*a, &mut size, Tracked::assume_new()) == 0
+                    && size == word(2)
+            ),
+            6 => assert!(
+                pthread_attr_getstacksize(&*a, &mut size, Tracked::assume_new()) == 0
+                    && size == word(0)
+            ),
             _ => {
-                let r = pthread_attr_getstack(a, &mut at, &mut size);
+                let r = pthread_attr_getstack(
+                    &*a,
+                    &mut at,
+                    &mut size,
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 if word(4) == 0 {
                     assert!(r == 22 && size == 77 && at.addr() == 77);
                 } else {
@@ -186,7 +211,7 @@ fn word_attributes() {
             answer.unwrap_or(0)
         }
     };
-    let (r, want, new) = unsafe {
+    let (r, want, new) = {
         match kani::any::<u8>() {
             0 => (
                 pthread_mutexattr_settype(&mut a, n),
@@ -238,9 +263,13 @@ fn word_attributes() {
                 };
                 (r, want, old & !8 | (n as u32) << 3)
             }
-            7 => (pthread_mutexattr_init(&mut a), 0, 0),
-            8 => (pthread_condattr_init(&mut a), 0, 0),
-            _ => (pthread_barrierattr_init(&mut a), 0, 0),
+            7 => (pthread_mutexattr_init(&mut a, Tracked::assume_new()), 0, 0),
+            8 => (pthread_condattr_init(&mut a, Tracked::assume_new()), 0, 0),
+            _ => (
+                pthread_barrierattr_init(&mut a, Tracked::assume_new()),
+                0,
+                0,
+            ),
         }
     };
     assert!(r == want && a == if want == 0 { new } else { old });
@@ -250,19 +279,30 @@ fn word_attributes() {
 fn word_getters() {
     let old: u32 = kani::any();
     let mut out = 77;
-    let (r, want) = unsafe {
-        match kani::any::<u8>() {
-            0 => (pthread_mutexattr_gettype(&old, &mut out), old & 3),
-            1 => (pthread_mutexattr_getrobust(&old, &mut out), old / 4 % 2),
-            2 => (pthread_mutexattr_getprotocol(&old, &mut out), old / 8 % 2),
-            3 => (pthread_mutexattr_getpshared(&old, &mut out), old / 128 % 2),
-            4 => (pthread_condattr_getclock(&old, &mut out), old & 0x7fff_ffff),
-            5 => (pthread_condattr_getpshared(&old, &mut out), old >> 31),
-            _ => (
-                pthread_barrierattr_getpshared(&old, &mut out),
-                u32::from(old != 0),
-            ),
-        }
+    let slot = Tracked::assume_new();
+    let (r, want) = match kani::any::<u8>() {
+        0 => (pthread_mutexattr_gettype(&old, &mut out, slot), old & 3),
+        1 => (
+            pthread_mutexattr_getrobust(&old, &mut out, slot),
+            old / 4 % 2,
+        ),
+        2 => (
+            pthread_mutexattr_getprotocol(&old, &mut out, slot),
+            old / 8 % 2,
+        ),
+        3 => (
+            pthread_mutexattr_getpshared(&old, &mut out, slot),
+            old / 128 % 2,
+        ),
+        4 => (
+            pthread_condattr_getclock(&old, &mut out, slot),
+            old & 0x7fff_ffff,
+        ),
+        5 => (pthread_condattr_getpshared(&old, &mut out, slot), old >> 31),
+        _ => (
+            pthread_barrierattr_getpshared(&old, &mut out, slot),
+            u32::from(old != 0),
+        ),
     };
     assert!(r == 0 && out as u32 == want);
 }
