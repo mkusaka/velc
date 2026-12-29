@@ -105,13 +105,13 @@ const HALF: f32 = f32::from_bits(0x3fc90fdb);
 const FOURTH: f32 = f32::from_bits(0x3f490fdb);
 const TINY: f32 = f32::from_bits(0x03800000);
 const LO_PI: f32 = f32::from_bits(0xb3bbbd2e);
-const HI: [f32; 4] = [
+pub const HI: [f32; 4] = [
     f32::from_bits(0x3eed6338),
     f32::from_bits(0x3f490fda),
     f32::from_bits(0x3f7b985e),
     f32::from_bits(0x3fc90fda),
 ];
-const LO: [f32; 4] = [
+pub const LO: [f32; 4] = [
     f32::from_bits(0x31ac3769),
     f32::from_bits(0x33222168),
     f32::from_bits(0x33140fb4),
@@ -124,7 +124,7 @@ const C3: f32 = f32::from_bits(0xbdda1247);
 const C4: f32 = f32::from_bits(0x3d7cac25);
 
 #[inline(always)]
-pub fn atanf(mut x: f32) -> f32 {
+pub fn atanf(mut x: f32, angles: &([f32; 4], [f32; 4])) -> f32 {
     let (h, neg) = split32(bits(x));
     let id = angle_route(h);
     if id == 7 {
@@ -158,7 +158,7 @@ pub fn atanf(mut x: f32) -> f32 {
         return s(x, z);
     }
     let k = (id & 3) as usize;
-    let z = s(HI[k], s(s(z, LO[k]), x));
+    let z = s(angles.0[k], s(s(z, angles.1[k]), x));
     if neg { -z } else { z }
 }
 
