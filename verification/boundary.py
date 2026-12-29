@@ -20,7 +20,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/pthread.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy",
-    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
+    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_unlock",
+    "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy __pthread_mutex_unlock",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
@@ -412,7 +413,7 @@ def inspect(path, data):
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
-                "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs",
+                "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs", "crates/velc-wait/src/standalone.rs",
             ):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None

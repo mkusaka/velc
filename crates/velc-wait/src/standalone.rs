@@ -430,17 +430,22 @@ pub unsafe extern "C" fn pthread_mutex_init(p: *mut Mutex, a: *const u32) -> i32
     }
     0
 }
-#[unsafe(no_mangle)]
-/// # Safety
+verus! {
 /// An initialized mutex that nobody owns or waits for.
-pub unsafe extern "C" fn pthread_mutex_destroy(p: *mut Mutex) -> i32 {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_mutex_destroy")]
+pub extern "C" fn pthread_mutex_destroy(m: &Mutex) -> (r: i32)
+    ensures r == 0,
+{
     // A thread that gave back a robust mutex can still have it as the pending
     // one of its list. Other data may come to the same memory now.
-    if unsafe { (*p).kind } & 132 == 132 {
+    if m.kind & 132 == 132 {
         // SAFETY: once in this call from C.
         vm::wait(unsafe { seen::comer() });
     }
     0
+}
 }
 
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 {
@@ -567,14 +572,16 @@ pub unsafe extern "C" fn __pthread_mutex_timedlock(p: *mut Mutex, t: *const Time
     let (m, comer) = unsafe { (&*p, seen::comer()) };
     mutex_lock(m, false, t, comer)
 }
+verus! {
+/// C1 and C3: the caller lends the live mutex and supplies its ownership right.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Pointer names a live, initialized native mutex, locked by the caller.
-pub unsafe extern "C" fn __pthread_mutex_unlock(p: *mut Mutex) -> i32 {
-    // SAFETY: the promise of the caller, and once in this call from C.
-    let (m, comer) = unsafe { (&*p, seen::comer()) };
-    // It says too that the thread owns the mutex.
-    unlock_and_end(m, Tracked::assume_new(), comer)
+#[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
+extern "C" fn __pthread_mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, comer: Tracked<Comer>) -> i32
+    requires came(comer@), normal::plain(m) ==> normal::holds(held@, comer@.body.eyes, m),
+{
+    unlock_and_end(m, held, comer)
+}
 }
 
 #[unsafe(no_mangle)]

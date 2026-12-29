@@ -64,9 +64,16 @@ unsafe extern "C" fn mtx_timedlock(m: *mut Mutex, time: *const Timespec) -> i32 
         true,
     )
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn mtx_unlock(m: *mut Mutex) -> i32 {
-    result(unsafe { super::__pthread_mutex_unlock(m) }, false, false)
+#[unsafe(link_section = ".text.velc.mtx_unlock")]
+extern "C" fn mtx_unlock(m: &Mutex, held: Tracked<super::normal::Held>, comer: Tracked<super::Comer>) -> (r: i32)
+    requires super::came(comer@), super::normal::plain(m) ==> super::normal::holds(held@, comer@.body.eyes, m),
+    ensures r == 0 || r == 2,
+{
+    result(super::__pthread_mutex_unlock(m, held, comer), false, false)
+}
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn cnd_init(c: *mut Cond) -> i32 {
