@@ -309,6 +309,34 @@ impl Stream<'_> {
             lines.wrapping_add(self.send(rest, left, Tracked(bytes)))
         }
     }
+    /// The fast path of putc. A line boundary or a full buffer leaves the
+    /// byte for overflow, with nothing appended yet.
+    #[inline(always)]
+    pub(super) fn put_buffered(&mut self, c: u8, line_byte: i32) -> (r: bool)
+        ensures
+            r == (old(self)@.room > 0 && c as i32 != line_byte),
+            !r ==> final(self)@ == old(self)@,
+            r ==> final(self)@ == (Contents {
+                pending: old(self)@.pending.push(c), room: old(self)@.room - 1, ..old(self)@ }),
+    {
+        self.buffer().room() != 0 && c as i32 != line_byte && self.buffer().put(c)
+    }
+
+    /// An empty buffer needs no call. Otherwise the backend signals failure
+    /// by leaving write mode, not by the count of new bytes (there are none).
+    #[inline(always)]
+    pub(super) fn flush_pending(&mut self) -> (r: bool)
+        ensures
+            old(self)@.pending.len() == 0 ==> r && final(self)@ == old(self)@,
+            old(self)@.pending.len() > 0 ==> r == final(self)@.writing,
+    {
+        if self.buffer().pending() == 0 { return true; }
+        let p = core::ptr::null();
+        // SAFETY: no bytes from the caller.
+        self.send(p, 0, unsafe { given(p, 0) });
+        self.buffer().writing()
+    }
+
     /// # Safety
     /// The caller gives a string through its first zero, disjoint from the buffer.
     #[inline(always)]
