@@ -37,7 +37,6 @@ pub extern "C" fn nanf(tag: *const c_char) -> f32 {
     scale::nanf(tag)
 }
 
-#[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
 #[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
