@@ -3600,9 +3600,9 @@ crates/velc-wctype/src/case_strings.rs:casecmp:unsafe-block:74207b4f58	840688bcd
 crates/velc-wctype/src/case_strings.rs:casecmp:unsafe-block:1e5e5d52ee	840688bcd8	D	boundary: C caller, whose promise the contract states			high	reading	two strings of the C caller, read up to the first difference or zero
 crates/velc-wctype/src/case_strings.rs:casecmp:unsafe-block:d2ef610045	840688bcd8	D	boundary: C caller, whose promise the contract states			high	reading	two strings of the C caller, read up to the first difference or zero
 crates/velc-wctype/src/fnlocale.rs:decode:unsafe-block:039f524948	3e20a58733	B	other: reading; live objects of this call, and no contract crosses a C symbol			high	reading	a live slice and a live local character
-crates/velc-wctype/src/fnlocale.rs:class:unsafe-block:19b852e2ec	55e6c86092	B	other: reading; live objects of this call, and no contract crosses a C symbol			high	reading	a live local name with its zero
-crates/velc-wctype/src/standalone.rs:__wctype_l:unsafe-block:6aecb29faa	7fc738790e	D	boundary: C caller, whose promise the contract states			high	reading	hands the name of the C caller on
-crates/velc-wctype/src/standalone.rs:__wctrans_l:unsafe-block:2d93b97f4b	ab61277c64	D	boundary: C caller, whose promise the contract states			high	reading	hands the name of the C caller on
+crates/velc-wctype/src/fnlocale.rs:class:unsafe-block:e44125ef58	1c8d8bba6a	B	other: reading; live objects of this call, and no contract crosses a C symbol			high	reading	a live local name with its zero
+crates/velc-wctype/src/standalone.rs:__wctype_l:unsafe-block:6aecb29faa	2a9f44b4ca	D	boundary: C caller, whose promise the contract states			high	reading	hands the name of the C caller on
+crates/velc-wctype/src/standalone.rs:__wctrans_l:unsafe-block:2d93b97f4b	2b959c225a	D	boundary: C caller, whose promise the contract states			high	reading	hands the name of the C caller on
 crates/velc-rt/src/lib.rs:close:unsafe-block:84202ff6cb	d3cad046fd	B	other: reading; live objects of this call, and no contract crosses a C symbol			high	reading	a number only
 crates/velc-rt/src/lib.rs:__h_errno_location:unsafe-block:6108a76ec6	189b0936b6	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	the place in the record of the calling thread
 crates/velc-rt/src/lib.rs:__h_errno_location:unsafe-block:2ffa9b436d	189b0936b6	D	boundary: the thread register and the record behind it, made by the runtime			high	reading	the place in the record of the calling thread

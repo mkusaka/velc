@@ -8523,9 +8523,9 @@
       "subopt::match_key",
       "subopt::getsubopt"
     ],
-    "property": "First separator, cursor step, key match, bounded table walk, output initialization and pointer bounds.",
+    "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
     "trust": "The caller lends the string, pointer slots, table and key strings; the existing text helpers expose slices.",
-    "remaining": "No entry-level proof of first matching key or search completeness."
+    "remaining": "Physical lifetime and separation of the caller's writable objects."
   },
   {
     "symbols": [
