@@ -467,12 +467,12 @@ class Unit:
             # A repeated module leaf is not an identity. Look in the current
             # scope for an unimported type or module. Keep implementations
             # when the direct item is a trait declaration.
-            if home not in ("self", "super", "crate"):
-                direct = self.matching(key, parts if len(parts) > 1 else ("self", home), self.by_name[short])
-                if direct:
-                    found.update(direct)
-                    found.update(k for k in self.by_name[short] if self.owner(k).endswith(f" as {home}>"))
-                    continue
+            scope = parts if len(parts) > 1 or home in ("self", "super", "crate") else ("self", home)
+            direct = self.matching(key, scope, self.by_name[short])
+            if direct:
+                found.update(direct)
+                found.update(k for k in self.by_name[short] if self.owner(k).endswith(f" as {home}>"))
+                continue
             found.update(k for k in self.macro.get(short, ()) if home in self.modules[k[0]])
             ways = [(home, short), *self.forward[home, short]]
             for mod, name in source.passed_on(ways):
@@ -1026,6 +1026,11 @@ fn planted() {}
 fn by_path() { other::planted(); }
 fn by_alias() { imported(); }
 fn by_name() { planted(); }
+mod inline {
+    pub fn planted() {}
+    fn local_call() { self::planted(); }
+    fn parent_call() { super::planted(); }
+}
 fn by_type() { Far::make(); }
 fn by_receiver(x: &Near) { x.check(); }
 fn ambiguous(x: impl Probe) { x.check(); }
@@ -1081,6 +1086,8 @@ pub fn planted() {}
                  "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract",
                  "spaced", "chained", "callback", "generic_unknown"):
         cases[name] = cases["ambiguous"]
+    cases["inline::local_call"] = {(here, "inline::planted")}
+    cases["inline::parent_call"] = {(here, "planted")}
     cases["generic"] = cases["by_receiver"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
