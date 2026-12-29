@@ -2,12 +2,15 @@
 use core::ffi::{c_char, c_void};
 use core::ptr;
 use vstd::prelude::*;
+
+verus! {
 #[repr(C)]
 pub struct Spwd {
     name: *mut c_char,
     pass: *mut c_char,
     age: [i64; 6],
     flag: u64,
+}
 }
 const _: () = assert!(size_of::<Spwd>() == 72);
 static mut LINE: *mut c_char = ptr::null_mut();

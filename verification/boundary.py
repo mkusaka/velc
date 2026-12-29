@@ -14,6 +14,14 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-netdb/src/reference_empty.rs": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
+    "crates/velc-netdb/src/res_state.rs": "res_init",
+    "crates/velc-accounts/src/reference_empty.rs": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
+    "crates/velc-accounts/src/utmp.rs": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
+    "crates/velc-civil/src/standalone.rs": "__month_to_secs",
+    "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
+    "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
+    "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
     "crates/velc-alloc/src/allocator.rs": "malloc free",
     "crates/velc-c/src/errno.rs": "__errno_location",
     "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
@@ -412,12 +420,23 @@ def inspect(path, data):
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
+                "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
+                "crates/velc-netdb/src/reference_empty.rs",
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
                 "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs",
             ):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[unsafe(no_mangle)]" or not decl or m[1] != decl[1]:
+                    raise ValueError(f"unexpected entry section/name in {path}")
+                tail = tail[m.end():]
+            if path in ("crates/velc-net_unit/src/ip.rs", "crates/velc-net_unit/src/ether.rs"):
+                section = r'unsafe\(link_section = "\.text\.velc\.(\w+)"\)'
+                if path.endswith("/ip.rs"):
+                    section = rf'cfg_attr\(not\(test\), {section}\)'
+                m = re.match(rf'\s*#\[{section}\]\s*', tail)
+                decl = DECL.match(tail[m.end():]) if m else None
+                if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
                 tail = tail[m.end():]
             if path == "crates/velc-integer/src/lib.rs":

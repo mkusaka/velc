@@ -92,7 +92,9 @@ units = {
         "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
     "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
-    "netdb": (100, {
+    "netdb": (110, {
+        "reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
+        "res_state": "res_init",
         "": ("probed narrowed count allocation_size addrinfo_slot next_slot copyable release_count family_size host_error_code "
              "terminated names build_sock allocate fill sock_of append_num append_scope hand_out describe reachable without "
              "address_config name_info"),
@@ -121,7 +123,10 @@ units = {
     }),
     "strtod": (259, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
-    "accounts": (70, {"records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
+    "accounts": (83, {
+        "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
+        "utmp": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
+        "records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
     "hypot80": (4, {"":"rank80 primary_square_range"}),
     "cexp": (20, {"":"route route64 scale","csinh":"rotate_sign hyper_route","ctanh":"tanh_route flipped","catan":"atanh_rotate64 atanh_enter32 atanh_leave32","casin":"lower_lip"}),
     "exp10": (5, {"":"index64 index32 exp10l_slot"}),
@@ -185,9 +190,9 @@ units = {
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset unchanged answer rule_year summer_east")}),
-    "civil": (26, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
+    "civil": (27, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
-                        "date_at decompose encode_fields fits_int32 legacy_year legacy_month")}),
+                        "date_at decompose encode_fields fits_int32 legacy_year legacy_month __month_to_secs")}),
     "fsmeta": (26, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (25, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
@@ -197,16 +202,16 @@ units = {
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
     "dup": (1, {"": "wide_request"}),
-    "net_unit": (172, {
-        "ether": "parse read_address write_address",
+    "net_unit": (182, {
+        "ether": "parse read_address write_address ether_line ether_ntohost ether_hostton",
         "sockets": "ret install_flags connected",
-        "ip": "read_address write_text write4 write6",
+        "ip": "read_address write_text write4 write6 htons ntohs htonl ntohl",
         "wire": "decode16 decode32 encode16 encode32 load16 load32 store16 store32",
         "wire_names": "octets target skip usable label expand message",
         "sockmark":"mark_result at_mark",
         "query": "query_fields time_id finish_packet question now",
         "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
-        "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join read_dots read_address",
+        "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join read_dots read_address inet_makeaddr inet_lnaof inet_netof",
         "checks": ("raw_errno socket_fallback accept_fallback only_flags swap16 swap32 digit10 digit16 "
                    "decimal ipv4 hex_number group_slot expand_plan expand_slot expand_groups overlay_ipv4 "
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
@@ -882,12 +887,26 @@ def check_file(owner, path, prefix):
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
-        if owner in ("intparse", "wintparse", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
+        if owner in ("accounts", "intparse", "wintparse", "wait") or (prefix, path.stem) in (
+                ("velc-c", "pthread"), ("netdb", "reference_empty")):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             funcs = [name for _, name in pairs]
+        if owner == "net_unit" and path.stem in ("ip", "ether"):
+            section = r'unsafe\(link_section = "\.text\.velc\.(\w+)"\)'
+            if path.stem == "ip":
+                section = rf'cfg_attr\(not\(test\), {section}\)'
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                               rf'#\[{section}\]\s*pub extern "C" fn \1\b', source)
         exports = {
+            "accounts": {"reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
+                         "utmp": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx"}.get(path.stem, ""),
+            "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
+                      "res_state": "res_init"}.get(path.stem, ""),
+            "civil": "__month_to_secs",
+            "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
+                    "legacy": "inet_makeaddr inet_lnaof inet_netof"}.get(path.stem, ""),
             "velc-alloc": "malloc free",
             "velc-c": {"errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
