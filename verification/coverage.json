@@ -2114,7 +2114,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::swap16"
+      "net::checks::swap16",
+      "net::ip::htons",
+      "net::ip::ntohs"
     ],
     "property": "Exact byte lane at each position of the native 16-bit reversal; reversing again reconstructs all input values.",
     "trust": "Little-endian C value and wrapper ABI.",
@@ -2127,7 +2129,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::swap32"
+      "net::checks::swap32",
+      "net::ip::htonl",
+      "net::ip::ntohl"
     ],
     "property": "Exact byte lane at each position of the native 32-bit reversal; reversing again reconstructs all input values.",
     "trust": "Little-endian C value and wrapper ABI.",
@@ -6961,7 +6965,9 @@
       "inet_netof"
     ],
     "anchors": [
-      "net::legacy::class_pair"
+      "net::legacy::class_pair",
+      "net::legacy::inet_lnaof",
+      "net::legacy::inet_netof"
     ],
     "classification": "checked-logic",
     "property": "Exact native classful host and network masks, including the pinned raw by-value representation.",
@@ -6973,7 +6979,8 @@
       "inet_makeaddr"
     ],
     "anchors": [
-      "net::legacy::class_join"
+      "net::legacy::class_join",
+      "net::legacy::inet_makeaddr"
     ],
     "classification": "checked-logic",
     "property": "Native by-value network and host bit union for all u32 inputs.",
@@ -9510,10 +9517,14 @@
       "ether_line",
       "ether_ntohost"
     ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Reference-empty ABI dispositions: unconditional -1 without reading arguments, changing errno or writing outputs, checked by native and ELF tests.",
-    "trust": "Native C ABI and compiler-emitted constant-return instructions are checked empirically; these entries add no Verus proof or parser.",
+    "classification": "checked-logic",
+    "anchors": [
+      "net::ether::ether_line",
+      "net::ether::ether_ntohost",
+      "net::ether::ether_hostton"
+    ],
+    "property": "All three entries return -1 for arbitrary pointers.",
+    "trust": "Native and ELF tests check the ABI, unchanged errno and untouched output buffers.",
     "remaining": "No parser, host database, networking or lookup support is represented by these three names."
   },
   {

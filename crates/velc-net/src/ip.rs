@@ -11,28 +11,45 @@ unsafe extern "C" {
     fn strnlen(s: *const c_char, max: usize) -> usize;
 }
 
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[cfg_attr(not(test), unsafe(link_section = ".text.velc.htons"))]
-pub extern "C" fn htons(x: u16) -> u16 {
+pub extern "C" fn htons(x: u16) -> (r: u16)
+    ensures r as int == 256 * (x as int % 256) + x as int / 256,
+{
     checks::swap16(x)
 }
+
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[cfg_attr(not(test), unsafe(link_section = ".text.velc.ntohs"))]
-pub extern "C" fn ntohs(x: u16) -> u16 {
+pub extern "C" fn ntohs(x: u16) -> (r: u16)
+    ensures r as int == 256 * (x as int % 256) + x as int / 256,
+{
     checks::swap16(x)
 }
+
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[cfg_attr(not(test), unsafe(link_section = ".text.velc.htonl"))]
-pub extern "C" fn htonl(x: u32) -> u32 {
-    checks::swap32(x)
-}
-#[cfg_attr(not(test), unsafe(no_mangle))]
-#[cfg_attr(not(test), unsafe(link_section = ".text.velc.ntohl"))]
-pub extern "C" fn ntohl(x: u32) -> u32 {
+pub extern "C" fn htonl(x: u32) -> (r: u32)
+    ensures r as int == (x as int % 256) * 16777216 + ((x as int / 256) % 256) * 65536
+        + ((x as int / 65536) % 256) * 256 + x as int / 16777216,
+{
     checks::swap32(x)
 }
 
-verus! {
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[cfg_attr(not(test), unsafe(link_section = ".text.velc.ntohl"))]
+pub extern "C" fn ntohl(x: u32) -> (r: u32)
+    ensures r as int == (x as int % 256) * 16777216 + ((x as int / 256) % 256) * 65536
+        + ((x as int / 65536) % 256) * 256 + x as int / 16777216,
+{
+    checks::swap32(x)
+}
+
 /// Stores the address that a text stands for. False if it stands for none; then
 /// the first bytes of an IPv4 address are stored, as in musl.
 ///

@@ -7,9 +7,11 @@ use core::ffi::{c_char, c_int};
 use core::ptr;
 use vstd::prelude::*;
 
+verus! {
 #[repr(C)]
 pub struct EtherAddr {
     octets: [u8; 6],
+}
 }
 
 #[repr(C, align(4))]
@@ -146,26 +148,37 @@ pub unsafe extern "C" fn ether_ntoa(input: *const EtherAddr) -> *mut c_char {
     unsafe { ether_ntoa_r(input, (&raw mut NTOA).cast()) }
 }
 
+verus! {
 // musl v1.2.6 reference-empty ABI entries. None reads a pointer, writes
 // errno or outputs, parses a line, or consults a host database.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.ether_line")]
 pub extern "C" fn ether_line(
     _line: *const c_char,
     _address: *mut EtherAddr,
     _hostname: *mut c_char,
-) -> c_int {
+) -> (r: c_int)
+    ensures r == -1,
+{
     -1
 }
 
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.ether_ntohost")]
-pub extern "C" fn ether_ntohost(_hostname: *mut c_char, _address: *const EtherAddr) -> c_int {
+pub extern "C" fn ether_ntohost(_hostname: *mut c_char, _address: *const EtherAddr) -> (r: c_int)
+    ensures r == -1,
+{
     -1
 }
 
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.ether_hostton")]
-pub extern "C" fn ether_hostton(_hostname: *const c_char, _address: *mut EtherAddr) -> c_int {
+pub extern "C" fn ether_hostton(_hostname: *const c_char, _address: *mut EtherAddr) -> (r: c_int)
+    ensures r == -1,
+{
     -1
+}
 }

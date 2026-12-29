@@ -14,6 +14,9 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-net/src/ip.rs": "htons ntohs htonl ntohl",
+    "crates/velc-net/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
+    "crates/velc-net/src/ether.rs": "ether_line ether_ntohost ether_hostton",
     "crates/velc-alloc/src/allocator.rs": "malloc free",
     "crates/velc-rt/src/lib.rs": "__errno_location __velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
@@ -418,6 +421,15 @@ def inspect(path, data):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[unsafe(no_mangle)]" or not decl or m[1] != decl[1]:
+                    raise ValueError(f"unexpected entry section/name in {path}")
+                tail = tail[m.end():]
+            if path in ("crates/velc-net/src/ip.rs", "crates/velc-net/src/ether.rs"):
+                section = r'unsafe\(link_section = "\.text\.velc\.(\w+)"\)'
+                if path.endswith("/ip.rs"):
+                    section = rf'cfg_attr\(not\(test\), {section}\)'
+                m = re.match(rf'\s*#\[{section}\]\s*', tail)
+                decl = DECL.match(tail[m.end():]) if m else None
+                if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
                 tail = tail[m.end():]
             if path == "crates/velc-integer/src/lib.rs":

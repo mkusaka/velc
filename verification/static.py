@@ -210,16 +210,16 @@ units = {
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
     "dup": (1, {"": "wide_request"}),
-    "net": (172, {
-        "ether": "parse read_address write_address",
+    "net": (182, {
+        "ether": "parse read_address write_address ether_line ether_ntohost ether_hostton",
         "sockets": "ret install_flags connected",
-        "ip": "read_address write_text write4 write6",
+        "ip": "read_address write_text write4 write6 htons ntohs htonl ntohl",
         "wire": "decode16 decode32 encode16 encode32 load16 load32 store16 store32",
         "wire_names": "octets target skip usable label expand message",
         "sockmark":"mark_result at_mark",
         "query": "query_fields time_id finish_packet question now",
         "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
-        "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join read_dots read_address",
+        "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join read_dots read_address inet_makeaddr inet_lnaof inet_netof",
         "checks": ("raw_errno socket_fallback accept_fallback only_flags swap16 swap32 digit10 digit16 "
                    "decimal ipv4 hex_number group_slot expand_plan expand_slot expand_groups overlay_ipv4 "
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
@@ -869,7 +869,15 @@ def check_file(owner, path, prefix):
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             funcs = [name for _, name in pairs]
+        if owner == "net" and path.stem in ("ip", "ether"):
+            section = r'unsafe\(link_section = "\.text\.velc\.(\w+)"\)'
+            if path.stem == "ip":
+                section = rf'cfg_attr\(not\(test\), {section}\)'
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                               rf'#\[{section}\]\s*pub extern "C" fn \1\b', source)
         exports = {
+            "net": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
+                    "legacy": "inet_makeaddr inet_lnaof inet_netof"}.get(path.stem, ""),
             "velc-alloc": "malloc free",
             "velc-c": {"setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",

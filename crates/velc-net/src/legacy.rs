@@ -145,15 +145,29 @@ pub extern "C" fn inet_ntoa(in_addr: u32) -> *mut c_char {
     unsafe { super::ip::inet_ntop(2, ptr::addr_of!(in_addr).cast(), p, 16) };
     p
 }
+
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn inet_makeaddr(n: u32, h: u32) -> u32 {
+pub extern "C" fn inet_makeaddr(n: u32, h: u32) -> (r: u32)
+    ensures r == h | (if n < 256 { n << 24 } else if n < 65536 { n << 16 } else { n << 8 }),
+{
     class_join(n, h)
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn inet_lnaof(h: u32) -> u32 {
+pub extern "C" fn inet_lnaof(h: u32) -> (r: u32)
+    ensures r == if h >> 24 < 128 { h & 0xffffff } else if h >> 24 < 192 { h & 0xffff } else { h & 255 },
+{
     class_pair(h).1
 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn inet_netof(h: u32) -> u32 {
+pub extern "C" fn inet_netof(h: u32) -> (r: u32)
+    ensures r == if h >> 24 < 128 { h >> 24 } else if h >> 24 < 192 { h >> 16 } else { h >> 8 },
+{
     class_pair(h).0
+}
 }
