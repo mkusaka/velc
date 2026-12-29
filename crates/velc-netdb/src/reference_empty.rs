@@ -17,7 +17,7 @@ pub extern "C" fn endhostent() {}
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.gethostent")]
-pub extern "C" fn gethostent() -> (r: *mut core::ffi::c_void)
+pub extern "C" fn gethostent() -> (r: *mut u8)
     ensures r.addr() == 0,
 {
     core::ptr::null_mut()
@@ -26,7 +26,7 @@ pub extern "C" fn gethostent() -> (r: *mut core::ffi::c_void)
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getnetent")]
-pub extern "C" fn getnetent() -> (r: *mut core::ffi::c_void)
+pub extern "C" fn getnetent() -> (r: *mut u8)
     ensures r.addr() == 0,
 {
     core::ptr::null_mut()
@@ -35,7 +35,7 @@ pub extern "C" fn getnetent() -> (r: *mut core::ffi::c_void)
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getnetbyaddr")]
-pub extern "C" fn getnetbyaddr(_net: u32, _af: i32) -> (r: *mut core::ffi::c_void)
+pub extern "C" fn getnetbyaddr(_net: u32, _af: i32) -> (r: *mut u8)
     ensures r.addr() == 0,
 {
     core::ptr::null_mut()
@@ -44,7 +44,7 @@ pub extern "C" fn getnetbyaddr(_net: u32, _af: i32) -> (r: *mut core::ffi::c_voi
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getnetbyname")]
-pub extern "C" fn getnetbyname(_name: *const core::ffi::c_char) -> (r: *mut core::ffi::c_void)
+pub extern "C" fn getnetbyname(_name: *const core::ffi::c_char) -> (r: *mut u8)
     ensures r.addr() == 0,
 {
     core::ptr::null_mut()
@@ -63,7 +63,7 @@ pub extern "C" fn endservent() {}
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getservent")]
-pub extern "C" fn getservent() -> (r: *mut core::ffi::c_void)
+pub extern "C" fn getservent() -> (r: *mut u8)
     ensures r.addr() == 0,
 {
     core::ptr::null_mut()
