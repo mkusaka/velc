@@ -366,7 +366,17 @@ class Unit:
                 arms = text.partition("match")[2].partition("{")[2]
                 if re.search(rf"\b{name}\b\s*(?=if\b|=>|[,)}}\]@|])[^;]*?(?<!=)=>", arms):
                     return set()
-            types = set(re.findall(rf"\b{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)", text))
+            # A field initializer `S { x: Near }` says nothing about the
+            # variable x. Read only parameters and explicit let bindings.
+            signature = self.all.body(key)
+            start = signature.find("(")
+            params = closed(signature, start) if start >= 0 else ""
+            annotation = rf"(?:mut\s+)?{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)"
+            types = set(re.findall(r"[(,]\s*" + annotation, params))
+            locals_ = re.findall(r"\blet\s+" + annotation, text)
+            if locals_ and (types or len(locals_) > 1):
+                return set()
+            types.update(locals_)
         if not dot:
             return types
         return {kind for path in types for owner in [path.split("::")[-1]] for p in self.structs[owner]
@@ -1016,6 +1026,9 @@ fn shadow(x: &Near) { let (x, _) = source(); x.check(); }
 fn arm(x: &Near, y: Option<Far>) { match y { Some(x) => x.check(), None => {} } }
 fn conditional(x: &Near, y: Option<Far>) { if let Some(x) = y { x.check(); } }
 fn closure(x: &Near) { let f = |x| x.check(); }
+struct Record { x: Near }
+fn literal(x: impl Probe) { let r = Record { x: Near }; x.check(); }
+fn annotated() { let x: Near = Near; x.check(); }
 fn cycle() { return_path(); }
 fn return_path() { cycle(); }
 fn outside() { cycle(); }
@@ -1036,7 +1049,8 @@ pub fn planted() {}
     cases = {"by_path": {(there, "planted")}, "by_alias": {(there, "planted")}, "by_name": {(here, "planted")},
              "by_type": {(there, "Far::make")}, "Near::make": {(here, "Near::again")},
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
-    for name in ("arm", "both", "shadow", "conditional", "closure"):
+    cases["annotated"] = cases["by_receiver"]
+    for name in ("arm", "both", "shadow", "conditional", "closure", "literal"):
         cases[name] = cases["ambiguous"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
