@@ -18,10 +18,12 @@ tools/aarch64/check.sh WORK REFS VERUS      # build, prove and compare everythin
 tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sdk
 ```
 
-GitHub Actions runs all of this for every pushed commit, together with `make check`
-and the applications on x86-64 (`.github/workflows/ci.yml`). The job `passed`
-succeeds only if every other job did. `MUTANTS=K/N` makes the group `mutants` try
-every Nth wrong version from the Kth on, so that several machines share them.
+Full CI runs all of this together with `make check` and the applications on x86-64
+(`.github/workflows/ci.yml`). One job builds the SDK; the others audit and test those
+same files. The bounded checks need only Kani and the pinned sources. `MUTANTS=K/N`
+selects part K of N, keeping each function with its positive control and balancing
+by the number of versions. `passed` requires all jobs except for unchecked prose
+or a commit on main with successful full evidence on a check branch.
 
 `refs.sh` produces musl with these hashes (GCC 14.2.0, binutils 2.44):
 

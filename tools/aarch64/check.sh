@@ -42,14 +42,24 @@ app() {
     suite "$1-$2" python3 $t/apps/run.py --sources "$refs/apps" --musl "$musl" --velc "$lib" \
         --out "$work/apps" --mode "$2" --jobs 1 "$1"
 }
+# CI shares one library between all consumers and balances the independent proof suites.
+groups=()
 for group; do
+    case $group in
+        build) groups+=(library audit) ;;
+        verify) groups+=(maps border proofs) ;;
+        *) groups+=("$group") ;;
+    esac
+done
+for group in "${groups[@]}"; do
     echo "== $group"
     case $group in
-    build)
+    library)
         suite build python3 tools/aarch64/build.py --out "$work/objs" --verus "$verus" --jobs "$jobs"
-        suite lint python3 tools/aarch64/build.py --lint --out "$work/lint" --verus "$verus" --jobs "$jobs"
         suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk"
-        [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1
+        [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1 ;;
+    audit)
+        suite lint python3 tools/aarch64/build.py --lint --out "$work/lint" --verus "$verus" --jobs "$jobs"
         suite linked python3 verification/contracts.py --archive "$lib/libc.a"
         suite names python3 verification/entries.py aarch64 --check "$work"/objs/*.o
         suite archive-same python3 tools/archive_check.py "$work/objs" "$lib/libc.a"
@@ -62,7 +72,7 @@ for group; do
         suite size python3 tests/archive/size.py "$musl" "$lib"
         suite acquires sh -c 'python3 verification/acquires.py --test && python3 verification/acquires.py --archive "$1"' acquires "$lib/libc.a"
         sha256sum "$lib/libc.a" "$lib/libc.so" ;;
-    verify)
+    maps)
         # Offline: refs.sh fetched the crates of its parser.
         suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py && python3 tests/contracts/table.py --check'
         # The same places as rustc finds, with its own parser.
@@ -73,10 +83,12 @@ for group; do
         suite structure env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 tools/structure/map.py check "$work/objs"
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
         suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'
+        suite mutation env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/mutants.py --test && python3 verification/mutation.py test --verus "$1" --work "$2"' mutation "$verus" "$work/mutation-test" ;;
+    border)
+        suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus" ;;
+    proofs)
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
-        suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus"
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
-        suite mutation env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/mutants.py --test && python3 verification/mutation.py test --verus "$1" --work "$2"' mutation "$verus" "$work/mutation-test"
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
         suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;
     mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
