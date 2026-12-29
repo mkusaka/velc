@@ -107,9 +107,10 @@ for group in "${groups[@]}"; do
         suite namespace python3 tests/namespace/own.py --musl "$musl" --velc "$lib" --out "$log/namespace.json" &
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
+        # M54 and M104 depend on scheduling. Start before any other suite in this group.
+        suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl"
         suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib" &
         suite pie python3 tests/pie/tags.py --musl "$musl" --velc "$lib" &
-        suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl" &
         paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr & paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"

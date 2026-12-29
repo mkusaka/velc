@@ -41,8 +41,12 @@ def run(c):
         done[c] = {"code": code, "seconds": round(time.time() - t, 1), "tail": tail if code else "", "same failure as musl": same}
         print(code, done[c]["seconds"], c.replace("\n", " ")[:150], *("\n    " + x for x in left), flush=True)
         json.dump(done, open(f"{out}.{os.getpid()}", "w"), indent=1); os.replace(f"{out}.{os.getpid()}", out)
+# Keep the timing-sensitive cases out of the parallel pool, after shard selection.
+alone = [c for c in todo if 'tests/musl-bugs/check.sh' in c]
+for c in alone:
+    run(c)
 with cf.ThreadPoolExecutor(workers) as pool:
-    list(pool.map(run, todo))
+    list(pool.map(run, (c for c in todo if c not in alone)))
 bad = [c for c in todo if done[c]["code"] != 0]
 # Neither passed nor failed: the machine makes musl fail in the same way (tests/upstream/check.py).
 same = [c for c in todo if done[c]["code"] == 0 and done[c].get("same failure as musl")]
