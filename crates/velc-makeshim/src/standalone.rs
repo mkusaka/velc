@@ -54,6 +54,7 @@ fn ctermid_bytes()->(p:[u8;9])
             forall |i:int| 0<=i<8 ==> #[trigger] p@[i]!=0
 { CTERMID_BYTES }
 
+#[allow(unused_braces)] // The static's ensures clause requires a block.
 pub exec static CTERMID_PATH: [u8; 9]
     ensures CTERMID_PATH@ == seq![47u8,100,101,118,47,116,116,121,0],
 { CTERMID_BYTES }

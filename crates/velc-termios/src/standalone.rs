@@ -409,6 +409,7 @@ fn name_bytes(n: u32) -> (r: ([u8; 20], usize))
     let mut i = len;
     proof {
         assert(out@.subrange(len as int, len as int) =~= Seq::empty());
+        assert(power(0) == 1) by (compute);
         assert(left * power(0) == left);
     }
     while i > 9

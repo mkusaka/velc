@@ -11,9 +11,11 @@ use core::{
     mem::{MaybeUninit, offset_of},
     ptr::null_mut,
 };
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::PointsTo;
 use vstd::{
     prelude::*,
-    raw_ptr::{Dealloc, PointsTo, PointsToRaw, ptr_mut_ref, ptr_mut_write, ptr_ref},
+    raw_ptr::{Dealloc, PointsToRaw, ptr_mut_ref, ptr_mut_write, ptr_ref},
 };
 
 /// Without the verifier the ghost state has no fields.
