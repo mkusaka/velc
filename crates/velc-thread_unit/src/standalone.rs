@@ -24,7 +24,7 @@ use velc_lock::{
     vm,
 };
 use velc_thread::cancel_state;
-use vstd::prelude::{Tracked, verus};
+use vstd::prelude::*;
 
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("clone.S"));
