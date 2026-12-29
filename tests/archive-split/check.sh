@@ -5,6 +5,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
+cp "$here/../../rust-toolchain.toml" .
 gcc -E -P "$here/part.S" -o part.s
 PART=$work/part.s rustc --crate-type=lib --emit=obj -o part.o "$here/part.rs"
 python3 - "$here/../../tools" <<'PY'
