@@ -5991,6 +5991,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfgetispeed",
       "termios::speed_get"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -6003,6 +6004,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfgetospeed",
       "termios::speed_get"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -6015,6 +6017,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfmakeraw",
       "termios::raw_flags"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",

@@ -87,8 +87,10 @@ fn speeds() {
                 cfsetspeed(&mut t, speed)
             }
             3 => {
-                assert!(cfgetospeed(&t) == w[2] & CBAUD);
-                assert!(cfgetispeed(&t) == (w[2] & CIBAUD) / (CIBAUD / CBAUD));
+                assert!(cfgetospeed(&t, Tracked::assume_new()) == w[2] & CBAUD);
+                assert!(
+                    cfgetispeed(&t, Tracked::assume_new()) == (w[2] & CIBAUD) / (CIBAUD / CBAUD)
+                );
                 assert!(calls::ERRNO == before);
                 same(&t, &want);
                 return;
@@ -107,7 +109,7 @@ fn speeds() {
                 );
                 want.chars[6] = 1;
                 want.chars[5] = 0;
-                cfmakeraw(&mut t);
+                cfmakeraw(&mut t, Tracked::assume_new(), Tracked::assume_new());
                 same(&t, &want);
                 return;
             }
