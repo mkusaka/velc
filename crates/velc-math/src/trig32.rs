@@ -1,18 +1,16 @@
-#![no_std]
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-// See LICENSE-SUN and UPSTREAM-SHA256 for notices and pinned provenance.
+// See trig32/LICENSE-SUN and trig32/UPSTREAM-SHA256 for notices and pinned provenance.
 //! Independent binary32 kernels for native Rust sinf and cosf.
 #![allow(clippy::needless_range_loop)]
+#[cfg(target_arch = "x86_64")]
+use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{
+use velc_base::arch::fp::{
     add32 as addf, add64 as add, bits32 as float_bits, div32 as divf, mul64 as mul, narrow,
     sub32 as subf, sub64 as sub, to_i32_64 as to_int, to_i64_64 as wide_int, together, widen,
 };
-#[cfg(target_arch = "x86_64")]
-use core::arch::asm;
 mod tanf;
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch;
+pub use tanf::tanf;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
@@ -189,13 +187,14 @@ fn neg(x: f64) -> f64 {
 fn scale(x: f64, e: i32) -> f64 {
     mul(x, f64::from_bits(((1023 + e) as u64) << 52))
 }
-static S: [f64; 4] = [
+// Promote each table beside its callers instead of loading its address through the GOT.
+const S: [f64; 4] = [
     f64::from_bits(0xbfc5555554cbac77),
     f64::from_bits(0x3f811110896efbb2),
     f64::from_bits(0xbf2a00f9e2cae774),
     f64::from_bits(0x3ec6cd878c3b46a7),
 ];
-static C: [f64; 4] = [
+const C: [f64; 4] = [
     f64::from_bits(0xbfdffffffd0c5e81),
     f64::from_bits(0x3fa55553e1053a42),
     f64::from_bits(0xbf56c087e80f1e27),
@@ -257,6 +256,7 @@ fn negf(x: f32) -> f32 {
     f32::from_bits(x.to_bits() ^ (1u32 << 31))
 }
 
+#[inline]
 fn large(ix: u32, neg_input: bool) -> Option<(i32, f64)> {
     let (bits, base, mut q0) = split_large(ix);
     let x = widen(f32::from_bits(bits));
@@ -377,6 +377,7 @@ fn large(ix: u32, neg_input: bool) -> Option<(i32, f64)> {
     }
 }
 
+#[inline]
 fn trig(x: f32, cos: bool) -> f32 {
     let (ix, neg_input, rt) = route(float_bits(x));
     if rt == 0 {
@@ -459,12 +460,12 @@ fn trig(x: f32, cos: bool) -> f32 {
         }
     }
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn sinf(x: f32) -> f32 {
+#[inline]
+pub fn sinf(x: f32) -> f32 {
     trig(x, false)
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn cosf(x: f32) -> f32 {
+#[inline]
+pub fn cosf(x: f32) -> f32 {
     trig(x, true)
 }
 
@@ -511,8 +512,8 @@ fn sincosf_phase(rt:u32,negative:bool)->(r:(u8,bool,u8))
 /// # Safety
 /// Both pointers must be suitably aligned and writable for one `f32`.
 /// They may address the same object, in which case cosine is the final value.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sincosf(x: f32, s: *mut f32, c: *mut f32) {
+#[inline(always)]
+pub unsafe fn sincosf(x: f32, s: *mut f32, c: *mut f32) {
     let (ix, negative, rt) = route(float_bits(x));
     if rt == 0 {
         let big = f32::from_bits(247 << 23);
@@ -619,14 +620,12 @@ pub unsafe extern "C" fn sincosf(x: f32, s: *mut f32, c: *mut f32) {
     }
 }
 
-core::arch::global_asm!(".hidden __velc_lgamma_sindf", ".hidden __velc_lgamma_cosdf");
-
-#[unsafe(no_mangle)]
-extern "C" fn __velc_lgamma_sindf(x: f64) -> f32 {
+#[inline]
+pub fn lgamma_sindf(x: f64) -> f32 {
     kern_s(x)
 }
 
-#[unsafe(no_mangle)]
-extern "C" fn __velc_lgamma_cosdf(x: f64) -> f32 {
+#[inline]
+pub fn lgamma_cosdf(x: f64) -> f32 {
     kern_c(x)
 }

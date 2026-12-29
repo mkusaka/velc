@@ -5845,14 +5845,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::upper",
-      "trig::quadrant",
-      "trig::split_large",
-      "trig::workspace_end",
-      "trig::source_index",
-      "trig::mantissa_scale",
-      "trig::product_end",
-      "trig::compression_count"
+      "velc_math::trig::upper",
+      "velc_math::trig::quadrant",
+      "velc_math::trig::split_large",
+      "velc_math::trig::workspace_end",
+      "velc_math::trig::source_index",
+      "velc_math::trig::mantissa_scale",
+      "velc_math::trig::product_end",
+      "velc_math::trig::compression_count"
     ],
     "property": "Executable magnitude/quadrant routing, initial table indices and recompute workspace bounds, and mantissa representation. Checked unrolled 24-bit coefficient product indexes and exact compression extent.",
     "trust": "Permissive SunPro/SunSoft scalar reference algorithm and data, raw SSE2 under selected fenv, C/Rust ABI and floating representation.",
@@ -6494,9 +6494,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig32::route",
-      "trig32::split_large",
-      "trig32::grow"
+      "velc_math::trig32::route",
+      "velc_math::trig32::split_large",
+      "velc_math::trig32::grow"
     ],
     "property": "Native binary32 executable classification and bounded integer table/scaling routes.",
     "trust": "Pinned permissive reference and constants; native floating operations, ABI and numerical reducer refinement.",
@@ -7595,13 +7595,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::tan_route",
-      "trig::tan_odd",
-      "trig::tan_high",
-      "trig::tan_complement",
-      "trig::split_large",
-      "trig::workspace_end",
-      "trig::source_index"
+      "velc_math::trig::tan_route",
+      "velc_math::trig::tan_odd",
+      "velc_math::trig::tan_high",
+      "velc_math::trig::tan_complement",
+      "velc_math::trig::split_large",
+      "velc_math::trig::workspace_end",
+      "velc_math::trig::source_index"
     ],
     "property": "Verified tangent dispatch, reciprocal parity, compensation masks, and certified large argument reducer inputs and table budget.",
     "trust": "Actual x86 IEEE arithmetic and polynomial approximation, and native status handling remain trusted.",
@@ -8307,11 +8307,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig32::route",
-      "trig32::split_large",
-      "trig32::grow",
-      "trig32::tanf::odd_quadrant",
-      "trig32::tanf::shortcut"
+      "velc_math::trig32::route",
+      "velc_math::trig32::split_large",
+      "velc_math::trig32::grow",
+      "velc_math::trig32::tanf::odd_quadrant",
+      "velc_math::trig32::tanf::shortcut"
     ],
     "property": "Verified finite and tiny classification, shared certified binary32 Payne-Hanek workspace routing, direct adjustment index and actual degree parity for reciprocal reconstruction.",
     "trust": "SSE floating-point behavior and kernel approximation are outside this proof; exact interval certificate justifies the reducer budget up to the documented hardware refinement.",
@@ -9041,8 +9041,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::sincos_route",
-      "trig::quadrant"
+      "velc_math::trig::sincos_route",
+      "velc_math::trig::quadrant"
     ],
     "property": "The actual paired binary64 route and quadrant/sign selection reuse a single owned reduction with the respective pinned tiny and finite thresholds.",
     "trust": "SSE arithmetic, output pointer validity, operation and status effects, and numerical rounding are native-tested rather than proved.",
@@ -9054,10 +9054,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig32::route",
-      "trig32::sincosf_div",
-      "trig32::sincosf_quadrant",
-      "trig32::sincosf_phase"
+      "velc_math::trig32::route",
+      "velc_math::trig32::sincosf_div",
+      "velc_math::trig32::sincosf_quadrant",
+      "velc_math::trig32::sincosf_phase"
     ],
     "property": "The paired binary32 path uses the proved threshold, small-multiple phase and result quadrant, with one owned reduction and exact narrowed-sign choreography.",
     "trust": "SSE arithmetic, output pointer validity, operation and status effects, and numerical rounding are native-tested rather than proved.",
@@ -10008,13 +10008,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig80::split_exponent",
-      "trig80::source_index",
-      "trig80::product_end",
-      "trig80::grow",
-      "trig80::accepted_chunks",
-      "trig80::refine80",
-      "trig80::quadrant80"
+      "velc_math::trig80::split_exponent",
+      "velc_math::trig80::source_index",
+      "velc_math::trig80::product_end",
+      "velc_math::trig80::grow",
+      "velc_math::trig80::accepted_chunks",
+      "velc_math::trig80::refine80",
+      "velc_math::trig80::quadrant80"
     ],
     "property": "Actual binary80 exponent windows, chunk validation, medium correction thresholds, quadrants and radix convolution indexing; independent exact guard/table certificate.",
     "trust": "x87 ABI/control, SSE2 arithmetic, floating flags and numerical accuracy are tested only; unsupported unnormal encodings not promised.",
@@ -10026,13 +10026,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig80::tan_odd80",
-      "trig80::split_exponent",
-      "trig80::source_index",
-      "trig80::product_end",
-      "trig80::grow",
-      "trig80::accepted_chunks",
-      "trig80::refine80"
+      "velc_math::trig80::tan_odd80",
+      "velc_math::trig80::split_exponent",
+      "velc_math::trig80::source_index",
+      "velc_math::trig80::product_end",
+      "velc_math::trig80::grow",
+      "velc_math::trig80::accepted_chunks",
+      "velc_math::trig80::refine80"
     ],
     "property": "Actual reduced quadrant parity selects compensated cotangent with shared checked chunk/correction/table windows.",
     "trust": "The x87 tangent/complement/compensation procedure, instruction status, assembly ABI and rounding accuracy are tested, not proved.",

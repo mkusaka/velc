@@ -3,7 +3,7 @@
  * Copyright 2004 Sun Microsystems, Inc.
  * Copyright (c) 2008 Steven G. Kargl, David Schultz, Bruce D. Evans.
  * See LICENSE-SUN-TAN80. No x87 FPTAN or narrower bridge. */
-.text
+.section .text.trig80,"ax",@progbits
 .type .Lvelc_tan_kernel80,@function
 .Lvelc_tan_kernel80:
     sub rsp,168
@@ -201,7 +201,7 @@
     add rsp,168
     ret
 .size .Lvelc_tan_kernel80,.-.Lvelc_tan_kernel80
-.section .rodata
+.section .rodata.trig80,"a",@progbits
 .align 16
 .Ltan_t3:
     .quad 0xaaaaaaaaaaaaaaa5

@@ -1170,6 +1170,8 @@ ROWS = [
     ("velc-os", "rng.rs", "advance48", "+ c as u128) %", "+ 0u128) %"),
     ("velc-os", "rng.rs", "ieee48", "+ x * 16", "+ x * 8"),
     ("velc-os", "rng.rs", "seed_words48", "low as u64 * 0x10000 + 0x330e", "low as u64 * 0x10000 + 0x330f"),
+    ("velc-math", "trig.rs", "quadrant", "else {j>=2})", "else {j>2})"),
+    ("velc-math", "trig32.rs", "grow", "if z<=4 {Some(z+k)}", "if z<=3 {Some(z+k)}"),
     ("velc-math", "fma64.rs", "jam", "let r=q|sticky;", "let r=q;"),
     ("velc-math", "fmaf.rs", "tweak", "let r=if inc {bits+1}else{bits-1};", "let r=if inc {bits-1}else{bits+1};"),
     ("velc-math", "log.rs", "domain", "else if i>0x7ff0000000000000u64 {3}", "else if i>0x7ff0000000000000u64 {0}"),
@@ -2860,6 +2862,7 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("velc-math", "trig80.rs", "tan_odd80", "    (n as u32)&1", "    ((n as u32)>>1)&1"),
     ("velc-math", "log80.rs", "small_log1p", "let r=(high & 0x7fff_ffff)<=0x3ffd_9400;", "let r=(high & 0x7fff_ffff)<=0x3ffd_9300;"),
     ("velc-math", "cbrt80.rs", "cube_plan", "let q=shifted/3;", "let q=shifted/2;"),
     ("velc-math", "exp80.rs", "exp_route", "if e<0x3fdf {0}", "if e<0x3ef0 {0}"),

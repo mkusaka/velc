@@ -4,10 +4,10 @@ use super::{
     PI1, PI2, PI3, PI4, add, addf, divf, float_bits, large, medium, mul, narrow, route, sub, subf,
     widen,
 };
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::div64 as div;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::div64 as div;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
@@ -58,8 +58,8 @@ fn tangent(x: f64, odd: bool) -> f32 {
     let z = add(add(x, mul(s, u)), mul(mul(s, w), add(b, mul(w, a))));
     narrow(if odd { div(-1.0, z) } else { z })
 }
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn tanf(x: f32) -> f32 {
+#[inline(always)]
+pub fn tanf(x: f32) -> f32 {
     let (h, n, k) = route(float_bits(x));
     if k == 0 {
         let big = f32::from_bits(247 << 23);

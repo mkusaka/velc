@@ -60,7 +60,6 @@ pub extern "C" fn nanf(tag: *const c_char) -> f32 {
     scale::nanf(tag)
 }
 
-#[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
 #[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
@@ -474,3 +473,65 @@ global_asm!(
     cosh_route=sym cosh_route,
     tanh_route=sym tanh_route
 );
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sin(x: f64) -> f64 {
+    velc_math::trig::sin(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cos(x: f64) -> f64 {
+    velc_math::trig::cos(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn tan(x: f64) -> f64 {
+    velc_math::trig::tan(x)
+}
+
+/// # Safety
+/// Both pointers must be suitably aligned and writable for one `f64`.
+/// They may address the same object, in which case cosine is the final value.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sincos(x: f64, s: *mut f64, c: *mut f64) {
+    unsafe { velc_math::trig::sincos(x, s, c) }
+}
+
+global_asm!(".hidden __velc_gamma_sin", ".hidden __velc_gamma_cos");
+#[unsafe(no_mangle)]
+extern "C" fn __velc_gamma_sin(x: f64) -> f64 {
+    velc_math::trig::gamma_sin(x)
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_gamma_cos(x: f64) -> f64 {
+    velc_math::trig::gamma_cos(x)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sinf(x: f32) -> f32 {
+    velc_math::trig32::sinf(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn cosf(x: f32) -> f32 {
+    velc_math::trig32::cosf(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn tanf(x: f32) -> f32 {
+    velc_math::trig32::tanf(x)
+}
+
+/// # Safety
+/// Both pointers must be suitably aligned and writable for one `f32`.
+/// They may address the same object, in which case cosine is the final value.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sincosf(x: f32, s: *mut f32, c: *mut f32) {
+    unsafe { velc_math::trig32::sincosf(x, s, c) }
+}
+
+global_asm!(".hidden __velc_lgamma_sindf", ".hidden __velc_lgamma_cosdf");
+#[unsafe(no_mangle)]
+extern "C" fn __velc_lgamma_sindf(x: f64) -> f32 {
+    velc_math::trig32::lgamma_sindf(x)
+}
+#[unsafe(no_mangle)]
+extern "C" fn __velc_lgamma_cosdf(x: f64) -> f32 {
+    velc_math::trig32::lgamma_cosdf(x)
+}

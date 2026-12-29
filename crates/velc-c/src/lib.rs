@@ -15,6 +15,8 @@ mod signal;
 mod stdlib;
 mod string;
 mod threads;
+#[cfg(target_arch = "x86_64")]
+mod trig80;
 mod wchar;
 
 #[cfg(kani)]

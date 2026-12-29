@@ -4,7 +4,7 @@
  * D. Evans. Not a public math entry point.
  * Test symbol observe_trial validates input chunks and tails to the owned
  * Rust Payne-Hanek reducer. It is not a reference-runtime fallback. */
-.text
+.section .text.trig80,"ax",@progbits
 .type .Lvelc_trial_rem_pio2l,@function
 .Lvelc_trial_rem_pio2l:
     // Only the pinned large range. An operand without its integer bit needs no
@@ -121,7 +121,7 @@
     mov eax,-3
     ret
 .size .Lvelc_trial_rem_pio2l,.-.Lvelc_trial_rem_pio2l
-.section .rodata
+.section .rodata.trig80,"a",@progbits
 .align 4
 .Lscale24:
     .long 0x4b800000
