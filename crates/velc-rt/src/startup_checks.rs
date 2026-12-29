@@ -1,9 +1,9 @@
 //! Verified arithmetic and decision logic called by the static startup object.
 use velc_base::auxv::StartupAux;
 #[cfg(verus_keep_ghost)]
-use velc_base::raw_checks::ERRNO_OFFSET;
-#[cfg(verus_keep_ghost)]
 pub(super) use velc_base::raw_checks::ERR_START;
+#[cfg(verus_keep_ghost)]
+use velc_base::raw_checks::ERRNO_OFFSET;
 pub(super) use velc_base::raw_checks::TCB_BYTES;
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;

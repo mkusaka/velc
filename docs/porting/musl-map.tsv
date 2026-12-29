@@ -144,7 +144,7 @@ src/env/putenv	putenv	env	-	env=22
 src/env/secure_getenv	secure_getenv	runtime	-	runtime=102
 src/env/setenv	setenv	env	-	env=22
 src/env/unsetenv	unsetenv	env	-	env=22
-src/errno/__errno_location	__errno_location	runtime	-	runtime=102
+src/errno/__errno_location	__errno_location	velc_c	-	velc_c=4
 src/errno/strerror	__strerror_l strerror strerror_l	core	-	core=620
 src/exit/_Exit	_Exit	runtime	-	runtime=102
 src/exit/abort	abort	velc_c	-	velc_c=4
@@ -665,7 +665,7 @@ src/network/getservbyport	getservbyport	netdb	-	netdb=35
 src/network/getservbyport_r	getservbyport_r	netdb	-	netdb=35
 src/network/getsockname	getsockname	net	-	net=130
 src/network/getsockopt	getsockopt	net	-	net=130
-src/network/h_errno	__h_errno_location h_errno	runtime	-	runtime=102
+src/network/h_errno	__h_errno_location h_errno	velc_base velc_c	-	velc_base=147 velc_c=4
 src/network/herror	herror	stdio	-	stdio=341
 src/network/hstrerror	hstrerror	netdb	-	netdb=35
 src/network/htonl	htonl	net	-	net=130
