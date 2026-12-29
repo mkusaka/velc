@@ -194,6 +194,8 @@ class Unit:
         self.edges, self.guessed = {}, set()
         self.modules = {}
         self.parents = collections.defaultdict(set)
+        self.mounts = collections.defaultdict(set)
+        self.namespaces = functools.cache(self.namespaces)
         self.structs = collections.defaultdict(set)
         self.forward = collections.defaultdict(set)
         self.ghost = set()
@@ -205,7 +207,9 @@ class Unit:
             for child, at, around, _ in source.facts[p]["modules"]:
                 home = file.parent if at or file.stem in ("lib", "standalone", "mod") else file.with_suffix("")
                 for relative in ([at] if at else [child + ".rs", child + "/mod.rs"]):
-                    self.parents[posixpath.normpath(home.joinpath(*around, relative))].add(p)
+                    target = posixpath.normpath(home.joinpath(*around, relative))
+                    self.parents[target].add(p)
+                    self.mounts[target].add((p, (*around, child)))
             for name in re.findall(r"\bstruct\s+(\w+)", everything.plain[p]):
                 self.structs[name].add(p)
             for f in source.facts[p]["functions"]:
@@ -245,10 +249,47 @@ class Unit:
         parent = self.all.function(k)["path"].rpartition("::")[0]
         return parent.split("::")[-1] if not parent.endswith("!") else ""
 
-    def in_module(self, key, module):
-        """A type's module can be inline or a file mounted under another name."""
-        parent = self.all.function(key)["path"].split("::")[:-2]
-        return module == parent[-1] if parent else module in self.modules[key[0]]
+    def namespaces(self, path, seen=()):
+        """All declaration paths of a file, including #[path] and inline parents."""
+        if path in seen:
+            return set()
+        names = {prefix + suffix for parent, suffix in self.mounts[path]
+                 for prefix in self.namespaces(parent, (*seen, path))}
+        if names:
+            return names
+        # The ledger can include only part of a dependency's tree.
+        file = pathlib.PurePath(path)
+        root = (file.parts[1].replace("-", "_"), *file.parts[3:-1])
+        return {root} if file.stem in ("lib", "standalone", "mod") else {(*root, file.stem)}
+
+    def matching(self, key, parts, candidates):
+        """Compare every path component, not just `common` in `a::common::f`."""
+        parts = tuple(parts)
+        if not parts:
+            return set()
+        wanted = {parts}
+        if parts[0] in ("crate", "self", "super"):
+            wanted = set()
+            for home in self.namespaces(key[0]):
+                scope = home + tuple(self.all.function(key)["path"].split("::")[:-1])
+                if self.owner(key)[:1].isupper() or " as " in self.owner(key):
+                    scope = scope[:-1]
+                if parts[0] == "crate":
+                    scope = home[:1]
+                at = 0
+                while at < len(parts) and parts[at] in ("super", "self", "crate"):
+                    if parts[at] == "super":
+                        scope = scope[:-1]
+                    at += 1
+                wanted.add(scope + parts[at:])
+        result = set()
+        for k in candidates:
+            inline = tuple(self.all.function(k)["path"].split("::")[:-1])
+            for home in self.namespaces(k[0]):
+                full = home + inline
+                if any(path and full[-len(path):] == path for path in wanted):
+                    result.add(k)
+        return result
 
     def reachable_types(self, path):
         """Types a file can use without naming: returned values and their fields.
@@ -340,7 +381,7 @@ class Unit:
             kinds.update(full.split("::")[-1] for full in paths)
             typed = {k for k in candidates if self.owner(k) in kinds or
                      any(self.owner(k).startswith(f"<{kind} as ") for kind in kinds)}
-            qualified = {k for k in typed for full in paths if "::" in full and self.in_module(k, full.split("::")[-2])}
+            qualified = {k for full in paths for k in self.matching(key, full.split("::") if "::" in full else ("self", full), typed)}
             if m[1] == "self":
                 qualified = {k for k in typed if k[0] == p and self.all.function(k)["path"].split("::")[:-1] ==
                              self.all.function(key)["path"].split("::")[:-1]}
@@ -392,6 +433,15 @@ class Unit:
                 parent = self.all.function(key)["path"].rpartition("::")[0]
                 found.update(k for k in self.by_name[short] if k[0] == p and self.all.function(k)["path"] == f"{parent}::{short}")
                 continue
+            # A repeated module leaf is not an identity. Look in the current
+            # scope for an unimported type or module. Keep implementations
+            # when the direct item is a trait declaration.
+            if home not in ("self", "super", "crate"):
+                direct = self.matching(key, parts if len(parts) > 1 else ("self", home), self.by_name[short])
+                if direct:
+                    found.update(direct)
+                    found.update(k for k in self.by_name[short] if self.owner(k).endswith(f" as {home}>"))
+                    continue
             found.update(k for k in self.macro.get(short, ()) if home in self.modules[k[0]])
             ways = [(home, short), *self.forward[home, short]]
             for mod, name in source.passed_on(ways):
@@ -404,8 +454,7 @@ class Unit:
                             if mod in self.all.given(q, maker):
                                 found.add(k)
                         elif owner == mod or owner.endswith(f" as {mod}>"):
-                            if len(parts) == 1 or self.in_module(k, parts[-2]) or parts[-2] in ("self", "super", "crate") or (parts[-2], mod) in self.forward:
-                                found.add(k)
+                            found.add(k)
                     elif mod in self.modules[q] or mod == "self" and q == p or mod in ("super", "crate") and k in source.meant(self.by_name, p, word):
                         found.add(k)
         if not found and all((parts[-1], short) in self.ghost or
@@ -920,11 +969,20 @@ def summary(rows):
 def resolution_test(rows):
     """Plant collisions in two modules that the same unit ships."""
     here, there = (f"crates/velc-base/src/{name}.rs" for name in ("auxv", "alone"))
+    first, second = (f"crates/velc-base/src/{name}.rs" for name in ("probe_one", "probe_two"))
+    sibling = "pub fn duplicate() {} pub struct Shared; impl Shared { pub fn make() {} pub fn probe(&self) {} }"
     plants = {
+        first: sibling, second: sibling,
         "crates/velc-base/src/lib.rs": "\nuse crate::alone::planted as forwarded;\n",
         here: """
 use crate::alone::{self as other, Far, planted as imported};
 use super::forwarded;
+#[path = "probe_one.rs"] pub mod common;
+fn by_module() { crate::alone::common::duplicate(); }
+fn by_local_module() { common::duplicate(); }
+fn by_relative_module() { other::common::duplicate(); }
+fn by_full_type() { crate::auxv::common::Shared::make(); }
+fn by_full_receiver(x: &crate::alone::common::Shared) { x.probe(); }
 fn by_parent() { forwarded(); }
 struct Near;
 impl Near {
@@ -951,6 +1009,7 @@ fn return_path() { cycle(); }
 fn outside() { cycle(); }
 """,
         there: """
+#[path = "probe_two.rs"] pub mod common;
 pub struct Far;
 impl Far {
     pub fn make() -> Self { Far }
@@ -959,7 +1018,7 @@ impl Far {
 }
 pub fn planted() {}
 """}
-    changed = {p: (ROOT / p).read_text() + addition for p, addition in plants.items()}
+    changed = {p: ("" if p in (first, second) else (ROOT / p).read_text()) + addition for p, addition in plants.items()}
     all_ = Everything(rows, changed=changed)
     unit = all_.unit("runtime", "aarch64")
     cases = {"by_path": {(there, "planted")}, "by_alias": {(there, "planted")}, "by_name": {(here, "planted")},
@@ -967,6 +1026,10 @@ pub fn planted() {}
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
     cases["both"] = cases["shadow"] = cases["ambiguous"]
     cases["by_parent"] = {(there, "planted")}
+    cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
+    cases["by_local_module"] = {(first, "duplicate")}
+    cases["by_full_type"] = {(first, "Shared::make")}
+    cases["by_full_receiver"] = {(second, "Shared::probe")}
     cases["field"] = {(there, "Far::check")}
     cases["nested"] = {(here, "left::Same::make"), (here, "right::Same::probe")}
     keys = {all_.function(k)["path"]: k for k in unit.there if k[0] == here}
