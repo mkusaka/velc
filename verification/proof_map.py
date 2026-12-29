@@ -354,9 +354,12 @@ class Unit:
         if name == "self":
             types = {self.owner(key)}
         else:
-            # A pattern can shadow a parameter even in `let (mut x, y) = ...`.
-            if re.search(rf"\b(?:let|for)\s+(?:\([^;=]*?)?(?:mut\s+)?\b{name}\b(?!\s*:)", text):
-                return set()
+            # Patterns in let, if let, while let, for and closures can bind
+            # names at any depth. Only trust a simple annotated binding.
+            for pattern in re.finditer(r"\b(?:let|for)\s+([^;=]*?)(?==|\bin\b|;)|(?<!\|)\|([^;|]+)\|", text):
+                binding = pattern[1] or pattern[2]
+                if re.search(rf"\b{name}\b", binding) and not re.match(rf"(?:mut\s+)?{name}\s*:(?!:)", binding):
+                    return set()
             # Match arms can rebind a parameter, including inside a tuple,
             # struct or guarded pattern. Do not narrow across such a binding.
             if "match" in text:
@@ -1011,6 +1014,8 @@ struct Wrapper { child: Far }
 fn field(w: &Wrapper) { w.child.check(); }
 fn shadow(x: &Near) { let (x, _) = source(); x.check(); }
 fn arm(x: &Near, y: Option<Far>) { match y { Some(x) => x.check(), None => {} } }
+fn conditional(x: &Near, y: Option<Far>) { if let Some(x) = y { x.check(); } }
+fn closure(x: &Near) { let f = |x| x.check(); }
 fn cycle() { return_path(); }
 fn return_path() { cycle(); }
 fn outside() { cycle(); }
@@ -1031,7 +1036,8 @@ pub fn planted() {}
     cases = {"by_path": {(there, "planted")}, "by_alias": {(there, "planted")}, "by_name": {(here, "planted")},
              "by_type": {(there, "Far::make")}, "Near::make": {(here, "Near::again")},
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
-    cases["arm"] = cases["both"] = cases["shadow"] = cases["ambiguous"]
+    for name in ("arm", "both", "shadow", "conditional", "closure"):
+        cases[name] = cases["ambiguous"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
     cases["by_local_module"] = {(first, "duplicate")}
