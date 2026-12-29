@@ -717,8 +717,8 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     base_entries = {
         "__errno_location": ("errno", "errno_pointer()"),
         "__h_errno_location": ("netdb", "velc_base::raw::h_errno_location()"),
-        "__velc_read_plain": ("unistd", "unsafe { plain::read(fd, buf, len) }"),
-        "__velc_write_plain": ("unistd", "unsafe { plain::write(fd, buf, len) }"),
+        "__velc_read_plain": ("unistd", "unsafe { plain::read_plain(fd, buf, len) }"),
+        "__velc_write_plain": ("unistd", "unsafe { plain::write_plain(fd, buf, len) }"),
         "__velc_close_plain": ("unistd", "plain::close(fd)"),
         "__velc_open_plain": ("fcntl", "open_path(path, flags, mode)"),
         "__getauxval": ("auxv", "velc_base::auxv::getauxval(key)"),

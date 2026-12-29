@@ -11,13 +11,13 @@ core::arch::global_asm!(
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_read_plain(fd: c_int, buf: *mut c_void, len: usize) -> isize {
     // SAFETY: the caller supplies the writable buffer.
-    unsafe { plain::read(fd, buf, len) }
+    unsafe { plain::read_plain(fd, buf, len) }
 }
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_write_plain(fd: c_int, buf: *const c_void, len: usize) -> isize {
     // SAFETY: the caller supplies the readable buffer.
-    unsafe { plain::write(fd, buf, len) }
+    unsafe { plain::write_plain(fd, buf, len) }
 }
 #[cfg(not(test))]
 #[unsafe(no_mangle)]

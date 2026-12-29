@@ -12,14 +12,14 @@ const EINTR: c_int = 4;
 /// # Safety
 /// The caller supplies a writable buffer of len bytes.
 #[inline]
-pub unsafe fn read(fd: c_int, buf: *mut c_void, len: usize) -> isize {
+pub unsafe fn read_plain(fd: c_int, buf: *mut c_void, len: usize) -> isize {
     wrap(syscall3(0, fd as usize, buf as usize, len))
 }
 
 /// # Safety
 /// The caller supplies a readable buffer of len bytes.
 #[inline]
-pub unsafe fn write(fd: c_int, buf: *const c_void, len: usize) -> isize {
+pub unsafe fn write_plain(fd: c_int, buf: *const c_void, len: usize) -> isize {
     wrap(syscall3(1, fd as usize, buf as usize, len))
 }
 
