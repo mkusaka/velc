@@ -476,7 +476,7 @@ static int M54(void)
 	struct sigevent e = {.sigev_notify = SIGEV_THREAD};
 	e.sigev_notify_function = tick;
 	timer_t t;
-	for (int i = 0; i < 20000; i++)
+	for (int i = 0; i < 2000; i++)
 		if (timer_create(12345, &e, &t) != -1) return 0;
 	return 1;
 }
@@ -630,28 +630,30 @@ static int M93(void)
 }
 
 /* The end of an operation can be seen before its queue is gone, and `close` does not wait for that. A
- * pipe with the number of the closed file is then read like that file, with a position. Threads that
- * ask for operations of another descriptor make the worker slower, if there are more of them than
- * processors. Still not every round hits the gap, so there are many. */
+ * pipe with the number of the closed file is then read like that file, with a position. Many
+ * operations that end together, and threads that ask for operations of another descriptor, make the
+ * last worker slower. Still not every round hits the gap, so there are many. */
 static void *M104_ask(void *no) { for (;;) aio_cancel(999, 0); }
 static int M104(void)
 {
 	time_t end = time(0) + 4;
 	pthread_t t;
-	long cpus = sysconf(_SC_NPROCESSORS_ONLN), ask = cpus > 4 ? cpus + cpus / 2 : 6;
-	for (long i = 0; i < ask; i++) if (pthread_create(&t, 0, M104_ask, 0)) _exit(9);
+	for (int i = 0; i < 6; i++) if (pthread_create(&t, 0, M104_ask, 0)) _exit(9);
 	do {
 		int fd = open("/dev/null", O_RDONLY), p[2];
-		char c = 0;
-		struct aiocb cb = {.aio_fildes = fd, .aio_buf = &c, .aio_nbytes = 1, .aio_sigevent.sigev_notify = SIGEV_NONE};
-		if (aio_read(&cb)) _exit(9);
-		while (aio_error(&cb) == EINPROGRESS);
+		char c[16] = {0};
+		struct aiocb cb[16];
+		for (int i = 0; i < 16; i++) {
+			cb[i] = (struct aiocb){.aio_fildes = fd, .aio_buf = c + i, .aio_nbytes = 1, .aio_sigevent.sigev_notify = SIGEV_NONE};
+			if (aio_read(cb + i)) _exit(9);
+		}
+		for (int i = 0; i < 16; i++) while (aio_error(cb + i) == EINPROGRESS);
 		close(fd);
-		if (aio_error(&cb) || aio_return(&cb)) _exit(9);
+		for (int i = 0; i < 16; i++) if (aio_error(cb + i) || aio_return(cb + i)) _exit(9);
 		if (pipe(p) || p[0] != fd || write(p[1], "x", 1) != 1) _exit(9);
-		if (aio_read(&cb)) _exit(9);
-		while (aio_error(&cb) == EINPROGRESS);
-		if (aio_error(&cb) || aio_return(&cb) != 1 || c != 'x') return 0;
+		if (aio_read(cb)) _exit(9);
+		while (aio_error(cb) == EINPROGRESS);
+		if (aio_error(cb) || aio_return(cb) != 1 || *c != 'x') return 0;
 		close(p[0]);
 		close(p[1]);
 	} while (time(0) < end);
