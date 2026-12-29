@@ -4,6 +4,25 @@ use velc_bytes::scale;
 
 #[inline(never)]
 #[unsafe(no_mangle)]
+pub extern "C" fn atan(x: f64) -> f64 {
+    velc_math::atan::atan(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn atan2(y: f64, x: f64) -> f64 {
+    velc_math::atan::atan2(y, x, |v| atan(v))
+}
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn atanf(x: f32) -> f32 {
+    velc_math::atan32::atanf(x)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn atan2f(y: f32, x: f32) -> f32 {
+    velc_math::atan32::atan2f(y, x, |v| atanf(v))
+}
+
+#[inline(never)]
+#[unsafe(no_mangle)]
 pub extern "C" fn scalbn(x: f64, n: i32) -> f64 {
     scale::scalbn(x, n)
 }

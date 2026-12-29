@@ -137,11 +137,11 @@ math/asinh.c:asinh	crates/velc-invhyper/src/standalone.rs:asinh	4	same	tests/mat
 math/asinhf.c:asinhf	crates/velc-invhyper/src/standalone.rs:asinhf	4	same	tests/math-edges/edges.c	
 math/asinhl.c:asinhl	crates/velc-quad/src/exponential.rs:asinhl crates/velc-invhyper80/src/invhyper80.S:asinhl	4	same	tests/math-edges/edges.c	
 math/asinl.c:asinl	crates/velc-quad/src/inverse.rs:asinl	7	same	tests/math-edges/edges.c	AArch64 only
-math/atan.c:atan	crates/velc-atan/src/standalone.rs:atan	11	same	tests/math-edges/edges.c	
-math/atan2.c:atan2	crates/velc-atan/src/standalone.rs:atan2	28	same	tests/math-edges/edges.c	
-math/atan2f.c:atan2f	crates/velc-atan/src/atan32.rs:atan2f	28	same	tests/math-edges/edges.c	
+math/atan.c:atan	crates/velc-math/src/atan.rs:atan	11	same	tests/math-edges/edges.c	
+math/atan2.c:atan2	crates/velc-math/src/atan.rs:atan2	28	same	tests/math-edges/edges.c	
+math/atan2f.c:atan2f	crates/velc-math/src/atan32.rs:atan2f	28	same	tests/math-edges/edges.c	
 math/atan2l.c:atan2l	crates/velc-quad/src/inverse.rs:atan2l	28	same	tests/math-edges/edges.c	AArch64 only
-math/atanf.c:atanf	crates/velc-atan/src/atan32.rs:atanf	11	same	tests/math-edges/edges.c	
+math/atanf.c:atanf	crates/velc-math/src/atan32.rs:atanf	11	same	tests/math-edges/edges.c	
 math/atanh.c:atanh	crates/velc-invhyper/src/standalone.rs:atanh	4	same	tests/math-edges/edges.c	
 math/atanhf.c:atanhf	crates/velc-invhyper/src/standalone.rs:atanhf	4	same	tests/math-edges/edges.c	
 math/atanhl.c:atanhl	crates/velc-quad/src/exponential.rs:atanhl crates/velc-invhyper80/src/invhyper80.S:atanhl	4	same	tests/math-edges/edges.c	

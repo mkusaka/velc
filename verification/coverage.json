@@ -5829,10 +5829,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "atan::classify_atan",
-      "atan::quadrant",
-      "atan::ratio_regime",
-      "atan::atan2_route"
+      "velc_math::atan::classify_atan",
+      "velc_math::atan::quadrant",
+      "velc_math::atan::ratio_regime",
+      "velc_math::atan::atan2_route"
     ],
     "property": "Binary64 exceptional cases, reduction table selection, quadrant and shifted exponent-gap thresholds.",
     "trust": "Sun reduction polynomial and constants, IEEE/SSE rounding and flags, hardware and compiler, ABI.",
@@ -8276,10 +8276,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "atan::atan32::split32",
-      "atan::atan32::angle_route",
-      "atan::atan32::quadrant",
-      "atan::atan32::flip"
+      "velc_math::atan32::split32",
+      "velc_math::atan32::angle_route",
+      "velc_math::atan32::quadrant",
+      "velc_math::atan32::flip"
     ],
     "property": "Verified raw sign/magnitude and NaN, signed-axis, infinite and quadrant routing, finite ratio cutoffs and exact binary32 range-reduction selection. Proved the compact dispatch sign flip preserves all magnitude bits.",
     "trust": "SSE arithmetic/status and polynomial approximation/refinement are outside this proof; no correct-rounding claim.",

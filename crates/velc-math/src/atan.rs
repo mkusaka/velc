@@ -1,4 +1,3 @@
-#![no_std]
 //! Binary64 atan/atan2, adapted from musl v1.2.6. REFERENCES.sha256
 //! pins src/math/atan.c and src/math/atan2.c. No external libm forwarding.
 /* origin: FreeBSD /usr/src/lib/msun/src/s_atan.c */
@@ -25,12 +24,9 @@
  *
  */
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add64 as add_hw, narrow};
+use velc_base::arch::fp::{add64 as add_hw, narrow};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-mod atan32;
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch;
 use vstd::prelude::*;
 const PI: f64 = f64::from_bits(0x400921fb54442d18);
 const PI_LO: f64 = f64::from_bits(0x3ca1a62633145c07);
@@ -65,6 +61,7 @@ const TC: [f64; 11] = [
 verus! {
 const INF:u64=0x7ff0000000000000;
 const SIGN:u64=0x8000000000000000;
+#[inline(always)]
 fn classify_atan(mag:u64)->(r:u8)
  ensures r==if mag>INF{7u8}
     else if mag>=0x4410000000000000{6u8}
@@ -82,9 +79,11 @@ fn classify_atan(mag:u64)->(r:u8)
  else if mag<0x3ff3000000000000{1}
  else if mag<0x4003800000000000{2}else{3}
 }
+#[inline(always)]
 fn quadrant(x:u64,y:u64)->(r:u8)
  ensures r<=3,r as int==(if x>=SIGN{2int}else{0int})+(if y>=SIGN{1int}else{0int})
 { (if x>=SIGN{2}else{0})+(if y>=SIGN{1}else{0}) }
+#[inline(always)]
 fn ratio_regime(x:u32,y:u32)->(r:u8)
  requires x<=0x7ff00000,y<=0x7ff00000,
  ensures r==if (x as int)+0x04000000<y||y==0x7ff00000{1u8}
@@ -93,6 +92,7 @@ fn ratio_regime(x:u32,y:u32)->(r:u8)
  if x+0x04000000<y||y==0x7ff00000{1}
  else if y+0x04000000<x{2}else{0}
 }
+#[inline(always)]
 fn atan2_route(x:u64,y:u64,positive:bool)->(r:u8)
  ensures r==if x>INF||y>INF{5u8}
     else if positive&&x==0x3ff0000000000000{4u8}
@@ -115,8 +115,8 @@ fn add_hw(mut x: f64, y: f64) -> f64 {
     unsafe { asm!("addsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
     x
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn atan(mut x: f64) -> f64 {
+#[inline(always)]
+pub fn atan(mut x: f64) -> f64 {
     let bits = x.to_bits();
     let neg = bits & SIGN != 0;
     let a = bits & !SIGN;
@@ -157,8 +157,8 @@ pub extern "C" fn atan(mut x: f64) -> f64 {
     let lo = LO.get(route as usize).copied().unwrap_or(LO[3]);
     signed(hi - (x * (a + b) - lo - x), neg)
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn atan2(y: f64, x: f64) -> f64 {
+#[inline(always)]
+pub fn atan2(y: f64, x: f64, atan: impl Fn(f64) -> f64) -> f64 {
     let xb = x.to_bits();
     let yb = y.to_bits();
     let ax = xb & !SIGN;

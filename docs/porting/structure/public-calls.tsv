@@ -4,6 +4,8 @@ crates/velc-dup/src/standalone.rs	wcsdup	wmemcpy	src/string/wcsdup
 crates/velc-c/src/binary80.S	ldexpl	scalbnl	src/math/ldexpl	
 crates/velc-c/src/fma80.S	fmal	scalbnl	src/math/fmal	
 crates/velc-pow80/src/pow80.S	powl	scalbnl	src/math/powl	
+crates/velc-c/src/math.rs	atan2	atan	src/math/atan2	
+crates/velc-c/src/math.rs	atan2f	atanf	src/math/atan2f	
 crates/velc-c/src/math.rs	fma	scalbn	src/math/fma	
 crates/velc-c/src/math.rs	scalb	scalbn	src/math/scalb	
 crates/velc-c/src/math.rs	scalbf	scalbnf	src/math/scalbf	

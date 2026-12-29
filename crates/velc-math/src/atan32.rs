@@ -1,7 +1,7 @@
 //! Native binary32 Sun scalar atan/atan2 port; no f64 or host-libm forwarding.
 //! See ATAN32-PROVENANCE and existing Sun/FreeBSD notices.
 #[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
+use velc_base::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
@@ -123,8 +123,8 @@ const C2: f32 = f32::from_bits(0x3e11f50d);
 const C3: f32 = f32::from_bits(0xbdda1247);
 const C4: f32 = f32::from_bits(0x3d7cac25);
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn atanf(mut x: f32) -> f32 {
+#[inline(always)]
+pub fn atanf(mut x: f32) -> f32 {
     let (h, neg) = split32(bits(x));
     let id = angle_route(h);
     if id == 7 {
@@ -167,8 +167,8 @@ fn signed(x: f32, q: u8) -> f32 {
     f32::from_bits(flip(bits(x), q))
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn atan2f(y: f32, x: f32) -> f32 {
+#[inline(always)]
+pub fn atan2f(y: f32, x: f32, atanf: impl Fn(f32) -> f32) -> f32 {
     let (r, q) = quadrant(bits(x), bits(y));
     if r >= 6 {
         let z = if r == 6 {

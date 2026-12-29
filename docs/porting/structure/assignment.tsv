@@ -1,7 +1,6 @@
 what	crate	layer	step	module	reason
 unit accounts	velc-misc	3	20		users and groups are read from files, through streams; nothing below needs them
 unit aio	velc-os	2	10		
-unit atan	velc-math	3	13		
 unit avl	velc-misc	3	21		trees of the caller; only programs use it
 unit bessel0	velc-math	3	14		
 unit besseln	velc-math	3	14		
