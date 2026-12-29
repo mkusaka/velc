@@ -13,13 +13,13 @@ if not (
     and summary["is-verifying-entire-crate"]
     and not summary["encountered-error"]
     and not summary["encountered-vir-error"]
-    and summary["verified"] >= 71  # five error decisions in base, entry and agreement in velc-c
+    and summary["verified"] >= 66  # eight decisions in base, two entries and their agreements in velc-c
     and summary["errors"] == 0
     and data["verus"]["commit"] == "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 ):
     raise SystemExit(f"runtime arithmetic verification incomplete: {summary}")
 required = {
-    "open_args", "argc_offset", "legacy_argv_offset", "phdr_shape", "phdr_kind", "image_address",
+    "argc_offset", "legacy_argv_offset", "phdr_shape", "phdr_kind", "image_address",
     "residue_sum", "residue_padding", "tls_plan", "tcb_envelope", "tcb_place",
     "privileged_image", "describe_static", "guard_from_entropy", "pid_word", "robust_words",
 }

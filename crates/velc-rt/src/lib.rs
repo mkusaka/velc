@@ -4,23 +4,19 @@
 // another libc's process: its errno slot and TLS initialization are velc-owned.
 use crate::exit_plan::{self as hooks, Drain, Phase, Register};
 use crate::startup_checks::{self as checks, PhdrKind};
-#[cfg(verus_keep_ghost)]
-use crate::words::terminated;
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use velc_base::auxv::{self as initial, AUXV, SECURE};
-use velc_base::defined;
+use velc_base::plain::{O_CLOEXEC, closed, opened};
 use velc_base::raw::{current_tp, errno_pointer, failed, syscall3, syscall6, wrap};
 use velc_lock::{
     alone::{Alone, Raw, Settled},
     threads, vm,
 };
-use vstd::prelude::*;
 
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
-const EINTR: c_int = 4;
 const ENOSYS: c_int = 38;
 const EOPNOTSUPP: usize = 95;
 
@@ -41,71 +37,6 @@ fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -
     // SAFETY: the caller of the public entry owns every buffer named here.
     unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
 }
-
-// The library's own file access is never a cancellation point, so buffers,
-// locks and descriptors it holds cannot be abandoned half way.
-#[cfg(not(test))]
-core::arch::global_asm!(
-    ".hidden __velc_read_plain, __velc_write_plain",
-    ".hidden __velc_close_plain, __velc_open_plain",
-);
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_read_plain(fd: c_int, buf: *mut c_void, len: usize) -> isize {
-    wrap(syscall3(0, fd as usize, buf as usize, len))
-}
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_write_plain(fd: c_int, buf: *const c_void, len: usize) -> isize {
-    wrap(syscall3(1, fd as usize, buf as usize, len))
-}
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_close_plain(fd: c_int) -> c_int {
-    closed(syscall3(3, fd as usize, 0, 0))
-}
-verus! {
-/// The call `open`. The kernel reads the path up to its zero and nothing else of this
-/// process.
-#[verifier::external_body]
-#[inline(always)]
-fn open_call(path: *const c_char, call: &checks::OpenArgs) -> usize
-    requires terminated(path), call.nr == 2,
-{
-    syscall3(call.nr, path as usize, call.b, call.c)
-}
-/// `fcntl` with `F_SETFD` and `FD_CLOEXEC`, which uses no memory of this process.
-#[verifier::external_body]
-#[inline(always)]
-fn close_on_exec(fd: usize) {
-    let _ = syscall3(72, fd, 2, 1);
-}
-/// Old kernels do not know the flag `O_CLOEXEC`.
-fn opened(r: usize, flags: c_int) -> (fd: c_int)
-    ensures r >= checks::ERR_START ==> fd == -1, r <= i32::MAX ==> fd as int == r as int,
-{
-    if !failed(r) && flags & O_CLOEXEC != 0 {
-        close_on_exec(r);
-    }
-    wrap(r) as c_int
-}
-#[inline(always)]
-fn open_path(path: *const c_char, flags: c_int, mode: u32) -> c_int
-    requires terminated(path),
-{
-    let call = checks::open_args(None, path as usize, flags, mode);
-    opened(open_call(path, &call), flags)
-}
-
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-unsafe extern "C" fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int
-    requires terminated(path),
-{
-    open_path(path, flags, mode)
-}
-}
-defined! { __velc_open_plain }
 
 /// # Safety
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.
@@ -195,15 +126,6 @@ core::arch::global_asm!(
     ".size __velc_aio_close,.-__velc_aio_close",
     ".popsection",
 );
-fn closed(r: usize) -> c_int {
-    // Linux has already released the descriptor on EINTR; musl treats this as
-    // success. Retrying would risk closing an unrelated descriptor.
-    if r == 0usize.wrapping_sub(EINTR as usize) {
-        0
-    } else {
-        wrap(r) as c_int
-    }
-}
 
 #[cfg_attr(not(test), unsafe(export_name = "__lseek"))]
 pub extern "C" fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64 {
@@ -1018,9 +940,6 @@ unsafe fn invoke_main(
 }
 
 // Linux >= 2.6.27 pipe2 with the same old-kernel fallback as musl.
-verus! {
-const O_CLOEXEC: c_int = 0o2000000;
-}
 const O_NONBLOCK: c_int = 0o4000;
 /// # Safety
 /// fd must be valid for exclusive writes of two c_int values.

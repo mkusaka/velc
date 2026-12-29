@@ -5,6 +5,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 mod errno;
+mod fcntl;
 mod fenv;
 mod math;
 mod netdb;
@@ -13,6 +14,7 @@ mod setjmp;
 mod signal;
 mod string;
 mod threads;
+mod unistd;
 mod wchar;
 
 #[cfg(kani)]

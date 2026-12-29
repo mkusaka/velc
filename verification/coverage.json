@@ -706,7 +706,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::startup_checks::open_args",
+      "base::raw_checks::open_args",
       "base::raw_checks::errno_from_raw",
       "base::raw_checks::wrap_result"
     ],

@@ -464,8 +464,8 @@ __velc_civil_utc_name	x86_64	civil	code	-	-
 __velc_classify80	x86_64	velc_c	code	-	-
 __velc_clone_raw	aarch64	clone	code	-	!pointer-call !system-call
 __velc_clone_raw	x86_64	clone	code	-	!pointer-call !system-call
-__velc_close_plain	aarch64	runtime	code	-	!system-call
-__velc_close_plain	x86_64	runtime	code	-	!system-call
+__velc_close_plain	aarch64	velc_c	code	-	!system-call
+__velc_close_plain	x86_64	velc_c	code	-	!system-call
 __velc_copy_sign80	x86_64	velc_c	code	-	-
 __velc_cp_begin	aarch64	velc_thread	code	__velc_cp_gate	!system-call __velc_cp_cancel
 __velc_cp_begin	x86_64	velc_thread	code	__velc_cp_gate	!system-call __velc_cp_cancel
@@ -600,8 +600,8 @@ __velc_next_toward32	x86_64	core	code	-	-
 __velc_next_toward64	x86_64	core	code	-	-
 __velc_open	aarch64	runtime	code	-	!system-call __velc_syscall_cp
 __velc_open	x86_64	runtime	code	-	!system-call __velc_syscall_cp
-__velc_open_plain	aarch64	runtime	code	-	!system-call
-__velc_open_plain	x86_64	runtime	code	-	!system-call
+__velc_open_plain	aarch64	velc_c	code	-	!system-call
+__velc_open_plain	x86_64	velc_c	code	-	!system-call
 __velc_openat	aarch64	runtime	code	-	__velc_syscall_cp
 __velc_openat	x86_64	runtime	code	-	__velc_syscall_cp
 __velc_posix_memalign	aarch64	velc_alloc	code	posix_memalign	__errno_location aligned_alloc
@@ -640,8 +640,8 @@ __velc_raw_putc	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc fputc_unlo
 __velc_raw_putc	x86_64	stdio	code	_IO_putc_unlocked __velc_raw_fputc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
 __velc_raw_putchar	aarch64	stdio	code	putchar_unlocked	!pointer-call __velc_stdout_data velc_stdio::streams::overflow
 __velc_raw_putchar	x86_64	stdio	code	putchar_unlocked	!pointer-call __velc_stdout_data velc_stdio::streams::overflow
-__velc_read_plain	aarch64	runtime	code	-	!system-call
-__velc_read_plain	x86_64	runtime	code	-	!system-call
+__velc_read_plain	aarch64	velc_c	code	-	!system-call
+__velc_read_plain	x86_64	velc_c	code	-	!system-call
 __velc_readv_plain	aarch64	vector	code	-	!system-call __errno_location
 __velc_readv_plain	x86_64	vector	code	-	!system-call __errno_location
 __velc_realloc	aarch64	velc_alloc	code	realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
@@ -788,8 +788,8 @@ __velc_vmon_l	x86_64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dis
 __velc_vsyslog	aarch64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 __velc_vsyslog	x86_64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 __velc_wcstold80	x86_64	strtod	code	-	__errno_location feraiseexcept iswspace velc_strtod::float_parse::binary80::convert80_bounded::<[i32]> velc_strtod::float_parse::binary80::convert80_compact::<[i32]> wcslen
-__velc_write_plain	aarch64	runtime	code	-	!system-call
-__velc_write_plain	x86_64	runtime	code	-	!system-call
+__velc_write_plain	aarch64	velc_c	code	-	!system-call
+__velc_write_plain	x86_64	velc_c	code	-	!system-call
 __velc_writev_plain	aarch64	vector	code	-	!system-call __errno_location
 __velc_writev_plain	x86_64	vector	code	-	!system-call __errno_location
 __velc_wscan_get	aarch64	stdio	code	__velc_raw_fgetc __velc_raw_getc	!pointer-call velc_stdio::streams::underflow

@@ -1,10 +1,8 @@
 //! Verified arithmetic and decision logic called by the static startup object.
 use velc_base::auxv::StartupAux;
 #[cfg(verus_keep_ghost)]
-pub(super) use velc_base::raw_checks::ERR_START;
-#[cfg(verus_keep_ghost)]
 use velc_base::raw_checks::ERRNO_OFFSET;
-pub(super) use velc_base::raw_checks::TCB_BYTES;
+pub(super) use velc_base::raw_checks::{TCB_BYTES, open_args};
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;
 use vstd::prelude::*;
@@ -383,38 +381,4 @@ pub(super) fn key_table(tp:usize)->(r:usize)
     }
 }
 
-}
-
-verus! {
-#[cfg(target_arch = "x86_64")]
-pub(crate) const LARGEFILE: i32 = 0o100000;
-#[cfg(target_arch = "aarch64")]
-pub(crate) const LARGEFILE: i32 = 0o400000;
-
-pub(crate) struct OpenArgs {
-    pub nr: usize,
-    pub a: usize,
-    pub b: usize,
-    pub c: usize,
-    pub d: usize,
-}
-
-#[inline(always)]
-pub(crate) fn open_args(dir:Option<i32>, path:usize, flags:i32, mode:u32)->(r:OpenArgs)
-    ensures
-        match dir {
-            None => r.nr==2 && r.a==path && r.b==(flags | LARGEFILE) as usize &&
-                    r.c==mode as usize && r.d==0,
-            Some(fd) => r.nr==257 && r.a==fd as usize && r.b==path &&
-                        r.c==(flags | LARGEFILE) as usize && r.d==mode as usize,
-        }
-{
-    match dir {
-        None => OpenArgs { nr:2,a:path,b:(flags | LARGEFILE) as usize,c:mode as usize,d:0 },
-        Some(fd) => {
-            let fd_word=fd as usize;
-            OpenArgs { nr:257,a:fd_word,b:path,c:(flags | LARGEFILE) as usize,d:mode as usize }
-        }
-    }
-}
 }

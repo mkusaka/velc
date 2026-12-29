@@ -225,7 +225,7 @@ get shorter, and what is taken for granted in U1 to U4 of
 To move a function: write the entry, add `defined!` beside the definition, replace the
 declarations with `linked!`, remove the lines from the pending table and run
 `contracts.py`. `errno.rs` and `heap.rs` are the safe interface for `errno` and for a
-single object from `malloc`; `files.rs` declares the runtime's own `open`.
+single object from `malloc`; `files.rs` declares the hidden bridge to `velc-base`'s `plain::open_path`.
 
 ## State that threads share
 

@@ -1,4 +1,4 @@
-//! Error decisions and offsets in the thread record.
+//! Error decisions, offsets in the thread record and the argument plan for open.
 use vstd::prelude::*;
 
 verus! {
@@ -43,4 +43,38 @@ pub(super) fn host_error_offset(stack:usize)->(r:Option<usize>)
  ensures r.is_none()==(stack==0),
    r.is_some() ==> r.unwrap()==160 && r.unwrap()%4==0 && r.unwrap()+4<=TCB_BYTES
 {if stack==0 {None}else{Some(160)}}
+}
+
+verus! {
+#[cfg(target_arch = "x86_64")]
+pub const LARGEFILE: i32 = 0o100000;
+#[cfg(target_arch = "aarch64")]
+pub const LARGEFILE: i32 = 0o400000;
+
+pub struct OpenArgs {
+    pub nr: usize,
+    pub a: usize,
+    pub b: usize,
+    pub c: usize,
+    pub d: usize,
+}
+
+#[inline(always)]
+pub fn open_args(dir:Option<i32>, path:usize, flags:i32, mode:u32)->(r:OpenArgs)
+    ensures
+        match dir {
+            None => r.nr==2 && r.a==path && r.b==(flags | LARGEFILE) as usize &&
+                    r.c==mode as usize && r.d==0,
+            Some(fd) => r.nr==257 && r.a==fd as usize && r.b==path &&
+                        r.c==(flags | LARGEFILE) as usize && r.d==mode as usize,
+        }
+{
+    match dir {
+        None => OpenArgs { nr:2,a:path,b:(flags | LARGEFILE) as usize,c:mode as usize,d:0 },
+        Some(fd) => {
+            let fd_word=fd as usize;
+            OpenArgs { nr:257,a:fd_word,b:path,c:(flags | LARGEFILE) as usize,d:mode as usize }
+        }
+    }
+}
 }

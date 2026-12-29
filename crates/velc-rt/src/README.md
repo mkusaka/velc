@@ -8,21 +8,11 @@ below has no INTERP, DYNAMIC, DT_NEEDED, or undefined ELF symbols.
 
 ## Integrate
 
-1. Copy `lib.rs`, `startup_checks.rs`, `exit_plan.rs`, `standalone.rs`, and `../../velc-boot/src/crt1.S` together. Compile
-   the wrapper to a distinct object with pinned Rust:
-
-   ```
-   opts=(--crate-name velc_runtime --crate-type lib --edition 2024
-     -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc
-     --emit obj -D warnings)
-   verus --output-json --compile "${opts[@]}" -o runtime.o standalone.rs > runtime-verification.json
-   python3 verification_check.py runtime-verification.json
-   vdir="$(dirname "$(realpath "$(command -v verus)")")"
-   rustc "${opts[@]}" --extern "vstd=$vdir/libvstd.rlib" -L "dependency=$vdir" \
-     -o runtime-rustc.o standalone.rs
-   cmp runtime.o runtime-rustc.o
-   cc -c -o crt1.o crt1.S
-   ```
+1. Use [the native build](../../../tools/build.sh) to compile `standalone.rs` with
+   its sealed imports. It compares `runtime.o` with `runtime-rustc.o` and checks
+   `runtime-verification.json`. The thread register, errno and plain file access
+   are in `velc-base`; their C entries are in `velc-c`. The startup object alone
+   is not a library.
 
 2. Add runtime.o to **the native archive** and provide crt1.o as a
    separate startup artifact. Link `ld -static -z noexecstack -o app crt1.o
@@ -63,11 +53,14 @@ below has no INTERP, DYNAMIC, DT_NEEDED, or undefined ELF symbols.
 
 ## Proofs and proof boundary
 
-`startup_checks.rs` is live code called by the compiled runtime. Verus
+`startup_checks.rs` and [raw_checks.rs](../../velc-base/src/raw_checks.rs)
+are live code called by the compiled runtime. Verus
 checks these pure functions and their proof obligations with no
 local trusted bodies:
 
-- Linux syscall error-window conversion and exact positive errno.
+- Linux syscall error-window conversion and exact positive errno, and the
+  `OpenArgs` plan for open and openat in `velc-base`. The hidden bridges to
+  [plain.rs](../../velc-base/src/plain.rs) do not introduce cancellation.
 - Integer argc-to-environment slot offset; ELF64 program-header table
   geometry and native pointer-size/address range limits.
 - Auxv tag classification and exact state transitions, retaining all other

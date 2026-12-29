@@ -50,8 +50,8 @@ velc-lock/locked_state	crates/velc-lock/src/locked.rs	seat.at.lock.release(seat.
 velc-base/settled_value	crates/velc-base/src/alone.rs	unsafe { *self.0.get() = value }	drop(value)	both
 random/first_ring	crates/velc-random/src/standalone.rs	n: 31, i: 3, j: 0 }	n: 31, i: 31, j: 0 }	both
 velc-base/own_errno_word	crates/velc-base/src/raw.rs	tc.wrapping_add(checks::ERRNO_OFFSET).cast()	{ static mut ONE: c_int = 0; let _ = tc; &raw mut ONE }	both
-runtime/open_named_file	crates/velc-rt/src/lib.rs	syscall3(call.nr, path as usize, call.b, call.c)	syscall3(call.nr, path as usize, call.b, 0)	both
-runtime/open_named_file	crates/velc-rt/src/lib.rs	let _ = syscall3(72, fd, 2, 1);	let _ = syscall3(72, fd, 2, 0);	both
+velc-base/open_named_file	crates/velc-base/src/plain.rs	syscall3(call.nr, path as usize, call.b, call.c)	syscall3(call.nr, path as usize, call.b, 0)	both
+velc-base/open_named_file	crates/velc-base/src/plain.rs	let _ = syscall3(72, fd, 2, 1);	let _ = syscall3(72, fd, 2, 0);	both
 velc-base/own_errno_word	crates/velc-base/src/raw.rs	unsafe { errno_pointer().write(error) };	unsafe { errno_pointer().write(error | 1) };	both
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both

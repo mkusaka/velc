@@ -121,15 +121,6 @@ shared fnmatch	velc-text	3	16
 file crates/velc-ffi/src/lanes.rs	velc-bytes	1	3		read by mb too
 file crates/velc-ffi/src/extent.rs	velc-bytes	1	3		arithmetic of lengths
 file crates/velc-rt/src/program_name.rs	velc-base	1	1		data of the process, no code above needed
-name crates/velc-rt/src/lib.rs:open_call	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:close_on_exec	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:closed	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:opened	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__velc_read_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_write_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_close_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_open_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:open_path	velc-base	1	1		no cancellation; used below the threads
 name crates/velc-rt/src/lib.rs:__getauxval	velc-base	1	1		data of the process
 name crates/velc-rt/src/lib.rs:__environ	velc-base	1	1		data of the process
 name crates/velc-rt/src/lib.rs:getenv	velc-base	1	1		data of the process

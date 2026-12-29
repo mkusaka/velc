@@ -712,16 +712,24 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
             if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
                 wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
         place["bridge", name], step["bridge", name], module["bridge", name] = "velc-thread", 5, part
-    # Public errno entries still used by units forward to base, never back
-    # through its caller-side declaration of __errno_location.
+    # The errno and plain file entries forward to base, never back through
+    # its caller-side declarations of __errno_location and __velc_open_plain.
     base_entries = {
         "__errno_location": ("errno", "errno_pointer()"),
         "__h_errno_location": ("netdb", "velc_base::raw::h_errno_location()"),
+        "__velc_read_plain": ("unistd", "unsafe { plain::read(fd, buf, len) }"),
+        "__velc_write_plain": ("unistd", "unsafe { plain::write(fd, buf, len) }"),
+        "__velc_close_plain": ("unistd", "plain::close(fd)"),
+        "__velc_open_plain": ("fcntl", "open_path(path, flags, mode)"),
     }
     for name, (header, call) in base_entries.items():
-        body = rf'fn {name}\(\)[^{{]*\{{\s*{re.escape(call)}\s*\}}'
+        body = rf'fn {name}\([^)]*\)[^{{]*\{{\s*{re.escape(call)}\s*\}}'
         if not re.search(body, code(f"crates/velc-c/src/{header}.rs")):
             wrong.append(f"not a forwarding entry: {name}")
+        if name.endswith("_plain"):
+            for arch, objects in symbols.items():
+                if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
+                    wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
         place["bridge", name], step["bridge", name], module["bridge", name] = "velc-base", 1, ""
     needs = collections.defaultdict(set)
     for unit, other, kind, name, _, how in links:
