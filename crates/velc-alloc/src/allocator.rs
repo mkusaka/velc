@@ -209,6 +209,7 @@ pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (a
 }
 
 /// The caller's permission before and after realloc.
+#[allow(dead_code)] // The field is read only in proofs.
 pub(super) tracked struct Live {
     pub(super) tracked block: Option<Block>,
 }
