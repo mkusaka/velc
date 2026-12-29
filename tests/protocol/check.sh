@@ -26,6 +26,8 @@ expected='endprotoent getprotobyname getprotobynumber getprotoent setprotoent'
 roots=()
 for name in $expected; do roots+=(-u "$name"); done
 ld -r --gc-sections "${roots[@]}" "$r/velc_c.o" "$r/velc_net.o" -o "$d/member.o"
+# Cross-crate Rust symbols are global in the objects, not C exports.
+objcopy -w -L '_R*' "$d/member.o"
 [[ $(readelf -sW "$d/member.o"|awk '$5=="GLOBAL" && $6=="DEFAULT" && $7!="UND"{print $8}'|sort|xargs) == "$expected" ]]
 [[ $(nm -u "$d/member.o"|xargs) == 'U strlen' ]]
 for lang in c c++;do

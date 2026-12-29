@@ -114,6 +114,7 @@ fn find_id(table:&[(i32,&[u8])],key:i32)->(r:Option<usize>)
     }
     None
 }
+#[inline]
 fn find_name(table:&[(i32,&[u8])],key:&[u8])->(r:Option<usize>)
     ensures
         r.is_some() ==> r.unwrap()<table@.len() && table@[r.unwrap() as int].1@==key@,

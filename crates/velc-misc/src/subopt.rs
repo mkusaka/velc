@@ -37,6 +37,7 @@ fn prefix(b:&[u8],k:&[u8])->(r:bool)
  }
  true
 }
+#[inline]
 fn match_key(b:&[u8],k:&[u8])->(r:(bool,Option<usize>))
  ensures r.0==(k.len()<=b.len() && (forall|i:int| 0<=i<k.len() ==> #[trigger] k[i]==b[i]) &&
                   (k.len()==b.len() || b[k.len() as int]==61)),

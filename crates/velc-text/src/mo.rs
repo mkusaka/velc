@@ -61,6 +61,7 @@ struct Mo<'a> {
 impl<'a> Mo<'a> {
     /// The revision is not looked at, and any other magic number counts as a
     /// swapped one, as in the reference.
+    #[inline]
     fn parse(data: &'a [u8]) -> Option<Self> {
         let swap = !matches!(data.get(..4)?, [0xde, 0x12, 0x04, 0x95]);
         let mut m = Self {
