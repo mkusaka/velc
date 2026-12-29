@@ -76,7 +76,7 @@ abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __libc_current_sigrtmin __libc_current_sigrtmax
 htons ntohs htonl ntohl inet_makeaddr inet_lnaof inet_netof ns_put16 ns_put32
 ether_line ether_hostton ether_ntohost
-__month_to_secs
+__month_to_secs __year_to_secs
 dirfd telldir rand_r cfgetispeed cfgetospeed cfmakeraw
 posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags
 posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault

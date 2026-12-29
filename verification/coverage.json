@@ -2645,6 +2645,7 @@
     "classification": "checked-logic",
     "anchors": [
       "civil::__month_to_secs",
+      "civil::__year_to_secs",
       "civil::legacy_month",
       "civil::legacy_year",
       "civil::fits_int32",
