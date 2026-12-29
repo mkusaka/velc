@@ -136,7 +136,6 @@ units = {
     "trig": (20, {"":"product_end compression_count upper quadrant split_large workspace_end source_index mantissa_scale tan_route tan_odd tan_high tan_complement sincos_route"}),
     "invhyper": (7, {"":"split64 split32 asinh_route acosh_route atanh_route"}),
     "rem80": (4, {"":"quotient_magnitude signed_quotient"}),
-    "remquo": (32, {"":"add_low quotient normalize qsign pack"}),
     "decomp80": (6, {"":"frexp_plan modf_plan stored_nan"}),
     "hypot80": (4, {"":"rank80 primary_square_range"}),
     "exp80": (2, {"":"exp_route exp2_route"}),
@@ -159,7 +158,6 @@ units = {
     "fma64": (17, {"":"mantissa product jam jam_tail min_subnormal_marker"}),
     "fmaf": (12, {"":"midpoint tweak product_inputs finite_product locate_binade"}),
     "exp": (15, {"":"input_class table_split shift_range exp2_usual exp2_class exp2_adjust"}),
-    "fmod": (81, {"":"residue normalize64 normalize32 compute64 compute32 semantic64 semantic32 scaled_mod order_value"}),
     "strptime": (25, {"": "white decimal alpha fold whitespace lane range_width range_value read_range field_slot match_bytes signed_bits date_year marked_year zone_digits meridiem date_window project_end date_error complete_match"}),
     "strftime": (57, {
         "": ("slot terminator next_used format_result classify width_digit width_step year_pad digit_step full_weeks iso_week leap num "
@@ -600,7 +598,7 @@ crate_words = {
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
-    "velc-c/src/math.rs": {"unsafe": 21, "no_mangle": 16, "extern": 17, "global_asm!": 2, "include_str!": 1},
+    "velc-c/src/math.rs": {"unsafe": 29, "no_mangle": 21, "extern": 22, "global_asm!": 3, "include_str!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
@@ -647,6 +645,8 @@ crate_words = {
     "velc-math/src/near.rs": {"unsafe": 10, "asm!": 6, "no_mangle": 4, "extern": 4},
     "velc-math/src/rounding.rs": {"unsafe": 28, "asm!": 8, "no_mangle": 16, "extern": 16, "link_section": 4},
     "velc-math/src/rounding_aarch64.rs": {"unsafe": 3, "no_mangle": 2, "extern": 2, "link_section": 1},
+    "velc-math/src/fmod.rs": {"unsafe": 4, "asm!": 4},
+    "velc-math/src/remquo.rs": {"unsafe": 4, "asm!": 4},
     "velc-math/src/scalb.rs": {"unsafe": 5, "asm!": 5},
     "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
@@ -690,7 +690,7 @@ crate_proofs = {("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch
                 ("velc-alloc", "aarch64"): (125, ALLOC), ("velc-alloc", "x86_64"): (125, ALLOC),
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
-                **{("velc-math", m): (25, "scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32") for m in ("aarch64", "x86_64")},
+                **{("velc-math", m): (138, "fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

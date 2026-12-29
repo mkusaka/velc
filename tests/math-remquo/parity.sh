@@ -19,7 +19,11 @@ for name in remquo remquof remainder remainderf drem dremf; do
     nm -D --defined-only "$c/libc.so" | grep -E " [TtWw] $name\$" >/dev/null
 done
 for x in "" f; do
-   nm -D --defined-only "$c/libc.so" | awk -v a="drem$x" -v b="remainder$x" '$2=="W" && $3==a { weak=$1 }; $2=="T" && $3==b { strong=$1 }; END { exit (!weak || weak!=strong) }'
+   # A hex address such as 00000000000e5420 is decimal zero to awk. Compare strings.
+   nm -D --defined-only "$c/libc.so" | awk -v a="drem$x" -v b="remainder$x" '
+       $3==a { nw++; weak=$1; if ($2!="W") bad=1 }
+       $3==b { ns++; strong=$1; if ($2!="T") bad=1 }
+       END { exit (bad || nw!=1 || ns!=1 || weak !~ /^[[:xdigit:]]+$/ || weak ~ /^0+$/ || "x" weak != "x" strong) }'
 done
 "$cc" -pie -Wl,--dynamic-linker,"$t/provider" "$t/strict.o" -o "$t/same-pie"
 readelf -lW "$t/same-pie" |grep -F "Requesting program interpreter: $t/provider" >/dev/null

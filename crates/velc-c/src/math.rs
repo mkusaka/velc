@@ -120,3 +120,46 @@ pub extern "C" fn significandf(x: f32) -> f32 {
         velc_math::significand::residence_exp(unsafe { ilogbf(x) }),
     )
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
+    velc_math::fmod::modulus64(x, y)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
+    velc_math::fmod::modulus32(x, y)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn remainder(x: f64, y: f64) -> f64 {
+    velc_math::remquo::do64(x, y).0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn remainderf(x: f32, y: f32) -> f32 {
+    velc_math::remquo::do32(x, y).0
+}
+
+macro_rules! quotient_entry {
+    ($name:ident, $t:ty, $inner:ident) => {
+        /// # Safety
+        /// The caller must supply a pointer writable for one C int.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name(x: $t, y: $t, q: *mut i32) -> $t {
+            unsafe { q.write_volatile(0) };
+            let (f, i) = velc_math::remquo::$inner(x, y);
+            unsafe { q.write(i) };
+            f
+        }
+    };
+}
+quotient_entry!(remquo, f64, do64);
+quotient_entry!(remquof, f32, do32);
+
+core::arch::global_asm!(
+    ".weak drem",
+    ".set drem, remainder",
+    ".weak dremf",
+    ".set dremf, remainderf"
+);

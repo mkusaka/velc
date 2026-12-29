@@ -20,7 +20,7 @@ exp2-exp	velc_exp	exp2-exp/standalone.rs	exp2-exp/standalone.rs	crates/velc-exp/
 exp2-float32	velc_float32	exp2-float32/standalone.rs	exp2-float32/standalone.rs	crates/velc-float32/src/standalone.rs
 exp80	velc_exp80	exp80/standalone.rs	exp80/standalone.rs	crates/velc-exp80/src/standalone.rs
 float32	velc_float32	float32/crates/velc-float32/src/standalone.rs	float32/crates/velc-float32/src/standalone.rs	crates/velc-float32/src/standalone.rs
-fmod	velc_fmod	fmod/crates/velc-fmod/src/standalone.rs	fmod/crates/velc-fmod/src/standalone.rs	crates/velc-fmod/src/standalone.rs
+fmod	velc_math	fmod/crates/velc-math/src/lib.rs	fmod/crates/velc-math/src/fmod.rs	crates/velc-math/src/fmod.rs
 fsstat	velc_fsstat	fsstat/crates/velc-fsstat/src/standalone.rs	fsstat/crates/velc-fsstat/src/standalone.rs	crates/velc-fsstat/src/standalone.rs
 glob	velc_glob	glob/crates/velc-glob/src/standalone.rs	glob/crates/velc-glob/src/standalone.rs	crates/velc-glob/src/standalone.rs
 hyper	velc_hyper	hyper/standalone.rs	hyper/standalone.rs	crates/velc-hyper/src/standalone.rs
@@ -49,7 +49,7 @@ pow_mask	velc_pow	pow_mask/crates/velc-pow/src/standalone.rs	pow_mask/crates/vel
 powf	velc_float32	powf/standalone.rs	powf/powf.rs	crates/velc-float32/src/powf.rs
 procfd	velc_procfd	procfd/crates/velc-procfd/src/standalone.rs	procfd/crates/velc-procfd/src/standalone.rs	crates/velc-procfd/src/standalone.rs
 random	velc_random	random/crates/velc-random/src/standalone.rs	random/crates/velc-random/src/standalone.rs	crates/velc-random/src/standalone.rs
-remquo	velc_remquo	remquo/standalone.rs	remquo/standalone.rs	crates/velc-remquo/src/standalone.rs
+remquo	velc_math	remquo/crates/velc-math/src/lib.rs	remquo/crates/velc-math/src/remquo.rs	crates/velc-math/src/remquo.rs
 rng	velc_rng	rng/crates/velc-rng/src/standalone.rs	rng/crates/velc-rng/src/standalone.rs	crates/velc-rng/src/standalone.rs
 rt	velc_runtime	rt/crates/velc-rt/src/standalone.rs	rt/crates/velc-rt/src/startup_checks.rs	crates/velc-rt/src/startup_checks.rs
 base	velc_base	base/crates/velc-base/src/lib.rs	base/crates/velc-base/src/auxv.rs	crates/velc-base/src/auxv.rs

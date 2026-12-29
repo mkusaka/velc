@@ -4490,9 +4490,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fmod::residue",
-      "fmod::compute64",
-      "fmod::normalize64"
+      "velc_math::fmod::residue",
+      "velc_math::fmod::compute64",
+      "velc_math::fmod::normalize64"
     ],
     "property": "Actual exact integer modulus of exponent-scaled significands, checked exponent reconstruction and dispatch.",
     "trust": "Floating bit transfer, C ABI, raw SSE state effects in exceptional and exact-zero branches.",
@@ -4504,9 +4504,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "fmod::residue",
-      "fmod::compute32",
-      "fmod::normalize32"
+      "velc_math::fmod::residue",
+      "velc_math::fmod::compute32",
+      "velc_math::fmod::normalize32"
     ],
     "property": "Actual exact integer modulus of exponent-scaled significands, checked exponent reconstruction and dispatch.",
     "trust": "Floating bit transfer, C ABI, raw SSE state effects in exceptional and exact-zero branches.",
@@ -8092,11 +8092,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "remquo::add_low",
-      "remquo::quotient",
-      "remquo::normalize",
-      "remquo::qsign",
-      "remquo::pack"
+      "velc_math::remquo::add_low",
+      "velc_math::remquo::quotient",
+      "velc_math::remquo::normalize",
+      "velc_math::remquo::qsign",
+      "velc_math::remquo::pack"
     ],
     "property": "Machine-checked exact chunked Euclidean remainder and all 31 quotient bits, normalized integer shifts and output encoding, signed quotient publication; weak co-address aliases audited.",
     "trust": "SSE exceptional multiplication/division and DAZ/FTZ and nearest adjustment, C pointer validity, alias construction and real-value representation across the raw wrapper are outside this arithmetic proof.",

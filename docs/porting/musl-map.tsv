@@ -448,8 +448,8 @@ src/math/floorl	floorl	quad	-	quad=61
 src/math/fmal	fmal	quad	-	quad=61
 src/math/fmaxl	fmaxl	quad	-	quad=61
 src/math/fminl	fminl	quad	-	quad=61
-src/math/fmod	fmod	fmod	-	fmod=83
-src/math/fmodf	fmodf	fmod	-	fmod=83
+src/math/fmod	fmod	velc_c	-	velc_c=4
+src/math/fmodf	fmodf	velc_c	-	velc_c=4
 src/math/fmodl	fmodl	quad	-	quad=61
 src/math/frexp	frexp	core	-	core=620
 src/math/frexpf	frexpf	core	-	core=620
@@ -515,11 +515,11 @@ src/math/pow_data	-	-	-	-
 src/math/powf	powf	float32	-	float32=28
 src/math/powf_data	-	-	-	-
 src/math/powl	powl	quad	-	quad=61
-src/math/remainder	drem remainder	remquo	-	remquo=34
-src/math/remainderf	dremf remainderf	remquo	-	remquo=34
+src/math/remainder	drem remainder	velc_c	-	velc_c=4
+src/math/remainderf	dremf remainderf	velc_c	-	velc_c=4
 src/math/remainderl	remainderl	quad	-	quad=61
-src/math/remquo	remquo	remquo	-	remquo=34
-src/math/remquof	remquof	remquo	-	remquo=34
+src/math/remquo	remquo	velc_c	-	velc_c=4
+src/math/remquof	remquof	velc_c	-	velc_c=4
 src/math/remquol	remquol	quad	-	quad=61
 src/math/rintl	rintl	quad	-	quad=61
 src/math/roundl	roundl	quad	-	quad=61

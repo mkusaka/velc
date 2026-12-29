@@ -20,7 +20,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 UNITS = """core trig32 float32 pow log trig atan velc_c velc_bytes velc_math exp fma64 fmaf sqrt
-csqrt erf hyper remquo cpow exp10 gamma invhyper fmod cexp complex rng lgammar
+csqrt erf hyper cpow exp10 gamma invhyper cexp complex rng lgammar
 bessel0 besseln""".split()
 RECORD = struct.Struct("<2Q4QqII")
 MODES = ("nearest", "upward", "downward", "tozero")

@@ -92,6 +92,15 @@ pub unsafe extern "C" fn e(p: *const u8) { core::arch::naked_asm!("ret") }
             with self.subTest(text), self.assertRaises(SystemExit):
                 one(text)
 
+    def test_safe_function_in_macro(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root)
+            path = "safe.rs"
+            (root / path).write_text('macro_rules! wrap { ($inner:ident) => { pub fn $inner() { split(); } }; }')
+            functions = ledger.scan(root, [path])[path]["functions"]
+            self.assertEqual([f["name"] for f in functions], ["$inner"])
+            self.assertIn("split", functions[0]["mentions"])
+
     def test_macro_without_grammar(self):
         rows = one("mac! { a => b => { unsafe { asm!(\"nop\") } } ; ; }\n")
         self.assertEqual(brief(rows, "kind"), [("unsafe-block",), ("asm",)])

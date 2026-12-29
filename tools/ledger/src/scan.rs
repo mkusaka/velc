@@ -683,7 +683,15 @@ impl Scan<'_> {
     fn unknown(&mut self, stream: TokenStream) {
         let mut found = BTreeMap::new();
         markers(stream.clone(), &mut found);
-        if found.is_empty() {
+        // A safe function made by a macro can still call proved code. Keep
+        // those edges even when there are no trust markers in the arm.
+        if found.is_empty()
+            && (self.macros.is_empty()
+                || !stream
+                    .clone()
+                    .into_iter()
+                    .any(|t| matches!(t, TokenTree::Ident(i) if i == "fn")))
+        {
             self.used(stream);
             return;
         }

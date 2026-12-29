@@ -1280,10 +1280,10 @@ dprintf	aarch64	stdio	code	-	vdprintf
 dprintf	x86_64	stdio	code	-	vdprintf
 drand48	aarch64	rng	code	-	velc_rng::STATE48
 drand48	x86_64	rng	code	-	velc_rng::STATE48
-drem	aarch64	remquo	code	remainder	-
-drem	x86_64	remquo	code	remainder	-
-dremf	aarch64	remquo	code	remainderf	-
-dremf	x86_64	remquo	code	remainderf	-
+drem	aarch64	velc_c	code	remainder	-
+drem	x86_64	velc_c	code	remainder	-
+dremf	aarch64	velc_c	code	remainderf	-
+dremf	x86_64	velc_c	code	remainderf	-
 dup	aarch64	runtime	code	-	!system-call
 dup	x86_64	runtime	code	-	!system-call
 dup2	aarch64	runtime	code	-	!system-call
@@ -1566,10 +1566,10 @@ fminf	aarch64	core	code	-	-
 fminf	x86_64	core	code	-	-
 fminl	aarch64	quad	code	-	-
 fminl	x86_64	select80	code	-	velc_select80::route
-fmod	aarch64	fmod	code	-	-
-fmod	x86_64	fmod	code	-	-
-fmodf	aarch64	fmod	code	-	-
-fmodf	x86_64	fmod	code	-	-
+fmod	aarch64	velc_c	code	-	-
+fmod	x86_64	velc_c	code	-	-
+fmodf	aarch64	velc_c	code	-	-
+fmodf	x86_64	velc_c	code	-	-
 fmodl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul
 fmodl	x86_64	rem80	code	-	-
 fmtmsg	aarch64	stdio	code	-	__velc_cancel_mode_metadata close dprintf getenv open strlen
@@ -2930,10 +2930,10 @@ regexec	aarch64	regex	code	-	!pointer-call __ctype_get_mb_cur_max free velc_rege
 regexec	x86_64	regex	code	-	!pointer-call __ctype_get_mb_cur_max free velc_regex::search
 regfree	aarch64	regex	code	-	core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free
 regfree	x86_64	regex	code	-	core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free
-remainder	aarch64	remquo	code	drem	-
-remainder	x86_64	remquo	code	drem	-
-remainderf	aarch64	remquo	code	dremf	-
-remainderf	x86_64	remquo	code	dremf	-
+remainder	aarch64	velc_c	code	drem	-
+remainder	x86_64	velc_c	code	drem	-
+remainderf	aarch64	velc_c	code	dremf	-
+remainderf	x86_64	velc_c	code	dremf	-
 remainderl	aarch64	quad	code	-	velc_quad::basic::remquo
 remainderl	x86_64	rem80	code	-	-
 remap_file_pages	aarch64	memadvice	code	-	!system-call __errno_location
@@ -2944,10 +2944,10 @@ removexattr	aarch64	xattr	code	-	!system-call __errno_location
 removexattr	x86_64	xattr	code	-	!system-call __errno_location
 remque	aarch64	search	code	-	-
 remque	x86_64	search	code	-	-
-remquo	aarch64	remquo	code	-	-
-remquo	x86_64	remquo	code	-	-
-remquof	aarch64	remquo	code	-	-
-remquof	x86_64	remquo	code	-	-
+remquo	aarch64	velc_c	code	-	-
+remquo	x86_64	velc_c	code	-	-
+remquof	aarch64	velc_c	code	-	-
+remquof	x86_64	velc_c	code	-	-
 remquol	aarch64	quad	code	-	velc_quad::basic::remquo
 remquol	x86_64	rem80	code	-	velc_rem80::write_quotient
 rename	aarch64	posix	code	-	!system-call __errno_location

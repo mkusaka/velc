@@ -231,7 +231,7 @@ class Unit:
             for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
                 short = re.split(r"\.|::", word)[-1]
                 if ("." if word.startswith(".") else "") + short in used:
-                    found.update(source.meant(self.by_name, path, word) or (self.macro.get(short, ()) if re.search(rf"(?<!\.)\b{short}\s*\(", text) else ()))
+                    found.update(source.meant(self.by_name, path, word) or (self.macro.get(short, ()) if short in given or re.search(rf"(?<!\.)\b{short}\s*\(", text) else ()))
             # `self.field.f()` in a method `f` is of the type of the field, which is not its own type.
             f = self.all.function(key)
             others = re.sub(rf"\bself\.\w+\.{f['name']}\(", "", text)

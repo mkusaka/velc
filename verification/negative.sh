@@ -71,6 +71,7 @@ done
 # Additional real proof failures: alter executable logic, not trusted adapters.
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
+    if [[ $unit == fmod ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
@@ -171,7 +172,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/{n<cap}/{n<=cap}/' "$work/$source_file"
             ;;
         fmod)
-            source_file=standalone.rs
+            source_file=fmod.rs
             sed -i 's/if a<b {return (x,0);}/if a<b {return (0,0);}/' "$work/$source_file"
             ;;
         exp)
@@ -521,13 +522,12 @@ grep -q 'postcondition not satisfied' "$temp/invhyper.stderr"
 echo 'PASS invhyper intentional proof failure, no emitted object'
 
 # Drop a real quotient bit: the executable signed publication contract rejects it.
-mkdir -p "$temp/remquo"
-cp crates/velc-remquo/src/standalone.rs "$temp/remquo/"
-sed -i 's/let b=a\&0x7fffffff;/let b=a\&0x3fffffff;/' "$temp/remquo/standalone.rs"
-! cmp -s crates/velc-remquo/src/standalone.rs "$temp/remquo/standalone.rs"
-if verus --output-json --compile --crate-name velc_remquo --crate-type lib \
+work=$(stage_verifier_sources "$temp/remquo" math)
+sed -i 's/let b=a\&0x7fffffff;/let b=a\&0x3fffffff;/' "$work/remquo.rs"
+! cmp -s crates/velc-math/src/remquo.rs "$work/remquo.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/remquo.o" "$temp/remquo/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/remquo.o" "$work/lib.rs" \
     >"$temp/remquo.json" 2>"$temp/remquo.stderr"; then exit 1; fi
 test ! -e "$temp/remquo.o"
 grep -Eq 'requires not satisfied|assertion failed|postcondition not satisfied' "$temp/remquo.stderr"

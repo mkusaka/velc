@@ -1,5 +1,4 @@
 #![allow(clippy::manual_range_contains)] // Directly stating proved intervals.
-#![no_std]
 //! Exact binary remainder with checked modular arithmetic.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -641,8 +640,8 @@ fn semantic32(x:u32,y:u32)->(r:(u32,u32))
 }
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
+#[inline]
+pub fn modulus64(x: f64, y: f64) -> f64 {
     let (r, action) = semantic64(x.to_bits(), y.to_bits());
     if action == 0 {
         return f64::from_bits(r);
@@ -677,8 +676,8 @@ pub extern "C" fn fmod(x: f64, y: f64) -> f64 {
     out
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn fmodf(x: f32, y: f32) -> f32 {
+#[inline]
+pub fn modulus32(x: f32, y: f32) -> f32 {
     let (r, action) = semantic32(x.to_bits(), y.to_bits());
     if action == 0 {
         return f32::from_bits(r);

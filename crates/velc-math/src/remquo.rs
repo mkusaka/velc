@@ -1,8 +1,6 @@
-#![no_std]
 //! Exact integer shift division with the pinned remainder/quotient ABI.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use core::arch::global_asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp;
 use vstd::prelude::*;
@@ -241,8 +239,8 @@ fn split(x: u64, y: u64, p: u32, emax: u64) -> (u8, u64, u32) {
 #[cfg(target_arch = "x86_64")]
 macro_rules! wrap {
  ($t:ty,$u:ty,$p:expr,$max:expr,$mv:literal,$greg:literal,$greg1:literal,$mul:literal,$div:literal,$sub:literal,$add:literal,$cmp:literal,
-  $remquo:ident,$remainder:ident,$inner:ident) => {
-    #[inline(always)] fn $inner(x:$t,y:$t)->($t,i32) {
+  $inner:ident) => {
+    #[inline(always)] pub fn $inner(x:$t,y:$t)->($t,i32) {
         let (xk,yk):($u,$u);
         unsafe{asm!(concat!($mv," ",$greg," , {x}"),concat!($mv," ", $greg1," , {y}"),
           r0=lateout(reg)xk,r1=lateout(reg)yk,x=in(xmm_reg)x,y=in(xmm_reg)y,
@@ -268,36 +266,24 @@ macro_rules! wrap {
              options(nostack,nomem));}}
         (if xk>>(<$u>::BITS-1)!=0{-r}else{r},qsign(q,inc,signed))
     }
-    /// # Safety
-    /// The caller must supply a pointer writable for one C int.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn $remquo(x:$t,y:$t,q:*mut i32)->$t{
-        unsafe{q.write_volatile(0);}
-        let (f,i)=$inner(x,y);
-        unsafe{q.write(i);}
-        f
-    }
-    #[unsafe(no_mangle)]
-    pub extern "C" fn $remainder(x:$t,y:$t)->$t{$inner(x,y).0}
  };
 }
 
 #[cfg(target_arch = "x86_64")]
 wrap!(
-    f64, u64, 52, 2047, "movq", "{r0}", "{r1}", "mulsd", "divsd", "subsd", "addsd", "comisd",
-    remquo, remainder, do64
+    f64, u64, 52, 2047, "movq", "{r0}", "{r1}", "mulsd", "divsd", "subsd", "addsd", "comisd", do64
 );
 #[cfg(target_arch = "x86_64")]
 wrap!(
     f32, u32, 23, 255, "movd", "{r0:e}", "{r1:e}", "mulss", "divss", "subss", "addss", "comiss",
-    remquof, remainderf, do32
+    do32
 );
 #[cfg(target_arch = "aarch64")]
 macro_rules! wrap {
     ($t:ty, $u:ty, $p:expr, $max:expr, $mul:ident, $div:ident, $sub:ident, $add:ident,
-     $gt:ident, $eq:ident, $remquo:ident, $remainder:ident, $inner:ident) => {
+     $gt:ident, $eq:ident, $inner:ident) => {
         #[inline(always)]
-        fn $inner(x: $t, y: $t) -> ($t, i32) {
+        pub fn $inner(x: $t, y: $t) -> ($t, i32) {
             let (xk, yk): ($u, $u) = (x.to_bits(), y.to_bits());
             let (route, bits, q) = split(xk as u64, yk as u64, $p, $max);
             let signed = (xk ^ yk) >> (<$u>::BITS - 1) != 0;
@@ -326,32 +312,13 @@ macro_rules! wrap {
                 qsign(q, inc, signed),
             )
         }
-        /// # Safety
-        /// The caller must supply a pointer writable for one C int.
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $remquo(x: $t, y: $t, q: *mut i32) -> $t {
-            unsafe { q.write_volatile(0) };
-            let (f, i) = $inner(x, y);
-            unsafe { q.write(i) };
-            f
-        }
-        #[unsafe(no_mangle)]
-        pub extern "C" fn $remainder(x: $t, y: $t) -> $t {
-            $inner(x, y).0
-        }
     };
 }
 #[cfg(target_arch = "aarch64")]
 wrap!(
-    f64, u64, 52, 2047, mul64, div64, sub64, add64, gt64, eq64, remquo, remainder, do64
+    f64, u64, 52, 2047, mul64, div64, sub64, add64, gt64, eq64, do64
 );
 #[cfg(target_arch = "aarch64")]
 wrap!(
-    f32, u32, 23, 255, mul32, div32, sub32, add32, gt32, eq32, remquof, remainderf, do32
-);
-global_asm!(
-    ".weak drem",
-    ".set drem, remainder",
-    ".weak dremf",
-    ".set dremf, remainderf"
+    f32, u32, 23, 255, mul32, div32, sub32, add32, gt32, eq32, do32
 );

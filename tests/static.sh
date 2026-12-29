@@ -79,7 +79,7 @@ for module in $modules; do
         math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        fenv|paths|scale|wmem) obj=velc_c ;;
+        fenv|fmod|paths|scale|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
@@ -249,7 +249,7 @@ for module in $modules; do
             echo 'PASS exp: 257504 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         fmod)
             grep -Fxq 'fmoddiff 240000 calls digest f4c7fd91e9c9dae5' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/fmod.so" "$core/fmod.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/fmod.so" -u fmod -u fmodf "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/fmod/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/fmod.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"

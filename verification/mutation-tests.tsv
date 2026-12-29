@@ -103,7 +103,6 @@ complex	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 
 csqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 erf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 hyper	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-remquo	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 cpow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 velc-math	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 exp10	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
@@ -113,7 +112,6 @@ bessel0	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 
 besseln	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 cexp	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 invhyper	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-fmod	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 avl	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/avl/
 execpath	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/execpath/
 execpath	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/execle-env regression/rlimit-open-files
