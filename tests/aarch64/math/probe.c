@@ -33,7 +33,8 @@ static struct record buf[4096];
 static size_t used;
 static void flush(void)
 {
-	if (fwrite(buf, sizeof *buf, used, stdout) != used) abort();
+	// Fail a short write without pulling the signal implementation into the math probe.
+	if (fwrite(buf, sizeof *buf, used, stdout) != used) _Exit(EXIT_FAILURE);
 	used = 0;
 }
 static uint64_t bd(f64 x) { uint64_t b; memcpy(&b, &x, 8); return b; }
