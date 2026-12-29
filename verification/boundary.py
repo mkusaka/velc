@@ -14,6 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-rng/src/standalone.rs": "rand_r",
     "crates/velc-dirfd/src/directory.rs": "dirfd telldir",
     "crates/velc-spawn/src/standalone.rs": (
         "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "

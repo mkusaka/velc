@@ -1706,6 +1706,7 @@ ROWS = [
     ("cat", "standalone.rs", "seal", "  Some(Handle{", "  let _=own.body();\n  Some(Handle{"),
     ("cat", "standalone.rs", "seal", "   own.unmap();", "   let _=own.body();\n   own.unmap();"),
     ("net", "sockets.rs", "install_flags", "control(fd, 2, 1);", "control(fd, 5, 1);"),
+    ("rng", "standalone.rs", "rand_r", "*seed = next;", ""),
     ("dirfd", "directory.rs", "dirfd", "state::descriptor(d)", "d.pos"),
     ("dirfd", "directory.rs", "telldir", "state::position(d)", "d.end as i64"),
     ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),

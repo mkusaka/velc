@@ -4237,12 +4237,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "rng::rand_r",
       "rng::advance_r",
       "rng::output_r"
     ],
     "property": "Exact 32-bit congruence and unsigned shift/mask tempering.",
-    "trust": "Caller-provided aligned exclusive seed and unsafe load/store.",
-    "remaining": "Refine C allocation model through verified seed observation and writeback."
+    "trust": "Caller lends one initialized exclusive seed.",
+    "remaining": "Nothing beyond the caller's borrow."
   },
   {
     "symbols": [
