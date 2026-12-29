@@ -274,8 +274,8 @@ crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_qu
 crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
 crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
 crates/velc-rt/src/lib.rs:close_on_exec	common	740a93605de3	runtime/open_named_file	
-crates/velc-rt/src/lib.rs:errno_pointer	common	ee8ea824ef95	runtime/own_errno_word	
-crates/velc-rt/src/lib.rs:open_call	common	e162e2c08b8b	runtime/open_named_file	
+crates/velc-rt/src/lib.rs:errno_pointer	common	1aee236943a5	runtime/own_errno_word	
+crates/velc-rt/src/lib.rs:open_call	common	7939b0333ee9	runtime/open_named_file	
 crates/velc-rt/src/lib.rs:set_errno	common	d632a70f8930	runtime/own_errno_word	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
