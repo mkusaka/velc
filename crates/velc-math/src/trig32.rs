@@ -187,13 +187,14 @@ fn neg(x: f64) -> f64 {
 fn scale(x: f64, e: i32) -> f64 {
     mul(x, f64::from_bits(((1023 + e) as u64) << 52))
 }
-static S: [f64; 4] = [
+// Promote each table beside its callers instead of loading its address through the GOT.
+const S: [f64; 4] = [
     f64::from_bits(0xbfc5555554cbac77),
     f64::from_bits(0x3f811110896efbb2),
     f64::from_bits(0xbf2a00f9e2cae774),
     f64::from_bits(0x3ec6cd878c3b46a7),
 ];
-static C: [f64; 4] = [
+const C: [f64; 4] = [
     f64::from_bits(0xbfdffffffd0c5e81),
     f64::from_bits(0x3fa55553e1053a42),
     f64::from_bits(0xbf56c087e80f1e27),
