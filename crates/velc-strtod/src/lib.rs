@@ -3044,9 +3044,14 @@ impl Units for [u8] {
 fn at(a: &(impl Units + ?Sized), i: usize) -> u8 {
     a.get_byte(i)
 }
+verus! {
+// Sharing `lower` with this scanner grows the x86-64 object.
 #[inline(always)]
-fn lc(a: u8) -> u8 {
+fn lc(a: u8) -> (r: u8)
+    ensures r == ascii_lower(a),
+{
     a.to_ascii_lowercase()
+}
 }
 fn keyword(s: &(impl Units + ?Sized), j: usize, word: &[u8]) -> bool {
     for (i, &b) in word.iter().enumerate() {
