@@ -9111,7 +9111,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::runtime::program_name::basename"
+      "base::program_name::basename"
     ],
     "property": "Checks that the basename begins after the last slash, or at offset zero if no slash.",
     "trust": "Kernel argv/auxv pointer termination and lifetime, mutable C globals, ELF aliases and startup publication.",

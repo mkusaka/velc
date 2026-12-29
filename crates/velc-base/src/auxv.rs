@@ -2,6 +2,7 @@
 //! these are not recovery routines for arbitrary, attacker-owned pointers.
 use crate::alone::{Raw, Settled};
 use crate::gate;
+use crate::raw::errno_pointer;
 use vstd::prelude::*;
 
 /// The vector that the kernel gave the program. The start sets it, before any other thread.
@@ -343,6 +344,15 @@ pub fn get(key: usize) -> (usize, i32) {
     let base = AUXV.get().0;
     // SAFETY: null, or the kernel's terminated vector, which the start keeps.
     unsafe { lookup(base, key, pairs(base)) }
+}
+
+#[inline]
+pub fn getauxval(key: usize) -> usize {
+    let (value, error) = get(key);
+    if error != 0 {
+        unsafe { errno_pointer().write(error) };
+    }
+    value
 }
 
 /// The same as a call, for the code of the library.

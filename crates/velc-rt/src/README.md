@@ -31,8 +31,10 @@ below has no INTERP, DYNAMIC, DT_NEEDED, or undefined ELF symbols.
 
 ## Supported and actually checked
 
-- Kernel-stack argc, argv, envp; weak C aliases environ and _environ
-  bound to global __environ. getauxval is weak, bound to __getauxval.
+- Kernel-stack argc, argv, envp; weak C aliases environ, _environ and ___environ
+  bound to global __environ in `velc-base`, beside the program names in
+  [program_name.rs](../../velc-base/src/program_name.rs). getauxval is weak,
+  bound to __getauxval in `velc-c`. Other units call getenv by its public name.
 - Initial thread pointer; initialized and zero-filled local-exec C TLS,
   including 128/256-byte alignment; default x86-64 stack-protector guard.
 - _init/_fini hooks and ordered init/fini arrays; normal C atexit and

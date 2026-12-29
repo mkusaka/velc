@@ -19,6 +19,7 @@ pub mod files;
 pub mod gate;
 pub mod heap;
 pub mod plain;
+pub mod program_name;
 pub mod raw;
 pub mod raw_checks;
 pub mod translate;

@@ -120,11 +120,6 @@ shared sort	velc-bytes	1	3
 shared fnmatch	velc-text	3	16		
 file crates/velc-ffi/src/lanes.rs	velc-bytes	1	3		read by mb too
 file crates/velc-ffi/src/extent.rs	velc-bytes	1	3		arithmetic of lengths
-file crates/velc-rt/src/program_name.rs	velc-base	1	1		data of the process, no code above needed
-name crates/velc-rt/src/lib.rs:__getauxval	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:__environ	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:getenv	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:secure_getenv	velc-base	1	1		data of the process
 name crates/velc-rt/src/lib.rs:read	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:write	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:pread	velc-os	2	8		plain calls of the kernel; the start code does not use them

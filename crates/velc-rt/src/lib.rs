@@ -8,8 +8,10 @@ use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use velc_base::auxv::{self as initial, AUXV, SECURE};
+use velc_base::environment::__environ;
 use velc_base::plain::{O_CLOEXEC, closed, opened};
-use velc_base::raw::{current_tp, errno_pointer, failed, syscall3, syscall6, wrap};
+use velc_base::program_name;
+use velc_base::raw::{current_tp, failed, syscall3, syscall6, wrap};
 use velc_lock::{
     alone::{Alone, Raw, Settled},
     threads, vm,
@@ -225,12 +227,6 @@ unsafe extern "C" {
     fn __velc_stdio_exit();
 }
 
-#[path = "program_name.rs"]
-mod program_name;
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub static mut __environ: *mut *mut c_char = ptr::null_mut();
-
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub static mut __stack_chk_guard: usize = 0;
 
@@ -246,15 +242,6 @@ pub extern "C" fn __stack_chk_fail() -> ! {
     unsafe {
         asm!("strb wzr, [{z}]", "brk #1", z = in(reg) 0usize, options(noreturn, nostack))
     }
-}
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __getauxval(key: usize) -> usize {
-    let (value, error) = initial::get(key);
-    if error != 0 {
-        unsafe { errno_pointer().write(error) };
-    }
-    value
 }
 
 /// # Safety
@@ -981,14 +968,6 @@ core::arch::global_asm!(
     ".weak __stack_chk_fail_local",
     ".hidden __stack_chk_fail_local",
     ".set __stack_chk_fail_local, __stack_chk_fail",
-    ".weak getauxval",
-    ".set getauxval, __getauxval",
-    ".weak environ",
-    ".set environ, __environ",
-    ".weak ___environ",
-    ".set ___environ, __environ",
-    ".weak _environ",
-    ".set _environ, __environ",
 );
 
 // Preserve the varargs register ABI using tiny assembly adapters. An absent
@@ -1416,28 +1395,3 @@ core::arch::global_asm!(
     ".set dl_iterate_phdr, __velc_iterate_static",
     ".set dladdr, __velc_static_dladdr"
 );
-
-/// # Safety
-/// The name and the live environ vector must contain stable, terminated C
-/// strings. As in C, replacement of environ must be serialized with lookup.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn getenv(name: *const c_char) -> *mut c_char {
-    use velc_base::environment::{environ, search, string};
-    // SAFETY: the contract.
-    unsafe {
-        let (name, all) = (name.cast(), __environ.cast());
-        search(name, all, string(name), environ(all)).cast()
-    }
-}
-
-/// # Safety
-/// Same C contract as getenv. Startup decides whether the process runs with
-/// AT_SECURE or changed credentials.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-#[unsafe(link_section = ".text.velc.secure_getenv")]
-pub unsafe extern "C" fn secure_getenv(name: *const c_char) -> *mut c_char {
-    if SECURE.get() {
-        return ptr::null_mut();
-    }
-    unsafe { getenv(name) }
-}

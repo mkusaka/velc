@@ -15,8 +15,8 @@ _IO_putc	aarch64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_std
 _IO_putc	x86_64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 _IO_putc_unlocked	aarch64	stdio	code	__velc_raw_fputc __velc_raw_putc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
 _IO_putc_unlocked	x86_64	stdio	code	__velc_raw_fputc __velc_raw_putc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
-___environ	aarch64	runtime	data	__environ _environ environ	-
-___environ	x86_64	runtime	data	__environ _environ environ	-
+___environ	aarch64	velc_base	data	__environ _environ environ	-
+___environ	x86_64	velc_base	data	__environ _environ environ	-
 __asctime_r	aarch64	civil	code	asctime_r	__errno_location
 __asctime_r	x86_64	civil	code	asctime_r	__errno_location
 __assert_fail	aarch64	stdio	code	-	__velc_stderr_data abort fprintf
@@ -57,8 +57,8 @@ __dup3	aarch64	dirfd	code	dup3	!system-call __errno_location
 __dup3	x86_64	dirfd	code	dup3	!system-call __errno_location
 __duplocale	aarch64	mb	code	duplocale	__errno_location __velc_malloc velc_mb::multibyte::locale_ext::GLOBAL
 __duplocale	x86_64	mb	code	duplocale	__errno_location __velc_malloc velc_mb::multibyte::locale_ext::GLOBAL
-__environ	aarch64	runtime	data	___environ _environ environ	-
-__environ	x86_64	runtime	data	___environ _environ environ	-
+__environ	aarch64	velc_base	data	___environ _environ environ	-
+__environ	x86_64	velc_base	data	___environ _environ environ	-
 __errno_location	aarch64	velc_c	code	-	-
 __errno_location	x86_64	velc_c	code	-	-
 __execvpe	aarch64	execpath	code	execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
@@ -129,8 +129,8 @@ __fxstat	aarch64	posix	code	-	__errno_location __fstatat
 __fxstat	x86_64	posix	code	-	__errno_location __fstatat
 __fxstatat	aarch64	posix	code	-	__fstatat
 __fxstatat	x86_64	posix	code	-	__fstatat
-__getauxval	aarch64	runtime	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
-__getauxval	x86_64	runtime	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+__getauxval	aarch64	velc_c	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+__getauxval	x86_64	velc_c	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
 __getdelim	aarch64	stdio	code	getdelim	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::__velc_raw_getdelim velc_stdio::streams::getdelim::shared
 __getdelim	x86_64	stdio	code	getdelim	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::__velc_raw_getdelim velc_stdio::streams::getdelim::shared
 __gettextdomain	aarch64	cat	code	-	-
@@ -277,10 +277,10 @@ __posix_getopt	aarch64	getopt	code	getopt	__optpos __optreset optind velc_getopt
 __posix_getopt	x86_64	getopt	code	getopt	__optpos __optreset optind velc_getopt::short
 __procfdname	aarch64	procfd	code	-	memcpy velc_procfd::proc_path
 __procfdname	x86_64	procfd	code	-	memcpy
-__progname	aarch64	runtime	data	program_invocation_short_name	-
-__progname	x86_64	runtime	data	program_invocation_short_name	-
-__progname_full	aarch64	runtime	data	program_invocation_name	-
-__progname_full	x86_64	runtime	data	program_invocation_name	-
+__progname	aarch64	velc_base	data	program_invocation_short_name	-
+__progname	x86_64	velc_base	data	program_invocation_short_name	-
+__progname_full	aarch64	velc_base	data	program_invocation_name	-
+__progname_full	x86_64	velc_base	data	program_invocation_name	-
 __pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
 __pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
 __pthread_create	aarch64	thread	code	pthread_create	!system-call velc_thread_unit::create
@@ -541,8 +541,8 @@ __velc_ld_begin	aarch64	runtime	code	-	!system-call _Exit __environ __progname _
 __velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
 __velc_ld_hold	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
 __velc_ld_hold	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
-__velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
-__velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
+__velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_base::program_name::initialize velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main
+__velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_base::program_name::initialize velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main
 __velc_ld_module	aarch64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
 __velc_ld_module	x86_64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
 __velc_ld_publish	aarch64	runtime	code	-	velc_runtime::runtime::loaded::DYNAMIC
@@ -830,8 +830,8 @@ _dl_debug_state	aarch64	ldso	code	__velc_dl_debug_state	-
 _dl_debug_state	x86_64	ldso	code	__velc_dl_debug_state	-
 _dlstart	aarch64	ldso	code	-	_DYNAMIC __ehdr_start __velc_ld_relative __velc_ld_run __velc_ld_symbols
 _dlstart	x86_64	ldso	code	-	_DYNAMIC __ehdr_start __velc_ld_relative __velc_ld_run __velc_ld_symbols
-_environ	aarch64	runtime	data	___environ __environ environ	-
-_environ	x86_64	runtime	data	___environ __environ environ	-
+_environ	aarch64	velc_base	data	___environ __environ environ	-
+_environ	x86_64	velc_base	data	___environ __environ environ	-
 _exit	aarch64	runtime	code	-	_Exit
 _exit	x86_64	runtime	code	-	_Exit
 _fini	aarch64	runtime	code	-	-
@@ -1320,8 +1320,8 @@ endutent	aarch64	accounts	code	endutxent	-
 endutent	x86_64	accounts	code	endutxent	-
 endutxent	aarch64	accounts	code	endutent	-
 endutxent	x86_64	accounts	code	endutent	-
-environ	aarch64	runtime	data	___environ __environ _environ	-
-environ	x86_64	runtime	data	___environ __environ _environ	-
+environ	aarch64	velc_base	data	___environ __environ _environ	-
+environ	x86_64	velc_base	data	___environ __environ _environ	-
 epoll_create	aarch64	event	code	-	!system-call __errno_location
 epoll_create	x86_64	event	code	-	!system-call __errno_location
 epoll_create1	aarch64	event	code	-	!system-call __errno_location
@@ -1696,8 +1696,8 @@ get_phys_pages	aarch64	linux	code	-	!system-call __errno_location velc_base::aux
 get_phys_pages	x86_64	linux	code	-	!system-call __errno_location velc_base::auxv::value
 getaddrinfo	aarch64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
 getaddrinfo	x86_64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
-getauxval	aarch64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
-getauxval	x86_64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+getauxval	aarch64	velc_c	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+getauxval	x86_64	velc_c	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
 getc	aarch64	stdio	code	_IO_getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc::shared velc_stdio::streams::underflow
 getc	x86_64	stdio	code	_IO_getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc::shared velc_stdio::streams::underflow
 getc_unlocked	aarch64	stdio	code	_IO_getc_unlocked fgetc_unlocked	!pointer-call velc_stdio::streams::underflow
@@ -1724,8 +1724,8 @@ getegid	aarch64	dirfd	code	-	!system-call
 getegid	x86_64	dirfd	code	-	!system-call
 getentropy	aarch64	temp	code	-	!system-call __errno_location
 getentropy	x86_64	temp	code	-	!system-call __errno_location
-getenv	aarch64	runtime	code	-	__environ
-getenv	x86_64	runtime	code	-	__environ
+getenv	aarch64	velc_c	code	-	__environ
+getenv	x86_64	velc_c	code	-	__environ
 geteuid	aarch64	dirfd	code	-	!system-call
 geteuid	x86_64	dirfd	code	-	!system-call
 getgid	aarch64	dirfd	code	-	!system-call
@@ -2608,10 +2608,10 @@ process_vm_readv	aarch64	sysadmin	code	-	!system-call __errno_location
 process_vm_readv	x86_64	sysadmin	code	-	!system-call __errno_location
 process_vm_writev	aarch64	sysadmin	code	-	!system-call __errno_location
 process_vm_writev	x86_64	sysadmin	code	-	!system-call __errno_location
-program_invocation_name	aarch64	runtime	data	__progname_full	-
-program_invocation_name	x86_64	runtime	data	__progname_full	-
-program_invocation_short_name	aarch64	runtime	data	__progname	-
-program_invocation_short_name	x86_64	runtime	data	__progname	-
+program_invocation_name	aarch64	velc_base	data	__progname_full	-
+program_invocation_name	x86_64	velc_base	data	__progname_full	-
+program_invocation_short_name	aarch64	velc_base	data	__progname	-
+program_invocation_short_name	x86_64	velc_base	data	__progname	-
 pselect	aarch64	vector	code	-	__errno_location __velc_syscall_cp
 pselect	x86_64	vector	code	-	__errno_location __velc_syscall_cp
 psiginfo	aarch64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave fprintf strsignal velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
@@ -3032,8 +3032,8 @@ sched_setscheduler	aarch64	thread_meta	code	-	__errno_location
 sched_setscheduler	x86_64	thread_meta	code	-	__errno_location
 sched_yield	aarch64	thread_meta	code	-	!system-call __errno_location
 sched_yield	x86_64	thread_meta	code	-	!system-call __errno_location
-secure_getenv	aarch64	runtime	code	-	__environ velc_base::auxv::SECURE
-secure_getenv	x86_64	runtime	code	-	__environ velc_base::auxv::SECURE
+secure_getenv	aarch64	velc_c	code	-	__environ velc_base::auxv::SECURE
+secure_getenv	x86_64	velc_c	code	-	__environ velc_base::auxv::SECURE
 seed48	aarch64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
 seed48	x86_64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
 seekdir	aarch64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait

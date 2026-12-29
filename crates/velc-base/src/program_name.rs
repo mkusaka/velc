@@ -1,5 +1,6 @@
 //! Kernel initial argv/AT_EXECFN projection. The exported globals intentionally
 //! remain writable and may be reassigned by a native C application.
+use crate::auxv as initial;
 use core::{
     ffi::{CStr, c_char},
     ptr,
@@ -37,12 +38,15 @@ fn basename(bytes:&[u8])->(r:usize)
 }
 }
 
-pub(super) unsafe fn initialize(argv0: *mut c_char, auxv: *const usize) {
+/// # Safety
+/// The initial argument and auxiliary vector must have their kernel layout and lifetime.
+#[inline]
+pub unsafe fn initialize(argv0: *mut c_char, auxv: *const usize) {
     let mut name = argv0;
     if name.is_null() {
         // AT_EXECFN is an optional terminated kernel string; do not make
         // a missing optional tag set errno before startup callbacks.
-        let (execfn, _) = unsafe { super::initial::lookup(auxv, 31, super::initial::pairs(auxv)) };
+        let (execfn, _) = unsafe { initial::lookup(auxv, 31, initial::pairs(auxv)) };
         name = ptr::with_exposed_provenance_mut(execfn);
         if name.is_null() {
             name = c"".as_ptr().cast_mut();

@@ -4,6 +4,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+mod auxv;
 mod errno;
 mod fcntl;
 mod fenv;
@@ -12,6 +13,7 @@ mod netdb;
 mod pthread;
 mod setjmp;
 mod signal;
+mod stdlib;
 mod string;
 mod threads;
 mod unistd;

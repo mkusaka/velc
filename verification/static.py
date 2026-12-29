@@ -570,8 +570,11 @@ crate_words = {
     # the right of the only thread, and what is written with it
     "velc-base/src/alone.rs": {"verifier::external_body": 6, "unsafe": 6, "verifier::reject_recursive_types": 1},
     # the auxiliary vector and the environment: what start.S and the C caller promise, and one read each
-    "velc-base/src/auxv.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 15, "assume_new": 2},
-    "velc-base/src/environment.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 15, "assume_new": 2},
+    "velc-base/src/auxv.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 16, "assume_new": 2},
+    "velc-base/src/environment.rs": {"verifier::external_body": 6, "uninterp": 4, "unsafe": 20, "assume_new": 2, "no_mangle": 1, "global_asm!": 1},
+    "velc-base/src/program_name.rs": {"unsafe": 6, "no_mangle": 2, "global_asm!": 1},
+    "velc-c/src/stdlib.rs": {"unsafe": 7, "no_mangle": 2, "extern": 2, "link_section": 1},
+    "velc-c/src/auxv.rs": {"global_asm!": 1, "unsafe": 1, "no_mangle": 1, "extern": 1},
     # The clock: the memory of the caller, and the image and the function of the kernel.
     "velc-base/src/clock.rs": {"unsafe": 7},
     "velc-base/src/vdso.rs": {"unsafe": 42, "extern": 1, "verifier::external_body": 1, "transmute": 1},
@@ -663,7 +666,7 @@ CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Roo
 # Blocks of the C allocator, and the array that grows in one.
 BLOCKS = "heap::entry::request heap::boxed heap::unboxed heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
 # The auxiliary vector and the environment.
-START = "auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
+START = "program_name::basename auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
         "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 "\
         "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
@@ -691,8 +694,8 @@ MATH = "log::domain log::near log::reduce pow::split_mask pow::log_slot pow::exp
 ERRNO = "raw_checks::open_args plain::opened plain::open_path raw_checks::errno_from_raw raw_checks::wrap_result raw_checks::host_error_offset raw::failed raw::wrap errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
 crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jump::mask_address jump::direction jump::reentry_value signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
-                ("velc-base", "aarch64"): (150, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
-                ("velc-base", "x86_64"): (148, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
+                ("velc-base", "aarch64"): (158, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
+                ("velc-base", "x86_64"): (156, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (125, ALLOC), ("velc-alloc", "x86_64"): (125, ALLOC),

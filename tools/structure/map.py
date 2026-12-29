@@ -712,8 +712,8 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
             if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
                 wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
         place["bridge", name], step["bridge", name], module["bridge", name] = "velc-thread", 5, part
-    # The errno and plain file entries forward to base, never back through
-    # its caller-side declarations of __errno_location and __velc_open_plain.
+    # These entries forward to base, never back through its caller-side
+    # declarations. Environment readers still call the public getenv.
     base_entries = {
         "__errno_location": ("errno", "errno_pointer()"),
         "__h_errno_location": ("netdb", "velc_base::raw::h_errno_location()"),
@@ -721,6 +721,9 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
         "__velc_write_plain": ("unistd", "unsafe { plain::write(fd, buf, len) }"),
         "__velc_close_plain": ("unistd", "plain::close(fd)"),
         "__velc_open_plain": ("fcntl", "open_path(path, flags, mode)"),
+        "__getauxval": ("auxv", "velc_base::auxv::getauxval(key)"),
+        "getenv": ("stdlib", "unsafe { environment::getenv(name) }"),
+        "secure_getenv": ("stdlib", "unsafe { environment::secure_getenv(name) }"),
     }
     for name, (header, call) in base_entries.items():
         body = rf'fn {name}\([^)]*\)[^{{]*\{{\s*{re.escape(call)}\s*\}}'
@@ -731,12 +734,15 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
                 if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
                     wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
         place["bridge", name], step["bridge", name], module["bridge", name] = "velc-base", 1, ""
+    if ".set getauxval, __getauxval" not in code("crates/velc-c/src/auxv.rs"):
+        wrong.append("getauxval is not an alias of __getauxval")
     needs = collections.defaultdict(set)
     for unit, other, kind, name, _, how in links:
         if kind == "call" and how != "compiler" and name not in hooks:
             if name in HEAP and not name.startswith("__velc_"):
                 continue
-            to = ("bridge", name) if other == "velc-c" and ("bridge", name) in place else defined(other, name)
+            bridge = ("bridge", "__getauxval" if name == "getauxval" else name)
+            to = bridge if other == "velc-c" and bridge in place else defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
             calls = {(p, who, name) for p in said for who in sayers(p, name, False)} if other == "velc-c" else set()
             if calls and calls <= public:
