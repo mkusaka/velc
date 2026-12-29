@@ -267,13 +267,12 @@ class Unit:
         parts = tuple(parts)
         if not parts:
             return set()
-        wanted = {parts}
-        if parts[0] in ("crate", "self", "super"):
-            wanted = set()
-            for home in self.namespaces(key[0]):
-                scope = home + tuple(self.all.function(key)["path"].split("::")[:-1])
-                if self.owner(key)[:1].isupper() or " as " in self.owner(key):
-                    scope = scope[:-1]
+        wanted = set()
+        for home in self.namespaces(key[0]):
+            scope = home + tuple(self.all.function(key)["path"].split("::")[:-1])
+            if self.owner(key)[:1].isupper() or " as " in self.owner(key):
+                scope = scope[:-1]
+            if parts[0] in ("crate", "self", "super"):
                 if parts[0] == "crate":
                     scope = home[:1]
                 at = 0
@@ -282,12 +281,16 @@ class Unit:
                         scope = scope[:-1]
                     at += 1
                 wanted.add(scope + parts[at:])
+            else:
+                # Relative paths start here, imports can start at the crate
+                # root, and dependencies name their own crate explicitly.
+                wanted.update((scope + parts, home[:1] + parts, parts))
         result = set()
         for k in candidates:
             inline = tuple(self.all.function(k)["path"].split("::")[:-1])
             for home in self.namespaces(k[0]):
                 full = home + inline
-                if any(path and full[-len(path):] == path for path in wanted):
+                if full in wanted:
                     result.add(k)
         return result
 
@@ -1045,6 +1048,9 @@ fn both(x: &Near, y: &Far) { x.check(); y.check(); }
 mod left { pub struct Same; impl Same { pub fn make() {} pub fn probe(&self) {} } }
 mod right { pub struct Same; impl Same { pub fn make() {} pub fn probe(&self) {} } }
 fn nested(x: &right::Same) { left::Same::make(); x.probe(); }
+mod a { pub mod common { pub fn unique() {} } }
+mod another { pub mod a { pub mod common { pub fn unique() {} } } }
+fn suffix() { a::common::unique(); }
 struct Wrapper { child: Far }
 fn field(w: &Wrapper) { w.child.check(); }
 fn spaced(child: &Near, w: &Wrapper) { w . child . check(); }
@@ -1095,6 +1101,7 @@ pub fn planted() {}
         cases[name] = cases["ambiguous"]
     cases["inline::bare_call"] = cases["inline::local_call"] = {(here, "inline::planted")}
     cases["inline::parent_call"] = {(here, "planted")}
+    cases["suffix"] = {(here, "a::common::unique")}
     cases["generic"] = cases["by_receiver"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
