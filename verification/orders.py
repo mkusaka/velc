@@ -381,6 +381,7 @@ def main():
         tree = out / name
         shutil.rmtree(tree, ignore_errors=True)
         shutil.copytree(HERE, tree)
+        shutil.copy(ROOT / "rust-toolchain.toml", tree)
         sources(tree / "src/velc", row)
         run = subprocess.run(["cargo", "build", "--release", "--locked", "--quiet"], cwd=tree, env=env, text=True, capture_output=True)
         if run.returncode:
