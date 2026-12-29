@@ -19,8 +19,8 @@ ___environ	aarch64	runtime	data	__environ _environ environ	-
 ___environ	x86_64	runtime	data	__environ _environ environ	-
 __asctime_r	aarch64	civil	code	asctime_r	__errno_location
 __asctime_r	x86_64	civil	code	asctime_r	__errno_location
-__assert_fail	aarch64	signal	code	-	abort fprintf stderr
-__assert_fail	x86_64	signal	code	-	abort fprintf stderr
+__assert_fail	aarch64	stdio	code	-	__velc_stderr_data abort fprintf
+__assert_fail	x86_64	stdio	code	-	__velc_stderr_data abort fprintf
 __clock_gettime	aarch64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 __clock_gettime	x86_64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 __clock_nanosleep	aarch64	posix	code	clock_nanosleep	__velc_syscall_cp

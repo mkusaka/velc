@@ -2,6 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
+mod assert;
 mod buffer;
 mod buffer_math;
 use velc_base::caller;

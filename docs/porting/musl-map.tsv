@@ -149,7 +149,7 @@ src/errno/strerror	__strerror_l strerror strerror_l	core	-	core=620
 src/exit/_Exit	_Exit	runtime	-	runtime=102
 src/exit/abort	abort	signal	-	signal=29
 src/exit/abort_lock	-	-	-	-
-src/exit/assert	__assert_fail	signal	-	signal=29
+src/exit/assert	__assert_fail	stdio	-	stdio=341
 src/exit/at_quick_exit	at_quick_exit	runtime	-	runtime=102
 src/exit/atexit	__cxa_atexit __cxa_finalize atexit	runtime	-	runtime=102
 src/exit/exit	__stdio_exit _fini exit	runtime	__stdio_exit	runtime=102

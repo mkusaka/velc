@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use core::arch::{asm, global_asm};
-use core::ffi::{c_char, c_void};
+use core::ffi::c_void;
 use core::mem::{MaybeUninit, align_of, offset_of, size_of};
 use core::ptr::{addr_of, addr_of_mut};
 use core::sync::atomic::{AtomicU32, Ordering::*};
@@ -208,8 +208,6 @@ unsafe extern "C" {
     fn sigprocmask(how: i32, set: *const [u64; 16], old: *mut [u64; 16]) -> i32;
     fn sigsuspend(set: *const [u64; 16]) -> i32;
     fn __velc_sigreturn();
-    fn fprintf(file: *mut c_void, fmt: *const c_char, ...) -> i32;
-    static mut stderr: *mut c_void;
 }
 
 // Restorer stack pointer is supplied by the kernel. Do not use a Rust stack
@@ -611,27 +609,4 @@ pub extern "C" fn abort() -> ! {
         #[cfg(target_arch = "aarch64")]
         asm!("udf #0", options(noreturn, nostack));
     }
-}
-
-/// # Safety
-/// The three string pointers must be valid nul-terminated C strings.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn __assert_fail(
-    expr: *const c_char,
-    file: *const c_char,
-    line: i32,
-    func: *const c_char,
-) -> ! {
-    // Evaluate the same supported stdio formatting path used by static velc.
-    unsafe {
-        let _ = fprintf(
-            addr_of!(stderr).read(),
-            c"Assertion failed: %s (%s: %s: %d)\n".as_ptr(),
-            expr,
-            file,
-            func,
-            line,
-        );
-    }
-    abort()
 }
