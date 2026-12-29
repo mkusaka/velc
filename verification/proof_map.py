@@ -74,7 +74,7 @@ __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islowe
 __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __libc_current_sigrtmin __libc_current_sigrtmax
-htons ntohs htonl ntohl inet_makeaddr inet_lnaof inet_netof
+htons ntohs htonl ntohl inet_makeaddr inet_lnaof inet_netof ns_put16 ns_put32
 ether_line ether_hostton ether_ntohost
 __month_to_secs
 posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags

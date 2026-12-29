@@ -8400,7 +8400,7 @@
     ],
     "anchors": [
       "net::wire::encode16",
-      "net::wire::store16"
+      "net::wire::ns_put16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8413,7 +8413,7 @@
     ],
     "anchors": [
       "net::wire::encode32",
-      "net::wire::store32"
+      "net::wire::ns_put32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",

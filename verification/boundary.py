@@ -25,6 +25,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-accounts/src/utmp.rs": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
     "crates/velc-civil/src/standalone.rs": "__month_to_secs",
     "crates/velc-net/src/ip.rs": "htons ntohs htonl ntohl",
+    "crates/velc-net/src/wire.rs": "ns_put16 ns_put32",
     "crates/velc-net/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net/src/ether.rs": "ether_line ether_ntohost ether_hostton",
     "crates/velc-alloc/src/allocator.rs": "malloc free",
