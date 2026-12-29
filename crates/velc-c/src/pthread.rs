@@ -86,9 +86,12 @@ use velc_thread::attributes::{
     get_stack, init_word, live_defaults, protocol_probe, read_guard, read_int_attr, read_stack,
     robust_probe, scope_result, set_defaults, set_guard, set_int_attr, set_stack, update_word,
 };
-use vstd::{prelude::*, raw_ptr::{PointsTo, ptr_mut_write, with_exposed_provenance}};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::IsExposed;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write, with_exposed_provenance},
+};
 
 #[unsafe(no_mangle)]
 /// # Safety
