@@ -10,12 +10,12 @@ function of the program; it is about termination only.
 
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aarch64 | safety | 74 | 0 | 0 | 0 | 1411 | 136 | 36 |
-| aarch64 | result | 43 | 265 | 0 | 90 | 1122 | 101 | 36 |
-| aarch64 | termination | 67 | 0 | 535 | 0 | 994 | 8 | 53 |
-| x86_64 | safety | 74 | 0 | 0 | 0 | 1420 | 130 | 33 |
-| x86_64 | result | 43 | 0 | 0 | 0 | 1482 | 99 | 33 |
-| x86_64 | termination | 67 | 0 | 537 | 0 | 974 | 29 | 50 |
+| aarch64 | safety | 117 | 0 | 0 | 0 | 1403 | 101 | 36 |
+| aarch64 | result | 72 | 265 | 0 | 90 | 1114 | 80 | 36 |
+| aarch64 | termination | 110 | 0 | 492 | 0 | 994 | 8 | 53 |
+| x86_64 | safety | 117 | 0 | 0 | 0 | 1412 | 95 | 33 |
+| x86_64 | result | 72 | 0 | 0 | 0 | 1474 | 78 | 33 |
+| x86_64 | termination | 110 | 0 | 494 | 0 | 974 | 29 | 50 |
 
 ## What is missing alone
 
@@ -23,5 +23,5 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
-| aarch64 | 176 | 1 | 8 | 7 |
-| x86_64 | 173 | 1 | 37 | 38 |
+| aarch64 | 133 | 1 | 8 | 7 |
+| x86_64 | 130 | 1 | 37 | 38 |
