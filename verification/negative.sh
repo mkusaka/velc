@@ -497,13 +497,12 @@ grep -q 'postcondition not satisfied' "$temp/near.stderr"
 echo 'PASS near intentional proof failure, no emitted object'
 
 # Reject a changed native tanh route, specifically bypassing expm1 in one zone.
-mkdir -p "$temp/hyper"
-cp crates/velc-hyper/src/standalone.rs "$temp/hyper/"
-sed -i 's/else if h>c {3}/else if h>c {4}/' "$temp/hyper/standalone.rs"
-! cmp -s crates/velc-hyper/src/standalone.rs "$temp/hyper/standalone.rs"
-if verus --output-json --compile --crate-name velc_hyper --crate-type lib \
+work=$(stage_verifier_sources "$temp/hyper" math)
+sed -i 's/else if h>c {3}/else if h>c {4}/' "$work/hyper.rs"
+! cmp -s crates/velc-math/src/hyper.rs "$work/hyper.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/hyper.o" "$temp/hyper/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/hyper.o" "$work/lib.rs" \
     >"$temp/hyper.json" 2>"$temp/hyper.stderr"; then exit 1; fi
 test ! -e "$temp/hyper.o"
 grep -q 'postcondition not satisfied' "$temp/hyper.stderr"

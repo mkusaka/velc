@@ -1,6 +1,5 @@
 //! Native musl-v1.2.6-compatible hyperbolic binary32/64 wrapper kernels.
 //! The only numeric calls are the already-owned velc exp and expm1 families.
-#![no_std]
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
@@ -9,9 +8,6 @@ use velc_base::arch::fp::{
     sub64,
 };
 use vstd::prelude::*;
-
-use velc_base::linked;
-linked! { exp expf expm1 expm1f }
 
 verus! {
 #[inline(always)]
@@ -108,21 +104,21 @@ fn bits64(x: f64) -> u64 {
     r
 }
 #[inline(always)]
-fn large64(x: f64, negative: bool) -> f64 {
+fn large64(x: f64, negative: bool, exp: impl FnOnce(f64) -> f64) -> f64 {
     let k = f64::from_bits(0x40962066151add8b);
     let p = f64::from_bits(power64());
     let ep = exp(sub64(x, k));
     mul64(mul64(ep, if negative { -p } else { p }), p)
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn sinh(x: f64) -> f64 {
+#[inline(always)]
+pub fn sinh(x: f64, exp: impl FnOnce(f64) -> f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let (b, w, neg) = split64(bits64(x));
     let xx = f64::from_bits(b);
     let h = if neg { -0.5 } else { 0.5 };
     let r = sinh_route(w, false);
     if r == 3 {
-        return large64(xx, neg);
+        return large64(xx, neg, exp);
     }
     let y = expm1(xx);
     match r {
@@ -140,8 +136,8 @@ pub extern "C" fn sinh(x: f64) -> f64 {
         _ => m(h, a(y, d(y, a(y, 1.0)))),
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn cosh(x: f64) -> f64 {
+#[inline(always)]
+pub fn cosh(x: f64, exp: impl FnOnce(f64) -> f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m};
     let (b, w, _) = split64(bits64(x));
     let x = f64::from_bits(b);
@@ -158,11 +154,11 @@ pub extern "C" fn cosh(x: f64) -> f64 {
             let y = exp(x);
             m(0.5, a(y, d(1.0, y)))
         }
-        _ => large64(x, false),
+        _ => large64(x, false, exp),
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn tanh(x: f64) -> f64 {
+#[inline(always)]
+pub fn tanh(x: f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let (b, w, neg) = split64(bits64(x));
     let x = f64::from_bits(b);
@@ -211,21 +207,21 @@ fn bits32(x: f32) -> u32 {
     r
 }
 #[inline(always)]
-fn large32(x: f32, negative: bool) -> f32 {
+fn large32(x: f32, negative: bool, expf: impl FnOnce(f32) -> f32) -> f32 {
     let k = f32::from_bits(0x4322e3bc);
     let p = f32::from_bits(power32());
     let ep = expf(sub32(x, k));
     mul32(mul32(ep, if negative { -p } else { p }), p)
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn sinhf(x: f32) -> f32 {
+#[inline(always)]
+pub fn sinhf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m, sub32 as s};
     let (b, w, neg) = split32(bits32(x));
     let xx = f32::from_bits(b);
     let h = if neg { -0.5 } else { 0.5 };
     let r = sinh_route(w, true);
     if r == 3 {
-        return large32(xx, neg);
+        return large32(xx, neg, expf);
     }
     let y = expm1f(xx);
     match r {
@@ -243,8 +239,8 @@ pub extern "C" fn sinhf(x: f32) -> f32 {
         _ => m(h, a(y, d(y, a(y, 1.0)))),
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn coshf(x: f32) -> f32 {
+#[inline(always)]
+pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m};
     let (b, w, _) = split32(bits32(x));
     let x = f32::from_bits(b);
@@ -261,11 +257,11 @@ pub extern "C" fn coshf(x: f32) -> f32 {
             let y = expf(x);
             m(0.5, a(y, d(1.0, y)))
         }
-        _ => large32(x, false),
+        _ => large32(x, false, expf),
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn tanhf(x: f32) -> f32 {
+#[inline(always)]
+pub fn tanhf(x: f32, expm1f: impl FnOnce(f32) -> f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m, sub32 as s};
     let (b, w, neg) = split32(bits32(x));
     let x = f32::from_bits(b);

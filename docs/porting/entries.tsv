@@ -1164,10 +1164,10 @@ cos	aarch64	trig	code	-	velc_trig::trig
 cos	x86_64	trig	code	-	velc_trig::trig
 cosf	aarch64	trig32	code	-	velc_trig32::trig
 cosf	x86_64	trig32	code	-	velc_trig32::trig
-cosh	aarch64	hyper	code	-	exp expm1
-cosh	x86_64	hyper	code	-	exp expm1
-coshf	aarch64	hyper	code	-	expf expm1f
-coshf	x86_64	hyper	code	-	expf expm1f
+cosh	aarch64	velc_c	code	-	exp expm1
+cosh	x86_64	velc_c	code	-	exp expm1
+coshf	aarch64	velc_c	code	-	expf expm1f
+coshf	x86_64	velc_c	code	-	expf expm1f
 coshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow cosh
 coshl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::cosh_route
 cosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
@@ -3250,10 +3250,10 @@ sincosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <ve
 sincosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
 sinf	aarch64	trig32	code	-	velc_trig32::trig
 sinf	x86_64	trig32	code	-	velc_trig32::trig
-sinh	aarch64	hyper	code	-	exp expm1
-sinh	x86_64	hyper	code	-	exp expm1
-sinhf	aarch64	hyper	code	-	expf expm1f
-sinhf	x86_64	hyper	code	-	expf expm1f
+sinh	aarch64	velc_c	code	-	exp expm1
+sinh	x86_64	velc_c	code	-	exp expm1
+sinhf	aarch64	velc_c	code	-	expf expm1f
+sinhf	x86_64	velc_c	code	-	expf expm1f
 sinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow sinh
 sinhl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::sinh_route
 sinl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
@@ -3446,10 +3446,10 @@ tan	aarch64	trig	code	-	velc_trig::large velc_trig::medium
 tan	x86_64	trig	code	-	velc_trig::large velc_trig::medium
 tanf	aarch64	trig32	code	-	velc_trig32::large velc_trig32::medium
 tanf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
-tanh	aarch64	hyper	code	-	expm1
-tanh	x86_64	hyper	code	-	expm1
-tanhf	aarch64	hyper	code	-	expm1f
-tanhf	x86_64	hyper	code	-	expm1f
+tanh	aarch64	velc_c	code	-	expm1
+tanh	x86_64	velc_c	code	-	expm1
+tanhf	aarch64	velc_c	code	-	expm1f
+tanhf	x86_64	velc_c	code	-	expm1f
 tanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow tanh
 tanhl	x86_64	hyper80	code	-	expm1l velc_hyper80::tanh_route
 tanl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_tan

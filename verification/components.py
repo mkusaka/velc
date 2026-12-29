@@ -78,7 +78,6 @@ STATIC = {
     "hypot80": "hypot80",
     "round80": "round80",
     "x87round": "x87round",
-    "hyper": "hyper",
     "cpow": "cpow",
     "hyper80": "hyper80",
     "invhyper80": "invhyper80",

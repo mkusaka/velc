@@ -277,17 +277,17 @@ def archive(path, nm):
 
 # File, correct text, wrong text, what the check has to say.
 WRONG = [
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
-     'linked! { expf expm1 expm1f }\nunsafe extern "C" { fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
-     'linked! { expf expm1 expm1f }\nunsafe extern "C" { #[link_name = "exp"] fn other(x: f64) -> f64; }', "declares exp, which has an entry"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
-     'linked! { expf expm1 expm1f }\nunsafe extern "C" { pub safe fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 expm1f }",
+     'linked! { expm1f }\nunsafe extern "C" { fn expm1(x: f64) -> f64; }', "declares expm1, which has an entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 expm1f }",
+     'linked! { expm1f }\nunsafe extern "C" { #[link_name = "expm1"] fn other(x: f64) -> f64; }', "declares expm1, which has an entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 expm1f }",
+     'linked! { expm1f }\nunsafe extern "C" { pub safe fn expm1(x: f64) -> f64; }', "declares expm1, which has an entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
     ("crates/velc-c/src/math.rs", "defined! { expf }", '#[cfg(target_arch = "aarch64")]\ndefined! { expf }', "`defined!` for expf is not compiled in every build"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "defined! { exp }\nlinked! { ", "exp: `defined!` in 2 places"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 ", "defined! { expm1 }\nlinked! { ", "expm1: `defined!` in 2 places"),
     # The function is safe for rustc, but something that it calls is not proven.
     ("crates/velc-math/src/sqrt.rs", "    if unchanged64(x.to_bits()) {",
      "    if unsafe { (&raw const x).read() } == 1.0 {", "sqrt: called plain, but it may reach velc-math/src/sqrt.rs:root64"),

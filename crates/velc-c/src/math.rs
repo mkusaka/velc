@@ -154,7 +154,39 @@ core::arch::global_asm!(
     ".set dremf, remainderf"
 );
 
-use velc_base::defined;
+use velc_base::{defined, linked};
+linked! { expm1 expm1f }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sinh(x: f64) -> f64 {
+    velc_math::hyper::sinh(x, |v| exp(v), |v| expm1(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sinhf(x: f32) -> f32 {
+    velc_math::hyper::sinhf(x, |v| expf(v), |v| expm1f(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cosh(x: f64) -> f64 {
+    velc_math::hyper::cosh(x, |v| exp(v), |v| expm1(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn coshf(x: f32) -> f32 {
+    velc_math::hyper::coshf(x, |v| expf(v), |v| expm1f(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tanh(x: f64) -> f64 {
+    velc_math::hyper::tanh(x, |v| expm1(v))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tanhf(x: f32) -> f32 {
+    velc_math::hyper::tanhf(x, |v| expm1f(v))
+}
+
 defined! { sqrt }
 
 #[unsafe(no_mangle)]

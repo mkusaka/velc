@@ -1157,6 +1157,7 @@ ROWS = [
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
     ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
     ("velc-thread", "jump.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
+    ("velc-math", "hyper.rs", "tanh_route", "else if h>c {3}", "else if h>c {4}"),
     ("velc-math", "fma64.rs", "jam", "let r=q|sticky;", "let r=q;"),
     ("velc-math", "fmaf.rs", "tweak", "let r=if inc {bits+1}else{bits-1};", "let r=if inc {bits-1}else{bits+1};"),
     ("velc-math", "log.rs", "domain", "else if i>0x7ff0000000000000u64 {3}", "else if i>0x7ff0000000000000u64 {0}"),
