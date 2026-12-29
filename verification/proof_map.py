@@ -348,39 +348,42 @@ class Unit:
         match = re.search(start + r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)", fields)
         return match[1] if match else None
 
-    def receiver_types(self, key, receiver, text):
-        """Read a simple binding, optionally followed by a field like `c.head`."""
+    def written_receiver(self, key, receiver):
+        """Only self, its own field, or a parameter used solely for reads."""
         name, dot, field = receiver.partition(".")
         if name == "self":
-            types = {self.owner(key)}
-        else:
-            # Patterns in let, if let, while let, for and closures can bind
-            # names at any depth. Only trust a simple annotated binding.
-            for pattern in re.finditer(r"\b(?:let|for)\s+([^;=]*?)(?==|\bin\b|;)|(?<!\|)\|([^;|]+)\|", text):
-                binding = pattern[1] or pattern[2]
-                if re.search(rf"\b{name}\b", binding) and not re.match(rf"(?:mut\s+)?{name}\s*:(?!:)", binding):
-                    return set()
-            # Match arms can rebind a parameter, including inside a tuple,
-            # struct or guarded pattern. Do not narrow across such a binding.
-            if "match" in text:
-                arms = text.partition("match")[2].partition("{")[2]
-                if re.search(rf"\b{name}\b\s*(?=if\b|=>|[,)}}\]@|])[^;]*?(?<!=)=>", arms):
-                    return set()
-            # A field initializer `S { x: Near }` says nothing about the
-            # variable x. Read only parameters and explicit let bindings.
-            signature = self.all.body(key)
-            start = signature.find("(")
-            params = closed(signature, start) if start >= 0 else ""
-            annotation = rf"(?:mut\s+)?{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)"
-            types = set(re.findall(r"[(,]\s*" + annotation, params))
-            locals_ = re.findall(r"\blet\s+" + annotation, text)
-            if locals_ and (types or len(locals_) > 1):
+            owner = self.owner(key)
+            if not dot:
+                return {owner}
+            p = key[0]
+            if self.structs[owner] == {p} and len(re.findall(rf"\bstruct\s+{re.escape(owner)}\b", self.all.plain[p])) == 1:
+                kind = self.field_type(p, owner, field)
+                if kind:
+                    return {kind}
+            return set()
+        if dot:
+            return set()
+        text = self.all.body(key)
+        header = re.search(r"\bfn\s+\w+[^({;]*\(", text)
+        if not header:
+            return set()
+        params = closed(text, header.end() - 1)
+        annotation = rf"[(,]\s*(?:mut\s+)?{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)"
+        written = re.search(annotation, params)
+        if not written:
+            return set()
+        # Whitelist reads rather than trying to enumerate Rust binding patterns.
+        # Check the complete source (including contracts), not just active cfg.
+        rest = text[header.end() - 1 + len(params):]
+        word = rf"\b{name}\b"
+        if len(re.findall(word, params)) != 1 or any(re.search(word, m) for m in self.expansions(key)):
+            return set()
+        for m in re.finditer(r"!\s*[({\[]|\b\w+\s*\{", rest):
+            if re.search(word, closed(rest, m.end() - 1)):
                 return set()
-            types.update(locals_)
-        if not dot:
-            return types
-        return {kind for path in types for owner in [path.split("::")[-1]] for p in self.structs[owner]
-                if (kind := self.field_type(p, owner, field))}
+        if re.search(word + r"(?!\s*\.\s*\w+\s*\()", rest):
+            return set()
+        return {written[1]}
 
     def methods(self, key, short, text):
         """Only methods take a receiver. Narrow each occurrence separately."""
@@ -391,7 +394,7 @@ class Unit:
         possible = {k for k in candidates if self.visible(p, k[0], self.owner(k))}
         result = set()
         for m in re.finditer(rf"(?:(?<![.\w])(\w+\.\w+|\w+)\s*)?\.\s*{re.escape(short)}\s*(?:::<[^()]*?>\s*)?\(", text):
-            kinds = self.receiver_types(key, m[1], text) if m[1] else set()
+            kinds = self.written_receiver(key, m[1]) if m[1] else set()
             paths = {full for kind in kinds for full in self.imports[p].get(kind, {kind})}
             if paths and all(full.split("::")[0] in LIBRARIES - {"Self"} or full == "*" for full in paths):
                 # A trait in scope can still extend an external type.
@@ -1029,6 +1032,16 @@ fn closure(x: &Near) { let f = |x| x.check(); }
 struct Record { x: Near }
 fn literal(x: impl Probe) { let r = Record { x: Near }; x.check(); }
 fn annotated() { let x: Near = Near; x.check(); }
+impl Wrapper { fn own(&self) { self.child.check(); } }
+fn local(x: &Near) { let x = unknown(); x.check(); }
+fn each(x: &Near) { for x in values { x.check(); } }
+fn repeated(x: &Near) { while let Some(x) = values { x.check(); } }
+fn otherwise(x: &Near) { let Some(x) = value else { return }; x.check(); }
+fn colon(x: &Near) { let r = Record { x: Near }; x.check(); }
+fn shorthand(x: &Near) { let r = Record { x }; x.check(); }
+fn fragment(x: &Near) { consume!(x); x.check(); }
+fn returned() { unknown().check(); }
+fn contract(x: &Near) requires valid(x), { x.check(); }
 fn cycle() { return_path(); }
 fn return_path() { cycle(); }
 fn outside() { cycle(); }
@@ -1049,15 +1062,15 @@ pub fn planted() {}
     cases = {"by_path": {(there, "planted")}, "by_alias": {(there, "planted")}, "by_name": {(here, "planted")},
              "by_type": {(there, "Far::make")}, "Near::make": {(here, "Near::again")},
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
-    cases["annotated"] = cases["by_receiver"]
-    for name in ("arm", "both", "shadow", "conditional", "closure", "literal"):
+    for name in ("arm", "both", "shadow", "conditional", "closure", "literal", "annotated", "field",
+                 "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract"):
         cases[name] = cases["ambiguous"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
     cases["by_local_module"] = {(first, "duplicate")}
     cases["by_full_type"] = {(first, "Shared::make")}
     cases["by_full_receiver"] = {(second, "Shared::probe")}
-    cases["field"] = {(there, "Far::check")}
+    cases["Wrapper::own"] = {(there, "Far::check")}
     cases["nested"] = {(here, "left::Same::make"), (here, "right::Same::probe")}
     keys = {all_.function(k)["path"]: k for k in unit.there if k[0] == here}
     for name, want in cases.items():
