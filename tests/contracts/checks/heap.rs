@@ -8,6 +8,7 @@ check!(blocks, 10000, |d| {
         cap = d.size(1, 60);
         p = core::hint::black_box(obtain::<u32>(4 * cap).0);
         ensure!(!p.is_null() && p.addr() % ALIGNMENT == 0);
+        ensure!(p.addr().checked_add(4 * cap).is_some());
     }
     for i in 0..cap {
         p.add(i).write(i as u32 ^ 0x5a5a_5a5a);

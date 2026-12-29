@@ -6,9 +6,7 @@ use crate::caller::layouts;
 use crate::caller::{Room, extent};
 use crate::checks::{self, CwdSize, PATH_MAX};
 use crate::errno::set_errno;
-use crate::heap::malloc;
-#[cfg(verus_keep_ghost)]
-use crate::heap::{Own, Place};
+use crate::heap::request;
 use crate::linux::call;
 use core::ffi::c_char;
 use core::ptr;
@@ -117,10 +115,9 @@ fn fill(at: *mut u8, from: &[u8], Tracked(bytes): Tracked<&mut PointsToRaw>)
 
 /// A block of the allocator with these bytes, or null. It belongs to the C caller.
 fn saved(path: &[u8]) -> *mut c_char {
-    let tracked mut place = Place { own: None };
-    let at = malloc(path.len(), Tracked(&mut place));
+    let (at, Tracked(memory)) = request::<u8>(path.len());
     if at.addr() != 0 {
-        let tracked Own { mut bytes, rest } = place.own.tracked_unwrap();
+        let tracked (mut bytes, _right) = memory.tracked_unwrap();
         fill(at, path, Tracked(&mut bytes));
     }
     at as *mut c_char

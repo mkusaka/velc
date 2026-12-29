@@ -50,7 +50,6 @@ free	crates/velc-glob/src/system.rs
 free	crates/velc-ifaddr/src/standalone.rs
 free	crates/velc-mntent/src/standalone.rs
 free	crates/velc-netdb/src/standalone.rs
-free	crates/velc-base/src/heap.rs
 free	crates/velc-scan/src/text.rs
 free	crates/velc-stdio/src/streams.rs
 free	crates/velc-stdio/src/wide_scan.rs
@@ -61,7 +60,6 @@ malloc	crates/velc-alloc/src/allocator.rs
 malloc	crates/velc-dirfd/src/names.rs
 malloc	crates/velc-bytes/src/dup.rs
 malloc	crates/velc-glob/src/standalone.rs
-malloc	crates/velc-base/src/heap.rs
 malloc	crates/velc-scan/src/text.rs
 malloc	crates/velc-shadow/src/standalone.rs
 malloc	crates/velc-stdio/src/streams.rs

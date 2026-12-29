@@ -2,7 +2,9 @@
 //!
 //! `obtain`, `resize` and `release` are `malloc`, `realloc` and `free` with the
 //! promises of the C allocator, and the only trusted functions here.
+mod entry;
 use core::{ffi::c_void, ptr::NonNull};
+pub use entry::request;
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::{mul::*, power2::is_pow2};
 #[cfg(verus_keep_ghost)]
@@ -13,9 +15,7 @@ use vstd::{
 };
 
 unsafe extern "C" {
-    fn malloc(n: usize) -> *mut c_void;
     pub fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
-    pub fn free(p: *mut c_void);
 }
 
 /// Without the verifier the ghost state has no fields.
@@ -156,7 +156,7 @@ pub fn obtain<T>(size: usize) -> (r: (*mut T, Tracked<Fresh<PointsToRaw>>))
     requires 0 < size,
     ensures
         r.0@.addr != 0 ==> {
-            &&& r.0@.addr % ALIGNMENT == 0
+            &&& r.0@.addr % ALIGNMENT == 0 && r.0@.addr + size <= usize::MAX
             &&& r.1@ is Some && frees((r.1@->0).1, r.0, size as int)
             &&& (r.1@->0).0.is_range(r.0@.addr as int, size as int)
             &&& (r.1@->0).0.provenance() == r.0@.provenance
@@ -164,8 +164,61 @@ pub fn obtain<T>(size: usize) -> (r: (*mut T, Tracked<Fresh<PointsToRaw>>))
     opens_invariants none
     no_unwind
 {
-    // SAFETY: `malloc` accepts every size.
-    (unsafe { malloc(size) }.cast(), Tracked::assume_new())
+    request::<T>(size)
+}
+
+/// Without the verifier the ghost state has no fields.
+#[cfg(not(verus_keep_ghost))]
+pub struct One<T>(core::marker::PhantomData<T>);
+
+/// A value in a block of its own.
+#[cfg(verus_keep_ghost)]
+pub tracked struct One<T> {
+    pub tracked value: PointsTo<T>,
+    pub tracked right: Dealloc,
+}
+
+#[cfg(verus_keep_ghost)]
+impl<T> One<T> {
+    #[inline(always)]
+    pub open spec fn at(self, p: *mut T) -> bool {
+        &&& self.value.ptr() == p && self.value.is_init()
+        &&& p@.addr + width::<T>() <= usize::MAX
+        &&& frees(self.right, p, width::<T>())
+    }
+}
+
+/// A value in a new block, or null.
+#[inline(always)]
+pub fn boxed<T>(value: T) -> (r: (*mut T, Tracked<Option<One<T>>>))
+    requires grain::<T>() <= ALIGNMENT,
+    ensures r.0@.addr != 0 ==> r.1@ is Some && r.1@->0.at(r.0) && r.1@->0.value.value() == value,
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    vstd::layout::layout_for_type_is_valid::<T>();
+    let (block, Tracked(memory)) = request::<T>(size_of::<T>());
+    if block.addr() == 0 {
+        return (core::ptr::null_mut(), Tracked(None));
+    }
+    proof { aligned(block@.addr as int, grain::<T>()); }
+    let tracked (bytes, right) = memory.tracked_unwrap();
+    let tracked mut cell = bytes.into_typed::<T>(block.addr());
+    ptr_mut_write(block, Tracked(&mut cell), value);
+    (block, Tracked(Some(One { value: cell, right })))
+}
+
+/// Take the bytes and the right to release a boxed value.
+#[inline(always)]
+pub proof fn unboxed<T>(at: *mut T, tracked one: One<T>) -> (tracked pair: (PointsToRaw, Dealloc))
+    requires one.at(at), at@.addr != 0,
+    ensures pair.0.is_range(at@.addr as int, width::<T>()), pair.0.provenance() == at@.provenance,
+        frees(pair.1, at, width::<T>()),
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let tracked One { value, right } = one;
+    let tracked mut value = value;
+    value.leak_contents();
+    (value.into_raw(), right)
 }
 
 /// A new block for one value, or null.
@@ -228,7 +281,7 @@ pub unsafe fn release<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): 
     no_unwind
 {
     // SAFETY: the precondition is the right to free this live block.
-    unsafe { free(data.cast()) }
+    unsafe { entry::free(data.cast(), Tracked(Some(entry::Own { bytes, right }))) }
 }
 
 /// Elements `from` to `to` of a block whose bytes have no value yet.
