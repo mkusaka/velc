@@ -90,6 +90,13 @@ NO_CALLS = set("let in if for match return while loop by ghost tracked old final
 AGAIN = re.compile(r"(?<![.\w])\d+b\b|\brep[a-z]*\b")
 
 
+def plain(text):
+    """Comments separate tokens, including the name and the opening bracket of a call."""
+    # Do not join two quoted comment markers across an intervening call.
+    return re.sub(r'"(?:[^"\\]|\\.)*"|//[^\n]*|/\*.*?\*/',
+                  lambda m: m[0] if m[0].startswith('"') else " ", text, flags=re.S)
+
+
 def named(texts, limit=3):
     texts = sorted(set(texts))
     return ", ".join(texts[:limit]) + (f" and {len(texts) - limit} more" if len(texts) > limit else "")
@@ -480,7 +487,7 @@ class Unit:
             fact = self.all.source.facts[p]
             # A macro can manufacture a binding which never reaches the use visitor.
             # Its name can escape through reexports, so do not certify the unit.
-            text = re.sub(r"/\*.*?\*/|\bbroadcast\s+use\b", " ", self.all.plain[p], flags=re.S)
+            text = re.sub(r"\bbroadcast\s+use\b", " ", self.all.plain[p])
             if (len(re.findall(r"\buse(?=\s|::|\{)", text)) != len(fact["import_scopes"]) or
                     any("__dollar_" in alias + full for alias, full in fact["imports"]) or
                     re.search(r"\bcfg_attr\s*\([^]]*\bpath\s*=|\b(?:fn|mod)\s+r#", text)):
@@ -554,8 +561,9 @@ class Unit:
         for scope in self.scopes(key):
             for path in self.lookup(scope, parts, key):
                 for k in self.items.get(path, ()):
-                    # Macro arguments include types and operands as well as generated names.
-                    if "$" in self.all.function(k)["name"] and (path == scope + (word,) or not called):
+                    # Local macro arguments include operands too. An imported item can
+                    # be invoked through a value or parentheses, not just `name()`.
+                    if "$" in self.all.function(k)["name"] and path == scope + (word,):
                         continue
                     found.add(k)
         if not found and called and len(parts) == 1 and (key in self.globs or self.scopes(key) & self.globs):
@@ -681,7 +689,7 @@ class Unit:
                 if name in self.unread and name + "()" not in seen:
                     seen[name + "()"] = self.unread[name]
                     todo.append(self.unread[name])
-            for name in re.findall(r"\b(\w+)!\s*[({\[]", text):
+            for name in re.findall(r"\b(\w+)\s*!\s*[({\[]", text):
                 if name not in seen:
                     names, pending = set(), [name]
                     while pending:
@@ -731,10 +739,10 @@ class Everything:
         self.whole, self.units, self.bodies = whole, {}, {}
         self.macros, self.plain = {}, {}
         for path, text in self.source.text.items():
-            self.plain[path] = text = contracts.plain_text(text)
+            self.plain[path] = text = plain(text)
             # The way that is taken is not known, so all ways of a macro count.
             self.macros[path] = collections.defaultdict(list)
-            for m in re.finditer(r"macro_rules!\s*(\w+)\s*\{", text):
+            for m in re.finditer(r"macro_rules\s*!\s*(\w+)\s*[({\[]", text):
                 self.macros[path][m[1]].append(closed(text, m.end() - 1))
         # A macro imported from a sibling file can make entries in its caller.
         self.macro_users = collections.defaultdict(set)
@@ -774,7 +782,7 @@ class Everything:
                 row, column = (row, column) if whole else (first, left)
                 part = [*lines[row - 1:last - 1], lines[last - 1][:right]]
                 text = "\n".join([part[0][column:], *part[1:]])
-            self.bodies[key, whole] = contracts.plain_text(text)
+            self.bodies[key, whole] = plain(text)
         return self.bodies[key, whole]
 
     def uses_text(self, path, macro):
@@ -786,7 +794,7 @@ class Everything:
     def given(self, path, macro):
         """The words in all uses of a macro in the file and its importing siblings."""
         text = self.uses_text(path, macro)
-        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
+        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}\s*!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
 
     def passed(self, path, macro, name):
         """The words that the uses of a macro in a file have in the place of one parameter, if its lists are simple."""
@@ -815,7 +823,7 @@ class Everything:
                 return None
             rows.append((bool(many), [re.match(r"\$\w+", part)[0] for part in inner]))
         text = self.uses_text(path, macro)
-        for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text):
+        for m in re.finditer(rf"(?<!\w){re.escape(macro)}\s*!\s*[({{\[]", text):
             use = closed(text, m.end() - 1)[1:-1]
             fits = False
             for many, names in rows:
@@ -1381,9 +1389,20 @@ def wrong():
         ("mod relay { pub use super::review_module::review_step as action; } use self::relay as alloc; use alloc::*;", "action()"),
         ("use self::review_module as alloc; use alloc::*; macro_rules! invoke { () => { review_step() }; }", "invoke!()"),
         ("use self::review_module as r#alloc; use alloc::*;", "r#review_step()"),
+        ("use self::review_module as alloc; use alloc::*;", 'let _ = "/*"; review_step /* call */ (); let _ = "*/"'),
+        ("use self::review_module as alloc; use alloc::*; macro_rules ! spaced { () => { review_step() }; }", "spaced ! ()"),
     ]
     probes = "".join(f"mod case_{i} {{ {module} {imports} fn probe() {{ {call}; }} }}\n"
                      for i, (imports, call) in enumerate(variants))
+    probes += """
+mod origin {
+    use vstd::prelude::*;
+    macro_rules! make { ($name:ident) => { verus! { #[verifier::external_body] pub fn $name() {} } }; }
+    make!(generated);
+}
+use self::origin::generated as renamed;
+fn by_value() { (renamed)(); }
+"""
     extra = "crates/velc-integer/src/extra.rs"
     probes += '#[path="extra.rs"] mod imported; fn by_file() { use self::imported as std; use std::*; review_step(); }'
     for imports in ("use self::review_module::*;", "use self::review_module as alloc; use alloc::*;"):
@@ -1397,6 +1416,8 @@ def wrong():
             for i in range(len(variants)):
                 if keys[f"case_{i}::review_module::review_step"] not in unit.calls(keys[f"case_{i}::probe"]):
                     raise SystemExit(f"--test: {arch} lost the callee with {variants[i]}")
+            if keys["origin::make!::$name"] not in unit.calls(keys["by_value"]):
+                raise SystemExit(f"--test: {arch} lost the renamed macro-generated function")
             if keys["review_step"] not in unit.calls(keys["by_file"]):
                 raise SystemExit(f"--test: {arch} lost the callee behind #[path]")
     opaque = Everything(rows, changed={integer: planted + module + """
@@ -1435,7 +1456,7 @@ mod nested { include!("extra.rs"); }
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
-    print(f"{len(cases)} wrong inputs lose the verdict, {len(variants) + 3} imports and opaque scopes checked on both targets, 3 are refused")
+    print(f"{len(cases)} wrong inputs lose the verdict, {len(variants) + 4} imports and opaque scopes checked on both targets, 3 are refused")
 
 
 def main():
