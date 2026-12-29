@@ -7,5 +7,5 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 docker image inspect velc-x86 >/dev/null 2>&1 || docker build -q -t velc-x86 - <tools/lab/Dockerfile
 exec docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
-    -u "$(id -u):$(id -g)" --group-add 2000 -e HOME=/tmp -e CONTRACTS -e LIMIT -e MUTANTS -e SHARD -e TARGETS -e VELC_VERIFY_JOBS \
+    -u "$(id -u):$(id -g)" --group-add 2000 -e HOME=/tmp -e CI -e CONTRACTS -e LIMIT -e MUTANTS -e SHARD -e TARGETS -e VELC_VERIFY_JOBS \
     -v "$PWD:$PWD" -w "$PWD" velc-x86 "$@"

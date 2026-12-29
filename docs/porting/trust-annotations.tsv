@@ -1,17 +1,4 @@
 key	function digest	class	provable	external input	verus	confidence	decided by	basis
-crates/velc-c/src/libintl.rs:__velc_mo_translation:unsafe-block:842a96fa07	8f573d13e4	D	boundary: caller memory			high	reading	passes both spans and the independent output slot unchanged to translation
-crates/velc-text/src/mo.rs:translation:unsafe-fn:a9b3ce0608	137d189784	D	boundary: caller memory			high	reading	the caller lends the two immutable spans and a separate writable length
-crates/velc-text/src/mo.rs:translation:unsafe-block:b4fc3975d9	137d189784	D	boundary: caller memory			high	reading	out is the independent size slot; the translation includes its terminating zero
-crates/velc-c/src/netdb.rs:endprotoent:unsafe-block:df41f03394	2c01640129	C1	boundary: caller serialization			high	reading	the caller excludes concurrent access while the protocol cursor is reset
-crates/velc-c/src/netdb.rs:getprotoent:unsafe-block:372e7163c9	c75615b1f7	C1	boundary: caller serialization			high	reading	the promise covers the cursor and use of the borrowed record after return
-crates/velc-c/src/stdlib.rs:getsubopt:unsafe-block:b3c27cb18f	2212a696e2	D	boundary: C caller			high	reading	the two slots and key array go unchanged to the function with the same safety conditions
-crates/velc-misc/src/subopt.rs:getsubopt:unsafe-fn:b6dc7fd914	bb6d2e9f8f	A+D	verus: string offsets under caller preconditions			high	reading	the caller supplies the writable input, pointer slots and terminated key array; cursor and match offsets must stay in the input
-crates/velc-misc/src/subopt.rs:getsubopt:unsafe-block:9590761ab6	bb6d2e9f8f	D	boundary: C caller			high	reading	opt points to the initial pointer of the writable string
-crates/velc-misc/src/subopt.rs:getsubopt:unsafe-block:511e5972ae	bb6d2e9f8f	D	boundary: C caller			high	reading	value is a writable pointer slot even when no key matches
-crates/velc-misc/src/subopt.rs:getsubopt:unsafe-block:3b31595f8c	bb6d2e9f8f	A+D	verus: index under caller preconditions			high	reading	keys is readable through the null pointer; each iteration advances once and the null case breaks before the next access
-crates/velc-c/src/stdlib.rs:drand48:unsafe-block:c444381c10	d763becd0e	C1	boundary: caller serialization			high	reading	the caller serializes the step on the global rand48 state before floating projection
-crates/velc-c/src/stdlib.rs:lrand48:unsafe-block:6894d9de73	013e072ef1	C1	boundary: caller serialization			high	reading	the caller serializes the step on the global rand48 state before positive projection
-crates/velc-c/src/stdlib.rs:mrand48:unsafe-block:9e9f62f546	d1114a93c8	C1	boundary: caller serialization			high	reading	the caller serializes the step on the global rand48 state before signed projection
 component:regex				regular expression, subject text				both are arguments of regcomp and regexec
 component:resolver				network, files, host names				DNS answers, /etc/hosts and /etc/resolv.conf are read here
 component:netdb				file, host names				reads /etc/services; names are arguments

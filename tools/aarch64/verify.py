@@ -92,7 +92,8 @@ def main():
     checked = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
     names = sorted(checked - {"ffi", "rt"})
     scans = (["verification/static.py", "--source", *names], ["verification/check.py", "--trust"])
-    return max([subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans])
+    codes = [subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans]
+    return int(any(codes))
 
 
 if __name__ == "__main__":
