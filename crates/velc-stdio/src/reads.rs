@@ -3,9 +3,10 @@
 use super::buffer::{Buffer, Bytes, at, given, lent, store, wanted};
 #[cfg(verus_keep_ghost)]
 use super::buffer::{Contents, part, reachable, there};
-use super::caller::{Cells, Room, cells_of, look, string};
+use super::caller::{Cells, Room, cells_of, string};
 #[cfg(verus_keep_ghost)]
-use super::caller::{ends, holds, layouts, lendable, pointing, width};
+use super::caller::{content, ends, holds, layouts, lendable, place, pointing, width};
+use super::length;
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
 use super::streams::{self, File};
 use vstd::prelude::*;
@@ -152,28 +153,35 @@ fn take(f: &mut Stream<'_>, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes
     // SAFETY: the right to the bytes.
     unsafe { f.buffer().take(to, n, Tracked(bytes)) }
 }
-/// Unlike a bounded scan, this needs no limit test. Group the tests without
-/// loading any byte after the terminator, even at the end of a page.
+/// Borrow just the bytes through the first zero. As for strlen, an aligned
+/// vector may extend beyond them in the same page (I16), not the view.
+proof fn scan_view(p: *const u8, n: int, tracked cells: &Cells<u8>) -> (view: Seq<u8>)
+    requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n),
+    ensures length::shows(cells.map, p, view), length::covers(view, usize::MAX),
+        view.len() == n + 1, forall|i: int| 0 <= i <= n ==> (#[trigger] view[i] == 0 <==> i == n),
+{
+    layouts();
+    let view = content(*cells, n + 1);
+    assert((n + 1) * width::<u8>() == n + 1) by (nonlinear_arith) requires width::<u8>() == 1;
+    assert forall|i: int| 0 <= i < view.len() implies cells.map.dom().contains(i) &&
+        cells.map[i].ptr() == place(p as *mut u8, i) && cells.map[i].is_init() &&
+        cells.map[i].value() == #[trigger] view[i] by {
+        assert(cells.map.dom().contains(i));
+    }
+    assert(view[n] == 0);
+    view
+}
+
 #[inline(always)]
 fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<u8>>) -> (r: usize)
     requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n), n < isize::MAX,
     ensures r == n,
 {
-    let mut i = 0usize;
-    loop
-        invariant holds(*cells, p as *mut u8, n + 1), ends(*cells, n), i <= n < isize::MAX,
-        decreases n - i,
-    {
-        let mut k = 0usize;
-        while k < 8
-            invariant holds(*cells, p as *mut u8, n + 1), ends(*cells, n), i + k <= n < isize::MAX, k <= 8,
-            decreases 8 - k,
-        {
-            if *look(p, i + k, Ghost(n + 1), Tracked(cells)) == 0 { return i + k; }
-            k += 1;
-        }
-        i += 8;
-    }
+    let ghost view = scan_view(p, n, cells);
+    // SAFETY: the same map and non-wrapping string as the caller supplied.
+    let r = unsafe { length::length::<4, false>(p, usize::MAX, Tracked(&cells.map), Ghost(view)) };
+    assert(view[r as int] == 0);
+    r
 }
 
 /// A stream that nobody else uses, so that its buffer stays as this call leaves it.

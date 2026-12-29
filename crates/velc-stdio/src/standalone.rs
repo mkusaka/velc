@@ -15,6 +15,16 @@ mod float_fmt;
 mod fmtmsg;
 mod format_grammar;
 mod fragments;
+#[cfg(target_arch = "aarch64")]
+#[allow(dead_code)]
+#[path = "../../velc-string/src/block_aarch64.rs"]
+mod block;
+#[cfg(target_arch = "aarch64")]
+#[allow(dead_code)]
+#[path = "../../velc-ffi/src/lanes.rs"]
+mod lanes;
+#[path = "../../velc-string/src/length.rs"]
+mod length;
 mod lines_math;
 mod output_bounds;
 mod print_owned;

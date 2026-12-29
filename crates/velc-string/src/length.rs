@@ -1,0 +1,303 @@
+//! Shared byte scanner. Borrow the same per-element permissions from either
+//! an Extent or caller Cells; neither the map nor its permissions are copied.
+#![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
+#[cfg(verus_keep_ghost)]
+use crate::caller::place;
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+use crate::lanes::byte_mark;
+#[cfg(target_arch = "aarch64")]
+use crate::lanes::{first_byte, first_byte_from};
+use vstd::prelude::*;
+
+#[cfg(not(verus_keep_ghost))]
+pub(crate) struct Rights;
+#[cfg(verus_keep_ghost)]
+pub(crate) type Rights = Map<int, vstd::raw_ptr::PointsTo<u8>>;
+
+verus! {
+pub(crate) open spec fn shows(m: Rights, p: *const u8, view: Seq<u8>) -> bool {
+    &&& p@.addr + view.len() <= usize::MAX
+    &&& forall|i: int| 0 <= i < view.len() ==> m.dom().contains(i) &&
+        m[i].ptr() == place(p as *mut u8, i) && m[i].is_init() && m[i].value() == #[trigger] view[i]
+}
+
+pub(super) open spec fn covers(view: Seq<u8>, limit: usize) -> bool {
+    limit <= view.len() ||
+        exists |i: int| 0 <= i < view.len() && #[trigger] view[i] == 0
+}
+
+pub(super) open spec fn nonnul_prefix(view: Seq<u8>, bound: int) -> bool {
+    forall |i: int| 0 <= i < bound ==> #[trigger] view[i] != 0
+}
+
+pub(super) proof fn within(view: Seq<u8>, limit: usize, i: usize)
+    requires covers(view, limit), i < limit, i <= view.len(), nonnul_prefix(view, i as int)
+    ensures i < view.len()
+{
+    if i == view.len() {
+        assert(limit > view.len());
+        let k = choose |k: int| 0 <= k < view.len() && #[trigger] view[k] == 0;
+        assert(view[k] != 0);
+    }
+}
+
+/// Byte `i`.
+///
+/// Trusted: one volatile load, for which vstd has nothing.
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (b: u8)
+    requires shows(*mv, s, view), i < view.len()
+    ensures b == view[i as int]
+{
+    // SAFETY: the right to read the bytes of view, and i is one of them.
+    unsafe { s.add(i).read_volatile() }
+}
+
+// A skip passes over the leading bytes that a verified loop would pass over
+// one at a time. It claims nothing about the byte at its result: the loop
+// observes that byte itself and decides. Skipping nothing is always correct, and
+// is what the targets without an implementation do.
+
+#[cfg(not(target_arch = "aarch64"))]
+#[inline(always)]
+pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
+    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires shows(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+        nonnul_prefix(view, from as int), no_match(view, c, from as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+{
+    let _ = (s, n, c);
+    from
+}
+
+/// Bytes of a 16-byte aligned block from an address to the end of the block.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn room(address: int) -> int { 16 - address % 16 }
+
+/// The bytes from one index up to another are neither zero nor c.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn quiet(view: Seq<u8>, c: u8, from: int, to: int) -> bool {
+    forall |k: int| from <= k < to ==> #[trigger] view[k] != 0 && view[k] != c
+}
+
+/// The machine loads 16 bytes at `at`, which is `first` bytes behind the start of the
+/// view or before it. One of them is in the view, which is not empty, and they are in one
+/// page, so all can be loaded. An aligned block is always in one page.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8>) -> bool {
+    0 < view.len() && -16 < first < view.len() && at == s@.addr + first && 0 <= at <= usize::MAX && in_page(at as usize)
+}
+
+/// Which of the 16 bytes that start `left` bytes before byte i are zero, or c if it is
+/// looked for.
+///
+/// Trusted: the mask of the machine. The group may reach over both ends of the view.
+/// Nothing is said of the bytes outside, which may belong to anybody.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
+    Ghost(i): Ghost<usize>, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
+    requires shows(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
+        loadable(at@.addr - left, s, i - left, view)
+    ensures forall |j: int| 0 <= j < 16 && 0 <= i - left + j < view.len() ==>
+        #[trigger] byte_mark(mask, j) == (view[i - left + j] == 0 || (KEYED && view[i - left + j] == c))
+{
+    // SAFETY: the precondition. A wrapping offset is used since the block may start
+    // before the object.
+    unsafe {
+        let block = at.wrapping_sub(left);
+        if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
+    }
+}
+
+/// Marks of bytes outside the view do not matter: if the view does not reach to the
+/// bound, a zero comes first.
+#[cfg(target_arch = "aarch64")]
+proof fn quiet_marked<const KEYED: bool>(view: Seq<u8>, n: usize, c: u8, mask: u64, first: int, from: int, to: int)
+    requires covers(view, n), KEYED || c == 0, 0 <= from < view.len(), nonnul_prefix(view, from),
+        first <= from <= to <= first + 16, to <= n,
+        forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() ==>
+            #[trigger] byte_mark(mask, j) == (view[first + j] == 0 || (KEYED && view[first + j] == c)),
+        forall |j: int| from - first <= j < to - first ==> !#[trigger] byte_mark(mask, j),
+    ensures to <= view.len(), quiet(view, c, from, to),
+        to < n && to < first + 16 && byte_mark(mask, to - first) ==>
+            to < view.len() && (view[to] == 0 || view[to] == c),
+{
+    if to > view.len() || (to == view.len() && to < n) {
+        let k = choose |k: int| 0 <= k < view.len() && #[trigger] view[k] == 0;
+        if k < from { assert(view[k] != 0); }
+        assert(byte_mark(mask, k - first));
+    }
+    assert forall |k: int| from <= k < to implies #[trigger] view[k] != 0 && view[k] != c by {
+        assert(!byte_mark(mask, k - first));
+    }
+}
+
+/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
+    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires shows(*mv, s, view), i < n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0
+    ensures r <= room((s as usize).wrapping_add(i) as int), i + r <= n, i + r <= view.len(), quiet(view, c, i as int, i + r)
+{
+    proof { crate::caller::layouts(); }
+    let at = s.with_addr(s.addr() + i);
+    let left = at.addr() % 16;
+    let ghost first = i - left;
+    proof { block_in_page((at@.addr - left) as usize); }
+    // SAFETY: the aligned block holds the readable byte i.
+    let mask = unsafe {
+        quiet_marks::<KEYED>(at, left, c, Ghost(s), Ghost(i), Tracked(mv), Ghost(view))
+    };
+    let r = first_byte_from(mask, left);
+    let r = if r < n - i { r } else { n - i };
+    proof { quiet_marked::<KEYED>(view, n, c, mask, first, i as int, i + r); }
+    r
+}
+
+/// As quiet_in_block for a whole aligned block before the bound.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usize, c: u8,
+    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires shows(*mv, s, view), i + 16 <= _n, i < view.len(), covers(view, _n), nonnul_prefix(view, i as int), KEYED || c == 0,
+        in_page((s as usize).wrapping_add(i)),
+    ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
+        r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
+{
+    proof { crate::caller::layouts(); }
+    // SAFETY: the group starts at the readable byte i and stays in its page.
+    let mask = unsafe {
+        quiet_marks::<KEYED>(s.with_addr(s.addr() + i), 0, c, Ghost(s), Ghost(i), Tracked(mv), Ghost(view))
+    };
+    let r = first_byte(mask);
+    proof { quiet_marked::<KEYED>(view, _n, c, mask, i as int, i as int, i + r); }
+    r
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
+    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires shows(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+        nonnul_prefix(view, from as int), no_match(view, c, from as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+{
+    if from == n { return n; }
+    proof { within(view, n, from); }
+    let whole = 16 - (s as usize).wrapping_add(from) % 16;
+    // SAFETY: byte from is in the view.
+    let first = unsafe { quiet_in_block::<KEYED>(s, from, n, c, Tracked(mv), Ghost(view)) };
+    if first < whole { return from + first; }
+    let mut i = from + whole;
+    while n - i >= 16
+        invariant shows(*mv, s, view), from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
+            quiet(view, c, 0, i as int), (s as usize).wrapping_add(i) % 16 == 0,
+        decreases n - i
+    {
+        proof {
+            block_in_page((s as usize).wrapping_add(i));
+            assert(nonnul_prefix(view, i as int));
+            within(view, n, i);
+        }
+        // SAFETY: byte i is in the view and starts an aligned block.
+        let r = unsafe { quiet16::<KEYED>(s, i, n, c, Tracked(mv), Ghost(view)) };
+        proof { assert(quiet(view, c, 0, i + r)); }
+        if r < 16 { return i + r; }
+        // A constant step keeps the loaded mask out of the next address.
+        i += 16;
+    }
+    if i < n {
+        proof {
+            assert(nonnul_prefix(view, i as int));
+            within(view, n, i);
+        }
+        // SAFETY: byte i is in the view.
+        let r = unsafe { quiet_in_block::<KEYED>(s, i, n, c, Tracked(mv), Ghost(view)) };
+        proof { assert(quiet(view, c, 0, i + r)); }
+        i += r;
+    }
+    i
+}
+
+/// A load of 16 bytes at the address stays in the page of its first byte.
+#[cfg(target_arch = "aarch64")]
+pub(super) open spec fn in_page(address: usize) -> bool { address % 4096 <= 4080 }
+
+#[cfg(target_arch = "aarch64")]
+proof fn block_in_page(address: usize)
+    requires address % 16 == 0
+    ensures in_page(address)
+{
+    assert((address % 4096) % 16 == 0);
+}
+
+#[inline(always)]
+unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
+    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires shows(*mv, s, view), base + WIDTH <= _n, base <= view.len(), covers(view, _n), nonnul_prefix(view, base as int)
+    ensures r >= base, r <= base + WIDTH, r <= view.len(), nonnul_prefix(view, r as int),
+        r < base + WIDTH ==> r < view.len() && view[r as int] == 0
+{
+    let mut k = 0usize;
+    while k < WIDTH
+        invariant shows(*mv, s, view), k <= WIDTH, base + WIDTH <= _n, base + k <= view.len(),
+                  covers(view, _n), nonnul_prefix(view, base + k)
+        decreases WIDTH - k
+    {
+        let i = base + k;
+        proof { within(view, _n, i); }
+        // SAFETY: Actual byte index established before each observation.
+        if unsafe { observe(s, i, Tracked(mv), Ghost(view)) } == 0 { return i; }
+        proof { assert(nonnul_prefix(view, base + k + 1)); }
+        k += 1;
+    }
+    base + WIDTH
+}
+
+#[inline(always)]
+pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    requires shows(*mv, s, view), covers(view, n), WIDTH > 0
+    ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
+            r < n ==> r < view.len() && view[r as int] == 0
+{
+    // SAFETY: the same readable view.
+    let mut i = unsafe { skip_quiet::<false>(s, 0, n, 0, Tracked(mv), Ghost(view)) };
+    if FIRST && i == 0 {
+        if n == 0 { return 0; }
+        proof { within(view, n, 0); }
+        if unsafe { observe(s, 0, Tracked(mv), Ghost(view)) } == 0 { return 0; }
+        proof { assert(nonnul_prefix(view, 1)); }
+        i = 1;
+    }
+    while n - i >= WIDTH
+        invariant shows(*mv, s, view), WIDTH > 0, i <= n, i <= view.len(), covers(view, n), nonnul_prefix(view, i as int)
+        decreases n - i
+    {
+        // SAFETY: The helper proves each accessed position before reading,
+        // and stops the unrolled window early if it encounters a terminator.
+        let stop = unsafe { probe::<WIDTH>(s, n, i, Tracked(mv), Ghost(view)) };
+        if stop < i + WIDTH { return stop; }
+        i = stop;
+    }
+
+    while i < n
+        invariant shows(*mv, s, view), i <= n, i <= view.len(), covers(view, n), nonnul_prefix(view, i as int)
+        decreases n - i
+    {
+        proof { within(view, n, i); }
+        // SAFETY: proved i < view.len(); the wrapper supplies the actual view.
+        if unsafe { observe(s, i, Tracked(mv), Ghost(view)) } == 0 { return i; }
+        proof { assert(nonnul_prefix(view, i + 1)); }
+        i += 1;
+    }
+    i
+}
+
+pub(super) open spec fn no_match(view: Seq<u8>, c: u8, end: int) -> bool {
+    forall |k: int| 0 <= k < end ==> #[trigger] view[k] != c
+}
+}
