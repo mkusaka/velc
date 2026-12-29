@@ -123,7 +123,7 @@ def validate(known):
             # resolving addresses. Alias metadata is a separate ELF property.
             direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
                       and k.removeprefix("velc::").split("::")[:-1] in
-                      (["velc_sigmask"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_jump"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
+                      (["velc_c", "signal"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_jump"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
                 "named_adapter_in_verus": direct, "anchors": anchors,

@@ -1,0 +1,127 @@
+use velc_thread::mask::{self, SigSet, SigVal};
+use vstd::prelude::*;
+
+/// # Safety
+/// Set must point to a writable public signal set.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigemptyset(set: *mut SigSet) -> i32 {
+    unsafe { mask::sigemptyset(set) }
+}
+
+/// # Safety
+/// Set must point to a writable public signal set.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigfillset(set: *mut SigSet) -> i32 {
+    unsafe { mask::sigfillset(set) }
+}
+
+/// # Safety
+/// For a valid signal, set must point to a writable public signal set with its low word initialized.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigaddset(set: *mut SigSet, sig: i32) -> i32 {
+    unsafe { mask::sigaddset(set, sig) }
+}
+
+/// # Safety
+/// For a valid signal, set must point to a writable public signal set with its low word initialized.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigdelset(set: *mut SigSet, sig: i32) -> i32 {
+    unsafe { mask::sigdelset(set, sig) }
+}
+
+/// # Safety
+/// For an in-range signal, set must point to a readable public signal set with its low word initialized.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigismember(set: *const SigSet, sig: i32) -> i32 {
+    unsafe { mask::sigismember(set, sig) }
+}
+
+/// # Safety
+/// Destination is writable and source low words must be initialized; exact
+/// aliasing with either source is supported.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigorset(
+    dest: *mut SigSet,
+    left: *const SigSet,
+    right: *const SigSet,
+) -> i32 {
+    unsafe { mask::sigorset(dest, left, right) }
+}
+
+/// # Safety
+/// Destination is writable and source low words must be initialized; exact
+/// aliasing with either source is supported.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigandset(
+    dest: *mut SigSet,
+    left: *const SigSet,
+    right: *const SigSet,
+) -> i32 {
+    unsafe { mask::sigandset(dest, left, right) }
+}
+
+/// # Safety
+/// Source low word must be initialized.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigisemptyset(set: *const SigSet) -> i32 {
+    unsafe { mask::sigisemptyset(set) }
+}
+
+/// # Safety
+/// Set must identify a writable public signal set; Linux writes only its low word.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigpending(set: *mut SigSet) -> i32 {
+    unsafe { mask::sigpending(set) }
+}
+
+/// # Safety
+/// Nonnull buffers must be a readable initialized mask and writable old mask,
+/// respectively, nonoverlapping as required by the C interface.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_sigmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
+    unsafe { mask::pthread_sigmask(how, set, old) }
+}
+
+/// # Safety
+/// Nonnull buffers must be a readable initialized mask and writable old mask,
+/// respectively, nonoverlapping as required by the C interface.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigprocmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
+    unsafe { mask::sigprocmask(how, set, old) }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kill(pid: i32, sig: i32) -> i32 {
+    mask::kill(pid, sig)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
+    mask::sigqueue(pid, sig, value)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn raise(sig: i32) -> i32 {
+    mask::raise(sig)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn killpg(pgrp: i32, sig: i32) -> i32 {
+    mask::killpg(pgrp, sig)
+}
+
+verus! {
+// The lowest three kernel real-time numbers are private to this ABI, not
+// application slots. Keep the public bounds on the actual call path.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn __libc_current_sigrtmin() -> (r:i32)
+    ensures r==35, r==32+3, 1<=r<=64, !(32<=r<=34),
+{35}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn __libc_current_sigrtmax() -> (r:i32)
+    ensures r==64, 1<=r<=64, r as int-35+1==30, !(32<=r<=34),
+{64}
+}

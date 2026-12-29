@@ -21,7 +21,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/pthread.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
-    "crates/velc-sigmask/src/standalone.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
+    "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-jump/src/standalone.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stream_lock.rs": "contended",

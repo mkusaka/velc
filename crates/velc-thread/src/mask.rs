@@ -1,6 +1,3 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
-
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::mem::{align_of, size_of};
@@ -156,12 +153,12 @@ unsafe fn sys(num: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
              in("rdx") c, in("r10") d, lateout("rcx") _, lateout("r11") _, options(nostack));
         #[cfg(target_arch = "aarch64")]
         {
-            ret = crate::arch::syscall(
-                crate::arch::Word::word(num),
-                crate::arch::Word::word(a),
-                crate::arch::Word::word(b),
-                crate::arch::Word::word(c),
-                crate::arch::Word::word(d),
+            ret = arch::syscall(
+                arch::Word::word(num),
+                arch::Word::word(a),
+                arch::Word::word(b),
+                arch::Word::word(c),
+                arch::Word::word(d),
                 0,
                 0,
             ) as _;
@@ -181,34 +178,40 @@ unsafe fn write_word(set: *mut SigSet, value: u64) {
     unsafe { set.cast::<u64>().write(value) }
 }
 
+// Until errno lives in base, keep its public lookup out of the C entries.
+#[inline(never)]
+fn mask_error(err: i32) {
+    errno::set_errno(err);
+}
+
 #[inline(always)]
 fn posix_result(err: i32) -> i32 {
     if err != 0 {
-        errno::set_errno(err);
+        mask_error(err);
     }
     status_code(err)
 }
 
 /// # Safety
 /// Set must point to a writable public signal set.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigemptyset(set: *mut SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn sigemptyset(set: *mut SigSet) -> i32 {
     unsafe { write_word(set, empty_word()) };
     0
 }
 
 /// # Safety
 /// Set must point to a writable public signal set.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigfillset(set: *mut SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn sigfillset(set: *mut SigSet) -> i32 {
     unsafe { write_word(set, app_signals()) };
     0
 }
 
 /// # Safety
 /// For a valid signal, set must point to a writable public signal set with its low word initialized.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigaddset(set: *mut SigSet, sig: i32) -> i32 {
+#[inline(always)]
+pub unsafe fn sigaddset(set: *mut SigSet, sig: i32) -> i32 {
     if !mutable_signal(sig) {
         return posix_result(22);
     }
@@ -218,8 +221,8 @@ pub unsafe extern "C" fn sigaddset(set: *mut SigSet, sig: i32) -> i32 {
 
 /// # Safety
 /// For a valid signal, set must point to a writable public signal set with its low word initialized.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigdelset(set: *mut SigSet, sig: i32) -> i32 {
+#[inline(always)]
+pub unsafe fn sigdelset(set: *mut SigSet, sig: i32) -> i32 {
     if !mutable_signal(sig) {
         return posix_result(22);
     }
@@ -229,8 +232,8 @@ pub unsafe extern "C" fn sigdelset(set: *mut SigSet, sig: i32) -> i32 {
 
 /// # Safety
 /// For an in-range signal, set must point to a readable public signal set with its low word initialized.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigismember(set: *const SigSet, sig: i32) -> i32 {
+#[inline(always)]
+pub unsafe fn sigismember(set: *const SigSet, sig: i32) -> i32 {
     if status_signal(sig) {
         contains(unsafe { word(set) }, sig) as i32
     } else {
@@ -241,12 +244,8 @@ pub unsafe extern "C" fn sigismember(set: *const SigSet, sig: i32) -> i32 {
 /// # Safety
 /// Destination is writable and source low words must be initialized; exact
 /// aliasing with either source is supported.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigorset(
-    dest: *mut SigSet,
-    left: *const SigSet,
-    right: *const SigSet,
-) -> i32 {
+#[inline(always)]
+pub unsafe fn sigorset(dest: *mut SigSet, left: *const SigSet, right: *const SigSet) -> i32 {
     unsafe {
         let result = unite(word(left), word(right));
         write_word(dest, result);
@@ -257,12 +256,8 @@ pub unsafe extern "C" fn sigorset(
 /// # Safety
 /// Destination is writable and source low words must be initialized; exact
 /// aliasing with either source is supported.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigandset(
-    dest: *mut SigSet,
-    left: *const SigSet,
-    right: *const SigSet,
-) -> i32 {
+#[inline(always)]
+pub unsafe fn sigandset(dest: *mut SigSet, left: *const SigSet, right: *const SigSet) -> i32 {
     unsafe {
         let result = intersect(word(left), word(right));
         write_word(dest, result);
@@ -272,15 +267,15 @@ pub unsafe extern "C" fn sigandset(
 
 /// # Safety
 /// Source low word must be initialized.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigisemptyset(set: *const SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn sigisemptyset(set: *const SigSet) -> i32 {
     is_empty(unsafe { word(set) })
 }
 
 /// # Safety
 /// Set must identify a writable public signal set; Linux writes only its low word.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigpending(set: *mut SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn sigpending(set: *mut SigSet) -> i32 {
     posix_result(errno_code(unsafe {
         sys(127, set as usize, KERNEL_BYTES, 0, 0)
     }))
@@ -304,21 +299,21 @@ unsafe fn apply_mask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
 /// # Safety
 /// Nonnull buffers must be a readable initialized mask and writable old mask,
 /// respectively, nonoverlapping as required by the C interface.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_sigmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn pthread_sigmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
     unsafe { apply_mask(how, set, old) }
 }
 
 /// # Safety
 /// Nonnull buffers must be a readable initialized mask and writable old mask,
 /// respectively, nonoverlapping as required by the C interface.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigprocmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn sigprocmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32 {
     posix_result(unsafe { apply_mask(how, set, old) })
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn kill(pid: i32, sig: i32) -> i32 {
+#[inline(always)]
+pub fn kill(pid: i32, sig: i32) -> i32 {
     // Kernel checks process selection, permission, and signal number, including
     // the special sig == 0 probe. Do not prefilter as in sigset manipulation.
     posix_result(errno_code(unsafe {
@@ -374,8 +369,8 @@ fn queue_args(pid:i32,sig:i32,record:usize)->(r:[usize;4])
 {[queue_word(pid),queue_word(sig),record,0]}
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
+#[inline(always)]
+pub fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
     // As with raise, the snapshot is the exact kernel word, including
     // implementation-reserved signals. A failed snapshot never sends.
     let uid = unsafe { sys(102, 0, 0, 0, 0) } as u32;
@@ -413,8 +408,8 @@ pub extern "C" fn sigqueue(pid: i32, sig: i32, value: SigVal) -> i32 {
     result
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn raise(sig: i32) -> i32 {
+#[inline(always)]
+pub fn raise(sig: i32) -> i32 {
     // Save and restore the exact kernel mask, not its filtered public view.
     // The temporary app mask defers delivery until the original mask returns.
     let mut old = 0_u64;
@@ -438,22 +433,6 @@ pub extern "C" fn raise(sig: i32) -> i32 {
 }
 
 verus! {
-// The lowest three kernel real-time numbers are private to this ABI, not
-// application slots. Keep the public bounds on the actual call path.
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-pub extern "C" fn __libc_current_sigrtmin() -> (r:i32)
-    ensures r==35, r==32+3, 1<=r<=64, !(32<=r<=34),
-{35}
-
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-pub extern "C" fn __libc_current_sigrtmax() -> (r:i32)
-    ensures r==64, 1<=r<=64, r as int-35+1==30, !(32<=r<=34),
-{64}
-}
-
-verus! {
 fn group_target(pgrp:i32)->(r:Option<i32>)
     ensures r.is_some() <==> pgrp>=0,
             r.is_some() ==> r.unwrap() as int == -(pgrp as int)
@@ -462,14 +441,10 @@ fn group_target(pgrp:i32)->(r:Option<i32>)
 }
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn killpg(pgrp: i32, sig: i32) -> i32 {
+#[inline(always)]
+pub fn killpg(pgrp: i32, sig: i32) -> i32 {
     match group_target(pgrp) {
         Some(pid) => kill(pid, sig),
         None => posix_result(22),
     }
 }
-
-#[cfg(kani)]
-#[path = "../../../verification/bounded/sigmask.rs"]
-mod bounded;

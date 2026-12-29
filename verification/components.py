@@ -28,7 +28,6 @@ STATIC = {
     "net": "net",
     "netdb": "netdb",
     "protocol": "protocol",
-    "sigmask": "sigmask",
     "env": "env",
     "dup": "dup",
     "jump": "jump",

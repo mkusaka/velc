@@ -264,3 +264,15 @@ fn word_getters() {
     };
     assert!(r == 0 && out as u32 == want);
 }
+
+use super::signal::{kill, sigpending};
+#[macro_use]
+#[path = "calls.rs"]
+mod calls;
+#[path = "numbers.rs"]
+mod numbers;
+
+calls! { all, velc_base::arch::native_syscall, velc_base::errno::__errno_location:
+    status kill(p,s) => kill [p,s];
+    status sigpending(s) => rt_sigpending [s,8usize];
+}
