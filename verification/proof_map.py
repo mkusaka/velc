@@ -76,6 +76,7 @@ abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __libc_current_sigrtmin __libc_current_sigrtmax
 htons ntohs htonl ntohl inet_makeaddr inet_lnaof inet_netof
 ether_line ether_hostton ether_ntohost
+__month_to_secs
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
 # No question of its own: the promise of a C caller is part of what is proven, and

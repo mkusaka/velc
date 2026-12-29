@@ -1690,6 +1690,7 @@ ROWS = [
     ("cat", "standalone.rs", "seal", "  Some(Handle{", "  let _=own.body();\n  Some(Handle{"),
     ("cat", "standalone.rs", "seal", "   own.unmap();", "   let _=own.body();\n   own.unmap();"),
     ("net", "sockets.rs", "install_flags", "control(fd, 2, 1);", "control(fd, 5, 1);"),
+    ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),
     ("net", "ip.rs", "htons", "checks::swap16(x)", "x"),
     ("net", "ip.rs", "ntohl", "checks::swap32(x)", "x"),
     ("net", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),

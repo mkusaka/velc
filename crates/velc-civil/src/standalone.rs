@@ -246,7 +246,7 @@ fn legacy_year(t:i64)->(r:Option<(i64,i32)>)
     let days=epoch_day(year,1,1);
     Some((days*86400,leap as i32))
 }
-spec fn common_prefix(m:int)->int {
+pub open spec fn common_prefix(m:int)->int {
     if m==0 {0} else if m==1 {31} else if m==2 {59} else if m==3 {90}
     else if m==4 {120} else if m==5 {151} else if m==6 {181} else if m==7 {212}
     else if m==8 {243} else if m==9 {273} else if m==10 {304} else {334}
@@ -487,10 +487,17 @@ fn encode_fields(year:i32,mon:i32,mday:i32,hour:i32,min:i32,sec:i32)->(r:i64)
 }
 }
 
+verus! {
 // Internal-musl ABI, with a zero disposition outside the reference domain.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn __month_to_secs(month: c_int, is_leap: c_int) -> c_int {
+pub extern "C" fn __month_to_secs(month: c_int, is_leap: c_int) -> (r: c_int)
+    ensures r as int == if 0 <= month < 12 {
+        (common_prefix(month as int) + if is_leap != 0 && month >= 2 { 1int } else { 0int }) * 86400
+    } else { 0int },
+{
     legacy_month(month, is_leap)
+}
 }
 
 /// # Safety

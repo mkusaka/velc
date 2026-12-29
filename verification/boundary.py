@@ -14,6 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-civil/src/standalone.rs": "__month_to_secs",
     "crates/velc-net/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net/src/ether.rs": "ether_line ether_ntohost ether_hostton",
