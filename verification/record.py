@@ -72,10 +72,10 @@ def main():
             bad.append(f"field {name} begins at {at}, and the one before it ends at {end}")
         end = at + size
     fields = {name: (at, size) for name, at, size, _ in rows}
-    total = int(re.search(r"const TCB_BYTES: usize = (\d+);", (tree / "crates/velc-rt/src/startup_checks.rs").read_text())[1])
+    total = int(re.search(r"const TCB_BYTES: usize = (\d+);", (tree / "crates/velc-base/src/raw_checks.rs").read_text())[1])
     arch = int(re.search(r"const RECORD_BYTES: usize = (\d+);", (tree / "crates/velc-base/src/arch/mod.rs").read_text())[1])
     if not end == total == arch:
-        bad.append(f"the fields end at {end}, the record of velc-rt at {total}, that of velc-base at {arch}")
+        bad.append(f"the fields end at {end}, the record of raw_checks at {total}, that of arch at {arch}")
     count = 0
     for unit in sorted((tree / "crates").iterdir()):
         name = unit.name.removeprefix("velc-")
@@ -83,7 +83,7 @@ def main():
         whole = "\n".join(texts.values())
         if not re.search(BASE + r"|fs:\[|threads::link|fn link\(record", whole):
             continue
-        shared = "\n".join((tree / f"crates/{p}").read_text() for p in ("velc-lock/src/threads.rs", "velc-thread/src/cancel_state.rs", "velc-rt/src/startup_checks.rs"))
+        shared = "\n".join((tree / f"crates/{p}").read_text() for p in ("velc-lock/src/threads.rs", "velc-thread/src/cancel_state.rs", "velc-base/src/raw_checks.rs", "velc-rt/src/startup_checks.rs"))
         constants = dict(re.findall(r"const (\w+)\s*:\s*usize\s*=\s*(\d+);", shared + whole))
         adders, before = set(), None
         while before != adders:

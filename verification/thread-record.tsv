@@ -6,19 +6,19 @@ succ	24	8	rt
 sysinfo	32	8	-	
 canary	40	8	rt	
 tid	48	4	thread_unit	rt alloc stdio wait thread_meta sysadmin lock
-errno	52	4	rt	
+errno	52	4	base	-
 phase	56	4	thread_unit	rt thread_meta
 cancel	60	12	thread_unit	thread
 stack_map	72	8	thread_unit	
 stack_length	80	8	thread_unit	
-stack_top	88	8	thread_unit	rt thread_meta
+stack_top	88	8	thread_unit	base thread_meta
 stack_size	96	8	thread_unit	thread_meta
 guard	104	8	thread_unit	thread_meta
 result	112	8	thread_unit	
 cancel_buf	120	8	thread_unit	
 tsd	128	8	rt	
 robust	136	24	wait	rt
-h_errno	160	4	rt	
+h_errno	160	4	base	-
 timer	164	4	-	
 locale	168	8	mb	
 signal_lock	176	4	thread_unit	thread_meta sysadmin thread

@@ -50,7 +50,7 @@ network/getservbyport.c:getservbyport	crates/velc-netdb/src/service.rs:getservby
 network/getservbyport_r.c:getservbyport_r	crates/velc-netdb/src/service.rs:getservbyport_r	13	same	tests/aarch64/gaps/addrinfo.c	
 network/getsockname.c:getsockname	crates/velc-net_unit/src/sockets.rs:getsockname	0	same	tests/net/smoke.c	
 network/getsockopt.c:getsockopt	crates/velc-net_unit/src/sockets.rs:getsockopt	14	same	tests/net/smoke.c	the old forms of the time options are only for 32-bit systems
-network/h_errno.c:__h_errno_location	crates/velc-rt/src/lib.rs:__h_errno_location	1	same	tests/aarch64/gaps/resolver.c	
+network/h_errno.c:__h_errno_location	crates/velc-base/src/raw.rs:h_errno_location	1	same	tests/aarch64/gaps/resolver.c	
 network/herror.c:herror	crates/velc-stdio/src/err.rs:herror	2	same	tests/aarch64/gaps/texts.c	
 network/hstrerror.c:hstrerror	crates/velc-netdb/src/standalone.rs:hstrerror	4	same	tests/aarch64/gaps/texts.c	
 network/htonl.c:htonl	crates/velc-net_unit/src/ip.rs:htonl	1	same	tests/aarch64/gaps/texts.c	
@@ -173,7 +173,7 @@ passwd/nscd_query.c:__nscd_query	crates/velc-accounts/src/nscd.rs:query	17	same	
 passwd/putgrent.c:putgrent	crates/velc-accounts/src/standalone.rs:putgrent	6	same	tests/aarch64/gaps/texts.c	
 passwd/putpwent.c:putpwent	crates/velc-accounts/src/standalone.rs:putpwent	1	same	tests/aarch64/gaps/texts.c	
 passwd/putspent.c:putspent	crates/velc-accounts/src/caller_shadow.rs:putspent	1	same	tests/aarch64/gaps/texts.c	
-env/__environ.c:(data)	crates/velc-rt/src/lib.rs:__environ	0	same	tests/env/environ-alias.c	data
+env/__environ.c:(data)	crates/velc-base/src/environment.rs:__environ	0	same	tests/env/environ-alias.c	data
 env/__init_tls.c:__init_tp	crates/velc-rt/src/lib.rs:__velc_tls_install	2	same	tests/aarch64/threads	
 env/__init_tls.c:__copy_tls	crates/velc-rt/src/lib.rs:copy_template	2	same	tests/aarch64/dynamic	
 env/__init_tls.c:static_init_tls	crates/velc-rt/src/lib.rs:init_tls	12	same	tests/aarch64/dynamic	
@@ -192,7 +192,7 @@ env/getenv.c:getenv	crates/velc-base/src/environment.rs:search	6	same	tests/aarc
 env/putenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
 env/putenv.c:__putenv	crates/velc-env/src/standalone.rs:install	8	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
 env/putenv.c:putenv	crates/velc-env/src/standalone.rs:putenv	2	same	tests/aarch64/gaps/environ.c	the C frees a string of setenv that putenv puts at its own place; velc keeps it
-env/secure_getenv.c:secure_getenv	crates/velc-rt/src/lib.rs:secure_getenv	1	same	tests/aarch64/process/secure.c	
+env/secure_getenv.c:secure_getenv	crates/velc-base/src/environment.rs:secure_getenv	1	same	tests/aarch64/process/secure.c	
 env/setenv.c:__env_rm_add	crates/velc-env/src/standalone.rs:unlink	6	fixed fix(env): free only the strings that a call removes	tests/aarch64/gaps/environ.c	strings outside the present environ were freed too
 env/setenv.c:setenv	crates/velc-env/src/standalone.rs:setenv	6	same	tests/aarch64/gaps/environ.c	
 env/unsetenv.c:dummy	-	0	intended: empty default of a weak symbol	none: does nothing	
@@ -208,7 +208,7 @@ misc/fmtmsg.c:_strcolcmp	crates/velc-stdio/src/fmtmsg.rs:equals	6	same	tests/aar
 misc/fmtmsg.c:fmtmsg	crates/velc-stdio/src/fmtmsg.rs:fmtmsg	41	same	tests/aarch64/gaps/texts.c	
 misc/forkpty.c:forkpty	crates/velc-termios/src/standalone.rs:forkpty	6	same	tests/aarch64/gaps/points.c	
 misc/get_current_dir_name.c:get_current_dir_name	crates/velc-posix/src/posix.rs:get_current_dir_name	6	same	tests/current-dir-name/fixture.c	
-misc/getauxval.c:__getauxval	crates/velc-rt/src/lib.rs:__getauxval	3	same	tests/aarch64/process/exit.c	
+misc/getauxval.c:__getauxval	crates/velc-base/src/auxv.rs:getauxval	3	same	tests/aarch64/process/exit.c	
 misc/getdomainname.c:getdomainname	crates/velc-posix/src/posix.rs:getdomainname	2	same	tests/timing/smoke.c	
 misc/getentropy.c:getentropy	crates/velc-temp/src/tempfile.rs:getentropy	4	same	tests/aarch64/gaps/points.c	
 misc/gethostid.c:gethostid	crates/velc-accounts/src/reference_empty.rs:gethostid	0	same	tests/aarch64/gaps/texts.c	

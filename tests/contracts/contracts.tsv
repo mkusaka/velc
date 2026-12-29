@@ -61,6 +61,10 @@ crates/velc-base/src/errno.rs:store	common	c4be3bda3b57	velc-base/entry_errno
 crates/velc-base/src/heap.rs:obtain	common	a55739c4b74f	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
+crates/velc-base/src/plain.rs:close_on_exec	common	740a93605de3	velc-base/open_named_file	
+crates/velc-base/src/plain.rs:open_call	common	7939b0333ee9	velc-base/open_named_file	
+crates/velc-base/src/raw.rs:errno_pointer	common	1aee236943a5	velc-base/own_errno_word	
+crates/velc-base/src/raw.rs:set_errno	common	d632a70f8930	velc-base/own_errno_word	
 crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte velc-base/vdso_image	
 crates/velc-boot/src/lib.rs:adjust	common	cfff1aeaa613	velc-boot/pie_stores	
 crates/velc-boot/src/lib.rs:dynamic	common	17066bbe318a	velc-boot/pie_loads	
@@ -271,10 +275,6 @@ crates/velc-resolver/src/name.rs:expand	common	7ce7870317fc	resolver/expanded_na
 crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_query	
 crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
 crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-rt/src/lib.rs:close_on_exec	common	740a93605de3	runtime/open_named_file	
-crates/velc-rt/src/lib.rs:errno_pointer	common	1aee236943a5	runtime/own_errno_word	
-crates/velc-rt/src/lib.rs:open_call	common	7939b0333ee9	runtime/open_named_file	
-crates/velc-rt/src/lib.rs:set_errno	common	d632a70f8930	runtime/own_errno_word	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	

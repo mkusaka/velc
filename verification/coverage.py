@@ -81,7 +81,6 @@ def file_for(name):
     if crate=="velc_stdio" and len(path)>2 and path[0]=="stdio" and path[1] in {"pos_printf","narrow_wide","monetary"}: path.pop(0)
     if crate=="velc_stdio" and path[:2]==["stdio","wide_scan"]: path.pop(0)
     if crate=="velc_stdio" and path[:2]==["stdio","wide_print"]: path.pop(0)
-    if crate=="velc_runtime" and path[:2]==["runtime","program_name"]: path.pop(0)
     if crate=="velc_stdio" and path[:1]==["streams"] and len(path)>2 and path[1] in {"popen","memstream","wide_streams","perror","stdio_ext","cookie","err"}: path.pop(0)
     if crate=="velc" and project=="string" and path[:2]==["wide","wide_ops"]: path.pop(0)
     if crate=="velc" and project=="string" and path[:2]==["wide","column_width"]: path[:2]=["width"]

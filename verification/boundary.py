@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
     "crates/velc-alloc/src/allocator.rs": "malloc free",
-    "crates/velc-rt/src/lib.rs": "__errno_location __velc_open_plain",
+    "crates/velc-c/src/errno.rs": "__errno_location",
+    "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",

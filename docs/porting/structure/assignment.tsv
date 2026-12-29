@@ -106,29 +106,6 @@ shared sort	velc-bytes	1	3
 shared fnmatch	velc-text	3	16		
 file crates/velc-ffi/src/lanes.rs	velc-bytes	1	3		read by mb too
 file crates/velc-ffi/src/extent.rs	velc-bytes	1	3		arithmetic of lengths
-file crates/velc-rt/src/program_name.rs	velc-base	1	1		data of the process, no code above needed
-name crates/velc-rt/src/lib.rs:syscall3	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:syscall6	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:failed	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:wrap	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:set_errno	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:open_call	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:close_on_exec	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:closed	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:opened	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:errno_pointer	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__errno_location	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__h_errno_location	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:h_errno	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__velc_read_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_write_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_close_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_open_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:open_path	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__getauxval	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:__environ	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:getenv	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:secure_getenv	velc-base	1	1		data of the process
 name crates/velc-rt/src/lib.rs:read	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:write	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:pread	velc-os	2	8		plain calls of the kernel; the start code does not use them
@@ -146,7 +123,6 @@ name crates/velc-rt/src/lib.rs:pipe2	velc-os	2	8		plain calls of the kernel; the
 name crates/velc-rt/src/lib.rs:fsync	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_open	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_openat	velc-os	2	8		plain calls of the kernel; the start code does not use them
-name crates/velc-rt/src/lib.rs:current_tp	velc-base	1	1		errno is at a place from the thread pointer
 file crates/velc-net_unit/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
 file crates/velc-net_unit/src/sockmark.rs	velc-os	2	9		as sockets.rs
 file crates/velc-thread_meta/src/nice.rs	velc-os	2	9		a call for the process, beside getpriority

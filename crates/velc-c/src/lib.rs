@@ -4,7 +4,10 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+mod auxv;
 mod complex;
+mod errno;
+mod fcntl;
 mod fenv;
 mod libintl;
 mod math;
@@ -17,6 +20,7 @@ mod string;
 mod threads;
 #[cfg(target_arch = "x86_64")]
 mod trig80;
+mod unistd;
 mod wchar;
 
 #[cfg(kani)]

@@ -133,18 +133,18 @@ src/dirent/scandir	scandir	dirfd	-	dirfd=57
 src/dirent/seekdir	seekdir	dirfd	-	dirfd=57
 src/dirent/telldir	telldir	dirfd	-	dirfd=57
 src/dirent/versionsort	versionsort	dirfd	-	dirfd=57
-src/env/__environ	___environ __environ _environ environ	runtime	-	runtime=102
+src/env/__environ	___environ __environ _environ environ	velc_base	-	velc_base=158
 src/env/__init_tls	-	-	-	-
 src/env/__libc_start_main	__libc_start_main _init	runtime	-	runtime=102
 src/env/__reset_tls	-	-	-	-
 src/env/__stack_chk_fail	__stack_chk_fail __stack_chk_guard	runtime	-	runtime=102
 src/env/clearenv	clearenv	env	-	env=22
-src/env/getenv	getenv	runtime	-	runtime=102
+src/env/getenv	getenv	velc_c	-	velc_c=16
 src/env/putenv	putenv	env	-	env=22
-src/env/secure_getenv	secure_getenv	runtime	-	runtime=102
+src/env/secure_getenv	secure_getenv	velc_c	-	velc_c=16
 src/env/setenv	setenv	env	-	env=22
 src/env/unsetenv	unsetenv	env	-	env=22
-src/errno/__errno_location	__errno_location	runtime	-	runtime=102
+src/errno/__errno_location	__errno_location	velc_c	-	velc_c=16
 src/errno/strerror	__strerror_l strerror strerror_l	core	-	core=620
 src/exit/_Exit	_Exit	runtime	-	runtime=102
 src/exit/abort	abort	velc_c	-	velc_c=4
@@ -171,7 +171,7 @@ src/internal/defsysinfo	-	-	-	-
 src/internal/emulate_wait4	-	-	-	-
 src/internal/floatscan	-	-	-	-
 src/internal/intscan	__intscan	-	__intscan	-
-src/internal/libc	__progname __progname_full program_invocation_name program_invocation_short_name	runtime	-	runtime=102
+src/internal/libc	__progname __progname_full program_invocation_name program_invocation_short_name	velc_base	-	velc_base=158
 src/internal/procfdname	-	-	-	-
 src/internal/shgetc	-	-	-	-
 src/internal/syscall_ret	-	-	-	-
@@ -564,7 +564,7 @@ src/misc/ffsll	ffsll	core	-	core=620
 src/misc/fmtmsg	fmtmsg	stdio	-	stdio=341
 src/misc/forkpty	forkpty	termios	-	termios=17
 src/misc/get_current_dir_name	get_current_dir_name	posix	-	posix=57
-src/misc/getauxval	__getauxval getauxval	runtime	-	runtime=102
+src/misc/getauxval	__getauxval getauxval	velc_c	-	velc_c=16
 src/misc/getdomainname	getdomainname	posix	-	posix=57
 src/misc/getentropy	getentropy	temp	-	temp=36
 src/misc/gethostid	gethostid	accounts	-	accounts=31
@@ -665,7 +665,7 @@ src/network/getservbyport	getservbyport	netdb	-	netdb=35
 src/network/getservbyport_r	getservbyport_r	netdb	-	netdb=35
 src/network/getsockname	getsockname	net	-	net=130
 src/network/getsockopt	getsockopt	net	-	net=130
-src/network/h_errno	__h_errno_location h_errno	runtime	-	runtime=102
+src/network/h_errno	__h_errno_location h_errno	velc_base velc_c	-	velc_base=158 velc_c=16
 src/network/herror	herror	stdio	-	stdio=341
 src/network/hstrerror	hstrerror	netdb	-	netdb=35
 src/network/htonl	htonl	net	-	net=130

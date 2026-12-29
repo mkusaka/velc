@@ -92,7 +92,7 @@ for label,(crt,archive) in inputs.items():
                 found[symbol.group(1)]=owner
         for name,member in {"_start":str(crt),"memcpy":f"{archive}(velc-memcpy.o)",
                             "malloc":f"{archive}(velc_alloc-malloc.o)","write":f"{archive}(runtime-write.o)",
-                            "__errno_location":f"{archive}(runtime-__errno_location.o)"}.items():
+                            "__errno_location":f"{archive}(velc_c-__errno_location.o)"}.items():
             require(found.get(name)==member,f"wrong ELF provider for {name}: {found.get(name)}")
 # A missing-runtime failure checks that rustc and the unwinder did not silently
 # provide a libc or CRT. This command intentionally does not use any -l flags.
@@ -111,5 +111,5 @@ report={"application_object_sha256":digest(app),
         "allowed_link_inputs":["crt1.o","Rust fat-LTO CGU","one explicit libc archive",
                                "Rust compiler_builtins","LLVM libunwind"],
         "candidate_bindings":{"_start":"crt1.o","memcpy":"velc-memcpy.o","malloc":"velc_alloc-malloc.o",
-                              "__errno_location":"runtime-__errno_location.o","write":"runtime-write.o"}}
+                              "__errno_location":"velc_c-__errno_location.o","write":"runtime-write.o"}}
 (out/"link.json").write_text(json.dumps(report,indent=2)+"\n")

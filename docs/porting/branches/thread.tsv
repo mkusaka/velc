@@ -255,7 +255,7 @@ src/mman/mprotect.c:__mprotect	velc-linux/src/linux.rs:__mprotect	0	fixed fix(li
 src/mman/munmap.c:__munmap	velc-linux/src/linux.rs:__munmap	0	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	closes the open row in base.tsv
 src/mman/mmap.c:__mmap	velc-linux/src/linux.rs:__mmap	7	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: the same wait as munmap	MAP_FIXED; closes the open row in base.tsv
 src/mman/mremap.c:__mremap	velc-linux/src/linux.rs:__mremap	2	fixed fix(linux): wait for the users of shared memory before a mapping ends	none: the same wait as munmap	MREMAP_FIXED; closes the open row in base.tsv
-src/env/__environ.c:__environ	velc-rt/src/lib.rs:__environ	0	same	tests/aarch64/gaps/environ.c	
+src/env/__environ.c:__environ	velc-base/src/environment.rs:__environ	0	same	tests/aarch64/gaps/environ.c	
 src/env/__init_tls.c:__init_tp	velc-rt/src/lib.rs:reset_thread_after_fork_or_start	2	same	tests/pie/smoke.c	the default stack from PT_GNU_STACK is read in velc-pattr
 src/env/__init_tls.c:__copy_tls	velc-rt/src/lib.rs:populate_at	2	same	tests/pie/smoke.c	the default stack from PT_GNU_STACK is read in velc-pattr
 src/env/__init_tls.c:static_init_tls	velc-rt/src/lib.rs:init_tls	12	same	tests/pie/smoke.c	the default stack from PT_GNU_STACK is read in velc-pattr
@@ -271,14 +271,14 @@ src/exit/atexit.c:__funcs_on_exit	velc-rt/src/lib.rs:exit	2	same	tests/exit-regi
 src/exit/atexit.c:call	velc-rt/src/lib.rs:exit	0	same	tests/exit-registry/fixture.c	base.tsv has the public functions of src/exit
 src/exit/at_quick_exit.c:__funcs_on_quick_exit	velc-rt/src/lib.rs:quick_exit	1	same	tests/aarch64/process/exit.c	
 src/exit/exit.c:libc_exit_fini	velc-rt/src/lib.rs:exit	1	same	tests/musl-crt/main.c	
-src/internal/syscall_ret.c:__syscall_ret	velc-rt/src/lib.rs:wrap	1	same	every program	each unit has its own copy with a proof
+src/internal/syscall_ret.c:__syscall_ret	velc-base/src/raw.rs:wrap	1	same	every program	each unit has its own copy with a proof
 src/internal/vdso.c:checkver	-	4	intended: only speed	none: only speed	
 src/internal/vdso.c:count_syms_gnu	-	4	intended: only speed	none: only speed	
 src/internal/vdso.c:__vdsosym	-	27	intended: only speed	none: only speed	
 src/internal/procfdname.c:__procfdname	velc-procfd/src/standalone.rs:path	4	same	tests/aarch64/gaps/fallbacks.c	
 src/internal/emulate_wait4.c:__emulate_wait4	-	13	same	none: not built where SYS_wait4 exists	
 src/internal/defsysinfo.c:__sysinfo	-	0	same	none: only for 32 bits	
-src/internal/libc.c:__progname	velc-rt/src/program_name.rs:initialize	0	same	tests/pie/smoke.c	
+src/internal/libc.c:__progname	velc-base/src/program_name.rs:initialize	0	same	tests/pie/smoke.c	
 src/internal/version.c:__libc_version	-	0	intended: hidden text of the linker	none: no program can see it	
 crt/crt1.c:_start_c	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
 crt/Scrt1.c:_start_c	velc-boot/src/crt1_aarch64.S:_start	0	same	tests/musl-crt/main.c	
