@@ -343,6 +343,7 @@ pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(by
         invariant i <= n <= 6, digits(s, n, *bytes),
             forall|j: int| 0 <= j < 6 ==> #[trigger] q[j] < 64 &&
                 (if j < i { glyph_of(q[j]) == bytes.map[j].value() } else { q[j] == 0 }),
+        ensures i == n,
         decreases 6 - i,
     {
         assert(bytes.map[i as int].is_init());
@@ -353,7 +354,6 @@ pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(by
             Some(d) => { q[i] = d; i += 1; },
         }
     }
-    assert(i == n);
     let w = a64_join(q[0], q[1], q[2], q[3], q[4], q[5]);
     w as i32 as i64
 }
