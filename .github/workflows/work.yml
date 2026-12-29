@@ -96,7 +96,8 @@ jobs:
   x86_64:
     if: inputs.arch != 'aarch64'
     name: x86_64 ${{ matrix.part }}
-    runs-on: ubuntu-24.04
+    # The variable names a machine outside the shared job limit; without it GitHub's own is used.
+    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
