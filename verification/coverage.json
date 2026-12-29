@@ -5173,34 +5173,6 @@
   },
   {
     "symbols": [
-      "__wctrans_l"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
-      "__wctype_l"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
       "btowc"
     ],
     "classification": "checked-logic",
@@ -5803,59 +5775,39 @@
   },
   {
     "symbols": [
-      "wctrans"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
+      "wctrans",
+      "__wctrans_l",
       "wctrans_l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "wctype::descriptor::same",
       "wctype::descriptor::first",
-      "wctype::descriptor::value"
+      "wctype::descriptor::value",
+      "wctype::wctrans",
+      "wctype::__wctrans_l"
     ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
+    "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
+    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
     "symbols": [
-      "wctype"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
+      "wctype",
+      "__wctype_l",
       "wctype_l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "wctype::descriptor::same",
       "wctype::descriptor::first",
-      "wctype::descriptor::value"
+      "wctype::descriptor::value",
+      "wctype::wctype",
+      "wctype::__wctype_l"
     ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
+    "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
+    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
     "symbols": [
