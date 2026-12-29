@@ -50,7 +50,7 @@ fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
                     super::perror::perror(ptr::null());
                 }
                 _ => {
-                    __velc_raw_fputc(i32::from(b'\n'), raw);
+                    __velc_raw_fputc(i32::from(b'\n'), f);
                 }
             }
         }

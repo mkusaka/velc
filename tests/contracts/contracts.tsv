@@ -366,7 +366,7 @@ crates/velc-stdio/src/narrow_wide.rs:locale	common	b42be9c31b08		proof only: the
 crates/velc-stdio/src/narrow_wide.rs:write_char	common	444440d38305	stdio/narrow_character	
 crates/velc-stdio/src/pos_printf.rs:has_dollar	common	e0d3113fb00d	stdio/narrow_dollar	
 crates/velc-stdio/src/reads.rs:Stream::buffer	common	01536b7423f0	stdio/stream_underflow	
-crates/velc-stdio/src/reads.rs:Stream::by_lines	common	af122775d53e	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::line_byte	common	dc39b135c8df	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::send	common	e102def2082f	stdio/stream_output	

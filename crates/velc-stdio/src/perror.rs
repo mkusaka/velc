@@ -32,7 +32,7 @@ pub unsafe extern "C" fn perror(msg: *const c_char) {
         let mut i = first(!msg.is_null() && *msg != 0);
         loop {
             if let Some(c) = sep(i) {
-                __velc_raw_fputc(c as i32, raw);
+                __velc_raw_fputc(c as i32, f);
             } else {
                 let p = if i == 0 { msg } else { reason };
                 let len = CStr::from_ptr(p).to_bytes().len();

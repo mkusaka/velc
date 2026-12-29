@@ -250,13 +250,20 @@ impl Stream<'_> {
         no_unwind
     { streams::to_write(self.0) }
 
-    /// Whether the end of a line sends what is in the buffer.
+    /// The same Cell load as for line buffering. No range or stability is
+    /// assumed: starting or sending output may change the setting.
     #[verifier::external_body]
+    #[inline(always)]
+    fn line_byte(&self) -> i32
+        opens_invariants none
+        no_unwind
+    { self.0.line_byte() }
+
     #[inline(always)]
     fn by_lines(&self) -> bool
         opens_invariants none
         no_unwind
-    { self.0.by_lines() }
+    { self.line_byte() >= 0 }
 
     /// Sends the pending bytes and then these. Tells how many of these were taken.
     #[verifier::external_body]
@@ -330,6 +337,39 @@ impl Stream<'_> {
         self.buffer().room() != 0 && c as i32 != line_byte && self.buffer().put(c)
     }
 
+    /// A callback can report any count, including more than it was asked for.
+    #[inline(always)]
+    fn byte_result(c: u8, taken: usize) -> (r: i32)
+        ensures r == if taken == 1 { c as int } else { -1int },
+    {
+        if taken == 1 { c as i32 } else { -1 }
+    }
+
+    /// Recheck the line byte after entering write mode.
+    #[inline(always)]
+    pub(super) fn send_byte(&mut self, c: u8) -> (r: i32)
+        ensures r == c as i32 || r == -1,
+    {
+        if !self.buffer().writing() && !self.start() { return -1; }
+        if c as i32 != self.line_byte() && self.buffer().put(c) { return c as i32; }
+        let one = [c];
+        let (p, Tracked(cells)) = cells_of(&one);
+        proof {
+            layouts();
+            assert(holds(*cells, p as *mut u8, 1));
+        }
+        // SAFETY: the local byte stays live and separate from the buffer during send.
+        Self::byte_result(c, self.send(p, 1, unsafe { given(p, 1) }))
+    }
+
+    #[inline(always)]
+    pub(super) fn put_byte(mut self, c: u8) -> (r: i32)
+        ensures r == c as i32 || r == -1,
+    {
+        let line = self.line_byte();
+        if self.put_buffered(c, line) { c as i32 } else { streams::overflow(self, c) }
+    }
+
     /// An empty buffer needs no call. Otherwise the backend signals failure
     /// by leaving write mode, not by the count of new bytes (there are none).
     #[inline(always)]
@@ -361,6 +401,16 @@ impl Stream<'_> {
         }
         // SAFETY: exactly the bytes before the zero.
         if self.output(p, n, unsafe { given(p, n) }) == n { 0 } else { -1 }
+    }
+
+    /// # Safety
+    /// As for put_string. Both operations use the same exclusive stream borrow.
+    #[inline(always)]
+    pub(super) unsafe fn put_line(mut self, p: *const u8) -> (r: i32)
+        requires pointing(p as *mut u8),
+        ensures r == 0 || r == -1,
+    {
+        if unsafe { self.put_string(p) } < 0 || self.put_byte(b'\n') < 0 { -1 } else { 0 }
     }
 
     /// Writes a slice. Tells how many bytes were taken.
