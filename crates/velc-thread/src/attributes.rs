@@ -7,7 +7,7 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-use velc_base::auxv;
+use velc_base::{auxv, caller};
 use vstd::prelude::*;
 
 verus! {
@@ -459,20 +459,24 @@ fn stack_default(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (stack: usize)
     let n = table_bytes(count);
     if address > usize::MAX - n { return stack; }
     let data = vstd::raw_ptr::with_exposed_provenance::<u8>(address, headers);
-    proof { velc_base::caller::layouts(); }
+    proof { caller::layouts(); }
     // SAFETY: AT_PHDR and AT_PHNUM describe the mapped ELF64 table (E7).
-    let bytes = unsafe { velc_base::caller::bytes(data, n) };
+    let cells = unsafe { caller::show(data, n) };
+    let byte = |at: usize| -> u8
+        requires at < n,
+    { *caller::look(data, at, Ghost(n as int), cells) };
     let mut i: usize = 0;
     while i < count
-        invariant i <= count <= 65535, bytes.len() == 56 * count, 131072 <= stack <= 8388608,
+        invariant i <= count <= 65535, n == 56 * count, 131072 <= stack <= 8388608,
+                  forall|at: usize| at < n ==> #[trigger] byte.requires((at,)),
         decreases count - i,
     {
         // Both targets are little-endian. No alignment is required for the loads.
         let off = table_offset(i, count);
-        let kind = u32::from_le_bytes([bytes[off], bytes[off+1], bytes[off+2], bytes[off+3]]);
+        let kind = u32::from_le_bytes([byte(off), byte(off+1), byte(off+2), byte(off+3)]);
         let j = off + 40;
-        let sz = u64::from_le_bytes([bytes[j], bytes[j+1], bytes[j+2], bytes[j+3],
-                                    bytes[j+4], bytes[j+5], bytes[j+6], bytes[j+7]]);
+        let sz = u64::from_le_bytes([byte(j), byte(j+1), byte(j+2), byte(j+3),
+                                    byte(j+4), byte(j+5), byte(j+6), byte(j+7)]);
         stack = default_stack(stack, kind, sz as usize);
         i += 1;
     }
