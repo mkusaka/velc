@@ -45,6 +45,7 @@ import csv
 import functools
 import json
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -192,6 +193,7 @@ class Unit:
         self.hidden = [(k, kind[0]) for k, kind in self.hidden if kind]
         self.edges, self.guessed = {}, set()
         self.modules = {}
+        self.parents = collections.defaultdict(set)
         self.structs = collections.defaultdict(set)
         self.forward = collections.defaultdict(set)
         self.ghost = set()
@@ -200,6 +202,10 @@ class Unit:
             file = pathlib.PurePath(p)
             module = file.parent.name if file.stem == "mod" else file.stem
             self.modules[p] = {module, *source.names.mounted[p]}
+            for child, at, around, _ in source.facts[p]["modules"]:
+                home = file.parent if at or file.stem in ("lib", "standalone", "mod") else file.with_suffix("")
+                for relative in ([at] if at else [child + ".rs", child + "/mod.rs"]):
+                    self.parents[posixpath.normpath(home.joinpath(*around, relative))].add(p)
             for name in re.findall(r"\bstruct\s+(\w+)", everything.plain[p]):
                 self.structs[name].add(p)
             for f in source.facts[p]["functions"]:
@@ -341,6 +347,22 @@ class Unit:
             result |= qualified or typed or possible
         return result
 
+    def inherited(self, p, parts, seen=()):
+        """Follow the parent's imports in `super::alias::f` and `use super::*`."""
+        if p in seen:
+            return {parts}
+        explicit = parts[0] == "super" and len(parts) > 1
+        if not explicit and "super::*" not in self.imports[p].get("*", ()):
+            return {parts}
+        head, *tail = parts[1:] if explicit else parts
+        found = set()
+        for parent in self.parents[p]:
+            for full in self.imports[parent].get(head, ()):
+                found |= self.inherited(parent, (*full.split("::"), *tail), (*seen, p))
+            if any(k[0] == parent for k in self.by_name.get(head, ())):
+                found.add(parts)
+        return found or {parts}
+
     def resolve(self, key, word):
         """Keep the qualifier. A module's free function is not an impl in its file."""
         p = key[0]
@@ -354,11 +376,13 @@ class Unit:
             nearby = {k for k in self.by_name[short] if k[0] == p and (not self.owner(k) or
                       self.owner(k) in local and self.owner(k)[:1].islower())}
             if paths and all("::" in full for full in paths):
-                return nearby.union(*(self.resolve(key, full) for full in paths))
+                return nearby.union(*(self.resolve(key, "::".join(parts)) for full in paths
+                                      for parts in self.inherited(p, tuple(full.split("::")))))
             return nearby | {k for k in source.meant(self.by_name, p, word) if k[0] != p and not self.owner(k)}
         root, *rest = module.split("::")
         prefixes = self.imports[p].get(root, {root})
-        paths = [full.split("::") + rest for full in prefixes if full.split("::")[0] not in LIBRARIES - {"Self"}]
+        paths = {parts for full in prefixes for parts in self.inherited(p, (*full.split("::"), *rest))
+                 if parts[0] not in LIBRARIES - {"Self"}}
         if not paths:
             return set()
         found = set()
@@ -897,8 +921,11 @@ def resolution_test(rows):
     """Plant collisions in two modules that the same unit ships."""
     here, there = (f"crates/velc-base/src/{name}.rs" for name in ("auxv", "alone"))
     plants = {
+        "crates/velc-base/src/lib.rs": "\nuse crate::alone::planted as forwarded;\n",
         here: """
 use crate::alone::{self as other, Far, planted as imported};
+use super::forwarded;
+fn by_parent() { forwarded(); }
 struct Near;
 impl Near {
     fn make() -> Self { Self::again() }
@@ -939,6 +966,7 @@ pub fn planted() {}
              "by_type": {(there, "Far::make")}, "Near::make": {(here, "Near::again")},
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
     cases["both"] = cases["shadow"] = cases["ambiguous"]
+    cases["by_parent"] = {(there, "planted")}
     cases["field"] = {(there, "Far::check")}
     cases["nested"] = {(here, "left::Same::make"), (here, "right::Same::probe")}
     keys = {all_.function(k)["path"]: k for k in unit.there if k[0] == here}
