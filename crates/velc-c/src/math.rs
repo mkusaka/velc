@@ -391,3 +391,23 @@ extern "C" fn cube_seed80(word: u32) -> u32 {
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("cbrt80.S"),cube_plan=sym cube_plan80,cube_seed=sym cube_seed80);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn sinh_route(se: u16, w: u32) -> u32 {
+    velc_math::hyper80::sinh_route(se, w)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn cosh_route(se: u16, w: u32) -> u32 {
+    velc_math::hyper80::cosh_route(se, w)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn tanh_route(se: u16, w: u32) -> u32 {
+    velc_math::hyper80::tanh_route(se, w)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(
+    include_str!("hyper80.S"),
+    sinh_route=sym sinh_route,
+    cosh_route=sym cosh_route,
+    tanh_route=sym tanh_route
+);

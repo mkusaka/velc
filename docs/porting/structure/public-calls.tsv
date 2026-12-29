@@ -116,11 +116,11 @@ crates/velc-invhyper/src/standalone.rs	acoshf	logf	src/math/acoshf
 crates/velc-invhyper/src/standalone.rs	asinhf	logf	src/math/asinhf	
 crates/velc-lgammar/src/binary32_aarch64.rs	ln	logf		lgammar
 crates/velc-lgammar/src/lgammar.S	__lgammaf_r	logf		lgammar
-crates/velc-hyper80/src/hyper80.S	sinhl	expl	src/math/sinhl	
-crates/velc-hyper80/src/hyper80.S	sinhl	expm1l	src/math/sinhl	
-crates/velc-hyper80/src/hyper80.S	coshl	expl	src/math/coshl	
-crates/velc-hyper80/src/hyper80.S	coshl	expm1l	src/math/coshl	
-crates/velc-hyper80/src/hyper80.S	tanhl	expm1l	src/math/tanhl	
+crates/velc-c/src/hyper80.S	sinhl	expl	src/math/sinhl	
+crates/velc-c/src/hyper80.S	sinhl	expm1l	src/math/sinhl	
+crates/velc-c/src/hyper80.S	coshl	expl	src/math/coshl	
+crates/velc-c/src/hyper80.S	coshl	expm1l	src/math/coshl	
+crates/velc-c/src/hyper80.S	tanhl	expm1l	src/math/tanhl	
 crates/velc-cexp/src/csinh.rs	hypcos64	sinh		cexp
 crates/velc-cexp/src/csinh.rs	hyper64	sinh		cexp
 crates/velc-cexp/src/ctanh.rs	tanh64	sinh		cexp

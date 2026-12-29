@@ -2851,6 +2851,7 @@ X86_64_ROWS = [
     ("velc-math", "log80.rs", "small_log1p", "let r=(high & 0x7fff_ffff)<=0x3ffd_9400;", "let r=(high & 0x7fff_ffff)<=0x3ffd_9300;"),
     ("velc-math", "cbrt80.rs", "cube_plan", "let q=shifted/3;", "let q=shifted/2;"),
     ("velc-math", "exp80.rs", "exp_route", "if e<0x3fdf {0}", "if e<0x3ef0 {0}"),
+    ("velc-math", "hyper80.rs", "tanh_route", "w>0x8c9f53d5 {if e>=0x4004 {3}", "w>=0x8c9f53d5 {if e>=0x4004 {3}"),
     ("velc-math", "fma80.rs", "fma80_spread", ".wrapping_sub(ez)", ".wrapping_add(ez)"),
     ("velc-math", "rem80.rs", "quotient_magnitude", "let q=((status>>9)&1)", "let q=((status>>14)&1)"),
     ("velc-math", "select80.rs", "route", "if (xs>>15==0)==(k==1) {1}else{2}", "if (xs>>15==0)==(k==1) {2}else{1}"),

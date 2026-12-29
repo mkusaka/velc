@@ -17,6 +17,8 @@ pub mod fma80;
 pub mod fmaf;
 pub mod fmod;
 pub mod hyper;
+#[cfg(target_arch = "x86_64")]
+pub mod hyper80;
 pub mod log;
 #[cfg(target_arch = "x86_64")]
 pub mod log80;

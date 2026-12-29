@@ -32,7 +32,7 @@ FLAGS = ["-Ctarget-feature=-outline-atomics", "--crate-type=lib", "-Cpanic=abort
 # "quad" unit provides every long double function instead.
 NOT_APPLICABLE = {
     "gamma80", "pow80", "trig80",
-    "hypot80", "round80", "x87round", "hyper80", "invhyper80",
+    "hypot80", "round80", "x87round", "invhyper80",
     "lgammal",
 }
 # Units that are no member of the archive of x86_64: unit name to crate name.

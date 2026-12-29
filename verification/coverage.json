@@ -9868,9 +9868,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "hyper80::sinh_route",
-      "hyper80::tanh_route",
-      "hyper80::cosh_route"
+      "velc_math::hyper80::sinh_route",
+      "velc_math::hyper80::tanh_route",
+      "velc_math::hyper80::cosh_route"
     ],
     "property": "Actual sign/exponent and high-significand cutoffs select the correct pinned normal/near-zero/scale/saturation branches.",
     "trust": "Native x87, owned exp operations, ABI, masked status and approximations are measured; pinned sinhl has explicit known numerical divergences.",

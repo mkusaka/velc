@@ -134,7 +134,6 @@ units = {
     "cexp": (20, {"":"route route64 scale","csinh":"rotate_sign hyper_route","ctanh":"tanh_route flipped","catan":"atanh_rotate64 atanh_enter32 atanh_leave32","casin":"lower_lip"}),
     "exp10": (5, {"":"index64 index32 exp10l_slot"}),
     "invhyper80": (3, {"":"asinh_route acosh_route atanh_route"}),
-    "hyper80": (4, {"":"sinh_route cosh_route tanh_route"}),
     "cpow": (3, {"":"kind box_inf drop_nan"}),
     "erf": (8, {"":"regions tail_region split32 split64 erf80_key"}),
     "csqrt": (9, {"":"complex_kind sign64 sign32 unpack32 pack32"}),
@@ -586,7 +585,7 @@ crate_words = {
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
     "velc-c/src/quotient_entry.rs": {"unsafe": 4, "no_mangle": 1, "extern": 1},
-    "velc-c/src/math.rs": {"unsafe": 46, "no_mangle": 38, "extern": 51, "global_asm!": 11, "include_str!": 9, "asm!": 1},
+    "velc-c/src/math.rs": {"unsafe": 46, "no_mangle": 38, "extern": 54, "global_asm!": 12, "include_str!": 10, "asm!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
@@ -691,7 +690,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (247, MATH),
-                ("velc-math", "x86_64"): (273, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
+                ("velc-math", "x86_64"): (277, MATH + " hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-c", m): (12, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 
