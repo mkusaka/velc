@@ -70,7 +70,7 @@ pub unsafe extern "C" fn ctermid(out: *mut c_char,
 ) -> (r: *mut c_char)
     requires out@.addr != 0 ==> *old(slot) is Some && old(slot)->0.ptr() == out as *mut [u8; 9],
     ensures if out@.addr == 0 {
-        r == CTERMID_PATH.as_ptr() as *mut c_char && *final(slot) == *old(slot)
+        r == &CTERMID_PATH as *const [u8; 9] as *mut c_char && *final(slot) == *old(slot)
     } else {
         &&& r == out && *final(slot) is Some && final(slot)->0.ptr() == out as *mut [u8; 9]
         &&& final(slot)->0.is_init()
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn ctermid(out: *mut c_char,
     },
 {
     if out.addr() == 0 {
-        CTERMID_PATH.as_ptr() as *mut c_char
+        &CTERMID_PATH as *const [u8; 9] as *mut c_char
     } else {
         ptr_mut_write(out as *mut [u8; 9], Tracked(slot.tracked_borrow_mut()), ctermid_bytes());
         out
