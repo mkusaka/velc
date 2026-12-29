@@ -15,7 +15,6 @@ import sys
 
 CRATES = Path(__file__).resolve().parents[1] / "crates"
 units = {
-    "cancel": (3, {"": "bypass interrupted terminates"}),
     "cryptmd5": (45, {"legacy": "padding_position step crypt formatted value healthy __crypt_md5", "common": "encode Line::push Line::append Line::digits Line::close Line::groups", "digest": "clear"}),
     "cryptsha256": (71, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha256",
                          "sha": "begins digits salt parse repeat hash formatted crypt healthy answer",
@@ -563,6 +562,8 @@ LOCKS = (
 WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
                    r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
 crate_words = {
+    "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
+    "velc-c/src/pthread.rs": {"unsafe": 3, "extern": 1, "no_mangle": 1, "global_asm!": 1},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
@@ -682,7 +683,7 @@ BOOT = ("Window::from Window::covers Image::writable headers map_at image ordina
 MATH = "sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
-crate_proofs = {**{("velc-thread", m): (2, "cancel_state::start_fields cancel_state::exit_fields") for m in ("aarch64", "x86_64")},
+crate_proofs = {**{("velc-thread", m): (5, "cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (137, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),

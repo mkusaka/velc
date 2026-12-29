@@ -1,4 +1,3 @@
-#![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Cancellable syscall entry shared by every cancellation point.
 //!
@@ -50,11 +49,7 @@ fn terminates(mode:u8,asynchronous:u8)->(r:bool)
 global_asm!(include_str!("gate_x86_64.S"));
 #[cfg(target_arch = "aarch64")]
 global_asm!(include_str!("gate_aarch64.S"));
-global_asm!(
-    ".hidden __velc_syscall_cp",
-    ".hidden __velc_cancel",
-    ".hidden __velc_cancel_exit"
-);
+global_asm!(".hidden __velc_cancel", ".hidden __velc_cancel_exit");
 
 unsafe extern "C" {
     fn __velc_cp_gate(
@@ -117,8 +112,8 @@ unsafe fn direct(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
 /// # Safety
 /// The arguments satisfy the memory contract of the selected operation, and
 /// the caller tolerates its frame being abandoned by a cancelled thread.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_syscall_cp(
+#[inline]
+pub unsafe fn syscall_cp(
     op: usize,
     a: usize,
     b: usize,
@@ -160,7 +155,7 @@ unsafe extern "C" fn __velc_syscall_cp(
         own.pending.load(SeqCst),
         own.disable.load(Relaxed),
     ) {
-        return __velc_cancel();
+        return cancel();
     }
     result
 }
@@ -168,6 +163,11 @@ unsafe extern "C" fn __velc_syscall_cp(
 /// Act on a due request of the calling thread.
 #[unsafe(no_mangle)]
 extern "C" fn __velc_cancel() -> usize {
+    cancel()
+}
+
+#[inline]
+fn cancel() -> usize {
     let own = state();
     if terminates(own.disable.load(Relaxed), own.asynchronous.load(Relaxed)) {
         let exit = __velc_cancel_exit.load(Acquire);

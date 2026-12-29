@@ -376,7 +376,7 @@ WRONG = [
     (WAIT, "struct Waiter {", "struct Other {\n    word: AtomicU32,\n}\nstruct Waiter {"),
     (SEM, "    waiters: PAtomicU32,", "    waiters: PAtomicU32,\n    other: AtomicU32,"),
     ("velc-lock/src/vm.rs", "static WORDS: ", "fn other() {\n    let _ = &WORDS;\n}\nstatic WORDS: "),
-    ("velc-cancel/src/gate_x86_64.S", ".text", ".text\n    lock incl (%rdi)"),
+    ("velc-thread/src/gate_x86_64.S", ".text", ".text\n    lock incl (%rdi)"),
 ]
 
 

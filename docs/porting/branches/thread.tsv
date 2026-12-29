@@ -3,9 +3,9 @@ src/thread/__lock.c:__lock	velc-lock/src/sleeping.rs:Lock::acquire	9	intended: a
 src/thread/__lock.c:__unlock	velc-lock/src/sleeping.rs:Lock::release	2	intended: another protocol (verification/README.md)	verification/orders.py	a new process starts with free locks as in musl
 src/thread/__set_thread_area.c:__set_thread_area	velc-rt/src/lib.rs:init_tls	0	same	every program	
 src/thread/x86_64/__set_thread_area.s:__set_thread_area	velc-rt/src/lib.rs:init_tls	0	same	every program	x86-64 only, not run here
-src/thread/__syscall_cp.c:sccp	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	
-src/thread/aarch64/syscall_cp.s:__syscall_cp_asm	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	
-src/thread/x86_64/syscall_cp.s:__syscall_cp_asm	velc-cancel/src/standalone.rs:__velc_syscall_cp	0	same	tests/aarch64/gaps/points.c	run by CI only
+src/thread/__syscall_cp.c:sccp	velc-thread/src/cancel.rs:syscall_cp	0	same	tests/aarch64/gaps/points.c	
+src/thread/aarch64/syscall_cp.s:__syscall_cp_asm	velc-thread/src/cancel.rs:syscall_cp	0	same	tests/aarch64/gaps/points.c	
+src/thread/x86_64/syscall_cp.s:__syscall_cp_asm	velc-thread/src/cancel.rs:syscall_cp	0	same	tests/aarch64/gaps/points.c	run by CI only
 src/thread/__timedwait.c:__futex4_cp	velc-sem/src/standalone.rs:futex_wait	9	fixed fix(sem): go on after a handler with SA_RESTART	tests/aarch64/gaps/locks.c	every wait was compared: cond, mutex, rwlock, barrier and join did it right
 src/thread/__timedwait.c:__timedwait_cp	velc-sem/src/standalone.rs:futex_wait	11	fixed fix(sem): go on after a handler with SA_RESTART	tests/aarch64/gaps/locks.c	every wait was compared: cond, mutex, rwlock, barrier and join did it right
 src/thread/__timedwait.c:__timedwait	velc-wait/src/standalone.rs:wait_with	0	same	tests/aarch64/gaps/locks.c	

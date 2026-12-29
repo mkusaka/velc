@@ -116,7 +116,6 @@ STATIC = {
     "cryptmd5": "cryptmd5",
     "cryptsha256": "cryptsha256",
     "cryptsha512": "cryptsha512",
-    "cancel": "cancel",
     "sysadmin": "sysadmin",
     "setxid": "setxid",
     "clone": "clone",

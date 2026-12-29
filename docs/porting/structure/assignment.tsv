@@ -5,7 +5,6 @@ unit atan	velc-math	3	13
 unit avl	velc-misc	3	21		trees of the caller; only programs use it
 unit bessel0	velc-math	3	14		
 unit besseln	velc-math	3	14		
-unit cancel	velc-thread	2	5	cancel	
 unit cat	velc-text	3	17		
 unit cbrt80	velc-math	3	12		
 unit cexp	velc-math	3	14		

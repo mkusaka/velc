@@ -644,12 +644,23 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     hooks = {w for k, w in place if k == "hook"}
     double = {n for (n, _), u in several.items() if len({place[defined(x, n)] for x in u if ("unit", x) in place}) > 1} if not wrong else hooks
     wrong += [f"two crates define it: {n}" for n in sorted(double - hooks)] + [f"is no hook: {n}" for n in sorted(hooks - double)]
+    # A private entry used by unmoved units has the dependency of the Rust
+    # function it forwards to. Check both the forwarding body and ELF visibility.
+    bridges = {"__velc_syscall_cp": ("cancel", "syscall_cp", "op, a, b, c, d, e, f")}
+    for name, (part, target, args) in bridges.items():
+        body = rf'fn {name}\([^)]*\)\s*-> usize\s*\{{\s*unsafe \{{ velc_thread::{part}::{target}\({args}\) \}}\s*\}}'
+        if not re.search(body, code("crates/velc-c/src/pthread.rs")):
+            wrong.append(f"not a forwarding entry: {name}")
+        for arch, objects in symbols.items():
+            if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
+                wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
+        place["bridge", name], step["bridge", name], module["bridge", name] = "velc-thread", 5, part
     needs = collections.defaultdict(set)
     for unit, other, kind, name, _, how in links:
         if kind == "call" and how != "compiler" and name not in hooks:
             if name in HEAP and not name.startswith("__velc_"):
                 continue
-            to = defined(other, name)
+            to = ("bridge", name) if other == "velc-c" and name in bridges else defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
             calls = {(p, who, name) for p in said for who in sayers(p, name, False)} if other == "velc-c" else set()
             if calls and calls <= public:

@@ -436,12 +436,12 @@ __velc_attr_init	aarch64	pattr	code	-	velc_pattr::live_defaults
 __velc_attr_init	x86_64	pattr	code	-	velc_pattr::live_defaults
 __velc_calloc	aarch64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
 __velc_calloc	x86_64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
-__velc_cancel	aarch64	cancel	code	-	!pointer-call __velc_cancel_exit
-__velc_cancel	x86_64	cancel	code	-	!pointer-call __velc_cancel_exit
+__velc_cancel	aarch64	velc_thread	code	-	!pointer-call __velc_cancel_exit
+__velc_cancel	x86_64	velc_thread	code	-	!pointer-call __velc_cancel_exit
 __velc_cancel_checkpoint	aarch64	thread	code	-	__pthread_exit
 __velc_cancel_checkpoint	x86_64	thread	code	-	__pthread_exit
-__velc_cancel_exit	aarch64	cancel	data	-	-
-__velc_cancel_exit	x86_64	cancel	data	-	-
+__velc_cancel_exit	aarch64	velc_thread	data	-	-
+__velc_cancel_exit	x86_64	velc_thread	data	-	-
 __velc_cancel_lease_fork_child	aarch64	runtime	data	-	-
 __velc_cancel_lease_fork_child	x86_64	runtime	data	-	-
 __velc_cancel_lease_self	aarch64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK
@@ -467,14 +467,14 @@ __velc_clone_raw	x86_64	clone	code	-	!pointer-call !system-call
 __velc_close_plain	aarch64	runtime	code	-	!system-call
 __velc_close_plain	x86_64	runtime	code	-	!system-call
 __velc_copy_sign80	x86_64	velc_c	code	-	-
-__velc_cp_begin	aarch64	cancel	code	__velc_cp_gate	!system-call __velc_cp_cancel
-__velc_cp_begin	x86_64	cancel	code	__velc_cp_gate	!system-call __velc_cp_cancel
-__velc_cp_cancel	aarch64	cancel	code	-	__velc_cancel
-__velc_cp_cancel	x86_64	cancel	code	-	__velc_cancel
-__velc_cp_end	aarch64	cancel	code	-	-
-__velc_cp_end	x86_64	cancel	code	-	-
-__velc_cp_gate	aarch64	cancel	code	__velc_cp_begin	!system-call __velc_cp_cancel
-__velc_cp_gate	x86_64	cancel	code	__velc_cp_begin	!system-call __velc_cp_cancel
+__velc_cp_begin	aarch64	velc_thread	code	__velc_cp_gate	!system-call __velc_cp_cancel
+__velc_cp_begin	x86_64	velc_thread	code	__velc_cp_gate	!system-call __velc_cp_cancel
+__velc_cp_cancel	aarch64	velc_thread	code	-	__velc_cancel
+__velc_cp_cancel	x86_64	velc_thread	code	-	__velc_cancel
+__velc_cp_end	aarch64	velc_thread	code	-	-
+__velc_cp_end	x86_64	velc_thread	code	-	-
+__velc_cp_gate	aarch64	velc_thread	code	__velc_cp_begin	!system-call __velc_cp_cancel
+__velc_cp_gate	x86_64	velc_thread	code	__velc_cp_begin	!system-call __velc_cp_cancel
 __velc_current_zone_name	aarch64	timezone	code	-	!system-call __tzname __velc_civil_utc_name __velc_timezone_lock getenv velc_lock::sleeping::wait velc_timezone::ZONE velc_timezone::follow
 __velc_current_zone_name	x86_64	timezone	code	-	!system-call __tzname __velc_civil_utc_name __velc_timezone_lock getenv velc_lock::sleeping::wait velc_timezone::ZONE velc_timezone::follow
 __velc_dec80_deeper_split	x86_64	strtod	code	-	__velc_dec80_near_min_split
@@ -725,8 +725,8 @@ __velc_strtold80	x86_64	strtod	code	-	__errno_location feraiseexcept strlen velc
 __velc_synccall	aarch64	setxid	code	-	!pointer-call !system-call pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall	x86_64	setxid	code	-	!pointer-call !system-call __velc_synccall_return pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLBACK velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall_return	x86_64	setxid	code	-	!system-call
-__velc_syscall_cp	aarch64	cancel	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
-__velc_syscall_cp	x86_64	cancel	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+__velc_syscall_cp	aarch64	velc_c	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+__velc_syscall_cp	x86_64	velc_c	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 __velc_syscall_return	aarch64	linux	code	-	__errno_location
 __velc_syscall_return	x86_64	linux	code	-	__errno_location
 __velc_syslog_fork_gate	aarch64	process	code	-	-

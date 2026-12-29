@@ -8,7 +8,7 @@ canary	40	8	rt
 tid	48	4	thread_unit	rt alloc stdio wait thread_meta sysadmin lock
 errno	52	4	rt	
 phase	56	4	thread_unit	rt thread_meta
-cancel	60	12	thread_unit	cancel thread
+cancel	60	12	thread_unit	thread
 stack_map	72	8	thread_unit	
 stack_length	80	8	thread_unit	
 stack_top	88	8	thread_unit	rt thread_meta

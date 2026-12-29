@@ -2,4 +2,5 @@
 
 //! The thread record and its users.
 
+pub mod cancel;
 pub mod cancel_state;
