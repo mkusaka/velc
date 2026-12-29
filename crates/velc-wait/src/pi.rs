@@ -64,7 +64,7 @@ pub(super) fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -
 // No live owner remains, or the normal (non-error-checking) owner attempts
 // to relock itself. An unrelated futex, local to this thread, cannot wake
 // another program's waiter or alter kernel ownership of the PI word.
-#[inline(always)]
+#[inline(never)]
 pub(super) fn wait_deadline(ts: *const Timespec) -> i32 {
     let never = AtomicU32::new(0);
     loop {
