@@ -21,7 +21,6 @@ __errno_location	crates/velc-posix/src/posix.rs
 __errno_location	crates/velc-posixmq/src/standalone.rs
 __errno_location	crates/velc-process/src/standalone.rs
 __errno_location	crates/velc-scan/src/lib.rs
-__errno_location	crates/velc-sigwait/src/standalone.rs
 __errno_location	crates/velc-stdio/src/compat_cvt.rs
 __errno_location	crates/velc-stdio/src/monetary.rs
 __errno_location	crates/velc-stdio/src/streams.rs

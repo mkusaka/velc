@@ -324,10 +324,10 @@ src/signal/sigrtmax.c:__libc_current_sigrtmax	velc-c/src/signal.rs:__libc_curren
 src/signal/sigrtmin.c:__libc_current_sigrtmin	velc-c/src/signal.rs:__libc_current_sigrtmin	0	same	none: no branch to reach	
 src/signal/sigset.c:sigset	velc-signal/src/standalone.rs:sigset	7	same	tests/signal/xsi.c	
 src/signal/sigsetjmp_tail.c:__sigsetjmp_tail	velc-jump/src/jump.S:-	2	same	none: read only	
-src/signal/sigsuspend.c:sigsuspend	velc-sigwait/src/standalone.rs:sigsuspend	0	same	tests/aarch64/gaps/aio.c	
-src/signal/sigtimedwait.c:sigtimedwait	velc-sigwait/src/standalone.rs:sigtimedwait	10	same	tests/aarch64/gaps/points.c	
-src/signal/sigwait.c:sigwait	velc-sigwait/src/standalone.rs:sigwait	1	same	tests/aarch64/gaps/points.c	
-src/signal/sigwaitinfo.c:sigwaitinfo	velc-sigwait/src/standalone.rs:sigwaitinfo	0	same	tests/aarch64/gaps/points.c	
+src/signal/sigsuspend.c:sigsuspend	velc-thread/src/sigwait.rs:sigsuspend	0	same	tests/aarch64/gaps/aio.c	
+src/signal/sigtimedwait.c:sigtimedwait	velc-thread/src/sigwait.rs:sigtimedwait	10	same	tests/aarch64/gaps/points.c	
+src/signal/sigwait.c:sigwait	velc-thread/src/sigwait.rs:sigwait	1	same	tests/aarch64/gaps/points.c	
+src/signal/sigwaitinfo.c:sigwaitinfo	velc-thread/src/sigwait.rs:sigwaitinfo	0	same	tests/aarch64/gaps/points.c	
 src/stat/__xstat.c:__fxstat	velc-posix/src/posix.rs:__fxstat	0	same	tests/xstat/fixture.c	
 src/stat/__xstat.c:__fxstatat	velc-posix/src/posix.rs:__fxstatat	0	same	tests/xstat/fixture.c	
 src/stat/__xstat.c:__lxstat	velc-posix/src/posix.rs:__lxstat	0	same	tests/xstat/fixture.c	

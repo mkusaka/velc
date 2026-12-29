@@ -70,3 +70,4 @@ crates/velc-signal/src/standalone.rs	change_legacy_mask	sigprocmask		signal
 crates/velc-signal/src/standalone.rs	sigpause	sigprocmask		signal
 crates/velc-signal/src/standalone.rs	sigset	sigprocmask		signal
 crates/velc-stdio/src/popen.rs	run	sigprocmask		stdio
+crates/velc-signal/src/standalone.rs	sigpause	sigsuspend		signal

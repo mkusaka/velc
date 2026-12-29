@@ -843,10 +843,10 @@ src/signal/sigrtmax	__libc_current_sigrtmax	velc_c	-	velc_c=4
 src/signal/sigrtmin	__libc_current_sigrtmin	velc_c	-	velc_c=4
 src/signal/sigset	sigset	signal	-	signal=29
 src/signal/sigsetjmp_tail	-	-	-	-
-src/signal/sigsuspend	sigsuspend	sigwait	-	sigwait=4
-src/signal/sigtimedwait	sigtimedwait	sigwait	-	sigwait=4
-src/signal/sigwait	sigwait	sigwait	-	sigwait=4
-src/signal/sigwaitinfo	sigwaitinfo	sigwait	-	sigwait=4
+src/signal/sigsuspend	sigsuspend	velc_c	-	velc_c=4
+src/signal/sigtimedwait	sigtimedwait	velc_c	-	velc_c=4
+src/signal/sigwait	sigwait	velc_c	-	velc_c=4
+src/signal/sigwaitinfo	sigwaitinfo	velc_c	-	velc_c=4
 src/stat/__xstat	__fxstat __fxstatat __lxstat __xmknod __xmknodat __xstat	dirfd posix	-	dirfd=57 posix=57
 src/stat/chmod	chmod	posix	-	posix=57
 src/stat/fchmod	fchmod	dirfd	-	dirfd=57

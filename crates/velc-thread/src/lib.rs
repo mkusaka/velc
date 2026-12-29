@@ -7,3 +7,4 @@ pub mod cancel;
 pub mod cancel_state;
 pub mod keys;
 pub mod mask;
+pub mod sigwait;

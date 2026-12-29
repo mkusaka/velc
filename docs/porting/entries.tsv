@@ -3232,14 +3232,14 @@ sigset	aarch64	signal	code	-	__errno_location __sigaction sigprocmask
 sigset	x86_64	signal	code	-	__errno_location __sigaction sigprocmask
 sigsetjmp	aarch64	jump	code	__sigsetjmp	__setjmp __sigsetjmp_tail
 sigsetjmp	x86_64	jump	code	__sigsetjmp	__setjmp __sigsetjmp_tail
-sigsuspend	aarch64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigsuspend	x86_64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigtimedwait	aarch64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigtimedwait	x86_64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigwait	aarch64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigwait	x86_64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigwaitinfo	aarch64	sigwait	code	-	__errno_location __velc_syscall_cp
-sigwaitinfo	x86_64	sigwait	code	-	__errno_location __velc_syscall_cp
+sigsuspend	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigsuspend	x86_64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigtimedwait	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigtimedwait	x86_64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigwait	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigwait	x86_64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigwaitinfo	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
+sigwaitinfo	x86_64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
 sin	aarch64	trig	code	-	velc_trig::trig
 sin	x86_64	trig	code	-	velc_trig::trig
 sincos	aarch64	trig	code	-	velc_trig::large velc_trig::medium
