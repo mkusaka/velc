@@ -433,11 +433,22 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char,
     let p = ptr_ref(m.with_addr(m.addr() + 24) as *const Raw<c_char>, Tracked(field)).0;
     let b = Text::known(p as *const u8, Ghost(n), Tracked(options));
     let key_text = Text::known(key as *const u8, Ghost(k), Tracked(name));
-    match locate(b.slice(), key_text.slice()) {
+    let text = b.slice();
+    let needle = key_text.slice();
+    match locate(text, needle) {
         Some(i) => {
-            broadcast use vstd::layout::layout_of_primitives;
+            broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
+            assert(text.len() == n && needle.len() == k);
+            assert(i + k <= n);
             assert(caller::width::<u8>() == 1);
-            p.with_addr(p.addr() + i)
+            assert(p@.addr + n + 1 <= usize::MAX);
+            assert(i == 0 || options.map[i - 1].value() == 44);
+            assert forall|j: int| 0 <= j < k implies #[trigger] name.map[j].value() == options.map[i + j].value() by {
+                assert(needle[j] == text[i + j]);
+            }
+            let answer = p.with_addr(p.addr() + i);
+            assert(answer@.addr == p@.addr + i && answer == p.with_addr(answer@.addr));
+            answer
         },
         None => ptr::null_mut(),
     }
