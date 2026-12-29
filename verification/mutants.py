@@ -1714,6 +1714,7 @@ ROWS = [
     ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
+    ("subopt", "standalone.rs", "getsubopt", "if found {", "if !found {"),
     ("subopt", "standalone.rs", "getsubopt", "caller::look(keys, i,", "caller::look(keys, i + 1,"),
     ("subopt", "standalone.rs", "getsubopt", "caller::put(p, at, 0,", "caller::put(p, at, 44,"),
     ("subopt", "standalone.rs", "getsubopt", "p.with_addr(p.addr() + v)", "p.with_addr(p.addr() + v + 1)"),

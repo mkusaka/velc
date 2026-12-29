@@ -29,7 +29,7 @@ units = {
     "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
     "makeshim": (8, {"":"index cap give ctermid_bytes ctermid"}),
-    "subopt": (7, {"":"first cursor prefix match_key getsubopt"}),
+    "subopt": (8, {"":"first cursor prefix match_key getsubopt"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
     "mntent": (20, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate hasmntopt"}),
