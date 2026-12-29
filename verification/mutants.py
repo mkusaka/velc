@@ -1093,6 +1093,8 @@ ROWS = [
     ("stdio", "reads.rs", "put_byte", "{ c as i32 } else", "{ 0 } else"),
     ("stdio", "reads.rs", "put_line", "{ -1 } else { 0 }", "{ -1 } else { 1 }"),
     ("stdio", "streams.rs", "write_count", "io_count(size, count)", "io_count(size, size)"),
+    ("stdio", "streams.rs", "__velc_raw_fwrite", "else { return 0; }", "else { return count; }"),
+    ("stdio", "streams.rs", "__velc_raw_fwrite", "p, n, size, count", "p, n, count, size"),
     ("stdio", "streams.rs", "__velc_raw_fputc", ".put_byte(c as u8)", ".put_byte(0)"),
     ("stdio", "streams.rs", "__velc_raw_fputs", ".put_string(s)", ".put_string(core::ptr::null())"),
     ("stdio", "streams.rs", "__velc_raw_putc", "__velc_raw_fputc(c, stream)", "__velc_raw_fputc(0, stream)"),

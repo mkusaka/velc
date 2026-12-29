@@ -1,9 +1,6 @@
 //! perror leaves the orientation and the encoding of stderr alone.
 use super::{__errno_location, __velc_raw_fputc, __velc_raw_fwrite, ERROR};
-use core::{
-    ffi::{CStr, c_char, c_void},
-    ptr,
-};
+use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn strerror(e: i32) -> *const u8;
@@ -28,7 +25,6 @@ pub unsafe extern "C" fn perror(msg: *const c_char) {
         let f = &ERROR;
         let _guard = f.lock.hold();
         let (mode, encoding) = (f.mode.get(), f.encoding.get());
-        let raw = ptr::from_ref(f).cast::<c_void>();
         let mut i = first(!msg.is_null() && *msg != 0);
         loop {
             if let Some(c) = sep(i) {
@@ -36,7 +32,7 @@ pub unsafe extern "C" fn perror(msg: *const c_char) {
             } else {
                 let p = if i == 0 { msg } else { reason };
                 let len = CStr::from_ptr(p).to_bytes().len();
-                __velc_raw_fwrite(p.cast(), len, 1, raw);
+                __velc_raw_fwrite(p.cast(), len, 1, f);
             }
             let Some(n) = next(i) else { break };
             i = n;

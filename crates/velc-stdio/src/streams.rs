@@ -802,27 +802,21 @@ unsafe fn write_block(mut f: Stream<'_>, p: *const u8, n: usize, size: usize, co
     let done = f.output(p, n, unsafe { given(p, n) });
     (items(done, n, size, count), Ghost(done))
 }
-}
-/// Inlined into both entries of `fwrite`.
-///
+
 /// # Safety
-/// As `fwrite`, with the lock of the stream.
-#[inline(always)]
-unsafe fn write_items(p: *const c_void, size: usize, count: usize, stream: *const c_void) -> usize {
-    let Some(n) = write_count(size, count) else {
-        return 0;
-    };
-    // SAFETY: the product fits, and the caller supplies the bytes and the stream.
-    unsafe { write_block(Stream::new(file(stream)), p.cast(), n, size, count) }.0
-}
+/// The caller serializes this live FILE. For a product that fits, the bytes
+/// are readable and separate from the buffer. Overflow needs no input bytes.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fwrite(
-    p: *const c_void,
-    size: usize,
-    count: usize,
-    stream: *const c_void,
-) -> usize {
-    unsafe { write_items(p, size, count, stream) }
+pub unsafe extern "C" fn __velc_raw_fwrite(p: *const u8, size: usize, count: usize, stream: &File) -> (r: usize)
+    requires size as int * count <= isize::MAX ==>
+        super::buffer::reachable(p as *mut u8, 0, size as int * count),
+    ensures (size == 0 || size as int * count > isize::MAX) ==> r == 0,
+{
+    let Some(n) = write_count(size, count) else { return 0; };
+    // SAFETY: the product fits, and the caller supplies the bytes and the stream.
+    unsafe { write_block(Stream::new(stream), p, n, size, count) }.0
+}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fwrite(
@@ -831,9 +825,10 @@ pub unsafe extern "C" fn fwrite(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    with_lock!(
+    let p = p.cast::<u8>();
+    with_output!(
         stream,
-        write_items(p: *const c_void, size: usize, count: usize, stream: *const c_void) -> usize
+        __velc_raw_fwrite(p: *const u8, size: usize, count: usize) -> usize
     )
 }
 
@@ -1009,6 +1004,8 @@ pub extern "C" fn putchar(c: c_int) -> c_int {
     unsafe { fputc(c, ptr::from_ref(&OUTPUT).cast()) }
 }
 verus! {
+/// # Safety
+/// As for __velc_raw_fputc, the caller serializes this live FILE.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: &File) -> (r: c_int)
