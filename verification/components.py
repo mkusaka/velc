@@ -87,7 +87,6 @@ STATIC = {
     "bessel0": "bessel0",
     "besseln": "besseln",
     "cexp": "cexp",
-    "invhyper": "invhyper",
     "regex": "regex",
     "rng": "rng",
     "random": "random",

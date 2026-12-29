@@ -868,10 +868,10 @@ acos	aarch64	core	code	-	-
 acos	x86_64	core	code	-	-
 acosf	aarch64	core	code	-	-
 acosf	x86_64	core	code	-	-
-acosh	aarch64	invhyper	code	-	log log1p sqrt
-acosh	x86_64	invhyper	code	-	log log1p sqrt
-acoshf	aarch64	invhyper	code	-	log1pf logf sqrtf
-acoshf	x86_64	invhyper	code	-	log1pf logf sqrtf
+acosh	aarch64	velc_c	code	-	log log1p sqrt
+acosh	x86_64	velc_c	code	-	log log1p sqrt
+acoshf	aarch64	velc_c	code	-	log1pf logf sqrtf
+acoshf	x86_64	velc_c	code	-	log1pf logf sqrtf
 acoshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow acosh
 acoshl	x86_64	invhyper80	code	-	log1pl logl sqrtl velc_invhyper80::acosh_route
 acosl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::inverse::ratio
@@ -911,10 +911,10 @@ asin	aarch64	core	code	-	-
 asin	x86_64	core	code	-	-
 asinf	aarch64	core	code	-	-
 asinf	x86_64	core	code	-	-
-asinh	aarch64	invhyper	code	-	log log1p sqrt
-asinh	x86_64	invhyper	code	-	log log1p sqrt
-asinhf	aarch64	invhyper	code	-	log1pf logf sqrtf
-asinhf	x86_64	invhyper	code	-	log1pf logf sqrtf
+asinh	aarch64	velc_c	code	-	log log1p sqrt
+asinh	x86_64	velc_c	code	-	log log1p sqrt
+asinhf	aarch64	velc_c	code	-	log1pf logf sqrtf
+asinhf	x86_64	velc_c	code	-	log1pf logf sqrtf
 asinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow asinh
 asinhl	x86_64	invhyper80	code	-	log1pl logl sqrtl velc_invhyper80::asinh_route
 asinl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::inverse::ratio
@@ -933,10 +933,10 @@ atan2l	aarch64	quad	code	-	velc_quad::inverse::atan2
 atan2l	x86_64	x87round	code	-	-
 atanf	aarch64	atan	code	-	-
 atanf	x86_64	atan	code	-	-
-atanh	aarch64	invhyper	code	-	log1p
-atanh	x86_64	invhyper	code	-	log1p
-atanhf	aarch64	invhyper	code	-	log1pf
-atanhf	x86_64	invhyper	code	-	log1pf
+atanh	aarch64	velc_c	code	-	log1p
+atanh	x86_64	velc_c	code	-	log1p
+atanhf	aarch64	velc_c	code	-	log1pf
+atanhf	x86_64	velc_c	code	-	log1pf
 atanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub log1p
 atanhl	x86_64	invhyper80	code	-	log1pl velc_invhyper80::atanh_route
 atanl	aarch64	quad	code	-	velc_quad::inverse::atan

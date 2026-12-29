@@ -41,7 +41,6 @@ unit identity	velc-os	2	10
 unit ifaddr	velc-net	3	19		
 unit inotify	velc-os	2	8		
 unit intparse	velc-text	3	16		
-unit invhyper	velc-math	3	13		
 unit invhyper80	velc-math	3	15		
 unit ipc	velc-os	2	9		
 unit ldso	velc-ldso	3	22		

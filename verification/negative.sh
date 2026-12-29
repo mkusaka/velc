@@ -509,13 +509,12 @@ grep -q 'postcondition not satisfied' "$temp/hyper.stderr"
 echo 'PASS hyper intentional proof failure, no emitted object'
 
 # The pinned libc has a distinct binary32 negative acosh domain route.
-mkdir -p "$temp/invhyper"
-cp crates/velc-invhyper/src/standalone.rs "$temp/invhyper/"
-sed -i 's/else if h<c \&\& (!f || !neg) {1}/else if h<c {1}/' "$temp/invhyper/standalone.rs"
-! cmp -s crates/velc-invhyper/src/standalone.rs "$temp/invhyper/standalone.rs"
-if verus --output-json --compile --crate-name velc_invhyper --crate-type lib \
+work=$(stage_verifier_sources "$temp/invhyper" math)
+sed -i 's/else if h<c \&\& (!f || !neg) {1}/else if h<c {1}/' "$work/invhyper.rs"
+! cmp -s crates/velc-math/src/invhyper.rs "$work/invhyper.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/invhyper.o" "$temp/invhyper/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/invhyper.o" "$work/lib.rs" \
     >"$temp/invhyper.json" 2>"$temp/invhyper.stderr"; then exit 1; fi
 test ! -e "$temp/invhyper.o"
 grep -q 'postcondition not satisfied' "$temp/invhyper.stderr"

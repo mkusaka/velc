@@ -187,13 +187,51 @@ pub extern "C" fn tanhf(x: f32) -> f32 {
     velc_math::hyper::tanhf(x, |v| expm1f(v))
 }
 
+unsafe extern "C" {
+    fn log1p(x: f64) -> f64;
+    fn log1pf(x: f32) -> f32;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn asinh(x: f64) -> f64 {
+    velc_math::invhyper::asinh(x, |v| log(v), |v| sqrt(v), |v| unsafe { log1p(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn asinhf(x: f32) -> f32 {
+    velc_math::invhyper::asinhf(x, |v| logf(v), |v| sqrtf(v), |v| unsafe { log1pf(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acosh(x: f64) -> f64 {
+    velc_math::invhyper::acosh(x, |v| log(v), |v| sqrt(v), |v| unsafe { log1p(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acoshf(x: f32) -> f32 {
+    velc_math::invhyper::acoshf(x, |v| logf(v), |v| sqrtf(v), |v| unsafe { log1pf(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn atanh(x: f64) -> f64 {
+    velc_math::invhyper::atanh(x, |v| unsafe { log1p(v) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn atanhf(x: f32) -> f32 {
+    velc_math::invhyper::atanhf(x, |v| unsafe { log1pf(v) })
+}
+
+// The inverse hyperbolic functions must still call a program's replacement.
 defined! { sqrt }
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn sqrt(x: f64) -> f64 {
     velc_math::sqrt::root64(x)
 }
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn sqrtf(x: f32) -> f32 {
     velc_math::sqrt::root32(x)

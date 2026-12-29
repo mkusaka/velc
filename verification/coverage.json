@@ -7965,9 +7965,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "invhyper::split64",
-      "invhyper::split32",
-      "invhyper::asinh_route"
+      "velc_math::invhyper::split64",
+      "velc_math::invhyper::split32",
+      "velc_math::invhyper::asinh_route"
     ],
     "property": "Verified signed magnitude and disjoint tiny/log1p/log/large-log routes.",
     "trust": "x86 SSE arithmetic, status and accuracy of owned log, log1p and sqrt implementations are outside this proof.",
@@ -7980,9 +7980,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "invhyper::split64",
-      "invhyper::split32",
-      "invhyper::acosh_route"
+      "velc_math::invhyper::split64",
+      "velc_math::invhyper::split32",
+      "velc_math::invhyper::acosh_route"
     ],
     "property": "Verified precision-specific signed handling (nonmatching negative acosh and acoshf routes) and disjoint normalized/domain routes.",
     "trust": "x86 SSE arithmetic, status and accuracy of owned log, log1p and sqrt implementations are outside this proof.",
@@ -7995,9 +7995,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "invhyper::split64",
-      "invhyper::split32",
-      "invhyper::atanh_route"
+      "velc_math::invhyper::split64",
+      "velc_math::invhyper::split32",
+      "velc_math::invhyper::atanh_route"
     ],
     "property": "Verified signed magnitude and disjoint tiny, rational reconstruction and large/log1p zones.",
     "trust": "x86 SSE arithmetic, status and accuracy of owned log, log1p and sqrt implementations are outside this proof.",
