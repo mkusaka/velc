@@ -346,7 +346,7 @@ conjured = {
     ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
-    ("base", "heap"): 2, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
+    ("base", "heap"): 1, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
     ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("base", "caller"): 7, ("base", "auxv"): 2, ("base", "environment"): 2, ("scan", "text"): 2, ("bytes", "dup"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
@@ -358,7 +358,6 @@ conjured = {
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
     ("base", "errno"): {"Mine", "place", "load", "store"},
-    ("contract", "heap"): {"Rest"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
     ("sem", "standalone"): {"live", "fresh", "place", "store", "deadline", "word", "kernel_wait", "kernel_wake",
@@ -582,7 +581,7 @@ crate_words = {
     "velc-base/src/clock.rs": {"unsafe": 7},
     "velc-base/src/vdso.rs": {"unsafe": 42, "extern": 1, "verifier::external_body": 1, "transmute": 1},
     # malloc, realloc and free of C with their promises, and the arrays in their blocks
-    "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 2},
+    "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 1},
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
@@ -617,7 +616,6 @@ crate_words = {
                                "no_mangle": 1, "extern": 1, "global_asm!": 1},
     # The contracts between units. The base and allocator still include the declaration macros.
     "velc-base/src/errno.rs": {"verifier::external_body": 4, "uninterp": 1, "assume_new": 1, "unsafe": 2, "verifier::type_invariant": 1},
-    "velc-contract/src/heap.rs": {"verifier::external_body": 1, "uninterp": 2, "unsafe": 1},
     "velc-contract/src/lib.rs": {"unsafe": 6, "extern": 6, "assume_specification": 3},
     "velc-base/src/words.rs": {"uninterp": 2},
     # the line of the kernel and its two calls, which a unit makes with a macro
@@ -657,7 +655,7 @@ crate_words = {
 # The memory of a C caller, which the entries of most units use.
 CALLER = "caller::Room::copy caller::Room::copy_at caller::Room::get caller::Room::new caller::Room::of caller::Room::over caller::Room::pointers caller::Room::set caller::Room::split caller::Room::spot caller::Span::address caller::Span::advance caller::Span::item caller::Span::limits caller::Span::new caller::Span::room caller::Text::again caller::Text::bytes caller::Text::known caller::Text::limits caller::Text::new caller::Text::peek caller::Text::place caller::Text::skip caller::Text::span caller::at caller::at_mut caller::bytes caller::ended caller::extent caller::first_end caller::head caller::limited caller::look caller::loose caller::measured caller::put caller::regroup caller::string caller::tail"
 # Blocks of the C allocator, and the array that grows in one.
-BLOCKS = "heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
+BLOCKS = "heap::entry::request heap::boxed heap::unboxed heap::at heap::give_back heap::write heap::read heap::fresh heap::array heap::discard heap::byte heap::elements heap::placed heap::aligned heap::bytes heap::few heap::inside heap::obtain heap::resize heap::release heap::Block::nothing block::grow block::grown buffer::Buf::new buffer::Buf::filled buffer::Buf::reserve buffer::Buf::push buffer::Buf::extend buffer::Buf::pop buffer::Buf::truncate buffer::Buf::is_a_slice buffer::Buf::drop"
 # The auxiliary vector and the environment.
 START = "auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\

@@ -5,8 +5,7 @@ use velc_base::arch;
 use velc_base::caller;
 mod checks;
 use velc_base::errno;
-#[path = "../../velc-contract/src/heap.rs"]
-mod heap;
+use velc_base::heap;
 mod linux;
 mod locks;
 mod path;

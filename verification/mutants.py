@@ -42,7 +42,7 @@ import crates  # noqa: E402
 MEM, STRING, SORT, PATH = "velc-mem/src/", "velc-string/src/", "velc-sort/src/", "velc-path/src/"
 CRYPT = "velc-crypt/src/"
 LOCK, VM = "sleeping.rs", "vm.rs"
-ENTRY, HEAP = "velc-contract/src/lib.rs", "velc-contract/src/heap.rs"
+ENTRY = "velc-contract/src/lib.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
 QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
@@ -87,15 +87,15 @@ ROWS = [
     unsafe { __velc_open_plain(path, 0, 0) }
 }"""),
     # A caller uses a block that it did not get, for more bytes, or after it is gone.
-    ("iconv", HEAP, "boxed", "if block.addr() == 0 {", "if false {"),
-    ("iconv", HEAP, "boxed", "malloc(size_of::<T>(),", "malloc(1,"),
-    ("iconv", HEAP, None, "", """fn twice(p: *mut u64, Tracked(one): Tracked<One<u64>>)
+    ("velc-base", "heap.rs", "boxed", "if block.addr() == 0 {", "if false {"),
+    ("velc-base", "heap.rs", "boxed", "request::<T>(size_of::<T>())", "request::<T>(1)"),
+    ("velc-base", "heap.rs", None, "", """fn twice(p: *mut u64, Tracked(one): Tracked<One<u64>>)
     requires one.at(p), p@.addr != 0,
 {
     unboxed(p, Tracked(one));
     unboxed(p, Tracked(one));
 }"""),
-    ("iconv", HEAP, None, "", """fn stranger(p: *mut u8, Tracked(own): Tracked<Own>)
+    ("velc-base", "heap/entry.rs", None, "", """fn stranger(p: *mut u8, Tracked(own): Tracked<Own>)
 {
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
@@ -1363,7 +1363,7 @@ ROWS = [
     ("setxid", "standalone.rs", "larger", "ask(user, gid, list, next,", "ask(user, gid, list, next + 1,"),
     ("setxid", "standalone.rs", "larger", "Some(next) if next <= 0x3fff_ffff => next,", "Some(next) => next,"),
     ("setxid", "standalone.rs", "larger", "        before = next;\n", ""),
-    ("setxid", "standalone.rs", "larger", "        if answer.is_ok() {\n", "        unsafe { free(list, Tracked(Some(Own { bytes, rest }))) };\n        if answer.is_ok() {\n"),
+    ("setxid", "standalone.rs", "larger", "        if answer.is_ok() {\n", "        unsafe { release(list, Ghost(next as int * 4), Tracked(bytes), Tracked(right)) };\n        if answer.is_ok() {\n"),
     ("setxid", "standalone.rs", "larger", "assign(count, list,", "assign(next, list,"),
     ("setxid", "standalone.rs", "initgroups", "larger(user, gid, wanted, 32)", "larger(user, gid, wanted, 31)"),
     # From a review: groups that nobody wrote. The contracts before accepted it.
@@ -2533,7 +2533,7 @@ spec"""),
     ("termios", "standalone.rs", "__ptsname_r", "    if cap != 0 {", "    if e == 0 || cap == 0 {"),
     ("termios", "standalone.rs", "__ptsname_r", "room.set(n, 0);", "room.set(cap, 0);"),
     ("termios", "standalone.rs", "give", "Room::new(to as *mut u8, 20)", "Room::new(to as *mut u8, len)"),
-    ("linux", "path.rs", "saved", "malloc(path.len(),", "malloc(path.len() / 2,"),
+    ("linux", "path.rs", "saved", "request::<u8>(path.len())", "request::<u8>(path.len() / 2)"),
     ("linux", "path.rs", "saved", "    if at.addr() != 0 {", "    if path.len() != 0 {"),
     ("linux", "path.rs", "directory", "n == 0 || n > size || !checks", "n > size || !checks"),
     ("linux", "path.rs", "directory", "n > size ||", ""),
