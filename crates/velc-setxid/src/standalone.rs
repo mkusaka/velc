@@ -19,11 +19,7 @@ use vstd::raw_ptr::PointsToRaw;
 
 use gate::{error, publish, raw, word};
 use velc_base::gate;
-#[path = "../../velc-contract/src/heap.rs"]
-mod heap;
-#[cfg(verus_keep_ghost)]
-use heap::{Own, Place};
-use heap::{free, malloc};
+use velc_base::heap::{obtain, release};
 use velc_lock::threads::{Held, LIST, MODE};
 
 core::arch::global_asm!(
@@ -498,12 +494,11 @@ unsafe fn larger(user: *const c_char, gid: u32, wanted: i32, before: i32) -> i32
             Some(next) if next <= 0x3fff_ffff => next,
             _ => return -1,
         };
-        let tracked mut place = Place { own: None };
-        let list = malloc(next as usize * 4, Tracked(&mut place));
+        let (list, Tracked(memory)) = obtain::<u8>(next as usize * 4);
         if list.addr() == 0 {
             return -1;
         }
-        let tracked Own { mut bytes, rest } = place.own.tracked_unwrap();
+        let tracked (mut bytes, right) = memory.tracked_unwrap();
         let answer = unsafe { ask(user, gid, list, next, Tracked(&mut bytes)) };
         let done = match answer {
             Ok(count) => assign(count, list, Ghost(next as int), Tracked(&bytes)),
@@ -513,7 +508,7 @@ unsafe fn larger(user: *const c_char, gid: u32, wanted: i32, before: i32) -> i32
             }
         };
         // SAFETY: the whole block, which nobody uses any more.
-        unsafe { free(list, Tracked(Some(Own { bytes, rest }))) };
+        unsafe { release(list, Ghost(next as int * 4), Tracked(bytes), Tracked(right)) };
         if answer.is_ok() {
             return done;
         }
