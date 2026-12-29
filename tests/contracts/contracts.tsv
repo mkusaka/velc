@@ -431,10 +431,6 @@ crates/velc-string/src/verified_scan.rs:quiet_marks	aarch64	7494d0aca8c0	core/ze
 crates/velc-string/src/verified_scan.rs:stop_marks	aarch64	e7d87fd0390a	core/stop	
 crates/velc-string/src/wide.rs:move4	aarch64	84417e5b690f	core/four_words	
 crates/velc-string/src/wide.rs:zero_marks	aarch64	e34720fcfd94	core/zero_words	
-crates/velc-sync/src/standalone.rs:address	common	186a57b5684b	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:deadline_of	common	44f688896414	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:live	common	2e80a34a647f	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	
 crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt	
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
@@ -446,6 +442,10 @@ crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/
 crates/velc-thread/src/keys.rs:Place::value	common	9e1147c28e8e	velc-thread/own_slots	
 crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten	
 crates/velc-thread/src/keys.rs:place	common	1e4cbf0c3300	velc-thread/own_slots	
+crates/velc-thread/src/rwlock.rs:address	common	186a57b5684b	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:deadline_of	common	44f688896414	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:live	common	2e80a34a647f	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:call	common	717cf02dae1c	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
