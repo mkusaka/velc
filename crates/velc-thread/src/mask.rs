@@ -180,7 +180,7 @@ unsafe fn write_word(set: *mut SigSet, value: u64) {
 
 // Until errno lives in base, keep its public lookup out of the C entries.
 #[inline(never)]
-fn mask_error(err: i32) {
+pub(super) fn mask_error(err: i32) {
     errno::set_errno(err);
 }
 

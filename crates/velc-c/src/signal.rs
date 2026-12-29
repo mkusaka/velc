@@ -125,3 +125,38 @@ pub extern "C" fn __libc_current_sigrtmax() -> (r:i32)
     ensures r==64, 1<=r<=64, r as int-35+1==30, !(32<=r<=34),
 {64}
 }
+
+use velc_thread::sigwait::{self, Info, Time};
+
+/// # Safety
+/// The mask low word, optional writable info, and optional readable timeout
+/// must satisfy the documented Linux signal wait contract and not alias.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigtimedwait(
+    mask: *const sigwait::SigSet,
+    info: *mut Info,
+    timeout: *const Time,
+) -> i32 {
+    unsafe { sigwait::sigtimedwait(mask, info, timeout) }
+}
+
+/// # Safety
+/// The buffers have the same requirements as for sigtimedwait with no timeout.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigwaitinfo(mask: *const sigwait::SigSet, info: *mut Info) -> i32 {
+    unsafe { sigwait::sigwaitinfo(mask, info) }
+}
+
+/// # Safety
+/// mask must point to a readable set and signo to a writable distinct C int.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigwait(mask: *const sigwait::SigSet, signo: *mut i32) -> i32 {
+    unsafe { sigwait::sigwait(mask, signo) }
+}
+
+/// # Safety
+/// mask must point to a readable signal set.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sigsuspend(mask: *const sigwait::SigSet) -> i32 {
+    unsafe { sigwait::sigsuspend(mask) }
+}

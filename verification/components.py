@@ -40,7 +40,6 @@ STATIC = {
     "process": "process",
     "msg": "msg",
     "mb": "mb",
-    "sigwait": "sigwait",
     "execpath": "execpath",
     "dl": "dl",
     "thread_unit": "thread",

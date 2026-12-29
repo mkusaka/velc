@@ -1,5 +1,3 @@
-#![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
 use core::{
     mem::{MaybeUninit, align_of, offset_of, size_of},
     ptr::{addr_of, null},
@@ -56,28 +54,17 @@ fn copy_signo(status:i32) -> (result:bool)
 }
 }
 
-unsafe extern "C" {
-    fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
-}
 /// The same operation as a cancellation point.
-#[inline(always)]
+#[inline(never)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { crate::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 
+#[inline(always)]
 fn finish(raw: usize, error: i32) -> i32 {
     if error != 0 {
-        unsafe { __errno_location().write(error) };
+        crate::mask::mask_error(error);
     }
     wait_result(raw, error)
 }
@@ -85,12 +72,8 @@ fn finish(raw: usize, error: i32) -> i32 {
 /// # Safety
 /// The mask low word, optional writable info, and optional readable timeout
 /// must satisfy the documented Linux signal wait contract and not alias.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigtimedwait(
-    mask: *const SigSet,
-    info: *mut Info,
-    timeout: *const Time,
-) -> i32 {
+#[inline(always)]
+pub unsafe fn sigtimedwait(mask: *const SigSet, info: *mut Info, timeout: *const Time) -> i32 {
     loop {
         let raw = point(128, mask as usize, info as usize, timeout as usize, 8, 0, 0);
         let error = errno_code(raw);
@@ -102,15 +85,15 @@ pub unsafe extern "C" fn sigtimedwait(
 
 /// # Safety
 /// The buffers have the same requirements as for sigtimedwait with no timeout.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigwaitinfo(mask: *const SigSet, info: *mut Info) -> i32 {
+#[inline(always)]
+pub unsafe fn sigwaitinfo(mask: *const SigSet, info: *mut Info) -> i32 {
     unsafe { sigtimedwait(mask, info, null()) }
 }
 
 /// # Safety
 /// mask must point to a readable set and signo to a writable distinct C int.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigwait(mask: *const SigSet, signo: *mut i32) -> i32 {
+#[inline(always)]
+pub unsafe fn sigwait(mask: *const SigSet, signo: *mut i32) -> i32 {
     let mut info = MaybeUninit::<Info>::uninit();
     let status = unsafe { sigtimedwait(mask, info.as_mut_ptr(), null()) };
     if copy_signo(status) {
@@ -126,8 +109,8 @@ pub unsafe extern "C" fn sigwait(mask: *const SigSet, signo: *mut i32) -> i32 {
 
 /// # Safety
 /// mask must point to a readable signal set.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sigsuspend(mask: *const SigSet) -> i32 {
+#[inline(always)]
+pub unsafe fn sigsuspend(mask: *const SigSet) -> i32 {
     let raw = point(130, mask as usize, 8, 0, 0, 0, 0);
     finish(raw, errno_code(raw))
 }
