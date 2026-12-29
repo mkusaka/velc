@@ -369,7 +369,10 @@ class Unit:
             return set()
         params = closed(text, header.end() - 1)
         annotation = rf"[(,]\s*(?:mut\s+)?{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)"
-        # Normalize paths without changing the offset of the body below.
+        # Nested fn types, patterns and attributes can declare unrelated
+        # names. Never search inside them for a parameter of this function.
+        if re.search(r"[(){}\[\]!]", params[1:-1]):
+            return set()
         written = re.search(annotation, re.sub(r"\s*::\s*", "::", params))
         if not written:
             return set()
@@ -1049,6 +1052,7 @@ fn shorthand(x: &Near) { let r = Record { x }; x.check(); }
 fn fragment(x: &Near) { consume!(x); x.check(); }
 fn returned() { unknown().check(); }
 fn contract(x: &Near) requires valid(x), { x.check(); }
+fn callback(cb: fn(x: &Near)) { x.check(); }
 fn cycle() { return_path(); }
 fn return_path() { cycle(); }
 fn outside() { cycle(); }
@@ -1071,7 +1075,7 @@ pub fn planted() {}
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
     for name in ("arm", "both", "shadow", "conditional", "closure", "literal", "annotated", "field",
                  "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract",
-                 "spaced", "chained"):
+                 "spaced", "chained", "callback"):
         cases[name] = cases["ambiguous"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
