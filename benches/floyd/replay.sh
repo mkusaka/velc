@@ -6,6 +6,7 @@ A=$(realpath "${2:?owned velc runtime archive and crt1 directory}")
 source "$B/tools/env.sh"
 T=$(mktemp -d); trap 'rm -rf -- "$T"' EXIT
 cd "$T"; mkdir -p crates/velc-sort/src bins
+cp "$B/rust-toolchain.toml" .
 cp "$B/crates/velc-sort/src/lib.rs" crates/velc-sort/src/lib.rs
 cp crates/velc-sort/src/lib.rs base.rs
 patch -s -p1 < "$D/sort-floyd-c24cb80-no-pins.patch"

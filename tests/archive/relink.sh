@@ -16,7 +16,7 @@ gcc=() ; for a in libstdc++.a libgcc.a libgcc_eh.a; do gcc+=("$(g++ -print-file-
 printf 'ggggcaught\nggggcaught\n' >want
 linkers=("ld")
 if command -v ld.lld >/dev/null; then linkers+=("ld.lld"); fi
-if rust=$(rustc --print sysroot 2>/dev/null); then
+if rust=$(cd "$here" && rustc --print sysroot 2>/dev/null); then
     for f in "$rust"/lib/rustlib/*/bin/rust-lld; do [[ ! -x $f ]] || linkers+=("$f -flavor gnu"); done
 fi
 count=0 bad=0
