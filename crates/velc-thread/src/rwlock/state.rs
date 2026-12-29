@@ -203,26 +203,4 @@ pub(super) fn shared_value(a:&Attribute)->(mode:i32)
     else {(a.shared as i64-4294967296) as i32}
 }
 
-// For this ABI destruction is exactly a successful no-op: it is not a
-// check that the application has released every live reader or waiter.
-// Neither opaque object is dereferenced; raw pointer argument width and the
-// named exports are checked by the independently compiled C clients.
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_rwlockattr_destroy")]
-pub unsafe extern "C" fn pthread_rwlockattr_destroy(_a:*mut Attribute)->(rc:i32)
-    ensures rc==0
-{
-    0
-}
-
-#[verifier::assume_unsupported_attributes]
-#[unsafe(no_mangle)]
-#[unsafe(link_section = ".text.velc.pthread_rwlock_destroy")]
-pub unsafe extern "C" fn pthread_rwlock_destroy(_lock:*mut u8)->(rc:i32)
-    ensures rc==0
-{
-    0
-}
-
 }

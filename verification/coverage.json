@@ -1248,8 +1248,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::fresh_attribute",
-      "sync::state::shared_value"
+      "thread::rwlock::state::fresh_attribute",
+      "thread::rwlock::state::shared_value"
     ],
     "property": "Exact initial field values and signed process-sharing projection.",
     "trust": "Valid C lifetimes; lock is unused at destruction. The raw initialization and getter result stores are trusted.",
@@ -1262,8 +1262,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::sharing",
-      "sync::state::configure"
+      "thread::rwlock::state::sharing",
+      "thread::rwlock::state::configure"
     ],
     "property": "Sharing attribute domain and isolation flag conversion. The attribute transition preserves its reserved field, and an invalid mode leaves both fields unchanged.",
     "trust": "Valid lock and attribute storage, actual constructors and access synchronization.",
@@ -1278,10 +1278,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::attempt",
-      "sync::state::choose",
-      "sync::state::announce",
-      "sync::enter"
+      "thread::rwlock::state::attempt",
+      "thread::rwlock::state::choose",
+      "thread::rwlock::state::announce",
+      "thread::rwlock::enter"
     ],
     "property": "The entry calls make only the steps of the model in verification/liveness: a success stands for a reader or the one writer, and no wakeup is dropped. Reader bound, overflow and conflict decisions.",
     "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only.",
@@ -1294,11 +1294,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::choose",
-      "sync::state::deadline",
-      "sync::state::command",
-      "sync::state::waited",
-      "sync::enter"
+      "thread::rwlock::state::choose",
+      "thread::rwlock::state::deadline",
+      "thread::rwlock::state::command",
+      "thread::rwlock::state::waited",
+      "thread::rwlock::enter"
     ],
     "property": "The same steps as the calls without a deadline; an error leaves the caller without a part of the lock. Conflict, deadline and command selection; wake, EINTR, EAGAIN and timeout decisions.",
     "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only. The C time pointer and the clock.",
@@ -1310,9 +1310,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::leave",
-      "sync::state::command",
-      "sync::leave"
+      "thread::rwlock::state::leave",
+      "thread::rwlock::state::command",
+      "thread::rwlock::leave"
     ],
     "property": "An unlock gives back exactly the part of its caller, and the last one that finds sleepers marked wakes all of them on the same private or shared line.",
     "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only. Only an owner unlocks.",

@@ -19,14 +19,13 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
-    "crates/velc-c/src/pthread.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+    "crates/velc-c/src/pthread.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stream_lock.rs": "contended",
     "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
-    "crates/velc-sync/src/state.rs": "pthread_rwlockattr_destroy pthread_rwlock_destroy",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
     "crates/velc-cryptsha512/src/standalone.rs": "__crypt_sha512",
@@ -80,7 +79,7 @@ ENDLESS = {
     "crates/velc-stdio/src/wide_scan.rs": "solid text",
     # The decoder of another unit ends every character.
     "crates/velc-stdio/src/wide_streams.rs": "next",
-    "crates/velc-sync/src/standalone.rs": "enter leave",
+    "crates/velc-thread/src/rwlock.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart",
     "crates/velc-wait/src/normal.rs": "wait_for",
@@ -413,7 +412,7 @@ def inspect(path, data):
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
-                "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs", "crates/velc-sync/src/state.rs",
+                "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs",
             ):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None

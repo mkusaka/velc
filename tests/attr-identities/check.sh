@@ -12,7 +12,7 @@ bash "$sdk" --velc-dynamic -std=c11 -O2 -Wall -Wextra -Werror -c "$here/fixture.
 "$musl/bin/musl-gcc" -static -no-pie pair.o -o ref
 bash "$sdk" -Wl,-Map=own.map pair.o -o own
 bash "$sdk" --velc-dynamic pair.o -o dyn
-for m in velc_c wait sync; do grep -F "libvelc.a($m-" own.map >/dev/null; done
+for m in velc_c wait; do grep -F "libvelc.a($m-" own.map >/dev/null; done
 test -z "$(nm -u own)"
 readelf -lW dyn | grep -F "Requesting program interpreter: $core/libc.so]" >/dev/null
 for k in ref own dyn; do timeout 8 env -i LC_ALL=C "./$k" >"$k.out"; done

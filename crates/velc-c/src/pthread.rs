@@ -309,3 +309,106 @@ pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32
     let probe = robust_probe(n);
     update_word(unsafe { &mut *a }, WordAttr::Robust, n, probe)
 }
+
+use core::ptr;
+use velc_thread::rwlock::{self, Attribute, Deadline, RwLock, take};
+
+verus! {
+// For this ABI destruction is exactly a successful no-op: it is not a
+// check that the application has released every live reader or waiter.
+// Neither opaque object is dereferenced; raw pointer argument width and the
+// named exports are checked by the independently compiled C clients.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_rwlockattr_destroy")]
+pub unsafe extern "C" fn pthread_rwlockattr_destroy(_a:*mut Attribute)->(rc:i32)
+    ensures rc==0
+{
+    0
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_rwlock_destroy")]
+pub unsafe extern "C" fn pthread_rwlock_destroy(_lock:*mut u8)->(rc:i32)
+    ensures rc==0
+{
+    0
+}
+
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_rwlockattr_init(a: *mut Attribute) -> i32 {
+    // SAFETY: the caller supplies the objects required by this operation.
+    unsafe { rwlock::rwlockattr_init(a) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
+    // SAFETY: the caller supplies the objects required by this operation.
+    unsafe { rwlock::rwlockattr_setpshared(a, mode) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_rwlockattr_getpshared(a: *const Attribute, out: *mut i32) -> i32 {
+    // SAFETY: the caller supplies the objects required by this operation.
+    unsafe { rwlock::rwlockattr_getpshared(a, out) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pthread_rwlock_init(rw: *mut RwLock, a: *const Attribute) -> i32 {
+    // SAFETY: the caller supplies the objects required by this operation.
+    unsafe { rwlock::rwlock_init(rw, a) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __pthread_rwlock_unlock(ptr: *mut RwLock) -> i32 {
+    // SAFETY: the caller supplies the objects required by this operation.
+    unsafe { rwlock::rwlock_unlock(ptr) }
+}
+
+macro_rules! basic {
+    ($name:ident,$write:expr,$blocking:expr) => {
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name(lock: *mut RwLock) -> i32 {
+            // SAFETY: the caller gives a live lock.
+            unsafe { take(lock, $write, $blocking, ptr::null()) }
+        }
+    };
+}
+basic!(__pthread_rwlock_tryrdlock, false, false);
+basic!(__pthread_rwlock_trywrlock, true, false);
+basic!(__pthread_rwlock_rdlock, false, true);
+basic!(__pthread_rwlock_wrlock, true, true);
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __pthread_rwlock_timedrdlock(
+    rw: *mut RwLock,
+    until: *const Deadline,
+) -> i32 {
+    // SAFETY: the caller gives a live lock and null or a readable deadline.
+    unsafe { take(rw, false, true, until) }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __pthread_rwlock_timedwrlock(
+    rw: *mut RwLock,
+    until: *const Deadline,
+) -> i32 {
+    // SAFETY: the caller gives a live lock and null or a readable deadline.
+    unsafe { take(rw, true, true, until) }
+}
+core::arch::global_asm!(
+    ".macro weak_rw name",
+    ".hidden __pthread_rwlock_\\name",
+    ".weak pthread_rwlock_\\name",
+    ".set pthread_rwlock_\\name, __pthread_rwlock_\\name",
+    ".endm",
+    "weak_rw rdlock",
+    "weak_rw wrlock",
+    "weak_rw tryrdlock",
+    "weak_rw trywrlock",
+    "weak_rw timedrdlock",
+    "weak_rw timedwrlock",
+    "weak_rw unlock"
+);
