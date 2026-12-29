@@ -196,6 +196,7 @@ hook __velc_timezone_fork_gate	velc-text	3			as above
 hook __velc_stdio_fork_gate	velc-stdio	3			as above
 hook __velc_syslog_fork_gate	velc-stdio	3			as above
 hook __velc_mntent_fork_gate	velc-misc	3			as above
+hook __gettextdomain	velc-text	3			textdomain replaces the catalogue reader's default domain
 hook __velc_lctrans	velc-text	3			messages are translated only if a catalogue can be loaded
 hook dlopen	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
 hook dladdr	velc-ldso	3			public names: libc.so has the interpreter's version, libc.a a small one
