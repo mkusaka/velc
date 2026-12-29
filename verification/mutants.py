@@ -19,6 +19,7 @@ uses what is trusted for something that is false. Verus has to refuse that code.
 import argparse
 import collections
 import concurrent.futures as futures
+import contextlib
 import json
 import os
 import pathlib
@@ -3211,6 +3212,22 @@ def proved(key, run):
     return lock[1]
 
 
+@contextlib.contextmanager
+def source_tree(cache, scratch, relative):
+    """Reuse only a private source copy. Outputs and changed imports stay in the fresh scratch directory."""
+    saved = cache / f"sources-{threading.get_ident()}"
+    tree = pathlib.Path(scratch) / "crates"
+    if saved.exists():
+        saved.rename(tree)
+    else:
+        shutil.copytree(ROOT / "crates", tree)
+    try:
+        yield tree
+    finally:
+        shutil.copyfile(ROOT / "crates" / relative, tree / relative)
+        tree.rename(saved)
+
+
 def check(row, command, below):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
@@ -3218,13 +3235,12 @@ def check(row, command, below):
     whole = unit in below.uses
     plain, macro = command, None
     command = [*plain, *below.imports("verus", unit if whole else None)]
-    with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
-        tree = pathlib.Path(scratch) / "crates"
-        shutil.copytree(ROOT / "crates", tree)
+    core = unit == "core"
+    folder = unit if whole else f"velc-{unit}"
+    relative = file if core or file.startswith("velc-") else f"{folder}/src/{file}"
+    with tempfile.TemporaryDirectory(prefix="mutant-") as scratch, source_tree(below.out, scratch, relative) as tree:
         shutil.copy(ROOT / "rust-toolchain.toml", scratch)
-        core = unit == "core"
-        folder = unit if whole else f"velc-{unit}"
-        path = tree / (file if core or file.startswith("velc-") else f"{folder}/src/{file}")
+        path = tree / relative
         root = tree / ("velc-ffi/src/lib.rs" if core else f"{folder}/src/{'lib' if whole else 'standalone'}.rs")
         text = path.read_text()
         if name is None and not right:
@@ -3300,14 +3316,23 @@ def asked(units, rows):
     return [r for r in rows if not units or r[0] in units]
 
 
+def group(row):
+    # File and constant mutations always need the whole unit and have no shared positive control.
+    return row if row[2] in (None, "const") else row[:3]
+
+
 def shard(rows, first, parts):
-    # One positive control per function, then one check per wrong version.
+    # Spread expensive units across machines as well as balancing the total number of checks.
     loads, owner = [0] * parts, {}
-    for key, count in collections.Counter(r[:3] for r in rows).most_common():
-        part = loads.index(min(loads))
+    units = collections.defaultdict(lambda: [0] * parts)
+    for key, count in collections.Counter(map(group, rows)).most_common():
+        local = units[key[0], len(key) == 3]
+        part = min(range(parts), key=lambda i: (local[i], loads[i]))
         owner[key] = part
-        loads[part] += count + 1
-    return [r for r in rows if owner[r[:3]] == first]
+        cost = count + (len(key) == 3)
+        local[part] += cost
+        loads[part] += cost
+    return [r for r in rows if owner[group(r)] == first]
 
 
 def test():
@@ -3322,11 +3347,24 @@ def test():
         if got != want:
             bad += 1
             print(f"wrong: {units}: {got}")
+    def functions(rows):
+        return {r[:3] for r in rows if r[2] not in (None, "const")}
+
     for n in (1, 2, 3, 4, 6):
         groups = [shard(ROWS, i, n) for i in range(n)]
-        if (collections.Counter(r for group in groups for r in group) != collections.Counter(ROWS)
-                or sum(len({r[:3] for r in group}) for group in groups) != len({r[:3] for r in ROWS})):
+        if (collections.Counter(r for rows in groups for r in rows) != collections.Counter(ROWS)
+                or sum(len(functions(rows)) for rows in groups) != len(functions(ROWS))):
             raise SystemExit(f"lost, duplicated or split a function in {n} parts")
+    # A later wrong version must see neither a previous edit nor its compiler output.
+    relative = "velc-base/src/lib.rs"
+    original = (ROOT / "crates" / relative).read_bytes()
+    with tempfile.TemporaryDirectory() as cache:
+        for _ in range(2):
+            with tempfile.TemporaryDirectory() as scratch, source_tree(pathlib.Path(cache), scratch, relative) as tree:
+                if (tree / relative).read_bytes() != original or (tree.parent / "mutant.o").exists():
+                    raise SystemExit("a previous mutant survived")
+                (tree / relative).write_bytes(b"wrong")
+                (tree.parent / "mutant.o").touch()
     print(f"7 lists of names, {bad} wrong")
     return bool(bad)
 
@@ -3351,7 +3389,7 @@ def main():
         rows = shard(rows, first, parts)
     # One row of each function, then the second ones, so that few wait for the same right version.
     turn = collections.Counter()
-    turns = [turn.update([r[:3]]) or turn[r[:3]] for r in rows]
+    turns = [turn.update([group(r)]) or turn[group(r)] for r in rows]
     rows = [r for _, r in sorted(zip(turns, rows), key=lambda pair: pair[0])]
     failed = 0
     with tempfile.TemporaryDirectory(prefix="crates-") as made, futures.ThreadPoolExecutor(args.jobs) as pool:
