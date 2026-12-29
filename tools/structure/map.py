@@ -714,9 +714,13 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     bridges.update({
         "__velc_mo_translation": ("mo", r" -> \*const u8", "unsafe { velc_text::mo::translation(data, size, key, key_size, out) }"),
         "__mo_lookup": ("mo", r" -> \*const c_char", "unsafe { velc_text::mo::lookup(data, size, key) }"),
+        "__velc_gamma_sin": ("math", " -> f64", "velc_math::trig::gamma_sin(x)"),
+        "__velc_gamma_cos": ("math", " -> f64", "velc_math::trig::gamma_cos(x)"),
+        "__velc_lgamma_sindf": ("math", " -> f32", "velc_math::trig32::lgamma_sindf(x)"),
+        "__velc_lgamma_cosdf": ("math", " -> f32", "velc_math::trig32::lgamma_cosdf(x)"),
     })
     for name, (part, result, call) in bridges.items():
-        header = "libintl" if part == "mo" else "pthread"
+        header = {"mo": "libintl", "math": "math"}.get(part, "pthread")
         body = rf'fn {name}\([^)]*\){result}\s*\{{\s*{re.escape(call)}\s*\}}'
         if not re.search(body, code(f"crates/velc-c/src/{header}.rs")):
             wrong.append(f"not a forwarding entry: {name}")
@@ -725,7 +729,9 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
         for arch, objects in symbols.items():
             if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == visibility and r[5] for r in objects.get("velc-c", [])):
                 wrong.append(f"no {visibility.lower()} definition of {name} in velc-c on {arch}")
-        place["bridge", name], step["bridge", name], module["bridge", name] = ("velc-text", 16, "") if part == "mo" else ("velc-thread", 5, part)
+        place["bridge", name], step["bridge", name], module["bridge", name] = {
+            "mo": ("velc-text", 16, ""), "math": ("velc-math", 13, ""),
+        }.get(part, ("velc-thread", 5, part))
     # These entries forward to base, never back through its caller-side
     # declarations. Environment readers still call the public getenv.
     base_entries = {
@@ -853,6 +859,7 @@ def planted(symbols, source):
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
         ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
         ("velc-bytes may not use velc-c: dup -> velc-c: wmemcpy", call("wcsdup", "wmemcpy")),
+        ("velc-math may not use velc-c: cexp -> velc-c: sin", call("cexp", "sin")),
         # A function `new` of another unit is not the one of glob.
         ("velc-misc may not use velc-c: glob -> velc-c: strndup", call("new", "strndup", place="crates/velc-regex/src/room.rs")),
         ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),
