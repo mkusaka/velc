@@ -1246,7 +1246,7 @@ verus! {
 // Matches musl's no-op entry point; callbacks drain in exit().
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __cxa_finalize(_dso: *mut c_void)
+pub extern "C" fn __cxa_finalize(_dso: *mut u8)
     opens_invariants none
     no_unwind
 {}

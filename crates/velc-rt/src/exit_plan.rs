@@ -9,6 +9,7 @@ pub(super) fn exit_requests(status: i32) -> (r: (usize, usize, usize))
     ensures r.0 == 231, r.1 == 60, r.2 == status as usize,
         r.2 as i32 == status, r.2 as u8 == status as u8,
 {
+    assert(status as usize as i32 == status && status as usize as u8 == status as u8) by(bit_vector);
     (231, 60, status as usize)
 }
 
