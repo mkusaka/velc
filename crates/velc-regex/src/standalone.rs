@@ -67,7 +67,12 @@ const NOTBOL: i32 = 1;
 const NOTEOL: i32 = 2;
 
 /// regex_t of regex.h.
-pub type Regex = object::Regex<Tnfa>;
+pub type Regex = object::Regex<Compiled>;
+
+pub struct Compiled {
+    real: Tnfa,
+    relaxed: Option<Tnfa>,
+}
 
 #[unsafe(no_mangle)]
 /// # Safety
@@ -76,8 +81,15 @@ pub unsafe extern "C" fn regcomp(out: *mut Regex, pattern: *const c_char, flags:
     // SAFETY: the caller's contract.
     let mut out = unsafe { Blank::new(out) };
     let text = unsafe { CStr::from_ptr(pattern) }.to_bytes();
-    match Tnfa::compile(text, flags, |n| out.count(n)) {
-        Ok(tnfa) => out.fill(tnfa).0,
+    match Tnfa::compile(text, flags & 0xffff, false, |n| out.count(n)) {
+        Ok(real) => {
+            let relaxed = if real.backrefs && flags & 0x10000 == 0 {
+                Tnfa::compile(text, flags & 0xffff, true, |_| {}).ok()
+            } else {
+                None
+            };
+            out.fill(Compiled { real, relaxed }).0
+        }
         Err(code) => code,
     }
 }
@@ -93,10 +105,10 @@ pub unsafe extern "C" fn regexec(
     eflags: i32,
 ) -> i32 {
     // SAFETY: the caller's contract; the automaton is only read.
-    let tnfa = unsafe { object::value(r) };
+    let Compiled { real: tnfa, relaxed } = unsafe { object::value(r) };
     let mut subject = unsafe { Subject::new(s) };
     let n = if tnfa.flags & NOSUB != 0 { 0 } else { n };
-    match search(tnfa, &mut subject, n, eflags) {
+    match search(tnfa, relaxed.as_ref(), &mut subject, n, eflags) {
         Err(code) => code,
         Ok(_) if n == 0 => 0,
         Ok(found) => {
@@ -122,16 +134,21 @@ struct Found {
 }
 
 /// Finds a match and its first `n` submatches.
-fn search(tnfa: &Tnfa, subject: &mut Subject<'_>, n: usize, eflags: i32) -> Result<Found, i32> {
+fn search(
+    tnfa: &Tnfa,
+    relaxed: Option<&Tnfa>,
+    subject: &mut Subject<'_>,
+    n: usize,
+    eflags: i32,
+) -> Result<Found, i32> {
     let num_tags = if n > 0 { tnfa.layout.num_tags } else { 0 };
     let mut tags = Buf::filled(num_tags, UNSET)?;
     let mode = Mode::new(tnfa.flags, eflags);
-    let run = if tnfa.backrefs {
-        backtrack::run
+    let end = if tnfa.backrefs {
+        backtrack::run(tnfa, relaxed, eflags >> 4, subject, &mut tags, mode)?
     } else {
-        parallel::run
+        parallel::run(tnfa, subject, &mut tags, mode)?
     };
-    let end = run(tnfa, subject, &mut tags, mode)?;
     let mut spans = Buf::filled(n.min(tnfa.layout.submatches.len()), ABSENT)?;
     submatches(tnfa, &tags, end, &mut spans);
     let mut reversed = Buf::new();

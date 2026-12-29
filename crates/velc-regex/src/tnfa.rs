@@ -105,18 +105,21 @@ impl Tnfa {
     pub(crate) fn compile(
         pattern: &[u8],
         flags: i32,
+        relaxed: bool,
         count: impl FnOnce(usize),
     ) -> Result<Tnfa, i32> {
         let mut ast = Ast::new();
         let mut parser = Parser::new(&mut ast, flags);
+        parser.relaxed = relaxed;
         let (root, submatches) = parser.parse(pattern)?;
         let (mut position, max_backref) = (parser.position, parser.max_backref);
         count(submatches as usize - 1);
         if max_backref >= submatches {
             return Err(ESUBREG);
         }
-        let backrefs = max_backref >= 0;
-        let mut layout = if backrefs || flags & NOSUB == 0 {
+        let backrefs = max_backref >= 0 && !relaxed;
+        let submatches = if relaxed { 1 } else { submatches };
+        let mut layout = if backrefs || relaxed || flags & NOSUB == 0 {
             tags::assign(&mut ast, root, submatches)?
         } else {
             Layout::new()

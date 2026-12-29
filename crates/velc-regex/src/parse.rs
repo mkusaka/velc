@@ -30,6 +30,10 @@ pub struct Parser<'a> {
     pub position: i32,
     /// The highest back reference, or -1.
     pub max_backref: i32,
+    /// References match any string, and only the whole match is marked.
+    pub relaxed: bool,
+    /// In a subexpression or a pattern with alternatives.
+    loose: bool,
 }
 
 /// What an open parenthesis saves.
@@ -126,6 +130,8 @@ impl<'a> Parser<'a> {
             start: 0,
             position: 0,
             max_backref: -1,
+            relaxed: false,
+            loose: false,
         }
     }
 
@@ -139,6 +145,14 @@ impl<'a> Parser<'a> {
     }
 
     fn assertion(&mut self, bits: u32) -> Result<NodeId, i32> {
+        // After a reference the backtracker sees another character before it.
+        // Of an optional part with an assertion the automaton knows one way to skip it, and a
+        // part is optional here that is not with the reference itself.
+        if self.relaxed
+            && (self.loose || bits > END_LINE || bits == BEGIN_LINE && self.flags & NEWLINE != 0)
+        {
+            return self.ast.empty();
+        }
         self.ast.literal(ASSERTION, bits as i32, -1)
     }
 
@@ -193,6 +207,10 @@ impl<'a> Parser<'a> {
                 let number = i32::from(c - b'0');
                 let position = self.next_position();
                 self.max_backref = self.max_backref.max(number);
+                if self.relaxed {
+                    let any = self.ast.literal(0, CHAR_MAX, position)?;
+                    return Ok((self.ast.iter(any, 0, -1)?, at + 2));
+                }
                 return Ok((self.ast.literal(BACKREF, number, position)?, at + 2));
             }
             _ => return self.character(text, at + 1),
@@ -249,6 +267,9 @@ impl<'a> Parser<'a> {
 
     /// Makes `node` the subexpression `id`.
     fn mark(&mut self, mut node: NodeId, id: i32) -> Result<NodeId, i32> {
+        if self.relaxed && id != 0 {
+            return Ok(node);
+        }
         if self.ast.get(node)?.submatch >= 0 {
             let empty = self.ast.empty()?;
             node = self.ast.cat(Some(empty), node)?;
@@ -263,6 +284,7 @@ impl<'a> Parser<'a> {
     /// subexpressions, including the pattern itself.
     pub fn parse(&mut self, text: &[u8]) -> Result<(NodeId, i32), i32> {
         let ere = self.ere();
+        let bar = text.iter().any(|&c| c == b'|');
         let mut stack = Stack::above(1);
         let (mut union, mut branch) = (None, None);
         let (mut id, mut ids, mut depth) = (0, 1, 0u32);
@@ -288,6 +310,7 @@ impl<'a> Parser<'a> {
             } else {
                 byte_at(text, at) == b'\\' && byte_at(text, at + 1) == b')'
             };
+            self.loose = bar || depth > 0;
             let mut node;
             if closes {
                 node = self.ast.empty()?;

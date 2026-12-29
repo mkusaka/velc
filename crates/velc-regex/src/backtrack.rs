@@ -203,6 +203,8 @@ impl Search<'_, '_> {
 /// that is empty because no submatches are wanted.
 pub fn run(
     tnfa: &Tnfa,
+    relaxed: Option<&Tnfa>,
+    how: i32,
     subject: &mut Subject<'_>,
     best: &mut [isize],
     mode: Mode,
@@ -228,6 +230,10 @@ pub fn run(
     };
     let mut end = -1;
     let mut start = search.at;
+    // how: 0 late, 1 never, 2 first, 4 with the earliest start
+    let mut relaxed = if how & 1 != 0 { None } else { relaxed };
+    let mut steps = if how & 2 != 0 { usize::MAX / 2 } else { 0 };
+    let mut from = 0;
     // Each round tries the matches that begin at one character.
     loop {
         for tag in search.tags.iter_mut() {
@@ -236,6 +242,9 @@ pub fn run(
         search.passed.fill(false);
         search.at = start;
         search.at.advance(search.subject)?;
+        while search.at.pos < from && search.at.next != 0 {
+            search.at.advance(search.subject)?;
+        }
         start = search.at;
         search.path = Path::START;
 
@@ -257,6 +266,20 @@ pub fn run(
         loop {
             if let Some(current) = state {
                 state = None;
+                steps += 1;
+                if end < 0
+                    && let Some(any) = relaxed
+                    && steps > 4 * (search.subject.len() + 16)
+                {
+                    relaxed = None;
+                    let mut first = [UNSET];
+                    let row: &mut [isize] = if how & 4 != 0 { &mut first } else { &mut [] };
+                    match crate::parallel::run(any, search.subject, row, mode) {
+                        Err(NOMATCH) => return Err(NOMATCH),
+                        Ok(_) if how & 4 != 0 => from = first[0],
+                        _ => {}
+                    }
+                }
                 let moved = if current == tnfa.accepting {
                     let pos = search.at.pos;
                     if end < pos || end == pos && wins(&search.tags, best, &tnfa.layout.maximize) {
