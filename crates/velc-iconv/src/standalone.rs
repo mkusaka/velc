@@ -57,7 +57,7 @@ fn closed(cd: *mut State, Tracked(one): Tracked<heap::One<State>>)
 {
     let tracked (bytes, right) = heap::unboxed(cd, one);
     // SAFETY: the whole block, which `boxed` made.
-    unsafe { heap::release(cd, Ghost(heap::width::<State>()), Tracked(bytes), Tracked(right)) };
+    unsafe { heap::checked_release(cd, Ghost(heap::width::<State>()), Tracked(bytes), Tracked(right)) };
 }
 spec fn scalar_spec(c:u32)->bool { c<0x110000 && !(0xd800<=c<=0xdfff) }
 #[allow(clippy::manual_range_contains)]
