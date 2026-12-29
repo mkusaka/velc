@@ -765,8 +765,8 @@ __velc_tm_seconds	aarch64	civil	code	-	-
 __velc_tm_seconds	x86_64	civil	code	-	-
 __velc_tryjoin	aarch64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __velc_tryjoin	x86_64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__velc_tsd_destructors	aarch64	velc_c	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_thread::keys::STATE
-__velc_tsd_destructors	x86_64	velc_c	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_thread::keys::STATE
+__velc_tsd_destructors	aarch64	thread	code	-	-
+__velc_tsd_destructors	x86_64	thread	code	-	-
 __velc_tsd_get	aarch64	velc_c	code	pthread_getspecific tss_get	-
 __velc_tsd_get	x86_64	velc_c	code	pthread_getspecific tss_get	-
 __velc_tsd_slots	aarch64	runtime	code	-	-

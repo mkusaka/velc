@@ -94,6 +94,7 @@ NEEDS = {
     "__velc_stdio_fork_gate": (*STREAMS, "fclose", "system", "pclose"),
     # A stream that the thread has by flockfile. The list is in the record of the thread.
     "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),
+    "__velc_tsd_destructors": ("__pthread_key_create", "pthread_key_create", "tss_create"),
     "__velc_aio_close": ("aio_read", "aio_write", "aio_fsync", "lio_listio"),
     "__gettextdomain": ("textdomain",),
     "__velc_gettext_fork_gate": ("textdomain", "bindtextdomain", "dcngettext", "gettext"),

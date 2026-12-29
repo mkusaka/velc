@@ -257,7 +257,7 @@ int main(int argc, char **argv)
 	_exit(0);
 }
 
-#elif defined THREAD /* the end of a thread. This is not optional */
+#elif defined THREAD /* end of a thread, including optional cleanups */
 static pthread_key_t key;
 static tss_t tss;
 static pthread_mutex_t m;

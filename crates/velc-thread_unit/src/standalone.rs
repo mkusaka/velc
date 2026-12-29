@@ -152,8 +152,16 @@ unsafe extern "C" {
 }
 // The text of `dlerror` is the library's own.
 use velc_alloc::private::free as __velc_free;
-// A program without streams does not need stdio, whose function takes the place of this one.
+// Only the members with the key table or held streams replace these defaults.
 core::arch::global_asm!(
+    ".pushsection .text.__velc_tsd_destructors_default,\"ax\",@progbits",
+    ".weak __velc_tsd_destructors",
+    ".hidden __velc_tsd_destructors",
+    ".type __velc_tsd_destructors,@function",
+    "__velc_tsd_destructors:",
+    "ret",
+    ".size __velc_tsd_destructors,.-__velc_tsd_destructors",
+    ".popsection",
     ".pushsection .text.__velc_stdio_thread_end_default,\"ax\",@progbits",
     ".weak __velc_stdio_thread_end",
     ".hidden __velc_stdio_thread_end",

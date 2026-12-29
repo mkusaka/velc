@@ -541,7 +541,7 @@ WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b
                    r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
 crate_words = {
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
-    "velc-thread/src/keys.rs": {"verifier::external_body": 5, "unsafe": 10, "extern": 1, "asm!": 1},
+    "velc-thread/src/keys.rs": {"verifier::external_body": 5, "unsafe": 11, "extern": 2, "asm!": 1, "global_asm!": 1, "no_mangle": 1},
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
@@ -551,7 +551,7 @@ crate_words = {
     "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
     "velc-thread/src/rwlock.rs": {"unsafe": 17, "verifier::external_body": 4, "assume_new": 2,
                                  "verifier::exec_allows_no_decreases_clause": 2, "asm!": 1},
-    "velc-c/src/pthread.rs": {"unsafe": 117, "extern": 41, "no_mangle": 41, "global_asm!": 3, "link_section": 9,
+    "velc-c/src/pthread.rs": {"unsafe": 116, "extern": 40, "no_mangle": 40, "global_asm!": 3, "link_section": 9,
                               "verifier::assume_unsupported_attributes": 6},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
