@@ -7,22 +7,11 @@ use crate::errno::set_errno;
 use core::arch::asm;
 use core::ffi::{c_int, c_void};
 use vstd::prelude::*;
-unsafe extern "C" {
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
-}
 /// The same operation as a cancellation point.
 #[inline(always)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 
 #[inline(always)]

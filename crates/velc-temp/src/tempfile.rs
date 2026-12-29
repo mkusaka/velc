@@ -12,15 +12,6 @@ use core::ptr;
 use vstd::prelude::*;
 
 unsafe extern "C" {
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
     fn strlen(p: *const c_char) -> usize;
     fn open(path: *const c_char, flags: c_int, ...) -> c_int;
     fn mkdir(path: *const c_char, mode: u32) -> c_int;
@@ -57,7 +48,7 @@ pub(crate) unsafe fn raw_random(buf: *mut u8, n: usize, flags: u32) -> usize {
 pub unsafe extern "C" fn getrandom(buf: *mut c_void, n: usize, flags: u32) -> isize {
     // SAFETY: the caller owns the output buffer.
     let r = unsafe {
-        __velc_syscall_cp(
+        velc_thread::cancel::syscall_cp(
             checks::SYS_GETRANDOM,
             buf.expose_provenance(),
             n,

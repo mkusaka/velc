@@ -80,7 +80,7 @@ src/thread/pthread_barrier_init.c:pthread_barrier_init	velc-thread_sync_extra/sr
 src/thread/pthread_barrier_wait.c:pshared_barrier_wait	velc-thread_sync_extra/src/standalone.rs:meet	14	fixed fix(linux): wait for the users of shared memory before a mapping ends	tests/aarch64/gaps/locks.c	also unmap2 in verification/orders.py
 src/thread/pthread_barrier_wait.c:pthread_barrier_wait	velc-thread_sync_extra/src/standalone.rs:pthread_barrier_wait	15	fixed fix(threads): tell the first thread of a private barrier that it is the last, as musl	tests/aarch64/threads/barrier.c	
 src/thread/pthread_cancel.c:__cancel	velc-thread_unit/src/cancel_modes.rs:cancelled	2	same	tests/aarch64/gaps/points.c	
-src/thread/pthread_cancel.c:__syscall_cp_c	velc-thread_unit/src/standalone.rs:__velc_syscall_cp	7	same	tests/aarch64/gaps/points.c	
+src/thread/pthread_cancel.c:__syscall_cp_c	velc-thread/src/cancel.rs:syscall_cp	7	same	tests/aarch64/gaps/points.c	Rust callers use this function directly
 src/thread/pthread_cancel.c:_sigaddset	velc-thread_unit/src/cancel_modes.rs:handler	0	same	tests/aarch64/gaps/points.c	
 src/thread/pthread_cancel.c:cancel_handler	velc-thread_unit/src/cancel_modes.rs:handler	5	same	tests/aarch64/gaps/points.c	
 src/thread/pthread_cancel.c:__testcancel	velc-thread_unit/src/cancel_modes.rs:pthread_testcancel	2	same	tests/aarch64/gaps/points.c	

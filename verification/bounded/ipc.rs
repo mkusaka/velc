@@ -7,7 +7,7 @@ mod calls;
 mod numbers;
 
 point!(crate::arch::syscall);
-calls! { all, crate::arch::native_syscall, crate::__errno_location, crate::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
     call msgget(k, f) => msgget [k, f];
     call msgctl(q, c, p) => msgctl [q, c, p];
     point msgsnd(q, p, n, f) => msgsnd [q, p, n, f];

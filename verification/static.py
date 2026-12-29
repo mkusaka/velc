@@ -545,7 +545,7 @@ crate_words = {
     "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
     "velc-thread/src/rwlock.rs": {"unsafe": 17, "verifier::external_body": 4, "assume_new": 2,
                                  "verifier::exec_allows_no_decreases_clause": 2, "asm!": 1},
-    "velc-c/src/pthread.rs": {"unsafe": 120, "extern": 42, "no_mangle": 42, "global_asm!": 4, "link_section": 9,
+    "velc-c/src/pthread.rs": {"unsafe": 117, "extern": 41, "no_mangle": 41, "global_asm!": 3, "link_section": 9,
                               "verifier::assume_unsupported_attributes": 6},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork

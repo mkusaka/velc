@@ -147,15 +147,6 @@ unsafe extern "C" {
     fn __velc_stdio_thread_end();
     #[cfg_attr(not(test), link_name = "__velc_attr_init")]
     fn pthread_attr_init(attr: *mut Attr) -> i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
@@ -247,7 +238,7 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 
         let e = error(if point {
             // SAFETY: a futex wait on a live word with an optional deadline.
             unsafe {
-                __velc_syscall_cp(
+                velc_thread::cancel::syscall_cp(
                     202,
                     key,
                     command,
@@ -780,7 +771,7 @@ unsafe extern "C" fn thrd_join(t: *mut Thread, value: *mut i32) -> i32 {
 unsafe extern "C" fn thrd_sleep(request: *const Timespec, left: *mut Timespec) -> i32 {
     // SAFETY: the caller supplies the native request and optional remainder.
     let slept = unsafe {
-        __velc_syscall_cp(
+        velc_thread::cancel::syscall_cp(
             35,
             request.expose_provenance(),
             left.expose_provenance(),

@@ -316,7 +316,7 @@ INTRINSIC = re.compile(r"_mm\d*_\w+|_xgetbv|__cpuid\w*|_rdtsc|v[a-z]+q?_(?:lane_
 
 # What an annotation says of a place that only passes a system call on. A longer text names something else as well.
 KERNEL = "boundary: kernel"
-SYSCALL = re.compile(r"asm (?:syscall|svc)|C symbol __velc_syscall_cp\b")
+SYSCALL = re.compile(r"asm (?:syscall|svc)")
 
 
 def keys(facts):
@@ -526,11 +526,11 @@ def operations(row, path, names, forwarded=False):
             if definition:
                 if symbol := definition["symbol"]:
                     owner = names.owner.get(symbol)
-                    judged = (("D", "system call") if symbol == "__velc_syscall_cp" else
-                              ("B", "a safe function of velc; only its declaration makes the call unsafe") if symbol in names.safe else (None, ""))
+                    judged = ("B", "a safe function of velc; only its declaration makes the call unsafe") if symbol in names.safe else (None, "")
                     sure.append((f"C symbol {symbol}" + (f" ({owner})" if owner else ""), *judged))
                 elif own:
-                    sure.append((f"unsafe fn {name}", *(("D", "system call") if definition["kernel"] else (None, ""))))
+                    kernel = definition["kernel"] or name == "velc_thread::cancel::syscall_cp"
+                    sure.append((f"unsafe fn {name}", *(("D", "system call") if kernel else (None, ""))))
                 elif own is None:
                     weak.append((f"unsafe fn {name}", None, ""))
             elif short in FUNCTIONS:

@@ -7,7 +7,7 @@ mod calls;
 mod numbers;
 
 point!(crate::arch::syscall);
-calls! { all, crate::arch::native_syscall, crate::__errno_location, crate::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
     call mq_close(d) => close [d];
     call mq_setattr(d, n, o) => mq_getsetattr [d, n, o];
     call mq_getattr(d, o) => mq_getsetattr [d, 0, o];
