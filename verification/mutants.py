@@ -1381,7 +1381,7 @@ ROWS = [
     ("setxid", "standalone.rs", "initgroups", "larger(user, gid, wanted, 32)", "larger(user, gid, wanted, 31)"),
     # From a review: groups that nobody wrote. The contracts before accepted it.
     ("setxid", "standalone.rs", None, "", """fn never_written() {
-    let (list, Tracked(memory)) = obtain::<u8>(128);
+    let (list, Tracked(memory)) = request::<u8>(128);
     if list.addr() != 0 {
         let tracked (bytes, _right) = memory.tracked_unwrap();
         assign(32, list, Ghost(32), Tracked(&bytes));
