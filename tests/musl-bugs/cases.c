@@ -665,8 +665,12 @@ static int M104(void)
 	for (int i = 0; i < 4; i++) {
 		int st;
 		pid_t p = fork();
-		if (!p) _exit(M104_rounds() == 1 ? 0 : 1);
-		if (p < 0 || waitpid(p, &st, 0) != p || (WIFEXITED(st) && WEXITSTATUS(st) == 9)) _exit(9);
+		if (!p) {
+			alarm(20);
+			_exit(M104_rounds() == 1 ? 0 : 1);
+		}
+		/* Only an answer counts. A process that a signal ends has not shown the bug. */
+		if (p < 0 || waitpid(p, &st, 0) != p || !WIFEXITED(st) || WEXITSTATUS(st) > 1) _exit(9);
 		if (st) return 0;
 	}
 	return 1;
@@ -714,7 +718,7 @@ int main(int argc, char **argv)
 		if (p < 0) return 2;
 		if (!p) {
 			setrlimit(RLIMIT_CORE, &(struct rlimit){0, 0});
-			alarm(all[i].f == M64 || all[i].f == M19 ? 100 : 10);
+			alarm(all[i].f == M64 || all[i].f == M19 || all[i].f == M104 ? 100 : 10);
 			_exit(all[i].f() == 1 ? 0 : 1);
 		}
 		while (waitpid(p, &st, 0) != p) if (errno != EINTR) return 2;

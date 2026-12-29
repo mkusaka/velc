@@ -432,13 +432,6 @@ class Names:
         if qualifier and qualifier not in ("self", "super", "crate", "Self"):
             exact = [(p, g) for p, g in found if f"::{g['path']}".endswith(f"::{qualifier}::{parts[-1]}")
                      or pathlib.PurePath(p).stem == qualifier or qualifier in self.mounted[p] or pathlib.PurePath(p).parent.name == qualifier]
-            # A locally defined type can share its name with an unrelated
-            # type in a sibling module. In particular, a spec method there
-            # says nothing about the preconditions of an executable call.
-            local = [(p, g) for p, g in exact if p == path and g["path"] == "::".join(parts)]
-            if len(parts) == 2 and local and not any(alias == qualifier or alias == "*" and
-                    full.split("::")[0] not in ("vstd", "core", "std") for alias, full in self.facts[path]["imports"]):
-                exact = local
             # A qualified name that nothing here fits is one of core. An import
             # can also name a module that only exports the function again.
             found = found if imported and not exact and imported[0] != "core" else exact
@@ -664,7 +657,7 @@ def short(text, limit=240):
     return text if len(text) <= limit else text[:limit - 3].rstrip() + "..."
 
 
-# velc-base/src/contracts.rs: an entry is a macro that calls the macro whose name it is given.
+# crates/velc-contract: an entry is a macro that calls the macro whose name it is given.
 HANDED = {"linked": "declare", "defined": "compare"}
 
 
