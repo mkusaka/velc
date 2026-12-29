@@ -30,7 +30,15 @@ WRITES(b_fwrite, fwrite(data, 1, a, null))
 WRITES(b_fwrite_unlocked, fwrite_unlocked(data, 1, a, null))
 WRITES(b_fputs, fputs(line + MAX_LINE - a, null))
 WRITES(b_puts, puts(line + MAX_LINE - a))
-WRITES(b_strlen, strlen(line + MAX_LINE - a))
+/* Some headers declare strlen pure. Measure one scan per iteration. */
+static uint64_t b_strlen(long n, long a) {
+	uint64_t r = 0;
+	while (n--) {
+		__asm__ volatile("" ::: "memory");
+		r += strlen(line + MAX_LINE - a);
+	}
+	return r;
+}
 WRITES(b_flush, fflush(null))
 WRITES(b_write_flush, (fwrite(data, 1, a, null), fflush(null)))
 WRITES(b_putc, putc('x', null))
