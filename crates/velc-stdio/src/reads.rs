@@ -3,9 +3,9 @@
 use super::buffer::{Buffer, Bytes, at, given, lent, store, wanted};
 #[cfg(verus_keep_ghost)]
 use super::buffer::{Contents, part, reachable, there};
-use super::caller::{Room, cells_of};
+use super::caller::{Cells, Room, cells_of, look, string};
 #[cfg(verus_keep_ghost)]
-use super::caller::{layouts, lendable, width};
+use super::caller::{ends, holds, layouts, lendable, pointing, width};
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
 use super::streams::{self, File};
 use vstd::prelude::*;
@@ -152,6 +152,30 @@ fn take(f: &mut Stream<'_>, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes
     // SAFETY: the right to the bytes.
     unsafe { f.buffer().take(to, n, Tracked(bytes)) }
 }
+/// Unlike a bounded scan, this needs no limit test. Group the tests without
+/// loading any byte after the terminator, even at the end of a page.
+#[inline(always)]
+fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<u8>>) -> (r: usize)
+    requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n), n < isize::MAX,
+    ensures r == n,
+{
+    let mut i = 0usize;
+    loop
+        invariant holds(*cells, p as *mut u8, n + 1), ends(*cells, n), i <= n < isize::MAX,
+        decreases n - i,
+    {
+        let mut k = 0usize;
+        while k < 8
+            invariant holds(*cells, p as *mut u8, n + 1), ends(*cells, n), i + k <= n < isize::MAX, k <= 8,
+            decreases 8 - k,
+        {
+            if *look(p, i + k, Ghost(n + 1), Tracked(cells)) == 0 { return i + k; }
+            k += 1;
+        }
+        i += 8;
+    }
+}
+
 /// A stream that nobody else uses, so that its buffer stays as this call leaves it.
 #[verifier::external_body]
 pub(super) struct Stream<'a>(&'a File);
@@ -285,6 +309,24 @@ impl Stream<'_> {
             lines.wrapping_add(self.send(rest, left, Tracked(bytes)))
         }
     }
+    /// # Safety
+    /// The caller gives a string through its first zero, disjoint from the buffer.
+    #[inline(always)]
+    pub(super) unsafe fn put_string(&mut self, p: *const u8) -> (r: i32)
+        requires pointing(p as *mut u8),
+        ensures r == 0 || r == -1,
+    {
+        let (end, cells) = unsafe { string(p) };
+        let n = string_length(p, end, cells);
+        proof {
+            layouts();
+            assert((end@ + 1) * width::<u8>() == end@ + 1) by (nonlinear_arith)
+                requires width::<u8>() == 1;
+        }
+        // SAFETY: exactly the bytes before the zero.
+        if self.output(p, n, unsafe { given(p, n) }) == n { 0 } else { -1 }
+    }
+
     /// Writes a slice. Tells how many bytes were taken.
     #[inline(always)]
     pub(super) fn text(&mut self, s: &[u8]) -> usize

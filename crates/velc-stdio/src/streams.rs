@@ -904,12 +904,8 @@ pub unsafe extern "C" fn fileno(stream: *const c_void) -> c_int {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let n = unsafe { str_len(s, usize::MAX) };
-    if output(unsafe { file(stream) }, s, n) == n {
-        0
-    } else {
-        -1
-    }
+    // SAFETY: the caller supplies a terminated string and exclusive stream access.
+    unsafe { Stream::new(file(stream)).put_string(s) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputs(s: *const u8, stream: *const c_void) -> c_int {
