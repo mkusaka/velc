@@ -6,6 +6,8 @@
 
 mod fenv;
 mod math;
+#[cfg(target_arch = "x86_64")]
+mod trig80;
 mod pthread;
 mod setjmp;
 mod signal;

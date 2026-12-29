@@ -1,6 +1,6 @@
 /* Native binary80 sine/cosine driver; scalar entry semantics follow
  * musl v1.2.6 sinl.c, cosl.c and sincosl.c. See LICENSE-SUN. */
-.text
+.section .text.trig80,"ax",@progbits
 .macro pass2 src0,src1
     sub rsp,32
     mov rax,qword ptr [rsp+(\src0+32)]
@@ -246,7 +246,7 @@ batch sinl,0
 batch cosl,1
 batch sincosl,2
 batch tanl,3
-.section .rodata
+.section .rodata.trig80,"a",@progbits
 .align 8
 .Louter_pi4:
     .quad 0x3fe921fb54442d18

@@ -126,7 +126,6 @@ units = {
     "strtod": (259, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (70, {"records":"Line::new Line::drop Line::area Line::leave Area::of Area::at number fields cut inside User::read User::close passwd Passwd::new Passwd::give Passwd::copy Team::read Team::end more list Group::new Group::give Group::copy Groups::new Groups::add login shadow","":"digit accum membership_count login_fits err group_room copy_room colon_at comma_at record_match next_colon after_colon name_extent output_status member_separator shell_transition shell_line_extent shell_line_route","nscd":"length passwd_layout ordered"}),
-    "trig80": (11, {"":"split_exponent source_index product_end grow accepted_chunks refine80 quadrant80 tan_odd80"}),
     "invhyper": (7, {"":"split64 split32 asinh_route acosh_route atanh_route"}),
     "hypot80": (4, {"":"rank80 primary_square_range"}),
     "cexp": (20, {"":"route route64 scale","csinh":"rotate_sign hyper_route","ctanh":"tanh_route flipped","catan":"atanh_rotate64 atanh_enter32 atanh_leave32","casin":"lower_lip"}),
@@ -640,6 +639,8 @@ crate_words = {
     "velc-math/src/pow.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/fmod.rs": {"unsafe": 4, "asm!": 4},
     "velc-math/src/remquo.rs": {"unsafe": 4, "asm!": 4},
+    "velc-c/src/trig80.rs": {"global_asm!": 5, "include_str!": 5},
+    "velc-math/src/trig80.rs": {"unsafe": 10, "asm!": 5, "extern": 4},
     "velc-math/src/trig.rs": {"unsafe": 12, "asm!": 6},
     "velc-math/src/trig32.rs": {"unsafe": 18, "asm!": 11},
     "velc-math/src/trig32/tanf.rs": {"unsafe": 1, "asm!": 1},
@@ -692,7 +693,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (270, MATH),
-                ("velc-math", "x86_64"): (296, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
+                ("velc-math", "x86_64"): (307, MATH + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-c", m): (12, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

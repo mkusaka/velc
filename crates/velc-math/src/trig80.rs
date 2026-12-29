@@ -1,7 +1,6 @@
-#![no_std]
 // Native Rust precision-2 Payne-Hanek reducer plus x87 binary80 C ABI.
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-// See LICENSE-SUN and UPSTREAM-SHA256 for numerical provenance.
+// See trig80/LICENSE-SUN and trig80/UPSTREAM-SHA256 for numerical provenance.
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
@@ -49,7 +48,7 @@ fn accepted_chunks(a:u32,b:u32,c:u32)->(r:bool)
     a>>23==1 && b<=0x1000000 && c<=0xffff00
         && c&255==0 && (b!=0x1000000 || c==0)
 }
-extern "C" fn refine80(input:u16,reduced:u16,second:bool)->(r:bool)
+pub extern "C" fn refine80(input:u16,reduced:u16,second:bool)->(r:bool)
     ensures r==((input&0x7fff) as int - (reduced&0x7fff) as int > if second {61int}else{22int}),
 {
     let a=(input&0x7fff) as i32;
@@ -57,13 +56,13 @@ extern "C" fn refine80(input:u16,reduced:u16,second:bool)->(r:bool)
     let threshold=if second {61}else{22};
     a-b>threshold
 }
-extern "C" fn tan_odd80(n:i32)->(r:u32)
+pub extern "C" fn tan_odd80(n:i32)->(r:u32)
     ensures r==(n as u32)%2,r<=1,
 {
     assert(((n as u32)&1)==(n as u32)%2) by(bit_vector);
     (n as u32)&1
 }
-extern "C" fn quadrant80(n:i32)->(r:u32)
+pub extern "C" fn quadrant80(n:i32)->(r:u32)
     ensures r == (n as u32)%4, r<4,
 {
     assert((n as u32)&3==(n as u32)%4) by(bit_vector);
@@ -403,7 +402,9 @@ fn chunk_word(x: f64) -> Option<u32> {
     }
     Some((m >> shift) as u32)
 }
-unsafe extern "C" fn reduce_chunks80(
+/// # Safety
+/// `large.S` supplies three readable words and two writable words in its frame.
+pub unsafe extern "C" fn reduce_chunks80(
     src: *const f64,
     out: *mut f64,
     e: i32,
@@ -439,9 +440,3 @@ unsafe extern "C" fn reduce_chunks80(
     }
     n
 }
-
-core::arch::global_asm!(include_str!("large.S"), reduce=sym reduce_chunks80);
-core::arch::global_asm!(include_str!("medium.S"), refine=sym refine80);
-core::arch::global_asm!(include_str!("kernels.S"));
-core::arch::global_asm!(include_str!("outer.S"), quadrant=sym quadrant80, odd=sym tan_odd80);
-core::arch::global_asm!(include_str!("tangent.S"));

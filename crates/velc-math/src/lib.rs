@@ -32,3 +32,5 @@ pub mod significand;
 pub mod sqrt;
 pub mod trig;
 pub mod trig32;
+#[cfg(target_arch = "x86_64")]
+pub mod trig80;

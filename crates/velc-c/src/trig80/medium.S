@@ -2,7 +2,7 @@
  * Algorithm derived from musl v1.2.6 __rem_pio2l.c, credited in bridge80.S.
  * Full precision and rounding come directly from the x87 caller CW.
  * All spills are binary80 except for the pinned exact double constants. */
-.text
+.section .text.trig80,"ax",@progbits
 .macro storeoff dst
     fstp tbyte ptr [rsp+\dst]
 .endm
@@ -137,7 +137,7 @@
     storeoff 64
     jmp .Linspect
 .size .Lvelc_owned_rem_medium80,.-.Lvelc_owned_rem_medium80
-.section .rodata
+.section .rodata.trig80,"a",@progbits
 .align 16
 .Linvpio2:
     .quad 0xa2f9836e4e44152a

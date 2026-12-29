@@ -1,7 +1,7 @@
 /* Private binary80 x87 polynomial kernels, musl v1.2.6 __sinl.c and __cosl.c
  * with the SunSoft terms in LICENSE-SUN and 2008 Steven G. Kargl,
  * David Schultz and Bruce D. Evans attribution. */
-.text
+.section .text.trig80,"ax",@progbits
 .macro step coeff, z
     fmul st(0),st(\z)
     fadd qword ptr [rip+\coeff]
@@ -82,7 +82,7 @@
     faddp st(1),st(0)
     ret
 .size .Lvelc_owned_cos_kernel80,.-.Lvelc_owned_cos_kernel80
-.section .rodata
+.section .rodata.trig80,"a",@progbits
 .align 16
 .Ls1:
     .quad 0xaaaaaaaaaaaaaaab

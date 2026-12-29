@@ -10008,13 +10008,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig80::split_exponent",
-      "trig80::source_index",
-      "trig80::product_end",
-      "trig80::grow",
-      "trig80::accepted_chunks",
-      "trig80::refine80",
-      "trig80::quadrant80"
+      "velc_math::trig80::split_exponent",
+      "velc_math::trig80::source_index",
+      "velc_math::trig80::product_end",
+      "velc_math::trig80::grow",
+      "velc_math::trig80::accepted_chunks",
+      "velc_math::trig80::refine80",
+      "velc_math::trig80::quadrant80"
     ],
     "property": "Actual binary80 exponent windows, chunk validation, medium correction thresholds, quadrants and radix convolution indexing; independent exact guard/table certificate.",
     "trust": "x87 ABI/control, SSE2 arithmetic, floating flags and numerical accuracy are tested only; unsupported unnormal encodings not promised.",
@@ -10026,13 +10026,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig80::tan_odd80",
-      "trig80::split_exponent",
-      "trig80::source_index",
-      "trig80::product_end",
-      "trig80::grow",
-      "trig80::accepted_chunks",
-      "trig80::refine80"
+      "velc_math::trig80::tan_odd80",
+      "velc_math::trig80::split_exponent",
+      "velc_math::trig80::source_index",
+      "velc_math::trig80::product_end",
+      "velc_math::trig80::grow",
+      "velc_math::trig80::accepted_chunks",
+      "velc_math::trig80::refine80"
     ],
     "property": "Actual reduced quadrant parity selects compensated cotangent with shared checked chunk/correction/table windows.",
     "trust": "The x87 tangent/complement/compensation procedure, instruction status, assembly ABI and rounding accuracy are tested, not proved.",
