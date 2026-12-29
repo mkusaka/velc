@@ -159,6 +159,7 @@ hook __velc_run_exit_hooks	velc-thread	2			only ordinary callback registration n
 hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are any
 hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
+hook __velc_startup_images	velc-ldso	3			only the interpreter publishes startup TLS modules
 hook __velc_loader_start	velc-ldso	3			only libc.so has the interpreter
 hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter
 hook __velc_fini_optional	velc-ldso	3			only libc.so has the interpreter

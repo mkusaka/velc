@@ -53,6 +53,10 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | `__velc_alloc_fork_gate` (velc_alloc) | process | the locks of the allocator | No. A block is an argument, but it comes from a function that uses the same table of classes |
 | `__velc_abort_fork_gate` (velc_thread, signal module) | process | the lock of `abort` and `sigaction` | No |
 
+The interpreter is not in the archive. It supplies `__velc_startup_images` in every shared link,
+so each thread copies the initial modules. Static and static PIE use a zero return and still copy
+PT_TLS from the program itself.
+
 A reference to a hook by its name is not enough. If the linker already has a default from
 another member, for instance with `strerror`, it is content with that and does not look for
 the hook. So where a unit refers to its own hook, the cutter uses another, hidden name of

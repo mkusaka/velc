@@ -352,6 +352,26 @@ unsafe fn populate(template: &Template) -> usize {
     unsafe { populate_at(map, template) }
 }
 
+// Only the interpreter publishes a table of startup modules. The static
+// executable's own PT_TLS is copied separately, even without the interpreter.
+core::arch::global_asm!(
+    ".pushsection .text.__velc_startup_images_default,\"ax\",@progbits",
+    ".weak __velc_startup_images",
+    ".hidden __velc_startup_images, __velc_ld_startup_images",
+    ".type __velc_startup_images,@function",
+    "__velc_startup_images:",
+    #[cfg(target_arch = "x86_64")]
+    "xor eax,eax",
+    #[cfg(target_arch = "aarch64")]
+    "mov x0,#0",
+    "ret",
+    ".size __velc_startup_images,.-__velc_startup_images",
+    ".popsection",
+);
+unsafe extern "C" {
+    fn __velc_startup_images(record: usize) -> usize;
+}
+
 /// Makes a record in the fresh mapping `map`, which is released on failure.
 #[inline(never)]
 unsafe fn populate_at(map: usize, template: &Template) -> usize {
@@ -387,7 +407,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
     if template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
     }
-    let first = unsafe { loaded::startup_images(r.tp) };
+    let first = unsafe { __velc_startup_images(r.tp) };
     unsafe {
         tp.cast::<usize>().write(r.tp);
         // As in musl, a count and the first image. The words of a static

@@ -555,6 +555,8 @@ __velc_ld_run	aarch64	ldso	code	-	<velc_ldso::object::Dso>::decode __errno_locat
 __velc_ld_run	x86_64	ldso	code	-	<velc_ldso::object::Dso>::decode __errno_location __velc_close_plain __velc_dl_debug_state __velc_dl_register __velc_free __velc_ld_begin __velc_ld_module __velc_ld_secure __velc_ld_static __velc_malloc __velc_open_plain _exit dprintf getenv memset strerror strlen velc_ldso::api::find velc_ldso::api::known velc_ldso::audit::collect velc_ldso::audit::fits velc_ldso::audit::usable velc_ldso::load::dependencies velc_ldso::load::kernel_mapped velc_ldso::load::library velc_ldso::load::map velc_ldso::reloc::all velc_ldso::run::queue velc_ldso::start::__velc_ld_run::NONE velc_ldso::start::no_tls velc_ldso::start::refuse velc_ldso::start::usage velc_ldso::state::APP velc_ldso::state::DEBUG velc_ldso::state::LIBC velc_ldso::state::STATE velc_ldso::state::VDSO velc_ldso::state::errno
 __velc_ld_secure	aarch64	runtime	code	-	!system-call velc_runtime::runtime::enter_secure
 __velc_ld_secure	x86_64	runtime	code	-	!system-call velc_runtime::runtime::enter_secure
+__velc_ld_startup_images	aarch64	runtime	code	-	velc_runtime::runtime::loaded::STARTING velc_runtime::runtime::loaded::TABLE
+__velc_ld_startup_images	x86_64	runtime	code	-	velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
 __velc_ld_static	aarch64	runtime	code	-	!system-call velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::enter
 __velc_ld_static	x86_64	runtime	code	-	!system-call velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::enter
 __velc_ld_symbols	aarch64	ldso	code	-	<velc_ldso::object::Dso>::decode velc_ldso::reloc::one velc_ldso::state::LIBC velc_ldso::state::STATE
@@ -679,6 +681,8 @@ __velc_start	aarch64	runtime	code	-	!pointer-call !system-call velc_runtime::run
 __velc_start	x86_64	runtime	code	-	!pointer-call !system-call velc_runtime::runtime::start
 __velc_start_pie	aarch64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
 __velc_start_pie	x86_64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
+__velc_startup_images	aarch64	ldso	code	-	__velc_ld_startup_images
+__velc_startup_images	x86_64	runtime	code	-	-
 __velc_static_dladdr	aarch64	runtime	code	dladdr	-
 __velc_static_dladdr	x86_64	runtime	code	dladdr	-
 __velc_stderr_buffer	aarch64	stdio	data	-	-
