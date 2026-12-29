@@ -647,7 +647,8 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
     if record == 0 && room != 0 {
         let _ = syscall3(11, map, room, 0);
     }
-    if record != 0 && !unsafe { __velc_tls_images(ptr::with_exposed_provenance_mut(record), true) } {
+    if record != 0 && !unsafe { __velc_tls_images(ptr::with_exposed_provenance_mut(record), true) }
+    {
         let _ = syscall3(11, map, whole, 0);
         return 0;
     }
