@@ -338,7 +338,7 @@ class Unit:
         definition = re.search(rf"\bstruct\s+{re.escape(owner)}\b(?:\s*<[^;{{]*?>)?\s*([({{])", text)
         if not definition:
             return None
-        fields = closed(text, definition.end() - 1)[1:-1]
+        fields = re.sub(r"\s*::\s*", "::", closed(text, definition.end() - 1)[1:-1])
         if definition[1] == "(":
             if field != "0":
                 return None
@@ -369,7 +369,8 @@ class Unit:
             return set()
         params = closed(text, header.end() - 1)
         annotation = rf"[(,]\s*(?:mut\s+)?{name}\s*:(?!:)\s*(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+::)*\w+|\*)"
-        written = re.search(annotation, params)
+        # Normalize paths without changing the offset of the body below.
+        written = re.search(annotation, re.sub(r"\s*::\s*", "::", params))
         if not written:
             return set()
         # Whitelist reads rather than trying to enumerate Rust binding patterns.
@@ -1008,6 +1009,7 @@ fn by_local_module() { common::duplicate(); }
 fn by_relative_module() { other::common::duplicate(); }
 fn by_full_type() { crate::auxv::common::Shared::make(); }
 fn by_full_receiver(x: &crate::alone::common::Shared) { x.probe(); }
+fn spaced_type(x: &crate :: alone :: common :: Shared) { x.probe(); }
 fn by_parent() { forwarded(); }
 struct Near;
 impl Near {
@@ -1075,7 +1077,7 @@ pub fn planted() {}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
     cases["by_local_module"] = {(first, "duplicate")}
     cases["by_full_type"] = {(first, "Shared::make")}
-    cases["by_full_receiver"] = {(second, "Shared::probe")}
+    cases["spaced_type"] = cases["by_full_receiver"] = {(second, "Shared::probe")}
     cases["Wrapper::own"] = {(there, "Far::check")}
     cases["nested"] = {(here, "left::Same::make"), (here, "right::Same::probe")}
     keys = {all_.function(k)["path"]: k for k in unit.there if k[0] == here}
