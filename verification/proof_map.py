@@ -393,7 +393,10 @@ class Unit:
             return set()
         possible = {k for k in candidates if self.visible(p, k[0], self.owner(k))}
         result = set()
-        for m in re.finditer(rf"(?:(?<![.\w])(\w+\.\w+|\w+)\s*)?\.\s*{re.escape(short)}\s*(?:::<[^()]*?>\s*)?\(", text):
+        # Rust permits whitespace around field separators. Never start a
+        # receiver at the tail of a longer projection or qualified path.
+        text = re.sub(r"\s*([.:])\s*", r"\1", text)
+        for m in re.finditer(rf"(?:(?<![.:\w])(\w+\.\w+|\w+))?\.{re.escape(short)}\s*(?:::<[^()]*?>\s*)?\(", text):
             kinds = self.written_receiver(key, m[1]) if m[1] else set()
             paths = {full for kind in kinds for full in self.imports[p].get(kind, {kind})}
             if paths and all(full.split("::")[0] in LIBRARIES - {"Self"} or full == "*" for full in paths):
@@ -1025,6 +1028,8 @@ mod right { pub struct Same; impl Same { pub fn make() {} pub fn probe(&self) {}
 fn nested(x: &right::Same) { left::Same::make(); x.probe(); }
 struct Wrapper { child: Far }
 fn field(w: &Wrapper) { w.child.check(); }
+fn spaced(child: &Near, w: &Wrapper) { w . child . check(); }
+fn chained(child: &Near, w: &Wrapper) { w.inner. child.check(); }
 fn shadow(x: &Near) { let (x, _) = source(); x.check(); }
 fn arm(x: &Near, y: Option<Far>) { match y { Some(x) => x.check(), None => {} } }
 fn conditional(x: &Near, y: Option<Far>) { if let Some(x) = y { x.check(); } }
@@ -1063,7 +1068,8 @@ pub fn planted() {}
              "by_type": {(there, "Far::make")}, "Near::make": {(here, "Near::again")},
              "by_receiver": {(here, "Near::check")}, "ambiguous": {(here, "Near::check"), (there, "Far::check")}}
     for name in ("arm", "both", "shadow", "conditional", "closure", "literal", "annotated", "field",
-                 "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract"):
+                 "local", "each", "repeated", "otherwise", "colon", "shorthand", "fragment", "returned", "contract",
+                 "spaced", "chained"):
         cases[name] = cases["ambiguous"]
     cases["by_parent"] = {(there, "planted")}
     cases["by_module"] = cases["by_relative_module"] = {(second, "duplicate")}
