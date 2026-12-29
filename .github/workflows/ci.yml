@@ -7,8 +7,8 @@
 # the proofs need no objects and start beside it. Each suite reports by
 # itself, so one failure does not hide the rest; the run passes only if every
 # job does.
-# The variable CI_X86_RUNNER names a machine for the x86-64 jobs outside the shared
-# job limit; without it, and for pull requests, GitHub's own is used.
+# The variables CI_X86_RUNNER and CI_ARM_RUNNER name machines outside the shared job
+# limit; without them, and for pull requests, GitHub's own are used.
 name: velc
 on:
   push:
@@ -231,7 +231,7 @@ jobs:
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
   aarch64-prepare:
     name: aarch64 / prepare
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 120
     env:
       WORK: /home/runner/velc-aarch64
@@ -271,7 +271,7 @@ jobs:
     name: aarch64 / ${{ matrix.name }}
     needs: [tested, aarch64-prepare]
     if: needs.tested.outputs.run == ''
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 350
     env:
       WORK: /home/runner/velc-aarch64
@@ -303,7 +303,7 @@ jobs:
         run: |
           tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
       - name: Build, then prove or compare with musl
@@ -320,7 +320,7 @@ jobs:
     name: aarch64 / mutation of changed functions
     needs: [tested, aarch64-prepare]
     if: needs.tested.outputs.run == ''
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 30
     env:
       WORK: /home/runner/velc-aarch64
@@ -337,7 +337,7 @@ jobs:
         run: |
           tar -x -C "$HOME" -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
       - name: Try the mutants for four minutes
         env:
