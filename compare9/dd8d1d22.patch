@@ -1,0 +1,125 @@
+diff --git a/crates/velc-alloc/src/blocks.rs b/crates/velc-alloc/src/blocks.rs
+deleted file mode 100644
+index 32cd0cc4..00000000
+--- a/crates/velc-alloc/src/blocks.rs
++++ /dev/null
+@@ -1,43 +0,0 @@
+-//! The words of the contracts of `malloc` and `free`. The module around this one has
+-//! the type `Rest`: the allocator knows what is in it, a caller does not.
+-#[cfg(verus_keep_ghost)]
+-use super::Rest;
+-use vstd::prelude::*;
+-#[cfg(verus_keep_ghost)]
+-use vstd::raw_ptr::PointsToRaw;
+-
+-/// Without the verifier the ghost state has no fields.
+-#[cfg(not(verus_keep_ghost))]
+-pub struct Own;
+-#[cfg(not(verus_keep_ghost))]
+-pub struct Place;
+-
+-verus! {
+-
+-/// A live block: the bytes that were asked for, and what else belongs to it.
+-#[cfg(verus_keep_ghost)]
+-pub tracked struct Own {
+-    pub tracked bytes: PointsToRaw,
+-    pub tracked rest: Rest,
+-}
+-
+-/// Where `malloc` leaves the right to its block.
+-#[cfg(verus_keep_ghost)]
+-pub tracked struct Place {
+-    pub tracked own: Option<Own>,
+-}
+-
+-#[cfg(verus_keep_ghost)]
+-impl Own {
+-    pub open spec fn size(self) -> int { self.rest.size() }
+-}
+-
+-/// This is the whole block of `size` bytes at `at`.
+-pub open spec fn owns(own: Option<Own>, at: *mut u8, size: int) -> bool {
+-    &&& own is Some && own->0.rest.frees(at) && own->0.size() == size
+-    &&& at@.addr + size <= usize::MAX
+-    &&& own->0.bytes.is_range(at@.addr as int, size)
+-    &&& own->0.bytes.provenance() == at@.provenance
+-}
+-
+-}
+diff --git a/crates/velc-alloc/src/lib.rs b/crates/velc-alloc/src/lib.rs
+index d1ca6600..4bf2508a 100644
+--- a/crates/velc-alloc/src/lib.rs
++++ b/crates/velc-alloc/src/lib.rs
+@@ -8,6 +8,7 @@ use velc_base::arch;
+ mod contracts;
+ mod allocator;
+ mod block;
++#[path = "../../velc-contract/src/blocks.rs"]
+ mod blocks;
+ #[cfg(verus_keep_ghost)]
+ use block::Rest;
+diff --git a/crates/velc-contract/src/blocks.rs b/crates/velc-contract/src/blocks.rs
+new file mode 100644
+index 00000000..32cd0cc4
+--- /dev/null
++++ b/crates/velc-contract/src/blocks.rs
+@@ -0,0 +1,43 @@
++//! The words of the contracts of `malloc` and `free`. The module around this one has
++//! the type `Rest`: the allocator knows what is in it, a caller does not.
++#[cfg(verus_keep_ghost)]
++use super::Rest;
++use vstd::prelude::*;
++#[cfg(verus_keep_ghost)]
++use vstd::raw_ptr::PointsToRaw;
++
++/// Without the verifier the ghost state has no fields.
++#[cfg(not(verus_keep_ghost))]
++pub struct Own;
++#[cfg(not(verus_keep_ghost))]
++pub struct Place;
++
++verus! {
++
++/// A live block: the bytes that were asked for, and what else belongs to it.
++#[cfg(verus_keep_ghost)]
++pub tracked struct Own {
++    pub tracked bytes: PointsToRaw,
++    pub tracked rest: Rest,
++}
++
++/// Where `malloc` leaves the right to its block.
++#[cfg(verus_keep_ghost)]
++pub tracked struct Place {
++    pub tracked own: Option<Own>,
++}
++
++#[cfg(verus_keep_ghost)]
++impl Own {
++    pub open spec fn size(self) -> int { self.rest.size() }
++}
++
++/// This is the whole block of `size` bytes at `at`.
++pub open spec fn owns(own: Option<Own>, at: *mut u8, size: int) -> bool {
++    &&& own is Some && own->0.rest.frees(at) && own->0.size() == size
++    &&& at@.addr + size <= usize::MAX
++    &&& own->0.bytes.is_range(at@.addr as int, size)
++    &&& own->0.bytes.provenance() == at@.provenance
++}
++
++}
+diff --git a/docs/porting/trust-ledger.tsv b/docs/porting/trust-ledger.tsv
+index b98ac98f..f45eaebc 100644
+--- a/docs/porting/trust-ledger.tsv
++++ b/docs/porting/trust-ledger.tsv
+@@ -264,8 +264,8 @@ crates/velc-alloc/src/guarded.rs:122	<Guarded as Sync>	alloc	velc-alloc	common	s
+ crates/velc-alloc/src/guarded.rs:131	Guarded::close	alloc	velc-alloc	common	shipped	velc_allocator_fork_probe	unsafe-block	C symbol __test_fork_class_blocked			unknown	unverified	D	other: a function of a test; only built for it	test hook	high	reading		crates/velc-alloc/src/guarded.rs:Guarded::close:unsafe-block:26ad926951
+ crates/velc-alloc/src/guarded.rs:139	Guarded::reopen	alloc	velc-alloc	common	shipped		unsafe-fn		As for `Lock::reopen`.	Safety section	unknown	unverified	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	the only place that makes the key of a lock without taking it	high	reading		crates/velc-alloc/src/guarded.rs:Guarded::reopen:unsafe-fn:ca1ef3bd2c
+ crates/velc-alloc/src/guarded.rs:140	Guarded::reopen	alloc	velc-alloc	common	shipped		unsafe-block	unsafe fn reopen	As for `Lock::reopen`.	contract of the function around it	unknown	unverified	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	the only place that makes the key of a lock without taking it	high	reading		crates/velc-alloc/src/guarded.rs:Guarded::reopen:unsafe-block:bf1b96c8de
+-crates/velc-alloc/src/lib.rs:26	private	alloc	velc-alloc	common	shipped		unsafe-extern	declares __velc_malloc __velc_free			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-alloc/src/lib.rs:private:unsafe-extern:8ee56b9abd
+-crates/velc-alloc/src/lib.rs:37	-	alloc	velc-alloc	common	shipped		global-asm	asm			unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-alloc/src/lib.rs:-:global-asm:b78b63977a
++crates/velc-alloc/src/lib.rs:27	private	alloc	velc-alloc	common	shipped		unsafe-extern	declares __velc_malloc __velc_free			unknown	unverified	D	other: comparison of the declaration with the definition	declaration of C symbols	high	machine		crates/velc-alloc/src/lib.rs:private:unsafe-extern:8ee56b9abd
++crates/velc-alloc/src/lib.rs:38	-	alloc	velc-alloc	common	shipped		global-asm	asm			unknown	unverified	D	boundary: processor or kernel; assembly is outside Rust	assembly	high	machine		crates/velc-alloc/src/lib.rs:-:global-asm:b78b63977a
+ crates/velc-alloc/src/memory.rs:150	Extent	alloc	velc-alloc	common	shipped		external-body		One mapping of the kernel exists, with this start and the length that was asked for. Only `unmap` and `remap` end it.	contract	unknown	external_body trusted	D	boundary: the kernel; a mapping exists until it is unmapped	a ghost type that only map and remap make	high	reading		crates/velc-alloc/src/memory.rs:Extent:external-body:b5b56a2e60
+ crates/velc-alloc/src/memory.rs:185	map	alloc	velc-alloc	common	shipped		external-body	asm syscall; unsafe fn crate::arch::syscall	requires len > 0 , trusted: ensures r matches Ok (m) ==> m . 1 @ . whole (m . 0 , len as int) && m . 1 @ . zero () ,	contract	unknown	external_body trusted	D	boundary: processor or kernel; assembly is outside Rust	assembly; system call	medium	machine	pbt: velc-alloc/mapping	crates/velc-alloc/src/memory.rs:map:external-body:0c25af9ef7
+ crates/velc-alloc/src/memory.rs:192	map	alloc	velc-alloc	common	shipped		unsafe-block	asm syscall; unsafe fn crate::arch::syscall	mmap(NULL, len, READ|WRITE, PRIVATE|ANONYMOUS, -1, 0) changes no memory that is in use.	SAFETY comment	unknown	external_body trusted	D	boundary: processor or kernel; assembly is outside Rust	assembly; system call	medium	machine	pbt: velc-alloc/mapping	crates/velc-alloc/src/memory.rs:map:unsafe-block:08815c41d5
