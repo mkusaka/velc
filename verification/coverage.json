@@ -6651,11 +6651,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "search::insque",
       "search::queue_plan"
     ],
-    "property": "Pointer-nullness decisions for queue updates; no raw frame theorem.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Initialize both links and splice into the supplied neighbours, preserving every other link.",
+    "trust": "Writable item and exclusive live neighbours, if any.",
+    "remaining": "Global list order over a sequence of operations."
   },
   {
     "symbols": [
@@ -6690,11 +6691,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "search::remque",
       "search::queue_plan"
     ],
-    "property": "Pointer-nullness decisions for queue updates; no raw frame theorem.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Redirect the two neighbouring links if present and preserve every other link.",
+    "trust": "Exclusive live node and live neighbours, if any.",
+    "remaining": "Global list order over a sequence of operations."
   },
   {
     "symbols": [

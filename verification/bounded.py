@@ -195,7 +195,7 @@ ROWS = [
     ("velc-base", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink"),
     ("velc-base", "block.rs", "let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;\n    *cap = new;",
      "*cap = new;\n    let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;", "buffer::grow_a_block"),
-    ("search", "standalone.rs", "(*next).prev = item;", "", "queue_links"),
+    ("search", "standalone.rs", "ptr_mut_ref(next, Tracked(nodes.tracked_borrow_mut(next))).prev = item;", "", "queue_links"),
     ("search", "table.rs", "enter(Ghost(to), Ghost(new), at, e, Ghost(x.text), Ghost(n), Ghost(i), Tracked(&mut *slots));", "", "table_grows"),
     ("search", "standalone.rs", "n.write(count + 1);", "", "linear_search"),
     ("spawn", "standalone.rs", "a.pgroup = g", "a.flags = g", "attributes"),

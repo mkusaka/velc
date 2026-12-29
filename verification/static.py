@@ -61,7 +61,7 @@ units = {
     "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
-    "search": (50, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
+    "search": (52, {"": "index threshold checked_span slots hash_step probe_step queue_plan insque remque",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
                     "array": "Array::at first find enter"}),
@@ -898,6 +898,7 @@ def check_file(owner, path, prefix):
             "dirfd": "dirfd telldir",
             "rng": "rand_r",
             "makeshim": "ctermid",
+            "search": "insque remque",
             "net": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
             "velc-alloc": "malloc free",
