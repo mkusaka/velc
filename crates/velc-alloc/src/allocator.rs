@@ -79,23 +79,17 @@ exec static RECYCLED: [Drawer; 3]
 /// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
 /// was used before.
 #[inline(always)]
-fn obtain(len: usize, reuse: bool) -> (r: Option<(*mut u8, Tracked<Mapping>)>)
+fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_int>)
     requires len > 0,
-    ensures r matches Some(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
+    ensures r matches Ok(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
 {
     if reuse && !cfg!(velc_mmap_only) {
         if let Some(i) = super::pool_logic::recycle_slot(len) {
             let (base, Tracked(mapping)) = RECYCLED[i].take();
-            if base.addr() != 0 { return Some((base, Tracked(mapping.tracked_unwrap()))); }
+            if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
         }
     }
-    match map(len) {
-        Ok(new) => Some(new),
-        Err(error) => {
-            set_errno(error);
-            None
-        },
-    }
+    map(len)
 }
 
 /// What every way to allocate promises. The right to the block is the only one,
@@ -132,12 +126,25 @@ pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, 
             return (data, Tracked(Some(block)));
         }
     }
-    let Some(len) = super::plan::mapping_len(size, align) else {
+    let Some(needed) = super::plan::mapping_len(size, align) else {
         set_errno(ENOMEM);
         return (ptr::null_mut(), Tracked(None));
     };
-    let Some((base, Tracked(mapping))) = obtain(len, reuse && align == BASE_ALIGN) else {
-        return (ptr::null_mut(), Tracked(None));
+    // Fill the gap between the two smallest drawers. If address space is
+    // tight, retry the original extent before setting errno.
+    let len = if reuse && align == BASE_ALIGN && !cfg!(velc_mmap_only) && 8192 < needed && needed < 20480 {
+        20480
+    } else { needed };
+    let (len, result) = match obtain(len, reuse && align == BASE_ALIGN) {
+        Err(_) if len != needed => (needed, map(needed)),
+        result => (len, result),
+    };
+    let (base, Tracked(mapping)) = match result {
+        Ok(m) => m,
+        Err(error) => {
+            set_errno(error);
+            return (ptr::null_mut(), Tracked(None));
+        },
     };
     let Some(place) = super::plan::place(base.addr(), len, size, align) else {
         // The kernel boundary guarantees this for any valid successful mapping.
