@@ -609,7 +609,7 @@ crate_words = {
                                     "verifier::assume_unsupported_attributes": 2, "export_name": 10, "link_section": 1},
     "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
     "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock
-    "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1},  # public aliases and private calls
+    "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1, "link_name": 2},  # public aliases and private calls
     # the memory of a mapping, the two calls for it, and two instructions that fill and copy
     "velc-alloc/src/memory.rs": {"verifier::external_body": 5, "uninterp": 2, "unsafe": 4, "asm!": 2, "assume_new": 1},
     # the addresses of the classes and the number of the thread
