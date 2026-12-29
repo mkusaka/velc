@@ -252,6 +252,9 @@ def main():
     attempt("a locale that asks for its translations by name", [(n, by_name(b) if n.startswith("mb-") else b) for n, b in cut],
             about="a program with newlocale does not get the hook __velc_lctrans")
     attempt("a locale with its translations", cut, good=True, about="a program with newlocale does not get the hook __velc_lctrans")
+    unaware = {**objects, "wait": forget(objects["wait"], "__velc_robust_cleanup", "pthread_mutex_consistent")}
+    attempt("a mutex without the drain of its owner's list", split_unit.archive(unaware, serve=False), units=unaware,
+            about="a program with pthread_mutex_lock does not get the hook __velc_robust_cleanup")
     # This hook has no state at all, only the reference where a stream gets into the list of the thread.
     unaware = {**objects, "stdio": forget(objects["stdio"], "__velc_stdio_thread_end", "__velc_stdio_exit")}
     attempt("a locked stream without the end of its thread", split_unit.archive(unaware, serve=False), units=unaware,

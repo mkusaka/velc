@@ -652,8 +652,8 @@ __velc_relocate	aarch64	velc_boot	code	-	!system-call
 __velc_relocate	x86_64	velc_boot	code	-	!system-call
 __velc_reverse_name	aarch64	resolver	code	-	!pointer-call !system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_reverse_name	x86_64	resolver	code	-	!pointer-call !system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
-__velc_robust_cleanup	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
-__velc_robust_cleanup	x86_64	wait	code	-	!system-call velc_lock::vm::WORDS
+__velc_robust_cleanup	aarch64	thread	code	-	-
+__velc_robust_cleanup	x86_64	thread	code	-	-
 __velc_scale80	x86_64	velc_c	code	-	__velc_scale80_plan
 __velc_scale80_plan	x86_64	velc_c	code	-	-
 __velc_scan_float	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>

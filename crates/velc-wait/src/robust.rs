@@ -112,6 +112,8 @@ fn register(h: &Head) {
     if h.offset.load(SeqCst) != 0 {
         return;
     }
+    // Registration can fail. Keep the userspace drain even on that path.
+    core::hint::black_box(__velc_robust_cleanup as *const ());
     // A successful registration cannot precede kernel visibility of the offset.
     h.offset.store(boundary_offset(), SeqCst);
     let n = futex_error(raw(

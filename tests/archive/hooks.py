@@ -136,7 +136,10 @@ def main():
                 if start[0] != place[0] or name.startswith(("_R", "_ZN")) or name in library.hooks:
                     continue
                 reached = library.reach(start)
-                if reached & own:
+                if hook == "__velc_robust_cleanup" and name in {"pthread_mutex_destroy", "pthread_mutex_unlock", "__pthread_mutex_unlock", "mtx_unlock"}:
+                    # They share the VM gate, but never register a list. Verify that no drain is linked.
+                    jobs.append((hook, name, False))
+                elif reached & own or (hook == "__velc_robust_cleanup" and place in reached):
                     users.append(name)
                 elif reached & state and name not in APART:
                     bad.append(f"{name} reaches state that {hook} uses, but only in another unit")
@@ -151,7 +154,7 @@ def main():
             for (hook, used, want), got in zip(jobs, pool.map(lambda j: link(*j[:2]), jobs)):
                 count += 1
                 if got != want:
-                    bad.append(f"a program with {used} has no {hook}" if want else f"an empty program has {hook}")
+                    bad.append(f"a program with {used} has no {hook}" if want else f"a program with {used or 'no calls'} has {hook}")
     for line in bad[:40]:
         print(" ", line)
     print(f"{len(library.hooks)} hooks, {count} programs, {len(bad)} wrong")

@@ -152,8 +152,20 @@ unsafe extern "C" {
 }
 // The text of `dlerror` is the library's own.
 use velc_alloc::private::free as __velc_free;
-// Only the members with the key table or held streams replace these defaults.
+// The key table, mutex acquisition and held streams replace these defaults.
 core::arch::global_asm!(
+    ".pushsection .text.__velc_robust_cleanup_default,\"ax\",@progbits",
+    ".weak __velc_robust_cleanup",
+    ".hidden __velc_robust_cleanup",
+    ".type __velc_robust_cleanup,@function",
+    "__velc_robust_cleanup:",
+    #[cfg(target_arch = "x86_64")]
+    "xor eax,eax",
+    #[cfg(target_arch = "aarch64")]
+    "mov w0,#0",
+    "ret",
+    ".size __velc_robust_cleanup,.-__velc_robust_cleanup",
+    ".popsection",
     ".pushsection .text.__velc_tsd_destructors_default,\"ax\",@progbits",
     ".weak __velc_tsd_destructors",
     ".hidden __velc_tsd_destructors",
