@@ -89,13 +89,16 @@ ROWS = [
     # A caller uses a block that it did not get, for more bytes, or after it is gone.
     ("velc-base", "heap.rs", "boxed", "if block.addr() == 0 {", "if false {"),
     ("velc-base", "heap.rs", "boxed", "request::<T>(size_of::<T>())", "request::<T>(1)"),
+    # Break the handoff itself, then let the end of the block wrap by one.
+    ("velc-base", "heap.rs", "checked_release", "Tracked(Some(entry::Own { bytes, right }))", "Tracked(None)"),
+    ("velc-base", "heap.rs", "checked_release", "data@.addr + size <= usize::MAX", "data@.addr + size <= usize::MAX + 1"),
     ("velc-base", "heap.rs", None, "", """fn twice(p: *mut u64, Tracked(one): Tracked<One<u64>>)
     requires one.at(p), p@.addr != 0,
 {
     let tracked (bytes, right) = unboxed(p, one);
-    unsafe { release(p, Ghost(width::<u64>()), Tracked(bytes), Tracked(right)) };
+    unsafe { checked_release(p, Ghost(width::<u64>()), Tracked(bytes), Tracked(right)) };
     let tracked (bytes, right) = unboxed(p, one);
-    unsafe { release(p, Ghost(width::<u64>()), Tracked(bytes), Tracked(right)) };
+    unsafe { checked_release(p, Ghost(width::<u64>()), Tracked(bytes), Tracked(right)) };
 }"""),
     ("velc-base", "heap/entry.rs", None, "", """fn stranger(p: *mut u8, Tracked(own): Tracked<Own>)
 {
@@ -1375,12 +1378,12 @@ ROWS = [
     ("setxid", "standalone.rs", "larger", "ask(user, gid, list, next,", "ask(user, gid, list, next + 1,"),
     ("setxid", "standalone.rs", "larger", "Some(next) if next <= 0x3fff_ffff => next,", "Some(next) => next,"),
     ("setxid", "standalone.rs", "larger", "        before = next;\n", ""),
-    ("setxid", "standalone.rs", "larger", "        if answer.is_ok() {\n", "        unsafe { release(list, Ghost(next as int * 4), Tracked(bytes), Tracked(right)) };\n        if answer.is_ok() {\n"),
+    ("setxid", "standalone.rs", "larger", "        if answer.is_ok() {\n", "        unsafe { checked_release(list, Ghost(next as int * 4), Tracked(bytes), Tracked(right)) };\n        if answer.is_ok() {\n"),
     ("setxid", "standalone.rs", "larger", "assign(count, list,", "assign(next, list,"),
     ("setxid", "standalone.rs", "initgroups", "larger(user, gid, wanted, 32)", "larger(user, gid, wanted, 31)"),
     # From a review: groups that nobody wrote. The contracts before accepted it.
     ("setxid", "standalone.rs", None, "", """fn never_written() {
-    let (list, Tracked(memory)) = obtain::<u8>(128);
+    let (list, Tracked(memory)) = request::<u8>(128);
     if list.addr() != 0 {
         let tracked (bytes, _right) = memory.tracked_unwrap();
         assign(32, list, Ghost(32), Tracked(&bytes));

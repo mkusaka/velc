@@ -224,6 +224,25 @@ pub proof fn unboxed<T>(at: *mut T, tracked one: One<T>) -> (tracked pair: (Poin
     (value.into_raw(), right)
 }
 
+/// Return a block from `request` to the shared `free` entry. Unlike `resize`,
+/// `request` bounds the address just past the block.
+///
+/// # Safety
+/// What `requires` says; the permissions show it.
+#[inline(always)]
+pub unsafe fn checked_release<T>(data: *mut T, Ghost(size): Ghost<int>, Tracked(bytes): Tracked<PointsToRaw>,
+    Tracked(right): Tracked<Dealloc>)
+    requires
+        0 <= size, data@.addr + size <= usize::MAX,
+        frees(right, data, size),
+        bytes.is_range(data@.addr as int, size),
+        bytes.provenance() == data@.provenance,
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    // SAFETY: the precondition is the right to free this live block.
+    unsafe { entry::free(data as *mut u8, Tracked(Some(entry::Own { bytes, right }))) }
+}
+
 /// A new block for one value, or null.
 #[inline(always)]
 pub fn fresh<T>() -> (r: (*mut T, Tracked<Fresh<PointsTo<T>>>))
