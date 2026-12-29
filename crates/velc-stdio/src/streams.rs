@@ -729,7 +729,7 @@ verus! {
 #[inline(always)]
 fn items(done: usize, n: usize, size: usize, count: usize) -> (r: usize)
     requires n == size as int * count,
-    ensures r == if size == 0 { 0int } else { done as int / size },
+    ensures r == if size == 0 { 0int } else { done as int / size as int },
 {
     // Out of line, or the compiler computes the count with the division too.
     if done == n && n != 0 {
@@ -746,7 +746,7 @@ fn items(done: usize, n: usize, size: usize, count: usize) -> (r: usize)
 #[cold]
 #[inline(never)]
 fn partial(done: usize, size: usize) -> (r: usize)
-    ensures r == if size == 0 { 0int } else { done as int / size },
+    ensures r == if size == 0 { 0int } else { done as int / size as int },
 {
     done.checked_div(size).unwrap_or(0)
 }
@@ -758,7 +758,7 @@ fn partial(done: usize, size: usize) -> (r: usize)
 unsafe fn write_block(mut f: Stream<'_>, p: *const u8, n: usize, size: usize, count: usize)
     -> (r: (usize, Ghost<usize>))
     requires n == size as int * count, super::buffer::reachable(p as *mut u8, 0, n as int),
-    ensures r.0 == if size == 0 { 0int } else { r.1@ as int / size },
+    ensures r.0 == if size == 0 { 0int } else { r.1@ as int / size as int },
 {
     let done = f.output(p, n, unsafe { given(p, n) });
     (items(done, n, size, count), Ghost(done))
