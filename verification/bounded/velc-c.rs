@@ -93,7 +93,7 @@ fn thread_setters() {
             5 => {
                 let want = if size > usize::MAX / 8 { 22 } else { 0 };
                 after(
-                    pthread_attr_setguardsize(a, size),
+                    pthread_attr_setguardsize(&mut *a, size),
                     want,
                     &o.0,
                     &old,

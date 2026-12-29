@@ -189,11 +189,16 @@ thread_int_getter!(pthread_attr_getschedpolicy, Policy);
 thread_int_setter!(pthread_attr_setdetachstate, Detach);
 thread_int_setter!(pthread_attr_setinheritsched, Inherit);
 thread_int_setter!(pthread_attr_setschedpolicy, Policy);
-/// # Safety
-/// The attribute is initialized, writable and exclusively borrowed.
+verus! {
+/// The C caller provides an initialized, exclusively writable attribute.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_attr_setguardsize(a: *mut ThreadAttr, n: usize) -> i32 {
-    set_guard(unsafe { &mut *a }, n)
+pub extern "C" fn pthread_attr_setguardsize(a: &mut ThreadAttr, n: usize) -> (r: i32)
+    ensures r == if n <= usize::MAX / 8 { 0i32 } else { 22i32 },
+            final(a).guard == if r == 0 { n } else { old(a).guard },
+{
+    set_guard(a, n)
+}
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -210,9 +215,14 @@ pub unsafe extern "C" fn pthread_attr_setschedparam(a: *mut ThreadAttr, param: *
     let n = unsafe { param.read() };
     set_int_attr(unsafe { &mut *a }, IntAttr::Priority, n)
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> i32 {
+pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == if n == 0 { 0i32 } else if n == 1 { 95i32 } else { 22i32 },
+{
     scope_result(n)
+}
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -298,20 +308,44 @@ getter!(pthread_condattr_getclock, decode_cond_clock);
 getter!(pthread_condattr_getpshared, decode_cond_shared);
 getter!(pthread_barrierattr_getpshared, decode_barrier_shared);
 
-macro_rules! word_setter {
-    ($fn:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute must be initialized and exclusively writable."]
-        pub unsafe extern "C" fn $fn(a: *mut u32, n: i32) -> i32 {
-            update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)
-        }
-    };
+// As for setguardsize, the C caller supplies an initialized, exclusive attribute.
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_settype(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::Kind, n, 0)
 }
-word_setter!(pthread_mutexattr_settype, Kind);
-word_setter!(pthread_mutexattr_setpshared, Shared);
-word_setter!(pthread_condattr_setclock, Clock);
-word_setter!(pthread_condattr_setpshared, CondShared);
-word_setter!(pthread_barrierattr_setpshared, BarrierShared);
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::Shared, n, 0)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_condattr_setclock(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::Clock, n, 0)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_condattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::CondShared, n, 0)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_barrierattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::BarrierShared, n, 0)
+}
+}
 
 #[unsafe(no_mangle)]
 /// # Safety
