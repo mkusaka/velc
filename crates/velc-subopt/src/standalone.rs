@@ -61,7 +61,7 @@ fn match_key(b:&[u8],k:&[u8])->(r:(bool,Option<usize>))
 
 #[inline(always)]
 spec fn dictionary(keys: *const *mut u8, table: Cells<*mut u8>, lengths: Seq<int>, names: Map<int, &Cells<u8>>) -> bool {
-    &&& caller::holds(table, keys as *mut *mut u8, lengths.len() + 1)
+    &&& caller::holds(table, keys as *mut *mut u8, lengths.len() as int + 1)
     &&& caller::ends(table, lengths.len() as int)
     &&& forall|i: int| 0 <= i < lengths.len() ==> {
         &&& #[trigger] names.dom().contains(i)
@@ -120,7 +120,7 @@ pub unsafe extern "C" fn getsubopt(
             b.len() == at <= n, p@.addr + n <= usize::MAX,
         decreases lengths.len() - i,
     {
-        let k = *caller::look(keys, i, Ghost(lengths.len() + 1), Tracked(table));
+        let k = *caller::look(keys, i, Ghost(lengths.len() as int + 1), Tracked(table));
         if k.addr() == 0 { return -1; }
         assert(i < lengths.len());
         assert(names.dom().contains(i as int));
