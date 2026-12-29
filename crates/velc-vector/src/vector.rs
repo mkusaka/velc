@@ -135,7 +135,11 @@ unsafe extern "C" fn __velc_readv_plain(fd: c_int, iov: *const Iovec, count: c_i
 }
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_writev_plain(fd: c_int, iov: *const Iovec, count: c_int) -> isize {
+pub(super) unsafe extern "C" fn __velc_writev_plain(
+    fd: c_int,
+    iov: *const Iovec,
+    count: c_int,
+) -> isize {
     ret(raw(
         20,
         fd as usize,

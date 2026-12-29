@@ -245,7 +245,7 @@ units = {
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write"),
         "stdio::arguments": "Args::distant fits_pointer fits_wide fits_byte units message save_count",
-        "reads": "wider longer moved enlarge take Stream::next Stream::unread Stream::output Stream::output_any Stream::text add_buffered add_byte read_delimited read_block",
+        "reads": "wider longer moved enlarge take string_length Stream::next Stream::unread Stream::output Stream::output_any Stream::put_buffered Stream::flush_pending Stream::put_string Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest hexadecimal",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -255,6 +255,7 @@ units = {
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
                                                "Access::long_double_bits Access::pointer"),
+        "streams": "items partial write_block",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep write_piece "

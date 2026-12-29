@@ -30,6 +30,7 @@ use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
+use vstd::prelude::*;
 
 const EBUSY: i64 = 16;
 const EINVAL: i32 = 22;
@@ -243,11 +244,6 @@ impl File {
         unsafe { self.buffer() }.pending()
     }
     #[inline(always)]
-    fn room(&self) -> usize {
-        // SAFETY: the reference is gone at the return.
-        unsafe { self.buffer() }.room()
-    }
-    #[inline(always)]
     fn capacity(&self) -> usize {
         // SAFETY: the reference is gone at the return.
         unsafe { self.buffer() }.capacity()
@@ -431,8 +427,8 @@ fn get_byte(f: &File) -> i32 {
 }
 #[inline(always)]
 fn put_byte(f: &File, c: u8) -> i32 {
-    // `put` tests the room again, which the compiler drops.
-    if f.room() == 0 || i32::from(c) == f.line_byte.get() || !f.put(c) {
+    // SAFETY: the caller has exclusive access until the byte is stored.
+    if !unsafe { Stream::new(f) }.put_buffered(c, f.line_byte.get()) {
         return overflow(f, c);
     }
     i32::from(c)
@@ -454,11 +450,9 @@ pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
     unsafe { Stream::new(f).output(p, n, given(p, n)) }
 }
 fn flush(f: &File) -> c_int {
-    if f.pending() != 0 {
-        f.write_pending();
-        if !f.writes() {
-            return -1;
-        }
+    // SAFETY: the caller holds the stream or serializes access to it.
+    if !unsafe { Stream::new(f) }.flush_pending() {
+        return -1;
     }
     f.return_unread();
     f.stop_writing();
@@ -730,11 +724,20 @@ pub unsafe extern "C" fn getline(
 }
 core::arch::global_asm!(".weak __getdelim", ".set __getdelim, getdelim");
 
+verus! {
 /// Whole items in the first `done` of `n = size * count` bytes.
 #[inline(always)]
-fn items(done: usize, n: usize, size: usize, count: usize) -> usize {
+fn items(done: usize, n: usize, size: usize, count: usize) -> (r: usize)
+    requires n == size as int * count,
+    ensures r == if size == 0 { 0int } else { done as int / size as int },
+{
     // Out of line, or the compiler computes the count with the division too.
     if done == n && n != 0 {
+        proof {
+            assert(size != 0) by (nonlinear_arith) requires n != 0, n == size as int * count;
+            assert(n == count as int * size) by (nonlinear_arith) requires n == size as int * count;
+            vstd::arithmetic::div_mod::lemma_div_by_multiple(count as int, size as int);
+        }
         count
     } else {
         partial(done, size)
@@ -742,8 +745,24 @@ fn items(done: usize, n: usize, size: usize, count: usize) -> usize {
 }
 #[cold]
 #[inline(never)]
-fn partial(done: usize, size: usize) -> usize {
+fn partial(done: usize, size: usize) -> (r: usize)
+    ensures r == if size == 0 { 0int } else { done as int / size as int },
+{
     done.checked_div(size).unwrap_or(0)
+}
+
+/// # Safety
+/// The caller lends `n` readable bytes outside the buffer. The backend's
+/// count is not constrained by Stream::output, so keep it in the result.
+#[inline(always)]
+unsafe fn write_block(mut f: Stream<'_>, p: *const u8, n: usize, size: usize, count: usize)
+    -> (r: (usize, Ghost<usize>))
+    requires n == size as int * count, super::buffer::reachable(p as *mut u8, 0, n as int),
+    ensures r.0 == if size == 0 { 0int } else { r.1@ as int / size as int },
+{
+    let done = f.output(p, n, unsafe { given(p, n) });
+    (items(done, n, size, count), Ghost(done))
+}
 }
 /// Inlined into both entries of `fwrite`.
 ///
@@ -754,7 +773,8 @@ unsafe fn write_items(p: *const c_void, size: usize, count: usize, stream: *cons
     let Some(n) = io_count(size, count) else {
         return fail(EOVERFLOW, 0);
     };
-    items(output(unsafe { file(stream) }, p.cast(), n), n, size, count)
+    // SAFETY: the product fits, and the caller supplies the bytes and the stream.
+    unsafe { write_block(Stream::new(file(stream)), p.cast(), n, size, count) }.0
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fwrite(
@@ -904,12 +924,8 @@ pub unsafe extern "C" fn fileno(stream: *const c_void) -> c_int {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let n = unsafe { str_len(s, usize::MAX) };
-    if output(unsafe { file(stream) }, s, n) == n {
-        0
-    } else {
-        -1
-    }
+    // SAFETY: the caller supplies a terminated string and exclusive stream access.
+    unsafe { Stream::new(file(stream)).put_string(s) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputs(s: *const u8, stream: *const c_void) -> c_int {

@@ -203,6 +203,7 @@ ROWS = [
     ("termios", "standalone.rs", "speeds!(cfgetospeed, cfsetospeed, false, 0);", "speeds!(cfgetospeed, cfsetospeed, false, 1);", "speeds"),
     ("termios", "standalone.rs", "return fail(22);\n    };\n    unsafe { c.write(next) };", "return -1;\n    };\n    unsafe { c.write(next) };", "speeds"),
     ("vector", "vector.rs", "readv=19;writev=20;", "readv=20;writev=19;", "all"),
+    ("vector", "vector.rs", "ret(raw(\n        20,", "ret(point(\n        20,", "all"),
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
     ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),

@@ -1087,6 +1087,10 @@ ROWS = [
     unsafe{promised(dst as *const u8,Ghost(BIG_L))};
     let _=unsafe{f.number(&spec,dst,&mut count)};
 }"""),
+    ("stdio", "reads.rs", "string_length", "i += 8;", "i += 9;"),
+    ("stdio", "reads.rs", "put_buffered", "c as i32 != line_byte && self.buffer().put(c)", "c as i32 == line_byte && self.buffer().put(c)"),
+    ("stdio", "reads.rs", "flush_pending", "self.buffer().writing()\n    }", "true\n    }"),
+    ("stdio", "streams.rs", "items", "partial(done, size)", "partial(done, count)"),
     ("stdio", "reads.rs", "output_any", "let left = n - lines;", "let left = n;"),
     ("stdio", "reads.rs", "output_any", "return self.send(p, n, Tracked(bytes));", "return self.send(p, n + 1, Tracked(bytes));"),
     ("stdio", "reads.rs", "output_any", "if n != 0 && self.by_lines()", "if self.by_lines()"),
