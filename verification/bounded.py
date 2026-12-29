@@ -338,7 +338,7 @@ def main():
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
-    version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True).stdout
+    version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True, check=True).stdout
     if VERSION not in version:
         raise SystemExit(f"Kani {VERSION} is needed, not {version.strip()}")
     chosen = LONG if args.long else HARNESSES
@@ -367,7 +367,7 @@ def main():
         crate(place, place / "crates", unit, vstd)
         code, log = command(kani, place, out / "target", harness)
         failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
-        return row, None if code and failed else "accepted or not compiled: " + log[-800:]
+        return row, None if code > 0 and failed else "accepted or not compiled: " + log[-800:]
 
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
@@ -376,8 +376,8 @@ def main():
         checks += [pool.submit(wrong, i) for i, row in enumerate(ROWS) if not args.long and f"{row[0]}::{row[4]}" in names]
         for check in checks:
             what, problem = check.result()
-            bad += bool(problem)
-            if problem:
+            if problem is not None:
+                bad += 1
                 print(f"FAIL {what}: {problem}")
     print(f"{len(names)} harnesses, {len(checks) - len(names)} wrong versions, {bad} failed")
     return bool(bad)

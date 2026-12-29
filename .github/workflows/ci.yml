@@ -28,8 +28,8 @@ concurrency:
 jobs:
   tested:
     # A commit gets to main after a push to check/* passed with it. For the same
-    # commit main then only makes the tools for work.yml. Without such a run, or
-    # without an answer, everything runs.
+    # commit main then only makes the tools for work.yml. Otherwise main runs
+    # everything, even on a prose-only push.
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
@@ -43,16 +43,18 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         with:
           persist-credentials: false
-      # Compare the entire candidate, not just the last push: an earlier run may have been cancelled.
+      # Only check branches and pull requests can skip prose. Compare the whole candidate to its base.
       - name: Recognise prose with no readers in the checks
         id: scope
         if: github.event_name != 'workflow_dispatch'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.ref == 'refs/heads/main' && github.event.before || 'refs/heads/main' }}
+          BASE: ${{ github.event.pull_request.base.sha || 'refs/heads/main' }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE" || exit 0
           python3 - <<'PY'
           import os, re, subprocess
+          if os.environ['GITHUB_EVENT_NAME'] != 'pull_request' and not os.environ['GITHUB_REF'].startswith('refs/heads/check/'):
+              exit(0)
           diff = subprocess.check_output(['git', 'diff', '--raw', '--no-renames', '-z', 'FETCH_HEAD', 'HEAD', '--'])
           if not diff:
               exit(0)
@@ -73,7 +75,7 @@ jobs:
           PY
       - name: Look for a passed full run of this commit
         id: look
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.scope.outputs.prose != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -295,14 +297,16 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
           tools/aarch64/refs.sh "$WORK/refs" bounded
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          echo "RUN_DIR=$run" >>"$GITHUB_ENV"
       - name: Try the harnesses and wrong versions
-        run: tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$WORK/refs/verus" bounded
+        run: tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$WORK/refs/verus" bounded
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.RUN_DIR != ''
         with:
           name: aarch64-bounded
           if-no-files-found: error
-          path: ${{ env.WORK }}/run/log/
+          path: ${{ env.RUN_DIR }}/log/
   aarch64-prepare:
     needs: tested
     if: needs.tested.outputs.prose != 'true'
@@ -337,8 +341,9 @@ jobs:
       - name: Build the SDK once, separate from the tools left for work.yml
         if: needs.tested.outputs.run == ''
         run: |
-          tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" library
-          tar -c -I 'zstd -T2 -1' -C "$WORK/run" -f "$RUNNER_TEMP/library.tar.zst" objs sdk log
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          tools/aarch64/check.sh "$run" "$WORK/refs" "$(cat "$WORK/verus.path")" library &&
+            tar -c -I 'zstd -T2 -1' -C "$run" -f "$RUNNER_TEMP/library.tar.zst" objs sdk log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aarch64-tools
@@ -392,16 +397,17 @@ jobs:
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
-          mkdir -p "$WORK/run"
-          tar -x -C "$WORK/run" -f "$RUNNER_TEMP/library.tar.zst"
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          echo "RUN_DIR=$run" >>"$GITHUB_ENV"
+          tar -x -C "$run" -f "$RUNNER_TEMP/library.tar.zst"
       - name: Prove or compare with musl
-        run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
+        run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.RUN_DIR != ''
         with:
           name: aarch64-${{ matrix.name }}
           if-no-files-found: error
-          path: ${{ env.WORK }}/run/log/
+          path: ${{ env.RUN_DIR }}/log/
   aarch64-mutation:
     # Wrong versions, made by rule, of the functions that this push changed. The
     # whole set has a workflow of its own, mutation.yml.
@@ -427,18 +433,21 @@ jobs:
           rm "$RUNNER_TEMP/tools.tar.zst"
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          echo "RUN_DIR=$run" >>"$GITHUB_ENV"
       - name: Try the mutants for four minutes
         env:
           # On a branch, all that differs from main.
           BEFORE: ${{ github.event.pull_request.base.sha || github.ref == 'refs/heads/main' && github.event.before || '' }}
-        run: tools/aarch64/mutation.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" --changed "$BEFORE" --budget 240 --sample 60
+        run: tools/aarch64/mutation.sh "$RUN_DIR" "$WORK/refs" "$(cat "$WORK/verus.path")" --changed "$BEFORE" --budget 240 --sample 60
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.RUN_DIR != ''
         with:
           name: aarch64-mutation
-          path: ${{ env.WORK }}/run/mutation/
+          path: ${{ env.RUN_DIR }}/mutation/
   passed:
-    # Only prose skips both preparations. Prior full evidence on main skips the checks alone.
+    # Only prose on check branches and pull requests skips both preparations.
+    # On main a full check of the same commit skips the checks alone.
     needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-bounded, aarch64-check, aarch64-mutation]
     if: always()
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
