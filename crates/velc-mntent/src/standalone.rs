@@ -413,7 +413,7 @@ verus! {
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char,
+pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const u8,
     Tracked(field): Tracked<&PointsTo<Raw<c_char>>>,
     Ghost(n): Ghost<int>, Tracked(options): Tracked<&Cells<u8>>,
     Ghost(k): Ghost<int>, Tracked(name): Tracked<&Cells<u8>>,
@@ -432,7 +432,7 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char,
 {
     let p = ptr_ref(m.with_addr(m.addr() + 24) as *const Raw<c_char>, Tracked(field)).0;
     let b = Text::known(p as *const u8, Ghost(n), Tracked(options));
-    let key_text = Text::known(key as *const u8, Ghost(k), Tracked(name));
+    let key_text = Text::known(key, Ghost(k), Tracked(name));
     let text = b.slice();
     let needle = key_text.slice();
     match locate(text, needle) {

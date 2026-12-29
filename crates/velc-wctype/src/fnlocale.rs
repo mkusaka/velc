@@ -149,7 +149,7 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
         dst.copy_from_slice(p);
     }
     let (at, cells) = super::caller::cells_of(&name);
-    let tag = unsafe { wctype(at.cast(), cells) };
+    let tag = unsafe { wctype(at, cells) };
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
 fn set(p: &[u8], c: i32, f: i32) -> bool {

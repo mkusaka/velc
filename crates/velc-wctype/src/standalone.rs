@@ -1,10 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{
-    arch::global_asm,
-    ffi::{c_char, c_void},
-    ptr,
-};
+use core::{arch::global_asm, ffi::c_void, ptr};
 mod descriptor;
 mod fnlocale;
 mod table;
@@ -217,7 +213,7 @@ pub open spec fn extent(bytes: Cells<u8>) -> int {
     choose|n: int| caller::ends(bytes, n)
 }
 #[inline(always)]
-pub open spec fn supplied(name: *const c_char, bytes: Cells<u8>) -> bool {
+pub open spec fn supplied(name: *const u8, bytes: Cells<u8>) -> bool {
     &&& caller::holds(bytes, name as *mut u8, extent(bytes) + 1)
     &&& caller::ends(bytes, extent(bytes))
 }
@@ -234,11 +230,11 @@ pub open spec fn descriptor_result(bytes: Cells<u8>, class: bool, r: usize) -> b
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wctype(name: *const c_char, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: usize)
+pub unsafe extern "C" fn wctype(name: *const u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: usize)
     requires supplied(name, *bytes),
     ensures descriptor_result(*bytes, true, r),
 {
-    let text = Text::known(name as *const u8, Ghost(extent(*bytes)), Tracked(bytes));
+    let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
     let table = &descriptor::CLASS;
     let r = descriptor::value(table, text.slice());
     assert(descriptor::answer(table@, text.rest(), r));
@@ -249,11 +245,11 @@ pub unsafe extern "C" fn wctype(name: *const c_char, Tracked(bytes): Tracked<&Ce
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wctrans(name: *const c_char, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: *const i32)
+pub unsafe extern "C" fn wctrans(name: *const u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: *const i32)
     requires supplied(name, *bytes),
     ensures descriptor_result(*bytes, false, r@.addr),
 {
-    let text = Text::known(name as *const u8, Ghost(extent(*bytes)), Tracked(bytes));
+    let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
     let table = &descriptor::TRANS;
     let r = descriptor::value(table, text.slice());
     assert(descriptor::answer(table@, text.rest(), r));
@@ -286,7 +282,7 @@ verus! {
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __wctype_l(s: *const c_char, _locale: *mut u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: usize)
+pub unsafe extern "C" fn __wctype_l(s: *const u8, _locale: *mut u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: usize)
     requires supplied(s, *bytes),
     ensures descriptor_result(*bytes, true, r),
 { unsafe { wctype(s, Tracked(bytes)) } }
@@ -295,7 +291,7 @@ pub unsafe extern "C" fn __wctype_l(s: *const c_char, _locale: *mut u8, Tracked(
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __wctrans_l(s: *const c_char, _locale: *mut u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: *const i32)
+pub unsafe extern "C" fn __wctrans_l(s: *const u8, _locale: *mut u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: *const i32)
     requires supplied(s, *bytes),
     ensures descriptor_result(*bytes, false, r@.addr),
 { unsafe { wctrans(s, Tracked(bytes)) } }
