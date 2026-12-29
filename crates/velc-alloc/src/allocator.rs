@@ -368,7 +368,7 @@ verus! {
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]
-pub unsafe extern "C" fn malloc_usable_size(p: *mut u8, Tracked(block): Tracked<Option<&Block>>) -> (r: usize)
+pub(super) unsafe extern "C" fn malloc_usable_size(p: *mut u8, Tracked(block): Tracked<Option<&Block>>) -> (r: usize)
     requires p@.addr != 0 ==> block is Some && block->0.valid() && block->0.at(p),
     ensures r == if p@.addr == 0 { 0 } else { block->0.header().requested },
 {

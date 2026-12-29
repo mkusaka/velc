@@ -691,8 +691,8 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (126, ALLOC), ("velc-alloc", "x86_64"): (126, ALLOC),
-                ("velc-bytes", "aarch64"): (47, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
-                ("velc-bytes", "x86_64"): (63, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
+                ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
+                ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (236, MATH),
                 ("velc-math", "x86_64"): (262, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-c", m): (21, ENTRIES) for m in ("aarch64", "x86_64")}}
@@ -866,7 +866,7 @@ def check_file(owner, path, prefix):
     marker = "verifier::assume_unsupported_attributes"
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
-        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
+        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub(?:\(super\))? (?:unsafe )?extern "C" )?fn (\w+)', source)
         if owner in ("intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):

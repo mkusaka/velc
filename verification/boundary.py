@@ -14,12 +14,15 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
-    "crates/velc-alloc/src/allocator.rs": "malloc free",
+    "crates/velc-alloc/src/allocator.rs": "malloc free malloc_usable_size",
     "crates/velc-rt/src/lib.rs": "__errno_location __velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
-    "crates/velc-c/src/pthread.rs": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",
+    "crates/velc-c/src/math.rs": "nan nanf",
+    "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy "
+                                     "pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "
+                                     "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared"),
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
@@ -409,12 +412,13 @@ def inspect(path, data):
                 '#[unsafe(export_name = "__velc_stream_contended")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
+                '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
-                "crates/velc-c/src/pthread.rs", "crates/velc-wait/src/c11.rs", "crates/velc-sync/src/state.rs",
-            ):
+                "crates/velc-wait/src/c11.rs", "crates/velc-sync/src/state.rs",
+            ) or (path == "crates/velc-c/src/pthread.rs" and not re.match(r'\s*pub extern "C" fn pthread_\w+_set\w+\(', tail)):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[unsafe(no_mangle)]" or not decl or m[1] != decl[1]:
