@@ -2,6 +2,16 @@
 use vstd::prelude::*;
 
 verus! {
+// Numbers in the raw call interface, before the Arm translation. The fallback
+// after an unsuccessful exit_group must keep the original signed status.
+#[inline(always)]
+pub(super) fn exit_requests(status: i32) -> (r: (usize, usize, usize))
+    ensures r.0 == 231, r.1 == 60, r.2 == status as usize,
+        r.2 as i32 == status, r.2 as u8 == status as u8,
+{
+    (231, 60, status as usize)
+}
+
 pub const CAPACITY: usize = 32;
 pub const ENTRY_SIZE: usize = 24;
 pub const ENTRIES_OFFSET: usize = 16;
@@ -32,9 +42,11 @@ pub(super) fn begin(p: Phase) -> (r: Option<Phase>)
 
 // The pinned quick-exit registry is independent of the expandable atexit
 // registry. State transitions are linearized by the runtime registry gate.
-pub(super) fn quick_push(n:usize)->(s:Option<usize>)
-    ensures s.is_some()==(n<32),s.is_some() ==> s.unwrap()==n && s.unwrap()<32
-{if n<32 {Some(n)}else{None}}
+pub(super) fn quick_push(n:usize)->(s:Option<Slot>)
+    ensures s.is_some()==(n<32),
+        s.is_some() ==> s.unwrap().index==n && s.unwrap().index<32
+            && s.unwrap().new_len as int==n as int+1 && s.unwrap().new_len<=32
+{if n<32 {Some(Slot { index:n, new_len:n+1 })}else{None}}
 pub(super) fn quick_pop(n:usize)->(s:Option<usize>)
     ensures s.is_some()==(0<n<=32),s.is_some() ==> s.unwrap() as int+1==n && s.unwrap()<32
 {if n>0 && n<=32 {Some(n-1)}else{None}}

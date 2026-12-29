@@ -13,7 +13,7 @@ if not (
     and summary["is-verifying-entire-crate"]
     and not summary["encountered-error"]
     and not summary["encountered-vir-error"]
-    and summary["verified"] >= 58  # 16 items moved to base, two entries and their agreements to velc-c
+    and summary["verified"] >= 60
     and summary["errors"] == 0
     and data["verus"]["commit"] == "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
 ):
@@ -27,10 +27,12 @@ actual = set(data["func-details"])
 prefix = "velc_runtime::startup_checks::"
 missing = sorted(name for name in required if prefix + name not in actual)
 required_exit = {
-    "quick_push", "quick_pop", "quick_lifo", "wake_exit_waiter", "begin", "first_slot", "register", "drain", "push_to_block",
+    "exit_requests", "quick_push", "quick_pop", "quick_lifo", "wake_exit_waiter", "begin", "first_slot", "register", "drain", "push_to_block",
     "push_to_new_block", "drop_empty_block", "pop_before_callback",
     "register_during_callback",
 }
+if "velc_runtime::runtime::__cxa_finalize" not in actual:
+    missing.append("__cxa_finalize")
 prefix_exit = "velc_runtime::exit_plan::"
 missing.extend(name for name in sorted(required_exit) if prefix_exit + name not in actual)
 missing.extend(name for name in ("define", "place", "reclaim")

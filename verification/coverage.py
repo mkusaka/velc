@@ -61,6 +61,7 @@ def file_for(name):
     if crate=="velc_mb" and path[0]=="multibyte": path[0]="lib"
     if project in {"cryptmd5", "cryptsha256", "cryptsha512"} and path[0] in {"common", "digest", "sha"}:
         return f"crates/velc-crypt/src/{path[0]}.rs"
+    if crate == "velc_runtime" and path[0] == "runtime": path[0] = "lib"
     if crate == "velc_math" and path[:2] == ["float32", "powf"]:
         return "crates/velc-math/src/float32/powf.rs"
     if crate == "velc_bytes" and path[0] == "environment":
@@ -124,7 +125,7 @@ def validate(known):
             # resolving addresses. Alias metadata is a separate ELF property.
             direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
                       and k.removeprefix("velc::").split("::")[:-1] in
-                      (["velc_c", "signal"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
+                      (["velc_runtime", "runtime"], ["velc_c", "signal"], ["memory"], ["memory", "extra"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_sync", "state"], ["velc_intparse"], ["velc_wintparse"])]
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
                 "named_adapter_in_verus": direct, "anchors": anchors,

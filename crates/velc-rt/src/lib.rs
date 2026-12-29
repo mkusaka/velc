@@ -18,6 +18,7 @@ use velc_lock::{
 };
 
 use velc_thread::process::{EXIT_GATE, run_exit_hooks};
+use vstd::prelude::verus;
 
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
@@ -193,9 +194,10 @@ pub extern "C" fn fsync(fd: c_int) -> c_int {
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn _Exit(status: c_int) -> ! {
-    let _ = syscall3(231, status as usize, 0, 0);
+    let (group, thread, word) = hooks::exit_requests(status);
+    let _ = syscall3(group, word, 0, 0);
     loop {
-        let _ = syscall3(60, status as usize, 0, 0);
+        let _ = syscall3(thread, word, 0, 0);
     }
 }
 
@@ -1181,14 +1183,14 @@ static mut QUICK_COUNT: usize = 0;
 pub unsafe extern "C" fn at_quick_exit(callback: Hook) -> c_int {
     let _guard = ExitGuard::take();
     unsafe {
-        let Some(i) = hooks::quick_push(QUICK_COUNT) else {
+        let Some(slot) = hooks::quick_push(QUICK_COUNT) else {
             return -1;
         };
         (&raw mut QUICK_ENTRIES)
             .cast::<Option<Hook>>()
-            .add(i)
+            .add(slot.index)
             .write(Some(callback));
-        QUICK_COUNT = i + 1;
+        QUICK_COUNT = slot.new_len;
     }
     0
 }
@@ -1240,9 +1242,14 @@ pub unsafe extern "C" fn __cxa_atexit(
     })
 }
 
+verus! {
+// Matches musl's no-op entry point; callbacks drain in exit().
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __cxa_finalize(_dso: *mut c_void) {
-    // Matches musl's no-op entry point; callbacks drain in exit().
+pub extern "C" fn __cxa_finalize(_dso: *mut c_void)
+    opens_invariants none
+    no_unwind
+{}
 }
 
 // Registry mutations and drain choices are serialized. These are not

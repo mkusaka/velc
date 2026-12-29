@@ -737,15 +737,37 @@
   {
     "symbols": [
       "_Exit",
-      "_exit",
-      "__cxa_finalize",
+      "_exit"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "runtime::exit_plan::exit_requests"
+    ],
+    "property": "Raw exit_group and exit request numbers and status word, including the signed and low-byte projections.",
+    "trust": "Call order, system call machinery and kernel termination.",
+    "remaining": "Model the terminal effect and the retry loop if the kernel returns."
+  },
+  {
+    "symbols": [
+      "__cxa_finalize"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "runtime::runtime::__cxa_finalize"
+    ],
+    "property": "The no-op entry returns without unwinding or opening any invariant.",
+    "trust": "C ABI; callbacks drain separately at process exit.",
+    "remaining": "Relate the no-op to the lifetime of registered callbacks across DSO operations."
+  },
+  {
+    "symbols": [
       "__stack_chk_fail"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Raw exit, C++ finalize no-op and stack-failure paths are not mechanically checked.",
-    "trust": "Kernel exit and callback behavior, atomicity, destructor and registration state.",
-    "remaining": "Specify terminal effects and DSO lifecycle before extending beyond the static runtime."
+    "property": "The stack-failure trap is not mechanically checked.",
+    "trust": "Processor fault and kernel signal delivery.",
+    "remaining": "Specify the terminal effect of the trap."
   },
   {
     "symbols": [

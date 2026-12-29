@@ -3674,7 +3674,7 @@ crates/velc-rt/src/lib.rs:setup_context_from_args:unsafe-block:bad65bc69e	68e003
 crates/velc-rt/src/lib.rs:invoke_main:unsafe-block:a30025f496	e2e2d0b3ec	D	boundary: a function of the C caller, with the argument that belongs to it			high	reading	the functions of the program: the array that the linker made, and main
 crates/velc-rt/src/lib.rs:pipe2:unsafe-block:6c09002ade	b5258567fa	D	boundary: C caller, whose promise the contract states			high	reading	the two integers of the C caller
 crates/velc-rt/src/lib.rs:pipe2:unsafe-block:6c09002ade~2	b5258567fa	D	boundary: C caller, whose promise the contract states			high	reading	the two integers of the C caller
-crates/velc-rt/src/lib.rs:at_quick_exit:unsafe-block:b346ace1ee	7a97c908a2	C1	other: reading; the lock that the text names is held			high	reading	the list of functions under its lock; the index is proven
+crates/velc-rt/src/lib.rs:at_quick_exit:unsafe-block:7e88751f5a	22e338d4b8	C1	other: reading; the lock that the text names is held			high	reading	the list of functions under its lock; the index is proven
 crates/velc-rt/src/lib.rs:quick_exit:unsafe-block:e6725671f0	406655b24a	D	boundary: a function of the C caller, with the argument that belongs to it			high	reading	a function that the C caller registered
 crates/velc-rt/src/lib.rs:quick_exit:unsafe-block:c706e7a94e	406655b24a	C1	other: reading; the lock that the text names is held			high	reading	the list of functions under its lock; the index is proven
 crates/velc-rt/src/lib.rs:register_exit:unsafe-block:998bee5ba1	ae91287169	C1	other: reading; the lock that the text names is held			high	reading	the list of functions under its lock
