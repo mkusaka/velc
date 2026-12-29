@@ -79,7 +79,7 @@ for module in $modules; do
         math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        jump|sigmask|sigwait) obj=velc_c ;;
+        jump|rng|sigmask|sigwait) obj=velc_c ;;
         atan|exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi

@@ -1278,8 +1278,8 @@ dngettext	aarch64	cat	code	-	!system-call velc_cat::gettext::translate
 dngettext	x86_64	cat	code	-	!system-call velc_cat::gettext::translate
 dprintf	aarch64	stdio	code	-	vdprintf
 dprintf	x86_64	stdio	code	-	vdprintf
-drand48	aarch64	rng	code	-	velc_rng::STATE48
-drand48	x86_64	rng	code	-	velc_rng::STATE48
+drand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+drand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 drem	aarch64	velc_c	code	remainder	-
 drem	x86_64	velc_c	code	remainder	-
 dremf	aarch64	velc_c	code	remainderf	-
@@ -1332,8 +1332,8 @@ epoll_pwait	aarch64	event	code	-	__errno_location __velc_syscall_cp
 epoll_pwait	x86_64	event	code	-	__errno_location __velc_syscall_cp
 epoll_wait	aarch64	event	code	-	__errno_location __velc_syscall_cp
 epoll_wait	x86_64	event	code	-	__errno_location __velc_syscall_cp
-erand48	aarch64	rng	code	-	velc_rng::STATE48
-erand48	x86_64	rng	code	-	velc_rng::STATE48
+erand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+erand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 erf	aarch64	erf	code	-	exp
 erf	x86_64	erf	code	-	exp
 erfc	aarch64	erf	code	-	exp
@@ -2122,8 +2122,8 @@ jn	aarch64	besseln	code	-	cos j0 j1 sin sqrt velc_besseln::binary64_aarch64::bac
 jn	x86_64	besseln	code	-	cos fabs j0 j1 log sin sqrt velc_besseln::besseln_nm1 velc_besseln::besseln_phase
 jnf	aarch64	besseln	code	-	j0f j1f velc_besseln::binary32_aarch64::backward velc_besseln::binary32_aarch64::taylor
 jnf	x86_64	besseln	code	-	fabsf j0f j1f logf velc_besseln::besseln_nm1 velc_besseln::besselnf_sign velc_besseln::besselnf_tiny
-jrand48	aarch64	rng	code	-	velc_rng::STATE48
-jrand48	x86_64	rng	code	-	velc_rng::STATE48
+jrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+jrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 kill	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 kill	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 killpg	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
@@ -2140,8 +2140,8 @@ lchown	aarch64	fsmeta	code	-	!system-call __errno_location
 lchown	x86_64	fsmeta	code	-	!system-call __errno_location
 lckpwdf	aarch64	accounts	code	-	-
 lckpwdf	x86_64	accounts	code	-	-
-lcong48	aarch64	rng	code	-	velc_rng::STATE48
-lcong48	x86_64	rng	code	-	velc_rng::STATE48
+lcong48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+lcong48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 ldexp	aarch64	velc_c	code	-	velc_bytes::scale::ldexp
 ldexp	x86_64	velc_c	code	-	velc_bytes::scale::ldexp
 ldexpf	aarch64	velc_c	code	-	velc_bytes::scale::ldexpf
@@ -2236,8 +2236,8 @@ logl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log
 logl	x86_64	velc_c	code	-	-
 longjmp	aarch64	velc_c	code	_longjmp	__velc_jump_resume
 longjmp	x86_64	velc_c	code	_longjmp	__velc_jump_resume
-lrand48	aarch64	rng	code	-	velc_rng::STATE48
-lrand48	x86_64	rng	code	-	velc_rng::STATE48
+lrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+lrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 lremovexattr	aarch64	xattr	code	-	!system-call __errno_location
 lremovexattr	x86_64	xattr	code	-	!system-call __errno_location
 lrint	aarch64	core	code	-	-
@@ -2378,8 +2378,8 @@ mq_timedsend	aarch64	posixmq	code	-	__errno_location __velc_syscall_cp
 mq_timedsend	x86_64	posixmq	code	-	__errno_location __velc_syscall_cp
 mq_unlink	aarch64	posixmq	code	-	!system-call __errno_location
 mq_unlink	x86_64	posixmq	code	-	!system-call __errno_location
-mrand48	aarch64	rng	code	-	velc_rng::STATE48
-mrand48	x86_64	rng	code	-	velc_rng::STATE48
+mrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+mrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 mremap	aarch64	linux	code	__mremap	__velc_mremap
 mremap	x86_64	linux	code	__mremap	__velc_mremap
 msgctl	aarch64	ipc	code	-	!system-call __errno_location
@@ -2450,8 +2450,8 @@ nl_langinfo	aarch64	mb	code	__nl_langinfo	velc_mb::multibyte::locale_ext::GLOBAL
 nl_langinfo	x86_64	mb	code	__nl_langinfo	velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::locale_ext::lookup
 nl_langinfo_l	aarch64	mb	code	__nl_langinfo_l	velc_mb::multibyte::locale_ext::lookup
 nl_langinfo_l	x86_64	mb	code	__nl_langinfo_l	velc_mb::multibyte::locale_ext::lookup
-nrand48	aarch64	rng	code	-	velc_rng::STATE48
-nrand48	x86_64	rng	code	-	velc_rng::STATE48
+nrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+nrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 ns_get16	aarch64	net	code	-	-
 ns_get16	x86_64	net	code	-	-
 ns_get32	aarch64	net	code	-	-
@@ -2886,10 +2886,10 @@ quotactl	aarch64	sysadmin	code	-	!system-call __errno_location
 quotactl	x86_64	sysadmin	code	-	!system-call __errno_location
 raise	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 raise	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
-rand	aarch64	rng	code	-	velc_rng::STATE
-rand	x86_64	rng	code	-	velc_rng::STATE
-rand_r	aarch64	rng	code	-	-
-rand_r	x86_64	rng	code	-	-
+rand	aarch64	velc_c	code	-	velc_os::rng::STATE
+rand	x86_64	velc_c	code	-	velc_os::rng::STATE
+rand_r	aarch64	velc_c	code	-	-
+rand_r	x86_64	velc_c	code	-	-
 random	aarch64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
 random	x86_64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
 read	aarch64	runtime	code	-	__velc_syscall_cp
@@ -3034,8 +3034,8 @@ sched_yield	aarch64	thread_meta	code	-	!system-call __errno_location
 sched_yield	x86_64	thread_meta	code	-	!system-call __errno_location
 secure_getenv	aarch64	runtime	code	-	__environ velc_base::auxv::SECURE
 secure_getenv	x86_64	runtime	code	-	__environ velc_base::auxv::SECURE
-seed48	aarch64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
-seed48	x86_64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
+seed48	aarch64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
+seed48	x86_64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
 seekdir	aarch64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
 seekdir	x86_64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
 select	aarch64	vector	code	-	__errno_location __velc_syscall_cp
@@ -3278,10 +3278,10 @@ sqrtf	aarch64	velc_c	code	-	-
 sqrtf	x86_64	velc_c	code	-	-
 sqrtl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt
 sqrtl	x86_64	x87round	code	-	-
-srand	aarch64	rng	code	-	velc_rng::STATE
-srand	x86_64	rng	code	-	velc_rng::STATE
-srand48	aarch64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
-srand48	x86_64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
+srand	aarch64	velc_c	code	-	velc_os::rng::STATE
+srand	x86_64	velc_c	code	-	velc_os::rng::STATE
+srand48	aarch64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
+srand48	x86_64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
 srandom	aarch64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_random::LIVE
 srandom	x86_64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_random::LIVE
 sscanf	aarch64	scan	code	__isoc99_sscanf	vsscanf

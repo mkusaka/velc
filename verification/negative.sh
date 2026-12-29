@@ -72,6 +72,7 @@ done
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == signal || $unit == jump ]]; then src_unit=thread; fi
+    if [[ $unit == rng ]]; then src_unit=os; fi
     if [[ $unit == atan || $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
@@ -201,7 +202,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/bits << 1 == 0 || bits == 0x7ff0000000000000/bits << 1 == 0 || bits == 0xfff0000000000000/' "$work/$source_file"
             ;;
         rng)
-            source_file=standalone.rs
+            source_file=rng.rs
             sed -i '0,/x.wrapping_add(1)/s//if s == 0 {0} else {x.wrapping_add(1)}/' "$work/$source_file"
             ;;
         procfd)

@@ -112,6 +112,8 @@ execpath	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --
 execpath	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 regression/execle-env regression/rlimit-open-files
 velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
 velc-thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
+velc-os	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/rng/ tests/lcg48/
+velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/rng/ tests/lcg48/
 velc-c	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/setjmp
 velc-thread	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/setjmp
 msg	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/msg/

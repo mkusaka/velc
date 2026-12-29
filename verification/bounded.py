@@ -41,7 +41,7 @@ HARNESSES = {
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
-    "velc-c": "thread_setters thread_getters word_attributes word_getters all float_parts double_parts",
+    "velc-c": "thread_setters thread_getters word_attributes word_getters all float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
     "posix": "all rename_with_flags adjusted_clock waiting file_times",
     "posixmq": "all",
     "postimer": "all",
@@ -51,7 +51,6 @@ HARNESSES = {
             "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
             "exponent_as_number parts kind_and_sign largest_and_smallest",
     "velc-base": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
-    "rng": "seeds numbers48 numbers",
     "rt": "all closing second_descriptor write_at",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
@@ -78,6 +77,8 @@ COMPLETE = {
               "linux::polling": "poll"},
     "velc-c": {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
+        "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand srand rand_r",
+        "stdlib::numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -92,8 +93,6 @@ COMPLETE = {
                         "pthread_barrierattr_getpshared"},
     "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
-    "rng": {"seeds": "srand48 seed48 lcong48", "numbers": "rand srand rand_r",
-            "numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
@@ -109,7 +108,7 @@ COMPLETE = {
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
     ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
-    ("rng", "numbers48"): "what Verus proves of `advance48`",
+    ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
@@ -207,8 +206,8 @@ ROWS = [
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
     ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),
-    ("rng", "standalone.rs", "x / 0x10000;", "x / 0x20000;", "numbers48"),
-    ("rng", "standalone.rs", "old.write(g.read());", "", "seeds"),
+    ("velc-c", "../../velc-os/src/rng.rs", "x / 0x10000;", "x / 0x20000;", "stdlib::numbers48"),
+    ("velc-c", "../../velc-os/src/rng.rs", "old.write(g.read());", "", "stdlib::seeds"),
     ("rt", "lib.rs", "if failed(flags) || flags & 0x400 != 0", "if failed(flags)", "write_at"),
     ("rt", "lib.rs", "if offset == -1 { -2 } else { offset }", "offset", "write_at"),
     ("rt", "lib.rs", "while r == 0usize.wrapping_sub(EBUSY)", "while r == 0usize.wrapping_sub(EINVAL)", "second_descriptor"),
@@ -273,7 +272,10 @@ def kinds(unit):
     path = ROOT / f"verification/bounded/{unit}.rs"
     if not path.exists():
         return {}
-    text = re.sub(r"//.*", "", path.read_text())
+    text = path.read_text()
+    if unit == "velc-c":
+        text += path.with_name("rng.rs").read_text()
+    text = re.sub(r"//.*", "", text)
     found = {name: "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
              for kind, name in re.findall(r"^    (call|point|plain|status|status_point|error) (\w+)\(", text, re.M)}
     for harness, names in COMPLETE.get(unit, {}).items():
@@ -364,7 +366,10 @@ def main():
             return row, f"stale row: text occurs {text.count(right)} times"
         source.write_text(text.replace(right, bad))
         crate(place, place / "crates", unit, vstd)
-        code, log = command(kani, place, out / "target", harness)
+        # A changed dependency has the same package name as the original. Cargo can
+        # reuse the original artifact when the copied sources have older timestamps.
+        target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
+        code, log = command(kani, place, target, harness)
         failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
         return row, None if code and failed else "accepted or not compiled: " + log[-800:]
 

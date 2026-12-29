@@ -82,7 +82,6 @@ STATIC = {
     "besseln": "besseln",
     "cexp": "cexp",
     "regex": "regex",
-    "rng": "rng",
     "random": "random",
     "procfd": "procfd",
     "strftime": "strftime",
