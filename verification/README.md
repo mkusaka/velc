@@ -267,7 +267,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
 | `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads; Verus proves it for any number | a list of numbers |
-| `velc-os::rng` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
+| `velc-c::stdlib` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 

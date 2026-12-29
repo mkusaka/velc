@@ -169,6 +169,11 @@ fn global48() -> *mut u16 {
     (&raw mut STATE48).cast()
 }
 
+#[cfg(kani)]
+pub fn state48() -> *const [u16; 7] {
+    &raw const STATE48
+}
+
 /// # Safety
 /// `p` points to three initialized, aligned, exclusively borrowed words.
 /// Global parameters must not be concurrently modified.
@@ -279,7 +284,3 @@ pub unsafe fn srand48(seed: i64) {
 pub unsafe fn lcong48(p: *const u16) {
     unsafe { (&raw mut STATE48).write(p.cast::<[u16; 7]>().read()) };
 }
-
-#[cfg(kani)]
-#[path = "../../../verification/bounded/rng.rs"]
-mod bounded;

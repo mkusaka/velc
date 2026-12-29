@@ -84,3 +84,7 @@ pub unsafe extern "C" fn srand48(seed: i64) {
 pub unsafe extern "C" fn lcong48(p: *const u16) {
     unsafe { rng::lcong48(p) }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/rng.rs"]
+mod bounded;
