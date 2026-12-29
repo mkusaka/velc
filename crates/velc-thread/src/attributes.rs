@@ -544,7 +544,12 @@ mod probes {
     pub static PI: AtomicI32 = AtomicI32::new(-1);
     pub static ROBUST: AtomicI32 = AtomicI32::new(-1);
 }
-fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> i32 {
+verus! {
+// The cache can see any word. Only a miss may invoke the kernel callback.
+fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> (r: i32)
+    requires probe.requires(()),
+    ensures r >= 0,
+{
     let p = cell.load(Ordering::Relaxed);
     if p >= 0 {
         return p;
@@ -552,6 +557,7 @@ fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> i32 {
     let p = kernel_error(probe());
     cell.store(p, Ordering::Relaxed);
     p
+}
 }
 
 #[inline]
