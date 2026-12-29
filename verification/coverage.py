@@ -63,8 +63,8 @@ def file_for(name):
         return f"crates/velc-crypt/src/{path[0]}.rs"
     if crate == "velc_thread" and path[:2] == ["rwlock", "state"]:
         return "crates/velc-thread/src/rwlock/state.rs"
-    if crate == "velc_math" and path[:2] == ["float32", "powf"]:
-        return "crates/velc-math/src/float32/powf.rs"
+    if crate == "velc_math" and path[:2] in (["float32", "powf"], ["trig32", "tanf"]):
+        return f"crates/velc-math/src/{path[0]}/{path[1]}.rs"
     if crate == "velc_bytes" and path[0] == "environment":
         return "crates/velc-bytes/src/fenv.rs"
     if crate=="velc_wintparse" and path[0]=="scanner":
