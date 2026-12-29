@@ -1,6 +1,7 @@
 use vstd::prelude::*;
 verus! {
-spec fn below(e:u16,w:u32,cut:u16,m:u32)->bool {
+#[inline(always)]
+pub open spec fn below(e:u16,w:u32,cut:u16,m:u32)->bool {
     e<cut || e==cut&&w<m
 }
 fn lower(e:u16,w:u32,cut:u16,m:u32)->(r:bool)
