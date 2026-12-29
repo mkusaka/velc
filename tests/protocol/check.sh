@@ -7,7 +7,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
 ! readelf -ldW "$d/velc"|grep -Eq 'NEEDED|INTERP'
-grep -Fq 'libvelc.a(protocol-' "$d/map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(velc_c-getproto' "$d/map";[[ -z $(nm -u "$d/velc") ]]
 ! readelf -ldW "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/app.o" -o "$d/owned"
 [[ $(readelf -dW "$d/owned"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p') == libc.so ]]
@@ -22,7 +22,10 @@ for i in musl velc;do
  done
 done
 expected='endprotoent getprotobyname getprotobynumber getprotoent setprotoent'
-cp "$r/protocol.o" "$d/member.o"
+# Keep exactly the sections reached from the five entries in the two crates.
+roots=()
+for name in $expected; do roots+=(-u "$name"); done
+ld -r --gc-sections "${roots[@]}" "$r/velc_c.o" "$r/velc_net.o" -o "$d/member.o"
 [[ $(readelf -sW "$d/member.o"|awk '$5=="GLOBAL" && $6=="DEFAULT" && $7!="UND"{print $8}'|sort|xargs) == "$expected" ]]
 [[ $(nm -u "$d/member.o"|xargs) == 'U strlen' ]]
 for lang in c c++;do

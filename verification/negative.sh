@@ -82,7 +82,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
     if [[ $unit == stdio_wprintf || $unit == stdio_wprintf_ptr ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_popen ]]; then src_unit=stdio; fi
     if [[ $unit == accounts_align || $unit == accounts_colon ]]; then src_unit=accounts; fi
-    case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=math;; legacyip) src_unit=net;; esac
+    case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=math;; legacyip) src_unit=net_unit;; esac
     work=$(stage_verifier_sources "$temp/$unit" "$src_unit")
     crate=$src_unit
     case "$unit" in

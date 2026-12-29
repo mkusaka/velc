@@ -8,7 +8,7 @@ velc-thread	2	yes		velc-base velc-lock velc-alloc	record cancel process mask sig
 velc-os	2			velc-base velc-lock velc-bytes velc-alloc velc-thread		the calls of the kernel, processes, directories, sockets, asynchronous I/O
 velc-text	3	yes		velc-base velc-lock velc-bytes velc-alloc velc-os		locale, wide characters, conversion of numbers, time as text
 velc-stdio	3			velc-base velc-lock velc-bytes velc-thread velc-os velc-text		streams, printf, scanf, syslog
-velc-net	3			velc-base velc-bytes velc-thread velc-os velc-text velc-stdio		addresses, resolver, databases of the network
+velc-net	3	yes		velc-base velc-bytes velc-thread velc-os velc-text velc-stdio		addresses, resolver, databases of the network
 velc-misc	3	yes		velc-base velc-lock velc-bytes velc-alloc velc-thread velc-os velc-text velc-stdio		users, trees, patterns, iconv, options, password hashes, static side of dl
 velc-math	3	yes	velc-math	velc-base velc-bytes		functions of numbers, all formats
 velc-ldso	3			velc-base velc-bytes velc-alloc velc-thread velc-os velc-stdio velc-misc		the interpreter and dlopen; only in libc.so

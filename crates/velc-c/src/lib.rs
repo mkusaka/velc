@@ -7,6 +7,7 @@
 mod fenv;
 mod libintl;
 mod math;
+mod netdb;
 mod pthread;
 mod setjmp;
 mod signal;

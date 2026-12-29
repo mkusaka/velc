@@ -22,7 +22,6 @@ units = {
     "cryptsha512": (71, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha512",
                          "sha": "begins digits salt parse repeat hash formatted crypt healthy answer",
                          "common": "encode Line::push Line::append Line::digits Line::close Line::groups Line::number", "digest": "clear"}),
-    "protocol": (8, {"": "take same find_id find_name plan"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
     "makeshim": (6, {"":"index cap give"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
@@ -208,7 +207,7 @@ units = {
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
     "dup": (1, {"": "wide_request"}),
-    "net": (172, {
+    "net_unit": (172, {
         "ether": "parse read_address write_address",
         "sockets": "ret install_flags connected",
         "ip": "read_address write_text write4 write6",
@@ -457,12 +456,12 @@ trust = {
     ("execpath", "standalone"): {"start"},  # execve
     ("procfd", "standalone"): {"terminal", "target", "places"},  # isatty, readlink, stat and fstat
     ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller
-    ("net", "query"): {"clock"},  # clock_gettime
-    ("net", "ether"): {"octet_at"},  # an octet of the C caller
-    ("net", "legacy"): {"unsigned"},  # strtoul
-    ("net", "sockmark"): {"ask"},  # ioctl
+    ("net_unit", "query"): {"clock"},  # clock_gettime
+    ("net_unit", "ether"): {"octet_at"},  # an octet of the C caller
+    ("net_unit", "legacy"): {"unsigned"},  # strtoul
+    ("net_unit", "sockmark"): {"ask"},  # ioctl
     # fcntl with a number, and socketpair.
-    ("net", "sockets"): {"control", "new_pair"},
+    ("net_unit", "sockets"): {"control", "new_pair"},
     ("glob", "standalone"): {"wordfree_release_slot"},  # one C slot load + native free; allocation/lifetime is caller-owned
     # The promises of a C caller about its memory, C functions and the kernel.
     ("stdio", "buffer"): {"lend", "given", "valued", "copy", "copy_within", "zero", "kernel_read", "kernel_readv",
@@ -541,6 +540,8 @@ LOCKS = (
 WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b|\bexternal\w*|\bunsafe\b|\bextern\b|\w*asm!|\binclude\w*!|"
                    r"\btransmute\w*|\b(?:no_mangle|export_name|link_section|link_name)\b")
 crate_words = {
+    "velc-net/src/protocol.rs": {"unsafe": 18},
+    "velc-c/src/netdb.rs": {"unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-misc/src/subopt.rs": {"unsafe": 9},
     "velc-c/src/stdlib.rs": {"unsafe": 3, "no_mangle": 1, "extern": 1},
     "velc-text/src/mo.rs": {"unsafe": 7},
@@ -696,6 +697,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-math", "x86_64"): (262, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (6, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (6, "subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
+                **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (12, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

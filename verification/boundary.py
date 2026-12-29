@@ -46,7 +46,7 @@ EXPECTED_LINKER_ATTRS = {
 ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
     "crates/velc-sort/src/lib.rs": {"sift": 30, "reorder": 30, "bottom_up": 50},
-    "crates/velc-net/src/checks.rs": {"ipv4": 20, "ipv6": 20},
+    "crates/velc-net_unit/src/checks.rs": {"ipv4": 20, "ipv6": 20},
     # AArch64 needs a little more than the default.
 }
 # Loops that may run forever: the kernel can interrupt every sleep and take
@@ -90,7 +90,7 @@ ENDLESS = {
 }
 # Specifications the solver sees only where a proof reveals them. This trusts nothing.
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
-                "crates/velc-net/src/wire_comp.rs": ("chain",),
+                "crates/velc-net_unit/src/wire_comp.rs": ("chain",),
                 "crates/velc-random/src/standalone.rs": ("lcg64_spec",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
@@ -181,7 +181,7 @@ def files():
                 "abi/musl/dynamic.txt", "abi/musl/static.txt", ".github/workflows/ci.yml"}
     for pattern in ('tests/mntent/*.sh', 'tests/mntent/*.c', 'tests/memadvice/*.sh', 'tests/memadvice/*.c', 'tests/inotify/*.sh', 'tests/inotify/*.c', 'tests/width/*.c', 'tests/width/*.py', 'tests/width/*.sh', 'tests/atof/*.c', 'tests/atof/*.py', 'tests/atof/*.sh', 'tests/wire/*.c', 'tests/wire/*.py', 'tests/wire/*.sh', 'tests/wcsftime/*.c', 'tests/wcsftime/*.py', 'tests/wcsftime/*.sh', 'tests/strfmon/*.c', 'tests/strfmon/*.py', 'tests/strfmon/*.sh', 'tests/fnlocale/*.c', 'tests/fnlocale/*.py', 'tests/fnlocale/*.sh', 'tools/hosted-fnmatch.S', 'tests/gettext/*.c', 'tests/gettext/*.py', 'tests/gettext/*.sh', 'tests/localedata/*.c', 'tests/localedata/*.py', 'tests/localedata/*.sh', 'tests/regutf/*.c', 'tests/regutf/*.py', 'tests/regutf/*.sh', 'tests/printf-lc/*.sh', 'tests/widecoll/*.c', 'tests/widecoll/*.sh', 'tests/widecoll/*.py', 'tests/scan-wide-bytes/*.c', 'tests/scan-wide-bytes/*.sh', 'tests/wideops/*.c', 'tests/wideops/*.py', 'tests/wideops/*.sh', 'tests/printf-lc/*.c', 'tests/ftw/*.c', 'tests/ftw/*.sh', 'tests/xattr/*.c', 'tests/lua/*.sh', 'tests/lua/*.c', 'tests/lua/*.lua', 'tools/get-lua.sh', 'tests/uchar/*.c', 'tests/uchar/*.sh', 'tests/perror/*.c', 'tests/perror/*.sh', 'tests/zlib/*.c', 'tests/zlib/*.py', 'tests/zlib/*.sh', 'tools/get-zlib.sh', 'tests/atfork/*.sh', 'tests/atfork/*.c', 'tests/glob/*.py', 'tests/glob/*.c', 'tests/glob/*.sh', 'tests/namedsem/check.sh', 'tests/accounts/synthetic-*', 'tests/chain/*.c', 'tests/chain/*.sh', 'tests/spawn/*.c', 'tests/thread/*.c', 'tests/thread/*.sh', 'tests/upstream/*.py', 'tests/upstream/*.json', 'tests/loader/*.c', 'tests/loader/*.sh', 'tests/loader/*.py', 'tests/*/smoke.c', 'tests/scan80/*.c', 'tests/scan80/*.py', 'tests/scan80/*.sh', 'tests/scan-float/*.c', 'tests/scan-float/*.py', 'tests/scan-float/*.sh', 'tests/wintparse/*.c', 'tests/wintparse/*.py', 'tests/wintparse/*.sh', 'tests/wcstof/*.c', 'tests/wcstof/*.py', 'tests/wcstof/*.sh', 'tests/strtold/*.c', 'tests/strtold/*.py', 'tests/strtold/*.sh', 'tests/strptime/*.c', 'tests/strptime/*.py', 'tests/strptime/*.sh', 'tests/pos-printf/*.c', 'tests/pos-printf/*.sh', 'tests/printf80/*.c', 'tests/printf80/*.sh', 'tests/strtod/*.c', 'tests/strtod/*.py', 'tests/strtod/*.sh', 'tests/tzif/fixtures/*', 'crates/**/*.rs', 'crates/**/*.S', 'crates/**/*.s', 'verification/*.py', 'abi/musl/include/**/*.h', 'tests/ctypeloc/*.c', 'tests/ctypeloc/*.py', 'tests/ctypeloc/*.sh', 'tests/dictionary/*.c', 'tests/dictionary/*.py', 'tests/dictionary/*.sh', 'tests/regspan/*.c', 'tests/regspan/*.py', 'tests/regspan/*.sh'):
         selected.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
-    selected.update("crates/velc-trig32/UPSTREAM-SHA256 tests/alloc-contention/observations.md tests/alloc-contention/observed.tsv tests/alloc-contention/observed-final.tsv tests/bbdiff/check.py tests/bbdiff/README.md tests/protocol/check.sh tests/protocol/sdk.c tests/protocol/README.md tests/sched-native/check.sh tests/sched-native/sdk.c tests/sched-native/README.md tests/statx/check.sh tests/statx/sdk.c tests/statx/README.md tests/stdio-ext/direction.c tests/stdio-ext/readptr.c tests/stdio-ext/readptr.md abi/musl/COMPAT-SDK-NOTICE crates/velc-protocol/LICENSE crates/velc-alloc/README.md tests/localedata/README.md".split())
+    selected.update("crates/velc-trig32/UPSTREAM-SHA256 tests/alloc-contention/observations.md tests/alloc-contention/observed.tsv tests/alloc-contention/observed-final.tsv tests/bbdiff/check.py tests/bbdiff/README.md tests/protocol/check.sh tests/protocol/sdk.c tests/protocol/README.md tests/sched-native/check.sh tests/sched-native/sdk.c tests/sched-native/README.md tests/statx/check.sh tests/statx/sdk.c tests/statx/README.md tests/stdio-ext/direction.c tests/stdio-ext/readptr.c tests/stdio-ext/readptr.md abi/musl/COMPAT-SDK-NOTICE crates/velc-net/LICENSE-PROTOCOL crates/velc-alloc/README.md tests/localedata/README.md".split())
     selected.update({"tests/stdio-wide-cache/README.md", "tests/stdio-wide-cache/check.sh",
                      "tests/stdio-wide-cache/fixture.c",
                      "tests/upstream/check.py", "tests/upstream/source-lock-regression-values.json"})

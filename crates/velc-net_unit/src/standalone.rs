@@ -26,5 +26,5 @@ mod wire_names;
 mod wire_records;
 
 #[cfg(kani)]
-#[path = "../../../verification/bounded/net.rs"]
+#[path = "../../../verification/bounded/net_unit.rs"]
 mod bounded;

@@ -33,7 +33,7 @@ ipc	velc_ipc	ipc/crates/velc-ipc/src/standalone.rs	ipc/crates/velc-ipc/src/stand
 jump	velc_thread	jump/crates/velc-thread/src/lib.rs	jump/crates/velc-thread/src/jump.rs	crates/velc-thread/src/jump.rs
 ldso	velc_ldso	ldso/crates/velc-ldso/src/standalone.rs	ldso/crates/velc-ldso/src/stores.rs	crates/velc-ldso/src/stores.rs
 ldso_tls	velc_ldso	ldso_tls/crates/velc-ldso/src/standalone.rs	ldso_tls/crates/velc-ldso/src/plan.rs	crates/velc-ldso/src/plan.rs
-legacyip	velc_net	legacyip/crates/velc-net/src/standalone.rs	legacyip/crates/velc-net/src/legacy.rs	crates/velc-net/src/legacy.rs
+legacyip	velc_net_unit	legacyip/crates/velc-net_unit/src/standalone.rs	legacyip/crates/velc-net_unit/src/legacy.rs	crates/velc-net_unit/src/legacy.rs
 log	velc_math	log/crates/velc-math/src/lib.rs	log/crates/velc-math/src/log.rs	crates/velc-math/src/log.rs
 log80	velc_math	log80/crates/velc-math/src/lib.rs	log80/crates/velc-math/src/log80.rs	crates/velc-math/src/log80.rs
 logbase	velc_logbase	logbase/standalone.rs	logbase/logbase.rs	crates/velc-math/src/logbase.rs
