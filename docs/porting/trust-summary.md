@@ -10,27 +10,27 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 65 | 278 | 70 | 283 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 497 | 20 | 12 | 517 | 509 |
+| external-body | 496 | 20 | 12 | 516 | 508 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 86 | 0 | 0 | 86 | 86 |
-| global-asm | 130 | 23 | 71 | 153 | 201 |
+| global-asm | 132 | 23 | 71 | 155 | 203 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 44 | 0 | 0 | 44 | 44 |
 | tracked-assume-new | 203 | 0 | 1 | 203 | 204 |
-| unchecked-attribute | 109 | 0 | 0 | 109 | 109 |
-| unsafe-block | 2901 | 191 | 298 | 3092 | 3199 |
-| unsafe-extern | 164 | 11 | 6 | 175 | 170 |
-| unsafe-fn | 1583 | 108 | 70 | 1691 | 1653 |
+| unchecked-attribute | 143 | 0 | 0 | 143 | 143 |
+| unsafe-block | 2910 | 191 | 298 | 3101 | 3208 |
+| unsafe-extern | 159 | 11 | 6 | 170 | 165 |
+| unsafe-fn | 1593 | 108 | 70 | 1701 | 1663 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5736 | 419 | 736 | 6155 | 6472 |
+| **all** | 5785 | 419 | 736 | 6204 | 6521 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unsafe-block | 2901 | 191 | 298 | 3092 | 3199 |
-| unsafe-extern | 164 | 11 | 6 | 175 | 170 |
-| unsafe-fn | 1583 | 108 | 70 | 1691 | 1653 |
+| unsafe-block | 2910 | 191 | 298 | 3101 | 3208 |
+| unsafe-extern | 159 | 11 | 6 | 170 | 165 |
+| unsafe-fn | 1593 | 108 | 70 | 1701 | 1663 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 4658 | 310 | 374 | 4968 | 5032 |
+| **all** | 4672 | 310 | 374 | 4982 | 5046 |
 
 Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test, unsafe-block: 8.
 
@@ -41,21 +41,21 @@ Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test,
 | body proven | 411 | 33 | 0 | 0 | 26 | 53 | 0 | 0 | 28 | 1 | 2 | 6 | 359 | 0 | 919 |
 | partly | 5 | 1 | 0 | 0 | 2 | 8 | 0 | 0 | 2 | 0 | 2 | 0 | 143 | 0 | 163 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 6 | 318 | 0 | 458 |
+| external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 5 | 318 | 0 | 457 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 1 | 0 | 1 | 1 | 22 | 490 | 38 | 2 | 34 | 200 | 128 | 2 | 2492 | 11 | 3422 |
-| **all** | 423 | 37 | 1 | 1 | 77 | 633 | 38 | 2 | 73 | 211 | 133 | 14 | 3314 | 11 | 4968 |
+| unverified | 1 | 0 | 1 | 1 | 22 | 490 | 38 | 2 | 34 | 200 | 128 | 2 | 2507 | 11 | 3437 |
+| **all** | 423 | 37 | 1 | 1 | 77 | 633 | 38 | 2 | 73 | 211 | 133 | 13 | 3329 | 11 | 4982 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 531 | 11 | 0 | 48 | 0 | 140 | 730 |
-| other | 3 | 4 | 4 | 81 | 0 | 734 | 826 |
-| boundary | 385 | 148 | 2 | 329 | 0 | 2537 | 3401 |
+| verus | 531 | 11 | 0 | 47 | 0 | 140 | 729 |
+| other | 3 | 4 | 4 | 81 | 0 | 729 | 821 |
+| boundary | 385 | 148 | 2 | 329 | 0 | 2557 | 3421 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 
-Provable with Verus and not proven: 199.
+Provable with Verus and not proven: 198.
 
 ## x86_64: unsafe blocks, functions, implementations and extern blocks
 
@@ -64,29 +64,29 @@ Provable with Verus and not proven: 199.
 | body proven | 359 | 33 | 0 | 0 | 26 | 53 | 0 | 0 | 28 | 1 | 2 | 6 | 361 | 0 | 869 |
 | partly | 5 | 1 | 0 | 0 | 2 | 9 | 0 | 0 | 2 | 0 | 2 | 0 | 145 | 0 | 166 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
-| external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 6 | 305 | 0 | 445 |
+| external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 5 | 305 | 0 | 444 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 0 | 0 | 1 | 1 | 28 | 499 | 38 | 2 | 34 | 200 | 128 | 2 | 2602 | 11 | 3546 |
-| **all** | 370 | 37 | 1 | 1 | 83 | 643 | 38 | 2 | 73 | 211 | 133 | 14 | 3415 | 11 | 5032 |
+| unverified | 0 | 0 | 1 | 1 | 28 | 499 | 38 | 2 | 34 | 200 | 128 | 2 | 2617 | 11 | 3561 |
+| **all** | 370 | 37 | 1 | 1 | 83 | 643 | 38 | 2 | 73 | 211 | 133 | 13 | 3430 | 11 | 5046 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 478 | 11 | 0 | 48 | 0 | 128 | 665 |
-| other | 3 | 5 | 4 | 81 | 0 | 750 | 843 |
-| boundary | 388 | 150 | 2 | 316 | 0 | 2657 | 3513 |
+| verus | 478 | 11 | 0 | 47 | 0 | 128 | 664 |
+| other | 3 | 5 | 4 | 81 | 0 | 745 | 838 |
+| boundary | 388 | 150 | 2 | 316 | 0 | 2677 | 3533 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 
-Provable with Verus and not proven: 187.
+Provable with Verus and not proven: 186.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 1738 by machine (11 of them unknown), 3553 by reading, 51 after an attempted proof.
+Classes of shipped unsafe code: 1734 by machine (11 of them unknown), 3571 by reading, 51 after an attempted proof.
 
-No safety condition is written: unsafe-block 989, unsafe-extern 179, unsafe-fn 396, unsafe-impl 3.
+No safety condition is written: unsafe-block 982, unsafe-extern 174, unsafe-fn 392, unsafe-impl 3.
 
-Every `unsafe` keyword in `crates/`: attribute 1552, function type 56, unsafe-block 3398, unsafe-extern 181, unsafe-fn 1761, unsafe-impl 10; 6958 in all.
+Every `unsafe` keyword in `crates/`: attribute 1551, function type 56, unsafe-block 3407, unsafe-extern 176, unsafe-fn 1771, unsafe-impl 10; 6971 in all.
 
 Rust files in no unit: none.
 
@@ -100,4 +100,4 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | fuzz | 1295 | 0 | 0 | 0 | 0 | 0 | 1295 | 800 |
 | mutation | 16 | 0 | 57 | 0 | 0 | 0 | 73 | 48 |
-| pbt | 409 | 0 | 0 | 0 | 0 | 123 | 532 | 927 |
+| pbt | 408 | 0 | 0 | 0 | 0 | 123 | 531 | 925 |
