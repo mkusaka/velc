@@ -32,7 +32,7 @@ units = {
     "subopt": (6, {"":"first cursor prefix match_key"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
-    "mntent": (19, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate hasmntopt"}),
+    "mntent": (20, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate hasmntopt"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
     "mo": (6, {"":"extent table_room index_offset search_mid step_search pin_room"}),
     "textdomain": (2, {"":"choose_domain domain_count"}),

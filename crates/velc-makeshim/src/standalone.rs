@@ -86,9 +86,10 @@ pub unsafe extern "C" fn ctermid(out: *mut c_char,
     },
 {
     if out.addr() == 0 {
-        let (p, Tracked(cells)) = caller::cells_of(&CTERMID_PATH);
+        let path = &CTERMID_PATH;
+        let (p, Tracked(cells)) = caller::cells_of(path);
         proof {
-            assert(caller::content(*cells, 9) =~= CTERMID_PATH@);
+            assert(caller::content(*cells, 9) =~= path@);
             assert(path_at(p as *mut c_char, *cells));
         }
         p as *mut c_char
