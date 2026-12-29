@@ -189,6 +189,8 @@ class Tree:
     def __init__(self, base):
         base.mkdir(parents=True, exist_ok=True)
         self.root = pathlib.Path(tempfile.mkdtemp(dir=base, prefix="tree-"))
+        # rustup resolves the compiler from the working directory, not the source file.
+        shutil.copy(ROOT / "rust-toolchain.toml", self.root)
         # Copies, since a program finds its tree from its own place.
         skip = shutil.ignore_patterns("__pycache__", "target")
         for part in ("crates", "verification", "tools", "tests/contracts", "docs/porting/structure"):

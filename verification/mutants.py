@@ -3225,6 +3225,7 @@ def check(row, command, below):
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
         tree = pathlib.Path(scratch) / "crates"
         shutil.copytree(ROOT / "crates", tree)
+        shutil.copy(ROOT / "rust-toolchain.toml", scratch)
         core = unit == "core"
         folder = unit if whole else f"velc-{unit}"
         path = tree / (file if core or file.startswith("velc-") else f"{folder}/src/{file}")
