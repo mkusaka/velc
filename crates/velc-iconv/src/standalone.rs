@@ -55,7 +55,9 @@ fn descriptor(code: usize)->(r: *mut State)
 fn closed(cd: *mut State, Tracked(one): Tracked<heap::One<State>>)
     requires cd@.addr!=0, one.at(cd),
 {
-    heap::unboxed(cd,Tracked(one));
+    let tracked (bytes, right) = heap::unboxed(cd, one);
+    // SAFETY: the whole block, which `boxed` made.
+    unsafe { heap::release(cd, Ghost(heap::width::<State>()), Tracked(bytes), Tracked(right)) };
 }
 spec fn scalar_spec(c:u32)->bool { c<0x110000 && !(0xd800<=c<=0xdfff) }
 #[allow(clippy::manual_range_contains)]

@@ -207,19 +207,19 @@ pub fn boxed<T>(value: T) -> (r: (*mut T, Tracked<Option<One<T>>>))
     (block, Tracked(Some(One { value: cell, right })))
 }
 
-/// Gives the block of a value back.
+/// Take the bytes and the right to release a boxed value.
 #[inline(always)]
-pub fn unboxed<T>(at: *mut T, Tracked(one): Tracked<One<T>>)
+pub proof fn unboxed<T>(at: *mut T, tracked one: One<T>) -> (tracked pair: (PointsToRaw, Dealloc))
     requires one.at(at), at@.addr != 0,
+    ensures pair.0.is_range(at@.addr as int, width::<T>()), pair.0.provenance() == at@.provenance,
+        frees(pair.1, at, width::<T>()),
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     vstd::layout::layout_for_type_is_valid::<T>();
     let tracked One { value, right } = one;
     let tracked mut value = value;
-    proof { value.leak_contents(); }
-    let tracked bytes = value.into_raw();
-    // SAFETY: the whole block, which `boxed` made.
-    unsafe { release(at, Ghost(width::<T>()), Tracked(bytes), Tracked(right)) }
+    value.leak_contents();
+    (value.into_raw(), right)
 }
 
 /// A new block for one value, or null.

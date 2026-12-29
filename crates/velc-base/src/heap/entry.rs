@@ -6,9 +6,9 @@
 mod contracts;
 #[cfg(verus_keep_ghost)]
 use self::entry_owns as owns;
+use super::Fresh;
 #[cfg(verus_keep_ghost)]
-use super::frees;
-use super::{ALIGNMENT, Fresh};
+use super::{ALIGNMENT, frees};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::Dealloc;

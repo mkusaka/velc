@@ -581,7 +581,7 @@ crate_words = {
     "velc-base/src/clock.rs": {"unsafe": 7},
     "velc-base/src/vdso.rs": {"unsafe": 42, "extern": 1, "verifier::external_body": 1, "transmute": 1},
     # malloc, realloc and free of C with their promises, and the arrays in their blocks
-    "velc-base/src/heap.rs": {"unsafe": 12, "extern": 1, "verifier::external_body": 3, "assume_new": 1},
+    "velc-base/src/heap.rs": {"unsafe": 11, "extern": 1, "verifier::external_body": 3, "assume_new": 1},
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default

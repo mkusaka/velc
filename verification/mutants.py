@@ -92,8 +92,10 @@ ROWS = [
     ("velc-base", "heap.rs", None, "", """fn twice(p: *mut u64, Tracked(one): Tracked<One<u64>>)
     requires one.at(p), p@.addr != 0,
 {
-    unboxed(p, Tracked(one));
-    unboxed(p, Tracked(one));
+    let tracked (bytes, right) = unboxed(p, one);
+    unsafe { release(p, Ghost(width::<u64>()), Tracked(bytes), Tracked(right)) };
+    let tracked (bytes, right) = unboxed(p, one);
+    unsafe { release(p, Ghost(width::<u64>()), Tracked(bytes), Tracked(right)) };
 }"""),
     ("velc-base", "heap/entry.rs", None, "", """fn stranger(p: *mut u8, Tracked(own): Tracked<Own>)
 {
