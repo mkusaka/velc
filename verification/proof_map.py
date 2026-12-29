@@ -77,6 +77,7 @@ __libc_current_sigrtmin __libc_current_sigrtmax
 htons ntohs htonl ntohl inet_makeaddr inet_lnaof inet_netof
 ether_line ether_hostton ether_ntohost
 __month_to_secs
+crealf creal cimagf cimag
 gethostid lckpwdf ulckpwdf getspent
 gethostent getnetent getnetbyaddr getnetbyname getservent res_init
 getutent getutxent getutid getutxid getutline getutxline pututline pututxline

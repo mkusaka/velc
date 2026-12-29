@@ -2,17 +2,20 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
 use vstd::prelude::*;
+
+verus! {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct C32 {
-    re: f32,
-    im: f32,
+    pub re: f32,
+    pub im: f32,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct C64 {
-    re: f64,
-    im: f64,
+    pub re: f64,
+    pub im: f64,
+}
 }
 unsafe extern "C" {
     fn log(x: f64) -> f64;
@@ -55,22 +58,36 @@ fn flip64(x:u64)->(r:u64)
 {
     let r=x^0x8000000000000000;assert(r%0x8000000000000000==x%0x8000000000000000 && r>>63==1-(x>>63)) by(bit_vector) requires r==x^0x8000000000000000;r
 }
-}
+
+// Spec equality preserves signed zeros and NaN payloads, unlike a floating comparison.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn crealf(a: C32) -> f32 {
+pub extern "C" fn crealf(a: C32) -> (r: f32)
+    ensures r == a.re,
+{
     a.re
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn creal(a: C64) -> f64 {
+pub extern "C" fn creal(a: C64) -> (r: f64)
+    ensures r == a.re,
+{
     a.re
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn cimagf(a: C32) -> f32 {
+pub extern "C" fn cimagf(a: C32) -> (r: f32)
+    ensures r == a.im,
+{
     a.im
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn cimag(a: C64) -> f64 {
+pub extern "C" fn cimag(a: C64) -> (r: f64)
+    ensures r == a.im,
+{
     a.im
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn conjf(a: C32) -> C32 {
