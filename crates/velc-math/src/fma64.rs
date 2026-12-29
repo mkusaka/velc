@@ -12,7 +12,7 @@ verus! {
 use vstd::bits::*;
 #[allow(unused_imports)]
 use vstd::arithmetic::power2::*;
-#[allow(unused_imports)]
+#[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::lemma_fundamental_div_mod;
 proof fn jam_tail(x:u128,s:u32)
  requires 0<s<128,
