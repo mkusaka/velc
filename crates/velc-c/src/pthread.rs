@@ -93,13 +93,28 @@ use vstd::{
     raw_ptr::{PointsTo, ptr_mut_write, with_exposed_provenance},
 };
 
-#[unsafe(no_mangle)]
-/// # Safety
-/// Input names a writable native attribute object.
-#[unsafe(link_section = ".text.velc.pthread_attr_init")]
-pub unsafe extern "C" fn pthread_attr_init(a: *mut ThreadAttr) -> i32 {
-    unsafe { a.write(live_defaults()) };
+verus! {
+// The atomic snapshot and program-header walk in live_defaults are not
+// verified. The store needs only the caller's slot, for any returned image.
+#[inline(always)]
+fn write_defaults(a: *mut ThreadAttr, image: ThreadAttr, Tracked(p): Tracked<&mut PointsTo<ThreadAttr>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(), final(p).value() == image,
+{
+    ptr_mut_write(a, Tracked(p), image);
     0
+}
+}
+
+/// # Safety
+/// The caller lends exclusive writable storage at `a`, possibly uninitialized.
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_attr_init")]
+pub unsafe extern "C" fn pthread_attr_init(
+    a: *mut ThreadAttr,
+    slot: Tracked<&mut PointsTo<ThreadAttr>>,
+) -> i32 {
+    write_defaults(a, live_defaults(), slot)
 }
 /// `pthread_attr_init` for `thrd_create`: a program of ISO C may have a function of that name.
 /// # Safety
@@ -466,18 +481,16 @@ pub extern "C" fn pthread_barrierattr_setpshared(a: &mut u32, n: i32) -> (r: i32
 }
 
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute must be initialized and writable. PI capability is probed on a private futex.
-pub unsafe extern "C" fn pthread_mutexattr_setprotocol(a: *mut u32, n: i32) -> i32 {
+/// The caller lends an initialized attribute. Only the private probe uses the kernel.
+pub extern "C" fn pthread_mutexattr_setprotocol(a: &mut u32, n: i32) -> i32 {
     let probe = protocol_probe(n);
-    update_word(unsafe { &mut *a }, WordAttr::Protocol, n, probe)
+    update_word(a, WordAttr::Protocol, n, probe)
 }
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute must be initialized and exclusively writable.
-pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32 {
+/// The caller lends an initialized attribute, separate from the probe's local outputs.
+pub extern "C" fn pthread_mutexattr_setrobust(a: &mut u32, n: i32) -> i32 {
     let probe = robust_probe(n);
-    update_word(unsafe { &mut *a }, WordAttr::Robust, n, probe)
+    update_word(a, WordAttr::Robust, n, probe)
 }
 
 use core::ptr;

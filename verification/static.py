@@ -551,7 +551,7 @@ crate_words = {
     "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
     "velc-thread/src/rwlock.rs": {"unsafe": 11, "verifier::external_body": 4, "assume_new": 2,
                                  "verifier::exec_allows_no_decreases_clause": 2, "asm!": 1},
-    "velc-c/src/pthread.rs": {"unsafe": 97, "extern": 58, "no_mangle": 58, "global_asm!": 4, "link_section": 11,
+    "velc-c/src/pthread.rs": {"unsafe": 92, "extern": 58, "no_mangle": 58, "global_asm!": 4, "link_section": 11,
                               "verifier::assume_unsupported_attributes": 40},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
@@ -702,7 +702,7 @@ crate_proofs = {**{("velc-thread", m): (163, ATTRIBUTES + " rwlock::rwlockattr_s
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (236, MATH),
                 ("velc-math", "x86_64"): (262, MATH + " cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
-                **{("velc-c", m): (50, ENTRIES) for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (51, ENTRIES + " pthread::write_defaults") for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):

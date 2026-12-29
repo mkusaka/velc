@@ -209,7 +209,7 @@ fn word_attributes() {
             answer.unwrap_or(0)
         }
     };
-    let (r, want, new) = unsafe {
+    let (r, want, new) = {
         match kani::any::<u8>() {
             0 => (
                 pthread_mutexattr_settype(&mut a, n),

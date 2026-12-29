@@ -2487,6 +2487,7 @@ spec"""),
     ("velc-bytes", "wmem.rs", "first", "while i<n\n", "while i<=n\n"),
     ("velc-bytes", "wmem.rs", "first", "return Some(i);", "return None;"),
     # The entry has to ask for what the function below it needs.
+    ("velc-c", "pthread.rs", "write_defaults", "ptr_mut_write(a, Tracked(p), image);", ""),
     ("velc-c", "pthread.rs", "pthread_attr_setdetachstate", "IntAttr::Detach, n", "IntAttr::Inherit, n"),
     ("velc-c", "pthread.rs", "pthread_attr_setschedparam", "IntAttr::Priority, *param", "IntAttr::Priority, 0"),
     ("velc-c", "pthread.rs", "pthread_attr_setstack", "Some(addr as usize)", "None"),
