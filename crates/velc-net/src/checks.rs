@@ -107,7 +107,7 @@ pub fn digit16(ch:u8)->(r:Option<u8>)
     else { None }
 }
 
-pub open spec fn dec_value(s: Seq<u8>, start: int, digits: nat)->int
+pub open spec(checked) fn dec_value(s: Seq<u8>, start: int, digits: nat)->int
     recommends 0<=start && start+digits<=s.len(),
     decreases digits,
 {
@@ -122,7 +122,7 @@ pub open spec fn hex_digit_spec(ch:u8)->int {
     else { -1int }
 }
 
-pub open spec fn hex_value(s:Seq<u8>,start:int,digits:nat)->int
+pub open spec(checked) fn hex_value(s:Seq<u8>,start:int,digits:nat)->int
     recommends 0<=start && start+digits<=s.len(),
     decreases digits,
 {
