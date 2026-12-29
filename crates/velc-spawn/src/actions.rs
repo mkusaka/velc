@@ -268,7 +268,8 @@ pub fn init(a: *mut Actions, Tracked(slot): Tracked<&mut Option<PointsTo<*mut Ac
     proof {
         let tracked list = List { head: cell, held: Map::tracked_empty(), count: 0 };
         assert(list.whole(head));
-        *slot = Some(list.head);
+        let tracked mut initialized = Some(list.head);
+        vstd::modes::tracked_swap(slot, &mut initialized);
     }
 }
 
