@@ -3,8 +3,16 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod bits;
+#[cfg(target_arch = "x86_64")]
+pub mod decomp80;
 pub mod fmod;
+#[cfg(target_arch = "x86_64")]
+pub mod logb80;
+#[cfg(target_arch = "x86_64")]
+pub mod rem80;
 pub mod remquo;
 pub mod scalb;
+#[cfg(target_arch = "x86_64")]
+pub mod select80;
 pub mod significand;
 pub mod sqrt;

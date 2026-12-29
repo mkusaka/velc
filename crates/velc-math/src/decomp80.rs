@@ -1,8 +1,7 @@
-#![no_std]
-use core::arch::global_asm;
 use vstd::prelude::*;
 verus! {
-pub extern "C" fn frexp_plan(se:u16)->(r:u64)
+#[inline]
+pub fn frexp_plan(se:u16)->(r:u64)
  ensures {
    let e=se&0x7fff;
    r==if e==0 {0u64}else if e==0x7fff {0x2000000000000u64}
@@ -21,7 +20,8 @@ pub extern "C" fn frexp_plan(se:u16)->(r:u64)
         requires r==(1u64<<48)|((delta as u64)<<16)|s as u64;
     r
 }
-pub extern "C" fn modf_plan(se:u16)->(r:u8)
+#[inline]
+pub fn modf_plan(se:u16)->(r:u8)
  ensures r>>2==(se>>15) as u8,
       r&3==if se&0x7fff<0x3fff {0u8}else if se&0x7fff<0x403e {1}else{2}
 {
@@ -32,7 +32,8 @@ pub extern "C" fn modf_plan(se:u16)->(r:u8)
       requires b<=2,r==b|(((se>>15) as u8)<<2);
     r
 }
-pub extern "C" fn stored_nan(m:u64,se:u16)->(r:bool)
+#[inline]
+pub fn stored_nan(m:u64,se:u16)->(r:bool)
  ensures r==((m>>63==0 && se&0x7fff!=0) ||
               (se&0x7fff==0x7fff && (m&0x7fffffffffffffff)!=0))
 {
@@ -40,4 +41,3 @@ pub extern "C" fn stored_nan(m:u64,se:u16)->(r:bool)
     m>>63==0 && e!=0 || e==0x7fff && (m&0x7fffffffffffffff)!=0
 }
 }
-global_asm!(include_str!("decomp80.S"),frexp_plan=sym frexp_plan, modf_plan=sym modf_plan, stored_nan=sym stored_nan);

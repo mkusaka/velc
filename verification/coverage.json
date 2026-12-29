@@ -8645,7 +8645,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "decomp80::frexp_plan"
+      "velc_math::decomp80::frexp_plan"
     ],
     "property": "Verified zero/subnormal and nonfinite routing, sign-preserving exponent replacement, and exact signed exponent bit encoding.",
     "trust": "x87 loads/stores, subnormal arithmetic and ABI tested, not proved.",
@@ -8657,8 +8657,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "decomp80::modf_plan",
-      "decomp80::stored_nan"
+      "velc_math::decomp80::modf_plan",
+      "velc_math::decomp80::stored_nan"
     ],
     "property": "Verified sign/exponent partitions and pinned raw NaN classification of the actual x87 snapshot.",
     "trust": "x87 arithmetic, flags and C pointer validity. Pinned PC24/53 can deviate from ideal decomposition.",
@@ -9614,8 +9614,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "logb80::top80",
-      "logb80::exponent80"
+      "velc_math::logb80::top80",
+      "velc_math::logb80::exponent80"
     ],
     "property": "Concrete binary80 core proves highest set significand bit and exact biased exponent or exceptional integer sentinel, including all subnormal widths; logbl uses same owner after native classification.",
     "trust": "The x87 and SSE arithmetic, SysV transport, native comparisons, noncanonical/pseudo encodings and status effects are tested; hardware and unmasked traps are not proved.",
@@ -9690,8 +9690,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rem80::quotient_magnitude",
-      "rem80::signed_quotient"
+      "velc_math::rem80::quotient_magnitude",
+      "velc_math::rem80::signed_quotient"
     ],
     "property": "All x87 status words map C1,C3,C0 exactly to quotient bits 0,1,2 and the two input sign bytes control quotient polarity; unrelated flag bits do not affect it.",
     "trust": "The integer model assumes x87 FPREM1 supplies valid status for canonical finite operands at C2 clear. x87 remainder and raw SysV ABI/C int storage are tested but not machine proved.",
@@ -9745,8 +9745,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "select80::nan",
-      "select80::route"
+      "velc_math::select80::nan",
+      "velc_math::select80::route"
     ],
     "property": "Raw binary80 NaN admission and opposite-sign finite operand selection, including signed zeros.",
     "trust": "SysV x87 ABI, same-sign comparison, positive subtraction and exception behavior are native-tested hardware, not machine proved.",

@@ -4,8 +4,16 @@ set -euo pipefail
 source tools/env.sh
 tmp=$(mktemp -d);trap 'rm -rf -- "$tmp"' EXIT
 for family in decomp80 round80;do
- src="crates/velc-$family/src";out="$tmp/$family";mkdir "$out";cp "$src/standalone.rs" "$src/$family.S" "$out/"
- python3 - "$family" "$out/standalone.rs" <<'MUT'
+ out="$tmp/$family";mkdir "$out"
+ if [[ $family == decomp80 ]]; then
+  printf '#![no_std]\npub mod decomp80;\n' > "$out/standalone.rs"
+  cp crates/velc-math/src/decomp80.rs "$out/"
+  source_file=decomp80.rs
+ else
+  cp crates/velc-round80/src/{standalone.rs,round80.S} "$out/"
+  source_file=standalone.rs
+ fi
+ python3 - "$family" "$out/$source_file" <<'MUT'
 from pathlib import Path
 import sys
 p=Path(sys.argv[2]);s=p.read_text()

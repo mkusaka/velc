@@ -1,11 +1,7 @@
-#![no_std]
-// Every export here is a binary80 `long double` function.
-#![cfg_attr(target_arch = "aarch64", allow(dead_code))]
-#[cfg(target_arch = "x86_64")]
-use core::arch::{asm, global_asm};
 use vstd::prelude::*;
 
 verus! {
+#[inline]
 fn top80(m:u64)->(p:u32)
  requires m>0,
  ensures p<64,m>>p==1,
@@ -27,7 +23,8 @@ fn top80(m:u64)->(p:u32)
     requires p<64,m>>p!=0,p==63 || m>>p.wrapping_add(1)==0;
  p
 }
-fn exponent80(m:u64,se:u16)->(r:(i32,bool))
+#[inline]
+pub fn exponent80(m:u64,se:u16)->(r:(i32,bool))
  ensures r.1==((se&0x7fff)==0x7fff || ((se&0x7fff)==0 && m==0)),
    (se&0x7fff)==0 && m!=0 ==> -16445<=r.0<=-16382 && m>>((r.0+16445) as u32)==1,
    (se&0x7fff)==0 && m==0 ==> r.0==i32::MIN,
@@ -46,17 +43,3 @@ fn exponent80(m:u64,se:u16)->(r:(i32,bool))
  (e as i32-16383,false)
 }
 }
-
-#[cfg(target_arch = "x86_64")]
-extern "C" fn ilogb_raw(m: u64, se: u16) -> i32 {
-    let (out, invalid) = exponent80(m, se);
-    if invalid {
-        unsafe {
-            asm!("divss {x},{x}",x=inout(xmm_reg)0.0f32=>_,options(nostack,nomem));
-        }
-    }
-    out
-}
-
-#[cfg(target_arch = "x86_64")]
-global_asm!(include_str!("logb80.S"), ilogb_raw=sym ilogb_raw);

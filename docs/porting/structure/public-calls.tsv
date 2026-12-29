@@ -51,3 +51,8 @@ crates/velc-invhyper/src/standalone.rs	acosh	sqrt	src/math/acosh
 crates/velc-invhyper/src/standalone.rs	asinh	sqrt	src/math/asinh	
 crates/velc-invhyper/src/standalone.rs	acoshf	sqrtf	src/math/acoshf	
 crates/velc-invhyper/src/standalone.rs	asinhf	sqrtf	src/math/asinhf	
+crates/velc-c/src/logb80.S	logbl	__fpclassifyl	src/math/logbl	
+crates/velc-c/src/logb80.S	logbl	ilogbl	src/math/logbl	
+crates/velc-fma80/src/fma80.S	fmal	frexpl	src/math/fmal	
+crates/velc-pow80/src/pow80.S	powl	frexpl	src/math/powl	
+crates/velc-exp10/src/exp10l.S	exp10l	modfl	src/math/exp10l	

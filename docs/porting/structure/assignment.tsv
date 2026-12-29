@@ -21,7 +21,6 @@ unit cryptmd5	velc-misc	3	21		as crypt
 unit cryptsha256	velc-misc	3	21		as crypt
 unit cryptsha512	velc-misc	3	21		as crypt
 unit csqrt	velc-math	3	13		
-unit decomp80	velc-math	3	11		
 unit dirfd	velc-os	2	9		
 unit dl	velc-misc	3	21		dlerror and the small dlopen of libc.a; velc-ldso stands above
 unit dup	velc-bytes	1	3		
@@ -63,7 +62,6 @@ unit lgammar	velc-math	3	14
 unit linux	velc-os	2	8		
 unit log	velc-math	3	12		
 unit log80	velc-math	3	12		
-unit logb80	velc-math	3	11		
 unit makeshim	velc-os	2	9		
 unit mb	velc-text	3	16		
 unit memadvice	velc-os	2	8		
@@ -87,14 +85,12 @@ unit protocol	velc-net	3	19
 unit quad	velc-math	3	15		
 unit random	velc-os	2	7		
 unit regex	velc-misc	3	21		nothing below uses it, except four files in velc-base
-unit rem80	velc-math	3	11		
 unit resolver	velc-net	3	19		
 unit rng	velc-os	2	7		
 unit round80	velc-math	3	14		
 unit runtime	velc-thread	2	5	process	start and exit of the process set up and end the first thread; most of the rest is TLS
 unit scan	velc-stdio	3	18		
 unit search	velc-misc	3	21		hash tables of the caller; only programs use it
-unit select80	velc-math	3	11		
 unit sem	velc-os	2	10		
 unit setxid	velc-os	2	10		
 unit shadow	velc-misc	3	20		as accounts

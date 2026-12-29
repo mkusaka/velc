@@ -1451,7 +1451,7 @@ fdim	x86_64	core	code	-	-
 fdimf	aarch64	core	code	-	-
 fdimf	x86_64	core	code	-	-
 fdiml	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Sub>::sub
-fdiml	x86_64	select80	code	-	velc_select80::route
+fdiml	x86_64	velc_c	code	-	velc_c::math::route80
 fdopen	aarch64	stdio	code	__fdopen	!system-call __errno_location __velc_stream_descriptor __velc_stream_enter __velc_stream_leave malloc velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
 fdopen	x86_64	stdio	code	__fdopen	!system-call __errno_location __velc_stream_descriptor __velc_stream_enter __velc_stream_leave malloc velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
 fdopendir	aarch64	dirfd	code	-	!system-call __errno_location calloc fstat
@@ -1557,7 +1557,7 @@ fmax	x86_64	core	code	-	-
 fmaxf	aarch64	core	code	-	-
 fmaxf	x86_64	core	code	-	-
 fmaxl	aarch64	quad	code	-	-
-fmaxl	x86_64	select80	code	-	velc_select80::route
+fmaxl	x86_64	velc_c	code	-	velc_c::math::route80
 fmemopen	aarch64	stdio	code	-	__errno_location __velc_stream_enter __velc_stream_leave malloc memset velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY velc_stdio::streams::memstream::FIXED
 fmemopen	x86_64	stdio	code	-	__errno_location __velc_stream_enter __velc_stream_leave malloc memset velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY velc_stdio::streams::memstream::FIXED
 fmin	aarch64	core	code	-	-
@@ -1565,13 +1565,13 @@ fmin	x86_64	core	code	-	-
 fminf	aarch64	core	code	-	-
 fminf	x86_64	core	code	-	-
 fminl	aarch64	quad	code	-	-
-fminl	x86_64	select80	code	-	velc_select80::route
+fminl	x86_64	velc_c	code	-	velc_c::math::route80
 fmod	aarch64	velc_c	code	-	-
 fmod	x86_64	velc_c	code	-	-
 fmodf	aarch64	velc_c	code	-	-
 fmodf	x86_64	velc_c	code	-	-
 fmodl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul
-fmodl	x86_64	rem80	code	-	-
+fmodl	x86_64	velc_c	code	-	-
 fmtmsg	aarch64	stdio	code	-	__velc_cancel_mode_metadata close dprintf getenv open strlen
 fmtmsg	x86_64	stdio	code	-	__velc_cancel_mode_metadata close dprintf getenv open strlen
 fnmatch	aarch64	wctype	code	-	strlen velc_wctype::fnlocale::part velc_wctype::fnlocale::token
@@ -1627,7 +1627,7 @@ frexp	x86_64	core	code	-	-
 frexpf	aarch64	core	code	-	-
 frexpf	x86_64	core	code	-	-
 frexpl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Mul>::mul
-frexpl	x86_64	decomp80	code	-	velc_decomp80::frexp_plan
+frexpl	x86_64	velc_c	code	-	velc_c::math::frexp80
 fscanf	aarch64	scan	code	__isoc99_fscanf	vfscanf
 fscanf	x86_64	scan	code	__isoc99_fscanf	vfscanf
 fseek	aarch64	stdio	code	-	__fseeko
@@ -1953,7 +1953,7 @@ ilogb	x86_64	core	code	-	-
 ilogbf	aarch64	core	code	-	-
 ilogbf	x86_64	core	code	-	-
 ilogbl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Mul>::mul
-ilogbl	x86_64	logb80	code	-	velc_logb80::ilogb_raw
+ilogbl	x86_64	velc_c	code	-	velc_c::math::ilogb_raw
 imaxabs	aarch64	core	code	-	-
 imaxabs	x86_64	core	code	-	-
 imaxdiv	aarch64	core	code	-	-
@@ -2227,7 +2227,7 @@ logb	x86_64	core	code	-	-
 logbf	aarch64	core	code	-	-
 logbf	x86_64	core	code	-	-
 logbl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul
-logbl	x86_64	logb80	code	-	__fpclassifyl ilogbl
+logbl	x86_64	velc_c	code	-	__fpclassifyl ilogbl
 logf	aarch64	float32	code	-	-
 logf	x86_64	float32	code	-	-
 login_tty	aarch64	termios	code	-	!system-call __errno_location
@@ -2353,7 +2353,7 @@ modf	x86_64	core	code	-	-
 modff	aarch64	core	code	-	-
 modff	x86_64	core	code	-	-
 modfl	aarch64	quad	code	-	-
-modfl	x86_64	decomp80	code	-	velc_decomp80::modf_plan velc_decomp80::stored_nan
+modfl	x86_64	velc_c	code	-	velc_c::math::modf80 velc_c::math::stored_nan80
 mount	aarch64	sysadmin	code	-	!system-call __errno_location
 mount	x86_64	sysadmin	code	-	!system-call __errno_location
 mprotect	aarch64	linux	code	__mprotect	!system-call __errno_location velc_base::auxv::value
@@ -2935,7 +2935,7 @@ remainder	x86_64	velc_c	code	drem	-
 remainderf	aarch64	velc_c	code	dremf	-
 remainderf	x86_64	velc_c	code	dremf	-
 remainderl	aarch64	quad	code	-	velc_quad::basic::remquo
-remainderl	x86_64	rem80	code	-	-
+remainderl	x86_64	velc_c	code	-	-
 remap_file_pages	aarch64	memadvice	code	-	!system-call __errno_location
 remap_file_pages	x86_64	memadvice	code	-	!system-call __errno_location
 remove	aarch64	tmpfile	code	-	!system-call __errno_location
@@ -2949,7 +2949,7 @@ remquo	x86_64	velc_c	code	-	-
 remquof	aarch64	velc_c	code	-	-
 remquof	x86_64	velc_c	code	-	-
 remquol	aarch64	quad	code	-	velc_quad::basic::remquo
-remquol	x86_64	rem80	code	-	velc_rem80::write_quotient
+remquol	x86_64	velc_c	code	-	velc_c::math::write_quotient
 rename	aarch64	posix	code	-	!system-call __errno_location
 rename	x86_64	posix	code	-	!system-call __errno_location
 renameat	aarch64	posix	code	-	!system-call __errno_location

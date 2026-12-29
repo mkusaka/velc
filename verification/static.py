@@ -134,18 +134,14 @@ units = {
     "trig80": (11, {"":"split_exponent source_index product_end grow accepted_chunks refine80 quadrant80 tan_odd80"}),
     "trig": (20, {"":"product_end compression_count upper quadrant split_large workspace_end source_index mantissa_scale tan_route tan_odd tan_high tan_complement sincos_route"}),
     "invhyper": (7, {"":"split64 split32 asinh_route acosh_route atanh_route"}),
-    "rem80": (4, {"":"quotient_magnitude signed_quotient"}),
-    "decomp80": (6, {"":"frexp_plan modf_plan stored_nan"}),
     "hypot80": (4, {"":"rank80 primary_square_range"}),
     "exp80": (2, {"":"exp_route exp2_route"}),
     "cbrt80": (4, {"":"cube_plan cube_seed"}),
-    "select80": (2, {"":"nan route"}),
     "cexp": (20, {"":"route route64 scale","csinh":"rotate_sign hyper_route","ctanh":"tanh_route flipped","catan":"atanh_rotate64 atanh_enter32 atanh_leave32","casin":"lower_lip"}),
     "exp10": (5, {"":"index64 index32 exp10l_slot"}),
     "invhyper80": (3, {"":"asinh_route acosh_route atanh_route"}),
     "hyper80": (4, {"":"sinh_route cosh_route tanh_route"}),
     "cpow": (3, {"":"kind box_inf drop_nan"}),
-    "logb80": (5, {"":"top80 exponent80"}),
     "log80": (2, {"":"small_log1p"}),
     "erf": (8, {"":"regions tail_region split32 split64 erf80_key"}),
     "csqrt": (9, {"":"complex_kind sign64 sign32 unpack32 pack32"}),
@@ -598,7 +594,7 @@ crate_words = {
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
     "velc-c/src/quotient_entry.rs": {"unsafe": 4, "no_mangle": 1, "extern": 1},
-    "velc-c/src/math.rs": {"unsafe": 27, "no_mangle": 22, "extern": 23, "global_asm!": 3, "include_str!": 1},
+    "velc-c/src/math.rs": {"unsafe": 30, "no_mangle": 22, "extern": 29, "global_asm!": 7, "include_str!": 5, "asm!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
@@ -682,6 +678,7 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "pool_logic::SlotStack::put_address")
 BOOT = ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
         "relocate_value apply relro bootstrap")
+MATH = "sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
 ERRNO = "errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
 crate_proofs = {("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
@@ -691,7 +688,8 @@ crate_proofs = {("velc-base", "aarch64"): (139, ERRNO + " alone::Raw::clone arch
                 ("velc-alloc", "aarch64"): (125, ALLOC), ("velc-alloc", "x86_64"): (125, ALLOC),
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
-                **{("velc-math", m): (142, "sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32") for m in ("aarch64", "x86_64")},
+                ("velc-math", "aarch64"): (142, MATH),
+                ("velc-math", "x86_64"): (159, MATH + " rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-c", m): (4, ENTRIES) for m in ("aarch64", "x86_64")}}
 
 

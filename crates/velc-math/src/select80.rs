@@ -1,7 +1,6 @@
-#![no_std]
-use core::arch::global_asm;
 use vstd::prelude::*;
 verus! {
+#[inline]
 fn nan(m:u64,se:u16)->(r:bool)
  ensures r==(((se&0x7fff)==0x7fff && m!=0x8000000000000000) ||
                ((se&0x7fff)!=0 && m>>63==0)),
@@ -11,7 +10,8 @@ fn nan(m:u64,se:u16)->(r:bool)
  else if m>>63==0 { true }
  else {e==0x7fff&&m!=0x8000000000000000}
 }
-extern "C" fn route(x:u64,xs:u16,y:u64,ys:u16,k:u32)->(r:u32)
+#[inline]
+pub fn route(x:u64,xs:u16,y:u64,ys:u16,k:u32)->(r:u32)
  ensures
  r<=2,
  k<=1 && !nan_spec(x,xs) && !nan_spec(y,ys) && (xs>>15)!=(ys>>15)
@@ -25,8 +25,8 @@ extern "C" fn route(x:u64,xs:u16,y:u64,ys:u16,k:u32)->(r:u32)
  if k!=2 && xs>>15!=ys>>15 { if (xs>>15==0)==(k==1) {1}else{2} }
  else {0}
 }
-spec fn nan_spec(m:u64,se:u16)->bool {
+#[inline(always)]
+pub open spec fn nan_spec(m:u64,se:u16)->bool {
  ((se&0x7fff)==0x7fff&&m!=0x8000000000000000)||((se&0x7fff)!=0&&m>>63==0)
 }
 }
-global_asm!(include_str!("select80.S"),route=sym route);

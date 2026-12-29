@@ -1,5 +1,3 @@
-#![no_std]
-use core::arch::global_asm;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
@@ -16,7 +14,7 @@ fn quotient_magnitude(status:u16)->(q:u16)
     q
 }
 #[inline(always)]
-fn signed_quotient(status:u16,sign_xor:u8)->(q:i32)
+pub fn signed_quotient(status:u16,sign_xor:u8)->(q:i32)
  ensures -7<=q<=7,
     q==if sign_xor&0x80==0 {
           quotient_raw(status) as int
@@ -31,12 +29,6 @@ fn signed_quotient(status:u16,sign_xor:u8)->(q:i32)
     let q=bits as i32;
     if sign_xor&0x80==0 {q}else{-q}
 }
-spec fn quotient_raw(status:u16)->u16 { ((status>>9)&1)|((status>>13)&2)|((status>>6)&4) }
+#[inline(always)]
+pub open spec fn quotient_raw(status:u16)->u16 { ((status>>9)&1)|((status>>13)&2)|((status>>6)&4) }
 }
-unsafe extern "C" fn write_quotient(out: *mut i32, status: u16, sign_xor: u8) {
-    let value = signed_quotient(status, sign_xor);
-    unsafe {
-        out.write(value);
-    }
-}
-global_asm!(include_str!("rem80.S"),write_quotient=sym write_quotient);

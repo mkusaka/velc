@@ -31,9 +31,9 @@ FLAGS = ["-Ctarget-feature=-outline-atomics", "--crate-type=lib", "-Cpanic=abort
 # x87 binary80 implementations. On AArch64 long double is binary128, and the
 # "quad" unit provides every long double function instead.
 NOT_APPLICABLE = {
-    "gamma80", "pow80", "trig80", "fma80", "decomp80", "log80", "logb80",
+    "gamma80", "pow80", "trig80", "fma80", "log80",
     "exp80", "hypot80", "round80", "x87round", "hyper80", "invhyper80",
-    "lgammal", "select80", "cbrt80", "rem80",
+    "lgammal", "cbrt80",
 }
 # Units that are no member of the archive of x86_64: unit name to crate name.
 NOT_IN_ARCHIVE = {"quad": "quad", "ldso": "ldso"}

@@ -168,3 +168,48 @@ pub extern "C" fn sqrt(x: f64) -> f64 {
 pub extern "C" fn sqrtf(x: f32) -> f32 {
     velc_math::sqrt::root32(x)
 }
+
+#[cfg(target_arch = "x86_64")]
+unsafe extern "C" fn write_quotient(out: *mut i32, status: u16, sign_xor: u8) {
+    let value = velc_math::rem80::signed_quotient(status, sign_xor);
+    unsafe {
+        out.write(value);
+    }
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("rem80.S"),write_quotient=sym write_quotient);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn route80(x: u64, xs: u16, y: u64, ys: u16, k: u32) -> u32 {
+    velc_math::select80::route(x, xs, y, ys, k)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("select80.S"),route=sym route80);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn ilogb_raw(m: u64, se: u16) -> i32 {
+    let (out, invalid) = velc_math::logb80::exponent80(m, se);
+    if invalid {
+        unsafe {
+            core::arch::asm!("divss {x},{x}",x=inout(xmm_reg)0.0f32=>_,options(nostack,nomem));
+        }
+    }
+    out
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("logb80.S"), ilogb_raw=sym ilogb_raw);
+
+#[cfg(target_arch = "x86_64")]
+extern "C" fn frexp80(se: u16) -> u64 {
+    velc_math::decomp80::frexp_plan(se)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn modf80(se: u16) -> u8 {
+    velc_math::decomp80::modf_plan(se)
+}
+#[cfg(target_arch = "x86_64")]
+extern "C" fn stored_nan80(m: u64, se: u16) -> bool {
+    velc_math::decomp80::stored_nan(m, se)
+}
+#[cfg(target_arch = "x86_64")]
+global_asm!(include_str!("decomp80.S"),frexp_plan=sym frexp80, modf_plan=sym modf80, stored_nan=sym stored_nan80);

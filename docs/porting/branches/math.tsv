@@ -198,7 +198,7 @@ math/fabsf.c:fabsf	-	0	same	none: not built	both targets have their own version
 math/fabsl.c:fabsl	crates/velc-quad/src/soft.rs:fabsl	0	same	tests/math-edges/edges.c	AArch64 only
 math/fdim.c:fdim	crates/velc-math/src/selection_aarch64.rs:fdim crates/velc-math/src/selection.rs:fdim	3	same	tests/math-edges/edges.c	
 math/fdimf.c:fdimf	crates/velc-math/src/selection_aarch64.rs:fdimf crates/velc-math/src/selection.rs:fdimf	3	same	tests/math-edges/edges.c	
-math/fdiml.c:fdiml	crates/velc-quad/src/basic.rs:fdiml crates/velc-select80/src/select80.S:fdiml	3	same	tests/math-edges/edges.c	
+math/fdiml.c:fdiml	crates/velc-quad/src/basic.rs:fdiml crates/velc-c/src/select80.S:fdiml	3	same	tests/math-edges/edges.c	
 math/finite.c:finite	crates/velc-math/src/core.rs:finite	0	same	tests/math-edges/edges.c	
 math/finitef.c:finitef	crates/velc-math/src/core.rs:finitef	0	same	tests/math-edges/edges.c	
 math/floor.c:floor	crates/velc-math/src/rounding.rs:floor	6	same	tests/math-edges/edges.c	x86-64 only
@@ -215,16 +215,16 @@ math/fmal.c:dd_mul	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma8
 math/fmal.c:fmal	crates/velc-quad/src/basic.rs:fmal crates/velc-fma80/src/fma80.S:fmal	21	intended: AArch64 is correctly rounded, musl's binary128 version is not	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/fmax.c:fmax	crates/velc-math/src/selection.rs:fmax	5	same	tests/math-edges/edges.c	x86-64 only
 math/fmaxf.c:fmaxf	crates/velc-math/src/selection.rs:fmaxf	5	same	tests/math-edges/edges.c	x86-64 only
-math/fmaxl.c:fmaxl	crates/velc-quad/src/basic.rs:fmaxl crates/velc-select80/src/select80.S:fmaxl	5	same	tests/math-edges/edges.c	
+math/fmaxl.c:fmaxl	crates/velc-quad/src/basic.rs:fmaxl crates/velc-c/src/select80.S:fmaxl	5	same	tests/math-edges/edges.c	
 math/fmin.c:fmin	crates/velc-math/src/selection.rs:fmin	5	same	tests/math-edges/edges.c	x86-64 only
 math/fminf.c:fminf	crates/velc-math/src/selection.rs:fminf	5	same	tests/math-edges/edges.c	x86-64 only
-math/fminl.c:fminl	crates/velc-quad/src/basic.rs:fminl crates/velc-select80/src/select80.S:fminl	5	same	tests/math-edges/edges.c	
+math/fminl.c:fminl	crates/velc-quad/src/basic.rs:fminl crates/velc-c/src/select80.S:fminl	5	same	tests/math-edges/edges.c	
 math/fmod.c:fmod	crates/velc-math/src/fmod.rs:modulus64	16	same	tests/math-edges/edges.c	
 math/fmodf.c:fmodf	crates/velc-math/src/fmod.rs:modulus32	16	same	tests/math-edges/edges.c	
 math/fmodl.c:fmodl	crates/velc-quad/src/soft.rs:fmodl	23	same	tests/math-edges/edges.c	AArch64 only
 math/frexp.c:frexp	crates/velc-math/src/decomp.rs:frexp	3	same	tests/math-edges/edges.c	
 math/frexpf.c:frexpf	crates/velc-math/src/decomp.rs:frexpf	3	same	tests/math-edges/edges.c	
-math/frexpl.c:frexpl	crates/velc-quad/src/basic.rs:frexpl crates/velc-decomp80/src/decomp80.S:frexpl	3	same	tests/math-edges/edges.c	
+math/frexpl.c:frexpl	crates/velc-quad/src/basic.rs:frexpl crates/velc-c/src/decomp80.S:frexpl	3	same	tests/math-edges/edges.c	
 math/hypot.c:sq	crates/velc-math/src/hypot.rs:hypot	0	same	tests/math-edges/edges.c	
 math/hypot.c:hypot	crates/velc-math/src/hypot.rs:hypot	7	same	tests/math-edges/edges.c	
 math/hypotf.c:hypotf	crates/velc-math/src/hypot.rs:hypotf	7	same	tests/math-edges/edges.c	
@@ -232,7 +232,7 @@ math/hypotl.c:sq	crates/velc-quad/src/basic.rs:hypotl crates/velc-hypot80/src/hy
 math/hypotl.c:hypotl	crates/velc-quad/src/basic.rs:hypotl crates/velc-hypot80/src/hypot80.S:hypotl	8	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/ilogb.c:ilogb	crates/velc-math/src/decomp.rs:ilogb	5	same	tests/math-edges/edges.c	
 math/ilogbf.c:ilogbf	crates/velc-math/src/decomp.rs:ilogbf	5	same	tests/math-edges/edges.c	
-math/ilogbl.c:ilogbl	crates/velc-quad/src/basic.rs:ilogbl crates/velc-logb80/src/logb80.S:ilogbl	9	same	tests/math-edges/edges.c	
+math/ilogbl.c:ilogbl	crates/velc-quad/src/basic.rs:ilogbl crates/velc-c/src/logb80.S:ilogbl	9	same	tests/math-edges/edges.c	
 math/j0.c:common	crates/velc-bessel0/src/binary64_aarch64.rs:j0 crates/velc-bessel0/src/bessel0.S:j0	5	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/j0.c:j0	crates/velc-bessel0/src/binary64_aarch64.rs:j0 crates/velc-bessel0/src/bessel0.S:j0	4	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
 math/j0.c:y0	crates/velc-bessel0/src/binary64_aarch64.rs:y0 crates/velc-bessel0/src/bessel0.S:y0	5	same	tests/math-edges/edges.c	x86-64 assembly from musl's C: same arithmetic instructions as the compiled reference
@@ -292,7 +292,7 @@ math/log2l.c:log2l	crates/velc-quad/src/exponential.rs:log2l	8	same	tests/math-e
 math/log_data.c:*	crates/velc-log/src/table.rs:TAB	0	same	tests/math-edges/edges.c	
 math/logb.c:logb	crates/velc-math/src/decomp.rs:logb	2	same	tests/math-edges/edges.c	
 math/logbf.c:logbf	crates/velc-math/src/decomp.rs:logbf	2	same	tests/math-edges/edges.c	
-math/logbl.c:logbl	crates/velc-quad/src/basic.rs:logbl crates/velc-logb80/src/logb80.S:logbl	2	same	tests/math-edges/edges.c	
+math/logbl.c:logbl	crates/velc-quad/src/basic.rs:logbl crates/velc-c/src/logb80.S:logbl	2	same	tests/math-edges/edges.c	
 math/logf.c:logf	crates/velc-float32/src/standalone.rs:logf	7	same	tests/math-edges/edges.c	
 math/logf_data.c:*	crates/velc-float32/src/standalone.rs:LOG	0	same	tests/math-edges/edges.c	
 math/logl.c:logl	crates/velc-quad/src/exponential.rs:logl	8	same	tests/math-edges/edges.c	AArch64 only
@@ -305,7 +305,7 @@ math/lroundf.c:lroundf	crates/velc-math/src/rounding.rs:lroundf	0	same	tests/mat
 math/lroundl.c:lroundl	crates/velc-quad/src/abi.rs:lroundl crates/velc-round80/src/round80.S:lroundl	0	same	tests/math-edges/edges.c	
 math/modf.c:modf	crates/velc-math/src/decomp.rs:modf	5	same	tests/math-edges/edges.c	
 math/modff.c:modff	crates/velc-math/src/decomp.rs:modff	5	same	tests/math-edges/edges.c	
-math/modfl.c:modfl	crates/velc-quad/src/basic.rs:modfl crates/velc-decomp80/src/decomp80.S:modfl	10	same	tests/math-edges/edges.c	
+math/modfl.c:modfl	crates/velc-quad/src/basic.rs:modfl crates/velc-c/src/decomp80.S:modfl	10	same	tests/math-edges/edges.c	
 math/nan.c:nan	crates/velc-bytes/src/scale.rs:nan	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
 math/nanf.c:nanf	crates/velc-bytes/src/scale.rs:nanf	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
 math/nanl.c:nanl	crates/velc-quad/src/abi.rs:nanl crates/velc-c/src/math.rs:nanl	0	same	tests/nan/matrix.c tests/aarch64/math/probe.c	
@@ -449,7 +449,7 @@ math/x86_64/floorl.s:ceill	crates/velc-x87round/src/x87round.S:ceill	0	same	test
 math/x86_64/floorl.s:truncl	crates/velc-x87round/src/x87round.S:truncl	0	same	tests/math-edges/edges.c	the count is that of the file
 math/x86_64/fma.c:fma	crates/velc-fma64/src/standalone.rs:fma	0	same	tests/math-edges/edges.c	without FMA instructions this includes the generic C, as velc does
 math/x86_64/fmaf.c:fmaf	crates/velc-fmaf/src/standalone.rs:fmaf	0	same	tests/math-edges/edges.c	without FMA instructions this includes the generic C, as velc does
-math/x86_64/fmodl.c:fmodl	crates/velc-rem80/src/rem80.S:fmodl	1	same	tests/math-edges/edges.c	
+math/x86_64/fmodl.c:fmodl	crates/velc-c/src/rem80.S:fmodl	1	same	tests/math-edges/edges.c	
 math/x86_64/llrint.c:llrint	crates/velc-math/src/rounding.rs:llrint	0	same	tests/math-edges/edges.c	
 math/x86_64/llrintf.c:llrintf	crates/velc-math/src/rounding.rs:llrintf	0	same	tests/math-edges/edges.c	
 math/x86_64/llrintl.c:llrintl	crates/velc-x87round/src/x87round.S:llrintl	0	same	tests/math-edges/edges.c	
@@ -460,8 +460,8 @@ math/x86_64/logl.s:logl	crates/velc-log80/src/log80.S:logl	0	same	tests/math-edg
 math/x86_64/lrint.c:lrint	crates/velc-math/src/rounding.rs:lrint	0	same	tests/math-edges/edges.c	
 math/x86_64/lrintf.c:lrintf	crates/velc-math/src/rounding.rs:lrintf	0	same	tests/math-edges/edges.c	
 math/x86_64/lrintl.c:lrintl	crates/velc-x87round/src/x87round.S:lrintl	0	same	tests/math-edges/edges.c	
-math/x86_64/remainderl.c:remainderl	crates/velc-rem80/src/rem80.S:remainderl	1	same	tests/math-edges/edges.c	
-math/x86_64/remquol.c:remquol	crates/velc-rem80/src/rem80.S:remquol	2	same	tests/math-edges/edges.c	
+math/x86_64/remainderl.c:remainderl	crates/velc-c/src/rem80.S:remainderl	1	same	tests/math-edges/edges.c	
+math/x86_64/remquol.c:remquol	crates/velc-c/src/rem80.S:remquol	2	same	tests/math-edges/edges.c	
 math/x86_64/rintl.c:rintl	crates/velc-x87round/src/x87round.S:rintl	0	same	tests/math-edges/edges.c	
 math/x86_64/sqrt.c:sqrt	crates/velc-c/src/math.rs:sqrt	0	same	tests/math-edges/edges.c	
 math/x86_64/sqrtf.c:sqrtf	crates/velc-c/src/math.rs:sqrtf	0	same	tests/math-edges/edges.c	

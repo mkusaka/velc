@@ -2839,6 +2839,10 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("velc-math", "rem80.rs", "quotient_magnitude", "let q=((status>>9)&1)", "let q=((status>>14)&1)"),
+    ("velc-math", "select80.rs", "route", "if (xs>>15==0)==(k==1) {1}else{2}", "if (xs>>15==0)==(k==1) {2}else{1}"),
+    ("velc-math", "logb80.rs", "exponent80", "let out=p as i32-16445;", "let out=p as i32-16444;"),
+    ("velc-math", "decomp80.rs", "frexp_plan", "let s=(se&0x8000)|0x3ffe;", "let s=(se&0x8000)|0x3fff;"),
     # The check of the segments refuses pages of no size, before anything is mapped.
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
