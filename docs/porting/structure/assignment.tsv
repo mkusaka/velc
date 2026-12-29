@@ -73,7 +73,6 @@ unit quad	velc-math	3	15
 unit random	velc-os	2	7		
 unit regex	velc-misc	3	21		nothing below uses it, except four files in velc-base
 unit resolver	velc-net	3	19		
-unit rng	velc-os	2	7		
 unit round80	velc-math	3	14		
 unit runtime	velc-thread	2	5	process	start and exit of the process set up and end the first thread; most of the rest is TLS
 unit scan	velc-stdio	3	18		

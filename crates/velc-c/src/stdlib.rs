@@ -1,0 +1,86 @@
+use velc_os::rng;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn srand(seed: u32) {
+    rng::srand(seed)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rand() -> i32 {
+    rng::rand()
+}
+
+/// # Safety
+/// `seed` must refer to one aligned initialized writable unsigned,
+/// exclusively accessed by the caller for this invocation.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rand_r(seed: *mut u32) -> i32 {
+    unsafe { rng::rand_r(seed) }
+}
+
+/// # Safety
+/// Caller serializes global rand48 state access.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn drand48() -> f64 {
+    unsafe { rng::drand48() }
+}
+
+/// # Safety
+/// Caller supplies three initialized exclusive aligned words and serializes
+/// against changes to the global rand48 parameters.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn erand48(p: *mut u16) -> f64 {
+    unsafe { rng::erand48(p) }
+}
+
+/// # Safety
+/// Caller serializes global rand48 state access.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lrand48() -> i64 {
+    unsafe { rng::lrand48() }
+}
+
+/// # Safety
+/// Caller supplies three initialized exclusive aligned words and serializes
+/// against changes to the global rand48 parameters.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nrand48(p: *mut u16) -> i64 {
+    unsafe { rng::nrand48(p) }
+}
+
+/// # Safety
+/// Caller serializes global rand48 state access.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn mrand48() -> i64 {
+    unsafe { rng::mrand48() }
+}
+
+/// # Safety
+/// Caller supplies three initialized exclusive aligned words and serializes
+/// against changes to the global rand48 parameters.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn jrand48(p: *mut u16) -> i64 {
+    unsafe { rng::jrand48(p) }
+}
+
+/// # Safety
+/// Caller supplies three initialized aligned readable words and serializes
+/// all accesses to global state and the previous-state buffer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn seed48(p: *const u16) -> *mut u16 {
+    unsafe { rng::seed48(p) }
+}
+
+/// # Safety
+/// Caller serializes global rand48 state access.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn srand48(seed: i64) {
+    unsafe { rng::srand48(seed) }
+}
+
+/// # Safety
+/// Caller supplies seven readable aligned words and serializes global access.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lcong48(p: *const u16) {
+    unsafe { rng::lcong48(p) }
+}

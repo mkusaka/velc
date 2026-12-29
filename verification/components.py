@@ -91,7 +91,6 @@ STATIC = {
     "cexp": "cexp",
     "invhyper": "invhyper",
     "regex": "regex",
-    "rng": "rng",
     "random": "random",
     "procfd": "procfd",
     "strftime": "strftime",

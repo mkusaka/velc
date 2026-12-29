@@ -63,8 +63,8 @@ fn seeds() {
 
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::advance48, next48)]
-#[kani::stub(crate::arch::fp::sub64, difference)]
+#[kani::stub(crate::rng::advance48, next48)]
+#[kani::stub(velc_base::arch::fp::sub64, difference)]
 fn numbers48() {
     let mut own: [u16; 3] = kani::any();
     let all: [u16; 7] = kani::any();
@@ -93,8 +93,8 @@ fn numbers48() {
 
 #[kani::proof]
 #[kani::unwind(3)]
-#[kani::stub(crate::advance, next)]
-#[kani::stub(crate::advance_r, next_r)]
+#[kani::stub(crate::rng::advance, next)]
+#[kani::stub(crate::rng::advance_r, next_r)]
 fn numbers() {
     let seed: u32 = kani::any();
     let mut own = seed;

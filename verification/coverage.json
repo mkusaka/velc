@@ -4190,9 +4190,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rng::initial",
-      "rng::advance",
-      "rng::output"
+      "os::rng::initial",
+      "os::rng::advance",
+      "os::rng::output"
     ],
     "property": "Exact 32-bit reseed, 64-bit congruence and 31-bit extraction.",
     "trust": "Rust atomic lowering and integrated linearization argument; no whole-function proof or concurrency theorem.",
@@ -4204,8 +4204,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rng::advance_r",
-      "rng::output_r"
+      "os::rng::advance_r",
+      "os::rng::output_r"
     ],
     "property": "Exact 32-bit congruence and unsigned shift/mask tempering.",
     "trust": "Caller-provided aligned exclusive seed and unsafe load/store.",
@@ -4225,13 +4225,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rng::pack48",
-      "rng::unpack48",
-      "rng::advance48",
-      "rng::positive48",
-      "rng::signed48",
-      "rng::ieee48",
-      "rng::seed_words48"
+      "os::rng::pack48",
+      "os::rng::unpack48",
+      "os::rng::advance48",
+      "os::rng::positive48",
+      "os::rng::signed48",
+      "os::rng::ieee48",
+      "os::rng::seed_words48"
     ],
     "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization.",
     "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, x86-64 SSE2 exact subtraction and rounding-mode fenv effects. No security claim.",

@@ -183,24 +183,24 @@ src/mq/mq_setattr.c:mq_setattr	velc-posixmq/src/standalone.rs:mq_setattr	0	same	
 src/mq/mq_timedreceive.c:mq_timedreceive	velc-posixmq/src/standalone.rs:mq_timedreceive	9	same	tests/aarch64/gaps/points.c	
 src/mq/mq_timedsend.c:mq_timedsend	velc-posixmq/src/standalone.rs:mq_timedsend	9	same	tests/aarch64/gaps/points.c	
 src/mq/mq_unlink.c:mq_unlink	velc-posixmq/src/standalone.rs:mq_unlink	3	same	tests/aarch64/gaps/mq.c	
-src/prng/__rand48_step.c:__rand48_step	velc-rng/src/standalone.rs:drand48	0	same	none: no branch to reach	
-src/prng/__seed48.c:__seed48	velc-rng/src/standalone.rs:seed48	0	same	none: no branch to reach	
-src/prng/drand48.c:drand48	velc-rng/src/standalone.rs:drand48	0	same	tests/lcg48/smoke.c	
-src/prng/drand48.c:erand48	velc-rng/src/standalone.rs:erand48	0	same	tests/lcg48/smoke.c	
-src/prng/lcong48.c:lcong48	velc-rng/src/standalone.rs:lcong48	0	same	tests/lcg48/smoke.c	
-src/prng/lrand48.c:lrand48	velc-rng/src/standalone.rs:lrand48	0	same	tests/lcg48/smoke.c	
-src/prng/lrand48.c:nrand48	velc-rng/src/standalone.rs:nrand48	0	same	tests/lcg48/smoke.c	
-src/prng/mrand48.c:jrand48	velc-rng/src/standalone.rs:jrand48	0	same	tests/lcg48/smoke.c	
-src/prng/mrand48.c:mrand48	velc-rng/src/standalone.rs:mrand48	0	same	tests/lcg48/smoke.c	
-src/prng/rand.c:rand	velc-rng/src/standalone.rs:rand	0	same	tests/rng/smoke.c	
-src/prng/rand.c:srand	velc-rng/src/standalone.rs:srand	0	same	tests/rng/smoke.c	
-src/prng/rand_r.c:rand_r	velc-rng/src/standalone.rs:rand_r	0	same	tests/rng/smoke.c	
+src/prng/__rand48_step.c:__rand48_step	velc-os/src/rng.rs:drand48	0	same	none: no branch to reach	
+src/prng/__seed48.c:__seed48	velc-os/src/rng.rs:seed48	0	same	none: no branch to reach	
+src/prng/drand48.c:drand48	velc-os/src/rng.rs:drand48	0	same	tests/lcg48/smoke.c	
+src/prng/drand48.c:erand48	velc-os/src/rng.rs:erand48	0	same	tests/lcg48/smoke.c	
+src/prng/lcong48.c:lcong48	velc-os/src/rng.rs:lcong48	0	same	tests/lcg48/smoke.c	
+src/prng/lrand48.c:lrand48	velc-os/src/rng.rs:lrand48	0	same	tests/lcg48/smoke.c	
+src/prng/lrand48.c:nrand48	velc-os/src/rng.rs:nrand48	0	same	tests/lcg48/smoke.c	
+src/prng/mrand48.c:jrand48	velc-os/src/rng.rs:jrand48	0	same	tests/lcg48/smoke.c	
+src/prng/mrand48.c:mrand48	velc-os/src/rng.rs:mrand48	0	same	tests/lcg48/smoke.c	
+src/prng/rand.c:rand	velc-os/src/rng.rs:rand	0	same	tests/rng/smoke.c	
+src/prng/rand.c:srand	velc-os/src/rng.rs:srand	0	same	tests/rng/smoke.c	
+src/prng/rand_r.c:rand_r	velc-os/src/rng.rs:rand_r	0	same	tests/rng/smoke.c	
 src/prng/random.c:initstate	velc-random/src/standalone.rs:initstate	5	same	tests/random/smoke.c	
 src/prng/random.c:random	velc-random/src/standalone.rs:random	3	same	tests/aarch64/gaps/forks.c	
 src/prng/random.c:setstate	velc-random/src/standalone.rs:setstate	0	intended: a null or corrupt state gives EINVAL	tests/random/smoke.c	undefined in musl
 src/prng/random.c:srandom	velc-random/src/standalone.rs:srandom	0	same	tests/aarch64/gaps/forks.c	
-src/prng/seed48.c:seed48	velc-rng/src/standalone.rs:seed48	0	same	tests/lcg48/smoke.c	
-src/prng/srand48.c:srand48	velc-rng/src/standalone.rs:srand48	0	same	tests/lcg48/smoke.c	
+src/prng/seed48.c:seed48	velc-os/src/rng.rs:seed48	0	same	tests/lcg48/smoke.c	
+src/prng/srand48.c:srand48	velc-os/src/rng.rs:srand48	0	same	tests/lcg48/smoke.c	
 src/process/_Fork.c:_Fork	velc-process/src/standalone.rs:_Fork	3	same	tests/atfork/smoke.c	
 src/process/aarch64/vfork.s:vfork	velc-procfd/src/standalone.rs:vfork	0	same	tests/aarch64/gaps/clone.c	
 src/process/execl.c:execl	velc-execpath/src/variadic.rs:execl	2	same	tests/robust/fixture.c	

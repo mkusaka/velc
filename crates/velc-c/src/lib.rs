@@ -9,6 +9,7 @@ mod math;
 mod pthread;
 mod setjmp;
 mod signal;
+mod stdlib;
 mod string;
 mod threads;
 mod wchar;

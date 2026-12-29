@@ -1,5 +1,4 @@
 //! musl 1.2.6 deterministic RNG compatibility. Not cryptographic.
-#![no_std]
 use core::sync::atomic::{AtomicU64, Ordering};
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
@@ -65,13 +64,13 @@ fn output_r(s:u32)->(r:i32) ensures 0<=r<=i32::MAX, r==tempered(s) as int / 2 {
 
 // Linearization points: atomic store for srand and successful CAS for rand.
 // CAS failure retries using the observed state; no locks or heap are involved.
-#[unsafe(no_mangle)]
-pub extern "C" fn srand(seed: u32) {
+#[inline]
+pub fn srand(seed: u32) {
     STATE.store(initial(seed), Ordering::Relaxed);
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn rand() -> i32 {
+#[inline]
+pub fn rand() -> i32 {
     let mut state = STATE.load(Ordering::Relaxed);
     loop {
         let next = advance(state);
@@ -85,8 +84,8 @@ pub extern "C" fn rand() -> i32 {
 /// # Safety
 /// `seed` must refer to one aligned initialized writable unsigned,
 /// exclusively accessed by the caller for this invocation.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rand_r(seed: *mut u32) -> i32 {
+#[inline]
+pub unsafe fn rand_r(seed: *mut u32) -> i32 {
     let next = advance_r(unsafe { seed.read() });
     unsafe { seed.write(next) };
     output_r(next)
@@ -173,6 +172,7 @@ fn global48() -> *mut u16 {
 /// # Safety
 /// `p` points to three initialized, aligned, exclusively borrowed words.
 /// Global parameters must not be concurrently modified.
+#[inline]
 unsafe fn step48(p: *mut u16) -> u64 {
     let g = global48();
     let (x, a, c) = unsafe {
@@ -187,6 +187,7 @@ unsafe fn step48(p: *mut u16) -> u64 {
     result
 }
 
+#[inline]
 fn project48(x: u64) -> f64 {
     let mut y = f64::from_bits(ieee48(x));
     // Exact subtraction by Sterbenz. Preserve the sign of exact zero in
@@ -205,54 +206,54 @@ fn project48(x: u64) -> f64 {
 
 /// # Safety
 /// Caller serializes global rand48 state access.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn drand48() -> f64 {
+#[inline]
+pub unsafe fn drand48() -> f64 {
     project48(unsafe { step48(global48()) })
 }
 
 /// # Safety
 /// Caller supplies three initialized exclusive aligned words and serializes
 /// against changes to the global rand48 parameters.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn erand48(p: *mut u16) -> f64 {
+#[inline]
+pub unsafe fn erand48(p: *mut u16) -> f64 {
     project48(unsafe { step48(p) })
 }
 
 /// # Safety
 /// Caller serializes global rand48 state access.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lrand48() -> i64 {
+#[inline]
+pub unsafe fn lrand48() -> i64 {
     positive48(unsafe { step48(global48()) })
 }
 
 /// # Safety
 /// Caller supplies three initialized exclusive aligned words and serializes
 /// against changes to the global rand48 parameters.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nrand48(p: *mut u16) -> i64 {
+#[inline]
+pub unsafe fn nrand48(p: *mut u16) -> i64 {
     positive48(unsafe { step48(p) })
 }
 
 /// # Safety
 /// Caller serializes global rand48 state access.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn mrand48() -> i64 {
+#[inline]
+pub unsafe fn mrand48() -> i64 {
     signed48(unsafe { step48(global48()) })
 }
 
 /// # Safety
 /// Caller supplies three initialized exclusive aligned words and serializes
 /// against changes to the global rand48 parameters.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn jrand48(p: *mut u16) -> i64 {
+#[inline]
+pub unsafe fn jrand48(p: *mut u16) -> i64 {
     signed48(unsafe { step48(p) })
 }
 
 /// # Safety
 /// Caller supplies three initialized aligned readable words and serializes
 /// all accesses to global state and the previous-state buffer.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn seed48(p: *const u16) -> *mut u16 {
+#[inline]
+pub unsafe fn seed48(p: *const u16) -> *mut u16 {
     let g = global48().cast::<[u16; 3]>();
     let old = &raw mut PREVIOUS48;
     unsafe {
@@ -266,16 +267,16 @@ pub unsafe extern "C" fn seed48(p: *const u16) -> *mut u16 {
 
 /// # Safety
 /// Caller serializes global rand48 state access.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn srand48(seed: i64) {
+#[inline]
+pub unsafe fn srand48(seed: i64) {
     let words = seed_words48(seed as u32);
     unsafe { seed48(words.as_ptr()) };
 }
 
 /// # Safety
 /// Caller supplies seven readable aligned words and serializes global access.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lcong48(p: *const u16) {
+#[inline]
+pub unsafe fn lcong48(p: *const u16) {
     unsafe { (&raw mut STATE48).write(p.cast::<[u16; 7]>().read()) };
 }
 
