@@ -4,13 +4,13 @@ accounts_align	velc_accounts	accounts_align/crates/velc-accounts/src/standalone.
 accounts_colon	velc_accounts	accounts_colon/crates/velc-accounts/src/standalone.rs	accounts_colon/crates/velc-accounts/src/standalone.rs	crates/velc-accounts/src/standalone.rs
 adjacent80	velc_adjacent80	adjacent80/standalone.rs	adjacent80/adjacent80.rs	crates/velc-math/src/adjacent80.rs
 alloc	velc_alloc	alloc/crates/velc-alloc/src/lib.rs	alloc/crates/velc-alloc/src/resize_tx.rs	crates/velc-alloc/src/resize_tx.rs
-atan	velc_atan	atan/crates/velc-atan/src/standalone.rs	atan/crates/velc-atan/src/standalone.rs	crates/velc-atan/src/standalone.rs
-atan32	velc_atan	atan32/standalone.rs	atan32/atan32.rs	crates/velc-atan/src/atan32.rs
+atan	velc_math	atan/crates/velc-math/src/lib.rs	atan/crates/velc-math/src/atan.rs	crates/velc-math/src/atan.rs
+atan32	velc_math	atan32/crates/velc-math/src/lib.rs	atan32/crates/velc-math/src/atan32.rs	crates/velc-math/src/atan32.rs
 atfork	velc_process	atfork/crates/velc-process/src/standalone.rs	atfork/crates/velc-process/src/atfork.rs	crates/velc-process/src/atfork.rs
 avl	velc_avl	avl/crates/velc-avl/src/standalone.rs	avl/crates/velc-avl/src/standalone.rs	crates/velc-avl/src/standalone.rs
 cbrt	velc_cbrt	cbrt/standalone.rs	cbrt/cbrt.rs	crates/velc-math/src/cbrt.rs
-complex	velc_complex	complex/standalone.rs	complex/standalone.rs	crates/velc-complex/src/standalone.rs
-csqrt	velc_csqrt	csqrt/standalone.rs	csqrt/standalone.rs	crates/velc-csqrt/src/standalone.rs
+complex	velc_math	complex/crates/velc-math/src/lib.rs	complex/crates/velc-math/src/complex.rs	crates/velc-math/src/complex.rs
+csqrt	velc_math	csqrt/crates/velc-math/src/lib.rs	csqrt/crates/velc-math/src/csqrt.rs	crates/velc-math/src/csqrt.rs
 decomp-values	velc_math_decomp	decomp-values/lib.rs	decomp-values/decomp.rs	crates/velc-math/src/decomp.rs
 dl	velc_dl	dl/crates/velc-dl/src/standalone.rs	dl/crates/velc-dl/src/standalone.rs	crates/velc-dl/src/standalone.rs
 erf	velc_erf	erf/standalone.rs	erf/standalone.rs	crates/velc-erf/src/standalone.rs

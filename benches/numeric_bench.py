@@ -11,7 +11,7 @@ def main():
  assert a.cpu in os.sched_getaffinity(0) and 5<=a.samples<=31
  obj=d/'harness.o';mc=m/'bin/musl-gcc';gc=Path(call(['cc','-print-file-name=libm.so.6'])).resolve();ms=m/'lib/libc.so';g=d/'glibc-host';t=d/'musl-host'
  call([mc,'-std=c11','-O3','-Wall','-Wextra','-Werror','-fno-builtin','-fno-lto','-fPIC','-c',Path(__file__).with_name('numeric_bench.c'),'-o',obj]);call(['cc',obj,'-ldl','-o',g]);call([mc,obj,'-ldl','-o',t])
- objs=[c/(name+'.o') for name in ['atan','trig','exp','log','pow']];leaf=d/'native.so';copy=d/'native-aa.so';call(['ld','-shared','-Bsymbolic-functions','-z','defs','-z','noexecstack','-o',leaf,*objs]);assert '(NEEDED)' not in call(['readelf','-dW',leaf]);copy.write_bytes(leaf.read_bytes());assert sha(copy)==sha(leaf)
+ objs=[c/'libvelc.a'];leaf=d/'native.so';copy=d/'native-aa.so';call(['ld','-shared','-Bsymbolic-functions','-z','defs','-z','noexecstack','-o',leaf,*['-u'+n for n in ('atan2','cos','exp','log','pow','sin')],*objs]);assert '(NEEDED)' not in call(['readelf','-dW',leaf]);copy.write_bytes(leaf.read_bytes());assert sha(copy)==sha(leaf)
  affinity=['taskset','-c',str(a.cpu)];backends={'velc':[ms,t,leaf,leaf],'musl':[ms,t,ms,ms],'velc_aa':[ms,t,copy,copy],'glibc':[g,gc,gc]}
  wrong=subprocess.run(list(map(str,affinity+[ms,t,leaf,ms])),capture_output=True);assert wrong.returncode==66
  rows=[];hashes={}

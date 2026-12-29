@@ -28,7 +28,6 @@ HARNESSES = {
     "aio": "answers",
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
-    "complex": "float_parts double_parts",
     "dirfd": "io::all io::third_descriptor",
     "ipc": "all semaphores",
     "event": "all size",
@@ -42,7 +41,7 @@ HARNESSES = {
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
     "net": "all new_socket accept_with_flags",
-    "velc-c": "thread_setters thread_getters word_attributes word_getters all",
+    "velc-c": "thread_setters thread_getters word_attributes word_getters all float_parts double_parts",
     "posix": "all rename_with_flags adjusted_clock waiting file_times",
     "posixmq": "all",
     "postimer": "all",
@@ -73,12 +72,12 @@ LONG = {"quad": "add_far add_apart add_near scale"}
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
 COMPLETE = {
     "aio": {"answers": "aio_error aio_return"},
-    "complex": {"float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj"},
     "event": {"size": "epoll_create"},
     "fsstat": {"native": "stat_native fstat_native"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll"},
     "velc-c": {
+        "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -147,7 +146,7 @@ ROWS = [
     ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
     ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
     ("avl", "standalone.rs", "(parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), ", "(parent, changed, ", "delete_from_any_tree"),
-    ("complex", "standalone.rs", "f32::from_bits(flip32(a.im.to_bits()))", "a.im", "float_parts"),
+    ("velc-c", "../../velc-math/src/complex.rs", "f32::from_bits(flip32(a.im.to_bits()))", "a.im", "float_parts"),
     ("dirfd", "io.rs", "ret(raw(109, pid as usize, pgid as usize, 0, 0))", "ret(raw(109, pgid as usize, pid as usize, 0, 0))",
      "io::all"),
     ("event", "standalone.rs", "if valid_size(n)", "if n >= 0", "size"),

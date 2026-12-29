@@ -1,9 +1,9 @@
 //! Native binary32 Sun scalar atan/atan2 port; no f64 or host-libm forwarding.
 //! See ATAN32-PROVENANCE and existing Sun/FreeBSD notices.
-#[cfg(target_arch = "aarch64")]
-use crate::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(target_arch = "aarch64")]
+use velc_base::arch::fp::{add32 as a, bits32 as bits, div32 as d, mul32 as m, sub32 as s};
 use vstd::prelude::*;
 
 verus! {
@@ -105,13 +105,13 @@ const HALF: f32 = f32::from_bits(0x3fc90fdb);
 const FOURTH: f32 = f32::from_bits(0x3f490fdb);
 const TINY: f32 = f32::from_bits(0x03800000);
 const LO_PI: f32 = f32::from_bits(0xb3bbbd2e);
-const HI: [f32; 4] = [
+pub const HI: [f32; 4] = [
     f32::from_bits(0x3eed6338),
     f32::from_bits(0x3f490fda),
     f32::from_bits(0x3f7b985e),
     f32::from_bits(0x3fc90fda),
 ];
-const LO: [f32; 4] = [
+pub const LO: [f32; 4] = [
     f32::from_bits(0x31ac3769),
     f32::from_bits(0x33222168),
     f32::from_bits(0x33140fb4),
@@ -123,8 +123,8 @@ const C2: f32 = f32::from_bits(0x3e11f50d);
 const C3: f32 = f32::from_bits(0xbdda1247);
 const C4: f32 = f32::from_bits(0x3d7cac25);
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn atanf(mut x: f32) -> f32 {
+#[inline(always)]
+pub fn atanf(mut x: f32, angles: &([f32; 4], [f32; 4])) -> f32 {
     let (h, neg) = split32(bits(x));
     let id = angle_route(h);
     if id == 7 {
@@ -158,7 +158,7 @@ pub extern "C" fn atanf(mut x: f32) -> f32 {
         return s(x, z);
     }
     let k = (id & 3) as usize;
-    let z = s(HI[k], s(s(z, LO[k]), x));
+    let z = s(angles.0[k], s(s(z, angles.1[k]), x));
     if neg { -z } else { z }
 }
 
@@ -167,8 +167,8 @@ fn signed(x: f32, q: u8) -> f32 {
     f32::from_bits(flip(bits(x), q))
 }
 
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn atan2f(y: f32, x: f32) -> f32 {
+#[inline(always)]
+pub fn atan2f(y: f32, x: f32, atanf: impl Fn(f32) -> f32) -> f32 {
     let (r, q) = quadrant(bits(x), bits(y));
     if r >= 6 {
         let z = if r == 6 {

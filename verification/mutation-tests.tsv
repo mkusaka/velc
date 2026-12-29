@@ -97,9 +97,6 @@ runtime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out
 runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
 trig32	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 trig	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-atan	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-complex	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
-csqrt	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 erf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 cpow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 velc-math	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2

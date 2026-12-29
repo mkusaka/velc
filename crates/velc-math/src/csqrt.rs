@@ -1,6 +1,5 @@
-#![no_std]
 // Copyright (c) 2007 David Schultz <das@FreeBSD.ORG>.
-// See LICENSE-BSD-2 and REFERENCE.sha256. Native Rust/SSE2 scalar operations.
+// See LICENSE-CSQRT-BSD-2 and REFERENCE-CSQRT.sha256. Native Rust/SSE2 scalar operations.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
@@ -9,9 +8,6 @@ use velc_base::arch::fp::{
     sub32 as subf, sub64 as sub, widen, zero32 as zerof, zero64 as zero,
 };
 use vstd::prelude::*;
-
-use velc_base::linked;
-linked! { hypot sqrt }
 
 verus! {
 #[inline(always)]
@@ -199,8 +195,8 @@ pub struct Pair64 {
     imag: f64,
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn csqrt(z: Pair64) -> Pair64 {
+#[inline(always)]
+pub fn csqrt(z: Pair64, hypot: impl Fn(f64, f64) -> f64, sqrt: impl Fn(f64) -> f64) -> Pair64 {
     let mut a = z.real;
     let mut b = z.imag;
     let (rr, imag) = if zero(a) && zero(b) {
@@ -244,8 +240,8 @@ pub extern "C" fn csqrt(z: Pair64) -> Pair64 {
 
 // Two opaque binary32 lanes occupy one XMM eightbyte. The f64 transport
 // is only a bit carrier; there is no conversion of the combined value.
-#[cfg_attr(target_arch = "x86_64", unsafe(no_mangle))]
-pub extern "C" fn csqrtf(z: f64) -> f64 {
+#[inline(always)]
+pub fn csqrtf(z: f64, hypot: impl Fn(f64, f64) -> f64, sqrt: impl Fn(f64) -> f64) -> f64 {
     let (a, b) = unpack32(z.to_bits());
     let (a, b) = (f32::from_bits(a), f32::from_bits(b));
     let (rr, imag) = if zerof(a) && zerof(b) {
@@ -279,17 +275,17 @@ pub extern "C" fn csqrtf(z: f64) -> f64 {
 }
 
 #[cfg(target_arch = "aarch64")]
-mod packed {
+pub mod packed {
     //! AAPCS64 passes `float _Complex` as two lanes in s0 and s1.
     #[repr(C)]
     pub struct Lanes {
         re: f32,
         im: f32,
     }
-    #[unsafe(no_mangle)]
-    pub extern "C" fn csqrtf(z: Lanes) -> Lanes {
+    #[inline(always)]
+    pub fn csqrtf(z: Lanes, hypot: impl Fn(f64, f64) -> f64, sqrt: impl Fn(f64) -> f64) -> Lanes {
         let w = f64::from_bits(super::pack32(z.re.to_bits(), z.im.to_bits()));
-        let (re, im) = super::unpack32(super::csqrtf(w).to_bits());
+        let (re, im) = super::unpack32(super::csqrtf(w, hypot, sqrt).to_bits());
         Lanes {
             re: f32::from_bits(re),
             im: f32::from_bits(im),

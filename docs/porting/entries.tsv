@@ -923,16 +923,16 @@ asprintf	aarch64	stdio	code	-	vasprintf
 asprintf	x86_64	stdio	code	-	vasprintf
 at_quick_exit	aarch64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_PHASE velc_runtime::runtime::QUICK_COUNT
 at_quick_exit	x86_64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
-atan	aarch64	atan	code	-	-
-atan	x86_64	atan	code	-	-
-atan2	aarch64	atan	code	-	atan
-atan2	x86_64	atan	code	-	atan
-atan2f	aarch64	atan	code	-	atanf
-atan2f	x86_64	atan	code	-	atanf
+atan	aarch64	velc_c	code	-	-
+atan	x86_64	velc_c	code	-	-
+atan2	aarch64	velc_c	code	-	atan
+atan2	x86_64	velc_c	code	-	atan
+atan2f	aarch64	velc_c	code	-	atanf
+atan2f	x86_64	velc_c	code	-	atanf
 atan2l	aarch64	quad	code	-	velc_quad::inverse::atan2
 atan2l	x86_64	x87round	code	-	-
-atanf	aarch64	atan	code	-	-
-atanf	x86_64	atan	code	-	-
+atanf	aarch64	velc_c	code	-	velc_c::math::atanf::ANGLES
+atanf	x86_64	velc_c	code	-	velc_c::math::atanf::ANGLES
 atanh	aarch64	velc_c	code	-	log1p
 atanh	x86_64	velc_c	code	-	log1p
 atanhf	aarch64	velc_c	code	-	log1pf
@@ -977,10 +977,10 @@ c16rtomb	aarch64	mb	code	-	<velc_mb::multibyte::uchar::c16rtomb::{closure#0}asco
 c16rtomb	x86_64	mb	code	-	<velc_mb::multibyte::uchar::c16rtomb::{closure#0}ascore::ops::function::FnOnce<(&mutu32,)>>::call_once velc_mb::multibyte::uchar::OUT16
 c32rtomb	aarch64	mb	code	-	wcrtomb
 c32rtomb	x86_64	mb	code	-	wcrtomb
-cabs	aarch64	complex	code	-	hypot
-cabs	x86_64	complex	code	-	hypot
-cabsf	aarch64	complex	code	-	hypotf
-cabsf	x86_64	complex	code	-	hypotf
+cabs	aarch64	velc_c	code	-	hypot
+cabs	x86_64	velc_c	code	-	hypot
+cabsf	aarch64	velc_c	code	-	hypotf
+cabsf	x86_64	velc_c	code	-	hypotf
 cabsl	aarch64	quad	code	-	velc_quad::basic::hypot
 cabsl	x86_64	hypot80	code	-	hypotl
 cacos	aarch64	cexp	code	-	clog csqrt
@@ -1003,10 +1003,10 @@ capget	aarch64	identity	code	-	!system-call __errno_location
 capget	x86_64	identity	code	-	!system-call __errno_location
 capset	aarch64	sysadmin	code	-	!system-call __errno_location
 capset	x86_64	sysadmin	code	-	!system-call __errno_location
-carg	aarch64	complex	code	-	atan2
-carg	x86_64	complex	code	-	atan2
-cargf	aarch64	complex	code	-	atan2f
-cargf	x86_64	complex	code	-	atan2f
+carg	aarch64	velc_c	code	-	atan2
+carg	x86_64	velc_c	code	-	atan2
+cargf	aarch64	velc_c	code	-	atan2f
+cargf	x86_64	velc_c	code	-	atan2f
 cargl	aarch64	quad	code	-	velc_quad::inverse::atan2
 cargl	x86_64	x87round	code	-	atan2l
 casin	aarch64	cexp	code	-	clog csqrt
@@ -1089,12 +1089,12 @@ chown	aarch64	fsmeta	code	-	!system-call __errno_location
 chown	x86_64	fsmeta	code	-	!system-call __errno_location
 chroot	aarch64	identity	code	-	!system-call __errno_location
 chroot	x86_64	identity	code	-	!system-call __errno_location
-cimag	aarch64	complex	code	-	-
-cimag	x86_64	complex	code	-	-
-cimagf	aarch64	complex	code	-	-
-cimagf	x86_64	complex	code	-	-
+cimag	aarch64	velc_c	code	-	-
+cimag	x86_64	velc_c	code	-	-
+cimagf	aarch64	velc_c	code	-	-
+cimagf	x86_64	velc_c	code	-	-
 cimagl	aarch64	quad	code	-	-
-cimagl	x86_64	complex	code	-	-
+cimagl	x86_64	velc_c	code	-	-
 clearenv	aarch64	env	code	-	__environ free velc_env::OWNED
 clearenv	x86_64	env	code	-	__environ free velc_env::OWNED
 clearerr	aarch64	stdio	code	clearerr_unlocked	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
@@ -1115,10 +1115,10 @@ clock_nanosleep	aarch64	posix	code	__clock_nanosleep	__velc_syscall_cp
 clock_nanosleep	x86_64	posix	code	__clock_nanosleep	__velc_syscall_cp
 clock_settime	aarch64	posix	code	-	!system-call __errno_location
 clock_settime	x86_64	posix	code	-	!system-call __errno_location
-clog	aarch64	complex	code	-	atan2 hypot log
-clog	x86_64	complex	code	-	atan2 hypot log
-clogf	aarch64	complex	code	-	atan2f hypotf logf
-clogf	x86_64	complex	code	-	atan2f hypotf logf
+clog	aarch64	velc_c	code	-	atan2 hypot log
+clog	x86_64	velc_c	code	-	atan2 hypot log
+clogf	aarch64	velc_c	code	-	atan2f hypotf logf
+clogf	x86_64	velc_c	code	-	atan2f hypotf logf
 clogl	aarch64	quad	code	-	velc_quad::complex::log
 clogl	x86_64	x87round	code	-	cabsl cargl logl
 clone	aarch64	clone	code	-	!pointer-call !system-call __errno_location __velc_abort_fork_gate __velc_clone_raw velc_clone::begin
@@ -1144,12 +1144,12 @@ cnd_wait	x86_64	wait	code	-	__pthread_cond_timedwait
 common	x86_64	bessel0	code	-	cos sin sqrt velc_bessel0::bessel0_band
 confstr	aarch64	confquery	code	-	__errno_location memcpy
 confstr	x86_64	confquery	code	-	__errno_location memcpy
-conj	aarch64	complex	code	-	-
-conj	x86_64	complex	code	-	-
-conjf	aarch64	complex	code	-	-
-conjf	x86_64	complex	code	-	-
+conj	aarch64	velc_c	code	-	-
+conj	x86_64	velc_c	code	-	-
+conjf	aarch64	velc_c	code	-	-
+conjf	x86_64	velc_c	code	-	-
 conjl	aarch64	quad	code	-	-
-conjl	x86_64	complex	code	-	-
+conjl	x86_64	velc_c	code	-	-
 connect	aarch64	net	code	-	__errno_location __velc_syscall_cp
 connect	x86_64	net	code	-	__errno_location __velc_syscall_cp
 copy_file_range	aarch64	filexfer	code	-	!system-call __errno_location
@@ -1178,18 +1178,18 @@ cpowf	aarch64	cpow	code	-	cexpf clogf velc_cpow::recover32
 cpowf	x86_64	cpow	code	-	cexpf clogf velc_cpow::recover32
 cpowl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::complex::exp velc_quad::complex::log
 cpowl	x86_64	x87round	code	-	cexpl clean.part.0 clogl
-cproj	aarch64	complex	code	-	-
-cproj	x86_64	complex	code	-	-
-cprojf	aarch64	complex	code	-	-
-cprojf	x86_64	complex	code	-	-
+cproj	aarch64	velc_c	code	-	-
+cproj	x86_64	velc_c	code	-	-
+cprojf	aarch64	velc_c	code	-	-
+cprojf	x86_64	velc_c	code	-	-
 cprojl	aarch64	quad	code	-	_PromotedConst
-cprojl	x86_64	complex	code	-	velc_complex::project80
-creal	aarch64	complex	code	-	-
-creal	x86_64	complex	code	-	-
-crealf	aarch64	complex	code	-	-
-crealf	x86_64	complex	code	-	-
+cprojl	x86_64	velc_c	code	-	velc_math::complex::project80
+creal	aarch64	velc_c	code	-	-
+creal	x86_64	velc_c	code	-	-
+crealf	aarch64	velc_c	code	-	-
+crealf	x86_64	velc_c	code	-	-
 creall	aarch64	quad	code	-	-
-creall	x86_64	complex	code	-	-
+creall	x86_64	velc_c	code	-	-
 creat	aarch64	tmpfile	code	-	open
 creat	x86_64	tmpfile	code	-	open
 crypt	aarch64	crypt	code	-	__crypt_r velc_crypt::shared::SHARED
@@ -1208,10 +1208,10 @@ csinhl	aarch64	quad	code	-	velc_quad::complex::sinh
 csinhl	x86_64	x87round	code	-	csinh
 csinl	aarch64	quad	code	-	velc_quad::complex::sinh
 csinl	x86_64	x87round	code	-	csinhl
-csqrt	aarch64	csqrt	code	-	hypot sqrt
-csqrt	x86_64	csqrt	code	-	hypot sqrt
-csqrtf	aarch64	csqrt	code	-	velc_csqrt::csqrtf
-csqrtf	x86_64	csqrt	code	-	hypot sqrt
+csqrt	aarch64	velc_c	code	-	hypot sqrt
+csqrt	x86_64	velc_c	code	-	hypot sqrt
+csqrtf	aarch64	velc_c	code	-	hypot sqrt
+csqrtf	x86_64	velc_c	code	-	hypot sqrt
 csqrtl	aarch64	quad	code	-	velc_quad::complex::sqrt
 csqrtl	x86_64	x87round	code	-	csqrt
 ctan	aarch64	cexp	code	-	cos exp sin sinh sqrt tan

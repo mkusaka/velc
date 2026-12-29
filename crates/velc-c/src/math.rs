@@ -4,6 +4,29 @@ use velc_bytes::scale;
 
 #[inline(never)]
 #[unsafe(no_mangle)]
+pub extern "C" fn atan(x: f64) -> f64 {
+    velc_math::atan::atan(x)
+}
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn atan2(y: f64, x: f64) -> f64 {
+    velc_math::atan::atan2(y, x, |v| atan(v))
+}
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn atanf(x: f32) -> f32 {
+    // Keep both indexed tables out of the x86 scalar literal pools.
+    static ANGLES: ([f32; 4], [f32; 4]) = (velc_math::atan32::HI, velc_math::atan32::LO);
+    velc_math::atan32::atanf(x, &ANGLES)
+}
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn atan2f(y: f32, x: f32) -> f32 {
+    velc_math::atan32::atan2f(y, x, |v| atanf(v))
+}
+
+#[inline(never)]
+#[unsafe(no_mangle)]
 pub extern "C" fn scalbn(x: f64, n: i32) -> f64 {
     scale::scalbn(x, n)
 }
@@ -368,6 +391,7 @@ pub extern "C" fn exp2f(x: f32) -> f32 {
     velc_math::float32::base_two32(x)
 }
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn logf(x: f32) -> f32 {
     velc_math::float32::logarithm32(x)
@@ -391,6 +415,7 @@ extern "C" fn exp2_route(se: u16) -> u8 {
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("exp80.S"), exp_route=sym exp_route, exp2_route=sym exp2_route, options(att_syntax));
 
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn log(x: f64) -> f64 {
     static DATA: velc_math::log::Data = velc_math::log::COEFFICIENTS;

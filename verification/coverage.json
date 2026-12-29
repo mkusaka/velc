@@ -5829,10 +5829,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "atan::classify_atan",
-      "atan::quadrant",
-      "atan::ratio_regime",
-      "atan::atan2_route"
+      "velc_math::atan::classify_atan",
+      "velc_math::atan::quadrant",
+      "velc_math::atan::ratio_regime",
+      "velc_math::atan::atan2_route"
     ],
     "property": "Binary64 exceptional cases, reduction table selection, quadrant and shifted exponent-gap thresholds.",
     "trust": "Sun reduction polynomial and constants, IEEE/SSE rounding and flags, hardware and compiler, ABI.",
@@ -8276,10 +8276,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "atan::atan32::split32",
-      "atan::atan32::angle_route",
-      "atan::atan32::quadrant",
-      "atan::atan32::flip"
+      "velc_math::atan32::split32",
+      "velc_math::atan32::angle_route",
+      "velc_math::atan32::quadrant",
+      "velc_math::atan32::flip"
     ],
     "property": "Verified raw sign/magnitude and NaN, signed-axis, infinite and quadrant routing, finite ratio cutoffs and exact binary32 range-reduction selection. Proved the compact dispatch sign flip preserves all magnitude bits.",
     "trust": "SSE arithmetic/status and polynomial approximation/refinement are outside this proof; no correct-rounding claim.",
@@ -8674,11 +8674,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "complex::project32",
-      "complex::project64",
-      "complex::project80",
-      "complex::flip32",
-      "complex::flip64"
+      "velc_math::complex::project32",
+      "velc_math::complex::project64",
+      "velc_math::complex::project80",
+      "velc_math::complex::flip32",
+      "velc_math::complex::flip64"
     ],
     "property": "Proved canonical infinity detection, real non-projection passthrough, projected imaginary zero sign and only-sign conjugation in SSE widths.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
@@ -9389,8 +9389,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "csqrt::complex_kind",
-      "csqrt::sign64"
+      "velc_math::csqrt::complex_kind",
+      "velc_math::csqrt::sign64"
     ],
     "property": "The actual binary64 path uses checked NaN/infinity priority and exact payload-preserving signs.",
     "trust": "Hardware comparisons, signed-zero detection, ABI and SSE execution, plus owned hypot/sqrt, are native-tested. Exact real overflow bound is separate.",
@@ -9402,10 +9402,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "csqrt::complex_kind",
-      "csqrt::sign32",
-      "csqrt::unpack32",
-      "csqrt::pack32"
+      "velc_math::csqrt::complex_kind",
+      "velc_math::csqrt::sign32",
+      "velc_math::csqrt::unpack32",
+      "velc_math::csqrt::pack32"
     ],
     "property": "The actual packed f32 complex lanes, sign/payload bits and exceptional priority are checked.",
     "trust": "x86 ABI, widening, final rounding and hardware arithmetic are natively tested, not proved.",
@@ -9576,8 +9576,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "complex::clog_pack",
-      "complex::clog_fields"
+      "velc_math::complex::clog_pack",
+      "velc_math::complex::clog_fields"
     ],
     "property": "Exact raw real/phase field transport with binary32 lane packing and signed phase preservation after composing owned norm/argument/log.",
     "trust": "ABI transport and numerical behavior of the constituent operations are native-tested, not formally proved.",
