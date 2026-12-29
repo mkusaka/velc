@@ -718,6 +718,10 @@ int main(int argc, char **argv)
 			_exit(all[i].f() == 1 ? 0 : 1);
 		}
 		while (waitpid(p, &st, 0) != p) if (errno != EINTR) return 2;
+		if (WIFEXITED(st) && WEXITSTATUS(st) == 9) {
+			fprintf(stderr, "%s: setup failed\n", all[i].name);
+			return 9;
+		}
 		printf("%s %s", all[i].name, st ? "wrong" : "right");
 		if (WIFSIGNALED(st)) printf(" signal %d", WTERMSIG(st));
 		putchar('\n');
