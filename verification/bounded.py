@@ -367,7 +367,10 @@ def main():
             return row, f"stale row: text occurs {text.count(right)} times"
         source.write_text(text.replace(right, bad))
         crate(place, place / "crates", unit, vstd)
-        code, log = command(kani, place, out / "target", harness)
+        # A changed dependency has the same package name as the original. Cargo can
+        # reuse the original artifact when the copied sources have older timestamps.
+        target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
+        code, log = command(kani, place, target, harness)
         failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
         return row, None if code and failed else "accepted or not compiled: " + log[-800:]
 
