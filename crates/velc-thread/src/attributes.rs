@@ -38,7 +38,6 @@ const _: () = assert!(
 
 verus! {
 fn init_thread(stack:usize,guard:usize)->(a:ThreadAttr)
- requires 131072<=stack<=8388608,8192<=guard<=1048576
  ensures a.stack==stack, a.guard==guard, a.end==0, a.detach==0,
  a.inherit==0, a.policy==0, a.priority==0, a.reserved@ == seq![0i32,0,0,0]
 {ThreadAttr{stack,guard,end:0,detach:0,inherit:0,policy:0,priority:0,reserved:[0;4]}}
@@ -50,7 +49,6 @@ fn normal_default(a:&ThreadAttr)->(ok:bool)
     a.reserved[0]==0 && a.reserved[1]==0 && a.reserved[2]==0 && a.reserved[3]==0}
 
 fn default_parts(word:u64)->(p:(usize,usize))
- requires word<17592202821632
  ensures p.0 as int==word as int%16777216,p.1 as int==word as int/16777216
 {((word%16777216) as usize,(word/16777216) as usize)}
 
@@ -444,51 +442,55 @@ pub fn update_word(w:&mut u32,k:WordAttr,n:i32,probe:i32)->(r:i32)
 
 #[inline(always)]
 fn initialized_image(s:usize,g:usize,stack_from_elf:usize)->(a:ThreadAttr)
-    requires 131072<=s<=8388608,8192<=g<=1048576,131072<=stack_from_elf<=8388608
+    requires 131072<=stack_from_elf<=8388608
     ensures
         a.stack==if s>=stack_from_elf{s}else{stack_from_elf},a.guard==g,a.end==0,
         a.detach==0,a.inherit==0,a.policy==0,a.priority==0,
         a.reserved@==seq![0i32,0,0,0]
 {init_thread(s.max(stack_from_elf),g)}
 
-}
-
-fn stack_default() -> usize {
-    // Entry establishes a mapped native ELF64 PHDR table on this static target.
-    // Read only p_type (0) and p_memsz (40), stepping by e_phentsize=56.
+fn stack_default(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (stack: usize)
+    ensures 131072 <= stack <= 8388608,
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let (address, count, step) = (auxv::find(3).0, auxv::find(5).0, auxv::find(4).0);
-    let mut stack = 131072;
-    if address == 0
-        || step != 56
-        || count > u16::MAX as usize
-        || address.checked_add(table_bytes(count)).is_none()
+    let mut stack: usize = 131072;
+    if address == 0 || step != 56 || count > u16::MAX as usize { return stack; }
+    let n = table_bytes(count);
+    if address > usize::MAX - n { return stack; }
+    let data = vstd::raw_ptr::with_exposed_provenance::<u8>(address, headers);
+    proof { velc_base::caller::layouts(); }
+    // SAFETY: AT_PHDR and AT_PHNUM describe the mapped ELF64 table (E7).
+    let bytes = unsafe { velc_base::caller::bytes(data, n) };
+    let mut i: usize = 0;
+    while i < count
+        invariant i <= count <= 65535, bytes.len() == 56 * count, 131072 <= stack <= 8388608,
+        decreases count - i,
     {
-        return stack;
-    }
-    let base = ptr_at(address);
-    for i in 0..count {
-        unsafe {
-            let ph = base.add(table_offset(i, count));
-            stack = default_stack(
-                stack,
-                ph.cast::<u32>().read_unaligned(),
-                ph.add(40).cast::<usize>().read_unaligned(),
-            );
-        }
+        // Both targets are little-endian. No alignment is required for the loads.
+        let off = table_offset(i, count);
+        let kind = u32::from_le_bytes([bytes[off], bytes[off+1], bytes[off+2], bytes[off+3]]);
+        let j = off + 40;
+        let sz = u64::from_le_bytes([bytes[j], bytes[j+1], bytes[j+2], bytes[j+3],
+                                    bytes[j+4], bytes[j+5], bytes[j+6], bytes[j+7]]);
+        stack = default_stack(stack, kind, sz as usize);
+        i += 1;
     }
     stack
-}
-fn ptr_at(address: usize) -> *const u8 {
-    core::ptr::with_exposed_provenance(address)
 }
 
 // Atomic word avoids half-publication, lock inheritance at fork, and a new
 // external pthread dependency. Its only writers use verified default_word.
-static DEFAULT_OVERRIDE: AtomicU64 = AtomicU64::new(8192 * 16777216 + 131072);
+exec static DEFAULT_OVERRIDE: AtomicU64 = AtomicU64::new(8192 * 16777216 + 131072);
 #[inline(never)]
-pub fn live_defaults() -> ThreadAttr {
+pub fn live_defaults(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (a: ThreadAttr)
+    ensures a.stack >= 131072, a.end == 0, a.detach == 0, a.inherit == 0,
+            a.policy == 0, a.priority == 0, a.reserved@ == seq![0i32,0,0,0],
+{
+    // Safety does not depend on a range invariant for the atomic snapshot.
     let (s, g) = default_parts(DEFAULT_OVERRIDE.load(Ordering::Acquire));
-    initialized_image(s, g, stack_default())
+    initialized_image(s, g, stack_default(headers))
+}
 }
 
 #[inline]

@@ -86,15 +86,14 @@ use velc_thread::attributes::{
     get_stack, init_word, live_defaults, protocol_probe, read_guard, read_int_attr, read_stack,
     robust_probe, scope_result, set_defaults, set_guard, set_int_attr, set_stack, update_word,
 };
-#[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::IsExposed;
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write, with_exposed_provenance},
+    raw_ptr::{IsExposed, PointsTo, ptr_mut_write, with_exposed_provenance},
 };
 
 // As for malloc, only zero-sized permissions may follow the C arguments (U3).
 const _: () = {
+    assert!(size_of::<Tracked<IsExposed>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<ThreadAttr>>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<Attribute>>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<u32>>>() == 0);
@@ -104,8 +103,7 @@ const _: () = {
 };
 
 verus! {
-// The atomic snapshot and program-header walk in live_defaults are not
-// verified. The store needs only the caller's slot, for any returned image.
+// The store needs only the caller's slot, for any returned image.
 #[inline(always)]
 fn write_defaults(a: *mut ThreadAttr, image: ThreadAttr, Tracked(p): Tracked<&mut PointsTo<ThreadAttr>>) -> (r: i32)
     requires old(p).ptr() == a,
@@ -114,35 +112,46 @@ fn write_defaults(a: *mut ThreadAttr, image: ThreadAttr, Tracked(p): Tracked<&mu
     ptr_mut_write(a, Tracked(p), image);
     0
 }
-}
 
-/// # Safety
-/// The caller lends exclusive writable storage at `a`, possibly uninitialized.
-#[allow(improper_ctypes_definitions)] // The last argument has no size.
+/// The caller lends exclusive storage at `a`, possibly uninitialized. The
+/// startup environment supplies the exposed program-header address (E7).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_attr_init")]
-pub unsafe extern "C" fn pthread_attr_init(
-    a: *mut ThreadAttr,
-    slot: Tracked<&mut PointsTo<ThreadAttr>>,
-) -> i32 {
-    write_defaults(a, live_defaults(), slot)
+pub extern "C" fn pthread_attr_init(a: *mut ThreadAttr, Tracked(p): Tracked<&mut PointsTo<ThreadAttr>>,
+    headers: Tracked<IsExposed>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(),
+            final(p).value().stack >= 131072, final(p).value().end == 0,
+            final(p).value().detach == 0, final(p).value().inherit == 0,
+            final(p).value().policy == 0, final(p).value().priority == 0,
+            final(p).value().reserved@ == seq![0i32,0,0,0],
+{
+    write_defaults(a, live_defaults(headers), Tracked(p))
+}
 }
 /// `pthread_attr_init` for `thrd_create`: a program of ISO C may have a function of that name.
 /// # Safety
 /// Input names a writable native attribute object.
+#[allow(improper_ctypes_definitions)]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr) -> i32 {
-    unsafe { a.write(live_defaults()) };
+unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr, headers: Tracked<IsExposed>) -> i32 {
+    unsafe { a.write(live_defaults(headers)) };
     0
 }
 core::arch::global_asm!(".hidden __velc_attr_init");
 /// # Safety
 /// Input names a writable native attribute object.
+#[allow(improper_ctypes_definitions)]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_getattr_default_np")]
-pub unsafe extern "C" fn pthread_getattr_default_np(a: *mut ThreadAttr) -> i32 {
+pub unsafe extern "C" fn pthread_getattr_default_np(
+    a: *mut ThreadAttr,
+    headers: Tracked<IsExposed>,
+) -> i32 {
     unsafe {
-        a.write(live_defaults());
+        a.write(live_defaults(headers));
     }
     0
 }

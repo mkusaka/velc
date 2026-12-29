@@ -4,12 +4,11 @@ use crate::alone::{Raw, Settled};
 use crate::gate;
 use vstd::prelude::*;
 
-/// The vector that the kernel gave the program. The start sets it, before any other thread.
-pub static AUXV: Settled<Raw<usize>> = Settled::new(Raw(core::ptr::null_mut()));
-/// The program has rights that its caller does not have. Set before any program code runs.
-pub static SECURE: Settled<bool> = Settled::new(false);
-
 verus! {
+/// The vector that the kernel gave the program. The start sets it, before any other thread.
+pub exec static AUXV: Settled<Raw<usize>> = Settled::new(Raw(core::ptr::null_mut()));
+/// The program has rights that its caller does not have. Set before any program code runs.
+pub exec static SECURE: Settled<bool> = Settled::new(false);
 
 enum AuxField {
     Other,
@@ -332,13 +331,12 @@ pub unsafe fn lookup(base:*const usize,key:usize,Tracked(pairs):Tracked<&Pairs>)
         i+=1;
     }
 }
-}
 
 /// The value of the first entry with this key, and zero or the errno of `getauxval`.
 #[inline(always)]
 pub fn get(key: usize) -> (usize, i32) {
     if key == 23 {
-        return (usize::from(SECURE.get()), 0);
+        return (SECURE.get() as usize, 0);
     }
     let base = AUXV.get().0;
     // SAFETY: null, or the kernel's terminated vector, which the start keeps.
@@ -349,6 +347,7 @@ pub fn get(key: usize) -> (usize, i32) {
 #[inline(never)]
 pub fn find(key: usize) -> (usize, i32) {
     get(key)
+}
 }
 
 /// What `getauxval` answers, with its errno. A call too, and one search for both.
