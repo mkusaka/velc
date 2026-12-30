@@ -118,7 +118,7 @@ for module, items in {
     "strings::verified_scan": "skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
-    "strings::wide": "wcslen wcscmp wcschr forward width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",
+    "strings::wide": "wcslen wcscmp wcsncmp wcschr forward width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns",
     "ctype::table": "mask case_slot masks cases bias",
