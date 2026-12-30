@@ -8047,22 +8047,54 @@
   },
   {
     "symbols": [
-      "log10",
-      "log10f",
-      "log2",
-      "log2f"
+      "log10"
     ],
     "classification": "checked-logic",
     "anchors": [
       "math::logbase::route64",
+      "math::logbase::reduce_ten64"
+    ],
+    "property": "Verified value classification, negative/NaN profiles and exact binary64 mantissa-exponent bit partitioning.",
+    "trust": "The polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log10f"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "math::logbase::route32",
-      "math::logbase::close2",
-      "math::logbase::reduce64",
-      "math::logbase::reduce32",
-      "math::logbase::reduce_ten64",
       "math::logbase::reduce_ten32"
     ],
-    "property": "Verified value classification and negative/NaN profiles, log2 near-one threshold, bounded tables and exact mantissa-exponent bit partitioning.",
+    "property": "Verified value classification, negative/NaN profiles and exact binary32 mantissa-exponent bit partitioning.",
+    "trust": "The physical SSE narrowing, polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log2"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "math::logbase::route64",
+      "math::logbase::close2",
+      "math::logbase::reduce64"
+    ],
+    "property": "Verified value classification, negative/NaN profiles, near-one threshold, bounded tables and exact binary64 mantissa-exponent bit partitioning.",
+    "trust": "The polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log2f"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "math::logbase::route32",
+      "math::logbase::reduce32"
+    ],
+    "property": "Verified value classification, negative/NaN profiles, bounded tables and exact binary32 mantissa-exponent bit partitioning.",
     "trust": "The physical SSE narrowing, polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
     "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
   },
