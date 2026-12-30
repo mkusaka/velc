@@ -770,6 +770,7 @@ ROWS = [
     ("stdio", "output_bounds.rs", "io_count", "Some(size*count)\n    } else if", "Some(count)\n    } else if"),
     ("stdio", "output_bounds.rs", "render_digits", "raw,base,upper,emit_zero", "raw,10,upper,emit_zero"),
     ("stdio", "output_bounds.rs", "digits_in", "start==24 || v!=0", "v!=0"),
+    ("stdio", "pos_printf.rs", "preflight", "let b=input.pop();", "let b=input.peek();"),
     ("stdio", "pos_printf.rs", "takes_plain", "b'n'|b'C'|b'S'", "b'n'|b'C'|b'S'|b'm'"),
     ("stdio", "pos_printf.rs", "format_kind", "b'C' if len==PLAIN=>UINT", "b'C' if len==PLAIN=>UNUSED"),
     ("stdio", "buffer_math.rs", "read_split", "Some((n,got-front))", "Some((n,got-front-1))"),

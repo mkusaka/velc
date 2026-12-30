@@ -441,12 +441,7 @@ impl<'a> Decimal<'a> {
             usize::from(first != 0)
         };
         if count > self.limbs.len() - self.z {
-            for to in 0..self.z - self.a {
-                *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
-            }
-            self.r -= self.a as i32;
-            self.z -= self.a;
-            self.a = 0;
+            self.compact()?;
         }
         if count != 0 {
             *self.limbs.get_mut(self.z)? = first;
@@ -455,6 +450,16 @@ impl<'a> Decimal<'a> {
             *self.limbs.get_mut(self.z + 1)? = second;
         }
         self.z += count;
+        Some(())
+    }
+    #[cold]
+    fn compact(&mut self) -> Option<()> {
+        for to in 0..self.z - self.a {
+            *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
+        }
+        self.r -= self.a as i32;
+        self.z -= self.a;
+        self.a = 0;
         Some(())
     }
     fn trim(&mut self) {

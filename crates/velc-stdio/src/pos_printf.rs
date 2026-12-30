@@ -313,8 +313,10 @@ pub(super) fn preflight(mut input:Input<'_>)->Res {
             input.pop();
             continue;
         }
-        // A bare conversion already ends the check. %m takes no argument.
-        if takes_plain(input.peek()) {return Ok(());}
+        // A literal precision cannot fail preflight, even on overflow. %m takes no argument.
+        let mut look=input.again();
+        if look.peek()==b'.' {look.pop();look.digits();}
+        if takes_plain(look.peek()) {return Ok(());}
         let mut saw=false;
         let d=directive(&mut input,&mut saw)?;
         match format_kind(d.conv,d.len) {
@@ -395,6 +397,7 @@ enum Value {
 }
 
 /// How each argument is read, if the format has positions.
+#[cold]
 pub(super) fn plan(mut input:Input<'_>)->Result<Option<Plan>,i32> {
     let mut saw=false;
     let mut marks=Marks{kinds:[UNUSED;MAX_POSITION+1],mask:0,top:0};
@@ -490,6 +493,7 @@ fn counts_precision(conv:u8)->bool {
 /// # Safety
 /// As for `values`, and the arguments that are pointers lead to the strings and
 /// objects that the format names.
+#[cold]
 pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,plan:Plan,Tracked(here):Tracked<&Here<'_>>)->Res
 {
     let values=unsafe{values(args,&plan)}?;
