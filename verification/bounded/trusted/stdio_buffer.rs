@@ -15,13 +15,14 @@ fn index() -> usize {
 #[kani::proof]
 #[kani::unwind(6)]
 fn check_copy() {
-    let from: [u8; CAP] = kani::any();
+    let from_before: [u8; CAP] = kani::any();
+    let mut from = from_before;
     let old: [u8; CAP] = kani::any();
     let mut to = old;
     let (k, n) = region();
     let j = kani::any_where(|i: &usize| *i <= CAP - n);
     let i = index();
-    unsafe { copy(from.as_ptr().add(j), to.as_mut_ptr().add(k), n, Tracked::assume_new(), Tracked::assume_new()) };
+    unsafe { copy(from.as_mut_ptr().add(j), to.as_mut_ptr().add(k), n, Tracked::assume_new(), Tracked::assume_new()) };
     ensures!(copy);
 }
 
@@ -52,8 +53,9 @@ fn check_zero() {
 #[kani::proof]
 #[kani::unwind(6)]
 fn check_lent() {
-    let bytes: [u8; CAP] = kani::any();
+    let before: [u8; CAP] = kani::any();
+    let mut bytes = before;
     let (k, n) = region();
-    let r = lent(unsafe { bytes.as_ptr().add(k) }, n, Tracked::assume_new());
+    let r = lent(unsafe { bytes.as_mut_ptr().add(k) }, n, Tracked::assume_new());
     ensures!(lent);
 }

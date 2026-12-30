@@ -105,7 +105,7 @@ ROWS = {
         "            (#[trigger] final(target).at[a]).opt_value()\n"
         "                == MemContents::Init(source.at[a - to@.addr + from@.addr].value()),\n"
         "    opens_invariants none\n    no_unwind",
-        "to[i] == if (k..k + n).contains(&i) { from[j + i - k] } else { old[i] }",
+        "(to[i] == if (k..k + n).contains(&i) { from_before[j + i - k] } else { old[i] }) && from == from_before",
         "ptr::copy_nonoverlapping(from, to, n)", "ptr::copy_nonoverlapping(from, to, n.saturating_sub(1))"),
     ("velc-stdio", "buffer", "copy_within"): (
         BUFFER_COPY_REQUIRES + "        final(target).filled(to@.addr as int, to@.addr + n),\n"
@@ -128,7 +128,8 @@ ROWS = {
         "        bytes.filled(p@.addr as int, p@.addr + n),\n"
         "    ensures r@ == bytes.text(p@.addr as int, p@.addr + n),\n"
         "    opens_invariants none\n    no_unwind",
-        "r == &bytes[k..k + n]", "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
+        "r == &before[k..k + n] && bytes == before",
+        "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
     ("velc-stdio", "sink", "set_bytes"): (
         "requires holds(*old(cells),at,k+n),\n    ensures\n"
         "        holds(*final(cells),at,k+n),\n"
@@ -137,6 +138,12 @@ ROWS = {
         "    opens_invariants none\n    no_unwind",
         "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
         "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    ("velc-stdio", "reads", "buffer"): (
+        "ensures r@ == old(self)@, final(self)@ == final(r)@,\n        opens_invariants none\n        no_unwind",
+        "loan == before && changed == after", "unsafe { self.0.buffer() }",
+        "unsafe { let buf = self.0.buffer(); buf.unbuffered(); buf }"),
+    ("velc-stdio", "reads", "start"): (
+        "", "r && file.writes()", "streams::to_write(self.0)", "!streams::to_write(self.0)"),
     ("velc-stdio", "reads", "refuse"): (
         "ensures r == -1,", "r == -1", "streams::refuse(self.0, e)", "streams::refuse(self.0, e) + 1"),
     ("velc-base", "errno", "load"): (
@@ -165,6 +172,13 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+CLOBBER = {
+    **owners.CLOBBER,
+    ("velc-stdio", "buffer", "copy"):
+        "{ if n != 0 { from.cast_mut().write(from.read() ^ 1); } ptr::copy_nonoverlapping(from, to, n) }",
+    ("velc-stdio", "buffer", "lent"):
+        "{ if n != 0 { p.cast_mut().write(p.read() ^ 1); } slice::from_raw_parts(p, n) }",
+}
 SPEC_HELPERS = {
     ("velc-base", "caller"): ("width place holds valued aligned within ends all rest lendable",
                               "5c8a0b73ce0e49ad31229276df769b1a0110cb72809e966bb9fb8e45efc4e6ab"),
@@ -176,6 +190,7 @@ SPEC_HELPERS = {
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
     **owners.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
@@ -279,7 +294,7 @@ def run(row, control, kani, vstd, out):
     contract, _, old, bad = ROWS[row]
     reasons = {f"{leaf} {property_name(contract)}"}
     if control == "clobber":
-        bad = owners.CLOBBER[row]
+        bad = CLOBBER[row]
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
         message = "Undefined Behavior: Reading from an uninitialized pointer of type"
@@ -401,7 +416,7 @@ def main():
         rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
                 and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
-        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in owners.CLOBBER]
+        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
