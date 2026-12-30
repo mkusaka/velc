@@ -133,6 +133,9 @@ def validate(known):
                        ["velc_thread_meta", "reference_disposition"])]
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
+            # The byte entries themselves; their other names are aliases in the ELF.
+            if symbol in ("fgetc", "fputc", "getc", "getc_unlocked", "putc") and f"velc_stdio::streams::{symbol}" in known:
+                direct.append(f"velc_stdio::streams::{symbol}")
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
                 "named_adapter_in_verus": direct, "anchors": anchors,
@@ -153,7 +156,9 @@ def main():
                            ("velc::strings::wide", "wcslen"), ("velc::strings::wide::column_width", "wcswidth"),
                            ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
-                           ("velc_thread_meta::reference_disposition", "pthread_setconcurrency")):
+                           ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
+                           ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
+                           ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc")):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
     audit_origins(stage, symbols, records)
     # Loss of one anchor must not be hidden by constant summary counts.
