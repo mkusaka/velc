@@ -2968,7 +2968,7 @@ X86_64_ROWS = [
     ("core", MEM + "compare.rs", "skip_absent/1", "i += 4;", "i += 5;"),
     ("core", STRING + "verified_scan.rs", "find_first", "if next == c || (use_end && next == 0)", "if next == c"),
     ("core", STRING + "verified_scan.rs", "skip_equal/1", "if p != q || p == 0 { return k; }", "if p == 0 { return k; }"),
-    ("core", STRING + "length.rs", "length", "if stop != i + WIDTH { return stop; }", "if stop != i + WIDTH { return i; }"),
+    ("core", STRING + "length.rs", "length", "if _found { return stop; }", "if _found { return i; }"),
     ("velc-math", "trig80.rs", "tan_odd80", "    (n as u32)&1", "    ((n as u32)>>1)&1"),
     ("velc-math", "log80.rs", "small_log1p", "let r=(high & 0x7fff_ffff)<=0x3ffd_9400;", "let r=(high & 0x7fff_ffff)<=0x3ffd_9300;"),
     ("velc-math", "cbrt80.rs", "cube_plan", "let q=shifted/3;", "let q=shifted/2;"),
