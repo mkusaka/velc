@@ -269,21 +269,21 @@ spec fn placed_at(p:*const i32,r:*mut i32,found:Option<usize>)->bool {
 }
 // Unroll without loading any word until its predecessor is known to be nonzero.
 #[inline(always)]
-fn forward(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),z(a,usize::MAX)
+fn forward<const STEP:usize>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),z(a,usize::MAX),STEP>0
     ensures searched(a,key,false,r),key==0 ==> r is Some
 {
     let mut at=0usize;
     loop
-        invariant ma.shows(p,a),z(a,usize::MAX),at<=a.len(),prefix(a,at as int),
+        invariant ma.shows(p,a),z(a,usize::MAX),STEP>0,at<=a.len(),prefix(a,at as int),
             forall|j:int|0<=j<at ==> #[trigger] a[j]!=key
         decreases a.len()-at
     {
         let mut k=0usize;
-        while k<3
+        while k<STEP
             invariant ma.shows(p,a),z(a,usize::MAX),at+k<=a.len(),prefix(a,at+k),
                 forall|j:int|0<=j<at+k ==> #[trigger] a[j]!=key
-            decreases 3-k
+            decreases STEP-k
         {
             proof{if at+k==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
             let c=read(p,at+k,Tracked(ma),Ghost(a));
@@ -304,9 +304,6 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&E
     requires ma.shows(p,a),z(a,usize::MAX)
     ensures searched(a,key,REVERSE,r)
 {
-    if cfg!(target_arch="x86_64") && !REVERSE {
-        return forward(p,key,Tracked(ma),Ghost(a));
-    }
     let mut i=0;
     let mut last=None::<usize>;
     loop
@@ -349,7 +346,10 @@ unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Ext
     ensures exists|found:Option<usize>| #[trigger] placed_at(p,r,found)&&searched(a,key,REVERSE,found)
 {
     proof{ma.place_of();}
-    match unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}{
+    let found=if cfg!(target_arch="x86_64") && !REVERSE {
+        forward::<3>(p,key,Tracked(ma),Ghost(a))
+    }else{unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}};
+    match found{
         Some(i)=>{
             proof{inside_array(p,i,ma.image().len() as int);}
             let r=ptr(p,i);
@@ -770,7 +770,7 @@ unsafe extern "C" fn wcslen(s:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost
     requires ma.shows(s,a),z(a,usize::MAX)
     ensures r<a.len(),prefix(a,r as int),a[r as int]==0
 {
-    if cfg!(target_arch="x86_64"){return forward(s,0,Tracked(ma),Ghost(a)).unwrap();}
+    if cfg!(target_arch="x86_64"){return forward::<4>(s,0,Tracked(ma),Ghost(a)).unwrap();}
     unsafe{length(s,usize::MAX,Tracked(ma),Ghost(a))}
 }
 
