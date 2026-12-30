@@ -57,7 +57,7 @@ spec fn of(held: &AtomicU32, waiters: &AtomicU32, inv: &Shared, shared: bool) ->
     &&& inv.constant().flag == if shared { 0u32 } else { 128 }
 }
 
-spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
+pub(super) closed spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
 
 /// The thread got the mutex and has what makes an `Owner`.
 spec fn got(share: Share, base: Option<Base>, eyes: Eyes, inv: &Shared) -> bool {
