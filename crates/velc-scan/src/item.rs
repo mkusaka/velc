@@ -145,6 +145,7 @@ impl<'a> Chars<'a> {
     }
 }
 impl<'a> Source for Chars<'a> {
+    #[inline(always)]
     closed spec fn unread(&self) -> Seq<u8> { self.now.rest() }
     #[inline(always)]
     fn bound(&self) -> usize { usize::MAX }

@@ -753,6 +753,7 @@ impl Reader<'_> {
     }
 }
 impl Source for Reader<'_> {
+    #[inline(always)]
     closed spec fn unread(&self) -> Seq<u8> { self.bytes@.skip(self.used as int) }
     #[inline(always)]
     fn bound(&self) -> usize {
@@ -763,7 +764,9 @@ impl Source for Reader<'_> {
     fn byte(&self, i: usize) -> u8 {
         proof { use_type_invariant(self); }
         let _ = self.bytes.len(); // The slice length fits usize, unlike an arbitrary Seq length.
-        at(self.bytes, self.used + i)
+        let b = at(self.bytes, self.used + i);
+        assert(i < self.unread().len() ==> b == self.unread()[i as int]);
+        b
     }
     #[inline(always)]
     fn consume(&mut self, n: usize) {
