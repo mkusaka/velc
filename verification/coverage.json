@@ -4759,9 +4759,12 @@
       "strtod::float_parse::fast_start",
       "strtod::float_parse::small_decimal",
       "strtod::float_parse::norm_int",
-      "strtod::float_parse::small_bits"
+      "strtod::float_parse::small_bits",
+      "strtod::float_parse::scale_window",
+      "strtod::scaled::increment",
+      "strtod::scaled::normal_bits"
     ],
-    "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The fast path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range.",
+    "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. The scaled path proves the three-word input cut and sticky bit, the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
     "remaining": "The shared mantissa cut proves exact retained bit and sticky disjunction. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },

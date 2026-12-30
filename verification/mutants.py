@@ -1182,6 +1182,7 @@ ROWS = [
     ("stdio", "wide_streams.rs", "next", "if c<0 {", "if c<-1 {"),
     ("stdio", "compat_cvt.rs", "give", "text.len()+1)}", "text.len())}"),
     ("stdio", "compat_cvt.rs", "report", "to.set(0,point);", "to.set(1,point);"),
+    ("strtod", "scaled.rs", "increment", "\n    if mode==0 {above || tie && odd}", "\n    if mode==0 {above || tie}"),
     ("strtod", "limbs.rs", "divide_step", "(limb/power+carry,", "(limb/power,"),
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),
@@ -3009,6 +3010,8 @@ X86_64_ROWS = [
     ("velc-math", "decomp80.rs", "frexp_plan", "let s=(se&0x8000)|0x3ffe;", "let s=(se&0x8000)|0x3fff;"),
     # The check of the segments refuses pages of no size, before anything is mapped.
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
+    ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
+    ("strtod", "scaled.rs", "normal_bits", "((e+1023) as u64)", "((e+1022) as u64)"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
     # One rounding of a hexadecimal long double: the tail is a bit below the integer part.
