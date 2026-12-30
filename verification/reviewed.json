@@ -7456,7 +7456,7 @@
     "sha256": "ce9ae4faab99a780f1a1aa383547bfa8e278e9d661f68322631f65c9f7d35960"
   },
   "tests/rng/smoke.c": {
-    "sha256": "b9a17a37f9c284c6c16970661a9e835515178f7b673c2c6c0f7cbb13e090de28"
+    "sha256": "39b3eed32b1505c65ecc02ec3b0246fd39ec045abc29eceeaa9b0cd2f9926e34"
   },
   "tests/robust/README.md": {
     "sha256": "980cfa49695850120607bcb3386fd47c30ae0501df4c0376a7a17b97f099d2e4"
@@ -9190,7 +9190,7 @@
     "sha256": "68a4f8865ec3d86922939a5067e330d596f68dec601cf71bab163f8c0a8ce129"
   },
   "verification/bounded.py": {
-    "sha256": "ed0ac3dcd02527733782a66b3cd5ad83d3568552ee1855f1823269f1235ac85c"
+    "sha256": "0c7bd4f99a13d7713f0020378bd685bc68a179a6809d0e62016e170bfdce7cfa"
   },
   "verification/bounded/aio.rs": {
     "harness_conditions": 1,
@@ -9282,7 +9282,7 @@
   },
   "verification/bounded/rng.rs": {
     "harness_conditions": 2,
-    "sha256": "b1950ecbf095d96abe558bba21252af563dda938c10e07b63e1a5e57cf8604dd"
+    "sha256": "7e0fe93d21f03cab82ab015a3bb4c640f1b898284f8858925c9a25e88ab6aa7c"
   },
   "verification/bounded/rt.rs": {
     "harness_conditions": 1,
