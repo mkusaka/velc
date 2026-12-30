@@ -64,9 +64,15 @@ unsafe extern "C" fn __fpurge(p: *const c_void) -> i32 {
     0
 }
 core::arch::global_asm!(".weak fpurge", ".set fpurge,__fpurge");
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-extern "C" fn __fsetlocking(_stream: *const c_void, _mode: i32) -> i32 {
+pub extern "C" fn __fsetlocking(_stream: *const u8, _mode: i32) -> (r: i32)
+    ensures r == 0,
+{
+    // As in pinned musl, this compatibility entry does not change locking.
     0
+}
 }
 #[unsafe(no_mangle)]
 extern "C" fn _flushlbf() {
