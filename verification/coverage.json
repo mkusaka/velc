@@ -666,11 +666,14 @@
     "classification": "checked-logic",
     "anchors": [
       "intparse::scanner::scan",
-      "intparse::simple"
+      "intparse::simple",
+      "intparse::atoi",
+      "intparse::atol",
+      "intparse::atoll"
     ],
-    "property": "Base-ten maximal prefix, full modulo-2^64 recurrence including internal wrapping, and representable result in the valid C domain.",
-    "trust": "Readable input and byte bridge; overflow beyond the C domain is not a portable guarantee.",
-    "remaining": "Verify raw pointer binding and return narrowing against a C model."
+    "property": "From the caller's initialized decimal string, prove the maximal base-ten prefix and its signed result, zero for no conversion, including Linux LP64 narrowing of the modulo word.",
+    "trust": "The C caller supplies a readable string through its first zero and keeps it unchanged.",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
   },
   {
     "symbols": [
