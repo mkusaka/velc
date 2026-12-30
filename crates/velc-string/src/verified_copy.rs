@@ -314,12 +314,22 @@ pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<
     {
         let ghost original = md.image();
         let ghost stop = choose |k: int| 0 <= k < src.len() && k < original.len() && #[trigger] src[k] == 0;
-        // A fixed first group lets short strings finish without alignment tests.
-        let first = 8usize;
-        proof { assert(accessible(src, original, first)); }
-        let mut i = unsafe { copy(d, s, first, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
-        proof { if stop < i { assert(src[stop] != 0); } }
-        if i < first { return i; }
+        let aligned = (s as usize) % 16 == 0;
+        proof { if aligned { assert(((s as usize) % 4096) % 16 == 0); } }
+        // SAFETY: the aligned block contains the first readable byte (I16).
+        let mut i = if aligned && unsafe { quiet16::<false>(s, 0, usize::MAX, 0, Tracked(ms), Ghost(src)) } == 16 {
+            proof { if stop < 16 { assert(src[stop] != 0); } }
+            copy_block(d, s, 0, Tracked(&mut *md), Tracked(ms), Ghost(src));
+            16usize
+        } else {
+            // Keep the fixed lead for short or unaligned strings.
+            let first = 8usize;
+            proof { assert(accessible(src, original, first)); }
+            let i = unsafe { copy(d, s, first, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
+            proof { if stop < i { assert(src[stop] != 0); } }
+            if i < first { return i; }
+            i
+        };
         loop
             invariant ms.shows(s, src), md.start() == d, md.image().len() == original.len(),
                 original == old(md).image(), i <= stop < src.len() <= isize::MAX,

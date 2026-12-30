@@ -3185,6 +3185,7 @@ X86_64_ROWS = [
     ("core", STRING + "verified_scan.rs", "find_last/2", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),
     ("stdio", "float_fmt.rs", "render80_into", "let frac=(packed&0xffff_ffff_ffff_ffff)", "let frac=(packed&0x0fff_ffff_ffff_ffff)"),
     ("core", STRING + "verified_copy.rs", "copy_string", "if i < first { return i; }", "if i <= first { return i; }"),
+    ("core", STRING + "verified_copy.rs", "copy_string", "Ghost(src)) } == 16 {", "Ghost(src)) } >= 15 {"),
     ("core", STRING + "verified_copy.rs", "copy_string", "if r == 16 {", "if r >= 15 {"),
     ("core", STRING + "verified_copy.rs", "copy_string", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),
     ("core", STRING + "verified_copy.rs", "copy_block", "store(d, i + j, bytes[j]", "store(d, i + j, bytes[0]"),
