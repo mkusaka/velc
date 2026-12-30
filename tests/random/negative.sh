@@ -4,6 +4,8 @@ source "$(dirname "$0")/../../tools/env.sh"
 cd "$ROOT"
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
+# The timeout below measures the mutant, not sealing all of its imports.
+python3 tools/crates.py --out target/with-crates --verus "$VERUS_DIR"
 s=crates/velc-random/src/standalone.rs
 for unit in seed_image ring_update saved_header; do
     case "$unit" in
