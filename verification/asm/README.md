@@ -423,6 +423,55 @@ The AArch64 wrong store and wrong argument each affect capture and resume.
 The same wrong bytes must fail the DSO hash, and a changed linked displacement
 in either entry must fail branch resolution before hashing.
 
+## Shipped startup objects
+
+```sh
+python3 verification/asm/startup.py ARCH LIBDIR --z3 "$VERUS_DIR/z3"
+```
+
+Checks `_start` in `crt1.o`, `rcrt1.o` and `Scrt1.o`, plus the optional
+init/fini trampolines in the two static objects. This binds the relocatable
+SDK objects, not already linked application entries or the interpreter's
+own entry. Musl 1.2.6 references: `arch/{x86_64,aarch64}/crt_arch.h`,
+`crt/{crt1,Scrt1,rcrt1}.c`. Musl uses the same entry assembly in all three
+objects, and `Scrt1.c` includes `crt1.c`; velc uses distinct entry sequences.
+
+| Musl x86-64, in order | Velc `crt1.o` | Velc `rcrt1.o` | Velc `Scrt1.o` |
+|---|---|---|---|
+| `xor rbp,rbp` | `xor ebp,ebp` (also zeros RBP) | same as velc static | same; also `xor r9d,r9d` |
+| `mov rdi,rsp` | same | `mov r12,rsp` | `mov r8,[GOT(fini)]`; `mov rcx,[GOT(init)]`; `mov esi,[rsp]`; `lea rdx,[rsp+8]` |
+| `lea rsi,[rip+_DYNAMIC]`; `and rsp,-16` | mask SP, then `lea rsi,[rip+main]` | mask SP, then `lea rdi,[rip+__ehdr_start]` | `lea rdi,[rip+main]`; mask SP |
+| `call _start_c` | `call __velc_start`; `ud2` | `call __velc_relocate`; `test al,al`; `jz` exit; `mov rdi,r12`; LEA header into RSI and main into RDX; call `__velc_start_pie`; exit sets EDI=127, EAX=231, `syscall`; `ud2` | indirect GOT call to `__libc_start_main`; `ud2` |
+
+| Musl AArch64, in order | Velc `crt1.o` | Velc `rcrt1.o` | Velc `Scrt1.o` |
+|---|---|---|---|
+| `mov x29,#0`; `mov x30,#0` | identical | identical | identical |
+| `mov x0,sp`; `adrp x1,_DYNAMIC`; `add x1,x1,:lo12:_DYNAMIC`; `and sp,x0,#-16` | capture and mask SP first, then ADRP/ADD main in X1 | capture SP in X19; mask SP; ADRP/ADD header in X0 | capture SP in X9; mask SP; `ldr x1,[x9]`; `add x2,x9,#8`; ADRP/ADD main in X0 |
+| `b _start_c` | `bl __velc_start`; `brk #1` | `bl __velc_relocate`; `tst w0,#0xff`; `b.eq` exit; `mov x0,x19`; ADRP/ADD header in X1, main in X2; BL `__velc_start_pie`; exit sets X0=127, X8=94, `svc #0`; `brk #1` | GOT ADRP/LDR pairs for init, fini into X3/X4; `mov x5,#0`; GOT ADRP/LDR start function into X16; `blr x16`; `udf #0` |
+
+Musl's C startup obtains init/fini through weak references. Velc's static
+objects instead provide short wrappers: x86-64 GOT `mov` into RAX, `test`,
+`je` over `jmp rax`, `ret`; AArch64 GOT ADRP/LDR into X16, `cbz` over
+`br x16`, `ret`. They change only a caller-saved GPR and on x86 arithmetic
+flags; the tail call retains the caller's stack and return address.
+
+The expected instruction operands and relocation fields bind each argument
+and call, with exact addends and expected symbol bindings, including the
+hidden self-relocation targets and weak hooks. This is before final link
+relaxation and assumes the named symbols are resolved correctly. For all
+entry SP values at least 16 the queries check alignment and, on x86-64,
+the alignment and placement of the eight-byte CALL slot below entry SP.
+Dynamic argv is entry SP+8; argc comes from the initial stack word (the C
+argument uses its low 32 bits). In the PIE case the failed relocation
+branch must go to exit for a zero result. There is no GOT access before
+calling the relocator; its correctness and ordinary C ABI are premises.
+The startup assembly has no other stack or data writes. AArch64 BL/BLR set
+LR; x86 arithmetic flags and AArch64 NZCV from TST are not preserved.
+There is no cancellation window. Mutants change static alignment, the PIE
+reject destination, dynamic argv displacement or optional return-branch
+target; each must give SAT and fail the artifact hash. A wrong relocation
+addend with unchanged code bytes must fail separately.
+
 ## TLS descriptor resolvers
 
 ```sh
