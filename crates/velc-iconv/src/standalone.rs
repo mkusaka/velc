@@ -636,15 +636,15 @@ pub unsafe extern "C" fn iconv(
         && !ol.is_null()
     {
         let page = page_slot(mode).and_then(|p| PAGES.get(p));
+        let mut p = unsafe { input.read() };
+        let mut remaining = unsafe { il.read() };
         loop {
             // Read only the byte being committed, including for overlapping buffers.
-            let p = unsafe { input.read() };
             let a = unsafe { p.cast::<u8>().read() };
             let Some(c) = single_byte(a, mode, page) else {
                 return errs(84);
             };
-            let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
-            else {
+            let Some((b, n, left, room)) = direct(c, remaining, unsafe { ol.read() }) else {
                 return errs(7);
             };
             let dst = unsafe { output.read() }.cast::<u8>();
@@ -660,7 +660,8 @@ pub unsafe extern "C" fn iconv(
                 if n == 3 {
                     dst.add(2).write(b[2]);
                 }
-                input.write(p.add(1));
+                p = p.add(1);
+                input.write(p);
                 il.write(left);
                 output.write(dst.add(n).cast());
                 ol.write(room);
@@ -668,6 +669,7 @@ pub unsafe extern "C" fn iconv(
             if left == 0 {
                 return 0;
             }
+            remaining = left;
         }
     }
     unsafe { convert(cd, input, il, output, ol) }
