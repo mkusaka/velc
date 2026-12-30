@@ -589,7 +589,16 @@ pub unsafe extern "C" fn adjtime(input: *const Timeval, output: *mut Timeval) ->
 /// out points to a writable native timespec.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn __clock_gettime(clock: c_int, out: *mut Timespec) -> c_int {
-    ret(unsafe { clock::raw(clock, out) }) as c_int
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        {
+            clock::gettime(clock, out)
+        }
+        #[cfg(target_arch = "x86_64")]
+        {
+            ret(clock::raw(clock, out)) as c_int
+        }
+    }
 }
 /// # Safety
 /// out is null or points to a writable native timespec.

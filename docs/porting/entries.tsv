@@ -21,7 +21,7 @@ __asctime_r	aarch64	civil	code	asctime_r	__errno_location
 __asctime_r	x86_64	civil	code	asctime_r	__errno_location
 __assert_fail	aarch64	stdio	code	-	__velc_stderr_data abort fprintf
 __assert_fail	x86_64	stdio	code	-	__velc_stderr_data abort fprintf
-__clock_gettime	aarch64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
+__clock_gettime	aarch64	posix	code	clock_gettime	velc_base::clock::gettime
 __clock_gettime	x86_64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 __clock_nanosleep	aarch64	posix	code	clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 __clock_nanosleep	x86_64	posix	code	clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
@@ -1171,7 +1171,7 @@ clock_getcpuclockid	aarch64	cpuclock	code	-	!system-call
 clock_getcpuclockid	x86_64	cpuclock	code	-	!system-call
 clock_getres	aarch64	posix	code	-	!system-call __errno_location
 clock_getres	x86_64	posix	code	-	!system-call __errno_location
-clock_gettime	aarch64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
+clock_gettime	aarch64	posix	code	__clock_gettime	velc_base::clock::gettime
 clock_gettime	x86_64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 clock_nanosleep	aarch64	posix	code	__clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 clock_nanosleep	x86_64	posix	code	__clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
@@ -3602,7 +3602,7 @@ timerfd_settime	aarch64	event	code	-	!system-call __errno_location
 timerfd_settime	x86_64	event	code	-	!system-call __errno_location
 times	aarch64	postimer	code	-	!system-call
 times	x86_64	postimer	code	-	!system-call
-timespec_get	aarch64	posix	code	-	__clock_gettime
+timespec_get	aarch64	posix	code	-	velc_base::clock::gettime
 timespec_get	x86_64	posix	code	-	__clock_gettime
 timezone	aarch64	timezone	data	__timezone	-
 timezone	x86_64	timezone	data	__timezone	-
