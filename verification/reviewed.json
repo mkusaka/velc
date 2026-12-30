@@ -4029,7 +4029,7 @@
       "group_lacks",
       "stop_marks"
     ],
-    "sha256": "6291b78dbf81323ff28c68c154e855a7b4208e12d32a7528d03cbad40fabaf39"
+    "sha256": "55a2f6bfcf98256afeb3e239fd98e038fe665954501ba1d46be70f71072a0f0c"
   },
   "crates/velc-string/src/wide.rs": {
     "erased_view_construction_sites": 46,
@@ -6784,7 +6784,7 @@
     "sha256": "f06f522185dc07eabcf69eb87edea02dc3d17630ba6a09688333839892859c7f"
   },
   "tests/nan/negative.sh": {
-    "sha256": "d1ceb1e346581f2230b1fc1d7ae3053779c85fdfbbb11b0adc1eb61a22095f82"
+    "sha256": "efbee7a6e71843b73dd1fc5f2bfa1f06f25b3f732989e9523bd04a17208004a0"
   },
   "tests/nearby-daz/README.md": {
     "sha256": "6a885757322710cc3aaf576c96051923230d806458709c09b6db71a1199ad51b"
@@ -9301,7 +9301,7 @@
     "sha256": "00390e5c5df237c9d0301b9f0d7d5187f62cd6b743c27659d249fe90da7b11d7"
   },
   "verification/coverage.json": {
-    "sha256": "730c15999ad20a0749a588232c569d055f152014e13c8724782086e2d371f7b3"
+    "sha256": "124738737440415cc0988804d77388417b4b322a2979769c30d7de2255e3daf8"
   },
   "verification/coverage.py": {
     "sha256": "ca3d3b21cc2b836af98cebb80626a1185e2c81f0de1bb27493649304709fb3f5"
