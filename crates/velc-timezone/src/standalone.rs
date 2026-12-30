@@ -102,7 +102,25 @@ fn low32(n:i64)->(o:i64)
     ensures o==wrapped(n as int), int_ok(o as int), (n as int-o as int)%4294967296==0,
         int_ok(n as int) ==> o==n,
 {
-    n as i32 as i64
+    let o=(#[verifier::truncate] (n as i32)) as i64;
+    proof {
+        use vstd::arithmetic::div_mod::{lemma_fundamental_div_mod, lemma_fundamental_div_mod_converse};
+        let shifted=n as int+2147483648;
+        lemma_fundamental_div_mod(shifted,4294967296);
+        let q=(shifted/4294967296) as i64;
+        let r=(shifted%4294967296-2147483648) as i64;
+        assert(n as int==r as int+q as int*4294967296);
+        assert(o==r) by(bit_vector)
+            requires o==n as i32 as i64, n==(r+q*4294967296i64) as i64,
+                i32::MIN as i64<=r<=i32::MAX as i64;
+        if r<0 {
+            lemma_fundamental_div_mod_converse(n as int,4294967296,q as int-1,r as int+4294967296);
+        } else {
+            lemma_fundamental_div_mod_converse(n as int,4294967296,q as int,r as int);
+        }
+        lemma_fundamental_div_mod_converse(n as int-o as int,4294967296,q as int,0);
+    }
+    o
 }
 
 proof fn next_digit(f:int,n:int,d:int)
@@ -787,21 +805,22 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
 }
 
 verus! {
+spec fn cache_hit(key:Seq<u8>,text:Seq<u8>)->bool {
+    0<text.len()<key.len() && key[text.len() as int]==0
+    && (forall|k:int| 0<=k<text.len() ==> #[trigger] key[k]==text[k])
+}
+
 /// Whether the TZ value is still the one that the zone was made from. An empty
 /// value means UTC and is never a key.
 #[inline(always)]
-fn unchanged(key:&[u8],value:Text<'_,u8>)->(same:bool)
-    ensures same == (
-        0<value.rest().len()<key.len()
-        && key@[value.rest().len() as int]==0
-        && (forall|k:int| 0<=k<value.rest().len() ==> #[trigger] key@[k]==value.rest()[k])
-    ),
+fn unchanged(key:&[u8],input:Text<'_,u8>)->(same:bool)
+    ensures same==cache_hit(key@,input.rest()),
 {
-    let ghost text=value.rest();
-    let mut value=value;
+    let ghost text=input.rest();
+    let mut value=input.again();
     let mut i=0;
     while i<key.len()
-        invariant i<=key.len(), i<=text.len(), value.rest()==text.skip(i as int),
+        invariant i<=key.len(), i<=text.len(), text==input.rest(), value.rest()==text.skip(i as int),
             forall|k:int| 0<=k<i ==> #[trigger] key@[k]==text[k],
         decreases key.len()-i
     {
@@ -827,6 +846,7 @@ fn unchanged(key:&[u8],value:Text<'_,u8>)->(same:bool)
             if new==0 {
                 assert(i==text.len() && key@[text.len() as int]==0);
                 assert forall|k:int| 0<=k<text.len() implies #[trigger] key@[k]==text[k] by {};
+                assert(cache_hit(key@,text)==(i>0));
             }
         }
         if new==0 {return i>0;}
