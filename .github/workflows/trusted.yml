@@ -4,6 +4,13 @@ on:
     branches: [main, 'check/**', 'work/pv-kani-*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Trusted leaves to check
+        type: choice
+        options: [core, stdio]
+        default: core
+# A work branch ending in -stdio runs the separate stdio suite.
 permissions:
   contents: read
 jobs:
@@ -15,26 +22,35 @@ jobs:
         arch: [aarch64, x86_64]
     runs-on: ${{ matrix.arch == 'aarch64' && (github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm') || (github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04') }}
     timeout-minutes: 5
+    env:
+      SUITE: ${{ inputs.suite || (startsWith(github.ref_name, 'work/pv-kani-') && endsWith(github.ref_name, '-stdio') && 'stdio') || 'core' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Fetch pinned Kani and vstd
+        id: pins
         run: tools/aarch64/refs.sh "$RUNNER_TEMP/trusted-refs" bounded
       - name: Check shipped bodies and reject wrong versions
         run: |
           refs=$RUNNER_TEMP/trusted-refs
           time python3 verification/bounded/trusted/check.py --kani "$refs/kani" \
-            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/trusted" --jobs 4
+            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/trusted" --jobs 4 --suite "$SUITE"
       - name: Compare the mask model with the native instructions
-        if: matrix.arch == 'x86_64'
+        if: ${{ !cancelled() && steps.pins.outcome == 'success' && matrix.arch == 'x86_64' && env.SUITE == 'core' }}
         run: |
+          set -o pipefail
           rustc=$RUNNER_TEMP/trusted-refs/kani/toolchain/bin/rustc
           fixture=verification/bounded/trusted/native_x86_masks.rs
+          native_log=$RUNNER_TEMP/trusted/native-masks.log
+          mkdir -p "$RUNNER_TEMP/trusted"
           "$rustc" --edition 2024 --test -O "$fixture" -o "$RUNNER_TEMP/native-masks"
-          time "$RUNNER_TEMP/native-masks"
+          time "$RUNNER_TEMP/native-masks" --nocapture | tee "$native_log"
           "$rustc" --edition 2024 --test -O --cfg wrong_mask "$fixture" -o "$RUNNER_TEMP/wrong-masks"
           for check in sse2 avx2; do
+            if [[ $check == avx2 ]] && grep -Fxq 'Native AVX2 pair not run: CPU/OS AVX2 unavailable' "$native_log"; then
+              continue
+            fi
             log=$RUNNER_TEMP/trusted/native-$check-wrong.log
             if "$RUNNER_TEMP/wrong-masks" --exact "$check" > "$log" 2>&1; then exit 1; fi
             grep -F 'model mask differs from native instructions' "$log"

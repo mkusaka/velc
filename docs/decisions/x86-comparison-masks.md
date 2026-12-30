@@ -8,11 +8,13 @@ reachable assembly to get a passing harness.
 
 ## Trial
 
-Execute the exact Verus-annotated Rust wrappers in Kani 0.69.0. Stub only
-`raw::odd16` and `raw::ymm_same64`. The stubs model two unaligned loads,
-byte equality and mask extraction. Bind each model to the full assembly
-routine (including operand constraints) with a checked digest. Bind the
-contract and its executable projection separately from the model.
+Execute the exact Verus-annotated Rust wrappers in Kani 0.69.0. Model only
+`raw::odd16` and `raw::ymm_same64`: two unaligned loads, byte equality and
+mask extraction. Match each model to the full assembly routine (including
+operand constraints) by digest. Bind contract projections separately.
+Kani's stub pass panicked at `TerminatorKind::InlineAsm` in run 52852960162.
+Use the same models as replacements in the staged raw file instead, never
+in the shipped source.
 
 The 16- and 64-byte reads use respectively 18- and 66-byte arrays and all
 three legal offsets, 0–2. Every byte is symbolic. The ranges are from
@@ -22,8 +24,10 @@ bit and swapped AVX2 halves must fail their named contract assertions.
 
 Also compare each model with the original instructions on a native x86-64
 runner for every pair of bytes in each single lane, with other lanes equal.
-A wrong model flips bit zero and must fail on both instruction sets. The
-AVX2 native test requires the CPU and OS to enable that feature.
+A wrong model flips bit zero and must fail on both instruction sets when
+run natively. Always run the SSE2 and symbolic checks. Run the native AVX2
+pair only if CPUID and XCR0 pass the same CPU/OS gate as the library; if
+not, log that the pair was not run. A skip does not supply AVX2 evidence.
 
 ## What this can establish
 
@@ -36,4 +40,10 @@ not included in this trial.
 
 ## Evidence
 
-The local clause and source checks pass. Native run and timing pending.
+Run 52853736647 at `9a4cdad4` passed on both targets in 4m 38s wall time.
+The x86-64 job passed both modeled Kani checks, refused both wrong wrappers,
+and compared the models with the native SSE2 and AVX2 paths. It also refused
+the wrong model for each path. No shipped source was changed.
+Run 52856010958 at `9a5daadc` passed with the capability gate in place;
+its x86-64 runner had usable AVX2, so both native pairs ran. The absence
+path was read from the gate and was not exercised on hardware.
