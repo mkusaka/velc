@@ -63,6 +63,17 @@ int main(void)
     CHECK(!pthread_condattr_init(&c.value)&&!memcmp(&c.value,zero,4));
     CHECK(!pthread_condattr_getclock(&c.value,&clk)&&clk==CLOCK_REALTIME);
     CHECK(!pthread_condattr_getpshared(&c.value,&got)&&got==PTHREAD_PROCESS_PRIVATE);
+    FRAME(pthread_mutex_t, pm);
+    const uint32_t plain[10]={0}, recursive[10]={PTHREAD_MUTEX_RECURSIVE};
+    _Static_assert(sizeof pm.value==sizeof plain,"LP64 mutex image");
+    MARK(pm);
+    CHECK(!pthread_mutex_init(&pm.value,NULL)&&!memcmp(&pm.value,plain,sizeof plain));
+    CHECK(!pthread_mutex_destroy(&pm.value));
+    MARK(pm);
+    CHECK(!pthread_mutexattr_settype(&m.value,PTHREAD_MUTEX_RECURSIVE));
+    CHECK(!pthread_mutex_init(&pm.value,&m.value)&&!memcmp(&pm.value,recursive,sizeof recursive));
+    CHECK(!pthread_mutex_destroy(&pm.value));
+    KEPT(pm);
     CHECK(!pthread_barrierattr_destroy(&b.value)&&!pthread_condattr_destroy(&c.value)&&!pthread_mutexattr_destroy(&m.value));
     KEPT(b); KEPT(c); KEPT(m);
 
@@ -71,7 +82,14 @@ int main(void)
     MARK(ra); MARK(rw); MARK(mx); MARK(cv);
     CHECK(!pthread_rwlockattr_init(&ra.value)&&!pthread_rwlock_init(&rw.value,&ra.value));
     CHECK(!pthread_rwlockattr_destroy(&ra.value)&&!pthread_rwlock_destroy(&rw.value));
+    _Static_assert(sizeof mx.value==sizeof recursive,"LP64 C11 mutex image");
     CHECK(mtx_init(&mx.value,mtx_plain)==thrd_success&&cnd_init(&cv.value)==thrd_success);
+    CHECK(!memcmp(&mx.value,plain,sizeof plain));
+    mtx_destroy(&mx.value);
+    KEPT(mx);
+    MARK(mx);
+    CHECK(mtx_init(&mx.value,mtx_recursive|mtx_timed)==thrd_success);
+    CHECK(!memcmp(&mx.value,recursive,sizeof recursive));
     mtx_destroy(&mx.value); cnd_destroy(&cv.value);
     KEPT(ra); KEPT(rw); KEPT(mx); KEPT(cv);
     puts("native thread attribute images and 13 distinct lifecycle identities passed");

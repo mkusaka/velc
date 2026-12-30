@@ -11,7 +11,10 @@ use core::{
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
 use velc_base::clock;
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
 
 use cond::Until;
 #[cfg(verus_keep_ghost)]
@@ -76,7 +79,16 @@ const _: () = assert!(
         && offset_of!(Mutex, waiters) == 8
         && offset_of!(Cond, seq) == 8
         && offset_of!(Cond, waiters) == 12
+        && offset_of!(Mutex, reserved1) == 12
         && offset_of!(Mutex, recurse) == 20
+        && offset_of!(Mutex, prev) == 24
+        && offset_of!(Mutex, next) == 32
+        && size_of::<Mutex>() == size_of::<[u32; 10]>()
+        && size_of::<AtomicU32>() == size_of::<u32>()
+        && size_of::<AtomicUsize>() == 2 * size_of::<u32>()
+        && size_of::<Tracked<&mut PointsTo<[u32; 10]>>>() == 0
+        && size_of::<Tracked<&mut Option<PointsTo<[u32; 10]>>>>() == 0
+        && size_of::<Option<&u32>>() == size_of::<*const u32>()
         && size_of::<Cond>() == 48
         && align_of::<Cond>() == 8
         && offset_of!(Cond, clock) == 16
@@ -111,9 +123,12 @@ global_asm!(
 );
 
 verus! {
+spec fn mutex_disposition(a:u32)->i32 {
+    if (a & !140u32)<=2 {0i32}else if a&12!=0 {95i32}else{22i32}
+}
 #[inline(always)]
 fn mutex_kind(a:u32)->(v:i32)
- ensures v==if (a & !140u32)<=2 {0i32}else if a&12!=0 {95i32}else{22i32}
+ ensures v==mutex_disposition(a)
 {if (a & !140u32)<=2 {0}else if a&12!=0 {95}else{22}}
 #[inline(always)]
 fn mutex_type(a:u32)->(r:(u32,bool))
@@ -415,29 +430,47 @@ fn pause() {
     core::hint::spin_loop();
 }
 
-#[unsafe(no_mangle)]
+verus! {
+spec fn mutex_init_image(kind: u32) -> [u32; 10] {
+    [kind, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+#[inline(always)]
+fn init_mutex(p: *mut [u32; 10], kind: u32, Tracked(slot): Tracked<&mut PointsTo<[u32; 10]>>)
+    requires old(slot).ptr() == p,
+    ensures final(slot).ptr() == p, final(slot).is_init(), final(slot).value() == mutex_init_image(kind),
+{
+    ptr_mut_write(p, Tracked(slot), [kind, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+spec fn attr_kind(a: Option<&u32>) -> u32 {
+    if let Some(k) = a { *k } else { 0 }
+}
+
 /// # Safety
-/// Output is writable and not concurrently used. Optional attr is an initialized native word.
-pub unsafe extern "C" fn pthread_mutex_init(p: *mut Mutex, a: *const u32) -> i32 {
-    let kind = if a.is_null() { 0 } else { unsafe { a.read() } };
+/// A nonnull attribute must name one aligned initialized word. On success,
+/// lend one disjoint writable native mutex with no concurrent users.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_mutex_init")]
+unsafe extern "C" fn pthread_mutex_init(p: *mut [u32; 10], a: Option<&u32>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<[u32; 10]>>>) -> (r: i32)
+    requires mutex_disposition(attr_kind(a)) == 0 ==> *old(slot) is Some && old(slot)->0.ptr() == p,
+    ensures r == mutex_disposition(attr_kind(a)),
+        r != 0 ==> *final(slot) == *old(slot),
+        r == 0 ==> *final(slot) is Some && final(slot)->0.ptr() == p && final(slot)->0.is_init() &&
+            final(slot)->0.value() == mutex_init_image(attr_kind(a)),
+{
+    let kind = if let Some(k) = a { *k } else { 0 };
     let e = mutex_kind(kind);
     if e != 0 {
         return e;
     }
-    unsafe {
-        p.write(Mutex {
-            kind,
-            held: AtomicU32::new(0),
-            waiters: AtomicU32::new(0),
-            reserved1: [0; 2],
-            recurse: AtomicU32::new(0),
-            prev: AtomicUsize::new(0),
-            next: AtomicUsize::new(0),
-        });
-    }
+    init_mutex(p, kind, Tracked(slot.tracked_borrow_mut()));
     0
 }
-verus! {
+
 /// An initialized mutex that nobody owns or waits for.
 #[allow(improper_ctypes_definitions)] // The last argument is erased.
 #[verifier::assume_unsupported_attributes]
