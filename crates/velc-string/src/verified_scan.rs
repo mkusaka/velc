@@ -478,12 +478,10 @@ pub(super) unsafe fn find_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Extent
 
 
 /// A set of bytes. One indexed word needs no branch to select it.
-#[cfg(target_arch = "aarch64")]
 struct Bits {
     words: [u64; 4],
 }
 
-#[cfg(target_arch = "aarch64")]
 impl Bits {
     spec fn has(&self, byte: u8) -> bool {
         self.words[(byte >> 6u8) as int] & (1u64 << ((byte & 63u8) as u32)) != 0
@@ -542,90 +540,6 @@ impl Bits {
                         requires shift < 64, r < 64;
                 } else {
                     assert(self.words[(q >> 6u8) as int] == x);
-                }
-            }
-        }
-    }
-}
-
-#[cfg(not(target_arch = "aarch64"))]
-struct Bits {
-    a: u64,
-    b: u64,
-    c: u64,
-    d: u64,
-}
-
-#[cfg(not(target_arch = "aarch64"))]
-impl Bits {
-    #[inline(always)]
-    fn new() -> (r: Self)
-        ensures forall |q: u8| !#[trigger] r.has(q)
-    {
-        let r = Bits { a: 0, b: 0, c: 0, d: 0 };
-        proof {
-            assert forall |q: u8| !#[trigger] r.has(q) by {
-                let p = (q & 63u8) as u32;
-                assert(0u64 & (1u64 << p) == 0) by (bit_vector);
-            }
-        }
-        r
-    }
-
-    spec fn value(&self, byte: u8) -> u64 {
-        if byte < 64 { self.a } else if byte < 128 { self.b }
-        else if byte < 192 { self.c } else { self.d }
-    }
-
-    spec fn has(&self, byte: u8) -> bool {
-        self.value(byte) & (1u64 << ((byte & 63u8) as u32)) != 0
-    }
-
-    #[inline(always)]
-    fn test(&self, byte: u8) -> (yes: bool)
-        ensures yes == self.has(byte)
-    {
-        let word = if byte < 64 { self.a } else if byte < 128 { self.b }
-            else if byte < 192 { self.c } else { self.d };
-        let shift = (byte & 63u8) as u32;
-        proof { assert((byte & 63u8) <= 63) by (bit_vector); }
-        word & (1u64 << shift) != 0
-    }
-
-    #[inline(always)]
-    fn record(&mut self, byte: u8)
-        ensures forall |q: u8| #[trigger] final(self).has(q) == (q == byte || old(self).has(q))
-    {
-        let ghost prev = *self;
-        let shift = (byte & 63u8) as u32;
-        proof { assert((byte & 63u8) <= 63) by (bit_vector); }
-        let bit = 1u64 << shift;
-        if byte < 64 { self.a |= bit; }
-        else if byte < 128 { self.b |= bit; }
-        else if byte < 192 { self.c |= bit; }
-        else { self.d |= bit; }
-        proof {
-            assert forall |q: u8| #[trigger] self.has(q) == (q == byte || prev.has(q)) by {
-                let x = prev.value(q);
-                let r = (q & 63u8) as u32;
-                assert((q & 63u8) <= 63) by (bit_vector);
-                if (q < 64 && byte < 64) ||
-                    (64 <= q < 128 && 64 <= byte < 128) ||
-                    (128 <= q < 192 && 128 <= byte < 192) ||
-                    (192 <= q && 192 <= byte) {
-                    assert(self.value(q) == (x | bit));
-                    assert(r == shift ==> q == byte) by (bit_vector)
-                        requires r == (q & 63u8) as u32,
-                                 shift == (byte & 63u8) as u32,
-                                 (q < 64 && byte < 64) ||
-                                    (64 <= q < 128 && 64 <= byte < 128) ||
-                                    (128 <= q < 192 && 128 <= byte < 192) ||
-                                    (192 <= q && 192 <= byte);
-                    assert((x | (1u64 << shift)) & (1u64 << r) != 0 ==
-                        (shift == r || x & (1u64 << r) != 0)) by (bit_vector)
-                        requires shift < 64, r < 64;
-                } else {
-                    assert(self.value(q) == x && q != byte);
                 }
             }
         }
