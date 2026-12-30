@@ -6708,22 +6708,40 @@
   },
   {
     "symbols": [
-      "tsearch",
+      "tsearch"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "avl::tsearch",
+      "avl::search",
+      "avl::trace",
+      "avl::side",
+      "avl::insert",
+      "avl::repair",
+      "avl::balanced",
+      "avl::rotate_plan",
+      "avl::local_rotation"
+    ],
+    "property": "Return an existing node or replay the checked search route to insert a new key, preserving tree memory, order, balance and heights; allocation failure leaves the tree unchanged.",
+    "trust": "The root is null or what these functions left there last, and nobody else uses the tree (I23); that the comparison is an order, for the statements about keys.",
+    "remaining": "The public entry does not state the full tree result or comparator effects."
+  },
+  {
+    "symbols": [
       "tdelete"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "avl::rotate_plan",
-      "avl::local_rotation",
-      "avl::balanced",
-      "avl::depth",
-      "avl::repair",
-      "avl::insert",
+      "avl::delete",
       "avl::erase",
-      "avl::search",
-      "avl::delete"
+      "avl::side",
+      "avl::detach_max",
+      "avl::repair",
+      "avl::balanced",
+      "avl::rotate_plan",
+      "avl::local_rotation"
     ],
-    "property": "Memory, key order, balance and heights of every tree, also if memory runs out.",
+    "property": "Remove the matching key while preserving memory, order, balance and heights; leave the tree unchanged if the key is absent.",
     "trust": "The root is null or what these functions left there last, and nobody else uses the tree (I23); that the comparison is an order, for the statements about keys.",
     "remaining": "None for the tree."
   },
