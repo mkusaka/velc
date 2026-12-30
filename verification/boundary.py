@@ -443,11 +443,14 @@ def inspect(path, data):
         if kind == "assume_unsupported_attributes":
             first, tail = tail.split("\n", 1)
             if path in ("crates/velc-string/src/lib.rs", "crates/velc-string/src/compatibility.rs", "crates/velc-mem/src/extra.rs"):
+                tail = tail.lstrip()
                 section = re.match(r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 if section:
                     tail = tail[section.end():]
                 decl = DECL.match(tail)
-                name = decl[1] if decl else ""
+                if not decl:
+                    raise ValueError(f"missing scan declaration in {path}")
+                name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
                 attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l") else "no_mangle"
