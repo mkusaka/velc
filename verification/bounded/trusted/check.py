@@ -2,6 +2,7 @@
 """Check executable projections of trusted Verus contracts on the shipped bodies."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 import os
 import re
@@ -80,6 +81,14 @@ ROWS = {
 # A memory control independent of the value assertion for read_pair.
 AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
+CSTR = ("velc-base", "caller", "slice")
+CSTR_MODEL = "unsafe { CStr::from_bytes_with_nul_unchecked(slice::from_raw_parts(p.cast(), n + 1)) }"
+SPEC_HELPERS = {
+    "caller": ("width place holds valued aligned within ends all rest",
+               "a8266a088d1647170027cf854b2072cc47e4c7c98d37e2d37dc80381a6ea7d24"),
+    "environment": ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
+    "auxv": ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
+}
 
 
 def source(root, unit, module):
@@ -110,7 +119,25 @@ def instrument(unit, module, text):
     return text
 
 
+def spec_digest(text, names):
+    declarations = []
+    for name in names.split():
+        matches = list(re.finditer(rf"(?m)^ *[^\n]*\bspec fn {name}\b", text))
+        if not matches:
+            raise SystemExit(f"Missing spec helper: {name}")
+        for match in matches:
+            end = re.search(r"[;{]", text[match.end():])
+            at = match.end() + end.start()
+            tail = bounded.closed(text, at) if text[at] == "{" else ";"
+            declarations.append(text[match.start():at] + tail)
+    return sha256("\n".join(declarations).encode()).hexdigest()
+
+
 def compare():
+    for module, (names, expected) in SPEC_HELPERS.items():
+        text = source(bounded.ROOT, "velc-base", module).read_text()
+        if spec_digest(text, names) != expected:
+            raise SystemExit(f"velc-base/{module}: projected spec helpers changed")
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
@@ -122,6 +149,8 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
         raise SystemExit("read_pair: the uninitialized-load control changed")
+    if fixture(*CSTR[:2]).read_text().count(CSTR_MODEL) != 1:
+        raise SystemExit("slice: the CStr model control changed")
     for unit, module in {(unit, module) for unit, module, _ in ROWS}:
         instrument(unit, module, fixture(unit, module).read_text())
 
@@ -129,10 +158,11 @@ def compare():
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     _, _, old, bad = ROWS[row]
-    reason = f"{leaf} ensures"
+    reasons = {f"{leaf} ensures"}
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
-        reason = "Undefined Behavior: Reading from an uninitialized pointer"
+        message = "Undefined Behavior: Reading from an uninitialized pointer of type"
+        reasons = {f"{message} `*const usize`", f"{message} `usize`"}
     name = f"{unit}-{module}-{leaf}" + (f"-{control}" if control else "")
     place = out / name
     shutil.rmtree(place, ignore_errors=True)
@@ -141,21 +171,25 @@ def run(row, control, kani, vstd, out):
     file = source(place, unit, module)
     trial = fixture(unit, module)
     copied = place / trial.relative_to(bounded.ROOT)
-    copied.write_text(instrument(unit, module, trial.read_text()))
+    code = trial.read_text()
+    if control == "cstr":
+        code = code.replace(CSTR_MODEL, 'c""')
+    copied.write_text(instrument(unit, module, code))
     data = file.read_text()
-    if control:
+    if control in ("wrong", "uninit"):
         data = data.replace(old, bad)
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
     bounded.crate(place, place / "crates", unit, vstd)
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(out / "target")}
-    cmd = [f"{kani}/bin/cargo-kani", "kani", "-Z", "unstable-options", "-Z", "uninit-checks",
+    cmd = [f"{kani}/bin/cargo-kani", "kani", "-Z", "unstable-options", "-Z", "uninit-checks", "-Z", "stubbing",
            "--ignore-global-asm", "--exact", "--harness", f"{module}::trusted::check_{leaf}"]
     start = time.monotonic()
     result = subprocess.run(cmd, cwd=place, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log = result.stdout
     (out / f"{name}.log").write_text(log)
     if control:
-        passed = (result.returncode > 0 and f"Failed Checks: {reason}" in log
+        failed = set(re.findall(r"^Failed Checks: (.+)$", log, re.M))
+        passed = (result.returncode > 0 and bool(failed) and failed <= reasons
                   and "0 successfully verified harnesses, 1 failures, 1 total" in log)
     else:
         passed = result.returncode == 0 and "1 successfully verified harnesses, 0 failures, 1 total" in log
@@ -186,6 +220,7 @@ def main():
     with ThreadPoolExecutor(args.jobs) as pool:
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in ROWS]
         checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
+        checks.append(pool.submit(run, CSTR, "cstr", kani, vstd, out))
         return not all([check.result() for check in checks])
 
 

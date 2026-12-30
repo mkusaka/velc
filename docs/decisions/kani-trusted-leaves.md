@@ -18,12 +18,25 @@ and ensures with the text used for each executable projection, and reject
 changed postconditions and deliberately wrong implementations independently.
 Ghost permission creation itself is not checked by Kani.
 
-Start with the byte read, environment slot read, auxiliary-vector presence
-and pair reads, and the shared raw slice constructor. The byte and vector
-extents are at most four elements; by-value inputs are symbolic. The
-AT_NULL payload is not initialized. Kani checks pointer safety and enables
-experimental uninitialized-memory checks. A compile error or unwinding
-failure is not accepted as a successful wrong-version control.
+The first five checks use these domains, with a symbolic read index:
+
+- `slice_of`: arbitrary initialized bytes at each concrete length 0–4.
+  Unwind limit 6.
+- `read_byte`: lengths 1–4 through the first zero; all preceding bytes
+  are symbolic and nonzero. Unwind limit 5.
+- `record`: 1–4 slots including a final null. Every preceding pointer
+  selects one of two live backing arrays `[symbolic byte, 0]`. Kani checks
+  address equality and nullness, not the provenance in the Verus pointer
+  equality. The load's provenance is read from the source. Unwind limit 5.
+- `present`: 1–4 slots, non-null then null, each non-null pointer into a
+  distinct live one-character array. Unwind limit 5.
+- `read_pair`: 1–4 pairs, symbolic nonzero tags then zero, arbitrary
+  payload words except an uninitialized AT_NULL payload. Unwind limit 5.
+
+Kani checks pointer safety and enables experimental uninitialized-memory
+checks. A wrong version must fail only the named property or, for the
+AT_NULL load control, only the expected uninitialized reads. The clause
+comparison binds the named spec helpers as well as the function clauses.
 
 ## What would change the choice
 
@@ -42,3 +55,9 @@ added 15 seconds per target. The clause check rejected five changed ensures.
 The initial run showed that standard Rust assertion messages become a generic
 placeholder in Kani. Use `kani::assert` so an unrelated failure cannot satisfy
 a control. No shipped source changed.
+
+Run 52849752986 also found that Kani does not implement the foreign `strlen`
+called by core's `CStr::from_ptr` on either target. Model that callee with a
+Rust loop through the zero; continue to call the shipped `Text::slice`.
+An empty-string model and a truncated result are separate controls. This
+checks the projection with the modeled callee, not the shipped `strlen`.

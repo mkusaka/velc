@@ -96,7 +96,18 @@ fn ended_slice<const N: usize>() {
     ensures!(slice);
 }
 
+// core's CStr::from_ptr delegates to foreign strlen, which Kani does not
+// implement. Keep the same terminated-memory requirement in this model.
+unsafe fn from_ptr<'a>(p: *const core::ffi::c_char) -> &'a CStr {
+    let mut n = 0;
+    while unsafe { p.add(n).read() } != 0 {
+        n += 1;
+    }
+    unsafe { CStr::from_bytes_with_nul_unchecked(slice::from_raw_parts(p.cast(), n + 1)) }
+}
+
 #[kani::proof]
+#[kani::stub(CStr::from_ptr, from_ptr)]
 #[kani::unwind(6)]
 fn check_slice() {
     ended_slice::<1>();

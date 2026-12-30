@@ -28,7 +28,8 @@ fn entry<const N: usize>() {
         *place = if kani::any() { texts[0].as_ptr() } else { texts[1].as_ptr() }.cast_mut();
     }
     let idx = kani::any_where(|i: &usize| *i < N);
-    // Vector::env omits the final null. The pointers are only read.
+    // Vector::env omits the final null. Rust pointer equality below observes
+    // address/nullness, not the non-null pointer's Verus provenance.
     let p = unsafe { record(vector.as_ptr(), idx, Tracked::assume_new()) };
     ensures!(record);
 }
