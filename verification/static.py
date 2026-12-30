@@ -207,7 +207,7 @@ units = {
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
     "dup": (1, {"": "wide_request"}),
-    "net_unit": (182, {
+    "net_unit": (183, {
         "ether": "parse read_address write_address ether_line ether_ntohost ether_hostton",
         "sockets": "ret install_flags connected",
         "ip": "read_address write_text write4 write6 htons ntohs htonl ntohl",
@@ -222,7 +222,7 @@ units = {
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
                    "serialize4 serialize6 output_plan"),
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
-        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
+        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot publish_sections parse",
     }),
     "dirfd": (58, {
         "io": "break_query",
