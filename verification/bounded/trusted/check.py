@@ -20,6 +20,14 @@ import bounded
 # Each row binds the complete clauses to the generated Rust assertion. An
 # edit to either clause needs a fresh review of the fixture and projection.
 # The control must fail its named property, not compilation or loop unwinding.
+BUFFER_COPY_REQUIRES = (
+    "requires\n"
+    "        source.holds(from as *mut u8, from@.addr as int, from@.addr + n),\n"
+    "        source.filled(from@.addr as int, from@.addr + n),\n"
+    "        old(target).holds(to, to@.addr as int, to@.addr + n),\n"
+    "    ensures\n"
+    "        final(target).stored(*old(target), to@.addr as int, to@.addr + n),\n"
+)
 ROWS = {
     ("velc-base", "caller", "slice_of"): (
         "requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),\n"
@@ -91,6 +99,48 @@ ROWS = {
         "(r.1 >> j & 1 == 1) == (a[p + 32 + j] == unsafe { src.add(p + 32 + j).read() })",
         "unsafe { raw::ymm_same64(c.dst.add(p), c.src.add(p)) }",
         "unsafe { let (lo, hi) = raw::ymm_same64(c.dst.add(p), c.src.add(p)); (hi, lo) }"),
+    ("velc-stdio", "buffer", "copy"): (
+        BUFFER_COPY_REQUIRES + "        forall|a: int| to@.addr <= a < to@.addr + n ==>\n"
+        "            (#[trigger] final(target).at[a]).opt_value()\n"
+        "                == MemContents::Init(source.at[a - to@.addr + from@.addr].value()),\n"
+        "    opens_invariants none\n    no_unwind",
+        "to[i] == if (k..k + n).contains(&i) { from[j + i - k] } else { old[i] }",
+        "ptr::copy_nonoverlapping(from, to, n)", "ptr::copy_nonoverlapping(from, to, n.saturating_sub(1))"),
+    ("velc-stdio", "buffer", "copy_within"): (
+        BUFFER_COPY_REQUIRES + "        final(target).filled(to@.addr as int, to@.addr + n),\n"
+        "        final(target).text(to@.addr as int, to@.addr + n) == source.text(from@.addr as int, from@.addr + n),\n"
+        "    opens_invariants none\n    no_unwind",
+        "to[i] == if (k..k + n).contains(&i) { old[j + i - k] } else { old[i] }",
+        "ptr::copy(from, to, n)", "ptr::copy(from, to, n.saturating_sub(1))"),
+    ("velc-stdio", "buffer", "zero"): (
+        "requires old(target).holds(to, to@.addr as int, to@.addr + n),\n"
+        "    ensures\n"
+        "        final(target).stored(*old(target), to@.addr as int, to@.addr + n),\n"
+        "        final(target).filled(to@.addr as int, to@.addr + n),\n"
+        "        forall|a: int| to@.addr <= a < to@.addr + n ==> (#[trigger] final(target).at[a]).value() == 0,\n"
+        "    opens_invariants none\n    no_unwind",
+        "to[i] == if (k..k + n).contains(&i) { 0 } else { old[i] }",
+        "to.write_bytes(0, n)", "to.write_bytes(1, n)"),
+    ("velc-stdio", "buffer", "lent"): (
+        "requires\n        p@.addr != 0,\n"
+        "        bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n),\n"
+        "        bytes.filled(p@.addr as int, p@.addr + n),\n"
+        "    ensures r@ == bytes.text(p@.addr as int, p@.addr + n),\n"
+        "    opens_invariants none\n    no_unwind",
+        "r == &bytes[k..k + n]", "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
+    ("velc-stdio", "sink", "set_bytes"): (
+        "requires holds(*old(cells),at,k+n),\n    ensures\n"
+        "        holds(*final(cells),at,k+n),\n"
+        "        forall |i:int| 0<=i<k+n ==> (#[trigger] final(cells).map[i]).opt_value()\n"
+        "            ==if k<=i {MemContents::Init(b)} else {old(cells).map[i].opt_value()},\n"
+        "    opens_invariants none\n    no_unwind",
+        "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
+        "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    ("velc-stdio", "reads", "refuse"): (
+        "ensures r == -1,", "r == -1", "streams::refuse(self.0, e)", "streams::refuse(self.0, e) + 1"),
+    ("velc-stdio", "arguments", "error_text"): (
+        "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
+        "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -104,13 +154,15 @@ AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
 SPEC_HELPERS = {
-    ("velc-base", "caller"): ("width place holds valued aligned within ends all rest",
-                              "a8266a088d1647170027cf854b2072cc47e4c7c98d37e2d37dc80381a6ea7d24"),
+    ("velc-base", "caller"): ("width place holds valued aligned within ends all rest lendable",
+                              "5c8a0b73ce0e49ad31229276df769b1a0110cb72809e966bb9fb8e45efc4e6ab"),
     ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
     ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
     ("velc-mem", "compare"): ("eq", "77291847ed0b359213dc55fd3ede6db17f3aa6bb347893665726ae4cac83efb6"),
     ("velc-mem", "lib"): ("compares reads image d s supported avx2 processor",
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
+    ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
+                              "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
 }
 
 
@@ -121,7 +173,7 @@ def source(root, unit, module):
 def declaration(text, leaf, x86):
     cfg = '#[cfg(target_arch = "x86_64")]\n' if x86 else ""
     pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
-               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1(\{{.*?^\1\}})")
+               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1\{{")
     matches = list(re.finditer(pattern, text))
     return matches[0] if len(matches) == 1 else None
 
@@ -159,22 +211,27 @@ def spec_digest(text, names):
     return sha256("\n".join(declarations).encode()).hexdigest()
 
 
+def raw_mask(text, leaf):
+    bodies = re.findall(rf"(?ms)^pub\(super\) unsafe fn {leaf}\(.*?^\}}", text)
+    if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != X86_MASKS[leaf]:
+        raise SystemExit(f"x86-64 {leaf}: assembly model needs review")
+    return bodies[0]
+
+
 def compare():
     for (unit, module), (names, expected) in SPEC_HELPERS.items():
         text = source(bounded.ROOT, unit, module).read_text()
         if spec_digest(text, names) != expected:
             raise SystemExit(f"{unit}/{module}: projected spec helpers changed")
     raw = source(bounded.ROOT, "velc-mem", "raw").read_text()
-    for leaf, digest in X86_MASKS.items():
-        bodies = re.findall(rf"(?ms)^pub\(super\) unsafe fn {leaf}\(.*?^\}}", raw)
-        if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
-            raise SystemExit(f"x86-64 {leaf}: assembly model needs review")
+    for leaf in X86_MASKS:
+        raw_mask(raw, leaf)
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
         x86 = unit == "velc-mem"
         original = declaration(text, leaf, x86)
-        if not original or original[2] != expected or original[3].count(old) != 1:
+        if not original or original[2] != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus clauses or control changed")
         # Refuse a changed postcondition even when the body still matches.
         changed = text.replace(expected, expected.replace("ensures", "ensures false,", 1))
@@ -207,17 +264,32 @@ def run(row, control, kani, vstd, out):
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
     if control in ("wrong", "uninit"):
-        body = declaration(data, leaf, unit == "velc-mem")
-        start, end = body.span(3)
-        data = data[:start] + body[3].replace(old, bad) + data[end:]
+        start = declaration(data, leaf, unit == "velc-mem").end() - 1
+        body = bounded.closed(data, start)
+        data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
     scope = module
     if unit == "velc-mem":
+        # Kani 0.69's internal MIR conversion rejects InlineAsm even when
+        # the harness asks it to stub that function. Model just those two
+        # callees in the staged source, after checking the assembly text.
+        raw = source(place, unit, "raw")
+        modeled = raw.read_text()
+        for mask in X86_MASKS:
+            original = raw_mask(modeled, mask)
+            prefix = original.partition("{")[0]
+            modeled = modeled.replace(original, prefix + f"{{ unsafe {{ mask_model::{mask}(a, b) }} }}")
+        raw.write_text(modeled + '\n#[path = "../../../verification/bounded/trusted/x86_masks.rs"]\nmod mask_model;\n')
         root = place / "mem.rs"
         root.write_text('#![no_std]\n#[path = "crates/velc-ffi/src/lanes_x86_64.rs"]\nmod lanes;\n'
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
+    elif unit == "velc-stdio":
+        below = {name.replace("-", "_"): out / "below" / name for name in ("velc-base", "velc-lock")}
+        bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
+        if module == "arguments":
+            scope = "stdio::arguments"
     else:
         bounded.crate(place, place / "crates", unit, vstd)
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(out / "target")}
@@ -276,6 +348,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
+    cli.add_argument("--stdio", action="store_true", help="run the separate stdio sweep")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -288,12 +361,19 @@ def main():
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
+    if args.stdio:
+        base, lock = out / "below/velc-base", out / "below/velc-lock"
+        bounded.package(base, "velc_base", source(bounded.ROOT, "velc-base", "lib"), {}, vstd)
+        bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        rows = [row for row in ROWS if row != CSTR and (row[0] == "velc-stdio") == args.stdio
+                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
-        checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
+        if not args.stdio:
+            checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
-    ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]
+    if not args.stdio:
+        ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]
     return not all(ran)
 
 

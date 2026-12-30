@@ -1,9 +1,6 @@
 use super::*;
-#[path = "x86_masks.rs"]
-mod model;
 
 #[kani::proof]
-#[kani::stub(raw::odd16, model::odd16)]
 #[kani::unwind(17)]
 fn check_odd16() {
     let mut a: [u8; 18] = kani::any();
@@ -18,7 +15,6 @@ fn check_odd16() {
 }
 
 #[kani::proof]
-#[kani::stub(raw::ymm_same64, model::ymm_same64)]
 #[kani::unwind(33)]
 fn check_ymm_masks() {
     let mut a: [u8; 66] = kani::any();

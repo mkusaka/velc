@@ -4,6 +4,12 @@ on:
     branches: [main, 'check/**', 'work/pv-kani-*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Trusted leaves to check
+        type: choice
+        options: [core, stdio]
+        default: core
 permissions:
   contents: read
 jobs:
@@ -20,14 +26,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch pinned Kani and vstd
+        id: pins
         run: tools/aarch64/refs.sh "$RUNNER_TEMP/trusted-refs" bounded
       - name: Check shipped bodies and reject wrong versions
+        env:
+          SUITE: ${{ inputs.suite }}
         run: |
           refs=$RUNNER_TEMP/trusted-refs
+          flags=()
+          if [[ $SUITE == stdio ]]; then flags+=(--stdio); fi
           time python3 verification/bounded/trusted/check.py --kani "$refs/kani" \
-            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/trusted" --jobs 4
+            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/trusted" --jobs 4 "${flags[@]}"
       - name: Compare the mask model with the native instructions
-        if: matrix.arch == 'x86_64'
+        if: ${{ !cancelled() && steps.pins.outcome == 'success' && matrix.arch == 'x86_64' && inputs.suite != 'stdio' }}
         run: |
           rustc=$RUNNER_TEMP/trusted-refs/kani/toolchain/bin/rustc
           fixture=verification/bounded/trusted/native_x86_masks.rs
