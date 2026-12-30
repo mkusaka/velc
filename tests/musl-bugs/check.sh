@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every case is wrong in musl and right in velc. Its name is the row of
+# Every case is wrong in musl and right in velc. Its prefix identifies the row of
 # docs/porting/musl-differences.tsv, which has the reason why musl is wrong.
 # usage: check.sh VELC_CC MUSL_PREFIX
 set -euo pipefail
