@@ -7,8 +7,10 @@ failed worker or a sequence without its completion record fails the run.
 import argparse
 import collections
 import json
+import os
 import pathlib
 import platform
+import signal
 import subprocess
 import tempfile
 import time
@@ -64,13 +66,17 @@ def main():
                 place.mkdir()
                 output = open(work / f"{side}{n}.out", "wb")
                 running.append((output, subprocess.Popen([work / side, str(a.first + n * size), str(size), place],
-                                                         stdout=output, stderr=subprocess.DEVNULL)))
+                                                         stdout=output, stderr=subprocess.DEVNULL,
+                                                         start_new_session=True)))
             end = time.monotonic() + 60
             for output, job in running:
                 try:
                     code = job.wait(max(0.1, end - time.monotonic()))
                 except subprocess.TimeoutExpired:
-                    job.kill()
+                    try:
+                        os.killpg(job.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
                     job.wait()
                     code = "timeout"
                 codes[side, code] += 1

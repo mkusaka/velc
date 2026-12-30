@@ -68,7 +68,7 @@ static void fill(char *p, size_t n)
 static void nothing(int s) { }
 static size_t least(size_t a, size_t b) { return a < b ? a : b; }
 
-static char data[16384], mine[2][8192];
+static char data[16384], mine[2][8192], backing[8192];
 static wchar_t wide[4096];
 
 /* A cookie over a fixed array whose callbacks also stop short and fail. */
@@ -148,7 +148,12 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 	case 10: n = n > 2000 ? 9 : n; r = fread(data, 7, n, f); v = hex(data, 7 * r); name = "fread7"; break;
 	case 11: fill(data, sizeof data); OP("fwrite5", fwrite(data, 5, n > 1600 ? 3 : n, f));
 	case 12: case 13: fill(data, n); data[n] = 0; OP("fputs", fputs(data, f));
-	case 14: case 15: r = !!fgets(data, n + 1, f); if (r) v = hex(data, strlen(data)); name = "fgets"; break;
+	case 14: case 15:
+		memset(data, 0xa5, n + 1);
+		r = !!fgets(data, n + 1, f);
+		if (r) v = hex(data, n + 1);
+		name = "fgets";
+		break;
 	case 16: r = getline(&line, &room, f); if (r > 0) v = hex(line, r); name = "getline"; break;
 	case 17: r = getdelim(&line, &room, 'e', f); if (r > 0) v = hex(line, r); name = "getdelim"; break;
 	case 18: OP("ungetc", ungetc('A' + rnd(26), f));
@@ -166,10 +171,29 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		/* musl calls the null write function of an unbuffered stdin. */
 		if (f == stdin && !__fbufsize(f)) { OP("fgetc", fgetc(f)); }
 		OP("fprintf", fprintf(f, "%s %d %*c\n", "text", (int)n, rnd(1200), 'x'));
-	case 33: { char w[64] = ""; int d = -1; r = fscanf(f, rnd(2) ? "%60s" : " %*[a-m]%d", w, &d); if (r == 1 && d == -1) v = hex(w, strlen(w)); name = "fscanf"; break; }
+	case 33: {
+		char w[61] = {0};
+		int d = -1;
+		if (rnd(2)) {
+			r = fscanf(f, "%60s", w);
+			if (r == 1) v = hex(w, sizeof w);
+		} else {
+			r = fscanf(f, " %*[a-m]%d", &d);
+			if (r == 1) v = hex(&d, sizeof d);
+		}
+		name = "fscanf";
+		break;
+	}
 	case 34: if (rnd(4)) { OP("fileno", fileno(f) == fd); } OP("fputwc", fputwc(rnd(2) ? 0xe9 : 0x3042, f));
 	case 35: if (rnd(4)) { fpos_t p; r = fgetpos(f, &p); if (!r) r = fsetpos(f, &p); name = "fpos"; break; } OP("fgetwc", fgetwc(f));
-	case 36: if (rnd(3)) { __fpurge(f); name = "fpurge"; break; } r = !!fgetws(wide, 1 + n % 100, f); if (r) v = hex(wide, wcslen(wide) * sizeof *wide); name = "fgetws"; break;
+	case 36:
+		if (rnd(3)) { __fpurge(f); name = "fpurge"; break; }
+		l = 1 + n % 100;
+		memset(wide, 0xa5, l * sizeof *wide);
+		r = !!fgetws(wide, l, f);
+		if (r) v = hex(wide, l * sizeof *wide);
+		name = "fgetws";
+		break;
 	case 37: if (rnd(3) || (fd < 0 && kind != COOKIE)) { OP("fgetc", fgetc(f)); }
 		mode = modes[rnd(6)];
 		f = freopen(rnd(3) ? other : 0, mode, f);
@@ -186,7 +210,17 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		 * The byte before it is then whatever the heap held if the character
 		 * never was in the buffer: without a buffer and with fmemopen. */
 		if (!__fbufsize(f) || kind == MEMORY) { OP("getwc", getwc(f)); }
-		{ int d = -1; wide[0] = 0; r = fwscanf(f, rnd(2) ? L"%60ls" : L" %*[a-m]%d", wide, &d); if (r == 1 && d == -1) v = hex(wide, wcslen(wide) * sizeof *wide); name = "fwscanf"; break; }
+		if (rnd(2)) {
+			wchar_t w[61] = {0};
+			r = fwscanf(f, L"%60ls", w);
+			if (r == 1) v = hex(w, sizeof w);
+		} else {
+			int d = -1;
+			r = fwscanf(f, L" %*[a-m]%d", &d);
+			if (r == 1) v = hex(&d, sizeof d);
+		}
+		name = "fwscanf";
+		break;
 	case 42: OP("getw", getw(f));
 	case 43: OP("putw", putw(n, f));
 	case 44: case 45:
@@ -206,13 +240,18 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 	case 50: case 51:
 		p = (char *)__freadptr(f, &l);
 		if (p) { r = l; v = hex(p, l); __freadptrinc(f, rnd(2) ? l : l / 2); }
+		else v = "null";
 		name = "freadptr";
 		break;
 	case 52: OP("getc_unlocked", rnd(2) ? getc_unlocked(f) : fgetc_unlocked(f));
 	case 53: OP("putc_unlocked", rnd(2) ? putc_unlocked('\n', f) : fputc_unlocked('u', f));
 	case 54: fill(data, n); data[n] = 0; OP("fputs_unlocked", rnd(2) ? fputs_unlocked(data, f) : fwrite_unlocked(data, 3, n / 3, f));
-	case 55: if (rnd(2)) { r = !!fgets_unlocked(data, n + 1, f); if (r) v = hex(data, strlen(data)); }
-		else r = fread_unlocked(data, 1, n, f), v = hex(data, r);
+	case 55:
+		if (rnd(2)) {
+			memset(data, 0xa5, n + 1);
+			r = !!fgets_unlocked(data, n + 1, f);
+			if (r) v = hex(data, n + 1);
+		} else r = fread_unlocked(data, 1, n, f), v = hex(data, r);
 		name = "fgets_unlocked";
 		break;
 	case 56: r = fflush_unlocked(f); if (!rnd(3)) clearerr_unlocked(f); name = "fflush_unlocked"; break;
@@ -315,7 +354,7 @@ static void sequence(unsigned seed, const char *dir)
 	case MEMORY:
 		/* Not size zero: musl then stores a byte outside of the object. */
 		extent = 1 + length();
-		area = rnd(4) ? data + 8192 : 0;
+		area = rnd(4) ? backing : 0;
 		if (area) {
 			fill(area, extent);
 			if (rnd(2)) area[rnd(extent)] = 0;
@@ -442,12 +481,13 @@ static void standard(unsigned seed, const char *dir)
 		} else {
 			ssize_t r;
 			close(pair[1]);
-			waitpid(child, &status, 0);
+			if (waitpid(child, &status, 0) != child) _exit(98);
 			while ((r = read(pair[0], all + got, sizeof all - got)) > 0) got += r;
 		}
 		close(pair[0]);
 		SAY("output %zu %s\n", got, hex(all, got));
-	} else waitpid(child, &status, 0);
+	} else if (waitpid(child, &status, 0) != child) _exit(98);
+	if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) _exit(98);
 	if (WIFEXITED(status) && WEXITSTATUS(status) >= 98) _exit(98);
 	SAY("status %x\n", status);
 	for (int i = 0; i < 3; i++) {
