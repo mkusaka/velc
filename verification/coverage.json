@@ -3529,7 +3529,7 @@
       "mb::multibyte::run",
       "mb::multibyte::widen"
     ],
-    "property": "Decode complete characters in a bounded destination, and check the whole-string cursor range and termination or output-bound condition.",
+    "property": "Decode complete characters within the destination bounds, check the whole-string cursor range and stop conditions, and count an initial C-locale string exactly without a destination.",
     "trust": "Mode, C array loans, error publication and the AArch64 vector operations.",
     "remaining": "Prove maximal consumption and exact aggregate output through the C entries."
   },
@@ -3585,7 +3585,7 @@
       "mb::multibyte::target",
       "mb::multibyte::narrow"
     ],
-    "property": "UTF-8 and C-mode encoding, destination bounds and an unchanged cursor in counting mode.",
+    "property": "UTF-8 and C-mode encoding, destination bounds, and the exact count or encoding error with an unchanged cursor in counting mode.",
     "trust": "Mode, C objects and errno publication.",
     "remaining": "Prove exact aggregate output, truncation and cursor publication through the C entries."
   },
@@ -3602,7 +3602,7 @@
       "mb::multibyte::target",
       "mb::multibyte::narrow_part"
     ],
-    "property": "UTF-8 and C-mode encoding within input and destination bounds, and an unchanged cursor in counting mode.",
+    "property": "UTF-8 and C-mode encoding within input and destination bounds, and the exact count or encoding error with an unchanged cursor in counting mode.",
     "trust": "Mode, C objects and errno publication.",
     "remaining": "Prove exact aggregate output and cursor selection through the C entry."
   },
