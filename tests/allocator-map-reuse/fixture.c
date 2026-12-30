@@ -143,6 +143,9 @@ int main(int argc,char **argv){
  if(!p||(reuse&&(uintptr_t)p!=medium))return 25;
  p[12287]=1;
  free(p);
+ // Leave just one cached mapping for fork: the child can start on another lane.
+ void *held[63];
+ for(unsigned i=0;i<63;i++)if(!(held[i]=malloc(4376)))return 53;
  p=malloc(4376);
  if(!p)return 8;
  uintptr_t known=(uintptr_t)p;
@@ -159,6 +162,7 @@ int main(int argc,char **argv){
  p=malloc(4376);
  if(!p||(reuse&&(uintptr_t)p!=known))return 12;
  free(p);
+ for(unsigned i=0;i<63;i++)free(held[i]);
  if(pthread_barrier_init(&barrier,NULL,4))return 17;
  pthread_t ids[4]; unsigned char tags[]={81,82,83,84};
  for(unsigned i=0;i<4;i++)if(pthread_create(ids+i,NULL,rotate,tags+i))return 13;

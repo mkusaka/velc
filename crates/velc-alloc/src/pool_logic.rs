@@ -518,8 +518,18 @@ pub(super) proof fn burst_idle_extent(a:int,b:int,c:int,d:int,e:int)
 #[inline(always)]
 pub(super) fn recycle_depth(i:usize)->(r:usize)
  requires i<5,
- ensures 0<r<=64, r==recycle_limit(i as int),
+ ensures 4<=r<=64, r==recycle_limit(i as int),
 {match i {0|1=>64,2=>8,3=>32,_=>4}}
+
+// Rotate just the first cache lines. Any lane can still reach every slot.
+#[inline(always)]
+pub(super) fn recycle_index(lane:usize, depth:usize, step:usize)->(j:usize)
+ requires lane<8, 4<=depth<=64, step<depth,
+ ensures j<depth,
+         j==if depth>=8 && step<8 {(lane+step)%8} else if step<4 {(lane+step)%4} else {step as int},
+{
+ if depth>=8 && step<8 {(lane+step)%8} else if step<4 {(lane+step)%4} else {step}
+}
 
 #[inline(always)]
 pub(super) fn recycle_slot(n:usize)->(r:Option<usize>)

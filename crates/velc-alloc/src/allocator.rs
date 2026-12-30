@@ -84,7 +84,7 @@ const fn row(Ghost(n): Ghost<int>) -> (r: [[Drawer; 8]; 8])
      eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n))]
 }
 
-// Only the prefix given by recycle_depth is used. Larger extents retain fewer pages.
+// Transpose the prefix so the starting positions lie a cache line apart.
 exec static RECYCLED: [[[Drawer; 8]; 8]; 5]
     ensures forall|i: int, j: int, k: int| 0 <= i < 5 && 0 <= j < 8 && 0 <= k < 8 ==>
         (#[trigger] RECYCLED[i][j][k]).len() == recycle_extent(i),
@@ -102,15 +102,17 @@ fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_
 {
     if reuse && !cfg!(velc_mmap_only) {
         if let Some(i) = super::pool_logic::recycle_slot(len) {
+            let lane = (super::pool::task() % 8) as usize;
             let depth = super::pool_logic::recycle_depth(i);
-            let mut j = 0usize;
-            while j < depth
-                invariant reuse, i < 5, depth <= 64, recycle_extent(i as int) == len,
-                decreases depth - j,
+            let mut step = 0usize;
+            while step < depth
+                invariant reuse, i < 5, lane < 8, 4 <= depth <= 64, recycle_extent(i as int) == len,
+                decreases depth - step,
             {
-                let (base, Tracked(mapping)) = RECYCLED[i][j / 8][j % 8].take();
+                let j = super::pool_logic::recycle_index(lane, depth, step);
+                let (base, Tracked(mapping)) = RECYCLED[i][j % 8][j / 8].take();
                 if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
-                j += 1;
+                step += 1;
             }
         }
     }
@@ -216,21 +218,23 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     let tracked mut mapping = block.whole();
     if !cfg!(velc_mmap_only) {
         if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
+            let lane = (super::pool::task() % 8) as usize;
             let depth = super::pool_logic::recycle_depth(i);
-            let mut j = 0usize;
-            while j < depth
+            let mut step = 0usize;
+            while step < depth
                 invariant
-                    i < 5, depth <= 64, depth == super::pool_logic::recycle_limit(i as int),
+                    i < 5, lane < 8, 4 <= depth <= 64, depth == super::pool_logic::recycle_limit(i as int),
                     recycle_extent(i as int) == h.mapped_len,
                     mapping.whole(h.base, h.mapped_len as int),
-                decreases depth - j,
+                decreases depth - step,
             {
+                let j = super::pool_logic::recycle_index(lane, depth, step);
                 assert(j < super::pool_logic::recycle_limit(i as int));
-                match RECYCLED[i][j / 8][j % 8].put(h.base, Tracked(mapping)) {
+                match RECYCLED[i][j % 8][j / 8].put(h.base, Tracked(mapping)) {
                     Ok(()) => return,
                     Err(_rest) => { proof { mapping = _rest.get(); } },
                 }
-                j += 1;
+                step += 1;
             }
         }
     }

@@ -2,7 +2,9 @@
 
 Only direct mappings with the original base plus a 32-byte user offset are
 eligible. Each slot holds one whole mapping. A full row unmaps the incoming
-mapping. A thread scans the row once, so concurrent calls can miss a slot.
+mapping. The first eight slots (four for 132 KiB) are 64 bytes apart. The task ID only chooses
+which to probe first. Each scan visits the row at most once, so concurrent
+calls can miss a slot.
 
 | Exact extent (KiB) | Slots before | Slots now | Maximum idle request (KiB) |
 | ---: | ---: | ---: | ---: |

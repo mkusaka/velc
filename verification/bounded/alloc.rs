@@ -109,7 +109,13 @@ fn drawer_limits() {
     let depths = [64, 64, 8, 32, 4];
     if let Some(i) = slot {
         assert_eq!(len, extents[i]);
-        assert_eq!(pool_logic::recycle_depth(i), depths[i]);
+        let depth = pool_logic::recycle_depth(i);
+        assert_eq!(depth, depths[i]);
+        let (lane, a, b): (usize, usize, usize) = kani::any();
+        kani::assume(lane < 8 && a < depth && b < depth);
+        let x = pool_logic::recycle_index(lane, depth, a);
+        let y = pool_logic::recycle_index(lane, depth, b);
+        assert!(x < depth && (a == b || x != y));
     } else {
         assert!(!matches!(len, 8192 | 20480 | 69632 | 36864 | 135168));
     }

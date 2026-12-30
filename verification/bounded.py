@@ -145,6 +145,7 @@ ROWS = [
      "pool::keeps_blocks_apart"),
     ("velc-alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
     ("velc-alloc", "pool_logic.rs", "3=>32,_=>4", "3=>32,_=>5", "pool::drawer_limits"),
+    ("velc-alloc", "pool_logic.rs", "\n if depth>=8 && step<8 {(lane+step)%8}", "\n if depth>=8 && step<8 {lane}", "pool::drawer_limits"),
     ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
     ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
     ("avl", "standalone.rs", "(parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), ", "(parent, changed, ", "delete_from_any_tree"),
