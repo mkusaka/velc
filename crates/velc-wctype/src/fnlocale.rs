@@ -302,10 +302,7 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
 #[inline(never)]
-fn set(p: &[u8], c: i32, f: i32, named: bool) -> bool {
-    if named {
-        return class(p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]), c, f);
-    }
+fn set(p: &[u8], c: i32, f: i32) -> bool {
     if let Some(hit) = simple_range(p, c, f) {
         return hit;
     }
@@ -371,7 +368,12 @@ fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
             Some(r) => r,
             None => w == fold(c, flags),
         },
-        Key::Set | Key::NamedClass => set(p, c, fold(c, flags), k == Key::NamedClass),
+        Key::Set => set(p, c, fold(c, flags)),
+        Key::NamedClass => class(
+            p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]),
+            c,
+            fold(c, flags),
+        ),
         _ => false,
     }
 }
