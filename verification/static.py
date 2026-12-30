@@ -14,6 +14,10 @@ import re
 import sys
 
 CRATES = Path(__file__).resolve().parents[1] / "crates"
+SPAWN_ENTRIES = ("posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
+                 "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
+                 "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
+                 "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy posix_spawn_file_actions_init")
 units = {
     "cryptmd5": (45, {"legacy": "padding_position step crypt formatted value healthy __crypt_md5", "common": "encode Line::push Line::append Line::digits Line::close Line::groups", "digest": "clear"}),
     "cryptsha256": (71, {"": "pad_plan schedule_indices compress last Sha::update Sha::finish __crypt_sha256",
@@ -23,10 +27,10 @@ units = {
                          "sha": "begins digits salt parse repeat hash formatted crypt healthy answer",
                          "common": "encode Line::push Line::append Line::digits Line::close Line::groups Line::number", "digest": "clear"}),
     "posixmq": (8, {"": "number name_skip word open_args io_args error result"}),
-    "makeshim": (6, {"":"index cap give"}),
+    "makeshim": (8, {"":"index cap give ctermid_bytes ctermid"}),
     "inotify": (7, {"": "number word mask_bits err retry result"}),
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
-    "mntent": (18, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate"}),
+    "mntent": (20, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate hasmntopt"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
     "textdomain": (2, {"":"choose_domain domain_count"}),
     "pleval": (19, {"": "span_at",
@@ -54,7 +58,7 @@ units = {
     "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
-    "search": (50, {"": "index threshold checked_span slots hash_step probe_step queue_plan",
+    "search": (52, {"": "index threshold checked_span slots hash_step probe_step queue_plan insque remque",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
                     "array": "Array::at first find enter"}),
@@ -103,7 +107,7 @@ units = {
         "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close"}),
-    "termios": (27, {"": "errno_from speed_get patch speed_set raw_flags attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
+    "termios": (30, {"": "errno_from speed_get patch speed_set raw_flags cfgetispeed cfgetospeed cfmakeraw attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
     "bessel0": (5, {"":"bessel0_band bessel1_signed bessel0_band32 bessel1f_phase"}),
@@ -111,7 +115,7 @@ units = {
     "lgammar": (1, {"":"lgammar_quadrant"}),
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
-    "wctype": (28, {"": "route advance mid btow wtob bit shifted direction find", "case_strings": "fold_delta match_step more_same"}),
+    "wctype": (34, {"": "route advance mid btow wtob bit shifted direction find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (57, {
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
@@ -144,8 +148,8 @@ units = {
     "procfd": (15, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
     "thread_meta": (35, {"nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
-    "spawn": (47, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result",
-                    "actions": "Held::whole plain init destroy block add Walk::new Walk::next Step::order Step::path",
+    "spawn": (63, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result " + SPAWN_ENTRIES,
+                    "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread_unit": (44, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
     "wait": (174, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
@@ -190,9 +194,9 @@ units = {
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset unchanged answer rule_year summer_east")}),
-    "civil": (27, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
+    "civil": (28, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
                         "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
-                        "date_at decompose encode_fields fits_int32 legacy_year legacy_month __month_to_secs")}),
+                        "date_at decompose encode_fields fits_int32 legacy_year legacy_month __month_to_secs __year_to_secs")}),
     "fsmeta": (26, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
     "vector": (25, {"checks": ("raw_errno i64_word count_word floor32 offset_words positional_write retry_old "
@@ -206,7 +210,7 @@ units = {
         "ether": "parse read_address write_address ether_line ether_ntohost ether_hostton",
         "sockets": "ret install_flags connected",
         "ip": "read_address write_text write4 write6 htons ntohs htonl ntohl",
-        "wire": "decode16 decode32 encode16 encode32 load16 load32 store16 store32",
+        "wire": "decode16 decode32 encode16 encode32 load16 load32 ns_put16 ns_put32",
         "wire_names": "octets target skip usable label expand message",
         "sockmark":"mark_result at_mark",
         "query": "query_fields time_id finish_packet question now",
@@ -219,9 +223,9 @@ units = {
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
         "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
     }),
-    "dirfd": (56, {
+    "dirfd": (58, {
         "io": "break_query",
-        "directory": "next", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
+        "directory": "next dirfd telldir", "names": "Names::new Names::count Names::enlarge Names::push Names::discard Names::give",
         "scan": "get_plan selected finish_error collect",
         "lifecycle": ("initial descriptor position state discard refill advance take_close "
                       "seek_call seek_complete identity_call unsigned_id signed_id"),
@@ -299,9 +303,9 @@ units = {
                    "micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
     "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
-    "intparse": (53, {
+    "intparse": (55, {
         "scanner": "observe space decode digit_in leading prefix sign_bits scan",
-        "": "associate store_end report a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+        "": "associate store_end report a64l a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
 # A permission may only appear from nothing where a trusted body says so.
@@ -317,7 +321,7 @@ conjured = {
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
     ("ldso", "tables"): 3, ("ldso", "records"): 5, ("ldso", "shelf"): 3, ("ldso", "mapping"): 1,
     ("ldso", "stores"): 2, ("ldso", "audit"): 1,
-    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 4, ("avl", "tree"): 6, ("search", "table"): 5,
+    ("aio", "list"): 8, ("aio", "standalone"): 3, ("spawn", "actions"): 3, ("avl", "tree"): 6, ("search", "table"): 5,
 }
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
@@ -383,7 +387,7 @@ trust = {
     # An array of the call, getgrouplist, and the change in every thread.
     ("setxid", "standalone"): {"ask", "assign", "ask_array", "assign_array"},
     # The memory that malloc gives, the object of the C caller, and its list.
-    ("spawn", "actions"): {"Actions", "obtain", "release", "field", "kept", "lent"},
+    ("spawn", "actions"): {"Actions", "obtain", "release", "kept", "lent"},
     # System calls, and what execve takes. The child uses nothing else.
     ("spawn", "child"): {"ask", "handled", "handler", "set_handler", "open", "chdir", "set_mask", "search", "execute"},
     # The functions of the C caller, and its tree.
@@ -537,8 +541,8 @@ WORDS = re.compile(r"verifier::\w+|\w*assume\w*|\badmit\b|\b(?:axiom|uninterp)\b
 crate_words = {
     "velc-net/src/protocol.rs": {"unsafe": 18},
     "velc-c/src/netdb.rs": {"unsafe": 16, "no_mangle": 6, "extern": 6},
-    "velc-misc/src/subopt.rs": {"unsafe": 9},
-    "velc-c/src/stdlib.rs": {"unsafe": 42, "no_mangle": 15, "extern": 15, "link_section": 1},
+    "velc-misc/src/subopt.rs": {"unsafe": 1},
+    "velc-c/src/stdlib.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 40, "no_mangle": 15, "extern": 15, "link_section": 1},
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
@@ -547,7 +551,7 @@ crate_words = {
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
     "velc-thread/src/process.rs": {"unsafe": 4, "extern": 1, "global_asm!": 1, "export_name": 1},
-    "velc-os/src/rng.rs": {"unsafe": 25, "asm!": 1},
+    "velc-os/src/rng.rs": {"unsafe": 22, "asm!": 1},
     "velc-thread/src/jump.rs": {"verifier::external_body": 2, "unsafe": 5, "asm!": 1, "extern": 1},
     "velc-c/src/setjmp.rs": {"unsafe": 6, "extern": 2, "no_mangle": 2, "verifier::assume_unsupported_attributes": 2, "global_asm!": 2, "include_str!": 2},
     "velc-thread/src/signal.rs": {"unsafe": 31, "extern": 2, "global_asm!": 2, "asm!": 5, "no_mangle": 3, "assume_init": 1},
@@ -723,13 +727,13 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-alloc", "aarch64"): (126, ALLOC), ("velc-alloc", "x86_64"): (126, ALLOC),
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
-                **{("velc-os", m): (16, "rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
+                **{("velc-os", m): (17, "rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
                 ("velc-math", "aarch64"): (327, MATH),
                 ("velc-math", "x86_64"): (368, MATH + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (6, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room") for m in ("aarch64", "x86_64")},
-                **{("velc-misc", m): (6, "subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
+                **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (59, ENTRIES + " pthread::write_defaults") for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (61, ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand_r") for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -907,7 +911,12 @@ def check_file(owner, path, prefix):
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             plain = [name for name in funcs if name in PLAIN_ATTR.split()] if prefix == "velc-c" else []
+            if owner == "intparse":
+                plain = [name for name in funcs if name == "a64l"]
             funcs = [name for _, name in pairs] + plain
+        if owner == "spawn":
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
+                                r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
         if owner == "net_unit" and path.stem in ("ip", "ether"):
             section = r'unsafe\(link_section = "\.text\.velc\.(\w+)"\)'
             if path.stem == "ip":
@@ -919,21 +928,27 @@ def check_file(owner, path, prefix):
                          "utmp": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx"}.get(path.stem, ""),
             "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
                       "res_state": "res_init"}.get(path.stem, ""),
-            "civil": "__month_to_secs",
+            "civil": "__month_to_secs __year_to_secs",
+            "spawn": SPAWN_ENTRIES,
+            "dirfd": "dirfd telldir",
+            "makeshim": "ctermid",
+            "search": "insque remque",
+            "wctype": "wctype wctrans __wctype_l __wctrans_l",
+            "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
-                    "legacy": "inet_makeaddr inet_lnaof inet_netof"}.get(path.stem, ""),
+                    "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
             "velc-alloc": "malloc free malloc_usable_size",
             "velc-c": {"complex": "crealf creal cimagf cimag",
                        "errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,
-                       "math": "nan nanf",
+                       "stdlib": "getsubopt rand_r", "math": "nan nanf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",
-            "termios": "__ptsname_r",
+            "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",

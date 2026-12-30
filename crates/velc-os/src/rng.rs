@@ -11,15 +11,16 @@ spec fn reseeded(seed: u32) -> int { (seed as int - 1) % 0x100000000 }
 spec fn next64(state: u64) -> int {
     (6364136223846793005int * state as int + 1) % 0x10000000000000000
 }
-spec fn next32(state: u32) -> int {
+#[inline(always)]
+pub open spec fn next32(state: u32) -> int {
     (1103515245int * state as int + 12345) % 0x100000000
 }
-spec fn stage1(x:u32)->u32 {x ^ (x >> 11)}
-spec fn stage2(x:u32)->u32 {x ^ ((x << 7) & 0x9d2c5680)}
-spec fn stage3(x:u32)->u32 {x ^ ((x << 15) & 0xefc60000)}
-spec fn tempered(x:u32)->u32 {
-    let y=stage3(stage2(stage1(x)));
-    y ^ (y >> 18)
+#[inline(always)]
+pub open spec fn tempered(s:u32)->u32 {
+    let x = s ^ (s >> 11);
+    let y = x ^ ((x << 7) & 0x9d2c5680);
+    let z = y ^ ((y << 15) & 0xefc60000);
+    z ^ (z >> 18)
 }
 
 #[inline(always)]
@@ -81,14 +82,15 @@ pub fn rand() -> i32 {
     }
 }
 
-/// # Safety
-/// `seed` must refer to one aligned initialized writable unsigned,
-/// exclusively accessed by the caller for this invocation.
+verus! {
 #[inline]
-pub unsafe fn rand_r(seed: *mut u32) -> i32 {
-    let next = advance_r(unsafe { seed.read() });
-    unsafe { seed.write(next) };
+pub fn rand_r(seed: &mut u32) -> (r: i32)
+    ensures *final(seed) == next32(*old(seed)), r == tempered(*final(seed)) as int / 2,
+{
+    let next = advance_r(*seed);
+    *seed = next;
     output_r(next)
+}
 }
 
 // Separate state from rand/random. The pinned ABI's seed buffers and global

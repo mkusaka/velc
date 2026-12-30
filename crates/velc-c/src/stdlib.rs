@@ -1,6 +1,8 @@
 use core::ffi::c_char;
-use velc_base::environment;
+use velc_base::{caller::Cells, environment};
+use velc_misc::subopt;
 use velc_os::rng;
+use vstd::{prelude::*, raw_ptr::PointsTo};
 
 /// # Safety
 /// The name and the live environ vector must contain stable, terminated C
@@ -21,16 +23,56 @@ pub unsafe extern "C" fn secure_getenv(name: *const c_char) -> *mut c_char {
     unsafe { environment::secure_getenv(name) }
 }
 
+const _: () = {
+    assert!(size_of::<Ghost<int>>() == 0);
+    assert!(size_of::<Ghost<Seq<int>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<*mut u8>>>() == 0);
+    assert!(size_of::<Tracked<&mut Cells<u8>>>() == 0);
+    assert!(size_of::<Tracked<&Cells<*mut u8>>>() == 0);
+    assert!(size_of::<Tracked<&Map<int, &Cells<u8>>>>() == 0);
+};
+
+verus! {
 /// # Safety
-/// Input is a writable C string, keys a readable NULL-terminated pointer
-/// array of readable C strings, and opt/value writable pointer slots.
+/// The caller lends the writable option string and separate cursor and output slots,
+/// and shares the null-terminated key table and its (possibly repeated) strings.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getsubopt(
-    opt: *mut *mut c_char,
-    keys: *const *mut c_char,
-    value: *mut *mut c_char,
-) -> i32 {
-    unsafe { velc_misc::subopt::getsubopt(opt, keys, value) }
+    opt: &mut *mut u8, keys: *const *mut u8, value: *mut *mut u8,
+    Tracked(out): Tracked<&mut PointsTo<*mut u8>>,
+    Ghost(n): Ghost<int>, Tracked(bytes): Tracked<&mut Cells<u8>>,
+    Tracked(table): Tracked<&Cells<*mut u8>>, Ghost(lengths): Ghost<Seq<int>>,
+    Tracked(names): Tracked<&Map<int, &Cells<u8>>>,
+) -> (r: i32)
+    requires old(out).ptr() == value, subopt::dictionary(keys, *table, lengths, *names),
+        velc_base::caller::holds(*old(bytes), *old(opt), n + 1), velc_base::caller::ends(*old(bytes), n),
+    ensures -1 <= r < lengths.len(), final(out).ptr() == value, final(out).is_init(),
+        r == -1 ==> final(out).value()@.addr == 0,
+        final(out).value()@.addr != 0 ==> (*old(opt))@.addr < final(out).value()@.addr <= (*old(opt))@.addr + n,
+        (*old(opt))@.addr <= (*final(opt))@.addr <= (*old(opt))@.addr + n,
+        velc_base::caller::holds(*final(bytes), *old(opt), n + 1),
+        ({
+            let p = *old(opt);
+            let at = subopt::cut(velc_base::caller::content(*old(bytes), n));
+            let token = velc_base::caller::content(*old(bytes), at);
+            &&& subopt::separator(velc_base::caller::content(*old(bytes), n), at)
+            &&& *final(opt) == p.with_addr((p@.addr + if at < n { at + 1 } else { n }) as usize)
+            &&& velc_base::caller::ends(*final(bytes), at)
+            &&& forall|j: int| 0 <= j <= n && j != at ==> #[trigger] final(bytes).map[j] == old(bytes).map[j]
+            &&& forall|j: int| 0 <= j < lengths.len() && j <= i32::MAX && (r == -1 || j < r)
+                ==> !#[trigger] subopt::hit(token, *names, lengths, j)
+            &&& r >= 0 ==> subopt::hit(token, *names, lengths, r as int)
+            &&& final(out).value() == if r >= 0 && lengths[r as int] < at {
+                p.with_addr((p@.addr + lengths[r as int] + 1) as usize)
+            } else { core::ptr::null_mut() }
+        }),
+{
+    // SAFETY: the same loans and preconditions as the entry.
+    unsafe { subopt::getsubopt(opt, keys, value, Tracked(out), Ghost(n), Tracked(bytes),
+                               Tracked(table), Ghost(lengths), Tracked(names)) }
+}
 }
 
 #[unsafe(no_mangle)]
@@ -43,12 +85,14 @@ pub extern "C" fn rand() -> i32 {
     rng::rand()
 }
 
-/// # Safety
-/// `seed` must refer to one aligned initialized writable unsigned,
-/// exclusively accessed by the caller for this invocation.
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rand_r(seed: *mut u32) -> i32 {
-    unsafe { rng::rand_r(seed) }
+pub extern "C" fn rand_r(seed: &mut u32) -> (r: i32)
+    ensures *final(seed) == rng::next32(*old(seed)), r == rng::tempered(*final(seed)) as int / 2,
+{
+    rng::rand_r(seed)
+}
 }
 
 /// # Safety

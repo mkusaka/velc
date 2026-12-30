@@ -2316,6 +2316,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::dirfd",
       "dirfd::lifecycle::descriptor"
     ],
     "property": "Return current descriptor from live directory state.",
@@ -2328,6 +2329,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::telldir",
       "dirfd::lifecycle::position"
     ],
     "property": "Current logical position, including seek failures.",
@@ -2665,6 +2667,7 @@
     "classification": "checked-logic",
     "anchors": [
       "civil::__month_to_secs",
+      "civil::__year_to_secs",
       "civil::legacy_month",
       "civil::legacy_year",
       "civil::fits_int32",
@@ -4176,21 +4179,21 @@
   },
   {
     "symbols": [
-      "posix_spawnattr_getflags",
-      "posix_spawnattr_setflags"
+      "posix_spawn_file_actions_init"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "spawn::flags_valid"
+      "spawn::posix_spawn_file_actions_init",
+      "spawn::actions::init"
     ],
-    "property": "Accepted attribute flag encoding, independent of executable support.",
-    "trust": "Valid opaque LP64 attributes.",
-    "remaining": "Prove attribute physical writes."
+    "property": "The caller's head field is initialized to null and the empty list is well formed.",
+    "trust": "Writable head at the checked native offset.",
+    "remaining": "Compose the list permission with subsequent calls."
   },
   {
     "symbols": [
-      "posix_spawn_file_actions_destroy",
-      "posix_spawn_file_actions_init",
+      "posix_spawnattr_getflags",
+      "posix_spawnattr_setflags",
       "posix_spawnattr_destroy",
       "posix_spawnattr_getpgroup",
       "posix_spawnattr_getschedparam",
@@ -4204,9 +4207,35 @@
       "posix_spawnattr_setsigdefault",
       "posix_spawnattr_setsigmask"
     ],
+    "classification": "checked-logic",
+    "anchors": [
+      "spawn::flags_valid",
+      "spawn::posix_spawnattr_init",
+      "spawn::posix_spawnattr_destroy",
+      "spawn::posix_spawnattr_getflags",
+      "spawn::posix_spawnattr_setflags",
+      "spawn::posix_spawnattr_getpgroup",
+      "spawn::posix_spawnattr_setpgroup",
+      "spawn::posix_spawnattr_getsigdefault",
+      "spawn::posix_spawnattr_setsigdefault",
+      "spawn::posix_spawnattr_getsigmask",
+      "spawn::posix_spawnattr_setsigmask",
+      "spawn::posix_spawnattr_getschedparam",
+      "spawn::posix_spawnattr_setschedparam",
+      "spawn::posix_spawnattr_getschedpolicy",
+      "spawn::posix_spawnattr_setschedpolicy"
+    ],
+    "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
+    "trust": "Native initialized attributes for accessors and distinct writable outputs.",
+    "remaining": "Composition with the child process."
+  },
+  {
+    "symbols": [
+      "posix_spawn_file_actions_destroy"
+    ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Finite C comparisons on supported attribute/action operations; scheduler accessors mirror pinned ENOSYS.",
+    "property": "Finite C comparisons on destruction of file actions.",
     "trust": "No machine claim on these C entry points.",
     "remaining": "Prove pointer projections and lifecycle of opaque action list."
   },
@@ -4231,12 +4260,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "c::stdlib::rand_r",
+      "os::rng::rand_r",
       "os::rng::advance_r",
       "os::rng::output_r"
     ],
     "property": "Exact 32-bit congruence and unsigned shift/mask tempering.",
-    "trust": "Caller-provided aligned exclusive seed and unsafe load/store.",
-    "remaining": "Refine C allocation model through verified seed observation and writeback."
+    "trust": "Caller lends one initialized exclusive seed.",
+    "remaining": "Nothing beyond the caller's borrow."
   },
   {
     "symbols": [
@@ -5165,34 +5196,6 @@
   },
   {
     "symbols": [
-      "__wctrans_l"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
-      "__wctype_l"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
       "btowc"
     ],
     "classification": "checked-logic",
@@ -5795,59 +5798,39 @@
   },
   {
     "symbols": [
-      "wctrans"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
+      "wctrans",
+      "__wctrans_l",
       "wctrans_l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "wctype::descriptor::same",
       "wctype::descriptor::first",
-      "wctype::descriptor::value"
+      "wctype::descriptor::value",
+      "wctype::wctrans",
+      "wctype::__wctrans_l"
     ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
+    "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
+    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
     "symbols": [
-      "wctype"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
+      "wctype",
+      "__wctype_l",
       "wctype_l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "wctype::descriptor::same",
       "wctype::descriptor::first",
-      "wctype::descriptor::value"
+      "wctype::descriptor::value",
+      "wctype::wctype",
+      "wctype::__wctype_l"
     ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
+    "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
+    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
     "symbols": [
@@ -5984,6 +5967,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfgetispeed",
       "termios::speed_get"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -5996,6 +5980,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfgetospeed",
       "termios::speed_get"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -6008,6 +5993,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfmakeraw",
       "termios::raw_flags"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -6640,11 +6626,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "search::insque",
       "search::queue_plan"
     ],
-    "property": "Pointer-nullness decisions for queue updates; no raw frame theorem.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Initialize both links and splice into the supplied neighbours, preserving every other link.",
+    "trust": "Writable item and exclusive live neighbours, if any.",
+    "remaining": "Global list order over a sequence of operations."
   },
   {
     "symbols": [
@@ -6679,11 +6666,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "search::remque",
       "search::queue_plan"
     ],
-    "property": "Pointer-nullness decisions for queue updates; no raw frame theorem.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Redirect the two neighbouring links if present and preserve every other link.",
+    "trust": "Exclusive live node and live neighbours, if any.",
+    "remaining": "Global list order over a sequence of operations."
   },
   {
     "symbols": [
@@ -8209,6 +8197,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "mntent::hasmntopt",
       "mntent::option_delim",
       "mntent::prefix",
       "mntent::locate"
@@ -8396,7 +8385,7 @@
     ],
     "anchors": [
       "net_unit::wire::encode16",
-      "net_unit::wire::store16"
+      "net_unit::wire::ns_put16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8409,7 +8398,7 @@
     ],
     "anchors": [
       "net_unit::wire::encode32",
-      "net_unit::wire::store32"
+      "net_unit::wire::ns_put32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8554,11 +8543,13 @@
       "misc::subopt::first",
       "misc::subopt::cursor",
       "misc::subopt::prefix",
-      "misc::subopt::match_key"
+      "misc::subopt::match_key",
+      "misc::subopt::getsubopt",
+      "c::stdlib::getsubopt"
     ],
-    "property": "Verified first token separator, exact next cursor, key match and value offset bounds.",
-    "trust": "Raw C pointer and buffer ownership, null-terminated pointer array and exact primitive copies.",
-    "remaining": "No complete C pointer lifetime proof."
+    "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
+    "trust": "The caller lends the string, pointer slots, table and key strings; the existing text helpers expose slices.",
+    "remaining": "Physical lifetime and separation of the caller's writable objects."
   },
   {
     "symbols": [
@@ -8654,11 +8645,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "makeshim::ctermid",
       "makeshim::ctermid_bytes"
     ],
     "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; null returns read-only static storage.",
-    "trust": "C caller supplies nine exclusive writable bytes for the non-null case; actual raw write and lifetime of the read-only static image.",
-    "remaining": "No actual access to a terminal, discovery, kernel claim, or mechanized raw-pointer proof."
+    "trust": "C caller supplies nine exclusive writable bytes for the non-null case.",
+    "remaining": "No actual access to a terminal, discovery or kernel claim."
   },
   {
     "symbols": [
@@ -9697,6 +9689,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "intparse::a64l",
       "intparse::a64_digit",
       "intparse::a64_glyph",
       "intparse::a64_split",

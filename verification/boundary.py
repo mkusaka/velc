@@ -14,11 +14,23 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
+    "crates/velc-wctype/src/standalone.rs": "wctype wctrans __wctype_l __wctrans_l",
+    "crates/velc-c/src/stdlib.rs": "getsubopt rand_r",
+    "crates/velc-mntent/src/standalone.rs": "hasmntopt",
+    "crates/velc-search/src/standalone.rs": "insque remque",
+    "crates/velc-makeshim/src/standalone.rs": "ctermid",
+    "crates/velc-dirfd/src/directory.rs": "dirfd telldir",
+    "crates/velc-spawn/src/standalone.rs": (
+        "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
+        "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
+        "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
+        "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy posix_spawn_file_actions_init"),
     "crates/velc-netdb/src/reference_empty.rs": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
     "crates/velc-netdb/src/res_state.rs": "res_init",
     "crates/velc-accounts/src/reference_empty.rs": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
     "crates/velc-accounts/src/utmp.rs": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
-    "crates/velc-civil/src/standalone.rs": "__month_to_secs",
+    "crates/velc-civil/src/standalone.rs": "__month_to_secs __year_to_secs",
+    "crates/velc-net_unit/src/wire.rs": "ns_put16 ns_put32",
     "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag",
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
@@ -55,13 +67,13 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-crypt/src/blowfish.rs": "__crypt_blowfish",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-setxid/src/standalone.rs": "initgroups",
-    "crates/velc-termios/src/standalone.rs": "__ptsname_r",
+    "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
     "crates/velc-linux/src/path.rs": "getcwd realpath",
     "crates/velc-c/src/string.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "crates/velc-wintparse/src/standalone.rs": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax",
+    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax a64l",
 }
 ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
@@ -432,7 +444,10 @@ def inspect(path, data):
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
-            if path in (
+            if path == "crates/velc-intparse/src/standalone.rs" and tail.startswith('pub unsafe extern "C" fn a64l('):
+                if first.strip() != "#[unsafe(no_mangle)]":
+                    raise ValueError(f"unexpected a64l marking in {path}")
+            elif path in (
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
                 "crates/velc-netdb/src/reference_empty.rs",
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
@@ -452,12 +467,13 @@ def inspect(path, data):
                 if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
                 tail = tail[m.end():]
-            if path == "crates/velc-integer/src/lib.rs":
-                names = {"labs","llabs","imaxabs","ldiv","lldiv","imaxdiv","ffsl","ffsll"}
+            if path in ("crates/velc-integer/src/lib.rs", "crates/velc-spawn/src/standalone.rs"):
+                names = ({"posix_spawnattr_getschedparam", "posix_spawnattr_setschedparam", "posix_spawnattr_getschedpolicy"}
+                         if "velc-spawn" in path else {"labs","llabs","imaxabs","ldiv","lldiv","imaxdiv","ffsl","ffsll"})
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():] if m else tail.lstrip())
                 if not decl or ((decl[1] in names) != bool(m)) or (m and m[1] != decl[1]):
-                    raise ValueError(f"unexpected scalar integer entry section/name in {path}")
+                    raise ValueError(f"unexpected entry section/name in {path}")
                 if m:
                     tail=tail[m.end():]
             destination = linked

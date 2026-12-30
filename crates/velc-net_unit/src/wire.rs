@@ -1,8 +1,16 @@
 //! In-memory legacy DNS integer encodings. No resolver or transport.
 #[cfg(verus_keep_ghost)]
 use super::caller::lendable;
-use super::caller::{Room, at, bytes};
-use vstd::prelude::*;
+use super::caller::{at, bytes};
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
+
+const _: () = {
+    assert!(size_of::<Tracked<&mut PointsTo<[u8; 2]>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<[u8; 4]>>>() == 0);
+};
 verus! {
 #[inline(always)]
 pub(super) fn decode16(a:u8,b:u8)->(r:u32)
@@ -68,31 +76,35 @@ unsafe fn load32(p: *const u8) -> u64
     let s = unsafe { bytes(p, 4) };
     decode32(*at(s, 0), *at(s, 1), *at(s, 2), *at(s, 3)) as u64
 }
+
 /// # Safety
-/// As for `ns_put16`.
-#[inline(always)]
-unsafe fn store16(x: u32, p: *mut u8)
-    requires lendable(p, 2),
+/// The caller lends two writable bytes, not necessarily initialized or word-aligned.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ns_put16(x: u32, p: *mut u8, Tracked(out): Tracked<&mut PointsTo<[u8; 2]>>)
+    requires old(out).ptr() == p as *mut [u8; 2],
+    ensures final(out).ptr() == old(out).ptr(), final(out).is_init(),
+        256 * final(out).value()[0] as int + final(out).value()[1] as int == (x as int) % 65536,
 {
     let (a, b) = encode16(x);
-    // SAFETY: caller contract.
-    let mut out = unsafe { Room::new(p, 2) };
-    out.set(0, a);
-    out.set(1, b);
+    ptr_mut_write(p as *mut [u8; 2], Tracked(out), [a, b]);
 }
+
 /// # Safety
-/// As for `ns_put32`.
-#[inline(always)]
-unsafe fn store32(x: u64, p: *mut u8)
-    requires lendable(p, 4),
+/// The caller lends four writable bytes, not necessarily initialized or word-aligned.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ns_put32(x: u64, p: *mut u8, Tracked(out): Tracked<&mut PointsTo<[u8; 4]>>)
+    requires old(out).ptr() == p as *mut [u8; 4],
+    ensures final(out).ptr() == old(out).ptr(), final(out).is_init(), {
+        let v = final(out).value();
+        0x1000000 * v[0] as int + 0x10000 * v[1] as int + 256 * v[2] as int + v[3] as int == (x as int) % 0x100000000
+    },
 {
     let (a, b, c, d) = encode32(x);
-    // SAFETY: caller contract.
-    let mut out = unsafe { Room::new(p, 4) };
-    out.set(0, a);
-    out.set(1, b);
-    out.set(2, c);
-    out.set(3, d);
+    ptr_mut_write(p as *mut [u8; 4], Tracked(out), [a, b, c, d]);
 }
 }
 /// # Safety
@@ -108,18 +120,4 @@ pub unsafe extern "C" fn ns_get16(p: *const u8) -> u32 {
 pub unsafe extern "C" fn ns_get32(p: *const u8) -> u64 {
     // SAFETY: the same contract.
     unsafe { load32(p) }
-}
-/// # Safety
-/// p points to two writable bytes. Only the low 16 bits are encoded.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ns_put16(x: u32, p: *mut u8) {
-    // SAFETY: the same contract.
-    unsafe { store16(x, p) }
-}
-/// # Safety
-/// p points to four writable bytes. Only the low 32 bits of unsigned long are encoded.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ns_put32(x: u64, p: *mut u8) {
-    // SAFETY: the same contract.
-    unsafe { store32(x, p) }
 }
