@@ -343,7 +343,7 @@ impl Spec {
         if self.flags&LEFT==0 {out.repeat(b' ',pad)?;}
         out.bytes(prefix)?;
         out.repeat(b'0',fill)?;
-        // For zero, musl sends the whole precision as padding in one stream piece.
+        // For zero, musl sends the digit with the padding of the precision, in the same run.
         if zeros!=0 && digits.len()==1 && digits[0]==b'0' && out.is_stream() {
             out.repeat(b'0',zeros+1)?;
             assert(spread(b'0',zeros+1)=~=spread(b'0',zeros as int)+wide(digits@));

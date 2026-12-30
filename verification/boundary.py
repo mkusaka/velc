@@ -212,7 +212,7 @@ def files():
                 "crates/velc-rt/src/check.sh", "Cargo.toml", "Cargo.lock", "crates/velc-base/Cargo.toml", "rust-toolchain.toml", "Makefile",
                 "tools/checkpoint.py", "verification/negative.sh", "tools/velc-cc", "tests/sdk/abi.py", "tests/sdk/check.sh", "tests/sdk/demo.c", "tests/sdk/atomics.c", "tests/sdk/atomics.sh",
                 "tests/sdk/atomic-wide-negative.c", "tests/sdk/atomics.md",
-                "tests/leaves.sh", "tests/static.sh", "tests/partial.py", "tests/dirfd/guard_probe.rs",
+                "tests/leaves.sh", "tests/static.sh", "tests/partial.py", "tests/strings/differential_ext.c", "tests/dirfd/guard_probe.rs",
                 "tools/get-busybox.sh", "tools/get-libc-test.sh", "tests/apps/busybox.sh", "tests/apps/busybox_cases.py",
                 "tests/apps/busybox_wide.py", "tests/apps/busybox_runtime_wide.py", "tests/apps/busybox-wide-profile.json", "tests/apps/rust_linker.py", "tests/apps/rust-std.sh",
                 "tests/apps/workload.rs", "tests/apps/hello.rs", "tests/apps/process.rs",
