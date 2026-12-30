@@ -107,15 +107,45 @@ enum Key {
 fn at(p: &[u8], i: usize) -> u8 {
     p.get(i).copied().unwrap_or(0)
 }
-fn special(p: &[u8], i: usize) -> Option<(u8, usize)> {
-    let k = at(p, i + 1);
-    if at(p, i) != b'[' || !matches!(k, b':' | b'.' | b'=') {
-        return None;
-    }
+verus! {
+spec fn named_open(p: Seq<u8>, i: int) -> bool {
+    &&& 0 <= i && i + 1 < p.len()
+    &&& p[i] == b'['
+    &&& (p[i + 1] == b':' || p[i + 1] == b'.' || p[i + 1] == b'=')
+}
+
+spec fn named_end(p: Seq<u8>, i: int, j: int) -> bool {
+    &&& i + 2 <= j && j + 1 < p.len()
+    &&& p[j] == p[i + 1] && p[j + 1] == b']'
+}
+
+#[inline(never)]
+fn special(p: &[u8], i: usize) -> (r: Option<(u8, usize)>)
+    ensures match r {
+        Some((k, j)) => named_open(p@, i as int)
+            && k == p@[i as int + 1] && named_end(p@, i as int, j as int)
+            && forall|a: int| a < j ==> !#[trigger] named_end(p@, i as int, a),
+        None => !named_open(p@, i as int)
+            || forall|a: int| !#[trigger] named_end(p@, i as int, a),
+    },
+{
+    let n = p.len();
+    if i >= n || *caller::at(p, i) != b'[' || n - i < 4 { return None; }
+    let k = *caller::at(p, i + 1);
+    if k != b':' && k != b'.' && k != b'=' { return None; }
     // The name may be empty: `[::]` is complete.
-    let data = p.get(i + 2..)?;
-    let offset = data.windows(2).position(|pair| pair == [k, b']'])?;
-    Some((k, i + 2 + offset))
+    let mut j = i + 2;
+    while j + 1 < n
+        invariant i + 2 <= j < n == p.len(), named_open(p@, i as int), k == p@[i as int + 1],
+            forall|a: int| a < j ==> !#[trigger] named_end(p@, i as int, a),
+        decreases n - j,
+    {
+        if *caller::at(p, j) == k && *caller::at(p, j + 1) == b']' { return Some((k, j)); }
+        assert(!named_end(p@, i as int, j as int));
+        j += 1;
+    }
+    None
+}
 }
 fn set_end(p: &[u8]) -> Option<usize> {
     let mut i = 1;
@@ -222,7 +252,9 @@ fn set(p: &[u8], c: i32, f: i32) -> bool {
             i += n;
             continue;
         }
-        if let Some((kind, j)) = special(p, i) {
+        if at(p, i) == b'['
+            && let Some((kind, j)) = special(p, i)
+        {
             if kind == b':' && class(p.get(i + 2..j).unwrap_or(&[]), c, f) {
                 return !invert;
             }
