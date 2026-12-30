@@ -50,7 +50,11 @@ fn cosh_route(h:u32,f:bool)->(r:u8)
 {
     let (t,n,l)=if f {(0x39800000u32,0x3f317217u32,0x42b17217u32)}
                 else {(0x3e500000,0x3fe62e42,0x40862e42)};
-    if h<n { if h<t {0} else {1} } else if h<l {2} else {3}
+    if f {
+        if h>=l {3} else if h>=n {2} else if h>=t {1} else {0}
+    } else if h<n {
+        if h<t {0} else {1}
+    } else if h<l {2} else {3}
 }
 #[inline(always)]
 fn tanh_route(h:u32,f:bool)->(r:u8)
