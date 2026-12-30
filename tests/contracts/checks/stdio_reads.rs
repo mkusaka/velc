@@ -25,6 +25,8 @@ check!(stream_underflow, 2000, |d| {
     let from = core::slice::from_raw_parts(d.place(0, n, 1), n);
     let p = reader(from, d.pick(&[0, 2]));
     let f = &*p.cast::<File>();
+    // Check file_lock against the actual FILE field before borrowing it.
+    ensure!(streams::stdio_file_lock::same_lock(f));
     let mut s = Stream::new(f);
     ensure!(to_read(&mut s));
     ensure!(core::ptr::eq(s.buffer(), f.buffer()));
