@@ -33,7 +33,7 @@ PeerStep ==
     \/ /\ s.worker = 3 /\ s' = [s EXCEPT !.worker = 4]
     \/ /\ s.worker = 4 /\ ~Held("registry")
        /\ s' = [s EXCEPT !.worker = 5, !.registered = 3,
-                          !.duringPrepare = s.pc = "prepare"]
+                          !.duringPrepare = (s.pc = "prepare" /\ Len(s.prepare) = 1)]
 
 Start == /\ s.pc = "start"
          /\ \/ s' = [s EXCEPT !.pc = "prepare", !.snap = s.registered]

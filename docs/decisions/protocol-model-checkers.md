@@ -26,5 +26,12 @@ of states. If the state space grows beyond CI's budget, keep the small
 explicit run and try a bounded symbolic check on the larger model before
 extending the regular job. Neither replaces native trace replay.
 
-Evidence: the changeset adding this record contains the model, configs
-and workflow. Action timings and the next tool trial are pending.
+The native check consumes fixed projections that every TLC run compares
+against its four witness searches. This avoids putting Java or the checker
+into the native build jobs; a stale projection still fails the model job.
+The revised finite search generated 879 states (626 distinct, depth 48);
+all seven TLC invocations took 12 seconds locally. The replay does not
+observe the actual closing and reopening of internal gates.
+
+Evidence: `00ac3fe1` adds the first model and workflow (Actions run
+`52848566270`). The follow-up adds the native replay and the `_Fork` control.

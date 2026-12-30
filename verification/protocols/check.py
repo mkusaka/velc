@@ -59,6 +59,8 @@ def fork(jar, work):
             state = tlc(jar, work, "Fork", spec.format("None") + f"INVARIANT {witness}\n",
                         (12, f"Error: Invariant {witness} is violated."))[-1]
             traces[mode.lower()][branch.lower()] = state["prepare"] + state["after"]
+    if traces != json.loads((HERE / "Fork.traces.json").read_text()):
+        raise SystemExit(f"native fork fixture differs from TLC witnesses: {traces}")
     return traces
 
 

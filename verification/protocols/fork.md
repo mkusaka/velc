@@ -37,5 +37,12 @@ Controls: force the prepare traversal forward (`let backwards = false` in
 `atfork::run`): `PrepareOrder` fails on the first callback. Move allocator
 acquisition above the other outer gates: TLC finds fork waiting on gettext
 while the peer owns gettext and waits on the allocator. The two edits are
-model controls, not shipped changes. Four separate cover queries dump the
-parent and child callback projections with and without a late registration.
+model controls, not shipped changes. Four cover queries check the parent and
+child projections in [`Fork.traces.json`](Fork.traces.json). The native test
+replays the common witness with a third registration before fork on both
+libraries and the late witness with the third registration during the first
+prepare callback on velc only. Pipes record the child trace independently of
+the parent's. The control substitutes `_Fork` for `fork` and must complete
+with both callback logs empty, which the common projection rejects. The
+replay observes callback selection, order and registration timing, not the
+internal gate operations.
