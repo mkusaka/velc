@@ -9,12 +9,22 @@ mod table;
 #[cfg(target_arch = "aarch64")]
 use super::fp::{
     add32 as af, add64 as a, bits32 as sk, bits64 as bk, div32 as df, div64 as d, fma64,
-    mul32 as mf, mul64 as m, narrow, sub32 as sf, sub64 as s, widen,
+    mul32 as mf, mul64 as m, narrow, sub32 as sf, sub64 as s, together, widen,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn log2_normal(i:u64)->(r:bool)
+ ensures r==(0x0010_0000_0000_0000<=i<0x7ff0_0000_0000_0000)
+{
+    let high=(i>>48) as u16;
+    assert((high.wrapping_sub(0x10)<0x7fe0)==(0x0010_0000_0000_0000<=i && i<0x7ff0_0000_0000_0000))
+        by(bit_vector) requires high==(i>>48) as u16;
+    high.wrapping_sub(0x10)<0x7fe0
+}
 #[inline(always)]
 fn route64(i:u64, ten:bool)->(r:u8)
  ensures r==if i==0 || i==0x8000000000000000 {1u8}
@@ -198,13 +208,24 @@ fn scaled(r: f64, ih: f64, il: f64) -> (f64, f64) {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn log2(x: f64) -> f64 {
     let mut i = bk(x);
-    if i == 0x3ff0000000000000 {
-        return 0.0;
+    #[cfg(target_arch = "aarch64")]
+    if i >> 63 != 0 {
+        return if route64(i, false) == 1 {
+            d(-1., 0.)
+        } else {
+            let z = s(x, x);
+            d(z, z)
+        };
     }
-    let ih = b(table::INV_HI[0]);
-    let il = b(table::INV_LO[0]);
+    let data = &(table::INV_HI[0], table::INV_LO[0], table::R64, table::NEAR);
+    #[cfg(target_arch = "aarch64")]
+    let data = together(data);
+    let (ih, il) = (b(data.0), b(data.1));
     if close2(i) {
-        let c = |j| b(table::NEAR[j]);
+        if i == 0x3ff0000000000000 {
+            return 0.0;
+        }
+        let c = |j| b(data.3[j]);
         let r = s(x, 1.);
         #[cfg(target_arch = "x86_64")]
         let rh = b(bk(r) & 0xffffffff00000000);
@@ -225,7 +246,11 @@ pub extern "C" fn log2(x: f64) -> f64 {
         let v1 = a(a(c(6), m(r, c(7))), m(r2, a(c(8), m(r, c(9)))));
         return a(y, a(lo, m(r4, a(v0, m(r4, v1)))));
     }
-    match route64(i, false) {
+    #[cfg(target_arch = "aarch64")]
+    let route = if log2_normal(i) { 0 } else { route64(i, false) };
+    #[cfg(target_arch = "x86_64")]
+    let route = route64(i, false);
+    match route {
         1 => return d(-1., 0.),
         2 => return 0.,
         3 => return x,
@@ -264,7 +289,7 @@ pub extern "C" fn log2(x: f64) -> f64 {
     let lo = a(a(s(t3, hi), t1), t2);
     let r2 = q(r);
     let r4 = q(r2);
-    let c = |j| b(table::R64[j]);
+    let c = |j| b(data.2[j]);
     let p = a(
         a(a(c(0), m(r, c(1))), m(r2, a(c(2), m(r, c(3))))),
         m(r4, a(c(4), m(r, c(5)))),
