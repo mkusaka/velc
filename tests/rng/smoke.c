@@ -64,10 +64,16 @@ int main(void)
     srand(10);
     for(int i=0;i<WORKERS;i++) if(pthread_create(children+i,NULL,worker,draws[i])) return 3;
     for(int i=0;i<WORKERS;i++) if(pthread_join(children[i],NULL)) return 4;
-    unsigned after=rand();
+    /* Expected values from the recurrence, since rand now takes the path of the threads. */
+    uint64_t state=9;
+    for(int i=0;i<WORKERS*LOOPS;i++) {
+        state=UINT64_C(6364136223846793005)*state+1;
+        serial[i]=(unsigned)(state>>33);
+    }
+    state=UINT64_C(6364136223846793005)*state+1;
+    if((unsigned)rand()!=state>>33) return 5;
     srand(10);
-    for(int i=0;i<WORKERS*LOOPS;i++) serial[i]=(unsigned)rand();
-    if(after!=(unsigned)rand()) return 5;
+    if((unsigned)rand()!=serial[0]) return 8;
     qsort(draws, WORKERS*LOOPS, sizeof(unsigned),compare);
     qsort(serial,WORKERS*LOOPS,sizeof(unsigned),compare);
     for(int i=0;i<WORKERS*LOOPS;i++) {
