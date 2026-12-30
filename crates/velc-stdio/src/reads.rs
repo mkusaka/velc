@@ -704,7 +704,11 @@ unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: us
     let window = buffer.peek();
     let ghost all = window@;
     let (k, found) = line_span(window, delim as u8);
-    let (min, wanted) = match line_growth(i, k, room, found) { Some(x) => x, None => return (None, Tracked(bytes)) };
+    let (min, wanted) = if cfg!(target_arch = "aarch64") && k < room - i {
+        (0, 0)
+    } else {
+        match line_growth(i, k, room, found) { Some(x) => x, None => return (None, Tracked(bytes)) }
+    };
     if min != 0 {
         let (grown, size) = enlarge(p, Ghost(i as int), Ghost(room as int), min, wanted,
             Tracked(owner), Tracked(&mut bytes));
