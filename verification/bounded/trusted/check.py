@@ -33,7 +33,7 @@ ROWS = {
     ("velc-base", "caller", "slice_of"): (
         "requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),\n"
         "    ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),",
-        "r.len() == N && r == bytes",
+        "r.len() == N && r == before && bytes == before",
         "unsafe { slice::from_raw_parts(at, n) }", "unsafe { slice::from_raw_parts(at, n.saturating_sub(1)) }"),
     ("velc-base", "caller", "copy"): (
         "requires k + from.len() <= n, holds(*old(cells), to, n),\n"
@@ -42,7 +42,7 @@ ROWS = {
         "        forall|i: int| 0 <= i < n ==> (#[trigger] final(cells).map[i]).opt_value()\n"
         "            == if k <= i < k + from.len() { MemContents::Init(from@[i - k]) } else { old(cells).map[i].opt_value() },\n"
         "    opens_invariants none\n    no_unwind",
-        "to[i] == if (k..k + len).contains(&i) { from[i - k] } else { old[i] }",
+        "(to[i] == if (k..k + len).contains(&i) { from_before[i - k] } else { old[i] }) && from == from_before",
         "ptr::copy_nonoverlapping(from.as_ptr(), to.add(k), from.len())",
         "ptr::copy_nonoverlapping(from.as_ptr(), to.add(k), from.len().saturating_sub(1))"),
     ("velc-base", "caller", "array"): (
@@ -56,28 +56,28 @@ ROWS = {
         "let n = data.len();\n        Self { data:", "let n = data.len().saturating_sub(1);\n        Self { data:"),
     ("velc-base", "caller", "first"): (
         "requires k <= self.rest().len(),\n        ensures r@ == self.rest().take(k as int),",
-        "r == &bytes[skip..skip + k]", "slice::from_raw_parts(self.at, k)",
+        "r == &before[skip..skip + k] && bytes == before", "slice::from_raw_parts(self.at, k)",
         "slice::from_raw_parts(self.at, k.saturating_sub(1))"),
     ("velc-base", "caller", "slice"): (
         "ensures r@ == self.rest(), r.len() < isize::MAX,",
-        "r == &bytes[skip..N - 1] && r.len() < isize::MAX as usize",
+        "r == &before[skip..N - 1] && r.len() < isize::MAX as usize && bytes == before",
         "CStr::from_ptr(self.at.cast()).to_bytes()", "CStr::from_ptr(self.at.cast()).to_bytes().get(..0).unwrap()"),
     ("velc-base", "caller", "cells_of"): (
         "ensures\n"
         "        aligned(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),\n"
         "        forall|i: int| 0 <= i < s.len() ==> (#[trigger] r.1@.map[i]).value() == s@[i],\n"
         "    opens_invariants none\n    no_unwind",
-        "!p.is_null() && r == bytes", "(s.as_ptr(), Tracked::assume_new())",
+        "!p.is_null() && r == before && bytes == before", "(s.as_ptr(), Tracked::assume_new())",
         "(if s.is_empty() { core::ptr::null() } else { s.as_ptr() }, Tracked::assume_new())"),
     ("velc-base", "environment", "read_byte"): (
         "requires s.at()==p,idx<s.bytes().len(),s.bytes().len()<=isize::MAX\n"
         "    ensures r==s.bytes()[idx as int]",
-        "r == text[idx]", "p.add(idx).read_volatile()", "p.add(idx).read_volatile() ^ 1"),
+        "r == before[idx] && text == before", "p.add(idx).read_volatile()", "p.add(idx).read_volatile() ^ 1"),
     ("velc-base", "environment", "record"): (
         "requires v.at()==base, valid(v.env()), idx<=v.env().len()\n"
         "    ensures idx==v.env().len() ==> p as usize==0,\n"
         "            idx<v.env().len() ==> p==v.env()[idx as int].0",
-        "if idx == N - 1 { p.is_null() } else { p == vector[idx] }",
+        "p == before[idx] && vector == before",
         "unsafe { base.add(idx).read() }", "unsafe { base.read() }"),
     ("velc-base", "auxv", "present"): (
         "requires slots.at()==p, i<slots.bits().len(), (i+1)*8<=isize::MAX\n"
@@ -155,6 +155,22 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+CLOBBER = {
+    **owners.CLOBBER,
+    ("velc-base", "caller", "slice_of"):
+        "unsafe { if n != 0 { at.cast_mut().write(at.read() ^ 1); } slice::from_raw_parts(at, n) }",
+    ("velc-base", "caller", "first"):
+        "{ if k != 0 { self.at.cast_mut().write(if self.at.read() == 1 { 2 } else { 1 }); } "
+        "slice::from_raw_parts(self.at, k) }",
+    CSTR:
+        "{ if self.at.read() != 0 { self.at.cast_mut().write(if self.at.read() == 1 { 2 } else { 1 }); } "
+        "CStr::from_ptr(self.at.cast()).to_bytes() }",
+    ("velc-base", "environment", "read_byte"):
+        "{ let at = p.add(idx); if at.read() != 0 { at.cast_mut().write(if at.read() == 1 { 2 } else { 1 }); } "
+        "at.read_volatile() }",
+    ("velc-base", "environment", "record"):
+        "unsafe { let at = base.add(idx); at.cast_mut().write(core::ptr::null_mut()); at.read() }",
+}
 SPEC_HELPERS = {
     ("velc-base", "caller"): ("width place holds valued aligned within ends all rest lendable",
                               "5c8a0b73ce0e49ad31229276df769b1a0110cb72809e966bb9fb8e45efc4e6ab"),
@@ -256,7 +272,7 @@ def run(row, control, kani, vstd, out):
     _, _, old, bad = ROWS[row]
     reasons = {f"{leaf} ensures"}
     if control == "clobber":
-        bad = owners.CLOBBER[row]
+        bad = CLOBBER[row]
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
         message = "Undefined Behavior: Reading from an uninitialized pointer of type"
@@ -319,9 +335,9 @@ def run(row, control, kani, vstd, out):
     return passed
 
 
-def native(kani, vstd, out, jobs, wrong):
+def native(kani, vstd, out, jobs, control):
     unit, module, leaf = CSTR
-    name = "velc-base-caller-native-slice" + ("-wrong" if wrong else "")
+    name = "velc-base-caller-native-slice" + (f"-{control}" if control else "")
     place = out / name
     shutil.rmtree(place, ignore_errors=True)
     place.mkdir(parents=True)
@@ -329,8 +345,8 @@ def native(kani, vstd, out, jobs, wrong):
     # sees the Kani crate or its stubs.
     text = source(bounded.ROOT, unit, module).read_text()
     _, _, old, bad = ROWS[CSTR]
-    if wrong:
-        text = text.replace(old, bad)
+    if control:
+        text = text.replace(old, CLOBBER[CSTR] if control == "clobber" else bad)
     (place / "caller.rs").write_text(text + '\n#[cfg(test)]\nmod trusted_native;\n')
     (place / "trusted_native.rs").write_text(instrument(unit, module, CSTR_FIXTURE.read_text(), native=True))
     bounded.package(place, name, place / "caller.rs", {}, vstd, "[workspace]\n")
@@ -340,7 +356,7 @@ def native(kani, vstd, out, jobs, wrong):
     start = time.monotonic()
     run = subprocess.run(cmd, cwd=place, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     (out / f"{name}.log").write_text(run.stdout)
-    if wrong:
+    if control:
         ok = run.returncode > 0 and "slice ensures" in run.stdout and "0 passed; 1 failed;" in run.stdout
     else:
         ok = run.returncode == 0 and "1 passed; 0 failed;" in run.stdout
@@ -378,12 +394,12 @@ def main():
         rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
                 and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
-        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in owners.CLOBBER]
+        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
     if args.suite == "core":
-        ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]
+        ran += [native(kani, vstd, out, args.jobs, control) for control in ("", "wrong", "clobber")]
     return not all(ran)
 
 
