@@ -1600,7 +1600,7 @@ ROWS = [
     ("avl", "standalone.rs", "insert", "let changed = changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree));", ""),
     ("avl", "standalone.rs", "trace", "*caller::at_mut(path, depth) = k as u8;", "*caller::at_mut(path, depth) = (1 - k) as u8;"),
     ("avl", "standalone.rs", "trace", "if c == 0 {", "if c != 0 {"),
-    ("avl", "standalone.rs", "insert", "let k = *caller::at(path, at) as usize;", "let k = *caller::at(path, 0) as usize;"),
+    ("avl", "standalone.rs", "insert", "let k = *caller::at(path, at) as usize;", "let k = *caller::at(path, at / 2) as usize;"),
     ("avl", "standalone.rs", "insert", "            ptr_mut_write(slot, Tracked(&mut *cell), p);\n", ""),
     ("avl", "standalone.rs", "find", "        let k = side(c);", "        let k = 1 - side(c);"),
     ("avl", "standalone.rs", "detach_max", "tree::child(x, 0, Tracked(&xc)));\n        proof", "tree::child(x, 1, Tracked(&xc)));\n        proof"),
