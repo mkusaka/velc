@@ -138,6 +138,33 @@ change the alignment mask, loop step, and the final load displacement; each
 must give SAT for its respective query and its changed artifact must fail the
 byte pin.
 
+## Emitted x86-64 `memset`
+
+```sh
+python3 verification/asm/memset_x86.py target/velc/{libvelc.a,libc.so,libvelc.so} --z3 "$VERUS_DIR/z3"
+```
+
+The decoder checks the whole 431-byte body in the standalone archive,
+interpreter and hosted DSO. All four x86-64 build profiles must contain the
+same bytes; the solver runs once and each artifact gets a hash control.
+The contract is `setting` in `crates/velc-mem/src/lib.rs`: return the original
+destination, write `value & 255` to every byte of the range and touch no
+other data bytes. The query ranges over all 64-bit destinations and lengths
+with a non-wrapping end, arbitrary low 32 input bits and any byte offset.
+Ordinary writable memory and the SysV x86-64 ABI (including DF clear) are
+required. There are no data loads, calls, or stack writes; callee-saved
+registers and DF remain unchanged. Arithmetic flags can change.
+
+The entry query covers the `REP STOSB` branch using its exact forward write
+interval, the overlapping head/tail stores, and initialization of the
+128-byte SIMD loop. The loop query assumes the already-painted prefix, its
+cursor and register invariant, then checks all emitted stores (including
+byte values), the successor cursor and coverage through return. The cursor
+advances by 128 and the remaining length strictly decreases on the back
+edge. This is a loop-step check, not an unroll over selected lengths. The
+REP destination register, a SIMD store displacement, and the cursor stride
+are changed independently and must give SAT and fail the artifact hash.
+
 ## Emitted AArch64 `memset`
 
 ```sh

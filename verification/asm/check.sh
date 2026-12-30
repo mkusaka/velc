@@ -8,6 +8,7 @@ time -p python3 -B verification/asm/inventory.py "$arch" --wrong >/dev/null
 time -p python3 -B verification/asm/pages.py --z3 "$z3"
 case "$arch" in
     x86_64)
+        memset=()
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile
             time -p python3 -B verification/asm/sigreturn.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
@@ -17,7 +18,9 @@ case "$arch" in
             time -p python3 -B verification/asm/sigjump.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
-        done ;;
+            memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
+        done
+        time -p python3 -B verification/asm/memset_x86.py "${memset[@]}" --z3 "$z3" ;;
     aarch64)
         time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/cancel_gate.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
