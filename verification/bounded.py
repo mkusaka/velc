@@ -139,7 +139,7 @@ LIMITED = {
 }
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
-    ("aio", "standalone.rs", "error.load(Acquire) & 0x7fff_ffff", "error.load(Acquire)", "answers"),
+    ("aio", "standalone.rs", "visible_status(field.load(Acquire))", "field.load(Acquire)", "answers"),
     ("velc-alloc", "pool.rs", "self.base = ptr::null_mut();\n        }", "}", "pool::trims_only_an_idle_slab"),
     ("velc-alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
      "pool::keeps_blocks_apart"),

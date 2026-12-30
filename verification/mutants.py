@@ -1415,6 +1415,9 @@ ROWS = [
     # A name outside the span, a string without its end, a template that is not as
     # before, and random bytes for another place.
     # The block of lio_listio: its size, its copy of the list, its header, and who frees it.
+    ("aio", "standalone.rs", "aio_return", "*ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result))", "*ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result)) ^ 1"),
+    ("aio", "standalone.rs", "aio_error", "visible_status(field.load(Acquire))", "field.load(Acquire)"),
+    ("aio", "standalone.rs", "visible_status", "\n    raw & 0x7fff_ffff\n", "\n    raw & 0x3fff_ffff\n"),
     ("aio", "list.rs", "finished", "while i < count", "while i <= count"),
     ("aio", "list.rs", "gather", "let size = HEADER + count * 8;", "let size = HEADER + count * 4;"),
     ("aio", "list.rs", "gather", "if start == 0 || start > usize::MAX - size", "if start > usize::MAX - size"),

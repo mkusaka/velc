@@ -11686,10 +11686,8 @@
     "symbols": [
       "__overflow",
       "__uflow",
-      "aio_error",
       "aio_fsync",
       "aio_read",
-      "aio_return",
       "aio_write",
       "cuserid",
       "daemon",
@@ -11715,6 +11713,22 @@
     "property": "No machine-checked logic is claimed.",
     "trust": "The whole function; it is only tested.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["aio_error"],
+    "classification": "checked-logic",
+    "anchors": ["aio::aio_error", "aio::visible_status"],
+    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result.",
+    "trust": "Live aligned initialized atomic status field, Linux aiocb layout, and the atomic load model.",
+    "remaining": "No proof of which concurrent store the load observes or when the operation completes."
+  },
+  {
+    "symbols": ["aio_return"],
+    "classification": "checked-logic",
+    "anchors": ["aio::aio_return"],
+    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block.",
+    "trust": "Linux aiocb layout and a stable readable field after observing completion.",
+    "remaining": "No proof of the worker supplying this field or of the caller observing completion."
   },
   {
     "symbols": ["issetugid"],
