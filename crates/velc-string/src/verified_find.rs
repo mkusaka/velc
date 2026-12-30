@@ -1038,6 +1038,107 @@ proof fn string_view(raw:Seq<u8>)
     assert forall |i:int| 0<=i<raw.len()-1 implies #[trigger] raw[i]!=0 by { assert(h[i]!=0); }
 }
 
+// Low bytes in reverse order, ending just before end.
+spec fn suffix(x:u32,s:Seq<u8>,end:int,n:int) -> bool {
+    (n>=1 ==> x as u8==s[end-1]) &&
+    (n>=2 ==> (x>>8) as u8==s[end-2]) &&
+    (n>=3 ==> (x>>16) as u8==s[end-3]) &&
+    (n>=4 ==> (x>>24) as u8==s[end-4])
+}
+
+#[inline(always)]
+fn roll(x:u32,b:u8) -> (y:u32)
+    ensures y as u8==b, (y>>8) as u8==x as u8,
+        (y>>16) as u8==(x>>8) as u8, (y>>24) as u8==(x>>16) as u8
+{
+    let y=(x<<8)|b as u32;
+    assert(y as u8==b && (y>>8) as u8==x as u8 &&
+        (y>>16) as u8==(x>>8) as u8 && (y>>24) as u8==(x>>16) as u8)
+        by(bit_vector) requires y==(x<<8)|b as u32;
+    y
+}
+
+proof fn window_eq(x:u32,y:u32,mask:u32,a:Seq<u8>,b:Seq<u8>,p:int)
+    requires 2<=b.len()<=4, 0<=p, p+b.len()<=a.len(),
+        suffix(x,a,p+b.len(),b.len() as int), suffix(y,b,b.len() as int,b.len() as int),
+        mask==if b.len()==2 {0xffffu32} else if b.len()==3 {0xffffffu32} else {0xffffffffu32}
+    ensures (x&mask==y&mask) <==> occurs(text(a,false),text(b,false),p)
+{
+    assert((x&mask==y&mask) <==> (x as u8==y as u8 && (x>>8) as u8==(y>>8) as u8 &&
+        (mask!=0xffffu32 ==> (x>>16) as u8==(y>>16) as u8) &&
+        (mask==0xffffffffu32 ==> (x>>24) as u8==(y>>24) as u8))) by(bit_vector)
+        requires mask==0xffffu32 || mask==0xffffffu32 || mask==0xffffffffu32;
+    let h=text(a,false);
+    let v=text(b,false);
+    if x&mask==y&mask {
+        assert forall |i:int| 0<=i<v.len() implies #[trigger] h[p+i]==#[trigger] v[i] by {
+            assert(i==b.len()-1 || i==b.len()-2 || i==b.len()-3 || i==b.len()-4);
+        }
+    } else if occurs(h,v,p) {
+        assert(h[p+0]==v[0]);
+        assert(h[p+1]==v[1]);
+        if b.len()>=3 { assert(h[p+2]==v[2]); }
+        if b.len()==4 { assert(h[p+3]==v[3]); }
+    }
+}
+
+#[inline(always)]
+unsafe fn short_string(hay:*const u8,needle:*const u8,start:usize,m:usize,
+    Tracked(mh):Tracked<&Extent<u8>>,Ghost(a):Ghost<Seq<u8>>,
+    Tracked(mn):Tracked<&Extent<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
+    requires mh.shows(hay,a),mn.shows(needle,b),2<=m<=4,m==b.len(),start<a.len()<=usize::MAX,
+        ztext(text(a,false)),clean(text(b,false)),excluded(text(a,false),text(b,false),start as int)
+    ensures answer(text(a,false),text(b,false),r.value),0<=r.pairs@<=a.len()
+{
+    let ghost h=text(a,false);
+    let ghost v=text(b,false);
+    let mut x=0u32;
+    let mut y=0u32;
+    let mut i=0usize;
+    while i<m-1
+        invariant mh.shows(hay,a),mn.shows(needle,b),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
+            h==text(a,false),v==text(b,false),ztext(h),clean(v),excluded(h,v,start as int),
+            i<m,start+i<a.len(),suffix(x,a,start+i,i as int),suffix(y,b,i as int,i as int)
+        decreases m-i
+    {
+        // SAFETY: each preceding byte was nonzero; i is in the needle.
+        let c=unsafe { observe(hay,start+i,Tracked(mh),Ghost(a)) };
+        if c==0 {
+            proof { assert(h[start+i]==0); exhausted(h,v,start as int); }
+            return Counted {value:None,pairs:Ghost(0int)};
+        }
+        proof { assert(h[start+i]!=0); }
+        x=roll(x,c);
+        y=roll(y,unsafe { observe(needle,i,Tracked(mn),Ghost(b)) });
+        i+=1;
+    }
+    // SAFETY: i is the last needle index.
+    y=roll(y,unsafe { observe(needle,i,Tracked(mn),Ghost(b)) });
+    let mask=if m==2 {0xffffu32} else if m==3 {0xffffffu32} else {0xffffffffu32};
+    let mut pos=start;
+    loop
+        invariant mh.shows(hay,a),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
+            h==text(a,false),v==text(b,false),ztext(h),clean(v),excluded(h,v,pos as int),
+            start<=pos,pos+m<=a.len(),suffix(x,a,pos+m-1,m-1),suffix(y,b,m as int,m as int),
+            mask==if m==2 {0xffffu32} else if m==3 {0xffffffu32} else {0xffffffffu32}
+        decreases a.len()-pos
+    {
+        // SAFETY: the preceding byte was nonzero. Stop at the first NUL.
+        let c=unsafe { observe(hay,pos+(m-1),Tracked(mh),Ghost(a)) };
+        if c==0 {
+            proof { assert(h[pos+m-1]==0); exhausted(h,v,pos as int); }
+            return Counted {value:None,pairs:Ghost(pos-start)};
+        }
+        x=roll(x,c);
+        proof { assert(h[pos+m-1]!=0); window_eq(x,y,mask,a,b,pos as int); }
+        if x&mask==y&mask {
+            return Counted {value:Some(pos),pairs:Ghost(pos-start+1)};
+        }
+        proof { assert(excluded(h,v,pos+1)); }
+        pos+=1;
+    }
+}
+
 #[inline(always)]
 unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, binary:bool,
                   Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>,Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
@@ -1057,6 +1158,10 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
     }
     // SAFETY: the same readable views.
     let mut pos=unsafe { first_start(hay,needle,m,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
+    if !binary && !fold && m>=2 && m<=4 {
+        // SAFETY: first_start excluded all earlier positions in the same views.
+        return unsafe { short_string(hay,needle,pos,m,Tracked(mh),Ghost(hraw),Tracked(mn),Ghost(raw)) };
+    }
     let mut known=if binary { 0 } else { pos };
     #[cfg(target_arch = "aarch64")]
     if !binary && !fold {
