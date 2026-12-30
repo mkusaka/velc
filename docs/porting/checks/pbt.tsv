@@ -529,6 +529,7 @@ crates/velc-wait/src/normal.rs:forget	pbt	wait/pi_forget	ok
 crates/velc-wait/src/normal.rs:forget	pbt	wait/robust_list	ok	
 crates/velc-wait/src/normal.rs:live	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-wait/src/normal.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
+crates/velc-wait/src/normal.rs:swap_at	pbt	wait/mutex_word	ok	
 crates/velc-wait/src/normal.rs:thread	pbt	wait/mutex_word	ok	
 crates/velc-wait/src/owner.rs:depth	pbt	wait/owner_looks	ok	
 crates/velc-wait/src/owner.rs:look	pbt	wait/owner_looks	ok	
