@@ -3457,7 +3457,7 @@ strtof_l	x86_64	strtod	code	__strtof_l	velc_strtod::float_parse::convert
 strtoimax	aarch64	intparse	code	__strtoimax_internal	velc_intparse::convert::<true:bool>
 strtoimax	x86_64	intparse	code	__strtoimax_internal	velc_intparse::convert::<true:bool>
 strtok	aarch64	core	code	-	strtok_r velc::strings::compatibility::TOKEN
-strtok	x86_64	core	code	-	strtok_r velc::strings::compatibility::TOKEN
+strtok	x86_64	core	code	-	velc::strings::compatibility::TOKEN velc::strings::verified_scan::scan_set
 strtok_r	aarch64	core	code	-	-
 strtok_r	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strtol	aarch64	intparse	code	__strtol_internal	velc_intparse::convert::<true:bool>
