@@ -211,7 +211,8 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		 * never was in the buffer: without a buffer and with fmemopen. */
 		if (!__fbufsize(f) || kind == MEMORY) { OP("getwc", getwc(f)); }
 		if (rnd(2)) {
-			wchar_t w[61] = {0};
+			wchar_t w[61];
+			memset(w, 0xa5, sizeof w);
 			r = fwscanf(f, L"%60ls", w);
 			if (r == 1) v = hex(w, sizeof w);
 		} else {
