@@ -88,6 +88,7 @@ pub open spec fn ascii_lower(c:u8)->u8 {if 65<=c<=90 {(c+32) as u8}else{c}}
 #[inline(always)]
 fn lower(c:u8)->(r:u8) ensures r==ascii_lower(c)
 {if c>=65&&c<=90{c+32}else{c}}
+#[inline(never)]
 fn prefix(s:&[u8],at:usize,w:&[u8])->(r:usize)
     requires at<=s@.len()
     ensures r<=w@.len(), at+r<=s@.len(),
@@ -2724,7 +2725,7 @@ spec fn compact_exp_model(s:Seq<u8>,mark:usize,k:usize,e:i64,ok:bool,strict:bool
     }
 }
 
-#[inline(always)]
+#[inline(never)]
 fn compact_exp_digits(s:&CompactSource<'_>,start:usize)->(r:(i64,usize))
     requires start<=s.decimal_view().len()
     ensures start<=r.1<=s.decimal_view().len(),0<=r.0<=0x100000000i64,
@@ -3115,14 +3116,7 @@ fn lc(a: u8) -> (r: u8)
     a.to_ascii_lowercase()
 }
 }
-fn keyword(s: &(impl Units + ?Sized), j: usize, word: &[u8]) -> bool {
-    for (i, &b) in word.iter().enumerate() {
-        if lc(at(s, j + i)) != b {
-            return false;
-        }
-    }
-    true
-}
+#[inline(never)]
 fn exp(s: &(impl Units + ?Sized), i: usize) -> (i64, usize) {
     let mut j = i + 1;
     let negative = at(s, j) == b'-';
@@ -3364,7 +3358,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     if inf >= 3 {
         return Parsed::Inf(negative, p + if inf == 8 { 8 } else { 3 });
     }
-    if keyword(s, p, b"nan") {
+    if s.match_prefix(p, b"nan") == 3 {
         let mut end = p + 3;
         if at(s, end) == b'(' {
             let mut j = end + 1;
@@ -3425,7 +3419,12 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                     }
                     last = p + 1;
                     if hex || BUILD_DECIMAL {
-                        n.append(u64::from(base), d as u64);
+                        // Keep the first word in the digit loop; share the longer limb walk.
+                        if n.n == 1 {
+                            n.n = append_words(&mut n.d, 1, u64::from(base), d as u64).0;
+                        } else {
+                            n.append(u64::from(base), d as u64);
+                        }
                     }
                     kept = lexer_generic_keep(kept, max, removed);
                 } else {
