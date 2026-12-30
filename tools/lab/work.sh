@@ -96,7 +96,10 @@ verify)
     sed 's/^    all) modules+=(ldso) ;;$/    all) modules=("${@:3}") ;;/' tools/static.sh >tools/work-static.sh
     ! cmp -s tools/static.sh tools/work-static.sh || { echo 'tools/static.sh changed; adapt work.sh' >&2; exit 2; }
     mkdir -p target/work
-    exec bash tools/work-static.sh target/work all "$@" ;;
+    rc=0; bash tools/work-static.sh target/work all "$@" > target/probe.log 2>&1 || rc=$?
+    tail -100 target/probe.log
+    echo "::notice title=verification::$(tail -c 3850 target/probe.log | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
+    exit "$rc" ;;
 mutants) python3 verification/mutants.py --jobs "$jobs" "$@" ;;
 suites)
     build
