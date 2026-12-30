@@ -13,9 +13,10 @@ unchecked implementation and is rejected by the actual new postcondition.
 Pairing targets the finite hex rounding neighborhood on both sides of the
 word boundaries, three halfway formats, signs, and all four rounding modes.
 
-For binary32/64 decimal input, `scale_coefficient` selects the highest
-three words (zero-padded for short coefficients) and calls `scale_window`.
-It adds 64 to the shift per omitted word and includes those words in the
-sticky bit using `cut_words` at a word boundary. The proof takes the
-active length and backing words as given. The scaled reader can decline
-an uncertain rounding or range boundary; the full ratio remains intact.
+For binary32/64 decimals with at most two coefficient words, the reader
+calls `scale_window` directly with a zero high word. For longer inputs,
+`scale_coefficient` calls it on the highest three words, adds 64 to the
+shift per omitted word and includes those words in the sticky bit using
+`cut_words` at a word boundary. The proof takes the active length and
+backing words as given. The scaled reader can decline an uncertain
+rounding or range boundary; the full ratio remains intact.
