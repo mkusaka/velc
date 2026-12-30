@@ -136,10 +136,13 @@ fn rational(x: f64) -> f64 {
     if x < 8.0 {
         let last = NUM.len() - 1;
         (num, den) = (NUM[last], DEN[last]);
-        for (&a, &b) in NUM[..last].iter().zip(&DEN[..last]).rev() {
+        for (&a, &b) in NUM[1..last].iter().zip(&DEN[1..last]).rev() {
             num = add(mul(num, x), a);
             den = add(mul(den, x), b);
         }
+        num = add(mul(num, x), NUM[0]);
+        // The final denominator product is positive normal, so adding DEN[0] (+0) is exact.
+        den = mul(den, x);
     } else {
         (num, den) = (NUM[0], DEN[0]);
         for (&a, &b) in NUM[1..].iter().zip(&DEN[1..]) {
@@ -190,7 +193,7 @@ pub extern "C" fn tgamma(x: f64) -> f64 {
     let mut dy = sub(sub(y, a), b);
     let mut z = sub(abs, 0.5);
     let mut r = mul(rational(abs), unsafe { exp(neg(y)) });
-    if x < 0.0 {
+    if negative {
         r = div(neg(PI), mul(mul(sinpi(abs), abs), r));
         dy = neg(dy);
         z = neg(z);
