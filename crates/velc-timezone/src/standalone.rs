@@ -102,7 +102,7 @@ fn low32(n:i64)->(o:i64)
     ensures o==wrapped(n as int), int_ok(o as int), (n as int-o as int)%4294967296==0,
         int_ok(n as int) ==> o==n,
 {
-    let o=(#[verifier::truncate] (n as i32)) as i64;
+    let o=n as i32 as i64;
     proof {
         use vstd::arithmetic::div_mod::{lemma_fundamental_div_mod, lemma_fundamental_div_mod_converse};
         let shifted=n as int+2147483648;
