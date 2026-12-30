@@ -359,6 +359,8 @@ extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
 }
 
 /// Release a thread that never ran, with the images its creator made.
+#[cold]
+#[inline(never)]
 unsafe fn abandon(p: *mut Thread) {
     unsafe {
         __velc_thread_abandon(p.expose_provenance());
