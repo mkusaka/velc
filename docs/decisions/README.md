@@ -19,3 +19,13 @@ missing reasons or numbers. Link replacements to superseded records and back.
 | 2026-12-31 | [0009 Make the wrong version fail](0009-make-the-wrong-version-fail.md) | Adopted | Require a passing original and rejection at the intended obligation. |
 | 2026-12-30 | [0010 Pin Verus on both targets](0010-pin-verus-on-both-targets.md) | Adopted | Qualify upgrades with object comparisons and controls on both targets. |
 | 2026-12-28 | [0011 Keep the view library experimental](0011-keep-view-library-experimental.md) | Refused | Keep the experiment out of shipped proofs; do not assume the RC11 cycle rule. |
+| 2026-12-30 | [0012 Match musl and name trust](0012-match-musl-and-name-trust.md) | Adopted | Use pinned musl as the behavioral and performance target and justify extra premises. |
+| 2026-12-30 | [0013 Measure both CPUs and layouts](0013-measure-both-cpus-and-layouts.md) | Adopted | Use matched controls before attributing speed or size changes to code. |
+| 2026-12-30 | [0014 Allow page-local assembly reads](0014-allow-page-local-assembly-reads.md) | Adopted | Do not infer anything from lanes outside the promised C extent. |
+| 2026-12-30 | [0015 Prove raw C entries](0015-prove-raw-c-entries.md) | Adopted | State actual C rights and keep erased cross-unit obligations explicit. |
+| 2026-12-26 | [0016 Prove live atomic invariants](0016-prove-live-atomic-invariants.md) | Adopted | Put word permissions and step histories in vstd invariants. |
+| 2026-12-27 | [0017 Prove model progress with verus-tla](0017-prove-model-progress-with-verus-tla.md) | Adopted | Reuse executing transitions and state fairness separately. |
+| 2026-12-28 | [0018 Check unproved Rust with Kani](0018-check-unproved-rust-with-kani.md) | Adopted | State the AArch64 harness domain; complement Verus without generalizing bounds. |
+| 2026-12-26 | [0019 Search memory orders with loom](0019-search-memory-orders-with-loom.md) | Adopted | Search the shipped paths in small modeled schedules, not every execution. |
+| 2026-12-30 | [0020 Do not switch to size flags](0020-do-not-switch-to-size-flags.md) | Trial not adopted | Keep release flags until a smaller profile also qualifies on speed and proof. |
+| 2026-12-30 | [0021 Use explicit CPU dispatch](0021-use-explicit-cpu-dispatch.md) | Adopted | Keep runtime capability checks and the current non-IFUNC scope. |
