@@ -3677,6 +3677,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcsncmp",
       "strings::wide::cmp",
       "strings::wide::order",
       "strings::wide::compare",

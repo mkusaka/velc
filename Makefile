@@ -133,6 +133,8 @@ static-tests: build fallback libc-test-source
 	source tools/env.sh; python3 tests/aarch64/archive/run.py --musl "$$MUSL_PREFIX" --velc target/velc
 	bash tests/integer/scalar.sh target/velc
 	bash tests/wcsstr-single/check.sh target/velc
+	bash tests/static.sh target/velc pool wide
+	bash tests/static.sh target/sse2 pool wide
 	bash tests/byteorder/check.sh target/velc
 	bash tests/printf-errno/check.sh target/velc
 	bash tests/syslog-private/check.sh target/velc
