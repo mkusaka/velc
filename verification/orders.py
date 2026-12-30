@@ -276,7 +276,11 @@ pub fn retire(m: &Mutex, id: u32) {
     assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
     if id == 2 { m.waiters.store(u32::MAX, SeqCst); }
 }
-fn still_live(waiters: &AtomicU32) { assert_ne!(waiters.load(SeqCst), u32::MAX, "assertion: access after handoff"); }
+fn still_live(waiters: &AtomicU32) {
+    // Let the next owner run between the releasing exchange and the planted read.
+    loom::thread::yield_now();
+    assert_ne!(waiters.load(SeqCst), u32::MAX, "assertion: access after handoff");
+}
 """ + functions(robust, "claim reset_depth") + """
 pub fn listed(kind: u32) -> Mutex {
     Mutex { kind: kind | 4, held: AtomicU32::new(1), ..new_mutex() }
