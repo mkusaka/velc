@@ -469,11 +469,14 @@ fn match_group(bytes: &[u8], i: usize, d: u8) -> (found: bool)
     requires i + 16 <= bytes.len(),
     ensures !found ==> forall |j: int| i <= j < i + 16 ==> #[trigger] bytes[j] != d,
 {
-    let found = (bytes[i] == d) | (bytes[i + 1] == d) | (bytes[i + 2] == d) | (bytes[i + 3] == d)
-        | (bytes[i + 4] == d) | (bytes[i + 5] == d) | (bytes[i + 6] == d) | (bytes[i + 7] == d)
-        | (bytes[i + 8] == d) | (bytes[i + 9] == d) | (bytes[i + 10] == d) | (bytes[i + 11] == d)
-        | (bytes[i + 12] == d) | (bytes[i + 13] == d) | (bytes[i + 14] == d) | (bytes[i + 15] == d);
-    assert(!found ==> forall |j: int| i <= j < i + 16 ==> #[trigger] bytes[j] != d);
+    let group = head(tail(bytes, i), 16);
+    let found = (group[0] == d) | (group[1] == d) | (group[2] == d) | (group[3] == d)
+        | (group[4] == d) | (group[5] == d) | (group[6] == d) | (group[7] == d)
+        | (group[8] == d) | (group[9] == d) | (group[10] == d) | (group[11] == d)
+        | (group[12] == d) | (group[13] == d) | (group[14] == d) | (group[15] == d);
+    assert forall |j: int| !found && i <= j < i + 16 implies #[trigger] bytes[j] != d by {
+        assert(bytes[j] == group[j - i]);
+    }
     found
 }
 
