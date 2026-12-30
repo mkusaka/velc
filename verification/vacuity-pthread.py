@@ -82,7 +82,8 @@ def witness(name, fixture, slots, args, unsafe, wrong=False):
         args = "core::ptr::null_mut(), Tracked(&mut t0)"
     call = f"{name}({args})"
     lines.append(f"let _ = {'unsafe { ' + call + ' }' if unsafe else call};")
-    for i in range(len(slots)):
+    # The rejected call provides no post-state evidence for deallocation.
+    for i in range(0 if wrong else len(slots)):
         lines.extend((f"proof {{ t{i}.leak_contents(); }}",
                       f"let tracked raw{i} = t{i}.into_raw();",
                       f"vstd::raw_ptr::deallocate(b{i}, size{i}, align{i}, Tracked(raw{i}), Tracked(f{i}));"))
