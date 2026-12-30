@@ -59,3 +59,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0043 Check executable trusted leaves with Kani](0043-kani-trusted-leaves.md) | Adopted | Ten bodies that Verus assumes, over bounded inputs on both CPUs, with named wrong bodies. |
 | 2026-12-31 | [0044 Check the buffer and copy assumptions of stdio](0044-kani-stdio-memory.md) | Adopted | Six bodies over four-byte objects with every fitting window; errno and strerror are modeled. |
 | 2026-12-31 | [0045 Model the comparison masks at the assembly boundary](0045-x86-comparison-masks.md) | Adopted | Kani checks the wrappers over a model that native tests compare with SSE2 and AVX2. |
+| 2026-12-31 | [0046 Do not isolate the heap proof with spinoff_prover](0046-verus-features.md) | Trial not adopted | Mixed cost on the two CPUs; lists which newer verifier features are used and which could help. |
