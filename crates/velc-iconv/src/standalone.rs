@@ -185,10 +185,7 @@ fn direct(c:u16,left:usize,room:usize)->(r:Option<([u8;4],usize,usize,usize)>)
          })
 {
  let (bytes,n)=encode_u8(c as u32);
- match budget(left,1,room,n) {
-    Some((l,m))=>Some((bytes,n,l,m)),
-    None=>None,
- }
+ if n>room {None} else {Some((bytes,n,left-1,room-n))}
 }
 fn substituted(c:u32,limit:u32)->(r:(u8,bool))
  requires limit<=255
