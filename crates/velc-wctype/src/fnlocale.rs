@@ -364,6 +364,32 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     }
     true
 }
+verus! {
+spec fn one_path_byte(b: u8) -> bool {
+    b < 128 && b != b'/' && b != b'[' && b != b'\\'
+}
+
+// These bytes are one token each and cannot be pathname separators.
+#[inline(always)]
+fn plain_path(p: &[u8], start: usize) -> (end: usize)
+    requires start <= p.len(),
+    ensures start <= end <= p.len(),
+        end < p.len() ==> !one_path_byte(p@[end as int]),
+        forall|i: int| start <= i < end ==> one_path_byte(#[trigger] p@[i]),
+{
+    let mut i = start;
+    while i < p.len()
+        invariant start <= i <= p.len(),
+            forall|j: int| start <= j < i ==> one_path_byte(#[trigger] p@[j]),
+        decreases p.len() - i,
+    {
+        let b = *caller::at(p, i);
+        if b >= 128 || b == b'/' || b == b'[' || b == b'\\' { return i; }
+        i += 1;
+    }
+    i
+}
+}
 fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     if flags & PATH == 0 {
         if flags & LEAD != 0 {
@@ -379,7 +405,17 @@ fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         let mut pos = 0;
         let mut sep = 0;
         while pos < p.len() {
-            let (k, n) = token(p.get(pos..).unwrap_or(&[]), flags);
+            pos = plain_path(p, pos);
+            let Some(rest) = p.get(pos..) else { break };
+            match rest.first() {
+                None => break,
+                Some(b'/') => {
+                    sep = 1;
+                    break;
+                }
+                _ => {}
+            }
+            let (k, n) = token(rest, flags);
             if k == Key::Bad || n == 0 {
                 return false;
             }
