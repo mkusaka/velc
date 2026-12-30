@@ -573,7 +573,7 @@ fn narrow<const COUNTING:bool>(mut to:Room<'_,u8>,src:Text<'_,i32>,n:usize,utf:b
     proof {src.limits();}
     let ghost most=src.rest().len();
     while counting||i<n
-        invariant !counting ==> to.all().len()==n && i<=n && written(to.all(),i as int),
+        invariant counting==COUNTING,!counting ==> to.all().len()==n && i<=n && written(to.all(),i as int),
             i<=4*(most-src.rest().len()),4*(most+1)<=usize::MAX,counting ==> *next==*old(next),
         decreases src.rest().len(),
     {
