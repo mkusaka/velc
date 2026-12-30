@@ -26,7 +26,7 @@ import crates  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
     "aio": "answers",
-    "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::drawer_limits",
+    "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "dirfd": "io::all io::third_descriptor",
     "ipc": "all semaphores",
@@ -144,6 +144,7 @@ ROWS = [
     ("velc-alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
      "pool::keeps_blocks_apart"),
     ("velc-alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
+    ("velc-alloc", "pool.rs", "let layout = &layouts[index];\n        let Ok", "let layout = &layouts[index + 1];\n        let Ok", "pool::production_row"),
     ("velc-alloc", "pool_logic.rs", "3=>32,_=>4", "3=>32,_=>5", "pool::drawer_limits"),
     ("velc-alloc", "pool_logic.rs", "\n if depth>=8 && step<8 {(lane+step)%8}", "\n if depth>=8 && step<8 {lane}", "pool::drawer_limits"),
     ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
