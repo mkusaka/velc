@@ -1,5 +1,5 @@
 //! Bounded matching over built-in character encodings. No globbing or collation.
-use super::{caller, descriptor, iswctype, towlower, towupper};
+use super::{caller, iswctype, towlower, towupper, wctype};
 use core::ffi::c_char;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -141,107 +141,43 @@ fn token(p: &[u8], flags: i32) -> (Key, usize) {
     }
 }
 verus! {
-fn same_name(a: &[u8], b: &[u8], n: usize) -> (r: bool)
-    requires n <= a.len(),
-    ensures r == (a@.take(n as int) =~= b@),
+spec fn padded_byte(p: Seq<u8>, i: int) -> u8 {
+    if 0 <= i < p.len() { p[i] } else { 0 }
+}
+
+#[inline(always)]
+fn class_byte(p: &[u8], i: usize) -> (b: u8)
+    ensures b == padded_byte(p@, i as int),
 {
-    if n != b.len() { return false; }
-    let mut i = 0;
-    while i < n
-        invariant i <= n <= a.len(), n == b.len(),
-            forall|j: int| 0 <= j < i ==> a@[j] == #[trigger] b@[j],
-        decreases n - i,
-    {
-        if *caller::at(a, i) != *caller::at(b, i) { return false; }
-        i += 1;
-    }
-    assert(a@.take(n as int) =~= b@);
-    true
+    if i < p.len() { *caller::at(p, i) } else { 0 }
 }
 
-// Match the same name as the former zero-padded C-string lookup.
-spec fn name_extent(p: Seq<u8>, n: int) -> bool {
-    &&& 0 <= n <= p.len()
-    &&& n < p.len() ==> p[n] == 0
-    &&& forall|i: int| 0 <= i < n ==> #[trigger] p[i] != 0
-}
-
-fn name_length(p: &[u8]) -> (n: usize)
-    ensures name_extent(p@, n as int),
+// Fixed offsets keep the short name copy from pulling in general memcpy.
+#[inline(always)]
+fn class_name(p: &[u8]) -> (name: [u8; 16])
+    requires p.len() <= 15,
+    ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
 {
-    let mut n = 0;
-    while n < p.len()
-        invariant n <= p.len(), forall|i: int| 0 <= i < n ==> #[trigger] p@[i] != 0,
-        decreases p.len() - n,
-    {
-        if *caller::at(p, n) == 0 { return n; }
-        n += 1;
+    let name = [
+        class_byte(p, 0), class_byte(p, 1), class_byte(p, 2), class_byte(p, 3),
+        class_byte(p, 4), class_byte(p, 5), class_byte(p, 6), class_byte(p, 7),
+        class_byte(p, 8), class_byte(p, 9), class_byte(p, 10), class_byte(p, 11),
+        class_byte(p, 12), class_byte(p, 13), class_byte(p, 14), 0,
+    ];
+    assert forall|i: int| 0 <= i < 16 implies #[trigger] name@[i] == padded_byte(p@, i) by {
+        if i == 15 { assert(padded_byte(p@, i) == 0); }
     }
-    n
-}
-
-fn first_class(table: &[(&[u8], usize)], p: &[u8], n: usize) -> (r: Option<usize>)
-    requires n <= p.len(),
-    ensures match r {
-        Some(i) => i < table.len() && (table@[i as int].0@ =~= p@.take(n as int))
-            && forall|j: int| 0 <= j < i ==> !((#[trigger] table@[j]).0@ =~= p@.take(n as int)),
-        None => forall|j: int| 0 <= j < table.len()
-            ==> !((#[trigger] table@[j]).0@ =~= p@.take(n as int)),
-    },
-{
-    let mut i = 0;
-    while i < table.len()
-        invariant i <= table.len(), n <= p.len(),
-            forall|j: int| 0 <= j < i ==> !((#[trigger] table@[j]).0@ =~= p@.take(n as int)),
-        decreases table.len() - i,
-    {
-        if same_name(p, caller::at(table, i).0, n) { return Some(i); }
-        i += 1;
-    }
-    None
-}
-
-spec fn class_answer(p: Seq<u8>, n: int, r: usize) -> bool {
-    exists|t: Seq<(&[u8], usize)>| descriptor::classes(t) && #[trigger] descriptor::answer(t, p.take(n), r)
-}
-
-fn class_tag(p: &[u8]) -> (r: usize)
-    ensures
-        p.len() > 15 ==> r == 0,
-        p.len() <= 15 ==> forall|n: int| #[trigger] name_extent(p@, n) ==> class_answer(p@, n, r),
-{
-    if p.len() > 15 { return 0; }
-    let n = name_length(p);
-    let table: &[(&[u8], usize)] = &descriptor::CLASS;
-    let ghost name = p@.take(n as int);
-    let r = if let Some(i) = first_class(table, p, n) {
-        let row = caller::at(table, i);
-        assert forall|j: int| 0 <= j < table.len() && ((#[trigger] table@[j]).0@ =~= name)
-            && (forall|k: int| 0 <= k < j ==> !((#[trigger] table@[k]).0@ =~= name))
-            implies row.1 == table@[j].1 by {
-            if j < i { assert(!(table@[j].0@ =~= name)); }
-            if i < j { assert(!(table@[i as int].0@ =~= name)); }
-            assert(j == i);
-        }
-        assert(descriptor::answer(table@, name, row.1));
-        row.1
-    } else {
-        assert(descriptor::answer(table@, name, 0));
-        0
-    };
-    assert(descriptor::classes(table@));
-    assert forall|k: int| #[trigger] name_extent(p@, k) implies class_answer(p@, k, r) by {
-        if k < n { assert(p@[k] != 0); }
-        if n < k { assert(p@[n as int] != 0); }
-        assert(k == n);
-        assert(descriptor::classes(table@) && descriptor::answer(table@, p@.take(k), r));
-    }
-    r
+    name
 }
 }
 fn class(p: &[u8], c: i32, f: i32) -> bool {
-    let tag = class_tag(p);
-    tag != 0 && (iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0)
+    if p.len() > 15 {
+        return false;
+    }
+    let name = class_name(p);
+    let (at, cells) = caller::cells_of(&name);
+    let tag = unsafe { wctype(at, cells) };
+    iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
 fn set(p: &[u8], c: i32, f: i32) -> bool {
     let invert = matches!(at(p, 1), b'!' | b'^');
