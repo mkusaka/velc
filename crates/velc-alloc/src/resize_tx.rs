@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use super::allocator::allocated;
 use super::allocator::{BASE_ALIGN, ENOMEM, Live, allocate, retire};
-use super::block::{Block, describe, header_of, owner, remap};
+use super::block::{Block, describe, header_of, remap};
 #[cfg(verus_keep_ghost)]
 use super::block::{Origin, carve};
 use super::errno::set_errno;
@@ -22,12 +22,13 @@ pub(super) const MUSL_SIZE_LIMIT: usize = usize::MAX / 2 - 4096;
 
 /// How much of a block there is for the program.
 #[inline]
+#[allow(clippy::manual_is_multiple_of)]
 fn capacity(p: *mut u8, h: Header, Tracked(block): Tracked<&Block>) -> (r: usize)
     requires block.valid(), block.at(p), h == block.header(),
-    ensures r == block.capacity(), h.mapped_len == 0 <==> block.origin is Slot,
+    ensures r == block.capacity(), h.mapped_len % 4096 != 0 <==> block.origin is Slot,
 {
-    if h.mapped_len == 0 {
-        owner(h, Tracked(block)).room()
+    if h.mapped_len % 4096 != 0 {
+        h.mapped_len - 32
     } else {
         super::pool_logic::remaining(h.base.addr(), p.addr(), h.mapped_len)
     }
@@ -69,7 +70,7 @@ pub(super) open spec fn kept(old: Block, new: Block, size: usize) -> bool {
 #[inline]
 fn grow(h: Header, len: usize, size: usize, Tracked(block): Tracked<Block>) -> (r: Result<(*mut u8, Tracked<Block>), Tracked<Block>>)
     requires
-        block.valid(), h == block.header(), h.mapped_len != 0, block.start() == h.base@.addr + 32,
+        block.valid(), h == block.header(), h.mapped_len % 4096 == 0, block.start() == h.base@.addr + 32,
         len > h.mapped_len, len % 4096 == 0, size + 32 <= len,
     ensures
         r matches Err(b) ==> b@ == block,

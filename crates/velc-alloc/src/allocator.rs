@@ -191,6 +191,7 @@ pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, 
 
 /// A block of zeros.
 #[inline(always)]
+#[allow(clippy::manual_is_multiple_of)]
 fn allocate_zeroed(size: usize) -> (r: (*mut u8, Tracked<Option<Block>>))
     ensures
         allocated(r, size, 16),
@@ -200,7 +201,7 @@ fn allocate_zeroed(size: usize) -> (r: (*mut u8, Tracked<Option<Block>>))
     if p.addr() == 0 { return (p, Tracked(None)); }
     let tracked mut block = block.tracked_unwrap();
     // Raw anonymous mappings are already zeroed. Recycled slots are not.
-    if size > 0 && describe(p, Tracked(&block)).mapped_len == 0 {
+    if size > 0 && describe(p, Tracked(&block)).mapped_len % 4096 != 0 {
         zero(p, size, Tracked(&mut block.room));
     }
     (p, Tracked(Some(block)))
@@ -208,11 +209,12 @@ fn allocate_zeroed(size: usize) -> (r: (*mut u8, Tracked<Option<Block>>))
 
 /// Keep the row dispatch (including its jump table) out of the replaceable free entry.
 #[inline(never)]
+#[allow(clippy::manual_is_multiple_of)]
 pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     requires block.valid(), block.at(p),
 {
     let h = *describe(p, Tracked(&block));
-    if h.mapped_len == 0 {
+    if h.mapped_len % 4096 != 0 {
         owner(h, Tracked(&block)).release(p, Tracked(block));
         return;
     }

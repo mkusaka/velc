@@ -21,7 +21,7 @@ verus! {
 pub(super) struct Header {
     /// The mapping, or the class of a slot.
     pub(super) base: *mut u8,
-    /// Zero for a slot.
+    /// A multiple of 4096 for a mapping; otherwise the slot stride, including its header.
     pub(super) mapped_len: usize,
     pub(super) requested: usize,
 }
