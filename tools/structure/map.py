@@ -711,7 +711,6 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     # A private entry used by unmoved units has the dependency of the Rust
     # function it forwards to. Check both the forwarding body and ELF visibility.
     bridges = {
-        "__velc_tsd_destructors": ("keys", "", "keys::destructors()"),
         "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults(headers)) };\n    0"),
         "__pthread_key_atfork": ("keys", "", "keys::atfork(who)"),
     }
@@ -859,7 +858,10 @@ def planted(symbols, source):
         # It calls fdopen by another name.
         ("velc-os may not use velc-stdio", change("name crates/velc-tmpfile/src/standalone.rs:tmpfile", crate="velc-os", layer="2")),
         ("step 3 needs something of step 9", change("shared bytes", step="9")),
-        ("in velc-thread, thread may not use rwlock", change("unit wait", module="rwlock")),
+        # A condition still calls mutex_unlock directly; thread exit uses a hook now.
+        ("in velc-thread, condition may not use rwlock", change("unit wait", module="rwlock")),
+        ("two crates define it: __velc_robust_cleanup", without("hook __velc_robust_cleanup")),
+        ("two crates define it: __velc_tsd_destructors", without("hook __velc_tsd_destructors")),
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
         ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
         ("velc-bytes may not use velc-c: dup -> velc-c: wmemcpy", call("wcsdup", "wmemcpy")),

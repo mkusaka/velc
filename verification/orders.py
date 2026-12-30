@@ -23,10 +23,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
-TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "robust2": None, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
-         "berth2": None, "berth3": None,
+         "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
          # The same with signals after which the kernel begins a wait again.
          "again_lock2": None, "again_lock3": 2, "again_stream2": None, "again_mutex2": None, "again_mutex3": 2,
          "again_shared2": None, "again_shared3": 2, "again_once2": None, "again_cond2": None, "again_cond3": 2,
@@ -34,6 +34,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-thread/src/rwlock.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
+ROBUST = "velc-wait/src/robust.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/sleeping.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
 WORD, VM = "velc-lock/src/word.rs", "velc-lock/src/vm.rs"
@@ -46,6 +47,8 @@ ROWS = [
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
+    (ROBUST, "if kind == 1 {\n        m.recurse.store(0, SeqCst);", "if kind == 2 {\n        m.recurse.store(0, SeqCst);", ["robust2"]),
+    (ROBUST, "compare_exchange(old, new, SeqCst, SeqCst)", "compare_exchange(old, new, Relaxed, Relaxed)", ["robust2"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
     (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
     (EXTRA, "seen::exchange(a, 0, TAKEN, Acquire", "seen::exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
@@ -64,8 +67,8 @@ ROWS = [
     # All three stores of the last thread release, so this test needs all three wrong. Verus refuses each alone.
     (EXTRA, ("&b.leaving, leaving, Release", "&b.entering, leaving, Release", "&b.phase, turned, Release"),
             ("&b.leaving, leaving, Relaxed", "&b.entering, leaving, Relaxed", "&b.phase, turned, Relaxed"), ["barrier2"]),
-    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2"]),
-    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2"]),
+    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2", "burst2"]),
+    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2", "burst2"]),
     (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"]),
     (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
     # The last thread ends the barrier although others still use it.
@@ -181,6 +184,10 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
 }
 """)
     unit = read(WAIT)
+    robust = read(ROBUST)
+    # The handoff uses the shipped owner exchange, claim and depth reset, not the list or the kernel.
+    give = re.search(r"m\.held\.swap\(DIED, \w+\)", robust)[0]
+    take = re.search(r"m\.held\.compare_exchange\(old, new, \w+, \w+\)", robust)[0]
     normal = replace(read(NORMAL), ("held.as_ptr().expose_provenance()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
     (tree / "seen.rs").write_text(read("velc-lock/src/seen.rs"))
@@ -231,8 +238,9 @@ impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
-fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, try_only, ts, comer) }
-fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, held, body)) }
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, 0, try_only, ts, comer) }
+fn unlock_any(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, held, body)) }
+fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::finish(normal::Slow::Other(m, held), body).0 }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
@@ -244,7 +252,7 @@ impl Pair {
             head: Root::new(), reserved: 0, tail: Root::new() })
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null(), unsafe { seen::comer() }), 0); }
-    pub fn unlock(&self) { mutex_unlock(&self.0, Tracked::assume_new(), Tracked::assume_new()); }
+    pub fn unlock(&self) { assert_eq!(normal::unlock_entry(&self.0, Tracked::assume_new(), Tracked::assume_new()), 0); }
     /// The deadline passes if the kernel says so. True: it did.
     pub fn wait(&self, timed: bool) -> bool {
         let ts = if timed { ptr::dangling() } else { ptr::null() };
@@ -258,11 +266,32 @@ fn pause() { loom::thread::yield_now(); }
 fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }
 fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }
 pub fn new() -> Mutex { new_mutex() }
+""" + functions(robust, "claim reset_depth") + """
+pub fn listed(kind: u32) -> Mutex {
+    Mutex { kind: kind | 4, held: AtomicU32::new(1), ..new_mutex() }
+}
+pub fn owner_death(m: &Mutex, id: u32, inside: &dyn Fn()) {
+    const DIED: u32 = 0x40000000;
+    let kind = m.kind & 3;
+    if id == 1 {
+        inside();
+        if kind == 1 { m.recurse.store(2, SeqCst); }
+        assert_eq!(""" + give + """, 1);
+    } else {
+        let old = DIED;
+        let new = claim(old, id, false);
+        if """ + take + """.is_ok() {
+            reset_depth(m, kind);
+            assert_eq!(m.recurse.load(SeqCst), 0);
+            inside();
+        }
+    }
+}
 /// The second thread tries before it waits.
 pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
     if id != 2 || mutex_lock(m, true, ptr::null(), unsafe { seen::comer() }) != 0 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
     inside();
-    mutex_unlock(m, Tracked::assume_new(), Tracked::assume_new());
+    assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
 }
 """)
     unit = read(SYNC)

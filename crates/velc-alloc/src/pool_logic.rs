@@ -486,10 +486,11 @@ proof fn bounded_unique(seq: Seq<u16>, bound: nat)
 
 verus! {
 pub(super) open spec fn recycle_extent(i:int) -> int {
- if i==0 {8192} else if i==1 {20480} else if i==2 {69632} else {0}
+ if i==0 {8192} else if i==1 {20480} else if i==2 {69632}
+ else if i==3 {36864} else if i==4 {135168} else {0}
 }
-// At most one pointer can occupy each fixed slot. The storage protocol and
-// atomic CAS linearization are trusted separately; this is the extent bound.
+// The first drawer of each original extent. The storage protocol and
+// atomic CAS linearization are trusted separately.
 pub(super) proof fn recycle_idle_extent(a:bool,b:bool,c:bool)
  ensures
    (if a {recycle_extent(0)} else {0})+
@@ -497,16 +498,50 @@ pub(super) proof fn recycle_idle_extent(a:bool,b:bool,c:bool)
    (if c {recycle_extent(2)} else {0})<=98304,
    recycle_extent(0)+recycle_extent(1)+recycle_extent(2)==98304
 {}
+
+pub(super) open spec fn recycle_limit(i:int) -> int {
+ if i==0 || i==1 {64} else if i==2 {8} else if i==3 {32} else if i==4 {4} else {0}
+}
+
+// Each occupied drawer holds one whole mapping. This is the requested byte
+// count; the kernel can round each mapping up to a larger native page.
+pub(super) proof fn burst_idle_extent(a:int,b:int,c:int,d:int,e:int)
+ requires 0<=a<=recycle_limit(0), 0<=b<=recycle_limit(1), 0<=c<=recycle_limit(2),
+          0<=d<=recycle_limit(3), 0<=e<=recycle_limit(4),
+ ensures a*recycle_extent(0)+b*recycle_extent(1)+c*recycle_extent(2)+
+         d*recycle_extent(3)+e*recycle_extent(4)<=4112384,
+         recycle_limit(0)*recycle_extent(0)+recycle_limit(1)*recycle_extent(1)+
+         recycle_limit(2)*recycle_extent(2)+recycle_limit(3)*recycle_extent(3)+
+         recycle_limit(4)*recycle_extent(4)==4112384,
+{}
+
+#[inline(always)]
+pub(super) fn recycle_depth(i:usize)->(r:usize)
+ requires i<5,
+ ensures 4<=r<=64, r==recycle_limit(i as int),
+{match i {0|1=>64,2=>8,3=>32,_=>4}}
+
+// Rotate just the first cache lines. Any lane can still reach every slot.
+#[inline(always)]
+pub(super) fn recycle_index(lane:usize, depth:usize, step:usize)->(j:usize)
+ requires lane<8, 4<=depth<=64, step<depth,
+ ensures j<depth,
+         j==if depth>=8 && step<8 {(lane+step)%8} else if step<4 {(lane+step)%4} else {step as int},
+{
+ if depth>=8 && step<8 {(lane+step)%8} else if step<4 {(lane+step)%4} else {step}
+}
+
 #[inline(always)]
 pub(super) fn recycle_slot(n:usize)->(r:Option<usize>)
- ensures r==match n {8192=>Some(0usize),20480=>Some(1usize),69632=>Some(2usize),_=>None},
-   r.is_some() ==> r.unwrap()<3 && recycle_extent(r.unwrap() as int)==n
-{match n {8192=>Some(0),20480=>Some(1),69632=>Some(2),_=>None}}
+ ensures r==match n {8192=>Some(0usize),20480=>Some(1usize),69632=>Some(2usize),
+                     36864=>Some(3usize),135168=>Some(4usize),_=>None},
+   r.is_some() ==> r.unwrap()<5 && recycle_extent(r.unwrap() as int)==n
+{match n {8192=>Some(0),20480=>Some(1),69632=>Some(2),36864=>Some(3),135168=>Some(4),_=>None}}
 #[inline(always)]
 pub(super) fn recycle_publish(data:usize,base:usize,len:usize)->(r:Option<usize>)
  ensures r.is_some() <==> data as int==base as int+32 &&
-                      (len==8192 || len==20480 || len==69632),
-   r.is_some() ==> r.unwrap()<3 && recycle_extent(r.unwrap() as int)==len &&
+                      (len==8192 || len==20480 || len==69632 || len==36864 || len==135168),
+   r.is_some() ==> r.unwrap()<5 && recycle_extent(r.unwrap() as int)==len &&
                       data%16==base%16
 {
  if data.checked_sub(base)!=Some(32) {return None;}
