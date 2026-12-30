@@ -148,7 +148,8 @@ def main():
     cli.add_argument("--compat", action="store_true", help="run only the interpreter controls")
     cli.add_argument("--long", action="store_true", help="explore additional disturbance plans")
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--model", choices=MODELS, action="append", help="default: rc11 and imm")
+    cli.add_argument("--model", choices=MODELS, action="append",
+                     help="default: RC11 for shipped code, both for --compat; shipped IMM needs AArch64 IR")
     transfer = cli.add_mutually_exclusive_group()
     transfer.add_argument("--emit-ir", action="store_true", help="compile on this target without Docker")
     transfer.add_argument("--from-ir", type=pathlib.Path, help="explore IR emitted by --emit-ir on another target")
@@ -165,7 +166,7 @@ def main():
     shutil.copy(HERE / "atomics.c", out)
     base = ["docker", "run", "--rm", "--network=none", "--platform", "linux/amd64",
             "-v", f"{out}:/probe:ro", "-w", "/probe", IMAGE, "timeout", "100s", "genmc"]
-    models = args.model or MODELS
+    models = args.model or (MODELS if args.compat else ("rc11",))
     work = []
     for mode in models:
         for name, flag, violation in (("cas-match", "CAS_MATCH", "matching CAS must succeed"),
@@ -184,12 +185,16 @@ def main():
             if args.from_ir:
                 name = f"{case}-{'wrong' if wrong else plan}.ll"
                 shutil.copy(args.from_ir / name, out / name)
-                return name
-            target = tree
-            if wrong:
-                target = out / ("wrong-" + case)
-                inputs(target, MUTANTS.get(case))
-            return build(target, case, plan, wrong, verus, out)
+            else:
+                target = tree
+                if wrong:
+                    target = out / ("wrong-" + case)
+                    inputs(target, MUTANTS.get(case))
+                name = build(target, case, plan, wrong, verus, out)
+            if "imm" in models and not re.search(r'^target triple = "aarch64-[^"]*linux-gnu"$',
+                                                  (out / name).read_text(), re.M):
+                raise SystemExit(f"{name}: shipped IMM expects AArch64 Linux GNU LLVM IR")
+            return name
 
         for case in args.cases or TESTS:
             options = ["-check-liveness", f"-unroll={16 if case == 'sem' else 8}"]
