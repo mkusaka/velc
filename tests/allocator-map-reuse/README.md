@@ -16,10 +16,15 @@ calls can miss a slot.
 
 Two threads can exchange 32 blocks each in the two smallest rows. Limiting
 larger rows keeps the aggregate requested length below 4 MiB (96 → 4016 KiB).
-The kernel rounds each mapping to its own pages: 128 → 5824 KiB for 16 KiB
-pages and 256 → 12032 KiB for 64 KiB pages. Fully touched mappings can stay
-resident after free and count against address-space limits. These bounds
-exclude live blocks, small pools, metadata and operations in progress.
+The kernel rounds each mapping up separately. Idle limits in KiB are
+96 → 4016 on 4 KiB pages, 128 → 5824 on 16 KiB pages and 256 → 12032 on
+64 KiB pages. Fully touched mappings can stay resident after free and count
+against address-space limits. These bounds exclude live blocks, small pools,
+metadata and operations in progress.
+
+The allocator does not drain the rows under pressure. A failed allocation
+can report `ENOMEM` while other sizes sit idle. The retry below changes the
+requested length only; it does not release other mappings.
 
 Live mapping lengths do not change. Ordinary malloc requests needing 12 or
 16 KiB still use the 20 KiB extent: at most 8 KiB more requested per live
