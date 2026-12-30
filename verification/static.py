@@ -88,7 +88,7 @@ units = {
                  "mentions uncommented from_hosts prepare outcome read_answer from_dns count_dots from_dns_search policy_of "
                  "zeros loopback mapped scope_of common_bits source_for order some_family map lookup look_up"),
         "conf": ("option_digit scope_digit space seek token is_at Lines::open Lines::byte Lines::next Lines::skip_line "
-                 "scope_number literal link_local option keyword configure load ipv4 ipv6 interface"),
+                 "scope_number literal link_local option_at option keyword configure load ipv4 ipv6 interface"),
         "kernel": ("mask unmask publish now milliseconds socket close bind connect send receive send_parts receive_parts "
                    "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
