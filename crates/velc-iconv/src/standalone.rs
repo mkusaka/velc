@@ -197,7 +197,10 @@ fn single_byte(a:u8,mode:u8,page:Option<&[u16;256]>)->(r:Option<u16>)
 {
  let c=match page {
      Some(table)=>table[a as usize],
-     None=>if mode==LATIN1 || (mode==ASCII && a<128) {a as u16} else {0},
+     None=>{
+         if mode==LATIN1 {return Some(a as u16);}
+         if mode==ASCII && a<128 {a as u16} else {0}
+     },
  };
  if (c==0 && a!=0) || !scalar(c as u32) {None} else {Some(c)}
 }
