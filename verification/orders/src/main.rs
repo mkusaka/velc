@@ -258,6 +258,7 @@ fn main() {
         "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
         "borrowed" => check(threads, || Guarded::new(wait::new()), |s, _| wait::borrowed(&s.0, &|| s.add()), counted),
         "retire" => check(threads, wait::taken, wait::retire, no_end),
+        "named" => check(threads, wait::recursive, wait::named, no_end),
         "robust" => {
             for kind in 0..=2 {
                 check(threads, move || Guarded::new(wait::listed(kind)), |s, id| {
