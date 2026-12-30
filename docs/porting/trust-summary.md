@@ -100,4 +100,4 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | fuzz | 1293 | 0 | 0 | 0 | 0 | 0 | 1293 | 804 |
 | mutation | 16 | 0 | 57 | 0 | 0 | 0 | 73 | 48 |
-| pbt | 407 | 0 | 0 | 0 | 0 | 123 | 530 | 928 |
+| pbt | 406 | 0 | 0 | 0 | 0 | 123 | 529 | 925 |
