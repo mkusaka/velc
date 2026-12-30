@@ -157,7 +157,7 @@ def main():
         row = f"{unit}\ttest\tpython3 tests/contracts/run.py --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200 {checks}\n"
         if rows.count(row) != 1 or not set(checks.split()) <= exists.keys():
             errors.append(f"{TESTS.name}: {unit}: does not run {checks} once")
-        rows = [r for r in rows if r != row]
+        rows = ["\n" if r == row else r for r in rows]
     with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run.py ", "".join(rows), re.M))
     errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
     errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
