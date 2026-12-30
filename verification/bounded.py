@@ -341,6 +341,9 @@ def main():
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
+    for unit, _, _, _, harness in ROWS:
+        if harness not in HARNESSES.get(unit, "").split():
+            raise SystemExit(f"wrong version has no default harness: {unit}::{harness}")
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
     version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True, check=True).stdout
     if VERSION not in version:
