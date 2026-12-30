@@ -16,8 +16,8 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | global-asm | 132 | 23 | 71 | 155 | 203 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 44 | 0 | 0 | 44 | 44 |
-| tracked-assume-new | 203 | 0 | 1 | 203 | 204 |
-| unchecked-attribute | 147 | 0 | 0 | 147 | 147 |
+| tracked-assume-new | 201 | 0 | 1 | 201 | 202 |
+| unchecked-attribute | 149 | 0 | 0 | 149 | 149 |
 | unsafe-block | 2914 | 191 | 298 | 3105 | 3212 |
 | unsafe-extern | 159 | 11 | 6 | 170 | 165 |
 | unsafe-fn | 1595 | 108 | 70 | 1703 | 1665 |
@@ -38,12 +38,12 @@ Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test,
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 412 | 33 | 0 | 0 | 26 | 53 | 0 | 0 | 28 | 1 | 2 | 6 | 363 | 0 | 924 |
+| body proven | 412 | 33 | 0 | 0 | 26 | 53 | 0 | 0 | 28 | 1 | 2 | 6 | 365 | 0 | 926 |
 | partly | 5 | 1 | 0 | 0 | 2 | 8 | 0 | 0 | 2 | 0 | 2 | 0 | 144 | 0 | 164 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 5 | 318 | 0 | 457 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 1 | 0 | 1 | 1 | 20 | 489 | 38 | 2 | 34 | 197 | 131 | 2 | 2453 | 68 | 3437 |
+| unverified | 1 | 0 | 1 | 1 | 20 | 489 | 38 | 2 | 34 | 197 | 131 | 2 | 2451 | 68 | 3435 |
 | **all** | 424 | 37 | 1 | 1 | 75 | 632 | 38 | 2 | 73 | 208 | 136 | 13 | 3280 | 68 | 4988 |
 
 Whether a proof is possible, against what is proven:
@@ -52,7 +52,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 534 | 11 | 0 | 47 | 0 | 138 | 730 |
 | other | 3 | 4 | 4 | 81 | 0 | 728 | 820 |
-| boundary | 387 | 149 | 2 | 329 | 0 | 2502 | 3369 |
+| boundary | 389 | 149 | 2 | 329 | 0 | 2500 | 3369 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 69 | 69 |
 
 Provable with Verus and not proven: 196.
@@ -61,12 +61,12 @@ Provable with Verus and not proven: 196.
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 360 | 33 | 0 | 0 | 26 | 53 | 0 | 0 | 28 | 1 | 2 | 6 | 365 | 0 | 874 |
+| body proven | 360 | 33 | 0 | 0 | 26 | 53 | 0 | 0 | 28 | 1 | 2 | 6 | 367 | 0 | 876 |
 | partly | 5 | 1 | 0 | 0 | 2 | 9 | 0 | 0 | 2 | 0 | 2 | 0 | 146 | 0 | 167 |
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 5 | 305 | 0 | 444 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 0 | 0 | 1 | 1 | 26 | 498 | 38 | 2 | 34 | 197 | 131 | 2 | 2563 | 68 | 3561 |
+| unverified | 0 | 0 | 1 | 1 | 26 | 498 | 38 | 2 | 34 | 197 | 131 | 2 | 2561 | 68 | 3559 |
 | **all** | 371 | 37 | 1 | 1 | 81 | 642 | 38 | 2 | 73 | 208 | 136 | 13 | 3381 | 68 | 5052 |
 
 Whether a proof is possible, against what is proven:
@@ -75,7 +75,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 481 | 11 | 0 | 47 | 0 | 126 | 665 |
 | other | 3 | 5 | 4 | 81 | 0 | 744 | 837 |
-| boundary | 390 | 151 | 2 | 316 | 0 | 2622 | 3481 |
+| boundary | 392 | 151 | 2 | 316 | 0 | 2620 | 3481 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 69 | 69 |
 
 Provable with Verus and not proven: 184.
@@ -84,7 +84,7 @@ Provable with Verus and not proven: 184.
 
 Classes of shipped unsafe code: 1749 by machine (68 of them unknown), 3562 by reading, 51 after an attempted proof.
 
-No safety condition is written: unsafe-block 980, unsafe-extern 174, unsafe-fn 391, unsafe-impl 3.
+No safety condition is written: unsafe-block 980, unsafe-extern 174, unsafe-fn 389, unsafe-impl 3.
 
 Every `unsafe` keyword in `crates/`: attribute 1551, function type 56, unsafe-block 3411, unsafe-extern 176, unsafe-fn 1773, unsafe-impl 10; 6977 in all.
 
