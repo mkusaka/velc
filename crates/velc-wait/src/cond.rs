@@ -594,6 +594,7 @@ fn choose_waiters(head: Edge, tail: Edge, n: u32, first: Edge, last: Edge, left:
         } else {
             let tracked mut own = own;
             set_left(node, at, Tracked(&mut own));
+            assert(own.value().left == at);
             let tracked mut who = seat.who;
             proof { few(leavers, content, &mut who); }
             let tracked mut fee = None;

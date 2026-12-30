@@ -312,6 +312,9 @@ ROWS = [
     ("wait", "normal.rs", "let_go", "swap_at(p, Release,", "swap_at(p, Acquire,"),
     ("wait", "normal.rs", "let_go", "Target::Private(p) => {", "Target::Private(_) => { let p: *mut Mutex = core::ptr::null_mut();"),
     ("wait", "normal.rs", "lock", "Owner { share, base }, last", "Owner { share, base }, last: None"),
+    # The initial state is also free and uncounted, but it is not the state at destruction.
+    ("wait", "mutex_state.rs", "record_end", "s.history.remember(s.history.all().len() - 1)",
+     "s.history.remember(if s.held.value() == 0 && s.waiters.value() == 0 { 0int } else { s.history.all().len() - 1 })"),
     ("wait", "mutex_state.rs", "record_end", "if s.held.value() == 0 && s.waiters.value() == 0 {",
      "if s.held.value() == 0 && s.waiters.value() == 0 && s.history.now().one == 0 {"),
     # The next round need not see that the last one wrote to `entering`.
