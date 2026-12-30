@@ -159,7 +159,7 @@ crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places
 crates/velc-ldso/src/tables.rs:image	common	1c95325161d1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	common	3227605a87a5		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:string	common	1dddffb84848		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-linux/src/path.rs:ask_directory	common	17f02af2b6ca	linux/path_calls	
+crates/velc-linux/src/path.rs:ask_directory	common	ffee5e182796	linux/path_calls	
 crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers	
 crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	
 crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers	
@@ -445,12 +445,12 @@ crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten
 crates/velc-thread/src/keys.rs:place	common	1e4cbf0c3300	velc-thread/own_slots	
 crates/velc-thread/src/rwlock.rs:address	common	186a57b5684b	velc-thread/rwlock_objects	
 crates/velc-thread/src/rwlock.rs:deadline_of	common	44f688896414	velc-thread/rwlock_objects	
-crates/velc-thread/src/rwlock.rs:live	common	2e80a34a647f	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:live	common	5188c88745a6	velc-thread/rwlock_objects	
 crates/velc-thread/src/rwlock.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
-crates/velc-thread_sync_extra/src/standalone.rs:call	common	717cf02dae1c	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:call	common	7397d094a94f	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
-crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	7899d7a157b9	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	95ebc929f848	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
