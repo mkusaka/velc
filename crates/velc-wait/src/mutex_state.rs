@@ -25,15 +25,18 @@ use super::{
     },
     seen::*,
 };
+use core::sync::atomic::AtomicU32;
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
     prelude::*,
+    raw_ptr::PointsTo,
     resource::{Loc, ghost_var::*, map::*},
 };
 
 verus! {
 
 pub ghost struct Names {
+    pub at: *mut AtomicU32,
     pub held: int,
     pub waiters: int,
     /// The bit of the futex operations that says who shares the mutex.
@@ -62,6 +65,7 @@ pub open spec fn owns(o: Owner, eyes: Eyes, k: Names, sure: nat) -> bool {
 }
 
 pub tracked struct State {
+    pub room: PointsTo<AtomicU32>,
     pub held: Permission,
     pub waiters: Permission,
     pub queue: Queue,
@@ -112,6 +116,7 @@ impl InvariantPredicate<Names, State> for Rule {
     #[inline(always)]
     open spec fn inv(k: Names, s: State) -> bool {
         let t = totals(s.book);
+        &&& s.room.ptr() == k.at && s.room.is_init() && super::proof::word::unsigned::id(&s.room.value()) == k.held
         &&& s.held.id() == k.held && s.waiters.id() == k.waiters
         &&& s.queue@.at == k.held && s.queue@.flag == k.flag
         &&& kept(s.book, k.book)
@@ -139,12 +144,13 @@ pub open spec fn owner(sure: nat) -> Counts { Counts { sole: (1 - sure) as nat, 
 pub open spec fn owing(n: nat) -> Counts { Counts { one: n, ..nothing() } }
 
 /// A new mutex: nobody uses it and nobody sleeps.
-pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, tracked queue: Queue) -> (tracked out: Shared)
+pub proof fn open_mutex(tracked room: PointsTo<AtomicU32>, tracked held: Permission, tracked waiters: Permission, tracked queue: Queue) -> (tracked out: Shared)
     requires
+        room.is_init(), super::proof::word::unsigned::id(&room.value()) == held.id(),
         held.value() == 0, waiters.value() == 0,
         queue@ == (Line { at: held.id(), flag: queue@.flag, asleep: 0, woken: 0 }),
     ensures
-        out.constant().held == held.id(), out.constant().waiters == waiters.id(), out.constant().flag == queue@.flag,
+        out.constant().at == room.ptr(), out.constant().held == held.id(), out.constant().waiters == waiters.id(), out.constant().flag == queue@.flag,
 {
     let tracked book = new_book();
     let tracked pool = no_share(book.loc());
@@ -152,9 +158,9 @@ pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, t
         Mutex { owned: false, mark: false, asleep: 0, up: 0, sure: false, one: 0, awake: 0, taken: 0 });
     let tracked (places, _) = GhostMapAuth::new(Map::empty());
     let tracked (base, spare) = GhostVarAuth::new(0int);
-    let k = Names { held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id(),
+    let k = Names { at: room.ptr(), held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id(),
         places: places.id(), base: base.id() };
-    let tracked s = State { held, waiters, queue, pool, book, history, places, bodies: Map::tracked_empty(), base,
+    let tracked s = State { room, held, waiters, queue, pool, book, history, places, bodies: Map::tracked_empty(), base,
         spare: Some(spare) };
     AtomicInvariant::new(k, s, 0)
 }
