@@ -41,6 +41,7 @@ result of verify.py and build.sh, not of this script.
 """
 import collections
 import csv
+import functools
 import json
 import pathlib
 import re
@@ -170,6 +171,7 @@ class Unit:
 
     def __init__(self, everything, name, arch):
         self.all, self.name, self.arch = everything, name, arch
+        self.expansions = functools.cache(self.expansions)
         source = everything.source
         self.files = sorted(p for p in source.names.members[name] if arch in source.shipped(p).get(name, ()))
         by_name, self.made = source.index(self.files)
@@ -300,9 +302,15 @@ class Everything:
                 self.rows[row["_function"]].append(row)
         self.known, self.places = places((ROOT / ASSUMPTIONS).read_text() if assumptions is None else assumptions)
         self.whole, self.units, self.bodies = whole, {}, {}
+        # Cache only within this source snapshot, including in the wrong-version tests.
+        self.start = functools.cache(self.start)
+        self.harness_kinds = functools.cache(bounded.kinds)
+        self.named = functools.cache(self.named)
+        self.pointers = functools.cache(self.pointers)
+        self.lines = {path: text.splitlines() for path, text in self.source.text.items()}
+        self.plain = {path: contracts.plain_text(text) for path, text in self.source.text.items()}
         self.macros = {}
-        for path, text in self.source.text.items():
-            text = contracts.plain_text(text)
+        for path, text in self.plain.items():
             # The way that is taken is not known, so all ways of a macro count.
             self.macros[path] = collections.defaultdict(list)
             for m in re.finditer(r"macro_rules!\s*(\w+)\s*\{", text):
@@ -330,7 +338,7 @@ class Everything:
         """The text of a function without comments, or of its block."""
         if (key, whole) not in self.bodies:
             row, column, first, left, last, right = self.function(key)["place"]
-            lines = self.source.text[key[0]].splitlines()
+            lines = self.lines[key[0]]
             if first == 0:
                 text = lines[row - 1][column:] if whole else ""
             else:
@@ -344,7 +352,7 @@ class Everything:
         paths = {path}
         if macro in self.macros.get(path, {}):
             paths.update(self.macro_users[pathlib.PurePath(path).parent, macro])
-        return "\n".join(contracts.plain_text(self.source.text[p]) for p in sorted(paths))
+        return "\n".join(self.plain[p] for p in sorted(paths))
 
     def given(self, path, macro):
         """The words in all uses of a macro in the file and its importing siblings."""
@@ -616,7 +624,7 @@ class Everything:
         owner = entry["unit"]
         unit = owner.replace("_", "-") if owner.startswith("velc_") else next(
             (p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == owner), "")
-        checked = bounded.kinds(unit)
+        checked = self.harness_kinds(unit)
         by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
         if symbol in self.whole:
             if not stated:
