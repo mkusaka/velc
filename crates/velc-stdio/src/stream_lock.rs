@@ -239,9 +239,6 @@ use velc_lock::seen::Hand;
 
 verus! {
 #[inline(always)]
-fn no_share<'a>() -> Tracked<Option<Fresh<'a>>> { Tracked(None) }
-
-#[inline(always)]
 fn no_hand<'a>() -> Tracked<Option<&'a Hand>> { Tracked(None) }
 
 impl Lock {
@@ -402,20 +399,6 @@ impl Lock {
         abandon(&self.owner, live_marked(&self.owner));
     }
     #[inline(always)]
-    pub(super) fn hold(&self) -> Guard<'_> {
-        let (acquired, key) = if alone() {
-            (false, no_share())
-        } else {
-            self.enter(no_hand())
-        };
-        Guard {
-            lock: self,
-            acquired,
-            key,
-            thread_bound: PhantomData,
-        }
-    }
-    #[inline(always)]
     fn release_current(&self) {
         if self.lower_depth().0 {
             // Only the thread whose number is in the word gets here, with the last
@@ -436,6 +419,7 @@ impl Lock {
         }
     }
 }
+verus! {
 pub(super) struct Guard<'a> {
     lock: &'a Lock,
     acquired: bool,
@@ -443,13 +427,46 @@ pub(super) struct Guard<'a> {
     // Like a standard mutex guard, it cannot be moved to another thread.
     thread_bound: PhantomData<*mut ()>,
 }
+
+impl Guard<'_> {
+    pub(super) closed spec fn fits(self, lock: &Lock) -> bool {
+        &&& self.lock == lock
+        &&& self.acquired == self.key@.is_some()
+        &&& self.key@ matches Some(key) ==> key.opens(lock)
+    }
+
+    #[inline(always)]
+    pub(super) fn finish(&mut self)
+        requires old(self).fits(old(self).lock),
+        ensures final(self).lock == old(self).lock, final(self).fits(final(self).lock), !final(self).acquired,
+    {
+        if self.acquired {
+            let tracked key = self.key.borrow_mut().tracked_take();
+            self.acquired = false;
+            self.lock.leave(Tracked(Some(key)));
+        }
+    }
+}
+
+impl Lock {
+    #[inline(always)]
+    pub(super) fn hold(&self) -> (r: Guard<'_>)
+        ensures r.fits(self),
+    {
+        let (acquired, key) = if alone() {
+            (false, Tracked(None))
+        } else {
+            self.enter(Tracked(None))
+        };
+        Guard { lock: self, acquired, key, thread_bound: PhantomData }
+    }
+}
+}
+
 impl Drop for Guard<'_> {
     #[inline(always)]
     fn drop(&mut self) {
-        if self.acquired {
-            self.lock
-                .leave(core::mem::replace(&mut self.key, no_share()));
-        }
+        self.finish();
     }
 }
 verus! {

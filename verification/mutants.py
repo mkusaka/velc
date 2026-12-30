@@ -202,6 +202,8 @@ ROWS = [
     ("stdio", "stream_lock.rs", "acquire", "(true, Tracked(Some(key)))", "(true, Tracked(None))"),
     ("stdio", "stream_lock.rs", "lower_depth", "(left == 0, Ghost(depth))", "(left == 1, Ghost(depth))"),
     ("stdio", "stream_lock.rs", "leave", "if last {", "if !last {"),
+    ("stdio", "stream_lock.rs", "hold", "Guard { lock: self, acquired, key, thread_bound: PhantomData }", "Guard { lock: self, acquired: !acquired, key, thread_bound: PhantomData }"),
+    ("stdio", "stream_lock.rs", "finish", "self.acquired = false;", "self.acquired = true;"),
     ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
     ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
     ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share))", "Tracked(share)"),
