@@ -9,7 +9,7 @@ use super::files::__velc_open_plain;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
 use super::reads::{Stream, read_block, read_delimited};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
-use super::stream_lock::{Guard, Lock, alone};
+use super::stream_lock::{Guard, Lock, alone, elision};
 #[path = "cookie.rs"]
 mod cookie;
 #[path = "err.rs"]
@@ -1004,6 +1004,29 @@ pub unsafe extern "C" fn puts(s: *const u8) -> c_int {
 }
 
 verus! {
+/// The lock is the first field of the live FILE, not a different stream's lock.
+#[inline(always)]
+uninterp spec fn file_lock_name(f: &File) -> int;
+
+// The FILE is opaque to Verus because the stream links and callbacks refer back to it.
+#[verifier::external_body]
+#[inline(always)]
+fn file_lock(f: &File) -> (r: &Lock)
+    ensures r.name() == file_lock_name(f),
+{
+    &f.lock
+}
+
+/// This runs before the first backend call; no earlier `Comer` is in use.
+#[inline(always)]
+unsafe fn byte_guard(f: &File) -> (r: Guard<'_>)
+    ensures r.admission(file_lock_name(f)),
+{
+    let Tracked(caller) = unsafe { velc_lock::seen::comer() };
+    let tracked hand = caller.body.hand.tracked_unwrap();
+    file_lock(f).hold_for(Tracked(Some(&hand)))
+}
+
 /// # Safety
 /// The caller serializes access to this live FILE until the call returns.
 #[verifier::assume_unsupported_attributes]
@@ -1013,10 +1036,40 @@ pub unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: &File) -> (r: c_int)
 {
     unsafe { Stream::new(stream) }.put_byte(c as u8)
 }
+
+#[inline(always)]
+unsafe fn put_held(c: c_int, f: &File, Ghost(guard): Ghost<&Guard<'_>>) -> (r: c_int)
+    requires guard.admission(file_lock_name(f)),
+    ensures r == (c as u8) as i32 || r == -1,
+{
+    unsafe { __velc_raw_fputc(c, f) }
 }
+
+#[inline(never)]
+unsafe extern "C" fn fputc_shared(c: c_int, f: &File) -> (r: c_int)
+    ensures r == (c as u8) as i32 || r == -1,
+{
+    let mut guard = unsafe { byte_guard(f) };
+    let r = unsafe { put_held(c, f, Ghost(&guard)) };
+    guard.finish();
+    r
+}
+
+/// # Safety
+/// The caller keeps this FILE live; B8 and B13 apply through backend operations.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fputc(c: c_int, stream: *const c_void) -> c_int {
-    with_output!(stream, __velc_raw_fputc(c: c_int) -> c_int)
+pub unsafe extern "C" fn fputc(c: c_int, stream: &File) -> (r: c_int)
+    ensures r == (c as u8) as i32 || r == -1,
+{
+    let (solo, Tracked(sample)) = elision();
+    if solo {
+        assert(sample matches Some(e) && e.permits());
+        unsafe { __velc_raw_fputc(c, stream) }
+    } else {
+        unsafe { fputc_shared(c, stream) }
+    }
+}
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
@@ -1024,7 +1077,7 @@ extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn putchar(c: c_int) -> c_int {
-    unsafe { fputc(c, ptr::from_ref(&OUTPUT).cast()) }
+    unsafe { fputc(c, &OUTPUT) }
 }
 verus! {
 /// # Safety
@@ -1036,16 +1089,18 @@ pub unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: &File) -> (r: c_int)
 {
     unsafe { __velc_raw_fputc(c, stream) }
 }
-}
 // A section of its own: the compiler would merge it with fputc, and a program
 // could no longer replace one without the other.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.putc")]
-pub unsafe extern "C" fn putc(c: c_int, stream: *const c_void) -> c_int {
+pub unsafe extern "C" fn putc(c: c_int, stream: &File) -> (r: c_int)
+    ensures r == (c as u8) as i32 || r == -1,
+{
     unsafe { fputc(c, stream) }
 }
 
-verus! {
+
 /// The caller serializes access to this live FILE until the call returns.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
@@ -1054,10 +1109,40 @@ unsafe extern "C" fn __velc_raw_fgetc(stream: &File) -> (r: c_int)
 {
     unsafe { get_byte(stream) }
 }
+
+#[inline(always)]
+unsafe fn get_held(f: &File, Ghost(guard): Ghost<&Guard<'_>>) -> (r: c_int)
+    requires guard.admission(file_lock_name(f)),
+    ensures -1 <= r <= 255,
+{
+    unsafe { __velc_raw_fgetc(f) }
 }
+
+#[inline(never)]
+unsafe extern "C" fn fgetc_shared(f: &File) -> (r: c_int)
+    ensures -1 <= r <= 255,
+{
+    let mut guard = unsafe { byte_guard(f) };
+    let r = unsafe { get_held(f, Ghost(&guard)) };
+    guard.finish();
+    r
+}
+
+/// # Safety
+/// The caller keeps this FILE live; B8 and B13 apply through backend operations.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fgetc(stream: *const c_void) -> c_int {
-    with_output!(stream, __velc_raw_fgetc() -> c_int)
+pub unsafe extern "C" fn fgetc(stream: &File) -> (r: c_int)
+    ensures -1 <= r <= 255,
+{
+    let (solo, Tracked(sample)) = elision();
+    if solo {
+        assert(sample matches Some(e) && e.permits());
+        unsafe { __velc_raw_fgetc(stream) }
+    } else {
+        unsafe { fgetc_shared(stream) }
+    }
+}
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_getchar() -> c_int {
@@ -1065,13 +1150,18 @@ extern "C" fn __velc_raw_getchar() -> c_int {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getchar() -> c_int {
-    unsafe { fgetc(ptr::from_ref(&INPUT).cast()) }
+    unsafe { fgetc(&INPUT) }
 }
+verus! {
 // Apart from fgetc for the same reason as putc.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc")]
-pub unsafe extern "C" fn getc(stream: *const c_void) -> c_int {
+pub unsafe extern "C" fn getc(stream: &File) -> (r: c_int)
+    ensures -1 <= r <= 255,
+{
     unsafe { fgetc(stream) }
+}
 }
 
 #[unsafe(no_mangle)]

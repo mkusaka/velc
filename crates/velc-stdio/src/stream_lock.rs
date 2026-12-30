@@ -423,12 +423,21 @@ verus! {
 pub(super) struct Guard<'a> {
     lock: &'a Lock,
     acquired: bool,
+    #[allow(dead_code)] // Read by proofs.
     key: Tracked<Option<Fresh<'a>>>,
+    #[allow(dead_code)] // Read by proofs.
+    active: Ghost<bool>,
     // Like a standard mutex guard, it cannot be moved to another thread.
     thread_bound: PhantomData<*mut ()>,
 }
 
 impl Guard<'_> {
+    closed spec fn valid(self) -> bool { self.fits(self.lock) }
+
+    pub(super) closed spec fn admission(self, name: int) -> bool {
+        self.valid() && self.active@ && self.lock.name() == name
+    }
+
     pub(super) closed spec fn fits(self, lock: &Lock) -> bool {
         &&& self.lock == lock
         &&& self.acquired == self.key@.is_some()
@@ -437,28 +446,37 @@ impl Guard<'_> {
 
     #[inline(always)]
     pub(super) fn finish(&mut self)
-        requires old(self).fits(old(self).lock),
-        ensures final(self).lock == old(self).lock, final(self).fits(final(self).lock), !final(self).acquired,
+        requires old(self).valid(),
+        ensures final(self).valid(), forall|name: int| !#[trigger] final(self).admission(name),
     {
         if self.acquired {
             let tracked key = self.key.borrow_mut().tracked_take();
             self.acquired = false;
             self.lock.leave(Tracked(Some(key)));
         }
+        self.active = Ghost(false);
     }
 }
 
 impl Lock {
+    pub(super) closed spec fn name(&self) -> int { unsigned::id(&self.owner) }
     #[inline(always)]
     pub(super) fn hold(&self) -> (r: Guard<'_>)
-        ensures r.fits(self),
+        ensures r.admission(self.name()),
+    {
+        self.hold_for(Tracked(None))
+    }
+
+    #[inline(always)]
+    pub(super) fn hold_for(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: Guard<'_>)
+        ensures r.admission(self.name()),
     {
         let (acquired, key) = if alone() {
             (false, Tracked(None))
         } else {
-            self.enter(Tracked(None))
+            self.enter(Tracked(hand))
         };
-        Guard { lock: self, acquired, key, thread_bound: PhantomData }
+        Guard { lock: self, acquired, key, active: Ghost(true), thread_bound: PhantomData }
     }
 }
 }

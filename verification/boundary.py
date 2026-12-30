@@ -65,7 +65,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stdio.rs": "vsnprintf vsprintf",
     "crates/velc-stdio/src/stream_lock.rs": "contended enter kernel_tid leave",
-    "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc getc_unlocked __overflow",
+    "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
     "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
@@ -498,9 +498,9 @@ def inspect(path, data):
                     raise ValueError(f"unexpected entry section/name in {path}")
                 tail = tail[m.end():]
             if path == "crates/velc-stdio/src/streams.rs" and tail.lstrip().startswith("#[unsafe(link_section"):
-                m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.getc_unlocked"\)\]\s*', tail)
+                m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
-                if first.strip() != "#[unsafe(no_mangle)]" or not decl or decl[1] != "getc_unlocked":
+                if first.strip() != "#[unsafe(no_mangle)]" or not decl or decl[1] != m[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
                 tail = tail[m.end():]
             if path in ("crates/velc-integer/src/lib.rs", "crates/velc-spawn/src/standalone.rs"):

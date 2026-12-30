@@ -2530,12 +2530,14 @@ crates/velc-stdio/src/streams.rs:flush:unsafe-block:9fbb503f8a	f736cd924d	C1	bou
 crates/velc-stdio/src/reads.rs:Stream::flush_pending:unsafe-block:15d2393174	da87bcd85d	A	verus: zero bytes require no caller storage	stream data		high	reading	the backend receives only pending bytes
 crates/velc-stdio/src/streams.rs:puts:unsafe-block:bb20c02fb5	b797685174	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_fputc:unsafe-block:efd4324dbc	e013ff7c82	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/streams.rs:putchar:unsafe-block:3c2e18df5b	5eae92f81b	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:putchar:unsafe-block:1da4b49013	644050fd91	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_putc:unsafe-block:ca1c9e0da2	5ca9516478	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:putc:unsafe-block:9b30c07de8	267c6750f0	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:putc:unsafe-block:9b30c07de8	4f4349fd40	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_fgetc:unsafe-block:bffedf0f88	d0b0ddd052	D	boundary: C caller; B8 of docs/assumptions.md	C caller		high	reading	the caller keeps the FILE live and serializes access through this call
-crates/velc-stdio/src/streams.rs:getchar:unsafe-block:586f8f7640	0e0104ccf3	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:getc:unsafe-block:4b67cb1b68	3908df541f	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:file_lock:external-body:285a80874d	285a80874d	D	other: reading; B8 of docs/assumptions.md	stream data		high	reading	projects the actual lock field of an opaque FILE; no ownership or result of a lock operation is assumed
+crates/velc-stdio/src/streams.rs:byte_guard:unsafe-block:0f490aaa5c	855d1f0864	D	boundary: C caller; M6 of docs/assumptions.md	none		high	reading	one call from the locked byte entries before a backend can run; only the current thread's Hand is used
+crates/velc-stdio/src/streams.rs:getchar:unsafe-block:f7d52bffb7	5be8d820fb	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:getc:unsafe-block:4b67cb1b68	499dfb4f5c	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_fgets:unsafe-block:ec43320a66	d80f2cd038	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:create:unsafe-block:587c863317	73eef3b1c4	D	boundary: malloc	none		high	reading	a new block of the size of the type; its arrays lie behind the FILE
 crates/velc-stdio/src/streams.rs:create:unsafe-block:84734bfa4f	73eef3b1c4	D	boundary: malloc	none		high	reading	a new block of the size of the type; its arrays lie behind the FILE
