@@ -27,6 +27,20 @@ pub open spec fn once_meaning() -> spec_fn(int) -> Meaning {
     |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
 }
 
+/// The reader-writer lock marks sleepers in the high bit.
+#[inline(always)]
+pub open spec fn rw_meaning() -> spec_fn(int) -> Meaning {
+    |v: int| {
+        let n = if v >= 0x8000_0000 { v - 0x8000_0000 } else { v };
+        Meaning {
+            held: if n == 0x7fff_ffff { 0 } else { n as nat },
+            sole: if n == 0x7fff_ffff { 1 } else { 0 },
+            mark: v >= 0x8000_0000,
+            done: false,
+        }
+    }
+}
+
 #[inline(always)]
 pub open spec fn has_owner(m: Meaning) -> bool { m.held > 0 || m.sole > 0 }
 
