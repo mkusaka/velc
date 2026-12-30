@@ -120,6 +120,7 @@ jobs:
           export VERUS
           if [[ $TASK == script || $TASK == command ]]; then names=("$NAMES"); else read -r -a names <<<"$NAMES"; fi
           tools/lab/work.sh "$TASK" "${names[@]}"
+          tools/lab/work.sh command 'bash tools/lab/archive-comparison.sh'
       - name: Name for the logs
         if: always()
         id: log
