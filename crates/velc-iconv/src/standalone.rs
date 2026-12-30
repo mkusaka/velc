@@ -171,6 +171,25 @@ fn budget(left:usize,used:usize,room:usize,out:usize)->(r:Option<(usize,usize)>)
  ensures r.is_some()==(used<=left && out<=room),
  r.is_some() ==> r.unwrap().0 as int+used as int==left as int && r.unwrap().1 as int+out as int==room as int
 {if used<=left && out<=room {Some((left-used,room-out))}else{None}}
+#[inline(always)]
+fn direct(c:u16,left:usize,room:usize)->(r:Option<([u8;4],usize,usize,usize)>)
+ requires left>0, scalar_spec(c as u32)
+ ensures r.is_some()==(room>=if c<128 {1int}else if c<2048 {2int}else{3int}),
+         r.is_some() ==> ({
+             let (b,n,l,m)=r.unwrap();
+             l as int+1==left && m as int+n as int==room &&
+             n==(if c<128 {1usize}else if c<2048 {2usize}else{3usize}) &&
+             (n==1 ==> b[0] as int==c as int) &&
+             (n==2 ==> c as int==(b[0] as int-192)*64+b[1] as int-128) &&
+             (n==3 ==> c as int==(b[0] as int-224)*4096+(b[1] as int-128)*64+b[2] as int-128)
+         })
+{
+ let (bytes,n)=encode_u8(c as u32);
+ match budget(left,1,room,n) {
+    Some((l,m))=>Some((bytes,n,l,m)),
+    None=>None,
+ }
+}
 fn substituted(c:u32,limit:u32)->(r:(u8,bool))
  requires limit<=255
  ensures r.1==(c>limit),r.0 as int==if c>limit {42int}else{c as int}
@@ -598,6 +617,64 @@ pub unsafe extern "C" fn iconv(
     };
     let mode = (code >> 8) as u8;
     let to = ((code >> 1) & 127) as u8;
+    if to == UTF8
+        && (matches!(mode, LATIN1 | ASCII) || mode >= 32)
+        && !output.is_null()
+        && !ol.is_null()
+    {
+        let page = page_slot(mode).and_then(|p| PAGES.get(p));
+        loop {
+            // Read only the byte being committed, including for overlapping buffers.
+            let p = unsafe { input.read() };
+            let a = unsafe { p.cast::<u8>().read() };
+            let c = match page {
+                Some(table) => table[usize::from(a)],
+                None if mode == LATIN1 || (mode == ASCII && a < 128) => u16::from(a),
+                None => 0,
+            };
+            if (c == 0 && a != 0) || !scalar(u32::from(c)) {
+                return errs(84);
+            }
+            let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
+            else {
+                return errs(7);
+            };
+            let dst = unsafe { output.read() }.cast::<u8>();
+            if dst.is_null() {
+                return errs(7);
+            }
+            // The complete character fits. Never write a partial sequence on E2BIG.
+            unsafe {
+                dst.write(b[0]);
+                if n >= 2 {
+                    dst.add(1).write(b[1]);
+                }
+                if n == 3 {
+                    dst.add(2).write(b[2]);
+                }
+                input.write(p.add(1));
+                il.write(left);
+                output.write(dst.add(n).cast());
+                ol.write(room);
+            }
+            if left == 0 {
+                return 0;
+            }
+        }
+    }
+    unsafe { convert(state, mode, to, input, il, output, ol) }
+}
+
+#[inline(never)]
+unsafe fn convert(
+    state: *mut State,
+    mode: u8,
+    to: u8,
+    input: *mut *mut c_char,
+    il: *mut usize,
+    output: *mut *mut c_char,
+    ol: *mut usize,
+) -> usize {
     let mut substitutions = 0usize;
     loop {
         let remaining = unsafe { il.read() };

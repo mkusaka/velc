@@ -81,6 +81,22 @@ int main(void){
   }
   C(iconv_close(a)==0&&iconv_close(b)==0,127);
  }
+ const char *single[]={"ISO-8859-1","ISO-8859-15","ASCII"};
+ for(unsigned j=0;j<3;j++){
+  a=open_("UTF-8",single[j]);C(a!=(iconv_t)-1,129);
+  const char src[]="A\xa4";
+  const char *expected=j?"A\xe2\x82\xac":"A\xc2\xa4";
+  size_t need=j?4:3;
+  for(size_t room=1;room<=need;room++){
+   memset(area,0x63,sizeof area);
+   r=one(a,src,2,area,room,&used,&written);
+   if(j==2||room<need){
+    C(r==(size_t)-1&&errno==(j==2?EILSEQ:E2BIG),130);
+    C(used==1&&written==1&&area[0]=='A'&&area[1]==0x63&&area[2]==0x63,131);
+   }else C(!r&&used==2&&written==need&&!memcmp(area,expected,need),132);
+  }
+  C(iconv_close(a)==0,133);
+ }
  C(!strcmp(setlocale(LC_CTYPE,0),"C"),128);
  printf("%016llx\n",(unsigned long long)h);
  return 61;
