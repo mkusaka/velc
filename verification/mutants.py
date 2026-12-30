@@ -1613,6 +1613,7 @@ ROWS = [
     ("avl", "standalone.rs", "find", "by.compare(key, tree::key(x, Tracked(cell)), ", "by.compare(key, x as *mut u8 as Key, "),
     ("avl", "standalone.rs", "walk", "act.visit(x, 2, ", "act.visit(tree::child(x, 1, Tracked(cell)), 2, "),
     ("avl", "standalone.rs", "look", "    if slot.addr() == 0 {\n        return null_mut();\n    }\n", ""),
+    ("avl", "standalone.rs", "search", "return null_mut();", "return key as N;"),
     ("avl", "tree.rs", "new", "    if a == 0 {\n        return (x, Tracked(None));\n    }\n", ""),
     ("avl", "tree.rs", "new", "ptr_mut_write(link(x, 1), Tracked(&mut second), null_mut());", ""),
     ("avl", "tree.rs", "set_child", "ptr_mut_write(link(x, k),", "ptr_mut_write(link(x, 0),"),

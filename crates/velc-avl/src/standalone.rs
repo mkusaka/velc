@@ -425,18 +425,20 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8; ROUTE], Tracked(tree): Tr
 /// Replay a miss and repair the same ancestors as recursive comparator-driven insertion.
 #[cold]
 fn insert(key: Key, slot: Slot, path: &[u8; ROUTE], at: usize,
-    Ghost((by, n, trail)): Ghost<(Order, int, Seq<Tree>)>,
+    Ghost(route): Ghost<(Order, int, Seq<Tree>)>,
     Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
     -> (r: (N, bool, Ghost<int>))
     requires placed(*old(cell), slot, *old(tree)),
-        traced(by, key, path@, trail, n), at <= n, trail[at as int] == *old(tree), trail[n] is Leaf,
+        traced(route.0, key, path@, route.2, route.1), at <= route.1,
+        route.2[at as int] == *old(tree), route.2[route.1] is Leaf,
     ensures
         placed(*final(cell), slot, *final(tree)),
         r.1 == (final(tree).height() != old(tree).height()),
         old(tree).height() <= final(tree).height() <= old(tree).height() + 1,
-        inserted(by, key, old(tree).items(), final(tree).items(), r.0, r.2@),
+        inserted(route.0, key, old(tree).items(), final(tree).items(), r.0, r.2@),
     decreases old(tree).height(),
 {
+    let ghost (by, n, trail) = route;
     let ghost before = *tree;
     let x = *ptr_ref(slot, Tracked(&*cell));
     if x.addr() == 0 {
@@ -471,7 +473,7 @@ fn insert(key: Key, slot: Slot, path: &[u8; ROUTE], at: usize,
         before.below(0).natural();
         before.below(1).natural();
     }
-    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), path, at + 1, Ghost((by, n, trail)),
+    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), path, at + 1, Ghost(route),
         Tracked(&mut link), Tracked(&mut under));
     proof {
         xc.links.tracked_insert(kk, link);
@@ -861,8 +863,9 @@ fn destroy(x: N, heir: Heir, Tracked(tree): Tracked<Tree>)
 /// # Safety
 /// As for `tree::kept`; `slot` may be null.
 #[inline(always)]
-unsafe fn search(key: Key, slot: Slot, by: Order) -> N
+unsafe fn search(key: Key, slot: Slot, by: Order) -> (r: N)
     requires slot@.addr == 0 || tree::seated(slot, 8), by.takes(key),
+    ensures slot@.addr == 0 ==> r@.addr == 0,
 {
     if slot.addr() == 0 {
         return null_mut();
@@ -871,11 +874,11 @@ unsafe fn search(key: Key, slot: Slot, by: Order) -> N
     let root = *ptr_ref(slot, Tracked(&cell));
     proof { tree::shallow(&mut tree, root); }
     let mut path = [0u8; ROUTE];
-    let (hit, Ghost((n, trail))) = trace(key, root, by, &mut path, Tracked(&tree));
+    let (hit, Ghost(route)) = trace(key, root, by, &mut path, Tracked(&tree));
     if hit.addr() != 0 {
         return hit;
     }
-    insert(key, slot, &path, 0, Ghost((by, n, trail)), Tracked(&mut cell), Tracked(&mut tree)).0
+    insert(key, slot, &path, 0, Ghost((by, route.0, route.1)), Tracked(&mut cell), Tracked(&mut tree)).0
 }
 
 /// # Safety
@@ -923,16 +926,19 @@ unsafe fn release(root: N, heir: Heir)
     destroy(root, heir, unsafe { tree::given(root, Ghost(heir)) })
 }
 
-}
-
 /// # Safety
 /// `slot` is null, or aligned and has null or the root that this family left there, and
 /// nobody else uses the tree during the call. `comp` takes this key and each of the tree, and
 /// does not unwind.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Cmp) -> N {
+unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Cmp) -> (r: N)
+    requires slot@.addr == 0 || tree::seated(slot, 8), Order(comp).takes(key as Key),
+    ensures slot@.addr == 0 ==> r@.addr == 0,
+{
     // SAFETY: the contract.
-    unsafe { search(key.cast(), slot, Order(comp)) }
+    unsafe { search(key as Key, slot, Order(comp)) }
+}
 }
 
 /// # Safety
