@@ -401,17 +401,6 @@ fn count(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>
     (waiting, Tracked(own))
 }
 
-/// On the private path the whole-object borrow ends before the exchange.
-enum Target<'a> { Private(*mut Mutex), Borrowed(&'a Mutex) }
-
-spec fn release_target(t: Target, last: Option<Last>, k: Names) -> bool {
-    &&& storage(last, k)
-    &&& match t {
-        Target::Private(p) => k.at == Some(p),
-        Target::Borrowed(m) => k.held == unsigned::id(&m.held) && k.waiters == unsigned::id(&m.waiters),
-    }
-}
-
 /// The same exchange as seen::swap, but the caller need not lend the mutex through return.
 #[verifier::external_body]
 #[verifier::atomic]
@@ -430,10 +419,10 @@ fn swap_at(p: *mut Mutex, order: core::sync::atomic::Ordering, Tracked(_last): T
 
 /// The owner makes the mutex free, and gets the value that it had.
 #[inline(always)]
-fn let_go(target: Target, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Tracked(last): Tracked<Option<Last>>, Tracked(eyes): Tracked<&mut Eyes>,
+fn let_go(p: *mut Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Tracked(last): Tracked<Option<Last>>, Tracked(eyes): Tracked<&mut Eyes>,
     Ghost(sure): Ghost<nat>)
     -> (r: (u32, Tracked<Share>))
-    requires release_target(target, last, inv.constant()), sure <= 1, owns(own, *old(eyes), inv.constant(), sure),
+    requires storage(last, inv.constant()), inv.constant().at == Some(p), sure <= 1, owns(own, *old(eyes), inv.constant(), sure),
     ensures
         moored(*final(eyes)), wider(*old(eyes), *final(eyes)),
         r.1@.id() == own.share.id(), has(r.1@, inv, owing(if r.0 >= 0x8000_0000 || sure == 0 { 1 } else { 0 })),
@@ -444,44 +433,30 @@ fn let_go(target: Target, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<
     let tracked Owner { share, base } = own;
     let tracked mut share = share;
     let old;
-    match target {
-        Target::Private(p) => {
-            open_atomic_invariant!(inv => c => {
-                let ghost before = c;
-                old = swap_at(p, Release, Tracked(last.tracked_borrow()), Tracked(&mut c.held), Tracked(eyes));
-                proof { share = on_release(&mut c, share, (base, last), inv.constant(), before, sure); }
-            });
-        }
-        Target::Borrowed(m) => {
-            open_atomic_invariant!(inv => c => {
-                let ghost before = c;
-                old = seen::swap(&m.held, 0, Release, Tracked(&mut c.held), Tracked(eyes));
-                proof { share = on_release(&mut c, share, (base, last), inv.constant(), before, sure); }
-            });
-        }
-    }
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = swap_at(p, Release, Tracked(last.tracked_borrow()), Tracked(&mut c.held), Tracked(eyes));
+        proof { share = on_release(&mut c, share, (base, last), inv.constant(), before, sure); }
+    });
     (old, Tracked(share))
 }
 
 /// The owner gives the mutex back and passes on exactly the wake it owes.
 #[inline(always)]
-fn give_back(target: Target, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Tracked(last): Tracked<Option<Last>>, Tracked(eyes): Tracked<&mut Eyes>)
+fn give_back(p: *mut Mutex, Ghost(shared): Ghost<bool>, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Tracked(last): Tracked<Option<Last>>, Tracked(eyes): Tracked<&mut Eyes>)
     -> (r: (Option<usize>, Tracked<Share>))
-    requires release_target(target, last, inv.constant()), inv.constant().flag == if shared { 0u32 } else { 128 },
+    requires storage(last, inv.constant()), inv.constant().at == Some(p), inv.constant().flag == if shared { 0u32 } else { 128 },
         owns(own, *old(eyes), inv.constant(), 0), moored(*old(eyes)),
     ensures
         moored(*final(eyes)), wider(*old(eyes), *final(eyes)), r.1@.id() == own.share.id(),
         r.0 is Some ==> word_at(r.0->0) == inv.constant().held && has(r.1@, inv, owing(1)),
         r.0 is None ==> has(r.1@, inv, nothing()),
 {
-    let m = match target {
-        Target::Private(p) => vstd::raw_ptr::ptr_ref(p, Tracked(last.tracked_borrow())),
-        Target::Borrowed(m) => m,
-    };
+    let m = vstd::raw_ptr::ptr_ref(p, Tracked(last.tracked_borrow()));
     let at = address(&m.held);
     let (waiting, Tracked(own)) = count(m, Tracked(inv), Tracked(own), Tracked(eyes));
     let ghost sure: nat = if waiting == 0 { 1 } else { 0 };
-    let (old, Tracked(share)) = let_go(target, Tracked(inv), Tracked(own), Tracked(last), Tracked(eyes), Ghost(sure));
+    let (old, Tracked(share)) = let_go(p, Tracked(inv), Tracked(own), Tracked(last), Tracked(eyes), Ghost(sure));
     let wake = if exit_wakes(unlock_wakes(old), waiting) { Some(at) } else { None };
     (wake, Tracked(share))
 }
@@ -543,7 +518,7 @@ pub(super) proof fn private_normal(m: &Mutex)
 
 /// `inv` holds the ghost state of this mutex, whose kind says who shares it.
 pub(super) closed spec fn of_mutex(m: &Mutex, inv: &Shared) -> bool {
-    of(&m.held, &m.waiters, inv, m.kind & 128 != 0) && (inv.constant().at is Some) == (m.kind == 0)
+    of(&m.held, &m.waiters, inv, m.kind & 128 != 0) && inv.constant().at is Some
 }
 
 pub(super) closed spec fn holds(h: Held, eyes: Eyes, m: &Mutex) -> bool {
@@ -561,12 +536,12 @@ pub(super) proof fn holds_on(h: Held, a: Eyes, b: Eyes, m: &Mutex)
 /// The result for C.
 #[inline(always)]
 pub(super) fn lock(m: &Mutex, kind: u32, try_only: bool, until: *const Timespec, Tracked(comer): Tracked<Comer>)
-    -> (out: (i32, Tracked<Option<(Held, Eyes)>>))
+    -> (out: (i32, Tracked<Option<(Held, Eyes)>>, Ghost<bool>))
     requires plain(m), kind == m.kind & 3, came(comer),
     ensures
-        kind == 0 ==> (out.0 == 0 <==> out.1@ is Some),
-        out.1@ is Some ==> out.0 == 0 && holds((out.1@->0).0, (out.1@->0).1, m) && moored((out.1@->0).1),
-        m.kind == 0 && out.0 == 0 ==> (out.1@->0).0.last is Some,
+        out.0 == 0 <==> (out.1@ is Some || out.2@),
+        out.2@ ==> kind == 1 && out.1@ is None,
+        out.1@ is Some ==> holds((out.1@->0).0, (out.1@->0).1, m) && moored((out.1@->0).1) && (out.1@->0).0.last is Some,
 {
     proof { if m.kind == 0 { private_normal(m); } }
     let (_, shared) = mutex_type(m.kind);
@@ -583,7 +558,7 @@ pub(super) fn lock(m: &Mutex, kind: u32, try_only: bool, until: *const Timespec,
         let tracked (base, last) = base.tracked_unwrap();
         Some((Held { inv, own: Owner { share, base }, last }, eyes))
     } else { None };
-    (r, Tracked(acquired))
+    (r, Tracked(acquired), _again)
 }
 
 /// The mutex no longer is one that a dead thread has.
@@ -649,14 +624,15 @@ pub(super) fn keeps(m: &Mutex, Tracked(no): Tracked<Option<Refusal>>, Tracked(bo
 
 /// Internal callers and the general dispatcher.
 #[inline(always)]
-pub(super) fn unlock(m: &Mutex, Tracked(held): Tracked<Held>, Tracked(body): Tracked<&mut Body>) -> (r: i32)
-    requires plain(m), holds(held, old(body).eyes, m), able(*old(body)),
+pub(super) fn unlock(p: *mut Mutex, Tracked(held): Tracked<Held>, Tracked(body): Tracked<&mut Body>) -> (r: i32)
+    requires held.last is Some, held.last->0.ptr() == p, holds(held, old(body).eyes, &held.last->0.value()), able(*old(body)),
     ensures r == 0, able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
+    let m = vstd::raw_ptr::ptr_ref(p, Tracked(held.last.tracked_borrow()));
     let (_, shared) = mutex_type(m.kind);
     let tracked Held { inv, own, last } = held;
     let ghost me = own.share.id();
-    let (wake, Tracked(share)) = give_back(Target::Borrowed(m), Ghost(shared), Tracked(inv), Tracked(own), Tracked(last), Tracked(&mut body.eyes));
+    let (wake, Tracked(share)) = give_back(p, Ghost(shared), Tracked(inv), Tracked(own), Tracked(last), Tracked(&mut body.eyes));
     let Tracked(_rest) = if let Some(at) = wake {
         unpark(at, shared, Tracked(inv), Tracked(share))
     } else { Tracked(share) };
@@ -666,7 +642,7 @@ pub(super) fn unlock(m: &Mutex, Tracked(held): Tracked<Held>, Tracked(body): Tra
 
 /// Only the address, never a reference to a mutex already released, goes to the wake.
 pub(super) enum Slow<'a> {
-    Other(&'a Mutex, Tracked<Right>),
+    Other(*mut Mutex, Tracked<Right>, Tracked<Option<&'a Last>>),
     Wake(usize, Tracked<&'static Shared>, Tracked<Share>),
 }
 
@@ -676,16 +652,16 @@ pub(super) fn finish(action: Slow, Tracked(body): Tracked<&mut Body>) -> (r: (i3
     requires
         able(*old(body)),
         match action {
-            Slow::Other(m, right) => allowed(right@, *old(body), m),
+            Slow::Other(p, right, loan) => access(p, right@, loan@) && allowed(right@, *old(body), &room(right@, loan@).value()),
             Slow::Wake(at, inv, share) => word_at(at) == inv@.constant().held && inv@.constant().flag == 128 && has(share@, inv@, owing(1)),
         },
     ensures
         able(*final(body)), wider(old(body).eyes, final(body).eyes),
-        action matches Slow::Other(_, right) ==> (right@ is Err ==> r.0 == 1),
+        action matches Slow::Other(_, right, _) ==> (right@ is Err ==> r.0 == 1),
         action matches Slow::Wake(_, inv, share) ==> r.0 == 0 && r.1@ is Some && r.1@->0.id() == share@.id() && has(r.1@->0, inv@, nothing()),
 {
     match action {
-        Slow::Other(m, held) => (super::unlock_any(m, held, Tracked(body)), Tracked(None)),
+        Slow::Other(p, right, loan) => (super::unlock_any(p, right, loan, Tracked(body)).0, Tracked(None)),
         Slow::Wake(at, inv, share) => {
             let Tracked(rest) = unpark(at, false, inv, share);
             (0, Tracked(Some(rest)))
@@ -695,7 +671,7 @@ pub(super) fn finish(action: Slow, Tracked(body): Tracked<&mut Body>) -> (r: (i3
 
 /// A valid destroy sees neither an owner nor counted threads. Outstanding wakes do not matter.
 pub(super) open spec fn ending(e: Option<Retirement>, m: &Mutex) -> bool {
-    (e is Some) == (m.kind == 0) && (e is Some ==> of_mutex(m, e->0.inv) && ready(e->0))
+    (e is Some) == plain(m) && (e is Some ==> of_mutex(m, e->0.inv) && ready(e->0))
 }
 
 pub(super) open spec fn ending_at(e: Option<Retirement>, p: *mut Mutex) -> bool {
@@ -723,7 +699,7 @@ pub(super) fn destroy(Tracked(end): Tracked<&mut Option<Retirement>>)
     }
 }
 
-/// Other kinds still use the caller's loan. Kind zero uses only the owner's linear storage.
+/// Refusals and special kinds use a loan. Plain owners supply the allocation itself.
 pub(super) open spec fn room(right: Right, other: Option<&Last>) -> Last {
     match other { Some(r) => *r, None => right->Ok_0.last->0 }
 }
@@ -731,15 +707,22 @@ pub(super) open spec fn room(right: Right, other: Option<&Last>) -> Last {
 pub(super) open spec fn access(p: *mut Mutex, right: Right, other: Option<&Last>) -> bool {
     let r = room(right, other);
     &&& r.ptr() == p && r.is_init()
-    &&& (other is None) == (r.value().kind == 0)
+    &&& (other is None) == (plain(&r.value()) && right is Ok)
     &&& other is None ==> right is Ok && right->Ok_0.last is Some
+    &&& r.value().kind == 0 ==> other is None
+}
+
+pub(super) open spec fn owner_access(p: *mut Mutex, h: Held, loan: Option<&Last>, eyes: Eyes) -> bool {
+    let r = Ok::<Held, Refusal>(h);
+    &&& access(p, r, loan)
+    &&& plain(&room(r, loan).value()) ==> holds(h, eyes, &room(r, loan).value())
 }
 
 #[inline(always)]
 pub(super) fn unlock_entry(p: *mut Mutex, Tracked(right): Tracked<Right>, Tracked(other): Tracked<Option<&Last>>,
     Tracked(body): Tracked<&mut Body>) -> (r: i32)
     requires access(p, right, other), allowed(right, *old(body), &room(right, other).value()), able(*old(body)),
-    ensures other is None ==> r == 0, right is Err ==> r == 1, able(*final(body)), wider(old(body).eyes, final(body).eyes),
+    ensures room(right, other).value().kind == 0 ==> r == 0, right is Err ==> r == 1, able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let tracked (held, no) = match right { Ok(h) => (Some(h), None), Err(f) => (None, Some(f)) };
     let tracked storage = match other { Some(r) => r, None => held.tracked_borrow().last.tracked_borrow() };
@@ -748,16 +731,15 @@ pub(super) fn unlock_entry(p: *mut Mutex, Tracked(right): Tracked<Right>, Tracke
         proof { private_normal(m); }
         let tracked Held { inv, own, last } = held.tracked_unwrap();
         let ghost me = own.share.id();
-        let (wake, Tracked(share)) = give_back(Target::Private(p), Ghost(false), Tracked(inv), Tracked(own), Tracked(last), Tracked(&mut body.eyes));
+        let (wake, Tracked(share)) = give_back(p, Ghost(false), Tracked(inv), Tracked(own), Tracked(last), Tracked(&mut body.eyes));
         let (code, Tracked(_rest)) = if let Some(at) = wake {
             finish(Slow::Wake(at, Tracked(inv), Tracked(share)), Tracked(body))
         } else { (0, Tracked(Some(share))) };
         assert(_rest is Some && _rest->0.id() == me && has(_rest->0, inv, nothing()));
         code
     } else {
-        let m = vstd::raw_ptr::ptr_ref(p, Tracked(other.tracked_unwrap()));
         let tracked right = match no { Some(f) => Err(f), None => Ok(held.tracked_unwrap()) };
-        finish(Slow::Other(m, Tracked(right)), Tracked(body)).0
+        finish(Slow::Other(p, Tracked(right), Tracked(other)), Tracked(body)).0
     }
 }
 

@@ -17,7 +17,7 @@ use super::{
     LEAVING, Mutex, SIGNALED, Timespec, Turns, WAITING, Waiter, enter,
     gate::{arrive, lock, unlock},
     mutex_unlock,
-    normal::Held,
+    normal::{Held, Last},
     proof::{
         Past, Queue, Share, dozing, kernel_calls,
         word::{Permission, unsigned},
@@ -31,7 +31,7 @@ use super::{
     cond_state::*,
     cond_steps::Door,
     gate_state::{Content, Gate, GateNames, Right, has, may_use, of},
-    normal::{holds, holds_on, plain},
+    normal::{self, holds_on, owner_access, plain, room},
     proof::{
         futex::*,
         ledger::*,
@@ -144,11 +144,11 @@ fn subtract_at(p: *mut AtomicU32, order: Ordering, Tracked(_room): Tracked<&Poin
 /// The caller of a wait unlocks its mutex. From then on another thread may end
 /// the condition when it has woken all waiters, so the right of the caller ends.
 #[inline(always)]
-fn let_go(m: &Mutex, _right: Tracked<Right>, held: Tracked<Held>, Tracked(body): Tracked<&mut Body>) -> i32
-    requires plain(m) ==> holds(held@, old(body).eyes, m), able(*old(body)),
+fn let_go(m: *mut Mutex, _right: Tracked<Right>, held: Tracked<Held>, loan: Tracked<Option<&Last>>, Tracked(body): Tracked<&mut Body>) -> i32
+    requires owner_access(m, held@, loan@, old(body).eyes), able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    mutex_unlock(m, held, Tracked(body))
+    mutex_unlock(m, held, loan, Tracked(body))
 }
 
 /// What a thread finds that waits at a door.
@@ -448,10 +448,11 @@ pub(super) struct Outcome {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 #[inline(always)]
 pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut Links, ready: &AtomicU32, state: &AtomicU32,
-    until: *const Until, m: &Mutex, held: Tracked<Held>, Tracked(inv): Tracked<&'static Gate>, Tracked(right): Tracked<Right>, Tracked(memory): Tracked<Memory>,
+    until: *const Until, m: *mut Mutex, held: Tracked<Held>, loan: Tracked<Option<&Last>>, Tracked(inv): Tracked<&'static Gate>,
+    Tracked(right): Tracked<Right>, Tracked(memory): Tracked<Memory>,
     Tracked(comer): Tracked<Comer>) -> (r: (Outcome, Tracked<(PointsTo<AtomicU32>, PointsTo<Links>, PointsTo<AtomicU32>)>, Tracked<Comer>))
     requires of(inv, gate, head, tail), may_use(right, inv), whole(memory, node, ready, state), until@.addr != 0,
-        plain(m) ==> holds(held@, comer.body.eyes, m), came(comer),
+        owner_access(m, held@, loan@, comer.body.eyes), came(comer),
     ensures r.1@.0.ptr() == ready_of(node), r.1@.1.ptr() == node, r.1@.2.ptr() == state_of(node), came(r.2@),
 {
     let tracked Memory { links, state: cell_of_state, ready: cell, state_word } = memory;
@@ -464,9 +465,12 @@ pub(super) fn wait_in_list(gate: &AtomicU32, head: Edge, tail: Edge, node: *mut 
         Tracked(bell), Tracked(part), Tracked(eyes));
     // Between here and the exchange the thread only loads, with an acquire.
     let tracked (choice, eyes) = joined;
-    proof { if plain(m) { holds_on(held@, before, eyes, m); } }
+    proof {
+        let mutex = room(Ok::<Held, normal::Refusal>(held@), loan@).value();
+        if plain(&mutex) { holds_on(held@, before, eyes, &mutex); }
+    }
     let tracked mut body = Body { call, eyes, hand };
-    let unlock = let_go(m, Tracked(right), held, Tracked(&mut body));
+    let unlock = let_go(m, Tracked(right), held, loan, Tracked(&mut body));
     let tracked Body { call, eyes, hand } = body;
     let tracked mut eyes = eyes;
     let tracked mut mine = mine;
