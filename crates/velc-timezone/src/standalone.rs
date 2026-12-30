@@ -791,18 +791,26 @@ verus! {
 /// Whether the TZ value is still the one that the zone was made from. An empty
 /// value means UTC and is never a key.
 #[inline(always)]
-fn unchanged(key:&[u8],value:Text<'_,u8>)->bool
+fn unchanged(key:&[u8],value:Text<'_,u8>)->(same:bool)
+    ensures same == (
+        0<value.rest().len()<key.len()
+        && key@[value.rest().len() as int]==0
+        && (forall|k:int| 0<=k<value.rest().len() ==> #[trigger] key@[k]==value.rest()[k])
+    ),
 {
+    let ghost text=value.rest();
     let mut value=value;
     let mut i=0;
     while i<key.len()
-        invariant i<=key.len()
+        invariant i<=key.len(), i<=text.len(), value.rest()==text.skip(i as int),
+            forall|k:int| 0<=k<i ==> #[trigger] key@[k]==text[k],
         decreases key.len()-i
     {
         let new=*value.peek();
         if new!=key[i] {return false;}
         if new==0 {return i>0;}
         value.skip();
+        proof { assert(value.rest() =~= text.skip(i as int+1)); }
         i+=1;
     }
     false
