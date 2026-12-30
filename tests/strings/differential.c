@@ -106,6 +106,7 @@ static int scan_edges(const struct api *f) {
             CHECK(f->ncmp(s,t,n-1)==0 && errno==EDOM,n,off);
             t[n-1]='x';
           }
+          if(mprotect(a-pg,pg,PROT_READ)) fail("protect source");
           for(int end=0;end<2;end++) {
             char *d=out-other-n-1;
             memset(d-1,0xa5,n+2+other);
@@ -114,12 +115,21 @@ static int scan_edges(const struct api *f) {
             CHECK(!memcmp(s,d,n+1) && d[-1]==(char)0xa5,n,off);
             for(size_t k=1;k<=other;k++) if(d[n+k]!=(char)0xa5) fail("write past nul");
           }
+          if(mprotect(a-pg,pg,PROT_READ|PROT_WRITE)) fail("restore source");
           if(other!=off) continue;
           CHECK(f->len(s)==n && errno==EDOM,n,off);
           CHECK(f->nlen(s,SIZE_MAX)==n && errno==EDOM,n,off);
           CHECK(f->mem(s,0,SIZE_MAX)==s+n && errno==EDOM,n,off);
           CHECK(f->chr(s,0)==s+n && errno==EDOM,n,off);
           CHECK(f->chr(s,-1)==NULL && errno==EDOM,n,off);
+          CHECK(f->rchr(s,256)==s+n && errno==EDOM,n,off);
+          CHECK(f->rchr(s,-1)==NULL && errno==EDOM,n,off);
+          CHECK(f->rchr(s,'x')==(n?s+n-1:NULL) && errno==EDOM,n,off);
+          if(n>=32) {
+            s[0]=(char)0xff; s[n-32]=(char)0xff;
+            CHECK(f->rchr(s,-1)==s+n-32 && errno==EDOM,n,off);
+            s[0]='x'; s[n-32]='x';
+          }
           CHECK(f->chrnul(s,255)==s+n && errno==EDOM,n,off);
           for(size_t k=0;k<=n+1;k++) {
             CHECK(f->nlen(s,k)==(k<n?k:n) && errno==EDOM,n,k);
@@ -140,7 +150,7 @@ static int scan_edges(const struct api *f) {
         }
       }
     }
-    if(checks!=1195520+129*16*16*2*4) fail("incomplete guarded scan count");
+    if(checks!=1195520+129*16*16*2*4+(129*3+97)*16*2) fail("incomplete guarded scan count");
     _exit(0);
   }
   int status;
@@ -171,6 +181,7 @@ static void exercise(void) {
     CHECK(candidate.spn(s,t)==ref.spn(s,t),n,m);
     CHECK(candidate.cspn(s,t)==ref.cspn(s,t),n,m);
     CHECK(candidate.pbrk(s,t)==ref.pbrk(s,t),n,m);
+    if(mprotect(a,pg,PROT_READ)) fail("protect source");
     char *x,*y, *p,*q;
     size_t cap=n+1;
     reset(l,r,&x,&y,cap,i&1);
@@ -197,6 +208,7 @@ static void exercise(void) {
     memcpy(x,t,m+1); memcpy(y,t,m+1);
     p=candidate.ncat(x,s,append);q=ref.ncat(y,s,append);
     verify_copy(x,y,cap,p,q,n,m);
+    if(mprotect(a,pg,PROT_READ|PROT_WRITE)) fail("restore source");
     // A bounded call must not read a terminator after its n-byte extent.
     if (n>0) {
       s=at(a,n,1); t=at(b,n,1);
@@ -223,7 +235,7 @@ int main(int argc, char **argv) {
   candidate=bind(argv[1]); ref=bind(argv[2]);
   if(candidate.len==ref.len || candidate.nlen==ref.nlen || candidate.cmp==ref.cmp ||
      candidate.ncmp==ref.ncmp || candidate.chr==ref.chr || candidate.chrnul==ref.chrnul ||
-     candidate.cpy==ref.cpy || candidate.pcpy==ref.pcpy || candidate.mem==ref.mem) fail("guarded scans need distinct implementations");
+     candidate.rchr==ref.rchr || candidate.cpy==ref.cpy || candidate.pcpy==ref.pcpy || candidate.mem==ref.mem) fail("guarded scans need distinct implementations");
   int musl=scan_edges(&ref), velc=scan_edges(&candidate);
   if(musl || velc) {
     fprintf(stderr,"guarded scans: musl status %d, velc status %d\n",musl,velc);

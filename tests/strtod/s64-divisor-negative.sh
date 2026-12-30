@@ -23,9 +23,9 @@ cp crates/velc-strtod/src/binary80.rs "$src/"
 python3 - "$src/binary80.rs" <<'PY'
 import pathlib,sys
 p=pathlib.Path(sys.argv[1]);s=p.read_text()
-a="60=>1152921504606846976,61=>2305843009213693952"
+a="(1u64<<chop) as i64"
 assert s.count(a)==1
-p.write_text(s.replace(a,"60=>1152921504606846976,61=>1152921504606846976"))
+p.write_text(s.replace(a,"if chop==61 {1152921504606846976} else {"+a+"}"))
 PY
 if verus --output-json --crate-type=lib --edition=2024 --verify-only-module float_parse::binary80 \
     --verify-function deeper_dec80_divisor --compile --emit obj -o "$d/divisor.o" "$src/standalone.rs" >"$d/proof-mask.json" 2>&1; then

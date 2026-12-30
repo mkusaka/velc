@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use super::float_fmt::asked;
 use super::float_fmt::{
-    Repr, hex_digit, is_upper, raise_hex_flags_masked, raise80_invalid, round_up, rounding,
+    Repr, is_upper, raise_hex_flags_masked, raise80_invalid, round_up, rounding,
 };
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -121,23 +121,6 @@ pub(super) fn render128_into(out:&mut Repr,sig:u128,sign_exponent:u16,conv:u8,pr
         }
     }
     assert(digits>>112<=2) by(bit_vector) requires digits<=0x2_0000_0000_0000_0000_0000_0000_0000;
-    out.emit(b'0');
-    out.emit(if upper {b'X'} else {b'x'});
-    out.emit(hex_digit((digits>>112) as u8,upper));
-    if p!=0 || alt {out.emit(b'.');}
-    let ghost start=out.amount();
-    let mut i=1;
-    while i<=p
-        invariant
-            1<=i<=p+1,p<=28,out.amount()==start+i-1,3<=start<=4,out.ordinary==(sign_exponent&0x7fff!=0x7fff),
-            out.zeros<=asked(precision),
-        decreases p+1-i,
-    {
-        let digit=digits>>(4*(28-i));
-        assert(digit&15<16) by(bit_vector);
-        out.emit(hex_digit((digit&15) as u8,upper));
-        i+=1;
-    }
-    out.exponent(exp,upper);
+    out.hex_text(digits,28,p,alt,upper,exp);
 }
 }

@@ -74,6 +74,10 @@ thread creation, initialization or lock alone. It cannot depend on a local attri
 a process can acquire a shared PI or robust mutex initialized by another process. `hooks.py`
 checks both sides of that boundary without section garbage collection.
 
+`hooks.py` also links each host lookup on its own. Forward calls must bring in
+`__velc_lookup_name` but not `__velc_reverse_name`, and reverse calls the opposite,
+even though the static-buffer entries share the same retry loop in the source.
+
 Static TLS is part of the thread mapping, including in static PIE. Like the startup hooks,
 `__velc_tls_images` has its strong definition only in the interpreter, not in the archive.
 Every shared program gets it, including one which loads its first TLS module after creating

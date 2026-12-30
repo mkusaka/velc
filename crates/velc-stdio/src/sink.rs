@@ -677,7 +677,8 @@ impl<'a> Out<'a> {
         }
         self.piece(s)
     }
-    #[inline(always)]
+    // Share the three output paths across fields, keeping the empty check in the caller.
+    #[inline(never)]
     fn piece(&mut self,s:&[u8])->(r:Result<(),i32>)
         ensures match r {
             Ok(_)=>final(self).text()==old(self).text()+wide(s@),
