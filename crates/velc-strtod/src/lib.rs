@@ -3585,6 +3585,18 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         return (sign, 0, 0);
     }
     let min_sub = (f.emin - f.frac as i32) as i64;
+    // Suppressed conversions have their own policy for exact integers and flags.
+    if narrow && !a.hex && a.n.n <= 2 && !a.sticky {
+        let w = u128::from(a.n.d[0]) | (u128::from(a.n.d[1]) << 64);
+        let to = super::scaled::Format {
+            bits: f.frac as i32 + 1,
+            emin: min_sub as i32,
+        };
+        if let Some((magnitude, inexact)) = super::scaled::normal(w, a.scale, a.negative, to, mode)
+        {
+            return (sign | magnitude, 0, exception_policy(inexact, false, false));
+        }
+    }
     let dpos = a.scale.saturating_add(a.digits as i64);
     let hscale = a
         .scale

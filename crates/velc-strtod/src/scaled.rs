@@ -1,15 +1,23 @@
-//! Correctly rounded `w * 10^q` on integers, for AArch64.
+//! Correctly rounded `w * 10^q` on integers.
 //!
 //! The power of five is a product of an exact 128-bit factor and a 256-bit
 //! one that is rounded down. The product is therefore exact or known up to a
 //! few units of bit 0 of 256 bits. If the rest that rounding drops could lie
 //! on either side of a boundary, the caller has to compute the exact value.
-use super::soft::{DOWN, INEXACT, NEAREST, Q, UP, raise, rounding};
+#[cfg(target_arch = "aarch64")]
+use super::soft::{INEXACT, Q, raise, rounding};
+use vstd::prelude::*;
 
 const STEP: i32 = 55;
 /// Exponents of the 256-bit factors, in steps.
-const LOW: i32 = -91;
-const HIGH: i32 = 89;
+// Only binary128 needs the outer powers. Binary64 needs at most 38
+// significant digits plus the distance to its smallest normal exponent.
+const LOW: i32 = if cfg!(target_arch = "aarch64") {
+    -91
+} else {
+    -7
+};
+const HIGH: i32 = if cfg!(target_arch = "aarch64") { 89 } else { 5 };
 const COARSE: usize = (HIGH - LOW + 1) as usize;
 /// Factors up to 5^110 fit in 256 bits and are exact.
 const EXACT_STEPS: i32 = 2;
@@ -154,6 +162,7 @@ pub(super) struct Format {
     pub(super) emin: i32,
 }
 /// A rounded result.
+#[cfg(target_arch = "aarch64")]
 pub(super) struct Rounded {
     pub(super) value: Q,
     /// Subnormal and inexact.
@@ -162,12 +171,50 @@ pub(super) struct Rounded {
     pub(super) carried: bool,
 }
 
-/// `w * 10^q`, or a little more than it if `more`, rounded in the current
-/// mode. `more` needs `w` to have 38 digits. Raises only `INEXACT`. None, and
-/// no exception, if the result is not certain or not a finite number of the
-/// format other than the smallest ones.
+verus! {
+// Both readers encode nearest, down, up and toward zero as 0, 1, 2, 3.
 #[inline(always)]
-pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) -> Option<Rounded> {
+fn increment(mode:u32,negative:bool,inexact:bool,above:bool,tie:bool,odd:bool)->(r:bool)
+    ensures r == if mode==0 {above || tie && odd}
+        else {inexact && (if negative {mode==1} else {mode==2})}
+{
+    if mode==0 {above || tie && odd}
+    else {inexact && (mode==2 && !negative || mode==1 && negative)}
+}
+
+// A carry gives exactly twice the implicit bit. Absorb it before removing that bit.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn normal_bits(kept:u64,carried:bool,e:i32,double:bool)->(r:u64)
+    requires if double {-1022<=e<=1023} else {-126<=e<=127},
+        if double {0x10000000000000<=kept<=0x20000000000000 && carried==(kept==0x20000000000000)}
+        else {0x800000<=kept<=0x1000000 && carried==(kept==0x1000000)}
+    ensures if double {
+        r == (e+1023)*0x10000000000000 + (if carried {0int} else {kept-0x10000000000000}) && r<0x7ff0000000000000
+    } else {
+        r == (e+127)*0x800000 + (if carried {0int} else {kept-0x800000}) && r<0x7f800000
+    }
+{
+    if double {
+        ((e+1023) as u64)*0x10000000000000 + if carried {0} else {kept-0x10000000000000}
+    } else {
+        ((e+127) as u64)*0x800000 + if carried {0} else {kept-0x800000}
+    }
+}
+}
+
+struct Parts {
+    kept: u128,
+    exponent: i32,
+    bits: i32,
+    carried: bool,
+    inexact: bool,
+}
+
+/// `w * 10^q`, or a little more than it if `more` (38 digits required).
+/// No exception on an uncertain result or a range exit: the fallback owns it.
+#[inline(always)]
+fn parts(w: u128, q: i64, more: bool, negative: bool, to: Format, mode: u32) -> Option<Parts> {
     if w == 0 || q < i64::from(LOW * STEP) || q >= i64::from((HIGH + 1) * STEP) {
         return None;
     }
@@ -236,18 +283,40 @@ pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) ->
         }
     }
 
-    let mode = rounding();
-    let away = if mode == NEAREST {
-        order.is_gt() || order.is_eq() && kept & 1 != 0
-    } else {
-        inexact && (mode == UP && !negative || mode == DOWN && negative)
-    };
+    let away = increment(
+        mode,
+        negative,
+        inexact,
+        order.is_gt(),
+        order.is_eq(),
+        kept & 1 != 0,
+    );
     kept += u128::from(away);
     let carried = kept >> bits;
     let exponent = exponent + carried as i32;
     if exponent > 1 - least {
         return None;
     }
+    Some(Parts {
+        kept,
+        exponent,
+        bits,
+        carried: carried != 0,
+        inexact,
+    })
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) -> Option<Rounded> {
+    let Parts {
+        kept,
+        exponent,
+        bits,
+        carried,
+        inexact,
+    } = parts(w, q, more, negative, to, rounding())?;
+    let least = to.emin + to.bits - 1;
     if inexact {
         raise(INEXACT);
     }
@@ -263,9 +332,28 @@ pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) ->
     Some(Rounded {
         value: Q(u128::from(negative) << 127 | value),
         tiny: tiny && inexact,
-        carried: carried != 0,
+        carried,
     })
 }
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+pub(super) fn normal(
+    w: u128,
+    q: i64,
+    negative: bool,
+    to: Format,
+    mode: u32,
+) -> Option<(u64, bool)> {
+    let p = parts(w, q, false, negative, to, mode)?;
+    // Leave even a carry from the subnormal binade to the x87 range policy.
+    if p.bits != to.bits {
+        return None;
+    }
+    let bits = normal_bits(p.kept as u64, p.carried, p.exponent, to.bits == 53);
+    Some((bits, p.inexact))
+}
+
 /// Whether `x * 2^k` is `w / 10^q` for some k.
 #[inline(never)]
 fn is_ratio(x: u128, w: u128, q: i32) -> bool {
