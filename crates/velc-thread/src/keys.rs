@@ -262,8 +262,15 @@ pub fn key_set(key: Key, value: *const c_void) -> i32 {
     keep(key, value.cast_mut().cast())
 }
 
+// Keep the hook in the object with STATE so every key producer loads it.
+core::arch::global_asm!(".hidden __velc_tsd_destructors");
+#[unsafe(no_mangle)]
+extern "C" fn __velc_tsd_destructors() {
+    destructors()
+}
+
 #[inline]
-pub fn destructors() {
+fn destructors() {
     for round in 1..=ROUNDS {
         let mut called = false;
         for i in 0..KEYS {

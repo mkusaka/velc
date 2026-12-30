@@ -1,5 +1,7 @@
 #define _GNU_SOURCE 1
 #include <stdlib.h>
+#include <fcntl.h>
+#include <malloc.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -23,7 +25,8 @@ static int meet(void){
 static void *rotate(void *arg){
  const unsigned char tag=*(unsigned char *)arg;
  for(unsigned i=0;i<1200;i++){
-   size_t n=i%3==0?4376:i%3==1?16384:65536;
+   const size_t sizes[]={4376,16384,32768,65536,131072};
+   size_t n=sizes[i%5];
    unsigned char *p=malloc(n+(i&31));
    if(!p)return (void *)1;
    if(i<3){
@@ -40,6 +43,35 @@ static void *rotate(void *arg){
  }
  return NULL;
 }
+// Run before any five-page mapping can be cached. Leave exactly enough
+// address space for the original request, not its preferred extent.
+static int fallback(void){
+ long page=sysconf(_SC_PAGESIZE);
+ if(page<=0)return 40;
+ long pages=(12288+page-1)/page;
+ if(pages*page>=20480)return 0; // Both extents use one large kernel page.
+ int fd=open("/proc/self/statm",O_RDONLY);
+ char buf[80];
+ if(fd<0)return 41;
+ ssize_t n=read(fd,buf,sizeof buf-1);
+ if(close(fd)||n<=0)return 42;
+ buf[n]=0;
+ char *end;
+ unsigned long current=strtoul(buf,&end,10);
+ if(!current||*end!=' ')return 43;
+ struct rlimit r;
+ if(getrlimit(RLIMIT_AS,&r))return 44;
+ r.rlim_cur=(current+pages)*page;
+ if(setrlimit(RLIMIT_AS,&r))return 45;
+ if(mmap(NULL,20480,PROT_NONE,MAP_ANONYMOUS|MAP_PRIVATE,-1,0)!=MAP_FAILED||errno!=ENOMEM)return 46;
+ errno=EDOM;
+ unsigned char *p=malloc(8192);
+ if(!p||errno!=EDOM||malloc_usable_size(p)!=8192)return 47;
+ p[0]=31;p[8191]=87;
+ if(malloc(8192)||errno!=ENOMEM||p[0]!=31||p[8191]!=87)return 48;
+ free(p);
+ return 0;
+}
 static int pressure(void){
  unsigned char *p=malloc(65536);
  if(!p)return 30;
@@ -55,13 +87,32 @@ static int pressure(void){
 int main(int argc,char **argv){
  if(argc!=2||(strcmp(argv[1],"pool")&&strcmp(argv[1],"direct")))return 19;
  int reuse=!strcmp(argv[1],"pool");
- const size_t sizes[]={4376,16384,65536};
- for(unsigned i=0;i<3;i++){
+ pid_t child=fork();
+ if(child<0)return 49;
+ if(!child)_exit(fallback());
+ int status;
+ if(waitpid(child,&status,0)!=child||!WIFEXITED(status))return 50;
+ if(WEXITSTATUS(status))return WEXITSTATUS(status);
+ const size_t sizes[]={4376,16384,32768,65536,131072};
+ const unsigned depths[]={64,64,32,8,4};
+ for(unsigned i=0;i<5;i++){
   size_t n=sizes[i];unsigned char *a=malloc(n),*b=malloc(n);
   if(!a||!b||a==b||((uintptr_t)a&15))return 1;
   memset(a,0xba,n);memset(b,0xcb,n);
   uintptr_t old=(uintptr_t)a,other=(uintptr_t)b;
-  free(a);free(b);
+  // Fill the row, then check that one more mapping really leaves it.
+  unsigned char *extra[63];
+  for(unsigned j=1;j<depths[i];j++){
+   extra[j-1]=malloc(n);
+   if(!extra[j-1])return 51;
+  }
+  free(a);
+  for(unsigned j=1;j<depths[i];j++){
+   uintptr_t addr=(uintptr_t)extra[j-1];
+   free(extra[j-1]);
+   if(mapped(addr)!=reuse)return 52;
+  }
+  free(b);
   if(mapped(old)!=reuse||mapped(other)!=0)return 2;
   a=calloc(1,n);
   if(!a||(reuse&&(uintptr_t)a==old))return 3;
@@ -92,23 +143,26 @@ int main(int argc,char **argv){
  if(!p||(reuse&&(uintptr_t)p!=medium))return 25;
  p[12287]=1;
  free(p);
+ // Leave just one cached mapping for fork: the child can start on another lane.
+ void *held[63];
+ for(unsigned i=0;i<63;i++)if(!(held[i]=malloc(4376)))return 53;
  p=malloc(4376);
  if(!p)return 8;
  uintptr_t known=(uintptr_t)p;
  free(p);
  if(mapped(known)!=reuse)return 20;
- pid_t child=fork();
+ child=fork();
  if(child<0)return 9;
  if(child==0){
     unsigned char *q=malloc(4376);
     if(!q||(reuse&&(uintptr_t)q!=known))_exit(10);
     q[0]=34;free(q);_exit(0);
  }
- int status;
  if(waitpid(child,&status,0)!=child||!WIFEXITED(status)||WEXITSTATUS(status))return 11;
  p=malloc(4376);
  if(!p||(reuse&&(uintptr_t)p!=known))return 12;
  free(p);
+ for(unsigned i=0;i<63;i++)free(held[i]);
  if(pthread_barrier_init(&barrier,NULL,4))return 17;
  pthread_t ids[4]; unsigned char tags[]={81,82,83,84};
  for(unsigned i=0;i<4;i++)if(pthread_create(ids+i,NULL,rotate,tags+i))return 13;

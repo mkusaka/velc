@@ -568,10 +568,10 @@ fn search(size: usize, class: &'static Class, tier: &Tier, tagged: usize) -> (r:
 }
 
 /// The id of this thread. Any number will do: different live tasks may
-/// collide, and no caller-visible state or free route depends on this hint.
+/// collide, and no caller-visible state or ownership depends on this hint.
 #[verifier::external_body]
 #[inline(always)]
-fn task() -> u32 {
+pub(super) fn task() -> u32 {
     // FS:48 is the native TCB's kernel task id (refreshed by ordinary fork).
     let tid: u32;
     // SAFETY: the runtime sets the thread register before anything allocates.

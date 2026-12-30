@@ -19,7 +19,6 @@ check!(special_unlocks, 3000, |d| {
     let way = d.pick(&[4, 8, 12]);
     let m = mutex(kind | way | shared);
     let take = |m: &Mutex| match way {
-        4 => lock(m, false, ptr::null()),
         8 => {
             let r = crate::pi::lock(m, false, ptr::null());
             if r == 0 && m.recurse.load(Relaxed) == 0 {
@@ -27,7 +26,7 @@ check!(special_unlocks, 3000, |d| {
             }
             r
         }
-        _ => lock_inheriting(m, false, ptr::null()),
+        _ => lock(m, false, ptr::null()),
     };
     let give = |m: &Mutex| match way {
         4 => unlock(m, body()),
@@ -76,7 +75,7 @@ check!(robust_steps, 3000, |d| {
 check!(robust_hand_over, 3000, |d| {
     let shared = d.bool();
     let m = mutex(12 | if shared { 128 } else { 0 });
-    let r = lock_inheriting(&m, false, ptr::null());
+    let r = lock(&m, false, ptr::null());
     given!(r != 38 && r != 95);
     ensure!(r == 0);
     let h = own_list();

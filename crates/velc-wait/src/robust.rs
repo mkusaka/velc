@@ -64,7 +64,18 @@ fn claim(v:u32,me:u32,waiting:bool)->(r:u32)
          (r&0x80000000u32!=0) == waiting
 {let r=me|(v&0x40000000)|if waiting{0x80000000u32}else{0u32};
  assert((r&0x3fffffffu32)==me && (r&0x40000000u32)==(v&0x40000000u32) && ((r&0x80000000u32!=0)==waiting)) by(bit_vector)
- requires 0<me<0x3fffffffu32,r==me|(v&0x40000000u32)|if waiting{0x80000000u32}else{0u32};r}
+ requires 0<me<0x3fffffffu32,r==me|(v&0x40000000u32)|if waiting{0x80000000u32}else{0u32};
+ r
+}
+/// A dead recursive owner can leave a depth. The other kinds never set one.
+#[inline(always)]
+fn reset_depth(m: &Mutex, kind: u32)
+    requires kind == m.kind & 3,
+{
+    if kind == 1 {
+        m.recurse.store(0, SeqCst);
+    }
+}
 #[inline(always)]
 fn release_word(v:u32)->(r:u32)
  ensures r==if (v&0x40000000u32)!=0 {0x7fffffffu32}else{0u32}
@@ -112,6 +123,14 @@ fn register(h: &Head) {
     if h.offset.load(SeqCst) != 0 {
         return;
     }
+    register_head(h);
+}
+
+// Only the first registration in a thread needs the syscall.
+#[inline(never)]
+fn register_head(h: &Head) {
+    // Registration can fail. Keep the userspace drain even on that path.
+    core::hint::black_box(__velc_robust_cleanup as *const ());
     // A successful registration cannot precede kernel visibility of the offset.
     h.offset.store(boundary_offset(), SeqCst);
     let n = futex_error(raw(
@@ -176,9 +195,11 @@ pub(super) fn forget(m: &Mutex) {
     // SAFETY: as above.
     unlink(unsafe { &*head() }, m);
 }
-#[inline(always)]
+#[cfg_attr(target_arch = "aarch64", cold, inline(never))]
+#[cfg_attr(target_arch = "x86_64", inline(always))]
 pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     let (kind, shared) = mutex_type(m.kind);
+    let inherits = m.kind & 8 != 0;
     let me = tid();
     if me == 0 || me >= 0x3fffffff {
         return 11;
@@ -187,19 +208,23 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     register(h);
     let node = (&m.next as *const AtomicUsize).expose_provenance();
     let mut resumed = false;
-    loop {
+    let acquired = loop {
         let old = m.held.load(SeqCst);
         match decision(old, me, kind) {
             0 => {
                 h.pending.store(node, SeqCst);
-                let new = claim(old, me, resumed || m.waiters.load(SeqCst) != 0);
+                let waiting = !inherits && (resumed || m.waiters.load(SeqCst) != 0);
+                let new = claim(old, me, waiting);
                 if m.held.compare_exchange(old, new, SeqCst, SeqCst).is_ok() {
-                    m.recurse.store(0, SeqCst);
-                    link(h, m, node);
-                    return if old & DIED != 0 { 130 } else { 0 };
+                    break old;
                 }
                 h.pending.store(0, SeqCst);
-                continue;
+                if !inherits {
+                    continue;
+                }
+                if m.waiters.load(SeqCst) != 0 {
+                    return 131;
+                }
             }
             1 => {
                 let Some(depth) = recurse_update(m.recurse.load(SeqCst)) else {
@@ -214,6 +239,13 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         if try_only {
             return 16;
         }
+        if inherits {
+            let e = wait_inheriting(m, ts, h, node, kind, shared);
+            if e != 0 {
+                return e;
+            }
+            break m.held.load(SeqCst);
+        }
         if kind == 2 && owned(old, me) {
             return 35;
         }
@@ -224,7 +256,16 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         if !wait_retry(e) {
             return e;
         }
+    };
+    // On a PI word a nonzero count means that recovery is impossible.
+    if inherits && m.waiters.load(SeqCst) != 0 {
+        let _ = kernel(m, false, shared, ptr::null());
+        h.pending.store(0, SeqCst);
+        return 131;
     }
+    reset_depth(m, kind);
+    link(h, m, node);
+    if acquired & DIED != 0 { 130 } else { 0 }
 }
 verus! {
 /// A thread that keeps the mappings while it gives a mutex back.
@@ -343,6 +384,15 @@ pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     requires (m.kind & !140u32) <= 2, m.kind & 12 == 4, able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
+    release_listed(m, false, Tracked(body))
+}
+
+// Both robust kinds use the same ownership, depth, list and mapping protocol.
+#[inline(never)]
+fn release_listed(m: &Mutex, inherits: bool, Tracked(body): Tracked<&mut Body>) -> i32
+    requires (m.kind & !140u32) <= 2, m.kind & 12 == (if inherits { 12u32 } else { 4u32 }), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
+{
     let (kind, shared) = mutex_type(m.kind);
     let (old, Tracked(l)) = owner::look(m, SeqCst, Tracked(body.hand.tracked_take()));
     let tracked mut l = l;
@@ -358,68 +408,40 @@ pub(super) fn unlock(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
         return 0;
     }
     let h = own_list();
-    let target = address(m);
+    let target = if inherits { 0 } else { address(m) };
     let guest = stay(shared, Tracked(body));
     announce(h, m, Tracked(&mut l), &guest);
-    let waiting = owner::waiting(m, Tracked(&mut l));
     let new = release_word(old);
-    let was = owner::give(m, new, Tracked(&mut l));
-    owner::settle(&h.pending, Tracked(&mut l));
-    tell(target, new, was, waiting, shared, Tracked(&mut l));
+    if inherits {
+        assert(m.kind & 12 == 12);
+        if unlock_wakes(old) || !owner::leave_free(m, old, new, Tracked(&mut l)) {
+            if new != 0 {
+                owner::spoil(m, Tracked(&mut l));
+            }
+            hand_over(m, shared, Tracked(&mut l));
+        }
+        owner::settle(&h.pending, Tracked(&mut l));
+    } else {
+        assert(m.kind & 12 == 4);
+        let waiting = owner::waiting(m, Tracked(&mut l));
+        let was = owner::give(m, new, Tracked(&mut l));
+        owner::settle(&h.pending, Tracked(&mut l));
+        tell(target, new, was, waiting, shared, Tracked(&mut l));
+    }
     depart(guest, Tracked(body));
     proof { body.hand = Some(l.rest(m)); }
     0
 }
 }
-/// Robust and priority-inheriting: Linux owns the queue and hands the word to
-/// the next owner with the died bit intact. A nonzero waiter count is the
-/// marker, set before the kernel unlock, that the state is not recoverable.
-pub(super) fn lock_inheriting(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
-    let (kind, shared) = mutex_type(m.kind);
-    let me = tid();
-    if me == 0 || me >= 0x3fffffff {
-        return 11;
-    }
-    let h = unsafe { &*head() };
-    register(h);
-    let node = (&m.next as *const AtomicUsize).expose_provenance();
-    // The caller owns the word here; give it back if the state is lost.
-    let acquired = |old: u32| {
-        if m.waiters.load(SeqCst) != 0 {
-            let _ = kernel(m, false, shared, ptr::null());
-            h.pending.store(0, SeqCst);
-            return 131;
-        }
-        m.recurse.store(0, SeqCst);
-        link(h, m, node);
-        if old & DIED != 0 { 130 } else { 0 }
-    };
-    let old = m.held.load(SeqCst);
-    match decision(old, me, kind) {
-        0 => {
-            h.pending.store(node, SeqCst);
-            let new = claim(old, me, false);
-            if m.held.compare_exchange(old, new, SeqCst, SeqCst).is_ok() {
-                return acquired(old);
-            }
-            h.pending.store(0, SeqCst);
-            if m.waiters.load(SeqCst) != 0 {
-                return 131;
-            }
-        }
-        1 => {
-            let Some(depth) = recurse_update(m.recurse.load(SeqCst)) else {
-                return 11;
-            };
-            m.recurse.store(depth, SeqCst);
-            return 0;
-        }
-        2 => return 131,
-        _ => {}
-    }
-    if try_only {
-        return 16;
-    }
+/// Linux owns the PI queue and hands the word to the next owner with the died bit intact.
+fn wait_inheriting(
+    m: &Mutex,
+    ts: *const Timespec,
+    h: &Head,
+    node: usize,
+    kind: u32,
+    shared: bool,
+) -> i32 {
     if !ts.is_null() {
         let t = unsafe { &*ts };
         let e = timespec_error(t.sec, t.ns);
@@ -435,7 +457,7 @@ pub(super) fn lock_inheriting(m: &Mutex, try_only: bool, ts: *const Timespec) ->
         }
     };
     if e == 0 {
-        return acquired(m.held.load(SeqCst));
+        return 0;
     }
     h.pending.store(0, SeqCst);
     // The kernel reports a relock, or an owner that vanished without a robust
@@ -459,38 +481,12 @@ fn hand_over(m: &Mutex, shared: bool, Tracked(l): Tracked<&mut Look>)
 }
 
 /// The same as `unlock`. Linux has the queue, so if a thread waits, it hands the word on.
+#[inline(always)]
 pub(super) fn unlock_inheriting(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     requires (m.kind & !140u32) <= 2, m.kind & 12 == 12, able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    let (kind, shared) = mutex_type(m.kind);
-    let (old, Tracked(l)) = owner::look(m, SeqCst, Tracked(body.hand.tracked_take()));
-    let tracked mut l = l;
-    let me = owner::me(Tracked(&l));
-    if !owned(old, me) {
-        proof { body.hand = Some(l.rest(m)); }
-        return 1;
-    }
-    let depth = if kind == 1 { owner::depth(m, SeqCst, Tracked(&mut l)) } else { 0 };
-    if let Some(n) = recurse_release(depth) {
-        owner::keep(m, n, SeqCst, Tracked(&mut l));
-        proof { body.hand = Some(l.rest(m)); }
-        return 0;
-    }
-    let h = own_list();
-    let guest = stay(shared, Tracked(body));
-    announce(h, m, Tracked(&mut l), &guest);
-    let new = release_word(old);
-    if unlock_wakes(old) || !owner::leave_free(m, old, new, Tracked(&mut l)) {
-        if new != 0 {
-            owner::spoil(m, Tracked(&mut l));
-        }
-        hand_over(m, shared, Tracked(&mut l));
-    }
-    owner::settle(&h.pending, Tracked(&mut l));
-    depart(guest, Tracked(body));
-    proof { body.hand = Some(l.rest(m)); }
-    0
+    release_listed(m, true, Tracked(body))
 }
 }
 #[unsafe(no_mangle)]

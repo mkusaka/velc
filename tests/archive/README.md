@@ -42,6 +42,8 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | `__velc_run_exit_hooks` (runtime) | velc_thread | a callback from `atexit` or `__cxa_atexit` | No. Both push on the same stack, even in constructors. Quick exit and fork share only its gate, in velc_thread. The shared library always has the drain, including for later loads |
 | `__velc_stdio_exit` (stdio) | runtime | a stream with text to write, or to give back | A stream is an argument, but each stream comes from a function that puts it into the list of streams, or is `stdin`, `stdout` or `stderr`. The hook uses this list and these three |
 | `__velc_stdio_fork_gate` (stdio) | process | a lock that another thread has: of the list or of a stream | As above. The gate finds the streams by the list |
+| `__velc_robust_cleanup` (wait) | thread | acquisition, including relocking after a condition wait | The list is in the thread record. All lock entries reach registration, which refers to the drain even if Linux refuses registration. Private recursive and error-checking mutexes can also be listed: it is not enough to look for robust attribute setters. |
+| `__velc_tsd_destructors` (velc_thread) | thread | `pthread_key_create` or `tss_create` installs a destructor | Values live in the record, but every registration uses the same key table as the destructor loop. This includes keys used by a timer between callbacks. |
 | `__velc_stdio_thread_end` (stdio) | thread | a stream that the thread has by `flockfile` or `ftrylockfile` | **Yes.** The list of these streams is in the record of the thread, and the hook has no variable at all. So `hold`, which puts a stream into the list, refers to the hook |
 | `__velc_aio_close` (aio) | runtime | an operation on the descriptor | The control block is an argument, but only `aio_read`, `aio_write`, `aio_fsync` and `lio_listio` start an operation, and they count it in the state of the hook |
 | `__gettextdomain` (textdomain) | cat | the name given to `textdomain` | No. It is in one variable, and the hook returns that |
@@ -64,12 +66,18 @@ the same place, which only the member of the hook defines. The checker follows o
 that have one definition.
 
 The end of a thread needs the most from elsewhere, and finds all of it by the record of the
-thread, so the rule of the cutter is not enough for it. Only the streams are optional, see
-the table. The destructors of `pthread_key_create` and `tss_create`, the list of robust
-mutexes, the memory for thread-local variables and the text of `dlerror` are not:
-`pthread_exit` refers to `__velc_tsd_destructors`, `__velc_robust_cleanup`,
-`__velc_tls_drop` and `__velc_free` by strong names, so each program with threads has them.
-Who makes one of them optional has to answer the question of the table first. The checker
+thread, so the rule of the cutter is not enough for it. Streams, keys and the mutex list are optional, see
+the table. The text of `dlerror` still needs `__velc_free` unconditionally.
+
+Special mutex release is a separate member reached by unlock and condition waits, not by
+thread creation, initialization or lock alone. It cannot depend on a local attribute setter:
+a process can acquire a shared PI or robust mutex initialized by another process. `hooks.py`
+checks both sides of that boundary without section garbage collection.
+
+Static TLS is part of the thread mapping, including in static PIE. Like the startup hooks,
+`__velc_tls_images` has its strong definition only in the interpreter, not in the archive.
+Every shared program gets it, including one which loads its first TLS module after creating
+threads. It covers allocation, partial failure, an abandoned child and normal thread exit. The checker
 asks for it, since it refuses a hook without a line in `NEEDS`.
 
 `NEEDS` in `tools/archive_check.py` has the functions of the third column. The checker

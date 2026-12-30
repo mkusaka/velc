@@ -481,25 +481,51 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
         // SAFETY: populate_at released only the record, leaving the unused stack.
         let _ = unsafe { syscall3(11, map, room, 0) };
     }
-    if record != 0 {
-        let p = ptr::with_exposed_provenance_mut::<u8>(record);
-        if !unsafe { loaded::dynamic_images(p) } {
-            unsafe {
-                loaded::drop_images(p);
-                // SAFETY: the unstarted thread's images are gone and its mapping is private.
-                let _ = syscall3(11, map, whole, 0);
-            }
-            return 0;
-        }
+    if record != 0 && !unsafe { __velc_tls_images(ptr::with_exposed_provenance_mut(record), true) }
+    {
+        // SAFETY: the unstarted thread's images are gone and its mapping is private.
+        let _ = unsafe { syscall3(11, map, whole, 0) };
+        return 0;
     }
     record
+}
+
+// Static TLS lives in the record mapping. Only the interpreter can publish
+// additional images, including those from a later dlopen.
+core::arch::global_asm!(
+    ".pushsection .text.__velc_tls_images_default,\"ax\",@progbits",
+    ".weak __velc_tls_images",
+    ".hidden __velc_tls_images, __velc_ld_images",
+    ".type __velc_tls_images,@function",
+    "__velc_tls_images:",
+    #[cfg(target_arch = "x86_64")]
+    "mov eax,1",
+    #[cfg(target_arch = "aarch64")]
+    "mov w0,#1",
+    "ret",
+    ".size __velc_tls_images,.-__velc_tls_images",
+    ".popsection",
+);
+unsafe extern "C" {
+    fn __velc_tls_images(record: *mut u8, create: bool) -> bool;
+}
+
+// The record is not running yet or is ending with signals blocked. On an
+// allocation failure release partial images before the caller unmaps it.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_images(record: *mut u8, create: bool) -> bool {
+    if create && unsafe { loaded::dynamic_images(record) } {
+        return true;
+    }
+    unsafe { loaded::drop_images(record) };
+    !create
 }
 
 /// Undo `__velc_thread_allocate`, apart from the record, for a thread that
 /// never ran.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_thread_abandon(record: usize) {
-    unsafe { loaded::drop_images(ptr::with_exposed_provenance_mut(record)) }
+    unsafe { __velc_tls_images(ptr::with_exposed_provenance_mut(record), false) };
 }
 core::arch::global_asm!(".hidden __velc_thread_abandon");
 
@@ -573,7 +599,7 @@ unsafe fn release_image(image: usize, d: dynamic::Definition) {
 // and before relinquishing the thread record or the worker stack.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_tls_drop() {
-    unsafe { loaded::drop_images(current_tp()) };
+    unsafe { __velc_tls_images(current_tp(), false) };
 }
 
 /// Give the thread data of the calling thread their first values again. The images

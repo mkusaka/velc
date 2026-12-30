@@ -56,7 +56,8 @@ EXPECTED_LINKER_ATTRS = {
                                      "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
                                      "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared "
                                      "pthread_attr_init pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
-    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy",
+    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_unlock",
+    "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy __pthread_mutex_unlock",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
@@ -454,9 +455,9 @@ def inspect(path, data):
             elif first.strip() not in {
                 "#[unsafe(no_mangle)]", "#[cfg_attr(not(test), unsafe(no_mangle))]",
                 '#[unsafe(export_name = "__velc_stream_contended")]',
-                '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
+                '#[unsafe(export_name = "__velc_malloc")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
-                '#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]',
+                '#[unsafe(export_name = "__velc_realloc")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
@@ -467,7 +468,7 @@ def inspect(path, data):
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
                 "crates/velc-netdb/src/reference_empty.rs",
                 "crates/velc-intparse/src/standalone.rs", "crates/velc-wintparse/src/standalone.rs",
-                "crates/velc-wait/src/c11.rs",
+                "crates/velc-wait/src/c11.rs", "crates/velc-wait/src/standalone.rs",
             ) or (path == "crates/velc-c/src/pthread.rs" and not re.match(r'\s*pub extern "C" fn pthread_(?:\w+_(?:get|set)\w+|rwlockattr_init)\(', tail)):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 decl = DECL.match(tail[m.end():]) if m else None
