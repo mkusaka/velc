@@ -28,9 +28,11 @@ atfork handlers, or emulate address spaces beyond the distinct copy.
 negative invocations in 347 s with the existing bounds. Shuttle trial
 `52853714364` ran 1,800 shipped schedules in 112 s including compilation.
 All shipped runs and 16/18 controls passed. The random mutex and fork
-controls exited 101 without the required deadlock report. The mutex control
-now starts with all peers queued; the fork reports the missing child reopen
-explicitly, before a blocked acquisition or scheduler limit can obscure it.
+controls exited 101 without the required deadlock report. Run `52856738781`
+confirmed the random mutex reached the schedule limit, not a diagnosed
+deadlock. The mutex test now verifies that releasing to queued peers
+actually delivers a wake; the fork reports a missing child reopen before
+trying to acquire it. Neither treats a schedule-limit failure as evidence.
 
 **Decision.** Keep the two runners separate: use Loom for ordering and
 Shuttle for logic errors. The Shuttle version cannot establish publication,

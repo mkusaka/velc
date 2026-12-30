@@ -111,7 +111,7 @@ SHUTTLE_TESTS = ("lock4", "stream6", "mutex8", "shared6", "once4", "interrupt8",
 SHUTTLE_WRONG = [
     (LOCK, "if old == AWAITED {", "if false && old == AWAITED {", ["lock4"], "deadlock! blocked tasks:"),
     (STREAM, "if wake_needed(old) {", "if false && wake_needed(old) {", ["stream6"], "deadlock! blocked tasks:"),
-    (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "false", ["mutex8"], "deadlock! blocked tasks:"),
+    (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "false", ["mutex8"], "assertion: mutex release lost its wake"),
     (SYNC, "if wake || more {", "if false && (wake || more) {", ["shared6"], "deadlock! blocked tasks:"),
     (EXTRA, "if once_notify(old) {", "if false && once_notify(old) {", ["once4"], "deadlock! blocked tasks:"),
     (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(!end.gave_up, 0, relock", ["interrupt8"],

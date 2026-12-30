@@ -22,6 +22,10 @@ mod kernel {
         /// The process of the test has no mapping of the lock any more.
         static ref GONE: AtomicU32 = AtomicU32::new(0);
     }
+    #[cfg(feature = "shuttle")]
+    crate::backend::lazy_static! {
+        static ref WOKE: AtomicU32 = AtomicU32::new(0);
+    }
     /// Whether the handler of the signal has SA_RESTART: the call begins again.
     pub static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     fn sleep(address: usize, same: impl Fn() -> bool) -> i32 {
@@ -89,6 +93,8 @@ mod kernel {
     }
     #[cfg(feature = "shuttle")]
     pub fn sleepers() -> usize { QUEUE.lock().unwrap().1.len() }
+    #[cfg(feature = "shuttle")]
+    pub fn woke() -> bool { WOKE.load(Relaxed) != 0 }
     pub fn unmap() {
         let _queue = QUEUE.lock().unwrap();
         GONE.store(1, Relaxed);
@@ -100,6 +106,8 @@ mod kernel {
         }
         for _ in 0..count {
             let Some(i) = queue.1.iter().position(|w| w.address == address) else { return };
+            #[cfg(feature = "shuttle")]
+            WOKE.fetch_add(1, Relaxed);
             queue.1.remove(i).notify.notify();
         }
     }
@@ -265,6 +273,7 @@ fn mutex_burst(s: &MutexBurst, id: u32) {
             while kernel::sleepers() != (s.2 - 1) as usize { thread::yield_now(); }
             s.0.add();
         });
+        assert!(kernel::woke(), "assertion: mutex release lost its wake");
     } else {
         while !s.1.load(Relaxed) { thread::yield_now(); }
     }
