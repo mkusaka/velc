@@ -244,7 +244,8 @@ units = {
                    "cwd_result extent symlink_step skip_slashes component_end parent_len leading_root "
                    "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
     }),
-    "stdio": (700, {
+    "stdio": (701, {
+        "streams::stdio_ext": "__fsetlocking",
         "sink": ("claim others none reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal send Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
@@ -979,7 +980,7 @@ def check_file(owner, path, prefix):
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
-            "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
+            "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
             "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",

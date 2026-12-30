@@ -186,6 +186,7 @@ ROWS = [
 {
     live_marked(a)
 }"""),
+    ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()),
 {

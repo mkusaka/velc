@@ -9172,15 +9172,22 @@
       "__fseterr",
       "__fpurge",
       "fpurge",
-      "__fsetlocking",
       "_flushlbf",
       "setlinebuf"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native buffer/status query, reset or dispatch. Intentionally no locking policy change for __fsetlocking, as pinned musl.",
+    "property": "Native buffer/status query, reset or dispatch.",
     "trust": "Caller supplies a live FILE and valid custom buffer when applicable; FILE locking, raw storage and native I/O.",
     "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
+  },
+  {
+    "symbols": ["__fsetlocking"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
+    "property": "Returns zero for every mode without accessing the stream, changing locking policy, or touching errno.",
+    "trust": "Native C ABI and pinned musl compatibility behavior.",
+    "remaining": "Does not implement a locking-policy query or transition."
   },
   {
     "symbols": [
