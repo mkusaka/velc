@@ -3,6 +3,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=$PWD/source/target
+cargo test --quiet --locked --manifest-path source/Cargo.toml
 cargo build --quiet --locked --manifest-path source/Cargo.toml
 exporter=$CARGO_TARGET_DIR/debug/velc-second-source
 shipped=../../crates/velc-mb/src/lib.rs
@@ -20,6 +21,9 @@ stage > "$tmp/checked.rs"
 "$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
 cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
 echo 'PASS checked Rust matches shipped two and three'
+if [[ ${1:-} == decode ]]; then
+    python3 stage-decode.py "$exporter" "$shipped" "$tmp/decode.rs"
+fi
 
 cd "$tmp"
 archive=prusti-release-ubuntu-latest.zip
@@ -34,8 +38,15 @@ export PRUSTI_CHECK_OVERFLOWS=true
 check() {
     "$compiler" --edition=2024 --crate-type=lib --crate-name=second_mb -A dead_code "$1"
 }
-check checked.rs
-echo 'PASS verified both multibyte leaves'
+if [[ ${1:-} == decode ]]; then
+    export PRUSTI_ENCODE_BITVECTORS=true
+    check decode.rs
+    echo 'PASS verified decode, helpers and readable-prefix boundary'
+    mv decode.rs checked.rs
+else
+    check checked.rs
+    echo 'PASS verified both multibyte leaves'
+fi
 
 wrong() {
     local name=$1 old=$2 new=$3
@@ -57,7 +68,12 @@ PY
     grep -Ei 'Prusti: verification error.*postcondition' "$name.log"
     echo "PASS proof refused: $name"
 }
-wrong two_body 'b<=191' 'b<191'
-wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
-wrong three_body 'v>=0x800' 'v>0x800'
-wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
+if [[ ${1:-} == decode ]]; then
+    wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);'
+    wrong decode_spec 'result.0 <= 4' 'result.0 <= 2'
+else
+    wrong two_body 'b<=191' 'b<191'
+    wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
+    wrong three_body 'v>=0x800' 'v>0x800'
+    wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
+fi

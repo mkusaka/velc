@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["mb"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["mb","decode"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,8 +22,11 @@ jobs:
       - name: Verify multibyte leaves independently
         if: matrix.tool == 'mb'
         run: time bash verification/second/prove-mb.sh
+      - name: Verify the multibyte decoder independently
+        if: matrix.tool == 'decode'
+        run: time bash verification/second/prove-mb.sh decode
       - name: Try installed tool and subset
-        if: matrix.tool != 'mb'
+        if: matrix.tool != 'mb' && matrix.tool != 'decode'
         env:
           TOOL: ${{ matrix.tool }}
         run: bash verification/second/trial.sh "$TOOL"

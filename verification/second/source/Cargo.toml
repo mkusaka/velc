@@ -8,6 +8,6 @@ publish = false
 
 # Use the same grammar as the review ledger, and splice the original body bytes.
 [dependencies]
-verus_syn = { version = "=0.0.0-2026-12-06-0432", default-features = false, features = ["full", "parsing", "printing", "clone-impls"] }
+verus_syn = { version = "=0.0.0-2026-12-06-0432", default-features = false, features = ["full", "parsing", "printing", "clone-impls", "visit"] }
 proc-macro2 = { version = "=1.0.108", default-features = false, features = ["span-locations"] }
 quote = { version = "=1.0.47", default-features = false }
