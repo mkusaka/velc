@@ -2395,7 +2395,7 @@
       "open"
     ],
     "external_type": "struct Inside",
-    "sha256": "cf3ff2153e535eb059a3afb5829d64c9a83040389de8ea56387fca61514e1505",
+    "sha256": "7d204808cef45b36dba872e8dc2cfdb2a0529a0b8eda495f629e3ee046fbe930",
     "type_invariants": [
       "fits"
     ]
@@ -3267,7 +3267,7 @@
     "opaque_specs": [
       "lcg64_spec"
     ],
-    "sha256": "3a047cfc93658f63fe764463b13201b0c19337ff9c0714cba39312755e1abdbc"
+    "sha256": "f353fe56423e2e396631759be5786aaeee807bb6dec2310c6c7770f028c22155"
   },
   "crates/velc-regex/src/ast.rs": {
     "sha256": "f6e71285843dd49acb315ed68a2345ad9cdd668189891e2930b08756fd4b904f"
@@ -7273,7 +7273,7 @@
     "sha256": "803eaee3a20695f724efffa9e75b852b80c2d6c47fe99f67069642f373e9a1b4"
   },
   "tests/random/smoke.c": {
-    "sha256": "be5118a041c38c0ac24268860fe17b2cc5a37f8a174cba7ad5f0933d960c4196"
+    "sha256": "7451c0a40fec759c20f34f393d2def0b19885a667bcb59f267969a3779655b9f"
   },
   "tests/readbuf/smoke.c": {
     "sha256": "5a5afdcd1bac52fe4a8af186cb73eae960993b1da0ca1b8de4426898c75a74b8"
@@ -9436,7 +9436,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "dc9c0ae0a16bf34f9369794316dc7d60e518a76a3ecf769c61b1dcde654f6acf"
+    "sha256": "8791a3b0f6814e04aad43615ca5445a53545474c564bbc31a81f35c00d2a9997"
   },
   "verification/symbol_origins.py": {
     "sha256": "8eb8495b76ba2498552f37fcdc230fe68684c5a5b6f371b5fcd3ace120b729dc"
