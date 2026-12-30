@@ -25,8 +25,10 @@ The paired fixture covers signed, incomplete and oversized
 exponents, dispatch boundaries, and both input widths across all
 four rounding modes. The shared non-decimal reader is exercised with
 special values, incomplete hex input and a hex tail just above a tie at
-99, 100 and 101 input units. The gate compares all 184 records against
-the pinned reference in static links and the same PIE.
+99, 100 and 101 input units. Decimal cases outside the compact scale
+range exercise full and partial nine-digit workspace cells with and
+without a radix point. The gate compares all 232 records against the
+pinned reference in static links and the same PIE.
 
 The original 128 records, 704 width cases, 5600 decimal and 17280 hex
 records, and 26880 strict binary80 scanf records matched the reference.

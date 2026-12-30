@@ -76,11 +76,11 @@ impl Power {
                 self.write(self.len, carry);
                 self.len += 1;
             } else {
-                self.err = self.err.saturating_add(u128::from(self.word(0)) + BASE - 1) / BASE;
-                for j in 1..CELLS {
-                    self.write(j - 1, self.word(j));
+                // Insert the high carry and collect the discarded low cell in one pass.
+                for word in self.digits.iter_mut().rev() {
+                    core::mem::swap(word, &mut carry);
                 }
-                self.write(CELLS - 1, carry);
+                self.err = self.err.saturating_add(u128::from(carry) + BASE - 1) / BASE;
                 self.omitted += 9;
             }
         }
@@ -128,18 +128,13 @@ impl Power {
             let mut a = 0u64;
             if i >= aoff {
                 let mut radix = 1;
-                for _ in 0..9 {
-                    let mut byte = b'0';
-                    while ptr != 0 {
-                        ptr -= 1;
-                        let ch = s.get_byte(ptr);
-                        if ch != b'.' {
-                            byte = ch;
-                            break;
-                        }
+                while ptr != 0 && radix < BASE as u64 {
+                    ptr -= 1;
+                    let byte = s.get_byte(ptr);
+                    if byte != b'.' {
+                        a += u64::from(byte - b'0') * radix;
+                        radix *= 10;
                     }
-                    a += u64::from(byte - b'0') * radix;
-                    radix *= 10;
                 }
                 a += xcarry;
                 xcarry = a / (BASE as u64);
@@ -164,6 +159,7 @@ impl Power {
         c
     }
 
+    #[inline(never)]
     pub(super) fn cmp(&self, src: &Source<'_, impl Units + ?Sized>, q: u128, plus: u32) -> i32 {
         let lower = self.one_cmp(src, q, plus, false);
         if self.err == 0 || lower <= 0 {

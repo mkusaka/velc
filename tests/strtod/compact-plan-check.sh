@@ -11,5 +11,5 @@ ld -pie -z noexecstack --dynamic-linker "$core/libc.so" -o "$d/pair" "$core/Scrt
 env -i LC_ALL=C "$d/musl" >"$d/ref";env -i LC_ALL=C "$d/velc" >"$d/native"
 env -i LC_ALL=C "$d/pair" >"$d/owned";env -i LC_ALL=C "$M/libc.so" "$d/pair" >"$d/pinned"
 for result in native owned pinned;do cmp "$d/ref" "$d/$result";done
-grep -qx 'rows=184' "$d/ref"
-echo 'Compact binary80 exponent and dispatch: 184 result/end/errno/fenv records exact in static and same PIE'
+grep -qx 'rows=232' "$d/ref"
+echo 'Compact binary80 exponent and dispatch: 232 result/end/errno/fenv records exact in static and same PIE'
