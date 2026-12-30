@@ -134,7 +134,11 @@ def main():
     probe = out / "probe.o"
     run(*gcc, "-std=gnu11", "-O2", "-fno-builtin", "-frounding-math", "-ffp-contract=off",
         "-Wall", "-Werror", "-c", HERE / "probe.c", "-o", probe)
-    objects = [args.objects / f"{u}.o" for u in UNITS]
+    # musl brings its own errno entries before section GC discards unrelated C wrappers.
+    entries = out / "math_entries.o"
+    run("objcopy", "--localize-symbol=__errno_location", "--localize-symbol=__h_errno_location",
+        args.objects / "velc_c.o", entries)
+    objects = [entries if u == "velc_c" else args.objects / f"{u}.o" for u in UNITS]
     programs = []
     for tag, extra in (("musl", []), ("velc", objects)):
         program = out / f"probe-{tag}"
