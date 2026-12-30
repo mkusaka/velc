@@ -1,50 +1,67 @@
-//! Runs the shipped locks under loom, which tries every order of the threads'
-//! steps and every value that the C11 memory model lets a load return.
-//! `verification/orders.py` makes the files in `velc/` from the sources.
-//!
-//! A forgotten thread is a deadlock, and two owners at a time are a data race
-//! on `Guarded`, which loom reports; it also reports an owner that may not see
-//! what the last one wrote. Loom treats SeqCst operations as AcqRel, so
-//! nothing here depends on a total order of them.
+//! Shipped lock bodies from `verification/orders.py`, with test-only atomics,
+//! futexes and threads. Loom searches weak orders within its bounds; Shuttle
+//! samples sequentially consistent schedules and checks logic, not ordering.
 #![allow(dead_code, unused_imports, unused_mut)]
-use loom::{cell::UnsafeCell, sync::Arc, thread};
+mod backend;
+use backend::{cell::UnsafeCell, sync::Arc, thread};
 
 /// The futex calls. The kernel compares the value and queues the thread in one
 /// step. The value may be older here than in a real kernel, unless a wakeup
 /// came before.
 mod kernel {
-    use loom::sync::{Arc, Mutex, Notify, atomic::{AtomicI32, AtomicU32, Ordering::Relaxed}};
-    loom::lazy_static! {
+    use crate::backend::sync::{Arc, Mutex, Notify, atomic::{AtomicI32, AtomicU32, Ordering::Relaxed}};
+    struct Sleeper {
+        address: usize,
+        notify: Arc<Notify>,
+        #[cfg(feature = "shuttle")]
+        error: Option<Arc<AtomicI32>>,
+    }
+    crate::backend::lazy_static! {
         /// Whether there was a signal, and who sleeps where.
-        static ref QUEUE: Mutex<(bool, Vec<(usize, Arc<Notify>)>)> = Mutex::new((false, Vec::new()));
+        static ref QUEUE: Mutex<(bool, Vec<Sleeper>)> = Mutex::new((false, Vec::new()));
         /// The process of the test has no mapping of the lock any more.
         static ref GONE: AtomicU32 = AtomicU32::new(0);
+    }
+    #[cfg(feature = "shuttle")]
+    crate::backend::lazy_static! {
+        static ref WOKE: AtomicU32 = AtomicU32::new(0);
     }
     /// Whether the handler of the signal has SA_RESTART: the call begins again.
     pub static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     fn sleep(address: usize, same: impl Fn() -> bool) -> i32 {
         loop {
-            match once(address, &same) {
+            match once(address, &same, false) {
                 4 if AGAIN.load(std::sync::atomic::Ordering::Relaxed) => {}
                 r => return r,
             }
         }
     }
-    fn once(address: usize, same: impl Fn() -> bool) -> i32 {
+    fn once(address: usize, same: impl Fn() -> bool, _interruptible: bool) -> i32 {
         let me = Arc::new(Notify::new());
+        #[cfg(feature = "shuttle")]
+        let error = _interruptible.then(|| Arc::new(AtomicI32::new(0)));
         {
             let mut queue = QUEUE.lock().unwrap();
             if !same() {
                 return 11;
             }
-            queue.1.push((address, me.clone()));
+            queue.1.push(Sleeper {
+                address, notify: me.clone(),
+                #[cfg(feature = "shuttle")]
+                error: error.clone(),
+            });
         }
         loop {
             // This may return without a reason. The first time in a run it stands
             // for a signal: the kernel takes the thread out of the queue.
             me.wait();
             let mut queue = QUEUE.lock().unwrap();
-            let Some(i) = queue.1.iter().position(|w| Arc::ptr_eq(&w.1, &me)) else { return 0 };
+            let Some(i) = queue.1.iter().position(|w| Arc::ptr_eq(&w.notify, &me)) else {
+                #[cfg(feature = "shuttle")]
+                return error.as_ref().map_or(0, |out| out.load(Relaxed));
+                #[cfg(feature = "loom")]
+                return 0;
+            };
             if !core::mem::replace(&mut queue.0, true) {
                 queue.1.remove(i);
                 return 4;
@@ -57,6 +74,27 @@ mod kernel {
     pub fn wait_signed(a: &AtomicI32, value: i32) -> i32 {
         sleep(core::ptr::from_ref(a).addr(), || a.load(Relaxed) == value)
     }
+    pub fn wait_condition(a: &AtomicU32, value: u32, timed: bool) -> i32 {
+        #[cfg(feature = "loom")]
+        return match wait(a, value) { 4 if timed => 110, r => r };
+        #[cfg(feature = "shuttle")]
+        once(core::ptr::from_ref(a).addr(), || a.load(Relaxed) == value, timed)
+    }
+    /// Only a pending condition wait can time out or be cancelled. If wake
+    /// already selected it, it is no longer eligible for an error (F3).
+    #[cfg(feature = "shuttle")]
+    pub fn interrupt_condition(code: i32) -> bool {
+        let mut queue = QUEUE.lock().unwrap();
+        let Some(i) = queue.1.iter().position(|w| w.error.is_some()) else { return false };
+        let who = queue.1.remove(i);
+        who.error.unwrap().store(code, Relaxed);
+        who.notify.notify();
+        true
+    }
+    #[cfg(feature = "shuttle")]
+    pub fn sleepers() -> usize { QUEUE.lock().unwrap().1.len() }
+    #[cfg(feature = "shuttle")]
+    pub fn woke() -> bool { WOKE.load(Relaxed) != 0 }
     pub fn unmap() {
         let _queue = QUEUE.lock().unwrap();
         GONE.store(1, Relaxed);
@@ -67,8 +105,10 @@ mod kernel {
             return;
         }
         for _ in 0..count {
-            let Some(i) = queue.1.iter().position(|w| w.0 == address) else { return };
-            queue.1.remove(i).1.notify();
+            let Some(i) = queue.1.iter().position(|w| w.address == address) else { return };
+            #[cfg(feature = "shuttle")]
+            WOKE.fetch_add(1, Relaxed);
+            queue.1.remove(i).notify.notify();
         }
     }
 }
@@ -93,13 +133,9 @@ unsafe impl<L> Send for Guarded<L> {}
 
 /// Runs `body` in each thread, with its number, and `end` after all.
 fn check<S: Send + Sync + 'static>(threads: u32, new: impl Fn() -> S + Send + Sync + 'static, body: fn(&S, u32), end: fn(&S, u32)) {
-    let mut model = loom::model::Builder::new();
-    model.max_branches = 10_000;
-    // Many threads have too many orders for a complete search.
-    model.preemption_bound = std::env::args().nth(2).map(|n| n.parse().unwrap());
     let runs = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let seen = runs.clone();
-    model.check(move || {
+    backend::run(move || {
         seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let shared = Arc::new(new());
         let others: Vec<_> = (2..=threads)
@@ -131,6 +167,9 @@ impl<L> Guarded<L> {
 }
 fn counted<L>(shared: &Guarded<L>, threads: u32) {
     assert_eq!(shared.get(), threads);
+}
+fn counted_rounds<L>(shared: &Guarded<L>, threads: u32) {
+    counted(shared, threads * backend::rounds());
 }
 
 type Pair = Guarded<wait::Pair>;
@@ -188,6 +227,91 @@ fn meet(b: &Guarded<extra::Barrier>, id: u32) {
     if last {
         extra::destroy(&b.0);
     }
+}
+
+#[cfg(feature = "shuttle")]
+fn rounds(b: &Guarded<extra::Barrier>, id: u32) {
+    for round in 1..=backend::rounds() {
+        if id == 1 { b.add(); }
+        extra::join(&b.0);
+        assert_eq!(b.get(), round, "assertion: wrong barrier round");
+        extra::join(&b.0);
+    }
+}
+
+#[cfg(feature = "shuttle")]
+fn fork(s: &Guarded<lock::Lock>, id: u32) {
+    if id == 1 {
+        s.0.close();
+        let before = s.get();
+        // Model the private fork copy: it has its own address and no sleepers.
+        let child = Guarded(lock::fork_copy(&s.0), UnsafeCell::new(before));
+        unsafe { child.0.reopen(); }
+        assert!(!child.0.held(), "assertion: child lock was not reopened");
+        lock::with(&child.0, id, &|| child.add());
+        assert_eq!(child.get(), before + 1);
+        assert!(s.0.held());
+        assert_eq!(s.get(), before);
+        unsafe { s.0.reopen(); }
+    }
+    for _ in 0..backend::rounds() {
+        lock::with(&s.0, id, &|| s.add());
+    }
+}
+
+#[cfg(feature = "shuttle")]
+struct MutexBurst(Guarded<wait::Mutex>, backend::sync::atomic::AtomicBool, u32);
+
+#[cfg(feature = "shuttle")]
+fn mutex_burst(s: &MutexBurst, id: u32) {
+    use backend::sync::atomic::Ordering::Relaxed;
+    if id == 1 {
+        wait::with(&s.0.0, id, &|| {
+            s.1.store(true, Relaxed);
+            // Admit all peers to the queue before the first unlock. The
+            // dropped-wake control then strands a sleeper, not a spinner.
+            while kernel::sleepers() != (s.2 - 1) as usize { thread::yield_now(); }
+            s.0.add();
+        });
+        assert!(kernel::woke(), "assertion: mutex release lost its wake");
+    } else {
+        while !s.1.load(Relaxed) { thread::yield_now(); }
+    }
+    for _ in u32::from(id == 1)..backend::rounds() {
+        wait::with(&s.0.0, id, &|| s.0.add());
+    }
+}
+
+#[cfg(feature = "shuttle")]
+struct Interrupts(Pair, backend::sync::atomic::AtomicU32);
+
+#[cfg(feature = "shuttle")]
+fn interrupt(s: &Interrupts, id: u32) {
+    use backend::sync::atomic::Ordering::Relaxed;
+    let p = &s.0;
+    if id == 1 {
+        // A queued wait, not an already completed call, receives each error.
+        for code in [125, 110] {
+            while !kernel::interrupt_condition(code) { thread::yield_now(); }
+        }
+        // Do not race broadcast with the two results: when signaled first,
+        // the real condition is allowed to suppress the error.
+        while s.1.load(Relaxed) != 3 { thread::yield_now(); }
+        p.0.lock();
+        p.add();
+        p.0.signal(true);
+        p.0.destroy();
+    } else if id <= 3 {
+        p.0.lock();
+        let result = p.0.wait_result(true);
+        assert!(matches!(result, 110 | 125), "assertion: lost condition error");
+        let bit = if result == 125 { 1 } else { 2 };
+        assert_eq!(s.1.fetch_or(bit, Relaxed) & bit, 0, "assertion: duplicate condition error");
+    } else {
+        p.0.lock();
+        while p.get() == 0 { p.0.wait(false); }
+    }
+    p.0.unlock();
 }
 
 /// Threads of one process meet at a shared barrier, and who returns unmaps it.
@@ -252,11 +376,27 @@ fn main() {
     kernel::AGAIN.store(again, std::sync::atomic::Ordering::Relaxed);
     let threads = threads.parse().unwrap();
     match name {
-        "lock" => check(threads, || Guarded::new(lock::new()), |s, id| lock::with(&s.0, id, &|| s.add()), counted),
-        "stream" => check(threads, || Guarded::new(stream::new()), |s, id| stream::with(&s.0, id, &|| s.add()), counted),
+        "lock" => check(threads, || Guarded::new(lock::new()), |s, id| {
+            for _ in 0..backend::rounds() { lock::with(&s.0, id, &|| s.add()); }
+        }, counted_rounds),
+        "stream" => check(threads, || Guarded::new(stream::new()), |s, id| {
+            for _ in 0..backend::rounds() { stream::with(&s.0, id, &|| s.add()); }
+        }, counted_rounds),
         "depth" => check(threads, stream::new, |s, _| stream::old_depth(s), no_end),
         "spin" => check(threads, || Guarded::new(extra::new_once()), |s, id| extra::spin(&s.0, id, &|| s.add()), counted),
+        #[cfg(feature = "loom")]
         "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
+        #[cfg(feature = "shuttle")]
+        "mutex" => check(threads, move || MutexBurst(Guarded::new(wait::new()), backend::sync::atomic::AtomicBool::new(false), threads),
+            mutex_burst, |s, threads| counted_rounds(&s.0, threads)),
+        #[cfg(feature = "shuttle")]
+        "fork" => check(threads, || Guarded::new(lock::new()), fork, counted_rounds),
+        #[cfg(feature = "shuttle")]
+        "interrupt" => check(threads, || Interrupts(Guarded::new(wait::Pair::new()), backend::sync::atomic::AtomicU32::new(0)),
+            interrupt, |s, _| assert_eq!(s.1.load(backend::sync::atomic::Ordering::Relaxed), 3,
+                                       "assertion: lost condition error")),
+        #[cfg(feature = "shuttle")]
+        "rounds" => check(threads, move || Guarded::new(extra::new_barrier(threads, false)), rounds, no_end),
         "adapter" => check(threads, || Guarded::new(wait::new()), |s, _| wait::adapter(&s.0, &|| s.add()), counted),
         "retire" => check(threads, wait::taken, wait::retire, no_end),
         "named" => check(threads, wait::recursive, wait::named, no_end),
@@ -271,11 +411,13 @@ fn main() {
             threads,
             || Guarded::new(sync::new(0)),
             |s, id| {
-                sync::lock(&s.0, id == 1);
-                if id == 1 { s.add() } else { s.get(); }
-                sync::release(&s.0);
+                for _ in 0..backend::rounds() {
+                    sync::lock(&s.0, id == 1);
+                    if id == 1 { s.add() } else { s.get(); }
+                    sync::release(&s.0);
+                }
             },
-            |s, _| counted(s, 1),
+            |s, _| counted(s, backend::rounds()),
         ),
         // The second thread tries twice; the first time it is cancelled in the function.
         "once" => check(

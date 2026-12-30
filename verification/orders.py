@@ -109,6 +109,21 @@ ROWS = [
 ]
 
 
+SHUTTLE_TESTS = ("lock4", "stream6", "mutex8", "shared6", "once4", "interrupt8", "rounds6", "fork8", "retire2")
+SHUTTLE_WRONG = [
+    (LOCK, "if old == AWAITED {", "if false && old == AWAITED {", ["lock4"], "deadlock! blocked tasks:"),
+    (STREAM, "if wake_needed(old) {", "if false && wake_needed(old) {", ["stream6"], "deadlock! blocked tasks:"),
+    (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "false", ["mutex8"], "assertion: mutex release lost its wake"),
+    (SYNC, "if wake || more {", "if false && (wake || more) {", ["shared6"], "deadlock! blocked tasks:"),
+    (EXTRA, "if once_notify(old) {", "if false && once_notify(old) {", ["once4"], "deadlock! blocked tasks:"),
+    (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(!end.gave_up, 0, relock", ["interrupt8"],
+     "assertion: lost condition error"),
+    (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "", ["rounds6"], "deadlock! blocked tasks:"),
+    (LOCK, "self.release(Key(Tracked::assume_new()));", "", ["fork8"], "assertion: child lock was not reopened"),
+    next(row for row in ROWS if "retire2" in row[3]),
+]
+
+
 def replace(text, *changes):
     for right, wrong in changes:
         if text.count(right) != 1:
@@ -159,18 +174,24 @@ def sources(tree, row=None):
             text = replace(text, *([row[1:3]] if isinstance(row[1], str) else zip(row[1], row[2])))
         return text.replace("core::sync::atomic", "loom::sync::atomic")
     tree.mkdir(parents=True)
+
+    def emit(name, text):
+        (tree / f"{name}.rs").write_text(text.replace("loom::", "crate::backend::"))
+
     for name in ("proof", "word", "futex"):
         # Several modules have a copy, and a crate exports a macro once.
         text = re.sub(r"^#\[macro_export\]\n", "", read(f"velc-lock/src/{name}.rs"), flags=re.M)
-        (tree / f"{name}.rs").write_text(re.sub(r"^pub use (\w+;|futex::\{crowd_parking)", r"pub(crate) use \1", text, flags=re.M))
+        emit(name, re.sub(r"^pub use (\w+;|futex::\{crowd_parking)", r"pub(crate) use \1", text, flags=re.M))
     pause = ("core::hint::spin_loop();", "loom::thread::yield_now();")
     lock = read(LOCK)
     lock = replace(lock[:lock.index("// Plain `inline`")], pause, ("SPINS: u32 = 100", "SPINS: u32 = 1"),
                    ("const fn new", "fn new"))
-    (tree / "lock.rs").write_text("\n".join(l for l in lock.splitlines() if not l.startswith("//!")) + """
+    emit("lock", "\n".join(l for l in lock.splitlines() if not l.startswith("//!")) + """
 fn futex(a: &AtomicI32, _: usize, value: i32) { crate::kernel::wait_signed(a, value); }
 fn wake(a: *const AtomicI32) { crate::kernel::wake(a.addr(), 1); }
 pub fn new() -> Lock { Lock::new() }
+#[cfg(feature = "shuttle")]
+pub fn fork_copy(a: &Lock) -> Lock { Lock(AtomicI32::new(a.0.load(Ordering::Relaxed))) }
 pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
     let key = a.acquire();
     inside();
@@ -179,7 +200,7 @@ pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
 """)
     vm = read(VM)
     vm = vm[:vm.index("#[inline(always)]\nfn call(")]
-    (tree / "vm.rs").write_text(vm.replace(vm[vm.index("static WORDS"):vm.index("futex::kernel_calls!")], """loom::lazy_static! {
+    emit("vm", vm.replace(vm[vm.index("static WORDS"):vm.index("futex::kernel_calls!")], """loom::lazy_static! {
     static ref WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
 }
 """).replace("] = &WORDS;", "] = &*WORDS;").replace("    alone::Alone,\n", "").replace("    Ordering::{Relaxed, SeqCst},\n", "    Ordering::SeqCst,\n") + """
@@ -190,7 +211,7 @@ fn call(word: &AtomicU32, operation: usize, value: u32) {
     stream = read(STREAM)
     increment = re.search(r"(?ms)^    fn increment\(.*?^    \}\n", stream)[0]
     stream = replace(stream[:stream.index("use velc_lock::threads")], ("use velc_lock::proof::{word::unsigned, *};", '#[path = "proof.rs"]\nmod proof;\nuse proof::{word::unsigned, *};'))
-    (tree / "stream.rs").write_text(stream + "impl Lock {\n" + increment + "}\n" + """
+    emit("stream", stream + "impl Lock {\n" + increment + "}\n" + """
 fn futex(a: &AtomicU32, operation: i32, value: u32) {
     if operation == 128 { crate::kernel::wait(a, value); } else { crate::kernel::wake(a as *const AtomicU32 as usize, 1) }
 }
@@ -213,16 +234,16 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
     give = re.search(r"m\.held\.swap\(DIED, \w+\)", robust)[0]
     take = re.search(r"m\.held\.compare_exchange\(old, new, \w+, \w+\)", robust)[0]
     normal = replace(read(NORMAL), ("held.as_ptr().expose_provenance()", "core::ptr::from_ref(held).addr()"))
-    (tree / "normal.rs").write_text(normal)
-    (tree / "seen.rs").write_text(read("velc-lock/src/seen.rs"))
-    (tree / "queue.rs").write_text(read("velc-wait/src/queue.rs"))
-    (tree / "gate.rs").write_text(replace(read(GATE), ("a.as_ptr().expose_provenance()", "core::ptr::from_ref(a).addr()")))
+    emit("normal", normal)
+    emit("seen", read("velc-lock/src/seen.rs"))
+    emit("queue", read("velc-wait/src/queue.rs"))
+    emit("gate", replace(read(GATE), ("a.as_ptr().expose_provenance()", "core::ptr::from_ref(a).addr()")))
     # The atomics of loom are larger.
     cond = replace(read(COND), ("wrapping_add(24)", "wrapping_add(offset_of!(Waiter, ready))"),
                    ("wrapping_add(28)", "wrapping_add(offset_of!(Waiter, state))"))
-    (tree / "cond.rs").write_text(re.sub(r"(?m)^const _: \(\) = assert!\(\n[^;]*offset_of[^;]*;\n", "", cond))
-    (tree / "owner.rs").write_text(read("velc-wait/src/owner.rs"))
-    (tree / "wait.rs").write_text("""use loom::sync::atomic::AtomicU32;
+    emit("cond", re.sub(r"(?m)^const _: \(\) = assert!\(\n[^;]*offset_of[^;]*;\n", "", cond))
+    emit("owner", read("velc-wait/src/owner.rs"))
+    emit("wait", """use loom::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 #[path = "proof.rs"]
 mod proof;
@@ -273,7 +294,7 @@ fn tid() -> u32 {
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, m.kind & 3, try_only, ts, comer).0 }
 fn unlock_special(_: &Mutex, _: Tracked<&mut Body>) -> i32 { unreachable!("only for other kinds") }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
-    match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
+    crate::kernel::wait_condition(a, value, !ts.is_null())
 }
 pub struct Pair(Mutex, Cond);
 impl Pair {
@@ -286,8 +307,11 @@ impl Pair {
     pub fn unlock(&self) { release(&self.0); }
     /// The deadline passes if the kernel says so. True: it did.
     pub fn wait(&self, timed: bool) -> bool {
+        match self.wait_result(timed) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
+    }
+    pub fn wait_result(&self, timed: bool) -> i32 {
         let ts = if timed { ptr::dangling() } else { ptr::null() };
-        match private_cond_wait(&self.1, ptr::from_ref(&self.0).cast_mut(), ts, Tracked::assume_new(), unsafe { seen::comer() }) { 0 => false, 110 if timed => true, e => panic!("assertion: {e}") }
+        private_cond_wait(&self.1, ptr::from_ref(&self.0).cast_mut(), ts, Tracked::assume_new(), unsafe { seen::comer() })
     }
     pub fn signal(&self, all: bool) { assert_eq!(signal(&self.1, all, unsafe { seen::comer() }), 0); }
     /// Who uses the condition now waits for ever.
@@ -360,8 +384,8 @@ pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
 }
 """)
     unit = read(SYNC)
-    (tree / "state.rs").write_text(read("velc-thread/src/rwlock/state.rs"))
-    (tree / "sync.rs").write_text("""use core::ptr;
+    emit("state", read("velc-thread/src/rwlock/state.rs"))
+    emit("sync", """use core::ptr;
 use loom::sync::atomic::{AtomicU32, Ordering};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "proof.rs"]
@@ -383,7 +407,7 @@ pub fn lock(a: &RwLock, writer: bool) { assert_eq!(take((&raw const *a).cast_mut
 pub fn release(a: &RwLock) { assert_eq!(rwlock_unlock((&raw const *a).cast_mut()), 0); }
 """)
     unit = read(EXTRA)
-    (tree / "extra.rs").write_text("""use loom::sync::atomic::{AtomicU32, Ordering::*};
+    emit("extra", """use loom::sync::atomic::{AtomicU32, Ordering::*};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[path = "proof.rs"]
 mod proof;
@@ -444,7 +468,7 @@ pub fn unmap(b: &Barrier) {
 }
 pub fn untouched(b: &Barrier) -> bool { b.leaving.load(Relaxed) == 100 }
 """)
-    (tree / "alloc.rs").write_text("""use core::ptr;
+    emit("alloc", """use core::ptr;
 use loom::sync::atomic::{AtomicPtr, Ordering};
 use vstd::prelude::*;
 /// The right to a mapping has no value at run time.
@@ -464,12 +488,15 @@ def main():
     cli.add_argument("--verus", required=True, type=pathlib.Path)
     cli.add_argument("--out", required=True, type=pathlib.Path)
     cli.add_argument("--jobs", type=int, default=4)
+    cli.add_argument("--shuttle", action="store_true", help="sample SC schedules instead of running Loom")
+    cli.add_argument("--iterations", type=int, default=100, help="Shuttle executions per test and scheduler")
+    cli.add_argument("--seed", type=int, default=314159, help="Shuttle random and PCT seed")
     cli.add_argument("tests", nargs="*")
     args = cli.parse_args()
     out, verus = args.out.resolve(), args.verus.resolve()
     out.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "RUSTFLAGS": f"--cfg loom --extern vstd={verus}/libvstd.rlib -L dependency={verus}",
-           "CARGO_TARGET_DIR": str(out / "target")}
+           "CARGO_TARGET_DIR": str(out / "target"), "CARGO_BUILD_JOBS": str(args.jobs)}
 
     def build(name, row=None):
         tree = out / name
@@ -477,7 +504,8 @@ def main():
         shutil.copytree(HERE, tree)
         shutil.copy(ROOT / "rust-toolchain.toml", tree)
         sources(tree / "src/velc", row)
-        run = subprocess.run(["cargo", "build", "--release", "--locked", "--quiet"], cwd=tree, env=env, text=True, capture_output=True)
+        feature = ["--no-default-features", "--features", "shuttle"] if args.shuttle else []
+        run = subprocess.run(["cargo", "build", "--release", "--locked", "--quiet", *feature], cwd=tree, env=env, text=True, capture_output=True)
         if run.returncode:
             raise SystemExit(f"{name} does not compile:\n{run.stderr[-4000:]}")
         shutil.copy(out / "target/release/velc-orders", tree / "check")
@@ -497,6 +525,34 @@ def main():
         found = message.startswith(DEADLOCK) if expected == DEADLOCK else message == expected
         rejected = run.returncode in (101, -signal.SIGABRT) and found
         return f"{test}: {wrong[1]!r} -> {wrong[2]!r}", None if rejected else f"expected {expected}; {status}"
+
+    if args.shuttle:
+        tests = args.tests or SHUTTLE_TESTS
+        if set(tests) - set(SHUTTLE_TESTS) or args.iterations <= 0:
+            cli.error("unknown Shuttle test or nonpositive iteration count")
+        good = build("shuttle")
+        todo = [(good, test, schedule, None) for test in tests for schedule in ("pct", "random")]
+        for i, wrong in enumerate(SHUTTLE_WRONG):
+            if wrong[3][0] in tests:
+                bad = build(f"shuttle-wrong{i}", wrong)
+                todo += [(bad, wrong[3][0], schedule, wrong[4]) for schedule in ("pct", "random")]
+
+        def shuttle(item):
+            program, test, schedule, want = item
+            command = [program, test, schedule, str(args.iterations), str(args.seed)]
+            result = subprocess.run(command, cwd=program.parent, capture_output=True, text=True, timeout=120)
+            observed = re.search(r"(?m)^thread .* panicked at .*:\n([^\n]+)", result.stderr)
+            found = observed and observed[1].startswith(want) if want else False
+            good = result.returncode == 101 and found if want else result.returncode == 0 and result.stdout.strip() == f"{args.iterations} executions"
+            print(f"{'ok' if good else 'FAIL'} {test} {schedule}: " + (f"control: {want}" if want else result.stdout.strip()), flush=True)
+            if not good:
+                print(f"exit {result.returncode}\n{result.stdout}\n{result.stderr[:2000]}\n{result.stderr[-2000:]}", flush=True)
+            return bool(good)
+
+        with futures.ThreadPoolExecutor(args.jobs) as pool:
+            failures = len(todo) - sum(pool.map(shuttle, todo))
+        print(f"{len(tests)} Shuttle tests, {len(todo) - 2 * len(tests)} controls, {failures} failed; seed {args.seed}")
+        return bool(failures)
 
     good = build("shipped")
     todo = [(good, t, None) for t in args.tests or TESTS]
