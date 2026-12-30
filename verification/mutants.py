@@ -1819,6 +1819,7 @@ ROWS = [
     ("wctype", "fnlocale.rs", "plain_path", "|| b == b'/' ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "literal_prefix", "|| b == b'*' ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "literal_prefix", "c != 0 && c < 128", "c != 0 && c <= 128"),
+    ("wctype", "fnlocale.rs", "direct_literal", "if w == c { return Some(true); }", "if w != c { return Some(true); }"),
     ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
     ("velc-misc", "subopt.rs", "match_key", "b.char_at(m)==61", "b.char_at(m)==44"),
     ("velc-misc", "subopt.rs", "getsubopt", "if found {", "if !found {"),

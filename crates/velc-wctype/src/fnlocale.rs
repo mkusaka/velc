@@ -224,13 +224,24 @@ fn set(p: &[u8], c: i32, f: i32) -> bool {
     }
     invert
 }
+verus! {
+#[inline(always)]
+fn direct_literal(w: i32, c: i32, folding: bool) -> (r: Option<bool>)
+    ensures r == if w == c { Some(true) } else if !folding || c < 0 { Some(false) } else { None },
+{
+    if w == c { return Some(true); }
+    if !folding || c < 0 { Some(false) } else { None }
+}
+}
 #[inline(always)]
 fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
-    let f = fold(c, flags);
     match k {
         Key::One => true,
-        Key::Literal(w) => w == c || w == f,
-        Key::Set => set(p, c, f),
+        Key::Literal(w) => match direct_literal(w, c, flags & FOLD != 0) {
+            Some(r) => r,
+            None => w == fold(c, flags),
+        },
+        Key::Set => set(p, c, fold(c, flags)),
         _ => false,
     }
 }
