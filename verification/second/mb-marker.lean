@@ -11,6 +11,8 @@ theorem packed_marker (p : Pending) :
     ∃ w, pack p = .ok w ∧ w.bv.getLsbD 31 = true := by
   simp only [pack, tag, length_tag]
   repeat' split
-  all_goals simp [UScalar.bv_or, BitVec.getLsbD_or]
+  all_goals
+    refine ⟨_, rfl, ?_⟩
+    first | rfl | simp only [UScalar.bv_or, BitVec.getLsbD_or] <;> rfl
 
 #print axioms packed_marker
