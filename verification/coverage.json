@@ -4228,7 +4228,7 @@
       "spawn::posix_spawnattr_setschedpolicy"
     ],
     "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
-    "trust": "Native initialized attributes for accessors and distinct writable outputs.",
+    "trust": "Native attributes initialized by posix_spawnattr_init and distinct writable outputs. Signal sets have a valued low word and 120 opaque bytes copied without requiring initialized integers.",
     "remaining": "Composition with the child process."
   },
   {

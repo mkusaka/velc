@@ -82,6 +82,26 @@ fn attributes() {
                 );
                 assert!(output.0[at] == old[MASK + at]);
             }
+            9 => {
+                // As after sigemptyset and sigaddset, only the low word has a value.
+                let partial = Sigset {
+                    low: kani::any(),
+                    tail: [MaybeUninit::uninit(); 15],
+                };
+                let mut attr = MaybeUninit::<Attr>::uninit();
+                assert!(posix_spawnattr_init(attr.as_mut_ptr(), Tracked::assume_new()) == 0);
+                let attr = attr.assume_init_mut();
+                let mut out = MaybeUninit::<Sigset>::uninit();
+                let slot = Tracked::assume_new();
+                if kani::any() {
+                    assert!(posix_spawnattr_setsigdefault(attr, &partial) == 0);
+                    assert!(posix_spawnattr_getsigdefault(attr, out.as_mut_ptr(), slot) == 0);
+                } else {
+                    assert!(posix_spawnattr_setsigmask(attr, &partial) == 0);
+                    assert!(posix_spawnattr_getsigmask(attr, out.as_mut_ptr(), slot) == 0);
+                }
+                assert!(out.assume_init().low == partial.low);
+            }
             _ => {
                 assert!(posix_spawnattr_destroy(a) == 0);
                 assert!(posix_spawnattr_getschedpolicy(a, &mut number) == 38 && number == 77);

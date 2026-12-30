@@ -21,8 +21,18 @@ use child::{Program, Strings, Wishes, close};
 use velc_base::errno;
 use velc_base::heap;
 
-type Sigset = [u64; 16];
+#[cfg(verus_keep_ghost)]
+use vstd::std_specs::maybe_uninit::MaybeUninitAdditionalSpecFns;
+
 verus! {
+// sigemptyset initializes only the low word. Copy the rest without reading integers.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Sigset {
+    pub low: u64,
+    pub tail: [MaybeUninit<u64>; 15],
+}
+
 #[repr(C)]
 pub struct Attr {
     pub flags: i32,
@@ -44,7 +54,9 @@ const _: () = {
     assert!(size_of::<Tracked<&mut caller::Cells<*mut Action>>>() == 0);
 };
 const _: () = assert!(
-    size_of::<Attr>() == 336
+    size_of::<Sigset>() == 128
+        && offset_of!(Sigset, tail) == 8
+        && size_of::<Attr>() == 336
         && align_of::<Attr>() == 8
         && offset_of!(Attr, defaults) == 8
         && offset_of!(Attr, mask) == 136
@@ -152,12 +164,14 @@ pub unsafe extern "C" fn posix_spawnattr_init(a: *mut Attr, Tracked(p): Tracked<
     ensures r == 0, final(p).ptr() == a, final(p).is_init(),
         final(p).value().flags == 0, final(p).value().pgroup == 0,
         final(p).value().priority == 0, final(p).value().policy == 0, final(p).value().function == 0,
-        forall|i: int| 0 <= i < 16 ==> #[trigger] final(p).value().defaults[i] == 0,
-        forall|i: int| 0 <= i < 16 ==> #[trigger] final(p).value().mask[i] == 0,
+        final(p).value().defaults.low == 0, final(p).value().mask.low == 0,
+        forall|i: int| 0 <= i < 15 ==> #[trigger] final(p).value().defaults.tail[i].as_option() == Some(0),
+        forall|i: int| 0 <= i < 15 ==> #[trigger] final(p).value().mask.tail[i].as_option() == Some(0),
         forall|i: int| 0 <= i < 56 ==> #[trigger] final(p).value().rest[i] == 0,
 {
+    let empty = Sigset { low: 0, tail: [MaybeUninit::new(0); 15] };
     ptr_mut_write(a, Tracked(p), Attr {
-        flags: 0, pgroup: 0, defaults: [0; 16], mask: [0; 16],
+        flags: 0, pgroup: 0, defaults: empty, mask: empty,
         priority: 0, policy: 0, function: 0, rest: [0; 56],
     });
     0
@@ -512,8 +526,8 @@ unsafe fn spawn(
         wishes: Wishes {
             flags: attr.map_or(0, |a| a.flags),
             pgroup: attr.map_or(0, |a| a.pgroup),
-            defaults: attr.map_or(0, |a| a.defaults[0]),
-            mask: attr.map_or(0, |a| a.mask[0]),
+            defaults: attr.map_or(0, |a| a.defaults.low),
+            mask: attr.map_or(0, |a| a.mask.low),
             old,
         },
         pipe: fds,

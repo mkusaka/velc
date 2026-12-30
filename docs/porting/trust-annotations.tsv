@@ -3133,14 +3133,14 @@ crates/velc-spawn/src/standalone.rs:sigmask:unsafe-block:3f4e311ec0	6766987df9	D
 crates/velc-spawn/src/standalone.rs:child_fail:unsafe-block:117025f2dc	224cc1d42e	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	a word of this frame, and the end of the child
 crates/velc-spawn/src/standalone.rs:child_fail:unsafe-block:5577745b89	224cc1d42e	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	a word of this frame, and the end of the child
 crates/velc-spawn/src/standalone.rs:start:unsafe-block:b94a59c063	1268c89b84	D	boundary: the child begins in assembly with the argument that `spawn` gave to clone	none		high	reading	CLONE_VFORK keeps the object alive until the child leaves the memory
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-fn:f5084f1053	15973dd8fc	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:536f9bcbfa	15973dd8fc	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:9f206af629	15973dd8fc	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:d80f23fa3e	15973dd8fc	D	boundary: kernel and assembly; a child that shares the memory	none		high	reading	the end of the stack of this frame, and an object that lives until the child has left
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:d4fdbb6584	15973dd8fc	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:06b4e0cb26	15973dd8fc	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:bdde6541e8	15973dd8fc	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:a511e7eaf5	15973dd8fc	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the output of the call; null is excluded before
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-fn:f5084f1053	6b7749e0cf	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:536f9bcbfa	6b7749e0cf	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:9f206af629	6b7749e0cf	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:d80f23fa3e	6b7749e0cf	D	boundary: kernel and assembly; a child that shares the memory	none		high	reading	the end of the stack of this frame, and an object that lives until the child has left
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:d4fdbb6584	6b7749e0cf	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:06b4e0cb26	6b7749e0cf	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:bdde6541e8	6b7749e0cf	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:a511e7eaf5	6b7749e0cf	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the output of the call; null is excluded before
 crates/velc-spawn/src/standalone.rs:posix_spawn:unsafe-fn:30547e10c8	c56edd7c1d	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
 crates/velc-spawn/src/standalone.rs:posix_spawn:unsafe-block:f775abe13f	c56edd7c1d	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
 crates/velc-spawn/src/standalone.rs:posix_spawnp:unsafe-fn:3b3d42c1e4	0ac5670c56	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
@@ -3373,7 +3373,7 @@ crates/velc-avl/src/tree.rs:seen:unsafe-fn:4839289c67	4e5346b8c6	D	boundary: C c
 crates/velc-avl/src/tree.rs:seen:external-body:4e5346b8c6	4e5346b8c6	D	boundary: C caller; I23 of docs/assumptions.md	C caller		high	reading	trusted: `Tree::wf`, which `insert` and `erase` prove of what they leave
 crates/velc-avl/src/tree.rs:given:unsafe-fn:61e4cdf4d6	a6c7ff035b	D	boundary: C caller; I23 of docs/assumptions.md	C caller		high	reading	trusted: `Tree::wf`, which `insert` and `erase` prove of what they leave
 crates/velc-avl/src/tree.rs:given:external-body:a6c7ff035b	a6c7ff035b	D	boundary: C caller; I23 of docs/assumptions.md	C caller		high	reading	trusted: `Tree::wf`, which `insert` and `erase` prove of what they leave
-crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:bdde6541e8~2	15973dd8fc	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
+crates/velc-spawn/src/standalone.rs:spawn:unsafe-block:bdde6541e8~2	6b7749e0cf	D	boundary: kernel; I3 of docs/assumptions.md	kernel		high	reading	words of this frame
 crates/velc-spawn/src/child.rs:search:unsafe-fn:4a04621252	5555bace82	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	trusted: the name and the vectors of the call; the unit execpath or the kernel reads them
 crates/velc-spawn/src/child.rs:search:external-body:5555bace82	5555bace82	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	trusted: the name and the vectors of the call; the unit execpath or the kernel reads them
 crates/velc-spawn/src/child.rs:search:unsafe-block:fd1fffafca	5555bace82	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	trusted: the name and the vectors of the call; the unit execpath or the kernel reads them
