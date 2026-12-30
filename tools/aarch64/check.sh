@@ -132,7 +132,7 @@ for group in "${groups[@]}"; do
         paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
-        suite fork-trace python3 tests/protocol/fork-trace.py "$musl" "$lib"
+        suite protocol-replay python3 tests/protocol/replay.py "$musl" "$lib"
         suite condition-trace python3 tests/protocol/condition-trace.py "$musl" "$lib"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic"
         suite crafted python3 -B tests/loader/crafted.py --cc "$musl/bin/musl-gcc" --musl "$musl/lib/libc.so" --velc "$lib/libc.so"
