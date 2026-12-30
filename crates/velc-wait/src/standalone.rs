@@ -585,38 +585,51 @@ fn unlock_answer(m: &Mutex, no: Tracked<Option<normal::Refusal>>, Tracked(body):
 /// The caller owns the mutex if it is a normal one. For the other kinds the word names the
 /// thread.
 #[inline(always)]
-fn unlock_any(m: &Mutex, Tracked(right): Tracked<normal::Right>, Tracked(body): Tracked<&mut Body>) -> (r: i32)
-    requires normal::allowed(right, *old(body), m), able(*old(body)),
-    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes), right is Err ==> r == 1,
+fn unlock_any(target: normal::Target, Tracked(right): Tracked<normal::Right>, Tracked(other): Tracked<Option<&normal::Last>>,
+    Tracked(body): Tracked<&mut Body>) -> (r: (i32, Tracked<Option<normal::Held>>))
+    requires normal::permits(target, right, other, *old(body)), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes), right is Err ==> r.0 == 1 && r.1@ is None,
+        r.1@ is Some ==> right == Ok::<normal::Held, normal::Refusal>(r.1@->0),
+        right is Ok && r.0 != 0 ==> r.1@ == Some(right->Ok_0),
 {
     let ghost before = body.eyes;
     let tracked (held, no) = match right { Ok(h) => (Some(h), None), Err(f) => (None, Some(f)) };
-    match unlock_answer(m, Tracked(no), Tracked(&mut *body)) {
-        Some(r) => r,
+    let m = match target {
+        normal::Target::Raw(p) => {
+            let tracked storage = match other { Some(r) => r, None => held.tracked_borrow().last.tracked_borrow() };
+            vstd::raw_ptr::ptr_ref(p, Tracked(storage))
+        },
+        normal::Target::Borrowed(m) => m,
+    };
+    let answer = unlock_answer(m, Tracked(no), Tracked(&mut *body));
+    let out = match answer {
+        Some(r) => (r, Tracked(held)),
         None => {
-            let tracked h = held.tracked_unwrap();
-            proof { normal::holds_on(h, before, body.eyes, m); }
-            normal::unlock(m, Tracked(h), Tracked(body))
+            proof { normal::holds_on(held->0, before, body.eyes, m); }
+            (normal::unlock(target, Tracked(held.tracked_unwrap()), Tracked(body)), Tracked(None))
         }
-    }
+    };
+    assert(answer is Some ==> out.1@ == held);
+    out
 }
 
 /// For a caller in this library, with the promise of a caller from C that it owns
 /// the mutex.
-#[inline(always)]
+#[cold]
+#[inline(never)]
 fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&mut Body>) -> i32
     requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let Tracked(h) = held;
-    normal::finish(normal::Slow::Other(m, Tracked(Ok(h))), Tracked(body)).0
+    unlock_any(normal::Target::Borrowed(m), Tracked(Ok(h)), Tracked(None), Tracked(body)).0
 }
 
 /// The same for callers without a proof: an entry from C, and one that goes on.
 #[inline(always)]
 fn unlock_and_end(p: *mut Mutex, right: Tracked<normal::Right>, other: Tracked<Option<&normal::Last>>, Tracked(comer): Tracked<Comer>) -> (r: i32)
     requires normal::access(p, right@, other@), normal::allowed(right@, comer.body, &normal::room(right@, other@).value()), came(comer),
-    ensures other@ is None ==> r == 0, right@ is Err ==> r == 1,
+    ensures normal::room(right@, other@).value().kind == 0 ==> r == 0, right@ is Err ==> r == 1,
 {
     let tracked mut body = comer.body;
     normal::unlock_entry(p, right, other, Tracked(&mut body))
@@ -678,7 +691,7 @@ verus! {
 #[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
 extern "C" fn __pthread_mutex_unlock(p: *mut Mutex, right: Tracked<normal::Right>, other: Tracked<Option<&normal::Last>>, comer: Tracked<Comer>) -> (r: i32)
     requires came(comer@), normal::access(p, right@, other@), normal::allowed(right@, comer@.body, &normal::room(right@, other@).value()),
-    ensures other@ is None ==> r == 0, right@ is Err ==> r == 1,
+    ensures normal::room(right@, other@).value().kind == 0 ==> r == 0, right@ is Err ==> r == 1,
 {
     unlock_and_end(p, right, other, comer)
 }
