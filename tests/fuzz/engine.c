@@ -83,15 +83,21 @@ static void start(int w)
 	execle(program[w], program[w], w == VELC ? "0" : "1", (char *)0, environment);
 	_exit(1);
 }
-/* The result is the status of the end, or 0 without a worker. */
-static int stop(int w)
+static void stop(int w)
 {
-	int status = 0;
-	if (!child[w]) return 0;
+	if (!child[w]) return;
 	kill(-child[w], SIGKILL), kill(child[w], SIGKILL);
-	if (waitpid(child[w], &status, 0) != child[w]) fail("waitpid");
+	if (waitpid(child[w], 0, 0) != child[w]) fail("waitpid");
 	child[w] = 0;
-	return status;
+}
+/* Whether worker w still lives and works on input i. It is halted then and writes nothing until stop. */
+static int halted(int w, unsigned i)
+{
+	int status;
+	kill(child[w], SIGSTOP);
+	if (waitpid(child[w], &status, WUNTRACED) != child[w]) fail("waitpid");
+	if (!WIFSTOPPED(status)) return child[w] = 0;
+	return state_of(w) == WORK && __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST) == i;
 }
 
 /* Run what is in S->in[0..count]. */
@@ -114,7 +120,7 @@ static void run_batch(unsigned count, unsigned limit)
 		state = state_of(w);
 		if (state == ASLEEP) continue;
 		unsigned i = __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST);
-		int status, late = 0, gone = waitpid(child[w], &status, WNOHANG) == child[w];
+		int status, late = 0, at_limit = 0, gone = waitpid(child[w], &status, WNOHANG) == child[w];
 		double now = seconds();
 		if (state == DEAD || gone) {
 			/* Also a worker that ends without its handler, for example by exit(). */
@@ -128,16 +134,14 @@ static void run_batch(unsigned count, unsigned limit)
 		else if (used_by(child[w]) - used[w] < (w == MUSL && S->result[w][i].flags & ENDLESS ? limit / 1e4 : limit / 1e3) && now - since[w] < limit / 1e3 * 30) continue; /* the second is for a call that sleeps */
 		else late = 1;
 		if (gone) child[w] = 0;
-		status = stop(w);
-		if (late) {
-			/* Only now nobody else writes the flags. The worker may have ended, or gone on, before the signal came. */
-			S->result[w][i].flags |= LATE;
-			late = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL && state_of(w) == WORK
-				&& __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST) == i;
-		}
+		/* The worker may have gone on, ended or been killed by others since: then the limit is not why it ends. */
+		if (late) at_limit = halted(w, i);
+		stop(w);
+		/* Only now nobody else writes the flags. */
+		if (late) S->result[w][i].flags |= LATE;
 		start(w);
 		/* Expected is only a timeout inside the marked call of a documented endless input. */
-		if (w == MUSL && !(late && S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS)) musl_interruptions++;
+		if (w == MUSL && !(at_limit && S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS)) musl_interruptions++;
 		at[w] = -1u;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
