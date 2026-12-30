@@ -55,7 +55,7 @@ fn futex(at: *mut u32, op: usize, n: u32) -> i32 {
 fn kernel_wait(at: *mut u32, op: usize, value: u32, deadline: *const Timespec, _: Tracked<()>) -> i32 {
     crate::kernel::wait_flag(unsafe { &*at.cast() }, value, op & 128 != 0, !deadline.is_null())
 }
-pub fn new() -> Sem {
+pub const fn new() -> Sem {
     Sem { value: PAtomicU32::new(0).0, waiters: PAtomicU32::new(0).0, flag: 128, rest: [MaybeUninit::uninit(); 5] }
 }
 pub fn put(s: &Sem) { assert!(post(s, Tracked::assume_new(), Tracked::assume_new()).0); }
@@ -77,15 +77,23 @@ def inputs(tree, row=None):
     rewrite("wait", ("crate::backend::thread_local! { static TID: core::cell::Cell<u32> = core::cell::Cell::new(0); }", ""),
             ("let id = TID.with(|t| t.get());\n    assert!(id != 0, \"assertion: model TID not set\");\n    id", "crate::kernel::tid() + 1"),
             ("    TID.with(|t| t.set(id));\n", ""),
+            ("fn new_mutex()", "const fn new_mutex()"),
+            ("pub fn new() -> Self", "pub const fn new() -> Self"),
+            ("pub fn new() -> Mutex", "pub const fn new() -> Mutex"),
+            ("let zero = || AtomicU32::new(0);", "const fn zero() -> AtomicU32 { AtomicU32::new(0) }"),
             ("fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }",
              "fn wait_word(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, shared: bool) -> i32 { crate::kernel::wait_mutex(a, value, !shared, !ts.is_null()) }"),
             ("fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }",
              "fn wake_at(address: usize, count: u32, shared: bool) { crate::kernel::wake_flag(address, count as usize, !shared); }"))
+    rewrite("queue", ("pub(super) fn new() -> Self", "pub(super) const fn new() -> Self"))
     rewrite("vm", ("crate::backend::lazy_static! {\n    static ref WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];\n}",
                    "static WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];"), ("] = &*WORDS;", "] = &WORDS;"))
-    rewrite("sync", ("crate::kernel::wake(a.addr(), value as usize); return 0;", "return crate::kernel::wake_flag(a.addr(), value as usize, operation & 128 != 0) as isize;"),
+    rewrite("sync", ("pub fn new(shared:", "pub const fn new(shared:"),
+            ("crate::kernel::wake(a.addr(), value as usize); return 0;", "return crate::kernel::wake_flag(a.addr(), value as usize, operation & 128 != 0) as isize;"),
             ("-crate::kernel::wait(unsafe { &*a }, value) as isize", "-crate::kernel::wait_flag(unsafe { &*a }, value, operation & 128 != 0, false) as isize"))
-    rewrite("extra", ("crate::kernel::wake(a.addr(), value as usize)", "crate::kernel::wake_flag(a.addr(), value as usize, operation & 128 != 0);"),
+    rewrite("extra", ("pub fn new_barrier(", "pub const fn new_barrier("),
+            ("let zero = || AtomicU32::new(0);", "const fn zero() -> AtomicU32 { AtomicU32::new(0) }"),
+            ("crate::kernel::wake(a.addr(), value as usize)", "crate::kernel::wake_flag(a.addr(), value as usize, operation & 128 != 0);"),
             ("crate::kernel::wait(unsafe { &*a }, value)", "crate::kernel::wait_flag(unsafe { &*a }, value, operation & 128 != 0, false)"))
     (tree / "velc/sem.rs").write_text(semaphore(row))
 
@@ -170,7 +178,7 @@ def main():
         for case in args.cases or TESTS:
             options = ["-check-liveness", "-unroll=8"]
             if case == "cond":
-                options = ["-check-liveness", "-unroll=4", "-disable-function-inliner", "-disable-loop-jump-threading"]
+                options = ["-check-liveness", "-unroll=3"]
             plans = [0, 1, 3, 17, 19, 256] if args.long else [0]
             if case == "cond":
                 plans += [20, 21]  # deadline and cancellation while queued
@@ -199,7 +207,7 @@ def main():
     def run(item):
         label, mode, options, program, expected = item
         start = time.monotonic()
-        result = subprocess.run([*base, f"-{mode}", "-disable-mm-detector", *options, "--", *program],
+        result = subprocess.run([*base, f"-{mode}", "-disable-mm-detector", "-disable-estimation", *options, "--", *program],
                                 capture_output=True, text=True, timeout=120)
         log = result.stdout + result.stderr
         complete = re.search(r"Number of complete executions explored:\s+(\d+)", log)

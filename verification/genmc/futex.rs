@@ -25,7 +25,10 @@ static SLOTS: [Slot; MAX_THREADS] = [const {
 }; MAX_THREADS];
 
 unsafe extern "C" {
-    fn __VERIFIER_thread_self() -> u64;
+    fn __VERIFIER_thread_self() -> i64;
+    fn __VERIFIER_loop_begin();
+    fn __VERIFIER_spin_start();
+    fn __VERIFIER_assume_internal(condition: bool, kind: u8);
 }
 
 pub fn tid() -> u32 {
@@ -111,12 +114,20 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
                 }
             }
         }
-        loop {
-            let result = slot.result.load(Relaxed);
-            if result != QUEUED {
-                return result;
-            }
-        }
+        return await_wake(slot);
+    }
+}
+
+// Model just this observation as a blocking spin, without a publication edge.
+#[inline(never)]
+fn await_wake(slot: &Slot) -> i32 {
+    const GENMC_ASSUME_SPINLOOP: u8 = 2;
+    unsafe {
+        __VERIFIER_loop_begin();
+        __VERIFIER_spin_start();
+        let result = slot.result.load(Relaxed);
+        __VERIFIER_assume_internal(result != QUEUED, GENMC_ASSUME_SPINLOOP);
+        result
     }
 }
 

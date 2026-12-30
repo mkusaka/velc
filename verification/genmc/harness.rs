@@ -8,8 +8,8 @@ unsafe extern "C" {
         attr: *const c_void,
         body: extern "C" fn(*mut c_void) -> *mut c_void,
         arg: *mut c_void,
-    ) -> u64;
-    fn __VERIFIER_thread_join(thread: u64) -> *mut c_void;
+    ) -> i32;
+    fn __VERIFIER_thread_join(thread: i64) -> *mut c_void;
     fn __VERIFIER_assert_fail(assertion: *const u8, file: *const u8, line: i32) -> !;
 }
 
@@ -70,8 +70,10 @@ mod sync;
 mod wait;
 
 struct Guarded<L>(L, UnsafeCell<u32>);
+// Each scenario shares its cell only through the primitive it is checking.
+unsafe impl<L> Sync for Guarded<L> {}
 impl<L> Guarded<L> {
-    fn new(lock: L) -> Self {
+    const fn new(lock: L) -> Self {
         Self(lock, UnsafeCell::new(0))
     }
     fn add(&self) {
@@ -101,15 +103,13 @@ fn check<S>(state: &S, body: fn(&S, u32)) {
         unsafe { __VERIFIER_thread_create(ptr::null(), worker::<S>, (&raw mut arg).cast()) };
     assert!(thread != 0);
     body(state, 1);
-    let _ = unsafe { __VERIFIER_thread_join(thread) };
+    let _ = unsafe { __VERIFIER_thread_join(i64::from(thread)) };
 }
 
-fn ordinary<L>(make: fn() -> L, with: fn(&L, u32, &dyn Fn())) {
-    let t = Guarded::new(make());
+fn ordinary<L>(t: &Guarded<L>, with: fn(&L, u32, &dyn Fn())) {
     // No added synchronization of the protected payload.
-    let pair = (t, with);
-    check(&pair, |(t, with), id| with(&t.0, id, &|| t.add()));
-    assert_eq!(pair.0.get(), 2);
+    check(&(t, with), |(t, with), id| with(&t.0, id, &|| t.add()));
+    assert_eq!(t.get(), 2);
 }
 
 #[unsafe(no_mangle)]
@@ -121,13 +121,17 @@ pub extern "C" fn main() -> i32 {
     }
     kernel::plan(value);
     match env!("VELC_GENMC_CASE") {
-        "lock" => ordinary(lock::new, lock::with),
-        "stream" => ordinary(stream::new, stream::with),
-        "mutex" => ordinary(wait::new, wait::with),
+        "lock" => ordinary(&Guarded::new(lock::new()), lock::with),
+        "stream" => ordinary(&Guarded::new(stream::new()), stream::with),
+        "mutex" => {
+            static STATE: Guarded<wait::Mutex> = Guarded::new(wait::new());
+            ordinary(&STATE, wait::with);
+        }
         "retire" => check(&wait::taken(), wait::retire),
         "shared" => {
-            let t = Guarded::new(sync::new(0));
-            check(&t, |t, id| {
+            static STATE: Guarded<sync::RwLock> = Guarded::new(sync::new(0));
+            let t = &STATE;
+            check(t, |t, id| {
                 sync::lock(&t.0, id == 1);
                 if id == 1 {
                     t.add();
@@ -156,8 +160,9 @@ pub extern "C" fn main() -> i32 {
             assert!(t.get() == 1 || t.get() == 2);
         }
         "cond" => {
-            let t = Guarded::new(wait::Pair::new());
-            check(&t, |t, id| {
+            static STATE: Guarded<wait::Pair> = Guarded::new(wait::Pair::new());
+            let t = &STATE;
+            check(t, |t, id| {
                 t.0.lock();
                 if id == 1 {
                     t.add();
@@ -174,8 +179,9 @@ pub extern "C" fn main() -> i32 {
             assert_eq!(t.get(), 1);
         }
         "barrier" => {
-            let t = Guarded::new(extra::new_barrier(2, false));
-            check(&t, |t, id| {
+            static STATE: Guarded<extra::Barrier> = Guarded::new(extra::new_barrier(2, false));
+            let t = &STATE;
+            check(t, |t, id| {
                 if id == 1 {
                     t.add();
                 }
@@ -199,8 +205,9 @@ pub extern "C" fn main() -> i32 {
             });
         }
         "sem" => {
-            let t = Guarded::new(sem::new());
-            check(&t, |t, id| {
+            static STATE: Guarded<sem::Sem> = Guarded::new(sem::new());
+            let t = &STATE;
+            check(t, |t, id| {
                 if id == 1 {
                     t.add();
                     sem::put(&t.0);
