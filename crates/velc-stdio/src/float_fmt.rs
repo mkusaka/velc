@@ -488,10 +488,17 @@ pub(super) fn render80_into(out:&mut Repr,sig:u64,sign_exponent:u16,conv:u8,prec
         (sig as u128)<<1
     };
     if precision.is_none() {
-        while p!=0 && (packed>>(4*(16-p)))&15==0
-            invariant p<=16,
+        // Only the low word holds fractional digits. Keep the carry for hex_text.
+        assert(packed&0xffff_ffff_ffff_ffff<=0xffff_ffff_ffff_ffff) by(bit_vector);
+        let frac=(packed&0xffff_ffff_ffff_ffff) as u64;
+        while p!=0
+            invariant p<=16,frac as u128==packed&0xffff_ffff_ffff_ffff,
             decreases p,
         {
+            let shift=4*(16-p);
+            assert(((frac>>shift)&15) as u128==((packed>>shift)&15)) by(bit_vector)
+                requires shift<=60,frac as u128==packed&0xffff_ffff_ffff_ffff;
+            if (frac>>shift)&15!=0 {break;}
             p-=1;
         }
     }

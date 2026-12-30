@@ -3048,6 +3048,7 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("stdio", "float_fmt.rs", "render80_into", "let frac=(packed&0xffff_ffff_ffff_ffff)", "let frac=(packed&0x0fff_ffff_ffff_ffff)"),
     ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "(mask & 0xffff) >> left", "(mask & 0xffff) >> 0"),
     ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "(mask & 0xffff) >> left", "(mask & 0x7fff) >> left"),
     ("core", STRING + "verified_scan.rs", "find_first", "&& use_end { return Some(i); }", "{ return Some(i); }"),
