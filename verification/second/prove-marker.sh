@@ -68,7 +68,13 @@ wrong() {
         return 1
     fi
     cat wrong.log
-    grep -Eiq 'unsolved goals|tactic .* failed|failed to prove' wrong.log
+    if [[ $scope == dns-name ]]; then
+        local line
+        line=$(awk '/simp \[StepFits, EndFits, Fits\]; scalar_tac/ { print NR; exit }' "$1")
+        grep -Eq "$1:$line:[0-9]+: error: scalar_tac failed to prove" wrong.log
+    else
+        grep -Eiq 'unsolved goals|tactic .* failed' wrong.log
+    fi
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate
@@ -94,6 +100,14 @@ old = 'if f==0 {return Some(pos+1);}'
 assert text.count(old) == 1
 p.write_text(text.replace(old, 'if f==0 {return Some(pos);}'))
 PY
+    "$exporter" "$input" "${items[@]}" > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/original.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed DNS name terminator step' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    echo 'PASS source comparison refused the changed DNS name terminator step'
     translate
     wrong "$tmp/Check.lean"
     exit

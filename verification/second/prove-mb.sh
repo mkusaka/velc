@@ -103,11 +103,14 @@ PY
     fi
     cat "$name.log"
     if [[ -n $anchor ]]; then
-        local line
-        line=$(awk -v clause="$anchor" 'index($0, clause) == 1 { print NR }' "$name.rs")
+        local line suffix=' might not hold'
+        if [[ $condition == 'loop invariant' ]]; then
+            suffix+=' after a loop iteration that preserves the loop condition'
+        fi
+        line=$(awk -v clause="$anchor" 'index($0, clause) { print NR }' "$name.rs")
         [[ $line =~ ^[0-9]+$ ]]
-        awk -v span="$name.rs:$line:" -v condition="$condition" '
-            index($0, "error: [Prusti: verification error] " condition " might not hold") == 1 { post = 1; next }
+        awk -v span="$name.rs:$line:" -v condition="$condition$suffix" '
+            index($0, "error: [Prusti: verification error] " condition) == 1 { post = 1; next }
             post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
             END { exit !found }
         ' "$name.log"
@@ -121,6 +124,7 @@ case $scope in
         wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
         wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
         wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
+        wrong decode_payload 'return (4,last.v);' 'return (4,0);' '#[prusti_contracts::ensures(4 <= src.0.len()'
         ;;
     dns-windows)
         wrong dns_name_body 'k<=n-p' 'k<n-p' '#[prusti_contracts::ensures(result == (p as u128'
@@ -131,7 +135,7 @@ case $scope in
         wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
         ;;
     formats)
-        wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" '#[prusti_contracts::ensures(result.1 =='
+        wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" 'body_invariant!(forall(|k: usize| k < i' 'loop invariant'
         wrong scanf_width_spec 'w == 214748364 && d >= 7' 'w == 214748364 && d >= 8' '#[prusti_contracts::ensures((result == i32::MAX'
         ;;
     readers)

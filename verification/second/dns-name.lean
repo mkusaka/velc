@@ -32,7 +32,7 @@ theorem name_body_fits (s : Slice U8) (p : Usize) :
     split
     · simp [StepFits, EndFits]
     · split
-      · step as ⟨q⟩
+      · try step as ⟨q⟩
         simp [StepFits, EndFits, Fits]; scalar_tac
       · split
         · step as ⟨ok⟩
@@ -64,7 +64,8 @@ theorem name_skip_fits (s : Slice U8) (p : Usize) :
     | none => simp [EndFits]
     | some e =>
       simp [EndFits, Fits] at hout ⊢
-      exact ⟨Nat.lt_trans hq.1 hout.1, hout.2⟩
+      have hpq := hq.1
+      exact ⟨by omega, hout.2⟩
 termination_by s.length - p.val
 decreasing_by simp [Fits] at *; omega
 

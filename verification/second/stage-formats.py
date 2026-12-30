@@ -31,7 +31,7 @@ loops = {
     ),
     'find_closing': (
         r'(while j<n && n-j>=2\s*\{)',
-        'start <= j && j <= n && n == p.len()',
+        'start <= j && j < n && n == p.len() && n-j >= 2',
         'forall(|q: usize| start <= q && q < j && q < n && n-q >= 2 ==> !(p[q] == k && p[q+1] == 93))',
     ),
 }

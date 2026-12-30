@@ -23,18 +23,27 @@ fn set_errno(_: i32) {}
 #[prusti_contracts::ensures((result.left == 3) == (c / 8 == 30 && c <= 0xf4))]
 #[prusti_contracts::ensures(result.left <= 3)]
 #[prusti_contracts::ensures(result.left != 0 ==> c != 0)]
+#[prusti_contracts::ensures(result.v == match result.left {
+    1 => (c % 32) as u32, 2 => (c % 16) as u32, 3 => (c % 8) as u32, _ => 0,
+})]
+#[prusti_contracts::ensures(result.class == match c { 0xe0 => 1, 0xed => 2, 0xf0 => 3, 0xf4 => 4, _ => 0 })]
 // shipped start
 
 // The first suffix has a restricted interval for each of E0, ED, F0, F4;
 // other suffixes need only have binary prefix 10. Compare the high bits.
-#[prusti_contracts::ensures(result == (c / 64 == 2
+#[prusti_contracts::pure]
+fn accepts(c: u8, class: u8) -> bool {
+    c / 64 == 2
     && (class != 1 || c / 32 == 5)
     && (class != 2 || c / 32 == 4)
     && (class != 3 || c / 16 != 8)
-    && (class != 4 || c / 16 == 8)))]
+    && (class != 4 || c / 16 == 8)
+}
+#[prusti_contracts::ensures(result == accepts(c, class))]
 // shipped continuation
 
 #[prusti_contracts::requires(c / 64 == 2)]
+#[prusti_contracts::ensures(v <= 16777215 ==> result as u64 == 64 * v as u64 + (c % 64) as u64)]
 // shipped push
 
 #[prusti_contracts::ensures(c / 128 == 0 ==> result == c as u32)]
@@ -43,8 +52,9 @@ fn set_errno(_: i32) {}
 
 #[prusti_contracts::requires(p.left != 0)]
 #[prusti_contracts::ensures(match result {
-    Some(q) => c / 64 == 2 && q.left == p.left - 1 && q.class == 0,
-    None => true,
+    Some(q) => accepts(c, p.class) && c / 64 == 2 && q.left == p.left - 1 && q.class == 0
+        && (p.v <= 16777215 ==> q.v as u64 == 64 * p.v as u64 + (c % 64) as u64),
+    None => !accepts(c, p.class),
 })]
 // shipped feed
 
@@ -63,6 +73,27 @@ fn set_errno(_: i32) {}
 #[prusti_contracts::ensures(result == ERR)]
 // shipped err
 
+// Base-64 payloads, shortest form, not a surrogate, and at most U+10FFFF.
+// Bytes past the chosen width play no part, even if they are not suffixes.
+#[prusti_contracts::pure]
+fn whole_utf(a: u8, b: u8, c: u8, d: u8) -> (usize, u32) {
+    if b / 64 != 2 { return (ERR, 0); }
+    if a >= 0xc2 && a / 32 == 6 {
+        return (2, 64 * (a % 32) as u32 + (b % 64) as u32);
+    }
+    if c / 64 != 2 { return (ERR, 0); }
+    if a / 16 == 14 {
+        let v = 4096 * (a % 16) as u32 + 64 * (b % 64) as u32 + (c % 64) as u32;
+        return if v >= 0x800 && (v < 0xd800 || v >= 0xe000) { (3, v) } else { (ERR, 0) };
+    }
+    if a / 8 == 30 && a <= 0xf4 && d / 64 == 2 {
+        let v = 262144 * (a % 8) as u32 + 4096 * (b % 64) as u32
+            + 64 * (c % 64) as u32 + (d % 64) as u32;
+        if 0x10000 <= v && v <= 0x10ffff { return (4, v); }
+    }
+    (ERR, 0)
+}
+
 // C11 7.29.6.3.2 and POSIX mbrtowc distinguish a completed character, a
 // potentially valid prefix and an encoding error. musl clears state on error,
 // preserves it when no input is available, and maps C-locale high bytes singly.
@@ -78,4 +109,6 @@ fn set_errno(_: i32) {}
     *word == 0 && result.0 == 1 && result.1 == src.0[0] as u32)]
 #[prusti_contracts::ensures(n > 0 && old(*word) == 0 && !utf && src.0[0] >= 128 ==>
     *word == 0 && result.0 == 1 && result.1 == 0xdf80 + (src.0[0] % 128) as u32)]
+#[prusti_contracts::ensures(4 <= src.0.len() && old(*word) == 0 && utf && src.0[0] >= 128 ==>
+    *word == 0 && result === whole_utf(src.0[0], src.0[1], src.0[2], src.0[3]))]
 // shipped decode
