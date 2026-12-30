@@ -15,6 +15,7 @@ if __name__ == "__main__":
         ("mb", "lib.rs", "run", "    (used,made)", "    (used,if COUNTING {0} else {made})"),
         ("mb", "lib.rs", "widen", "if !COUNTING&&i==n {\n                *next=p.address(0);",
          "if !COUNTING&&i==n {\n                *next=null();"),
+        ("mb", "lib.rs", "widen", "return src.slice().len();", "return src.slice().len().wrapping_sub(1);"),
         ("mb", "lib.rs", "widen_part", "*next=p.address(bytes);", "*next=p.address(0);"),
         ("mb", "lib.rs", "encode", "Some(b)=>([b,0,0,0],1)", "Some(b)=>([b,0,0,0],if c==0 {1} else {2})"),
         ("mb", "lib.rs", "narrow", "            i+=1;\n            src.skip();", "            i+=if counting {2} else {1};\n            src.skip();"),

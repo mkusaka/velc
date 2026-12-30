@@ -715,6 +715,7 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
 fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
     requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,src.start()>0,
     ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=n,
+        COUNTING && !utf && *old(state)==0 ==> r==src.rest().len() && *final(state)==0,
         !COUNTING && r==ERR ==> *final(state)==0,
         !COUNTING ==> if (*final(next))@.addr==0 {r<n} else {
             &&& src.start()<=(*final(next))@.addr<=src.start()+src.rest().len()
@@ -723,7 +724,6 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
 {
     broadcast use vstd::layout::layout_of_primitives;
     // As in musl, a count in the initial C locale is just the byte length.
-    #[cfg(target_arch = "x86_64")]
     if COUNTING&&!utf&&*state==0 {
         return src.slice().len();
     }
@@ -737,6 +737,7 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
             p.start()==start+most-p.rest().len(),start>0,most==src.rest().len(),start==src.start(),
             super::caller::width::<u8>()==1,
             i<=most-p.rest().len()<=4*i,most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
+            COUNTING && !utf ==> *old(state)!=0,
         decreases p.rest().len(),
     {
         if *state==0 {
