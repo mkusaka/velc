@@ -14,6 +14,7 @@ _Alignas(16384) static unsigned char stack[256 * 1024];
 static _Thread_local unsigned tls = 19;
 static atomic_int stage;
 static unsigned cleaned;
+static int reached; /* the generation that came to its checkpoint; read after it, or by its own cleanup */
 static char result;
 
 static void await(int n)
@@ -23,13 +24,13 @@ static void await(int n)
 
 static void cleanup(void *arg)
 {
-    (void)arg;
+    CHECK(reached == *(int *)arg); /* not canceled before the checkpoint */
     cleaned++;
 }
 
 static void *work(void *arg)
 {
-    int generation = *(int *)arg;
+    int generation = *(int *)arg, type = -1;
     uintptr_t local = (uintptr_t)&generation, base = (uintptr_t)stack;
     CHECK(base <= local && local < base + sizeof stack);
     CHECK(tls == 19 && !dlerror());
@@ -37,9 +38,11 @@ static void *work(void *arg)
     printf("fresh %d\n", generation);
     CHECK(!dlopen("velc-protocol-does-not-exist.so", RTLD_NOW) && dlerror() && !dlerror());
     printf("diagnostic %d\n", generation);
-    pthread_cleanup_push(cleanup, NULL);
+    CHECK(!pthread_setcanceltype(PTHREAD_CANCEL_DEFERRED, &type) && type == PTHREAD_CANCEL_DEFERRED);
+    pthread_cleanup_push(cleanup, &generation);
     atomic_store(&stage, 1);
     await(2);
+    reached = generation;
     pthread_testcancel();
     pthread_cleanup_pop(1);
     return &result;

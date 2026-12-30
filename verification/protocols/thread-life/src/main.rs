@@ -330,10 +330,17 @@ impl Model for Life {
             ChooseMode(mode) if s.worker == W::Entry && !s.gate_asleep => {
                 s.mode = mode;
                 s.worker = W::Check;
+                // pthread_setcanceltype acts on a request that is already there.
+                if mode == Mode::Async && s.pending {
+                    s.outcome = Outcome::Canceled;
+                    s.worker = W::Cleanup;
+                }
             }
             SetDiagnostic if s.worker == W::Check && !s.diagnostic => s.diagnostic = true,
             RequestWorker
-                if s.creator == C::Returned
+                if s.main
+                    && matches!(s.waiter, J::Idle | J::Done | J::Cancel)
+                    && s.creator == C::Returned
                     && s.mapped
                     && !s.detaching
                     && !s.pending

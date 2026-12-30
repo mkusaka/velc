@@ -5,7 +5,8 @@
 The thread protocol couples several userspace phases with Linux exiting a
 specific generation of a task. The model needs explicit, separately typed
 states for the creator, worker, disposer and kernel, and an executable
-projection for a native caller-owned stack replay.
+projection for a native replay on an application-provided stack. Using that
+stack twice is a case of velc and musl, not a right that POSIX gives.
 
 ## Trial
 

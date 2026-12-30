@@ -21,7 +21,7 @@ static void *waiter(void *arg)
     atomic_fetch_add(&ready, 1);
     while (!go) CHECK(!pthread_cond_wait(condition, &mutex));
     puts("ok");
-    CHECK(!pthread_mutex_unlock(&mutex));
+    CHECK(!pthread_mutex_unlock(&mutex)); /* EPERM if the wait came back without the mutex */
     return NULL;
 }
 
@@ -46,6 +46,7 @@ int main(int argc, char **argv)
     pthread_mutexattr_t ma;
     pthread_condattr_t ca;
     CHECK(!pthread_mutexattr_init(&ma) && !pthread_condattr_init(&ca));
+    CHECK(!pthread_mutexattr_settype(&ma, PTHREAD_MUTEX_ERRORCHECK));
     if (shared) {
         CHECK(!pthread_mutexattr_setpshared(&ma, PTHREAD_PROCESS_SHARED));
         CHECK(!pthread_condattr_setpshared(&ca, PTHREAD_PROCESS_SHARED));

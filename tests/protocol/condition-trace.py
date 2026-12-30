@@ -22,6 +22,8 @@ def run(exe, kind, mode):
 def main(musl, velc):
     t = time.monotonic()
     fixtures = json.loads((HERE.parent.parent / "verification/protocols/Condition.traces.json").read_text())
+    if set(fixtures) != {"private", "shared"}:
+        raise SystemExit(f"condition fixtures: {sorted(fixtures)}")
     with tempfile.TemporaryDirectory(prefix="velc-condition-") as tmp:
         work = Path(tmp)
         obj, ref, candidate = (work / name for name in ("test.o", "musl", "velc"))
