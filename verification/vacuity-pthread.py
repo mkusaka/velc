@@ -162,9 +162,11 @@ def main():
                     raise ValueError(f"{tag} did not fail for {expected}: {run.stderr[-2000:]}")
                 return
             groups = j["times-ms"]["smt"]["smt-run-module-times"]
-            entries = {r["def-path"].removeprefix("pthread::vacuity_") for g in groups
-                       for r in g["function-breakdown"] if r["success"]}
-            if run.returncode or v["encountered-error"] or v["errors"] or entries != names:
+            prefix = "pthread::vacuity_"
+            entries = {r["def-path"].removeprefix(prefix) for g in groups for r in g["function-breakdown"]
+                       if r["success"] and r["def-path"].startswith(prefix)}
+            if (run.returncode or v["encountered-error"] or v["errors"] or entries != names
+                    or v["verified"] != len(names)):
                 raise ValueError(f"unexpected witness inventory: {entries ^ names}: {run.stderr[-2000:]}")
 
         witness_text = src + prelude + "\n".join(witness(name, *rows[name], at[name][1]) for name in sorted(names)) + "}\n"
