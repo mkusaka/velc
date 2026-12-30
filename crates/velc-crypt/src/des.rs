@@ -9,6 +9,23 @@ use super::common::{digit, letter, result};
 use super::des_tables::*;
 use vstd::prelude::*;
 
+// The four pairs of rows set disjoint bits, so XOR and OR agree between pairs.
+const _: () = {
+    let mut used = 0u32;
+    let mut i = 0;
+    while i < 4 {
+        let mut bits = 0;
+        let mut j = 0;
+        while j < 64 {
+            bits |= PSBOX[i][j] | PSBOX[i + 4][j];
+            j += 1;
+        }
+        assert!(used & bits == 0);
+        used |= bits;
+        i += 1;
+    }
+};
+
 verus! {
 
 /// How far the halves of the key are turned in each round.
@@ -120,17 +137,28 @@ fn cipher(input: (u32, u32), count: u32, salt: u32, key: &Schedule) -> (u32, u32
     }
     for _i in 0..count {
         for i in 0..16usize {
-            // Expand R to 48 bits.
-            let left = ((r & 0x0000_0001) << 23)
-                | ((r & 0xf800_0000) >> 9)
-                | ((r & 0x1f80_0000) >> 11)
-                | ((r & 0x01f8_0000) >> 13)
-                | ((r & 0x001f_8000) >> 15);
-            let right = ((r & 0x0001_f800) << 7)
-                | ((r & 0x0000_1f80) << 5)
-                | ((r & 0x0000_01f8) << 3)
-                | ((r & 0x0000_001f) << 1)
-                | ((r & 0x8000_0000) >> 31);
+            // Expand both 24-bit halves at once, in the two words of one register.
+            let high = (r >> 1) ^ (r << 31);
+            let low = (r >> 17) ^ (r << 15);
+            let pair = ((high as u64) << 32) | low as u64;
+            let groups = ((pair >> 8) & 0x00fc_0000_00fc_0000)
+                | ((pair >> 10) & 0x0003_f000_0003_f000)
+                | ((pair >> 12) & 0x0000_0fc0_0000_0fc0)
+                | ((pair >> 14) & 0x0000_003f_0000_003f);
+            let left = (groups >> 32) as u32;
+            let right = groups as u32;
+            assert(left == (((r & 0x0000_0001) << 23) | ((r & 0xf800_0000) >> 9)
+                | ((r & 0x1f80_0000) >> 11) | ((r & 0x01f8_0000) >> 13) | ((r & 0x001f_8000) >> 15))
+                && right == (((r & 0x0001_f800) << 7) | ((r & 0x0000_1f80) << 5)
+                | ((r & 0x0000_01f8) << 3) | ((r & 0x0000_001f) << 1) | ((r & 0x8000_0000) >> 31)))
+                by (bit_vector) requires
+                    high == (r >> 1) ^ (r << 31), low == (r >> 17) ^ (r << 15),
+                    pair == ((high as u64) << 32) | low as u64,
+                    groups == ((pair >> 8) & 0x00fc_0000_00fc_0000)
+                        | ((pair >> 10) & 0x0003_f000_0003_f000)
+                        | ((pair >> 12) & 0x0000_0fc0_0000_0fc0)
+                        | ((pair >> 14) & 0x0000_003f_0000_003f),
+                    left == (groups >> 32) as u32, right == groups as u32;
             // The salt swaps bits between the halves before the key is added.
             let swap = (left ^ right) & salt;
             let left = left ^ swap ^ key.l[i];
@@ -139,7 +167,7 @@ fn cipher(input: (u32, u32), count: u32, salt: u32, key: &Schedule) -> (u32, u32
             let mut f = 0;
             for i in 0..4usize {
                 let low = 18 - 6 * i as u32;
-                f |= PSBOX[i][part(left, low, 63)] | PSBOX[i + 4][part(right, low, 63)];
+                f ^= PSBOX[i][part(left, low, 63)] | PSBOX[i + 4][part(right, low, 63)];
             }
             let next = l ^ f;
             l = r;
