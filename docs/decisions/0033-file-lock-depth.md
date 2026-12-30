@@ -1,4 +1,6 @@
-# FILE lock recursion depth
+# 0033: FILE lock recursion depth
+
+**2026-12-31 · Adopted**
 
 The Linux owner word is a 32-bit futex. The independent recursion count
 was also 32 bits. After `UINT32_MAX` nested acquisitions, `flockfile` in

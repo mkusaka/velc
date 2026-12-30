@@ -328,7 +328,7 @@ read first. Replace the reviewed file only after that review. The
 normal build never updates it automatically. Run `make check` and, in a
 Git checkout, `make evidence` before sharing a new milestone.
 
-`verification/negative.sh` checks isolated changes to a trusted postcondition,
+`verification/negative.sh` checks isolated changes to a trusted precondition,
 a verifier-skip marker, CPU profile and raw move instruction. The ledger
 also tests a missing anchor against an otherwise complete report. The
 actual verifier mutations target substring matching, copy return, early

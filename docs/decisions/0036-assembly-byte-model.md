@@ -1,4 +1,6 @@
-# Check a small instruction subset over the library's bytes
+# 0036: Check a small instruction subset over the library's bytes
+
+**2026-12-31 · Adopted**
 
 Verus does not see global assembly or the instructions emitted by LLVM. Start
 with the two Linux `rt_sigreturn` restorers, where there is no loop, call or

@@ -1,4 +1,6 @@
-# Independent Rust provers
+# 0039: Independent Rust provers
+
+**2026-12-31 · Adopted with refusals**
 
 Verus checks the shipped Rust, but cannot check its own encoding or tell us if
 its contract describes the wrong behavior. Check the same Rust again with an

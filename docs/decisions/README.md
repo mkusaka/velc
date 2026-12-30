@@ -46,3 +46,11 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-26 | [0030 Reject Vest for DNS](0030-reject-vest-for-dns.md) | Refused | The library did not cover message references or qualify for shipped objects. |
 | 2026-12-28 | [0031 Defer PCell lock state](0031-defer-pcell-lock-state.md) | Deferred | A successful proof trial lacked a valid two-compiler object comparison. |
 | 2026-12-30 | [0032 Keep proof-map attribution conservative](0032-keep-proof-map-conservative.md) | Adopted with refusal | Do not drop ambiguous possible callees to improve a verdict. |
+| 2026-12-31 | [0033 Widen the FILE lock depth](0033-file-lock-depth.md) | Adopted | Keep the 32-bit owner futex; count nested acquisitions in 64 bits. |
+| 2026-12-31 | [0034 Check ctype contracts for vacuity](0034-ctype-vacuity.md) | Adopted | Witness each contract and refuse false and empty postconditions on demand. |
+| 2026-12-31 | [0035 Keep the pinned verifier for weak-memory views](0035-weak-memory-views.md) | Adopted | Prove ownership against the release write; reconsider upstream when its model covers the targets. |
+| 2026-12-31 | [0036 Check a small instruction subset over the bytes](0036-assembly-byte-model.md) | Adopted | Compare the shipped machine code with a model of the few instructions it uses. |
+| 2026-12-31 | [0037 Start cross-unit protocol checks with TLC](0037-protocol-model-checkers.md) | Adopted | Model a composition that no single proof covers and replay its schedules. |
+| 2026-12-31 | [0038 Keep atomic evidence in one table](0038-atomic-inventory.md) | Adopted | One row per written atomic site, checked against the source. |
+| 2026-12-31 | [0039 Prove leaves again with Prusti](0039-independent-rust-provers.md) | Adopted with refusals | Independent contracts for two UTF-8 leaves; other provers did not qualify. |
+| 2026-12-31 | [0040 Keep Alive2 for small LLVM-only refinements](0040-alive2-ctype.md) | Adopted | On-demand check of three loop-free AArch64 functions; not MIR or assembly. |

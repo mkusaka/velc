@@ -1,4 +1,6 @@
-# Start cross-unit protocol checks with TLC
+# 0037: Start cross-unit protocol checks with TLC
+
+**2026-12-31 · Adopted**
 
 ## Context
 

@@ -1,4 +1,6 @@
-# Keep Alive2 for small LLVM-only refinements
+# 0040: Keep Alive2 for small LLVM-only refinements
+
+**2026-12-31 · Adopted**
 
 Verus does not check LLVM optimization. We ran Alive2 v23.0 (MIT) with LLVM
 23.1.8 (Apache-2.0 with LLVM exceptions) against the LLVM IR emitted by rustc

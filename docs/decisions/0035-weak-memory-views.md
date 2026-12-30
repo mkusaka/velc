@@ -1,4 +1,6 @@
-# Weak-memory views for the lock proofs
+# 0035: Weak-memory views for the lock proofs
+
+**2026-12-31 · Adopted**
 
 ## Context
 
