@@ -55,7 +55,8 @@ check!(scan_stream, 3000, |d| {
     core::ptr::copy_nonoverlapping(p, expected.as_mut_ptr(), n);
     let f = fmemopen(p, n, c"r".as_ptr().cast());
     ensure!(!f.is_null());
-    let stream = Stream(f);
+    let stream = Stream::hold(f);
+    ensure!(stream.start());
     let mut s = &stream;
     let mut i = 0;
     for _ in 0..d.size(1, 60) {
@@ -69,5 +70,6 @@ check!(scan_stream, 3000, |d| {
             }
         }
     }
+    drop(stream);
     fclose(f);
 });
