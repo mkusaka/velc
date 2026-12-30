@@ -477,10 +477,8 @@ pub fn new(key: Key) -> (r: (N, Tracked<Option<Cell>>))
     if a == 0 {
         return (x, Tracked(None));
     }
-    // No block ends at the last address.
-    if a > usize::MAX - NODE {
-        return (null_mut(), Tracked(None));
-    }
+    // The allocator contract excludes a block that ends at the last address.
+    assert(a as int + NODE <= usize::MAX);
     let tracked (bytes, right) = memory.tracked_unwrap();
     let tracked (first, bytes) = bytes.split(Set::<int>::range(a as int, a + 8));
     let tracked (left, bytes) = bytes.split(Set::<int>::range(a + 8, a + 16));
