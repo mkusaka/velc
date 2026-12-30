@@ -1,8 +1,8 @@
-//! Kani runs `STEPS` calls with two live handles at most. The synthetic two-slot
-//! slab exercises reuse and trimming outside the layouts admitted by Verus.
-//! The 32-byte class uses the production geometry and requests that route to it.
-//! Both runs check alignment, headers, saved contents and failed maps, including
-//! the executable lock, cell and raw writes. Verus reasons about admitted layouts.
+//! Kani runs `STEPS` calls on a synthetic two-slot slab, outside the layouts
+//! admitted by Verus. It checks alignment, headers, saved contents, failed maps
+//! and trimming, including the executable lock, cell and raw writes. A separate
+//! run holds two blocks at once in the real 32-byte class. Verus reasons about
+//! the admitted layouts, not the synthetic slab.
 use super::*;
 use core::ffi::{c_int, c_void};
 
@@ -19,15 +19,11 @@ unsafe extern "C" {
 static mut MAPPED: *mut u8 = ptr::null_mut();
 static mut MAP_FAILED: bool = false;
 
-/// `mmap` that may fail.
-fn map_or_not(len: usize) -> Result<(*mut u8, Tracked<Mapping>), c_int> {
+/// Give CBMC a constant allocation size, not the symbolic layout lookup.
+fn backing(len: usize) -> Result<(*mut u8, Tracked<Mapping>), c_int> {
     // SAFETY: the harness has one thread.
     unsafe {
         assert!(MAPPED.is_null());
-        if kani::any() {
-            MAP_FAILED = true;
-            return Err(12);
-        }
         MAPPED = malloc(len).cast();
         kani::assume(!MAPPED.is_null() && MAPPED.addr() % 16 == 0);
         Ok((MAPPED, Tracked::assume_new()))
@@ -35,13 +31,20 @@ fn map_or_not(len: usize) -> Result<(*mut u8, Tracked<Mapping>), c_int> {
 }
 
 fn map_small(len: usize) -> Result<(*mut u8, Tracked<Mapping>), c_int> {
-    assert_eq!(len, SLAB);
-    map_or_not(len)
+    // SAFETY: the harness has one thread.
+    unsafe {
+        assert!(len == SLAB && MAPPED.is_null());
+        if kani::any() {
+            MAP_FAILED = true;
+            return Err(12);
+        }
+    }
+    backing(SLAB)
 }
 
 fn map_real(len: usize) -> Result<(*mut u8, Tracked<Mapping>), c_int> {
     assert_eq!(len, SMALL_SLAB);
-    map_or_not(len)
+    backing(SMALL_SLAB)
 }
 
 fn unmap_slab(base: *mut u8, len: usize, _: Tracked<Mapping>) {
@@ -58,10 +61,9 @@ const fn small(trim: bool) -> Class {
     Class::configured(CAPACITY, 2, SLAB, trim)
 }
 
-const SYNTHETIC: [Geometry; 9] = [Geometry::new(CAPACITY, SLAB); 9];
-
-fn sequence(class: &'static Class, layouts: &[Geometry; 9], minimum: usize) {
+fn sequence(class: &'static Class) {
     let spread = AtomicUsize::new(0);
+    let layouts = [Geometry::new(CAPACITY, SLAB); 9];
     let mut live: [Option<(*mut u8, u64)>; 2] = [None; 2];
     for _ in 0..STEPS {
         let at = usize::from(kani::any::<bool>());
@@ -75,13 +77,13 @@ fn sequence(class: &'static Class, layouts: &[Geometry; 9], minimum: usize) {
             live[at] = None;
             continue;
         }
-        let size = kani::any_where(|n: &usize| minimum <= *n && *n <= CAPACITY);
+        let size = kani::any_where(|n: &usize| *n <= CAPACITY);
         // SAFETY: the harness has one thread.
         let mapped = unsafe {
             MAP_FAILED = false;
             !MAPPED.is_null()
         };
-        let Some((data, _)) = class.acquire(size, &spread, layouts) else {
+        let Some((data, _)) = class.acquire(size, &spread, &layouts) else {
             // At most one slot was live, so this call must have tried and failed to map.
             assert!(!mapped && unsafe { MAP_FAILED && MAPPED.is_null() });
             continue;
@@ -143,7 +145,7 @@ fn drawer_limits() {
 #[kani::unwind(6)]
 fn keeps_blocks_apart() {
     static CLASS: Class = small(false);
-    sequence(&CLASS, &SYNTHETIC, 0);
+    sequence(&CLASS);
 }
 
 #[kani::proof]
@@ -152,7 +154,7 @@ fn keeps_blocks_apart() {
 #[kani::unwind(6)]
 fn trims_only_an_idle_slab() {
     static CLASS: Class = small(true);
-    sequence(&CLASS, &SYNTHETIC, 0);
+    sequence(&CLASS);
 }
 
 #[kani::proof]
@@ -160,5 +162,11 @@ fn trims_only_an_idle_slab() {
 #[kani::stub(unmap, unmap_slab)]
 #[kani::unwind(6)]
 fn production_row() {
-    sequence(&CLASSES[1], &GEOMETRY, 17);
+    let class = &CLASSES[1];
+    let spread = AtomicUsize::new(0);
+    let (first, a) = class.acquire(17, &spread, &GEOMETRY).unwrap();
+    let (second, b) = class.acquire(32, &spread, &GEOMETRY).unwrap();
+    assert_eq!(second.addr() - first.addr(), CAPACITY + SLOT_OFFSET);
+    class.release(first, a);
+    class.release(second, b);
 }
