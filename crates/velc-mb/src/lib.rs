@@ -325,7 +325,8 @@ spec fn filled(now:Seq<MemContents<i32>>,old:Seq<MemContents<i32>>,at:int,n:int)
 /// The run ends before a zero byte, before anything that is not a complete and
 /// valid character within the bytes, and when room is used up; the caller
 /// passes that position to decode, which alone sets errors and states.
-#[inline(always)]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize,utf:bool)->(r:(usize,usize))
     requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
     ensures r.0<=bytes,r.0<=src.rest().len(),r.1<=room,r.1<=r.0,
@@ -589,6 +590,11 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
     requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,
     ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=n,
 {
+    // As in musl, a count in the initial C locale is just the byte length.
+    #[cfg(target_arch = "x86_64")]
+    if COUNTING&&!utf&&*state==0 {
+        return src.slice().len();
+    }
     let mut p=src.span();
     let ghost most=p.rest().len();
     let mut i=0;
