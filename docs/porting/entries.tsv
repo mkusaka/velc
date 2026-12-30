@@ -169,8 +169,8 @@ __isoc99_sscanf	aarch64	scan	code	sscanf	vsscanf
 __isoc99_sscanf	x86_64	scan	code	sscanf	vsscanf
 __isoc99_swscanf	aarch64	stdio	code	swscanf	vswscanf
 __isoc99_swscanf	x86_64	stdio	code	swscanf	vswscanf
-__isoc99_vfscanf	aarch64	scan	code	vfscanf	__errno_location __velc_wscan_get __velc_wscan_lock __velc_wscan_start __velc_wscan_unget __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<&velc_scan::scanner::Stream>
-__isoc99_vfscanf	x86_64	scan	code	vfscanf	__errno_location __velc_wscan_get __velc_wscan_lock __velc_wscan_start __velc_wscan_unget __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<&velc_scan::scanner::Stream>
+__isoc99_vfscanf	aarch64	scan	code	vfscanf	<velc_scan::scanner::Reader>::refill __errno_location __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<velc_scan::scanner::Reader>
+__isoc99_vfscanf	x86_64	scan	code	vfscanf	<velc_scan::scanner::Reader>::refill __errno_location __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<velc_scan::scanner::Reader>
 __isoc99_vfwscanf	aarch64	stdio	code	vfwscanf	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_scan_wide_number __velc_stream_enter __velc_stream_leave free iswspace malloc memcpy realloc ungetwc velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next wctomb
 __isoc99_vfwscanf	x86_64	stdio	code	vfwscanf	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_scan_wide_number __velc_stream_enter __velc_stream_leave free iswspace malloc memcpy realloc ungetwc velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next wctomb
 __isoc99_vscanf	aarch64	scan	code	vscanf	stdin vfscanf
@@ -620,8 +620,8 @@ __velc_raw_ferror	aarch64	stdio	code	-	-
 __velc_raw_ferror	x86_64	stdio	code	-	-
 __velc_raw_fflush	aarch64	stdio	code	-	!pointer-call __velc_stderr_data __velc_stdout_data __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
 __velc_raw_fflush	x86_64	stdio	code	-	!pointer-call __velc_stderr_data __velc_stdout_data __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
-__velc_raw_fgetc	aarch64	stdio	code	__velc_raw_getc __velc_wscan_get	!pointer-call velc_stdio::streams::underflow
-__velc_raw_fgetc	x86_64	stdio	code	__velc_raw_getc __velc_wscan_get	!pointer-call velc_stdio::streams::underflow
+__velc_raw_fgetc	aarch64	stdio	code	__velc_raw_getc	!pointer-call velc_stdio::streams::underflow
+__velc_raw_fgetc	x86_64	stdio	code	__velc_raw_getc	!pointer-call velc_stdio::streams::underflow
 __velc_raw_fgets	aarch64	stdio	code	-	!pointer-call memcpy velc_stdio::streams::underflow
 __velc_raw_fgets	x86_64	stdio	code	-	!pointer-call memcpy velc_stdio::streams::underflow
 __velc_raw_fileno	aarch64	stdio	code	-	__errno_location
@@ -634,8 +634,8 @@ __velc_raw_fread	aarch64	stdio	code	-	!pointer-call __errno_location memcpy velc
 __velc_raw_fread	x86_64	stdio	code	-	!pointer-call __errno_location memcpy velc_stdio::streams::partial
 __velc_raw_fwrite	aarch64	stdio	code	-	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_stdio::streams::partial
 __velc_raw_fwrite	x86_64	stdio	code	-	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_stdio::streams::partial
-__velc_raw_getc	aarch64	stdio	code	__velc_raw_fgetc __velc_wscan_get	!pointer-call velc_stdio::streams::underflow
-__velc_raw_getc	x86_64	stdio	code	__velc_raw_fgetc __velc_wscan_get	!pointer-call velc_stdio::streams::underflow
+__velc_raw_getc	aarch64	stdio	code	__velc_raw_fgetc	!pointer-call velc_stdio::streams::underflow
+__velc_raw_getc	x86_64	stdio	code	__velc_raw_fgetc	!pointer-call velc_stdio::streams::underflow
 __velc_raw_getchar	aarch64	stdio	code	getchar_unlocked	!pointer-call __velc_stdin_data velc_stdio::streams::underflow
 __velc_raw_getchar	x86_64	stdio	code	getchar_unlocked	!pointer-call __velc_stdin_data velc_stdio::streams::underflow
 __velc_raw_putc	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
@@ -666,8 +666,10 @@ __velc_scan_float80	aarch64	strtod	code	-	velc_strtod::floatscan::floatscan::<ve
 __velc_scan_float80	x86_64	strtod	code	-	__errno_location feraiseexcept velc_strtod::float_parse::binary80::convert80
 __velc_scan_limbs	aarch64	strtod	code	-	<velc_strtod::soft::Qascore::ops::arith::Mul>::mul __errno_location velc_strtod::floatscan::round
 __velc_scan_limbs	x86_64	strtod	code	-	__errno_location __velc_dec80_stage feraiseexcept
-__velc_scan_wide_number	aarch64	scan	code	-	__velc_wscan_get __velc_wscan_lock __velc_wscan_start __velc_wscan_unget __velc_wscan_unlock velc_scan::scanner::number::<&velc_scan::scanner::Stream>
-__velc_scan_wide_number	x86_64	scan	code	-	__velc_wscan_get __velc_wscan_lock __velc_wscan_start __velc_wscan_unget __velc_wscan_unlock velc_scan::scanner::number::<&velc_scan::scanner::Stream>
+__velc_scan_refill	aarch64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
+__velc_scan_refill	x86_64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
+__velc_scan_wide_number	aarch64	scan	code	-	<velc_scan::scanner::Reader>::refill __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock velc_scan::scanner::number::<velc_scan::scanner::Reader>
+__velc_scan_wide_number	x86_64	scan	code	-	<velc_scan::scanner::Reader>::refill __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock velc_scan::scanner::number::<velc_scan::scanner::Reader>
 __velc_self	aarch64	thread	code	pthread_self thrd_current	-
 __velc_self	x86_64	thread	code	pthread_self thrd_current	-
 __velc_sem_open	aarch64	namedsem	code	-	!system-call __errno_location memcpy strlen velc_lock::sleeping::wait velc_namedsem::LOCK velc_namedsem::TABLE velc_namedsem::publish
@@ -796,8 +798,6 @@ __velc_write_plain	aarch64	velc_c	code	-	!system-call
 __velc_write_plain	x86_64	velc_c	code	-	!system-call
 __velc_writev_plain	aarch64	vector	code	-	!system-call __errno_location
 __velc_writev_plain	x86_64	vector	code	-	!system-call __errno_location
-__velc_wscan_get	aarch64	stdio	code	__velc_raw_fgetc __velc_raw_getc	!pointer-call velc_stdio::streams::underflow
-__velc_wscan_get	x86_64	stdio	code	__velc_raw_fgetc __velc_raw_getc	!pointer-call velc_stdio::streams::underflow
 __velc_wscan_lock	aarch64	stdio	code	-	!system-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 __velc_wscan_lock	x86_64	stdio	code	-	!system-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 __velc_wscan_start	aarch64	stdio	code	-	!pointer-call
@@ -3658,8 +3658,8 @@ vfork	aarch64	procfd	code	-	!system-call __velc_vfork_error
 vfork	x86_64	procfd	code	-	!system-call __velc_vfork_error
 vfprintf	aarch64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stdio::print velc_stdio::stream_lock::SHARED
 vfprintf	x86_64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stdio::print velc_stdio::stream_lock::SHARED
-vfscanf	aarch64	scan	code	__isoc99_vfscanf	__errno_location __velc_wscan_get __velc_wscan_lock __velc_wscan_start __velc_wscan_unget __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<&velc_scan::scanner::Stream>
-vfscanf	x86_64	scan	code	__isoc99_vfscanf	__errno_location __velc_wscan_get __velc_wscan_lock __velc_wscan_start __velc_wscan_unget __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<&velc_scan::scanner::Stream>
+vfscanf	aarch64	scan	code	__isoc99_vfscanf	<velc_scan::scanner::Reader>::refill __errno_location __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<velc_scan::scanner::Reader>
+vfscanf	x86_64	scan	code	__isoc99_vfscanf	<velc_scan::scanner::Reader>::refill __errno_location __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock free malloc mbrtowc mbsinit memset realloc strlen velc_scan::scanner::directive velc_scan::scanner::number::<velc_scan::scanner::Reader>
 vfwprintf	aarch64	stdio	code	-	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stdio::wide_print::wide_format velc_stdio::stream_lock::SHARED
 vfwprintf	x86_64	stdio	code	-	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stdio::wide_print::wide_format velc_stdio::stream_lock::SHARED
 vfwscanf	aarch64	stdio	code	__isoc99_vfwscanf	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_scan_wide_number __velc_stream_enter __velc_stream_leave free iswspace malloc memcpy realloc ungetwc velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next wctomb

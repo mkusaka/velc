@@ -669,7 +669,7 @@ pub unsafe extern "C" fn ungetc(c: i32, stream: *const c_void) -> i32 {
 }
 // The scanners read bytes below the orientation.
 core::arch::global_asm!(
-    ".hidden __velc_wscan_lock, __velc_wscan_unlock, __velc_wscan_start, __velc_wscan_get, __velc_wscan_unget"
+    ".hidden __velc_wscan_lock, __velc_wscan_unlock, __velc_wscan_start, __velc_scan_refill, __velc_wscan_unget"
 );
 /// `flockfile` and `funlockfile`, which a program of ISO C may define itself.
 #[unsafe(no_mangle)]
@@ -677,21 +677,40 @@ unsafe extern "C" fn __velc_wscan_lock(p: *const c_void) {
     unsafe { file(p) }.lock.manual();
 }
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_unlock(p: *const c_void) {
-    unsafe { file(p) }.lock.release();
+unsafe extern "C" fn __velc_wscan_unlock(p: *const c_void, used: usize) {
+    let f = unsafe { file(p) };
+    // SAFETY: the scanner has ended its last loan and still has the lock.
+    unsafe { f.buffer() }.skip(used);
+    f.lock.release();
 }
-/// Prepare to read. Zero if the stream cannot, but not at its end.
+/// Lend the unread bytes without fetching input. A negative length means the
+/// stream cannot read; an empty window is not necessarily EOF.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_start(p: *const c_void) -> i32 {
+unsafe extern "C" fn __velc_wscan_start(p: *const c_void, out: *mut *const u8) -> isize {
     let f = unsafe { file(p) };
     if !f.reads() {
         to_read(f);
+        if !f.reads() {
+            return -1;
+        }
     }
-    i32::from(f.reads())
+    // SAFETY: B8. The scanner holds the lock through refill or unlock.
+    let bytes = unsafe { f.buffer() }.peek();
+    unsafe { out.write(bytes.as_ptr()) };
+    bytes.len() as isize
 }
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_get(p: *const c_void) -> i32 {
-    get_byte(unsafe { file(p) })
+unsafe extern "C" fn __velc_scan_refill(
+    p: *const c_void,
+    used: usize,
+    out: *mut *const u8,
+) -> usize {
+    // SAFETY: the previous loan ended before this call, under the same lock.
+    let mut stream = unsafe { Stream::new(file(p)) };
+    stream.scan_refill(used);
+    let bytes = stream.buffer().peek();
+    unsafe { out.write(bytes.as_ptr()) };
+    bytes.len()
 }
 /// Return the byte that was read last. Unlike ungetc this keeps the status.
 #[unsafe(no_mangle)]

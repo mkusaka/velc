@@ -53,8 +53,9 @@ check!(scan_stream, 3000, |d| {
     let p = d.place(0, n, 1);
     let f = fmemopen(p, n, c"r".as_ptr().cast());
     ensure!(!f.is_null());
-    let stream = Stream(f);
-    let mut s = &stream;
+    let mut s = Reader::hold(f).unwrap();
+    // The first read must refill the empty window.
+    ensure!(s.bytes.is_empty());
     let mut i = 0;
     for _ in 0..d.size(1, 60) {
         let got = s.read();
@@ -67,5 +68,9 @@ check!(scan_stream, 3000, |d| {
             }
         }
     }
+    drop(s);
+    let mut rest = Reader::hold(f).unwrap();
+    ensure!(rest.read() == if i < n { *p.add(i) as i32 } else { -1 });
+    drop(rest);
     fclose(f);
 });

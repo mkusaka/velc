@@ -1210,6 +1210,11 @@ ROWS = [
     ("velc-bytes", "scale.rs", "plan", "Plan{stage:(headroom+1)as u32,final_word:(n+bias)as u32,repeat:times}",
      "if left<first+chunk{Plan{stage:headroom as u32,final_word:(n+bias+2)as u32,repeat:times}}"
      "else{Plan{stage:(headroom+1)as u32,final_word:(n+bias)as u32,repeat:times}}"),
+    ("scan", "lib.rs", "decimal", "self.value * 10 + d;", "self.value * 10;"),
+    ("scan", "lib.rs", "advance", "if self.used >= self.bytes.len()", "if self.used > self.bytes.len()"),
+    ("scan", "lib.rs", "retreat", "self.used -= 1;", "self.used -= 0;"),
+    ("scan", "lib.rs", "read", "self.used == self.bytes.len()", "self.used <= self.bytes.len()"),
+    ("stdio", "reads.rs", "scan_refill", "self.buffer().skip(used);", "self.buffer().skip(0);"),
     ("scan", "lib.rs", "admits", "count<width}", "count<=width}"),
     ("scan", "lib.rs", "width_digit", "x as usize}", "(x+1) as usize}"),
     ("scan", "lib.rs", "modifier", "(Size::Byte,2)", "(Size::Byte,1)"),

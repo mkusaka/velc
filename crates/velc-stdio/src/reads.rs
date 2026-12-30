@@ -249,6 +249,20 @@ impl Stream<'_> {
         proof { assert(text@ =~= seq![c]); }
     }
 
+    /// Commit the previous scan window. Include the byte delivered separately
+    /// by underflow in the next window, even for an unbuffered stream.
+    #[inline(always)]
+    pub(super) fn scan_refill(&mut self, used: usize)
+        ensures used < old(self)@.unread.len() ==>
+            final(self)@.unread == old(self)@.unread.skip(used as int),
+    {
+        self.buffer().skip(used);
+        if self.buffer().unread() == 0 {
+            let (c, _) = self.underflow();
+            if c >= 0 { self.unread(c as u8); }
+        }
+    }
+
     /// Starts to write. False if the stream does not write.
     #[verifier::external_body]
     #[inline(always)]

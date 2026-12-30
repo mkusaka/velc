@@ -13,11 +13,9 @@ use item::{Chars, Item, Source};
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
     fn __velc_wscan_lock(f: *mut c_void);
-    fn __velc_wscan_unlock(f: *mut c_void);
-    /// Let the stream read. Zero if it cannot.
-    fn __velc_wscan_start(f: *mut c_void) -> i32;
-    fn __velc_wscan_get(f: *mut c_void) -> i32;
-    fn __velc_wscan_unget(c: i32, f: *mut c_void);
+    fn __velc_wscan_unlock(f: *mut c_void, used: usize);
+    fn __velc_wscan_start(f: *mut c_void, out: *mut *const u8) -> isize;
+    fn __velc_scan_refill(f: *mut c_void, used: usize, out: *mut *const u8) -> usize;
     static stdin: *mut c_void;
 }
 #[cfg(target_arch = "x86_64")]
@@ -143,6 +141,21 @@ impl Sum {
         self.value=value;
         self.over=over;
         self.digits=Ghost(self.digits@.push(d));
+    }
+    /// Below this cutoff even a final nine fits without a wide multiply.
+    #[inline(always)]
+    fn decimal(&mut self, d: u64)
+        requires old(self).wf(), old(self).base == 10, old(self).value < 1844674407370955161, d < 10,
+        ensures final(self).wf(), final(self).base == 10,
+            final(self).digits@ == old(self).digits@.push(d),
+    {
+        proof {
+            let next = self.digits@.push(d);
+            assert(next.drop_last() =~= self.digits@);
+            assert(amount(next, 10) == self.value * 10 + d);
+        }
+        self.value = self.value * 10 + d;
+        self.digits = Ghost(self.digits@.push(d));
     }
     /// A sign does not change the maximum that stands for an overflow.
     #[inline(always)]
@@ -362,6 +375,14 @@ fn integer<S:Source>(c:&mut Item<S>,base:u64)->Result<u64,Fail>
         }
     }
     let mut sum=Sum::new(base);
+    if base == 10 {
+        while b >= 48 && b <= 57 && sum.value < 1844674407370955161
+            invariant sum.wf(), sum.base == 10, base == 10,
+        {
+            sum.decimal((b - 48) as u64);
+            b = c.get();
+        }
+    }
     loop
         invariant sum.wf(),sum.base==base
     {
@@ -610,38 +631,95 @@ unsafe fn run<S: Source>(source: S, f: *const c_char, args: *mut VaList) -> i32 
 }
 
 verus! {
-/// A FILE that stays locked.
+/// A FILE that stays locked until the last window is committed.
 #[verifier::external_body]
 struct Stream(*mut c_void);
-impl Source for &Stream {
+
+struct Reader<'a> {
+    stream: Stream,
+    bytes: &'a [u8],
+    used: usize,
+}
+impl Reader<'_> {
+    #[verifier::type_invariant]
+    spec fn valid(self) -> bool { self.used <= self.bytes@.len() }
+
+    /// B8: end the old loan before stdio consumes it or calls the backend.
     #[verifier::external_body]
-    #[inline(always)]
-    fn read(&mut self)->i32 {
-        // SAFETY: a live stream, whose lock this thread has.
-        unsafe {__velc_wscan_get(self.0)}
+    #[inline(never)]
+    fn refill(&mut self)
+        requires old(self).used == old(self).bytes@.len(),
+        ensures final(self).used == 0,
+    {
+        self.bytes = &[];
+        let mut p = core::ptr::null();
+        // SAFETY: the old window is exhausted and the lock is still held.
+        let n = unsafe { __velc_scan_refill(self.stream.0, self.used, &mut p) };
+        self.used = 0;
+        // SAFETY: Buffer::peek gives a slice, also for a failed read.
+        self.bytes = unsafe { core::slice::from_raw_parts(p, n) };
     }
-    #[verifier::external_body]
+
     #[inline(always)]
-    fn back(&mut self,b:u8) {
-        // SAFETY: as for `read`.
-        unsafe {__velc_wscan_unget(i32::from(b),self.0)};
+    fn advance(&mut self) -> (r: i32)
+        ensures
+            final(self).bytes == old(self).bytes,
+            if old(self).used < old(self).bytes@.len() {
+                r == old(self).bytes@[old(self).used as int] as i32 && final(self).used == old(self).used + 1
+            } else { r == -1 && final(self).used == old(self).used },
+    {
+        if self.used >= self.bytes.len() { return -1; }
+        let b = self.bytes[self.used];
+        self.used += 1;
+        b as i32
+    }
+
+    #[inline(always)]
+    fn retreat(&mut self)
+        ensures final(self).bytes == old(self).bytes,
+            old(self).used > 0 ==> final(self).used + 1 == old(self).used,
+            old(self).used == 0 ==> final(self).used == 0,
+    {
+        proof { use_type_invariant(&*self); }
+        if self.used > 0 { self.used -= 1; }
     }
 }
+impl Source for Reader<'_> {
+    #[inline(always)]
+    fn read(&mut self) -> i32 {
+        proof { use_type_invariant(&*self); }
+        if self.used == self.bytes.len() { self.refill(); }
+        self.advance()
+    }
+    #[inline(always)]
+    fn back(&mut self, _b: u8) { self.retreat(); }
 }
-impl Stream {
-    unsafe fn hold(f: *mut c_void) -> Self {
+}
+impl Reader<'_> {
+    /// # Safety
+    /// The stream is live and only this call uses its buffer while locked.
+    unsafe fn hold(f: *mut c_void) -> Option<Self> {
         unsafe { __velc_wscan_lock(f) };
-        Self(f)
-    }
-    /// Whether the stream can read at all.
-    fn start(&self) -> bool {
-        unsafe { __velc_wscan_start(self.0) != 0 }
+        let mut p = core::ptr::null();
+        let n = unsafe { __velc_wscan_start(f, &mut p) };
+        if n < 0 {
+            unsafe { __velc_wscan_unlock(f, 0) };
+            return None;
+        }
+        // SAFETY: B8. The slice from Buffer::peek ends before refill or unlock.
+        let bytes = unsafe { core::slice::from_raw_parts(p, n as usize) };
+        Some(Self {
+            stream: Stream(f),
+            bytes,
+            used: 0,
+        })
     }
 }
-impl Drop for Stream {
+impl Drop for Reader<'_> {
     #[inline(always)]
     fn drop(&mut self) {
-        unsafe { __velc_wscan_unlock(self.0) };
+        self.bytes = &[];
+        unsafe { __velc_wscan_unlock(self.stream.0, self.used) };
     }
 }
 
@@ -656,11 +734,10 @@ pub unsafe extern "C" fn vsscanf(s: *const c_char, f: *const c_char, args: *mut 
 /// Live FILE, valid format, va_list and writable destination fields matching the format.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vfscanf(stream: *mut c_void, f: *const c_char, args: *mut VaList) -> i32 {
-    let stream = unsafe { Stream::hold(stream) };
-    if !stream.start() {
+    let Some(reader) = (unsafe { Reader::hold(stream) }) else {
         return -1;
-    }
-    unsafe { run(&stream, f, args) }
+    };
+    unsafe { run(reader, f, args) }
 }
 /// # Safety
 /// Valid format, va_list, and destination memory; stdin is a live FILE.
@@ -690,11 +767,10 @@ unsafe extern "C" fn __velc_scan_wide_number(
         4 => Size::LongLong,
         _ => Size::Extended,
     };
-    let stream = unsafe { Stream::hold(stream) };
-    if !stream.start() {
+    let Some(reader) = (unsafe { Reader::hold(stream) }) else {
         return -1;
-    }
-    let mut c = Item::new(&stream);
+    };
+    let mut c = Item::new(reader);
     let blanks = c.skip();
     c.open(width);
     if c.get() < 0 {
