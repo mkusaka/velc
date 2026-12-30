@@ -405,6 +405,8 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::verified_scan::pointer_first",
+      "strings::strrchr",
+      "strings::compatibility::rindex",
       "strings::verified_scan::pointer_last",
       "strings::verified_scan::byte_position"
     ],

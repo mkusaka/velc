@@ -3041,7 +3041,7 @@ rewind	x86_64	stdio	code	-	__fseeko_unlocked __velc_stream_enter __velc_stream_l
 rewinddir	aarch64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
 rewinddir	x86_64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
 rindex	aarch64	core	code	-	strrchr
-rindex	x86_64	core	code	-	-
+rindex	x86_64	core	code	-	strrchr
 rint	aarch64	core	code	-	-
 rint	x86_64	core	code	-	-
 rintf	aarch64	core	code	-	-
