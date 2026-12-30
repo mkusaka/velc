@@ -94,7 +94,7 @@ units = {
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
         "hostent": "growing forward put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
-    "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
+    "aio": (25, {"": "clamped deadline operation waits_for_writes aio_error aio_return visible_status", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
     "netdb": (110, {
         "reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
@@ -117,16 +117,16 @@ units = {
     "gamma80": (1, {"":"gamma80_degree"}),
     "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
-    "regex": (57, {
+    "regex": (58, {
         "": "regfree",
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
-        "bounds": "window char_advance regex_range accum take_result_len gap child wins",
+        "bounds": "scratch window char_advance regex_range accum take_result_len gap child wins",
         "capture": "begin finish extent at_boundary checked slot publish",
         "chars": "class_named Subject::new Subject::byte Subject::load Subject::len Subject::is_a_slice",
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
         "room": "Room::new Room::set put inside copy cut",
     }),
-    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window scale_coefficient space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window scale_coefficient space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint floor_order", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (83, {
         "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
@@ -154,7 +154,7 @@ units = {
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread_unit": (47, {"": "reclaim_range owned_stack_base __velc_equal", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
     "wait": (192, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry destroy", "mutex_steps": "step_is_sound", "mutex_state": "open_mutex on_take record_end retire on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_any unlock_special mutex_unlock unlock_and_stay passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_destroy mtx_unlock"}),
-    "thread_sync_extra": (79, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "pthread_spin_unlock spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver pthread_barrier_init barrier_limit barrier_route barrier_wake"}),
+    "thread_sync_extra": (81, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "pthread_spin_init pthread_spin_destroy pthread_spin_unlock spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver pthread_barrier_init barrier_limit barrier_route barrier_wake"}),
     "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
@@ -981,7 +981,8 @@ def check_file(owner, path, prefix):
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
-            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+            "aio": "aio_error aio_return",
+            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):

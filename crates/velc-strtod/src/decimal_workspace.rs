@@ -19,6 +19,17 @@ fn cell_product(word:u32,factor:u32,carry:u32)->(r:(u32,u32))
     let t=(word as u64)*(factor as u64)+carry as u64;
     ((t%1_000_000_000) as u32,(t/1_000_000_000) as u32)
 }
+// The value is in [q, q+1), strictly above q iff above is set.
+#[inline(always)]
+fn floor_order(q:u128,above:bool,cut:u128)->(r:i32)
+    ensures -1<=r<=1,
+        r<0 <==> q as int+1<=cut,
+        r==0 <==> q==cut && !above,
+        r>0 <==> cut<q || (cut==q && above),
+{
+    if q<cut {-1} else if q==cut && !above {0} else {1}
+}
+
 #[inline(always)]
 fn midpoint(low:u128,high:u128)->(r:u128)
     requires low+2<=high
@@ -222,25 +233,51 @@ impl Power {
         }
         Some(q)
     }
-    pub(super) fn quotient(&self, src: &Source<'_, impl Units + ?Sized>, plus: u32) -> u128 {
-        // Bisecting the full interval tests the same 72 bits, highest first.
+    pub(super) fn quotient(
+        &self,
+        src: &Source<'_, impl Units + ?Sized>,
+        plus: u32,
+    ) -> (u128, bool) {
         let (mut lo, mut hi) = (0, 1u128 << 72);
-        if let Some(approx) = self.estimate(src) {
-            let lower = approx.saturating_sub(1);
-            let upper = approx.saturating_add(2);
-            if upper < hi && self.cmp(src, lower, plus) >= 0 && self.cmp(src, upper, plus) < 0 {
-                (lo, hi) = (lower, upper);
-            }
-        }
+        let mut above = true; // The source is nonzero.
+        let mut guess = self.estimate(src).unwrap_or(0);
+        let mut probes = 3;
         while hi - lo > 1 {
-            let q = midpoint(lo, hi);
-            if self.cmp(src, q, plus) >= 0 {
+            // Try the estimate and its neighbors first. Only a full comparison
+            // moves either bound, including on the way back to bisection.
+            let q = if probes != 0 && lo < guess && guess < hi {
+                probes -= 1;
+                guess
+            } else {
+                probes = 0;
+                midpoint(lo, hi)
+            };
+            let order = self.cmp(src, q, plus);
+            if order >= 0 {
                 lo = q;
+                above = order != 0;
+                guess = q + 1;
             } else {
                 hi = q;
+                guess = q - 1;
             }
         }
-        lo
+        (lo, above)
+    }
+
+    // With an exact power, comparisons at integer cuts follow from the floor
+    // and its remainder. Omitted cells still need the original interval test.
+    pub(super) fn compare_cut(
+        &self,
+        src: &Source<'_, impl Units + ?Sized>,
+        plus: u32,
+        floor: (u128, bool),
+        cut: u128,
+    ) -> i32 {
+        if self.err != 0 {
+            return self.cmp(src, cut, plus);
+        }
+        floor_order(floor.0, floor.1, cut)
     }
 }
 #[cfg(target_arch = "x86_64")]

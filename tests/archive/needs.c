@@ -2,6 +2,7 @@
  * serves, and as little else as it can, since any other function might load the optional one too. */
 #define _GNU_SOURCE
 #include <aio.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
@@ -12,6 +13,7 @@
 #include <pthread.h>
 #include <regex.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,6 +74,38 @@ int main(int argc, char **argv)
 	errno = ENOENT; dprintf(1, "%m\n");
 #endif
 	return 0;
+}
+
+#elif defined DIAGNOSTIC
+static char missing[1024 * 1024];
+struct probe { uintptr_t page; size_t size; };
+
+static void *post(void *arg)
+{
+	struct probe *probe = arg;
+	if (dlsym(RTLD_DEFAULT, missing)) return 0;
+	const char *text = dlerror();
+	if (!text || strlen(text) < sizeof missing - 1) return 0;
+	// Sample the middle of the large mapping, away from the next small allocation.
+	uintptr_t address = (uintptr_t)text + sizeof missing / 2;
+	probe->page = address - address % probe->size;
+	return 0;
+}
+
+int main(int argc, char **argv)
+{
+	long page = sysconf(_SC_PAGESIZE);
+	if (page <= 0) return 1;
+	struct probe probe = {0, (size_t)page};
+	pthread_t thread;
+	memset(missing, 'x', sizeof missing - 1);
+	if (pthread_create(&thread, 0, post, &probe) || pthread_join(thread, 0) || !probe.page) return 2;
+	// musl drains retired buffers on the next diagnostic; velc frees on exit.
+	if (argc > 1 && !strcmp(argv[1], "drain")) {
+		if (dlsym(RTLD_DEFAULT, "missing_diagnostic_probe_symbol") || !dlerror()) return 3;
+	}
+	unsigned char resident;
+	return mincore((void *)probe.page, probe.size, &resident) != -1 || errno != ENOMEM;
 }
 
 #elif defined ATEXIT

@@ -1,12 +1,11 @@
-# Finite hexadecimal mantissa bit cut
+# Finite mantissa bit cuts on x86-64
 
-The shared wide/narrow backend chooses the exact retained bit at the cut
-offset. A sticky bit is true exactly when an earlier bit in its word or a
-nonzero earlier stored word exists. Out-of-range words denote zero and
-the bounded loop never visits missing storage. This proof connects the
-live binary32/64 compatibility route and native binary80 converter to
-the actual bit window; it does not prove the remaining mantissa/ratio
-construction or the whole pinned x87 policy.
+At a supplied index, `cut_words` proves the indexed bit and whether any
+lower bit is set. Out-of-range words denote zero. The binary80 hexadecimal
+reader uses only the sticky bit. It chooses the index and assembles the
+retained prefix in ordinary Rust; the proof does not cover those steps or
+the whole x87 policy. The binary32/64 hexadecimal power-of-two test
+uses `low_bit`, not `cut_words`.
 
 Dropping lower-word sticky contribution was accepted by the former
 unchecked implementation and is rejected by the actual new postcondition.
@@ -20,3 +19,8 @@ shift per omitted word and includes those words in the sticky bit using
 `cut_words` at a word boundary. The proof takes the active length and
 backing words as given. The scaled reader can decline an uncertain
 rounding or range boundary; the full ratio remains intact.
+
+One mutant omits the whole-word shift and another omits only the
+skipped words' sticky contribution. Separately, the live decimal test
+parses 2^192 + 1 at scale zero: only upward rounding advances the double
+above 2^192. The low word is the only source of inexactness.

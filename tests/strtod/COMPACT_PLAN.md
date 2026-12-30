@@ -9,11 +9,14 @@ exponent stays unconsumed for permissive parsing and fails in the
 strict scanner, rather than fabricating an exponent. The actual
 scale subtracts the proven fractional digit count.
 
-Within the compact scale interval [-240,240] the plan constructs
+Within the compatibility scale interval [-315,240] the plan constructs
 canonical positive numerator and denominator (or returns signed zero),
 derives their capacity and first-step quotient bounds, and computes the
 exact normalized integer quotient and residual cell passed to the
-unchanged x87 transport. The composition theorem refers directly to
+unchanged x87 transport. The lower limit is a parameter of the theorem:
+-240 retains the original interval. At -315 the denominator needs at
+most 946 bits, so the same exponent bound [-1265,1264] still holds.
+The composition theorem refers directly to
 the accepted source window's decimal digit value and signed exponent.
 No projected read can take a machine bounds panic. Inf, NaN and hex
 use the bounded reader at every length under the compatibility policy.
@@ -29,8 +32,11 @@ special values, incomplete hex input and a hex tail just above a tie at
 range exercise full and partial nine-digit workspace cells with and
 without a radix point. Longer inputs share a quotient estimate but lie
 below, at and above a binary80 midpoint, with both signs. The workspace
-checks both ends of the estimated interval against the full digit streams
-and falls back to 72-bit bisection. The gate compares all 328 records against the
+checks each search bound against the full digit streams and falls back to
+bisection in the 72-bit interval. For exact powers, `floor_order` proves
+comparison to an integer cut given the floor and a nonzero-remainder bit;
+it does not prove the digit comparison that supplies them. The gate compares
+all 360 records, including exact and inexact inputs with equal floors, against the
 pinned reference in static links and the same PIE.
 
 The original 128 records, 704 width cases, 5600 decimal and 17280 hex

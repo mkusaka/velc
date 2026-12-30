@@ -7,6 +7,7 @@
 
 /* A half-ulp prefix with a nonzero tail, at 99, 100 and 101 input units. */
 #define TEN "0000000000"
+#define ZEROS TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN
 #define MID "1.000000000000000000054210108624275221700372640043497085571289062"
 #define HEX_HEAD "0x1.0000000000000001" TEN TEN TEN TEN TEN TEN TEN "00000"
 static const char *marked[] = {
@@ -16,7 +17,8 @@ static const char *marked[] = {
     "1e-240|!", "1e-241|!", "1e240|!", "1e241|!", "0X1.4p2|!",
     HEX_HEAD "1p0|!", HEX_HEAD "01p0|!", HEX_HEAD "001p0|!",
     "-infinity|!", "nan(payload)|!", "0|x.p2", "0x1|p-",
-    /* Force the workspace and vary the radix point around a nine-digit cell. */
+    /* The e-241 inputs use the compact plan (scales -249, -250, -251).
+       The e241 inputs use the workspace (scale 241). */
     "12.34567891e-241|!", "12.345678912e-241|!", "12.3456789123e-241|!",
     "12345678e241|!", "123456789e241|!", "1234567891e241|!",
     /* A shared 17-digit prefix, with opposite discarded tails. */
@@ -28,7 +30,9 @@ static const char *marked[] = {
     "-" MID "49999999999999999999999999999999999999999999999|!",
     "-" MID "5" TEN TEN TEN TEN "000000|!", "-" MID "5" TEN TEN TEN TEN "000001|!",
     /* Short power, padded input and a late nonzero after the prefix. */
-    "1e300|!", "36893488147419103232." TEN TEN TEN TEN TEN TEN TEN TEN TEN "1|!"
+    "1e300|!", "36893488147419103232." TEN TEN TEN TEN TEN TEN TEN TEN TEN "1|!",
+    /* Equal floors: only the final decimal digit changes the inexact flag. */
+    "1." ZEROS "0|!", "1." ZEROS "1|!", "-1." ZEROS "0|!", "-1." ZEROS "1|!"
 };
 static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 

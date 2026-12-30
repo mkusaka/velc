@@ -97,6 +97,7 @@ for group in "${groups[@]}"; do
             python3 tools/ledger/crosscheck.py "$1/rows.json" "$2" "$(uname -m)" "$1/found.json" "$3"' crosscheck "$work/ledger" "$verus" "$jobs"
         suite record python3 verification/record.py
         suite writes python3 verification/writes.py --wrong
+        suite atomics python3 verification/atomics.py --wrong
         suite structure env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 tools/structure/map.py check "$work/objs"
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
         suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'
@@ -132,6 +133,7 @@ for group in "${groups[@]}"; do
         paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
+        suite fork-trace python3 tests/protocol/fork-trace.py "$musl" "$lib"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic"
         suite crafted python3 -B tests/loader/crafted.py --cc "$musl/bin/musl-gcc" --musl "$musl/lib/libc.so" --velc "$lib/libc.so"
         suite mutation-relink python3 verification/mutation.py relink --verus "$verus" --work "$work/mutation-relink" --objects "$work/objs" --sdk "$work/sdk" --musl "$musl" ;;

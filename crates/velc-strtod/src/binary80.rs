@@ -855,7 +855,7 @@ fn convert80_compact(
     if MUSL_COMPAT {
         let reduced = reduced_x87_precision();
         // Only the short-cell shortcut depends on the precision, not the quotient.
-        let plan = compact_binary80_plan(bytes.compact_source(), strict, reduced);
+        let plan = compact_binary80_plan(bytes.compact_source(), strict, reduced, -315);
         match plan {
             // Non-decimals use the same hex and special-value reader at every length.
             Compact80Plan::Other | Compact80Plan::Fallback => return None,
@@ -982,12 +982,13 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Res
     let mut p = workspace::Power::new();
     p.generate(scale);
 
-    let mut q = p.quotient(&src, 0);
+    let mut floor = p.quotient(&src, 0);
     let mut plus = 0;
     if MUSL_COMPAT && a.sticky {
         // One decimal cell is the uncertainty when we reach the pinned
         // buffer limit. Choose the next cell at a very deep normalization
         // boundary; otherwise use the retained cell's odd marker.
+        let q = floor.0;
         let upper = q.checked_next_power_of_two().unwrap_or(u128::MAX);
         let next = if upper == q {
             upper.saturating_mul(2)
@@ -1005,11 +1006,12 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Res
             plus = u32::from(low & 1 == 0);
         }
         if plus != 0 {
-            q = p.quotient(&src, plus);
+            floor = p.quotient(&src, plus);
         }
     }
     // origin deliberately starts at least one binary place below a
     // full 64-bit significand; q always has at least 65 bits.
+    let q = floor.0;
     let e = scale + (127 - q.leading_zeros() as i32);
     let staged_overflow = if e > EMAX {
         if MUSL_COMPAT
@@ -1026,9 +1028,9 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Res
     let shift = (if MUSL_COMPAT { e } else { e.max(EMIN) }) - 63 - scale;
     let mant = q.checked_shr(shift as u32).unwrap_or(0) as u64;
     let threshold = (mant as u128).checked_shl(shift as u32).unwrap_or(0);
-    let order = p.cmp(&src, threshold + (1u128 << (shift - 1)), plus);
+    let order = p.compare_cut(&src, plus, floor, threshold + (1u128 << (shift - 1)));
     let sticky = !MUSL_COMPAT && a.sticky;
-    let inexact = p.cmp(&src, threshold, plus) != 0 || sticky;
+    let inexact = p.compare_cut(&src, plus, floor, threshold) != 0 || sticky;
     if MUSL_COMPAT {
         let tail = if !inexact {
             0

@@ -16,7 +16,10 @@ use core::{
     ptr,
     sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, Ordering::*},
 };
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_ref},
+};
 
 use velc_base::auxv;
 use velc_base::caller;
@@ -65,13 +68,17 @@ pub struct Aiocb {
 const EAGAIN: i32 = 11;
 const EINVAL: i32 = 22;
 const EINPROGRESS: i32 = 115;
+pub const ERROR_OFFSET: usize = 112;
+pub const RESULT_OFFSET: usize = 120;
 
 }
 const _: () = {
     use core::mem::offset_of;
     assert!(size_of::<SigEvent>() == 64 && size_of::<Aiocb>() == 168);
-    assert!(offset_of!(Aiocb, event) == 32 && offset_of!(Aiocb, error) == 112);
-    assert!(offset_of!(Aiocb, result) == 120 && offset_of!(Aiocb, offset) == 128);
+    assert!(offset_of!(Aiocb, event) == 32 && offset_of!(Aiocb, error) == ERROR_OFFSET);
+    assert!(offset_of!(Aiocb, result) == RESULT_OFFSET && offset_of!(Aiocb, offset) == 128);
+    assert!(size_of::<Tracked<&PointsTo<isize>>>() == 0);
+    assert!(size_of::<Tracked<&PointsTo<AtomicI32>>>() == 0);
 };
 #[repr(C)]
 pub struct Timespec {
@@ -824,19 +831,45 @@ pub unsafe extern "C" fn aio_fsync(op: i32, cb: *mut Aiocb) -> i32 {
     // SAFETY: forwarded contract.
     unsafe { submit(cb, op) }
 }
+verus! {
 /// # Safety
-/// `cb` is a readable control block.
+/// After observing completion, lend only the aligned initialized result field;
+/// it must remain readable and unchanged during this call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn aio_return(cb: *mut Aiocb) -> isize {
-    // SAFETY: caller contract.
-    unsafe { (*cb).result }
+pub unsafe extern "C" fn aio_return(cb: *mut Aiocb,
+    Tracked(result): Tracked<&PointsTo<isize>>) -> (r: isize)
+    requires cb@.addr + RESULT_OFFSET <= usize::MAX, result.is_init(),
+        result.ptr() == cb.with_addr((cb@.addr + RESULT_OFFSET) as usize) as *mut isize,
+    ensures r == result.value(),
+{
+    *ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result))
 }
+
 /// # Safety
-/// `cb` is a readable control block.
+/// Lend only the live aligned initialized atomic status field for this call.
+/// The operation may update its status atomically while it is being read.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn aio_error(cb: *const Aiocb) -> i32 {
-    // SAFETY: caller contract.
-    unsafe { (*cb).error.load(Acquire) & 0x7fff_ffff }
+pub unsafe extern "C" fn aio_error(cb: *const Aiocb,
+    Tracked(status): Tracked<&PointsTo<AtomicI32>>) -> (r: i32)
+    requires cb@.addr + ERROR_OFFSET <= usize::MAX, status.is_init(),
+        status.ptr() == cb.with_addr((cb@.addr + ERROR_OFFSET) as usize) as *mut AtomicI32,
+    ensures 0 <= r,
+{
+    let field = ptr_ref(cb.with_addr(cb.addr() + ERROR_OFFSET) as *const AtomicI32, Tracked(status));
+    visible_status(field.load(Acquire))
+}
+
+#[inline(always)]
+fn visible_status(raw: i32) -> (r: i32)
+    ensures 0 <= r, r == raw & 0x7fff_ffff,
+{
+    assert(raw & 0x7fff_ffffi32 >= 0) by(bit_vector);
+    raw & 0x7fff_ffff
+}
 }
 
 /// Whether a handler that asks for interruption was ever installed. The
