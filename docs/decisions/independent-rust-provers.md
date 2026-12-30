@@ -10,9 +10,10 @@ No third proof backend is required by this decision.
 
 ## What we tried
 
-On a four-core Ubuntu 24.04 runner, the historical trial installed each pinned
-revision and tried a `no_std` function with a borrowed byte slice, indexing,
-a length-driven loop and `u8::wrapping_add`. No raw pointers.
+On a four-core Ubuntu 24.04 runner, the trial attempted setup at pinned
+revisions. Where it reached a subset check, it used a `no_std` function with a
+borrowed byte slice, indexing, a length-driven loop and `u8::wrapping_add`.
+No raw pointers.
 No size cap or unrolling was set. This probe says nothing about raw pointers,
 full-core support or functional correctness. Times below are cold phase times.
 

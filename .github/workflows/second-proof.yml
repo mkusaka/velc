@@ -5,12 +5,14 @@ on:
     paths:
       - 'crates/velc-mb/src/**'
       - 'verification/second/**'
+      - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
   pull_request:
     branches: [main]
     paths:
       - 'crates/velc-mb/src/**'
       - 'verification/second/**'
+      - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
 permissions:
   contents: read

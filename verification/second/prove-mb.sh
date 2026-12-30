@@ -17,8 +17,11 @@ stage() {
 }
 stage > "$tmp/checked.rs"
 "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
-"$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
-cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+same_source() {
+    "$exporter" --prusti "$1" two three > "$tmp/proof-fns.rs" || return 2
+    cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+}
+same_source "$tmp/checked.rs"
 echo 'PASS checked Rust matches shipped two and three'
 
 cd "$tmp"
@@ -49,13 +52,33 @@ if text.count(old) != 1:
     raise SystemExit(f'stale proof control: {name}')
 Path(f'{name}.rs').write_text(text.replace(old, new))
 PY
+    if [[ $name == two_body ]]; then
+        if same_source "$name.rs"; then
+            echo 'source check accepted a changed annotated body' >&2
+            return 1
+        else
+            # Exit 1 is a difference; an exporter/IO failure is not a control.
+            [[ $? == 1 ]]
+        fi
+        echo 'PASS annotated source comparison refused the changed body'
+    fi
     if check "$name.rs" > "$name.log" 2>&1; then
         echo "wrong version passed: $name" >&2
         return 1
     fi
     cat "$name.log"
-    grep -Ei 'Prusti: verification error.*postcondition' "$name.log"
-    echo "PASS proof refused: $name"
+    local line
+    line=$(awk -v fn="${name%_*}" '
+        /^#\[prusti_contracts::ensures\(/ { post = NR }
+        $1 == "fn" && $2 == fn { print post; exit }
+    ' "$name.rs")
+    [[ -n $line ]]
+    awk -v span="$name.rs:$line:" '
+        /^error: \[Prusti: verification error\] postcondition might not hold/ { post = 1; next }
+        post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
+        END { exit !found }
+    ' "$name.log"
+    echo "PASS proof refused at its postcondition: $name"
 }
 wrong two_body 'b<=191' 'b<191'
 wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
