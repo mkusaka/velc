@@ -583,21 +583,19 @@ pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
     0
 }
 
-}
-
+/// The caller gives back the unique holder for this word and thread.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Pointer names a live native spinlock held by the caller.
-pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
-    // SAFETY: the caller's promise, and once in this call from C.
-    let ((a, inv), comer) = unsafe { (live_spin(p), seen::comer()) };
-    // The caller owns the lock, from a call that got it. So this is the only place
-    // that makes an owner, once for each unlock.
-    spin_give_back(a, inv, Tracked::assume_new(), comer);
+extern "C" fn pthread_spin_unlock(a: &AtomicU32, inv: Tracked<&Spin>,
+    holder: Tracked<Holder>, comer: Tracked<Comer>) -> (r: i32)
+    requires spins(a, inv@), came(comer@), has_spin(holder@, comer@.body.eyes, inv@),
+    ensures r == 0,
+{
+    spin_give_back(a, inv, holder, comer);
     0
 }
 
-verus! {
 /// Returns as the owner of the gate of a barrier, with the desk.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]

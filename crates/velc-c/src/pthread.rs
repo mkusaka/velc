@@ -117,19 +117,24 @@ unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr, headers: Tracked<IsExp
     0
 }
 core::arch::global_asm!(".hidden __velc_attr_init");
-/// # Safety
-/// Input names a writable native attribute object.
+
+verus! {
+/// As for pthread_attr_init, the caller lends the slot and startup exposes the headers.
 #[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_getattr_default_np")]
-pub unsafe extern "C" fn pthread_getattr_default_np(
-    a: *mut ThreadAttr,
-    headers: Tracked<IsExposed>,
-) -> i32 {
-    unsafe {
-        a.write(live_defaults(headers));
-    }
-    0
+pub extern "C" fn pthread_getattr_default_np(a: *mut ThreadAttr, Tracked(p): Tracked<&mut PointsTo<ThreadAttr>>,
+    headers: Tracked<IsExposed>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(),
+            final(p).value().stack >= 131072, final(p).value().end == 0,
+            final(p).value().detach == 0, final(p).value().inherit == 0,
+            final(p).value().policy == 0, final(p).value().priority == 0,
+            final(p).value().reserved@ == seq![0i32,0,0,0],
+{
+    write_defaults(a, live_defaults(headers), Tracked(p))
+}
 }
 /// # Safety
 /// Input names a complete readable initialized native attribute object,

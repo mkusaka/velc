@@ -3942,7 +3942,8 @@
     "anchors": [
       "thread_sync_extra::spin_wait",
       "thread_sync_extra::spin_try",
-      "thread_sync_extra::spin_give_back"
+      "thread_sync_extra::spin_give_back",
+      "thread_sync_extra::pthread_spin_unlock"
     ],
     "property": "Every interleaving of the atomic operations keeps at most one owner; a lock and a successful trylock return as that owner.",
     "trust": "A live initialized lock, unlock only by the owner, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
@@ -7744,6 +7745,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "confquery::getpagesize",
       "confquery::page_size",
       "confquery::table_limit"
     ],
@@ -9376,6 +9378,9 @@
     "classification": "checked-logic",
     "anchors": [
       "thread::attributes::init_thread",
+      "c::pthread::pthread_getattr_default_np",
+      "c::pthread::write_defaults",
+      "thread::attributes::live_defaults",
       "thread::attributes::normal_default",
       "thread::attributes::default_parts",
       "thread::attributes::default_word",
@@ -10061,7 +10066,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread_meta::reference_disposition::concurrency_result"
+      "thread_meta::reference_disposition::concurrency_result",
+      "thread_meta::reference_disposition::pthread_setconcurrency"
     ],
     "property": "Exact signed i32 partition: EINVAL below zero, success for zero, and EAGAIN above zero.",
     "trust": "Linux x86_64 errno constants and native C ABI.",

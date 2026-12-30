@@ -10,7 +10,15 @@ fn spin() {
     unsafe {
         match kani::any::<u8>() {
             0 => assert!(pthread_spin_init(p, kani::any()) == 0 && word[0] == 0),
-            1 => assert!(pthread_spin_unlock(p) == 0 && word[0] == 0),
+            1 => assert!(
+                pthread_spin_unlock(
+                    &*p,
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                ) == 0
+                    && word[0] == 0
+            ),
             2 => assert!(pthread_spin_destroy(p) == 0 && word[0] == old),
             3 => {
                 kani::assume(old == 0 || old == 16);

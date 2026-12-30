@@ -94,9 +94,14 @@ pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> usize 
     }
     total
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn getpagesize() -> i32 {
+pub extern "C" fn getpagesize() -> (r: i32)
+    ensures r > 0,
+{
     page_size(auxv::find(6).0)
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getdtablesize() -> i32 {
