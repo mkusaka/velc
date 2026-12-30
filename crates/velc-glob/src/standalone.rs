@@ -16,7 +16,7 @@ mod path;
 mod system;
 mod tree;
 use caller::{Room, Text};
-use lists::{Matches, discard_matches};
+use lists::{Matches, append_match, discard_matches};
 use path::{MAX, Path};
 use system::{ErrFn, Handler, Report};
 verus! {
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn glob(
     }
     if found.count() == 0 {
         if flags & NOCHECK != 0 {
-            if !found.append(pattern, false) {
+            if !append_match(&mut found, pattern, false) {
                 return NOSPACE;
             }
         } else if res == 0 {

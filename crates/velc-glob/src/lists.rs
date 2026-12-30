@@ -123,7 +123,8 @@ impl Matches {
     {self.count}
     /// Append a copy of this name, with a slash if there is none at its end and it is
     /// to be marked. False if there is no memory.
-    pub fn append(&mut self,name:&[u8],mark:bool)->(r:bool)
+    #[inline(always)]
+    fn append(&mut self,name:&[u8],mark:bool)->(r:bool)
         requires old(self).wf()
         ensures final(self).wf(),r ==> final(self).len()==old(self).len()+1,!r ==> final(self).len()==old(self).len()
     {
@@ -226,6 +227,17 @@ pub(super) fn discard_matches(found:Matches)
     requires found.wf()
 {
     found.discard();
+}
+
+// On x86-64 share the allocation path between traversal and GLOB_NOCHECK.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+pub(super) fn append_match(found:&mut Matches,name:&[u8],mark:bool)->(r:bool)
+    requires old(found).wf()
+    ensures final(found).wf(),r ==> final(found).len()==old(found).len()+1,
+        !r ==> final(found).len()==old(found).len()
+{
+    found.append(name,mark)
 }
 
 /// Bytes whose values are lost.

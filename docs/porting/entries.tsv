@@ -1963,7 +1963,7 @@ getwchar_unlocked	x86_64	stdio	code	getwchar	__velc_stdin_data fgetwc
 getxattr	aarch64	xattr	code	-	!system-call __errno_location
 getxattr	x86_64	xattr	code	-	!system-call __errno_location
 glob	aarch64	glob	code	-	!pointer-call __errno_location closedir fnmatch free malloc memcpy memset qsort readdir realloc strlen velc_glob::home velc_glob::order velc_glob::tree::visit
-glob	x86_64	glob	code	-	!pointer-call __errno_location closedir fnmatch free malloc memcpy memset qsort readdir realloc strlen velc_glob::home velc_glob::lists::discard_matches velc_glob::order velc_glob::tree::visit
+glob	x86_64	glob	code	-	!pointer-call __errno_location closedir fnmatch free malloc memcpy memset qsort readdir realloc strlen velc_glob::home velc_glob::lists::append_match velc_glob::lists::discard_matches velc_glob::order velc_glob::tree::visit
 globfree	aarch64	glob	code	-	free
 globfree	x86_64	glob	code	-	free
 gmtime	aarch64	civil	code	-	__errno_location velc_civil::SAVED_TM velc_civil::tm_at
