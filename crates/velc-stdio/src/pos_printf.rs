@@ -150,12 +150,12 @@ pub(super) fn takes_errno(c:u8,len:u8)->(r:bool)
     ensures r == (c == b'm' && len == PLAIN),
 { c == b'm' && len == PLAIN }
 
-spec fn plain_argument(c:u8)->bool {
+pub(super) open spec fn plain_argument(c:u8)->bool {
     matches!(c,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'c'|b's'|b'p'|b'n'|b'C'|b'S'|
         b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')
 }
 
-fn takes_plain(c:u8)->(r:bool)
+pub(super) fn takes_plain(c:u8)->(r:bool)
     ensures r==plain_argument(c),
 {
     super::conversion(c,PLAIN)!=0 || super::is_float(c) || matches!(c,b'n'|b'C'|b'S')

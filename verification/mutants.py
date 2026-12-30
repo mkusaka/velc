@@ -931,6 +931,8 @@ ROWS = [
     ("stdio", "stdio.rs", "write", "Err(e)=>Err(e),", "Err(_)=>Ok(()),"),
     # The parts of an integer, and the sizes of a conversion.
     ("stdio", "stdio.rs", "read", "if left {flags|=LEFT;}\n            w", "given as usize"),
+    ("stdio", "stdio.rs", "read", "input.pop();\n            return Ok(Self", "return Ok(Self"),
+    ("stdio", "stdio.rs", "read", "prec:None,len:PLAIN,conv:c", "prec:Some(0),len:PLAIN,conv:c"),
     ("stdio", "stdio.rs", "placed", "if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}", "if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}"),
     ("stdio", "stdio.rs", "sign", "if negative {&[b'-']}", "if negative {&[b'+']}"),
     ("stdio", "stdio.rs", "sign", "self.conv==b'x' && self.flags&ALT!=0", "self.conv==b'x'"),

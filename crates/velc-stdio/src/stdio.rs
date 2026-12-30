@@ -204,7 +204,15 @@ impl Spec {
         ensures
             final(input).rest().len()<=old(input).rest().len(),
             r matches Ok(sp) ==> sp.fits(),
+            pos_printf::plain_argument(old(input).rest().push(0u8)[0]) ==> (
+                final(input).rest()==old(input).rest().skip(1) &&
+                r==Ok::<Self,i32>(Self{flags:0,width:0,prec:None,len:PLAIN,conv:old(input).rest().push(0u8)[0]})),
     {
+        let c=input.peek();
+        if pos_printf::takes_plain(c) {
+            input.pop();
+            return Ok(Self{flags:0,width:0,prec:None,len:PLAIN,conv:c});
+        }
         let mut flags=input.flags();
         let width=if input.peek()==b'*' {
             input.pop();
