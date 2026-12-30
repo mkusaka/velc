@@ -3079,8 +3079,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
-    ("core", STRING + "wide.rs", "wcslen", "forward(s,0,Tracked(ma)", "forward(s,1,Tracked(ma)"),
-    ("core", STRING + "wide.rs", "search", "forward(p,key,Tracked(ma)", "forward(p,0,Tracked(ma)"),
+    ("core", STRING + "wide.rs", "wcslen", "forward::<4>(s,0,Tracked(ma)", "forward::<4>(s,1,Tracked(ma)"),
+    ("core", STRING + "wide.rs", "find", "forward::<3>(p,key,Tracked(ma)", "forward::<3>(p,0,Tracked(ma)"),
     ("core", STRING + "verified_scan.rs", "find_last/2", "if r == 16 {", "if r >= 15 {"),
     ("core", STRING + "verified_scan.rs", "find_last/2", "if c == 0 {", "if c == 1 {"),
     ("core", STRING + "verified_scan.rs", "find_last/2", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),

@@ -1297,8 +1297,8 @@ crates/velc-string/src/wide.rs:copying:unsafe-block:9a073721eb	6041011bdc	A	veru
 crates/velc-string/src/wide.rs:copying:unsafe-fn:63ea0c9d3f	6041011bdc	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:copying_end:unsafe-block:40a25a6ede	7eeb39832f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:copying_end:unsafe-fn:29ba35a150	7eeb39832f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:find:unsafe-block:26abf5a25d	c3a35dc86d	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	c3a35dc86d	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:find:unsafe-block:26abf5a25d	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	76df52101c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_short:unsafe-fn:1aab123af5	76df52101c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-block:f8180217e3	6dd3023276	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -1309,7 +1309,7 @@ crates/velc-string/src/wide.rs:length:unsafe-fn:9d69f6ad98	e56ccfa6bb	A	verus: p
 crates/velc-string/src/wide.rs:move4:external-body:8486b4005e	8486b4005e	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/wide.rs:move4:unsafe-block:21e88b5d92	8486b4005e	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/wide.rs:move4:unsafe-fn:f58b3e47da	8486b4005e	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
-crates/velc-string/src/wide.rs:search:unsafe-fn:30300de45a	58f486c30d	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:search:unsafe-fn:30300de45a	8d73e26e69	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_move:unsafe-block:d73049031c	70ee4a795c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_move:unsafe-fn:d924e180aa	70793ec33f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_move:unsafe-fn:d924e180aa~2	70ee4a795c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -1357,9 +1357,9 @@ crates/velc-string/src/wide.rs:wcscpy:ghost-assume-new:7e8e0630fc	1898bda1d5	D	b
 crates/velc-string/src/wide.rs:wcscpy:tracked-assume-new:1832e9435f	1898bda1d5	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
 crates/velc-string/src/wide.rs:wcscpy:tracked-assume-new:1832e9435f~2	1898bda1d5	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
 crates/velc-string/src/wide.rs:wcscpy:unsafe-block:168d09f202	1898bda1d5	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
-crates/velc-string/src/wide.rs:wcslen:unchecked-attribute:97c96095f0	97c96095f0	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-string/src/wide.rs:wcslen:unsafe-fn:ca603fad2a	97c96095f0	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends a terminated wide view
-crates/velc-string/src/wide.rs:wcslen:unsafe-block:3b88e12a1b	97c96095f0	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
+crates/velc-string/src/wide.rs:wcslen:unchecked-attribute:5ecea13f40	5ecea13f40	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-string/src/wide.rs:wcslen:unsafe-fn:ca603fad2a	5ecea13f40	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends a terminated wide view
+crates/velc-string/src/wide.rs:wcslen:unsafe-block:3b88e12a1b	5ecea13f40	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
 crates/velc-string/src/wide.rs:wcsncmp:ghost-assume-new:7e8e0630fc	c57620681c	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
 crates/velc-string/src/wide.rs:wcsncmp:ghost-assume-new:7e8e0630fc~2	c57620681c	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
 crates/velc-string/src/wide.rs:wcsncmp:tracked-assume-new:1832e9435f	c57620681c	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
