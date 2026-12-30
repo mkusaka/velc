@@ -44,7 +44,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-regex/src/standalone.rs": "regfree",
     "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
-    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
+    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
@@ -73,7 +73,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-stdio/src/stream_lock.rs": "contended enter kernel_tid leave",
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
     "crates/velc-thread_unit/src/standalone.rs": "__velc_equal",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
     "crates/velc-cryptsha512/src/standalone.rs": "__crypt_sha512",
@@ -466,7 +466,7 @@ def inspect(path, data):
                 name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll", "wcscoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
-                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "stpcpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "strxfrm_l", "stpcpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
                     raise ValueError(f"unexpected scan marking in {path}: {name}")
             elif first.strip() not in {

@@ -264,6 +264,9 @@ def main():
         failed.append("the cutter: a hook that nothing loads")
     except ValueError:
         pass
+    unaware = {**objects, "dl": forget(objects["dl"], "__velc_dl_thread_cleanup", "__velc_dl_post")}
+    attempt("a diagnostic without the cleanup of its thread", split_unit.archive(unaware, serve=False), units=unaware,
+            about="a program with __velc_dl_post does not get the hook __velc_dl_thread_cleanup")
     # The unwind table of a member. Without its padding a linker would put the end of the table behind it.
     def table(edit):
         def new(blob):
