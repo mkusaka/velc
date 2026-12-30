@@ -762,11 +762,13 @@ impl Source for Reader<'_> {
     #[inline(always)]
     fn byte(&self, i: usize) -> u8 {
         proof { use_type_invariant(self); }
+        let _ = self.bytes.len(); // The slice length fits usize, unlike an arbitrary Seq length.
         at(self.bytes, self.used + i)
     }
     #[inline(always)]
     fn consume(&mut self, n: usize) {
         proof { use_type_invariant(&*self); }
+        let _ = self.bytes.len();
         self.used += n;
         assert(self.unread() =~= old(self).unread().skip(n as int));
     }
