@@ -58,27 +58,17 @@ unsafe fn small(c: &mut Span, b: u8)
         proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, 0, b)); }
         return;
     }
-    // SAFETY: each pair covers exactly n bytes, including the scalar case.
+    // SAFETY: in each branch two windows of the width cover exactly n bytes.
     unsafe {
         if n >= 16 {
-            if n <= 32 { unlikely(); pair(c, 0, n, 16, b) }
-            else if n <= 64 { unlikely(); pair(c, 0, n, 32, b) }
-            else { unlikely(); pair(c, 0, n, 64, b) }
-        } else if n >= 8 { unlikely(); pair(c, 0, n, 8, b) }
-        else if n >= 4 { pair(c, 0, n, 4, b) }
-        else {
             unlikely();
-            // The first, middle and last byte are exactly the two windows.
-            proof {
-                assert(1 <= n <= 3);
-                assert(0 <= n / 2 < n);
-                assert forall |i: int| #[trigger] super::transfer::covered(n, (1 + n / 2) as usize, i)
-                    == (i == 0 || i == n / 2 || i == n - 1) by {
-                    if 0 < i < n - 1 { assert(n == 3 && i == 1); }
-                }
-            }
-            pair(c, 0, n, 1 + n / 2, b)
-        }
+            if n <= 32 { unlikely(); pair(c, 0, n, 16, b) }
+            else if n <= 64 { pair(c, 0, n, 32, b) }
+            else { unlikely(); pair(c, 0, n, 64, b) }
+        } else if n >= 4 {
+            if n >= 8 { pair(c, 0, n, 8, b) } else { unlikely(); pair(c, 0, n, 4, b) }
+        } else if n >= 2 { pair(c, 0, n, 2, b) }
+        else { pair(c, 0, n, 1, b) }
     }
 }
 

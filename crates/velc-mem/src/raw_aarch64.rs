@@ -96,15 +96,6 @@ pub(super) unsafe fn copy_rep(dst: *mut u8, src: *const u8, n: usize) {
 /// Write a repeated unsigned byte at the endpoints of a bounded interval.
 #[inline(always)]
 pub(super) unsafe fn set_pair(dst: *mut u8, len: usize, width: usize, value: u8) {
-    if len < 4 {
-        // SAFETY: for 1..=3 the first, middle and last bytes cover the interval.
-        unsafe {
-            asm!("strb {v:w}, [{d}]", "strb {v:w}, [{d}, {m}]", "strb {v:w}, [{d}, {e}]",
-                 d = in(reg) dst, m = in(reg) len / 2, e = in(reg) len - 1, v = in(reg) u32::from(value),
-                 options(nostack, preserves_flags));
-        }
-        return;
-    }
     macro_rules! windows {
         ($($line:literal),+) => {
             // SAFETY: both endpoint windows are in bounds; no alignment is assumed.

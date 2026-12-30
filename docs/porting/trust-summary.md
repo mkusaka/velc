@@ -8,7 +8,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 
 | shipped code, kind | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| asm | 5 | 66 | 277 | 71 | 282 |
+| asm | 5 | 65 | 277 | 70 | 282 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
 | external-body | 496 | 20 | 12 | 516 | 508 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
@@ -18,19 +18,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | no-decreases | 44 | 0 | 0 | 44 | 44 |
 | tracked-assume-new | 201 | 0 | 1 | 201 | 202 |
 | unchecked-attribute | 149 | 0 | 0 | 149 | 149 |
-| unsafe-block | 2967 | 192 | 299 | 3159 | 3266 |
+| unsafe-block | 2967 | 191 | 299 | 3158 | 3266 |
 | unsafe-extern | 159 | 11 | 6 | 170 | 165 |
 | unsafe-fn | 1603 | 108 | 70 | 1711 | 1673 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5856 | 421 | 736 | 6277 | 6592 |
+| **all** | 5856 | 419 | 736 | 6275 | 6592 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unsafe-block | 2967 | 192 | 299 | 3159 | 3266 |
+| unsafe-block | 2967 | 191 | 299 | 3158 | 3266 |
 | unsafe-extern | 159 | 11 | 6 | 170 | 165 |
 | unsafe-fn | 1603 | 108 | 70 | 1711 | 1673 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 4739 | 311 | 375 | 5050 | 5114 |
+| **all** | 4739 | 310 | 375 | 5049 | 5114 |
 
 Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test, unsafe-block: 8.
 
@@ -43,8 +43,8 @@ Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test,
 | model only | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 |
 | external_body trusted | 6 | 1 | 0 | 0 | 26 | 81 | 0 | 0 | 9 | 10 | 1 | 5 | 321 | 0 | 460 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 1 | 0 | 1 | 1 | 20 | 486 | 38 | 2 | 37 | 195 | 133 | 2 | 2497 | 78 | 3491 |
-| **all** | 424 | 37 | 1 | 1 | 75 | 629 | 38 | 2 | 76 | 206 | 138 | 13 | 3332 | 78 | 5050 |
+| unverified | 1 | 0 | 1 | 1 | 20 | 486 | 38 | 2 | 37 | 195 | 133 | 2 | 2496 | 78 | 3490 |
+| **all** | 424 | 37 | 1 | 1 | 75 | 629 | 38 | 2 | 76 | 206 | 138 | 13 | 3331 | 78 | 5049 |
 
 Whether a proof is possible, against what is proven:
 
@@ -52,7 +52,7 @@ Whether a proof is possible, against what is proven:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 537 | 11 | 0 | 47 | 0 | 138 | 733 |
 | other | 3 | 4 | 4 | 81 | 0 | 723 | 815 |
-| boundary | 389 | 149 | 2 | 332 | 0 | 2545 | 3417 |
+| boundary | 389 | 149 | 2 | 332 | 0 | 2544 | 3416 |
 | unknown | 0 | 0 | 0 | 0 | 0 | 85 | 85 |
 
 Provable with Verus and not proven: 196.
@@ -82,11 +82,11 @@ Provable with Verus and not proven: 184.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 1812 by machine (78 of them unknown), 3562 by reading, 51 after an attempted proof.
+Classes of shipped unsafe code: 1811 by machine (78 of them unknown), 3562 by reading, 51 after an attempted proof.
 
 No safety condition is written: unsafe-block 978, unsafe-extern 174, unsafe-fn 390, unsafe-impl 3.
 
-Every `unsafe` keyword in `crates/`: attribute 1551, function type 56, unsafe-block 3466, unsafe-extern 176, unsafe-fn 1781, unsafe-impl 10; 7040 in all.
+Every `unsafe` keyword in `crates/`: attribute 1551, function type 56, unsafe-block 3465, unsafe-extern 176, unsafe-fn 1781, unsafe-impl 10; 7039 in all.
 
 Rust files in no unit: none.
 
