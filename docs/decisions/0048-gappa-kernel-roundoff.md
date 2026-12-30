@@ -1,4 +1,6 @@
-# Keep Gappa's selected binary64 roundoff bounds on demand
+# 0048: Keep Gappa's selected binary64 roundoff bounds on demand
+
+**2026-12-31 · Adopted**
 
 Bit-for-bit comparison against musl can miss an error shared by both libraries.
 We translated selected arithmetic graphs from the shipped Rust into Gappa 1.4.1
@@ -12,7 +14,8 @@ exact binary64 coefficients. No tool output is linked into the library.
 
 The error is `rounded evaluation - exact real evaluation of the same graph`.
 Each rounded primitive uses binary64 round-to-nearest, ties-to-even. The intervals
-are real input intervals; they include all binary64 values in them. These are strict subdomains, not claims of full dispatch coverage. Inputs
+are real input intervals; they include all binary64 values in them.
+The domains are selected, not claims of full dispatch coverage. Inputs
 are direct inputs (`erf` and the two trig kernels) or already reduced arguments
 and named intermediate values.
 

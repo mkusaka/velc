@@ -61,3 +61,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0045 Model the comparison masks at the assembly boundary](0045-x86-comparison-masks.md) | Adopted | Kani checks the wrappers over a model that native tests compare with SSE2 and AVX2. |
 | 2026-12-31 | [0046 Do not isolate the heap proof with spinoff_prover](0046-verus-features.md) | Trial not adopted | Mixed cost on the two CPUs; lists which newer verifier features are used and which could help. |
 | 2026-12-31 | [0047 Try SLEIGH as the decoder of the byte checks](0047-sleigh-decoder-trial.md) | Trial not adopted | It decoded the restorers and `strlen` right, but lifting is not yet a check of a contract; the small SMT models stay the gate. |
+| 2026-12-31 | [0048 Bound the roundoff of selected math kernels with Gappa](0048-gappa-kernel-roundoff.md) | Adopted | Seven strict subdomains, on demand; it covers the evaluation of the graph, not approximation or reduction. |

@@ -26,6 +26,7 @@ their controls and costs.
 | Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)) | Pushes to `main` and a work branch, and pull requests to `main`, that touch the paths listed in the [workflow](../.github/workflows/second-proof.yml) (the crate, the proof, the toolchain) |
 | Alive2 | Does LLVM's optimized IR refine its input? | [`verification/alive2-arm.sh`](../verification/alive2-arm.sh): three loop-free ctype functions on AArch64; not MIR, not the assembly ([0040](decisions/0040-alive2-ctype.md)) | On demand |
 | Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): `rt_sigreturn`, the cancellation gate, `vfork` and `strlen` on both CPUs, `memset` on AArch64, each within the premises that its section names ([0036](decisions/0036-assembly-byte-model.md)) | [Full workflow](../.github/workflows/ci.yml), on the libraries that it built |
+| Gappa | Does the rounded evaluation of a kernel stay within a stated error of its exact value? | [`kernel-roundoff.py`](../verification/real-math/kernel-roundoff.py): seven graphs of binary64 kernels over selected domains; not approximation, reduction or full dispatch ([0048](decisions/0048-gappa-kernel-roundoff.md)) | On demand, on AArch64 |
 | Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)) | On demand |
 
 The following are still trial questions, not checks of this tree. When a trial
@@ -43,7 +44,7 @@ are historical evidence, not a repository herd7 runner.
 | Miri | Does executed unsafe Rust violate the interpreter's aliasing, provenance, initialization or race rules? |
 | Aeneas and Lean | Can a larger kernel than Prusti takes be extracted and proved? An extraction alone proves nothing. |
 | cvc5 | Can a second solver discharge the same obligations? This does not independently validate their encoding. |
-| Gappa | Does a numeric kernel meet a stated rounding-error bound under the chosen domains and rounding model? |
+
 
 ## Order of work
 
