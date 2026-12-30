@@ -83,7 +83,7 @@ static void default_fdopen(void){
   dprintf(1,"fdopen pipe closed %d\n",current(p[0]));
   check(close(p[0])==0,"fdopen owned read descriptor");
 }
-/* The bytes that come within two seconds: up to `most`, or fewer if the other end closes.
+/* The bytes that come within two seconds: up to `most`.
  * A terminal hands on one write in parts, so one poll and one read can miss some. */
 static size_t arrive(int fd,unsigned char *to,size_t most) {
   struct timespec from,now;
@@ -99,7 +99,6 @@ static size_t arrive(int fd,unsigned char *to,size_t most) {
     if(state==0)break;
     ssize_t n=read(fd,to+got,most-got);
     if(n<0&&errno==EINTR)continue;
-    if(n==0||(n<0&&errno==EIO))break;
     check(n>0,"terminal read");
     got+=(size_t)n;
   }
@@ -122,8 +121,12 @@ static void terminal(void) {
   size_t n=arrive(root,bytes_,10);
   check(n==10&&memcmp(bytes_,"terminal\r\n",10)==0,"terminal flushed newline");
   puts("fdopen terminal newline 10");
+  int keep=dup(slave);
+  check(keep>=0,"keep terminal open across fclose");
   check(fclose(f)==0,"close private terminal");
-  check(arrive(root,bytes_,sizeof bytes_)==0,"nothing behind the newline");
+  check(write(keep,"END",3)==3,"mark terminal output");
+  check(arrive(root,bytes_,3)==3&&!memcmp(bytes_,"END",3),"nothing behind the newline");
+  check(close(keep)==0,"close terminal slave");
   check(close(root)==0,"close other terminal end");
 }
 int main(int argc,char **argv){
