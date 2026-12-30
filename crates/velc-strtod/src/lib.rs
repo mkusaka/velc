@@ -2992,8 +2992,8 @@ impl<const N: usize> Big<N> {
     }
     // Share repeated limb loops in the fallback instead of duplicating them at each cut.
     #[inline(never)]
-    fn append(&mut self, base: u32, d: u64) {
-        self.n = append_words(&mut self.d, self.n, u64::from(base), d).0;
+    fn append(&mut self, base: u64, d: u64) {
+        self.n = append_words(&mut self.d, self.n, base, d).0;
     }
     fn cut_bits(&self, k: usize) -> (bool, bool) {
         cut_words(&self.d, k)
@@ -3405,7 +3405,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                     }
                     last = p + 1;
                     if hex || BUILD_DECIMAL {
-                        n.append(base, d as u64);
+                        n.append(u64::from(base), d as u64);
                     }
                     kept = lexer_generic_keep(kept, max, removed);
                 } else {
@@ -3704,7 +3704,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             } else {
                 (1, 5)
             };
-            side.n = append_words(&mut side.d, side.n, factor, 0).0;
+            side.append(factor, 0);
             power -= step;
         }
     }
@@ -3748,7 +3748,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             let (guard_width, exclude_boundary) = guard_shape(a.negative, mode, q, cmp);
             let mut envelope = d.clone();
             if guard_width != 1 {
-                envelope.append(guard_width, 0);
+                envelope.append(u64::from(guard_width), 0);
             }
             let guard = delta.shift(64);
             let exact_guard_boundary = if exclude_boundary {
