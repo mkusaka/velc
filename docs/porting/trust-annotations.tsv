@@ -1074,12 +1074,13 @@ crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:c4bfc4ddc0	e6b0c2c9
 crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:d3378c4f14	e6b0c2c94f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:df16d83f03	e6b0c2c94f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-fn:c154180b8d	e6b0c2c94f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:copy_string:unsafe-fn:144ab4bdc8	dcf2c8d4bf	A	verus: proven here			high	reading	both extents cover the first zero and the whole prefix
-crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:29bb07ab48	dcf2c8d4bf	A	verus: proven here			high	reading	the unpadded copy is within both extents
-crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:a0f4176b94	dcf2c8d4bf	A	verus: proven here			high	reading	the initial copy stops at the first zero or eight bytes
-crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:6161b42115	dcf2c8d4bf	A	verus: proven here			high	reading	the aligned block stays in the page of a promised byte under I16
-crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:5399ec5144	dcf2c8d4bf	A	verus: proven here			high	reading	the index is in the readable extent
-crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:172e7c69f7	dcf2c8d4bf	A	verus: proven here			high	reading	the index is in the writable extent
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-fn:144ab4bdc8	3dc98bf27e	A	verus: proven here			high	reading	both extents cover the first zero and the whole prefix
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:29bb07ab48	3dc98bf27e	A	verus: proven here			high	reading	the unpadded copy is within both extents
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:c7f6ba3f2d	3dc98bf27e	A	verus: proven here			high	reading	the aligned first block contains the first source byte under I16
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:a0f4176b94	3dc98bf27e	A	verus: proven here			high	reading	the initial copy stops at the first zero or eight bytes
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:6161b42115	3dc98bf27e	A	verus: proven here			high	reading	the aligned block stays in the page of a promised byte under I16
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:5399ec5144	3dc98bf27e	A	verus: proven here			high	reading	the index is in the readable extent
+crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:172e7c69f7	3dc98bf27e	A	verus: proven here			high	reading	the index is in the writable extent
 crates/velc-string/src/verified_copy.rs:copy:unsafe-block:0e61d3f1a1	1434de083e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy:unsafe-block:bdf088d21f	1434de083e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy:unsafe-block:ccb453c485	1434de083e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
