@@ -17,6 +17,9 @@ use velc_lock::{
     threads, vm,
 };
 
+use velc_thread::process::{EXIT_GATE, run_exit_hooks};
+use vstd::prelude::verus;
+
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
 const ENOSYS: c_int = 38;
@@ -187,11 +190,12 @@ pub extern "C" fn fsync(fd: c_int) -> c_int {
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn _Exit(status: c_int) -> ! {
+    let (group, thread, word) = hooks::exit_requests(status);
     // SAFETY: exit_group takes only the status.
-    let _ = unsafe { syscall3(231, status as usize, 0, 0) };
+    let _ = unsafe { syscall3(group, word, 0, 0) };
     loop {
         // SAFETY: exit takes only the status.
-        let _ = unsafe { syscall3(60, status as usize, 0, 0) };
+        let _ = unsafe { syscall3(thread, word, 0, 0) };
     }
 }
 
@@ -350,6 +354,26 @@ unsafe fn populate(template: &Template) -> usize {
     unsafe { populate_at(map, template) }
 }
 
+// Only the interpreter publishes a table of startup modules. The static
+// executable's own PT_TLS is copied separately, even without the interpreter.
+core::arch::global_asm!(
+    ".pushsection .text.__velc_startup_images_default,\"ax\",@progbits",
+    ".weak __velc_startup_images",
+    ".hidden __velc_startup_images, __velc_ld_startup_images",
+    ".type __velc_startup_images,@function",
+    "__velc_startup_images:",
+    #[cfg(target_arch = "x86_64")]
+    "xor eax,eax",
+    #[cfg(target_arch = "aarch64")]
+    "mov x0,#0",
+    "ret",
+    ".size __velc_startup_images,.-__velc_startup_images",
+    ".popsection",
+);
+unsafe extern "C" {
+    fn __velc_startup_images(record: usize) -> usize;
+}
+
 /// Makes a record in the fresh mapping `map`, which is released on failure.
 #[inline(never)]
 unsafe fn populate_at(map: usize, template: &Template) -> usize {
@@ -386,7 +410,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
     if template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
     }
-    let first = unsafe { loaded::startup_images(r.tp) };
+    let first = unsafe { __velc_startup_images(r.tp) };
     unsafe {
         tp.cast::<usize>().write(r.tp);
         // As in musl, a count and the first image. The words of a static
@@ -1099,21 +1123,22 @@ struct ExitBlock {
 const _: () = assert!(size_of::<ExitEntry>() == hooks::ENTRY_SIZE);
 const _: () = assert!(core::mem::offset_of!(ExitBlock, entries) == hooks::ENTRIES_OFFSET);
 const _: () = assert!(size_of::<ExitBlock>() == hooks::BLOCK_SIZE);
+// Keep the three pieces of the ordinary registry out of Arm's merged globals.
+#[unsafe(link_section = ".bss.velc_exit_builtin")]
 static mut EXIT_BUILTIN: ExitBlock = ExitBlock {
     prev: ptr::null_mut(),
     len: 0,
     entries: [ExitEntry::EMPTY; hooks::CAPACITY],
 };
+#[unsafe(link_section = ".bss.velc_exit_head")]
 static mut EXIT_HEAD: *mut ExitBlock = ptr::null_mut();
+#[unsafe(link_section = ".bss.velc_exit_phase")]
 static mut EXIT_PHASE: Phase = Phase::Collecting;
 
 // 0 unlocked, 1 privately owned, 2 owned with possible waiters. Park only
 // after publishing contention, and wake on release of state 2. This gate
 // protects all registry pointers, initialized slots, lengths and phase changes.
 // No user callback runs under it. Linux futex ownership/liveness is trusted.
-core::arch::global_asm!(".hidden __velc_exit_registry_state");
-#[unsafe(export_name = "__velc_exit_registry_state")]
-static EXIT_GATE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 #[inline(always)]
 fn exit_gate_enter() {
     if EXIT_GATE
@@ -1189,14 +1214,14 @@ static mut QUICK_COUNT: usize = 0;
 pub unsafe extern "C" fn at_quick_exit(callback: Hook) -> c_int {
     let _guard = ExitGuard::take();
     unsafe {
-        let Some(i) = hooks::quick_push(QUICK_COUNT) else {
+        let Some(slot) = hooks::quick_push(QUICK_COUNT) else {
             return -1;
         };
         (&raw mut QUICK_ENTRIES)
             .cast::<Option<Hook>>()
-            .add(i)
+            .add(slot.index)
             .write(Some(callback));
-        QUICK_COUNT = i + 1;
+        QUICK_COUNT = slot.new_len;
     }
     0
 }
@@ -1248,9 +1273,14 @@ pub unsafe extern "C" fn __cxa_atexit(
     })
 }
 
+verus! {
+// Matches musl's no-op entry point; callbacks drain in exit().
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __cxa_finalize(_dso: *mut c_void) {
-    // Matches musl's no-op entry point; callbacks drain in exit().
+pub extern "C" fn __cxa_finalize(_dso: *mut u8)
+    opens_invariants none
+    no_unwind
+{}
 }
 
 // Registry mutations and drain choices are serialized. These are not
@@ -1302,7 +1332,9 @@ fn register_exit(entry: ExitEntry) -> c_int {
     }
 }
 
-unsafe fn run_exit_hooks() {
+core::arch::global_asm!(".hidden __velc_run_exit_hooks");
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_run_exit_hooks() {
     unsafe {
         let initial = ExitGuard::take();
         let Some(next) = hooks::begin(EXIT_PHASE) else {

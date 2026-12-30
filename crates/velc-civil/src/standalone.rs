@@ -2,7 +2,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::ffi::{c_char, c_int, c_long};
 use core::ptr::{addr_of_mut, null_mut};
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
+
+const _: () = assert!(size_of::<Tracked<&mut Option<PointsTo<i32>>>>() == 0);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -177,7 +182,8 @@ fn write_year(b:&mut [u8;26], year:i64)
 }
 
 // March-based ordinal: placing February last makes the month offset uniform.
-spec fn gregorian_epoch(y:int,m:int,d:int) -> int {
+#[inline(always)]
+pub open spec fn gregorian_epoch(y:int,m:int,d:int) -> int {
     let start=if m<=2 {y-1} else {y};
     let era=start/400;
     let yr=start%400;
@@ -200,10 +206,13 @@ fn epoch_day(y:i64,m:i64,d:i64)-> (o:i64)
     era*146097 + yr*365 + quarter - century + ord + d-1 - 719468
 }
 
-spec fn leap_spec(y:int)->bool {y%4==0 && (y%100!=0 || y%400==0)}
+#[inline(always)]
+pub open spec fn leap_spec(y:int)->bool {y%4==0 && (y%100!=0 || y%400==0)}
 // Model the pinned x86-64 legacy helper’s signed int intermediates.
-spec fn int32(x:int)->bool { i32::MIN<=x<=i32::MAX }
-spec fn legacy_year_domain(t:int)->bool {
+#[inline(always)]
+pub open spec fn int32(x:int)->bool { i32::MIN<=x<=i32::MAX }
+#[inline(always)]
+pub open spec fn legacy_year_domain(t:int)->bool {
     let x=t-100;
     let c=x/400;
     let r=x%400;
@@ -499,19 +508,36 @@ pub extern "C" fn __month_to_secs(month: c_int, is_leap: c_int) -> (r: c_int)
 {
     legacy_month(month, is_leap)
 }
-}
 
 /// # Safety
-/// A non-null output must point to writable storage for one C int.
+/// A non-null output must point to writable storage for one C int on success.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __year_to_secs(year: i64, is_leap: *mut c_int) -> i64 {
-    let Some((seconds, leap)) = legacy_year(year) else {
-        return 0;
-    };
-    if !is_leap.is_null() {
-        unsafe { is_leap.write(leap) };
+pub unsafe extern "C" fn __year_to_secs(year: i64, is_leap: *mut c_int,
+    Tracked(slot): Tracked<&mut Option<PointsTo<i32>>>,
+) -> (r: i64)
+    requires legacy_year_domain(year as int) && is_leap@.addr != 0 ==>
+        *old(slot) is Some && old(slot)->0.ptr() == is_leap,
+    ensures r == if legacy_year_domain(year as int) {
+            gregorian_epoch(year as int + 1900, 1, 1) * 86400
+        } else { 0int },
+        if legacy_year_domain(year as int) && is_leap@.addr != 0 {
+            &&& *final(slot) is Some && final(slot)->0.ptr() == is_leap
+            &&& final(slot)->0.is_init()
+            &&& final(slot)->0.value() == if leap_spec(year as int + 1900) { 1i32 } else { 0i32 }
+        } else { *final(slot) == *old(slot) },
+{
+    match legacy_year(year) {
+        None => 0,
+        Some((seconds, leap)) => {
+            if is_leap.addr() != 0 {
+                ptr_mut_write(is_leap, Tracked(slot.tracked_borrow_mut()), leap);
+            }
+            seconds
+        },
     }
-    seconds
+}
 }
 
 fn tm_at(t: i64) -> Option<Tm> {

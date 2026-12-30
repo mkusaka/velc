@@ -445,7 +445,8 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
 
 /// Copy the startup images into a new, zero-filled record. The result is the
 /// image of the first, or zero without one.
-pub(super) unsafe fn startup_images(record: usize) -> usize {
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_startup_images(record: usize) -> usize {
     let mut first = 0;
     for i in 0..STARTUP.load(Relaxed) {
         let m = unsafe { *TABLE.get().0.add(i) };

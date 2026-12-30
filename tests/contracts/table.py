@@ -25,6 +25,7 @@ TABLE = HERE / "contracts.tsv"
 RESULT = ROOT / "docs/porting/checks/pbt.tsv"
 TESTS = ROOT / "verification/mutation-tests.tsv"
 FORWARDS = {"runtime": "velc-base/open_named_file velc-base/own_errno_word",
+            "stdio": "core/loaded_byte core/zero_or_key",
             "velc-c": "velc-base/open_named_file velc-base/own_errno_word velc-thread/rwlock_objects"}
 HEAD = ["place", "target", "contract", "check", "why not"]
 NAME = re.compile(r"(\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
@@ -151,7 +152,7 @@ def main():
         name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
         errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
-    # Exactly these rows are of units that have no checks and only forward to checked code.
+    # Exactly these rows run another unit's checks for forwarded or shared code.
     rows = TESTS.read_text().splitlines(keepends=True)
     for unit, checks in FORWARDS.items():
         row = f"{unit}\ttest\tpython3 tests/contracts/run.py --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200 {checks}\n"

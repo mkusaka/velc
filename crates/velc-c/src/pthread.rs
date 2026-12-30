@@ -68,32 +68,72 @@ use velc_thread::attributes::{
     get_stack, init_word, live_defaults, protocol_probe, read_guard, read_int_attr, read_stack,
     robust_probe, scope_result, set_defaults, set_guard, set_int_attr, set_stack, update_word,
 };
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{IsExposed, PointsTo, ptr_mut_write, with_exposed_provenance},
+};
 
-#[unsafe(no_mangle)]
-/// # Safety
-/// Input names a writable native attribute object.
-#[unsafe(link_section = ".text.velc.pthread_attr_init")]
-pub unsafe extern "C" fn pthread_attr_init(a: *mut ThreadAttr) -> i32 {
-    unsafe { a.write(live_defaults()) };
+// As for malloc, only zero-sized permissions may follow the C arguments (U3).
+const _: () = {
+    assert!(size_of::<Tracked<IsExposed>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<ThreadAttr>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<Attribute>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<u32>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<i32>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<usize>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<*mut u8>>>() == 0);
+};
+
+verus! {
+// The store needs only the caller's slot, for any returned image.
+#[inline(always)]
+fn write_defaults(a: *mut ThreadAttr, image: ThreadAttr, Tracked(p): Tracked<&mut PointsTo<ThreadAttr>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(), final(p).value() == image,
+{
+    ptr_mut_write(a, Tracked(p), image);
     0
+}
+
+/// The caller lends exclusive storage at `a`, possibly uninitialized. The
+/// startup environment supplies the exposed program-header address (E7).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_attr_init")]
+pub extern "C" fn pthread_attr_init(a: *mut ThreadAttr, Tracked(p): Tracked<&mut PointsTo<ThreadAttr>>,
+    headers: Tracked<IsExposed>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(),
+            final(p).value().stack >= 131072, final(p).value().end == 0,
+            final(p).value().detach == 0, final(p).value().inherit == 0,
+            final(p).value().policy == 0, final(p).value().priority == 0,
+            final(p).value().reserved@ == seq![0i32,0,0,0],
+{
+    write_defaults(a, live_defaults(headers), Tracked(p))
+}
 }
 /// `pthread_attr_init` for `thrd_create`: a program of ISO C may have a function of that name.
 /// # Safety
 /// Input names a writable native attribute object.
+#[allow(improper_ctypes_definitions)]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr) -> i32 {
-    unsafe { a.write(live_defaults()) };
+unsafe extern "C" fn __velc_attr_init(a: *mut ThreadAttr, headers: Tracked<IsExposed>) -> i32 {
+    unsafe { a.write(live_defaults(headers)) };
     0
 }
 core::arch::global_asm!(".hidden __velc_attr_init");
 /// # Safety
 /// Input names a writable native attribute object.
+#[allow(improper_ctypes_definitions)]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_getattr_default_np")]
-pub unsafe extern "C" fn pthread_getattr_default_np(a: *mut ThreadAttr) -> i32 {
+pub unsafe extern "C" fn pthread_getattr_default_np(
+    a: *mut ThreadAttr,
+    headers: Tracked<IsExposed>,
+) -> i32 {
     unsafe {
-        a.write(live_defaults());
+        a.write(live_defaults(headers));
     }
     0
 }
@@ -133,181 +173,344 @@ pub extern "C" fn pthread_barrierattr_destroy(_a: *mut u32) -> (r:i32)
 {0}
 }
 
-macro_rules! thread_attr_getter {
-    ($get:ident,$read:ident,$ty:ty) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute is initialized and the separate output is writable."]
-        pub unsafe extern "C" fn $get(a: *const ThreadAttr, out: *mut $ty) -> i32 {
-            let (value, result) = $read(unsafe { &*a });
-            unsafe { out.write(value) };
-            result
-        }
-    };
-}
-macro_rules! thread_int_setter {
-    ($set:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute is initialized, writable and exclusively borrowed."]
-        pub unsafe extern "C" fn $set(a: *mut ThreadAttr, n: i32) -> i32 {
-            set_int_attr(unsafe { &mut *a }, IntAttr::$kind, n)
-        }
-    };
-}
-thread_attr_getter!(pthread_attr_getguardsize, read_guard, usize);
-macro_rules! thread_int_getter {
-    ($get:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe native attribute is initialized and a separate output slot is writable."]
-        pub unsafe extern "C" fn $get(a:*const ThreadAttr,out:*mut i32)->i32{
-            let (v,r)=read_int_attr(unsafe{&*a},IntAttr::$kind);
-            unsafe {out.write(v)};
-            r
-        }
-    };
-}
-thread_int_getter!(pthread_attr_getdetachstate, Detach);
-thread_int_getter!(pthread_attr_getinheritsched, Inherit);
-thread_int_getter!(pthread_attr_getschedpolicy, Policy);
-thread_int_setter!(pthread_attr_setdetachstate, Detach);
-thread_int_setter!(pthread_attr_setinheritsched, Inherit);
-thread_int_setter!(pthread_attr_setschedpolicy, Policy);
-/// # Safety
-/// The attribute is initialized, writable and exclusively borrowed.
+verus! {
+// The caller lends the initialized input and a separate writable slot. Only
+// the erased permission is borrowed mutably: the slot need not have a value.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_attr_setguardsize(a: *mut ThreadAttr, n: usize) -> i32 {
-    set_guard(unsafe { &mut *a }, n)
-}
-#[unsafe(no_mangle)]
-/// # Safety
-/// Both operands point to valid native objects, with writable sched_param.
-pub unsafe extern "C" fn pthread_attr_getschedparam(a: *const ThreadAttr, out: *mut i32) -> i32 {
-    let (value, result) = read_int_attr(unsafe { &*a }, IntAttr::Priority);
-    unsafe { out.write(value) };
+pub extern "C" fn pthread_attr_getguardsize(a: &ThreadAttr, out: *mut usize, Tracked(p): Tracked<&mut PointsTo<usize>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.guard_size,
+{
+    let (value, result) = read_guard(a);
+    ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Both operands point to valid native objects, with writable attribute.
-pub unsafe extern "C" fn pthread_attr_setschedparam(a: *mut ThreadAttr, param: *const i32) -> i32 {
-    let n = unsafe { param.read() };
-    set_int_attr(unsafe { &mut *a }, IntAttr::Priority, n)
+pub extern "C" fn pthread_attr_getdetachstate(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.detach,
+{
+    let (value, result) = read_int_attr(a, IntAttr::Detach);
+    ptr_mut_write(out, Tracked(p), value);
+    result
 }
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> i32 {
+pub extern "C" fn pthread_attr_getinheritsched(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.inherit,
+{
+    let (value, result) = read_int_attr(a, IntAttr::Inherit);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_getschedpolicy(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.policy,
+{
+    let (value, result) = read_int_attr(a, IntAttr::Policy);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+
+// The caller lends an initialized, exclusive attribute to each setter.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setdetachstate(a: &mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == if 0 <= n <= 1 { 0i32 } else { 22i32 },
+            final(a).detach == if r == 0 { n } else { old(a).detach },
+{
+    set_int_attr(a, IntAttr::Detach, n)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setinheritsched(a: &mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == if 0 <= n <= 1 { 0i32 } else { 22i32 },
+            final(a).inherit == if r == 0 { n } else { old(a).inherit },
+{
+    set_int_attr(a, IntAttr::Inherit, n)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setschedpolicy(a: &mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == 0, final(a).policy == n,
+{
+    set_int_attr(a, IntAttr::Policy, n)
+}
+/// The C caller provides an initialized, exclusively writable attribute.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setguardsize(a: &mut ThreadAttr, n: usize) -> (r: i32)
+    ensures r == if n <= usize::MAX / 8 { 0i32 } else { 22i32 },
+            final(a).guard_size == if r == 0 { n } else { old(a).guard_size },
+{
+    set_guard(a, n)
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_getschedparam(a: &ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.priority,
+{
+    let (value, result) = read_int_attr(a, IntAttr::Priority);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setschedparam(a: &mut ThreadAttr, param: &i32) -> (r: i32)
+    ensures r == 0, final(a).priority == *param,
+{
+    set_int_attr(a, IntAttr::Priority, *param)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> (r: i32)
+    ensures r == if n == 0 { 0i32 } else if n == 1 { 95i32 } else { 22i32 },
+{
     scope_result(n)
 }
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Scope output must be writable.
-pub unsafe extern "C" fn pthread_attr_getscope(_a: *const ThreadAttr, out: *mut i32) -> i32 {
+pub extern "C" fn pthread_attr_getscope(_a: *const ThreadAttr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == 0,
+{
     let (value, result) = get_scope();
-    unsafe { out.write(value) };
+    ptr_mut_write(out, Tracked(p), value);
     result
 }
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Initialized attribute and all writable outputs are valid native objects.
-pub unsafe extern "C" fn pthread_attr_getstack(
-    a: *const ThreadAttr,
-    addr: *mut *mut u8,
-    size: *mut usize,
-) -> i32 {
-    let (status, base, n) = get_stack(unsafe { &*a });
+pub extern "C" fn pthread_attr_getstack(
+    a: &ThreadAttr, addr: *mut *mut u8, size: *mut usize,
+    Tracked(pa): Tracked<&mut PointsTo<*mut u8>>, Tracked(ps): Tracked<&mut PointsTo<usize>>,
+) -> (r: i32)
+    requires old(pa).ptr() == addr, old(ps).ptr() == size,
+    ensures r == if a.end == 0 { 22i32 } else { 0i32 },
+            final(pa).ptr() == addr, final(ps).ptr() == size,
+            r != 0 ==> *final(pa) == *old(pa) && *final(ps) == *old(ps),
+            r == 0 ==> final(ps).is_init() && final(ps).value() == a.stack && final(pa).is_init()
+                && final(pa).value()@.addr as int == if a.end >= a.stack { a.end as int - a.stack as int }
+                    else { a.end as int - a.stack as int + usize::MAX as int + 1 },
+{
+    let (status, base, n) = get_stack(a);
     if status == 0 {
-        unsafe {
-            size.write(n);
-            addr.write(core::ptr::with_exposed_provenance_mut(base));
-        }
+        ptr_mut_write(size, Tracked(ps), n);
+        proof { broadcast use vstd::raw_ptr::group_raw_ptr_axioms; }
+        let stack = with_exposed_provenance::<u8>(base, Tracked(IsExposed::null()));
+        ptr_mut_write(addr, Tracked(pa), stack);
     }
     status
 }
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Initialized attribute and the writable output must be valid native objects.
-pub unsafe extern "C" fn pthread_attr_getstacksize(a: *const ThreadAttr, size: *mut usize) -> i32 {
-    let (value, result) = read_stack(unsafe { &*a });
-    unsafe { size.write(value) };
+pub extern "C" fn pthread_attr_getstacksize(a: &ThreadAttr, size: *mut usize, Tracked(p): Tracked<&mut PointsTo<usize>>) -> (r: i32)
+    requires old(p).ptr() == size,
+    ensures r == 0, final(p).ptr() == size, final(p).is_init(), final(p).value() == a.stack,
+{
+    let (value, result) = read_stack(a);
+    ptr_mut_write(size, Tracked(p), value);
     result
 }
+// The stack pointer is exposed as an address, never dereferenced here.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute is initialized and writable; the supplied stack is not dereferenced.
-pub unsafe extern "C" fn pthread_attr_setstack(a: *mut ThreadAttr, addr: *mut u8, n: usize) -> i32 {
-    set_stack(unsafe { &mut *a }, Some(addr.expose_provenance()), n)
+pub extern "C" fn pthread_attr_setstack(a: &mut ThreadAttr, addr: *mut u8, n: usize) -> (r: i32)
+    ensures r == if 2048 <= n && n as int <= 2048 + (usize::MAX / 4) as int { 0i32 } else { 22i32 },
+            r == 0 ==> final(a).stack == n && final(a).end as int == velc_thread::attributes::wrap_add(addr@.addr, n),
+{
+    set_stack(a, Some(addr as usize), n)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute is initialized and writable.
-pub unsafe extern "C" fn pthread_attr_setstacksize(a: *mut ThreadAttr, n: usize) -> i32 {
-    set_stack(unsafe { &mut *a }, None, n)
+pub extern "C" fn pthread_attr_setstacksize(a: &mut ThreadAttr, n: usize) -> (r: i32)
+    ensures r == if 2048 <= n && n as int <= 2048 + (usize::MAX / 4) as int { 0i32 } else { 22i32 },
+            r == 0 ==> final(a).stack == n && final(a).end == 0,
+{
+    set_stack(a, None, n)
+}
 }
 
-macro_rules! word_init {
-    ($fn:ident, $own_section:literal) => {
-        #[unsafe(no_mangle)]
-        #[unsafe(link_section = $own_section)]
-        #[doc = "# Safety\nThe output must name a writable 4-byte attribute."]
-        pub unsafe extern "C" fn $fn(a: *mut u32) -> i32 {
-            let (value, result) = init_word();
-            unsafe { a.write(value) };
-            result
-        }
-    };
+verus! {
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_gettype(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() as int == *a % 4,
+{
+    let (value, result) = decode_mutex_type(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
 }
-word_init!(pthread_condattr_init, ".text.velc.pthread_condattr_init");
-word_init!(pthread_mutexattr_init, ".text.velc.pthread_mutexattr_init");
-word_init!(
-    pthread_barrierattr_init,
-    ".text.velc.pthread_barrierattr_init"
-);
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_getrobust(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() as int == (*a / 4) % 2,
+{
+    let (value, result) = decode_mutex_robust(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_getprotocol(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() as int == (*a / 8) % 2,
+{
+    let (value, result) = decode_mutex_protocol(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_getpshared(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() as int == (*a / 128) % 2,
+{
+    let (value, result) = decode_mutex_shared(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_condattr_getclock(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() as int == *a % 0x80000000,
+{
+    let (value, result) = decode_cond_clock(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_condattr_getpshared(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() as int == *a / 0x80000000,
+{
+    let (value, result) = decode_cond_shared(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_barrierattr_getpshared(a: &u32, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == if *a == 0 { 0i32 } else { 1i32 },
+{
+    let (value, result) = decode_barrier_shared(*a);
+    ptr_mut_write(out, Tracked(p), value);
+    result
+}
 
-macro_rules! getter {
-    ($fn:ident,$extract:expr) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nBoth operands must name valid native objects, with writable output."]
-        pub unsafe extern "C" fn $fn(a: *const u32, out: *mut i32) -> i32 {
-            let (value, result) = ($extract)(unsafe { a.read() });
-            unsafe { out.write(value) };
-            result
-        }
-    };
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_condattr_init")]
+pub extern "C" fn pthread_condattr_init(a: *mut u32, Tracked(p): Tracked<&mut PointsTo<u32>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(), final(p).value() == 0,
+{
+    let (value, result) = init_word();
+    ptr_mut_write(a, Tracked(p), value);
+    result
 }
-getter!(pthread_mutexattr_gettype, decode_mutex_type);
-getter!(pthread_mutexattr_getrobust, decode_mutex_robust);
-getter!(pthread_mutexattr_getprotocol, decode_mutex_protocol);
-getter!(pthread_mutexattr_getpshared, decode_mutex_shared);
-getter!(pthread_condattr_getclock, decode_cond_clock);
-getter!(pthread_condattr_getpshared, decode_cond_shared);
-getter!(pthread_barrierattr_getpshared, decode_barrier_shared);
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_mutexattr_init")]
+pub extern "C" fn pthread_mutexattr_init(a: *mut u32, Tracked(p): Tracked<&mut PointsTo<u32>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(), final(p).value() == 0,
+{
+    let (value, result) = init_word();
+    ptr_mut_write(a, Tracked(p), value);
+    result
+}
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+#[unsafe(link_section = ".text.velc.pthread_barrierattr_init")]
+pub extern "C" fn pthread_barrierattr_init(a: *mut u32, Tracked(p): Tracked<&mut PointsTo<u32>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(), final(p).value() == 0,
+{
+    let (value, result) = init_word();
+    ptr_mut_write(a, Tracked(p), value);
+    result
+}
+}
 
-macro_rules! word_setter {
-    ($fn:ident,$kind:ident) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nThe attribute must be initialized and exclusively writable."]
-        pub unsafe extern "C" fn $fn(a: *mut u32, n: i32) -> i32 {
-            update_word(unsafe { &mut *a }, WordAttr::$kind, n, 0)
-        }
-    };
+// As for setguardsize, the C caller supplies an initialized, exclusive attribute.
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_settype(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::Kind, n, 0)
 }
-word_setter!(pthread_mutexattr_settype, Kind);
-word_setter!(pthread_mutexattr_setpshared, Shared);
-word_setter!(pthread_condattr_setclock, Clock);
-word_setter!(pthread_condattr_setpshared, CondShared);
-word_setter!(pthread_barrierattr_setpshared, BarrierShared);
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_mutexattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::Shared, n, 0)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_condattr_setclock(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::Clock, n, 0)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_condattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::CondShared, n, 0)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_barrierattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
+    ensures r != 0 ==> *final(a) == *old(a),
+{
+    update_word(a, WordAttr::BarrierShared, n, 0)
+}
+}
 
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute must be initialized and writable. PI capability is probed on a private futex.
-pub unsafe extern "C" fn pthread_mutexattr_setprotocol(a: *mut u32, n: i32) -> i32 {
+/// The caller lends an initialized attribute. Only the private probe uses the kernel.
+pub extern "C" fn pthread_mutexattr_setprotocol(a: &mut u32, n: i32) -> i32 {
     let probe = protocol_probe(n);
-    update_word(unsafe { &mut *a }, WordAttr::Protocol, n, probe)
+    update_word(a, WordAttr::Protocol, n, probe)
 }
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute must be initialized and exclusively writable.
-pub unsafe extern "C" fn pthread_mutexattr_setrobust(a: *mut u32, n: i32) -> i32 {
+/// The caller lends an initialized attribute, separate from the probe's local outputs.
+pub extern "C" fn pthread_mutexattr_setrobust(a: &mut u32, n: i32) -> i32 {
     let probe = robust_probe(n);
-    update_word(unsafe { &mut *a }, WordAttr::Robust, n, probe)
+    update_word(a, WordAttr::Robust, n, probe)
 }
 
 use core::ptr;
@@ -338,22 +541,39 @@ pub unsafe extern "C" fn pthread_rwlock_destroy(_lock:*mut u8)->(rc:i32)
 
 }
 
+verus! {
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_init(a: *mut Attribute) -> i32 {
-    // SAFETY: the caller supplies the objects required by this operation.
-    unsafe { rwlock::rwlockattr_init(a) }
+pub extern "C" fn pthread_rwlockattr_init(a: *mut Attribute, Tracked(p): Tracked<&mut PointsTo<Attribute>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(),
+            final(p).value().shared == 0, final(p).value().reserved == 0,
+{
+    ptr_mut_write(a, Tracked(p), rwlock::fresh_attribute());
+    0
 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
-    // SAFETY: the caller supplies the objects required by this operation.
-    unsafe { rwlock::rwlockattr_setpshared(a, mode) }
+pub extern "C" fn pthread_rwlockattr_setpshared(a: &mut Attribute, mode: i32) -> (r: i32)
+    ensures r == if 0 <= mode <= 1 { 0i32 } else { 22i32 },
+            final(a).reserved == old(a).reserved,
+            final(a).shared == if r == 0 { mode as u32 } else { old(a).shared },
+{
+    rwlock::rwlockattr_setpshared(a, mode)
 }
-
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_rwlockattr_getpshared(a: *const Attribute, out: *mut i32) -> i32 {
-    // SAFETY: the caller supplies the objects required by this operation.
-    unsafe { rwlock::rwlockattr_getpshared(a, out) }
+pub extern "C" fn pthread_rwlockattr_getpshared(a: &Attribute, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(),
+            final(p).value() as int == if a.shared <= 2147483647 { a.shared as int } else { a.shared as int - 4294967296 },
+{
+    ptr_mut_write(out, Tracked(p), rwlock::shared_value(a));
+    0
+}
 }
 
 #[unsafe(no_mangle)]

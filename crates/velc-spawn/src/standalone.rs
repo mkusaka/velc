@@ -9,27 +9,40 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
 mod actions;
 use velc_base::caller;
 mod child;
-use actions::{Actions, Order, Walk};
+use actions::{Action, Actions, Order, Walk};
 use child::{Program, Strings, Wishes, close};
 use velc_base::errno;
 use velc_base::heap;
 
 type Sigset = [u64; 16];
+verus! {
 #[repr(C)]
 pub struct Attr {
-    flags: i32,
-    pgroup: i32,
-    defaults: Sigset,
-    mask: Sigset,
-    priority: i32,
-    policy: i32,
-    function: usize,
-    rest: [u8; 56],
+    pub flags: i32,
+    pub pgroup: i32,
+    pub defaults: Sigset,
+    pub mask: Sigset,
+    pub priority: i32,
+    pub policy: i32,
+    pub function: usize,
+    pub rest: [u8; 56],
 }
+}
+// U3: the caller's write permissions do not occupy argument slots.
+const _: () = {
+    assert!(size_of::<Tracked<&mut PointsTo<Attr>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<i16>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<i32>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<Sigset>>>() == 0);
+    assert!(size_of::<Tracked<&mut caller::Cells<*mut Action>>>() == 0);
+};
 const _: () = assert!(
     size_of::<Attr>() == 336
         && align_of::<Attr>() == 8
@@ -128,115 +141,167 @@ fn read_result(n:usize,message:i32)->(e:i32)
 {if n==4 {message}else{0}}
 }
 
-#[unsafe(no_mangle)]
+verus! {
 /// # Safety
-/// The destination is a writable native spawn attribute object.
-pub unsafe extern "C" fn posix_spawnattr_init(a: *mut Attr) -> i32 {
-    unsafe {
-        a.write(Attr {
-            flags: 0,
-            pgroup: 0,
-            defaults: [0; 16],
-            mask: [0; 16],
-            priority: 0,
-            policy: 0,
-            function: 0,
-            rest: [0; 56],
-        });
-    }
-    0
-}
+/// The caller lends a writable, possibly uninitialized native object.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn posix_spawnattr_destroy(_a: *mut Attr) -> i32 {
+pub unsafe extern "C" fn posix_spawnattr_init(a: *mut Attr, Tracked(p): Tracked<&mut PointsTo<Attr>>) -> (r: i32)
+    requires old(p).ptr() == a,
+    ensures r == 0, final(p).ptr() == a, final(p).is_init(),
+        final(p).value().flags == 0, final(p).value().pgroup == 0,
+        final(p).value().priority == 0, final(p).value().policy == 0, final(p).value().function == 0,
+        forall|i: int| 0 <= i < 16 ==> #[trigger] final(p).value().defaults[i] == 0,
+        forall|i: int| 0 <= i < 16 ==> #[trigger] final(p).value().mask[i] == 0,
+        forall|i: int| 0 <= i < 56 ==> #[trigger] final(p).value().rest[i] == 0,
+{
+    ptr_mut_write(a, Tracked(p), Attr {
+        flags: 0, pgroup: 0, defaults: [0; 16], mask: [0; 16],
+        priority: 0, policy: 0, function: 0, rest: [0; 56],
+    });
     0
 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// The destination is a live writable native object.
-pub unsafe extern "C" fn posix_spawnattr_setflags(a: *mut Attr, f: i16) -> i32 {
-    if !flags_valid(f) {
-        return 22;
-    }
-    unsafe { (*a).flags = f as i32 };
+pub extern "C" fn posix_spawnattr_destroy(_a: *mut Attr) -> (r: i32)
+    ensures r == 0,
+{ 0 }
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn posix_spawnattr_setflags(a: &mut Attr, f: i16) -> (r: i32)
+    ensures if 0 <= f <= 255 {
+        r == 0 && *final(a) == (Attr { flags: f as i32, ..*old(a) })
+    } else { r == 22 && *final(a) == *old(a) },
+{
+    if !flags_valid(f) { return 22; }
+    a.flags = f as i32;
     0
 }
-#[unsafe(no_mangle)]
+
 /// # Safety
-/// Both operands have valid native layouts; output is writable.
-pub unsafe extern "C" fn posix_spawnattr_getflags(a: *const Attr, f: *mut i16) -> i32 {
-    unsafe { f.write((*a).flags as i16) };
+/// The caller lends a writable output separate from the live attribute.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn posix_spawnattr_getflags(a: &Attr, out: *mut i16, Tracked(p): Tracked<&mut PointsTo<i16>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.flags as i16,
+{
+    ptr_mut_write(out, Tracked(p), a.flags as i16);
     0
 }
-macro_rules! attr_field {
-    ($get:ident,$set:ident,$field:ident,$ty:ty) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nBoth operands must be valid native objects; output is writable."]
-        pub unsafe extern "C" fn $get(a: *const Attr, out: *mut $ty) -> i32 {
-            unsafe { out.write((*a).$field) };
-            0
-        }
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nBoth operands must be valid native objects; attribute is writable."]
-        pub unsafe extern "C" fn $set(a: *mut Attr, input: *const $ty) -> i32 {
-            unsafe { (*a).$field = input.read() };
-            0
-        }
-    };
-}
-attr_field!(
-    posix_spawnattr_getsigdefault,
-    posix_spawnattr_setsigdefault,
-    defaults,
-    Sigset
-);
-attr_field!(
-    posix_spawnattr_getsigmask,
-    posix_spawnattr_setsigmask,
-    mask,
-    Sigset
-);
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// The attribute object is writable.
-pub unsafe extern "C" fn posix_spawnattr_setpgroup(a: *mut Attr, g: i32) -> i32 {
-    unsafe { (*a).pgroup = g };
+pub extern "C" fn posix_spawnattr_setsigdefault(a: &mut Attr, input: &Sigset) -> (r: i32)
+    ensures r == 0, *final(a) == (Attr { defaults: *input, ..*old(a) }),
+{
+    a.defaults = *input;
     0
 }
-#[unsafe(no_mangle)]
+
 /// # Safety
-/// Both objects are valid; output is writable.
-pub unsafe extern "C" fn posix_spawnattr_getpgroup(a: *const Attr, out: *mut i32) -> i32 {
-    unsafe { out.write((*a).pgroup) };
+/// The caller lends a writable signal set separate from the live attribute.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn posix_spawnattr_getsigdefault(a: &Attr, out: *mut Sigset, Tracked(p): Tracked<&mut PointsTo<Sigset>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.defaults,
+{
+    ptr_mut_write(out, Tracked(p), a.defaults);
     0
 }
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn posix_spawnattr_setsigmask(a: &mut Attr, input: &Sigset) -> (r: i32)
+    ensures r == 0, *final(a) == (Attr { mask: *input, ..*old(a) }),
+{
+    a.mask = *input;
+    0
+}
+
+/// # Safety
+/// The caller lends a writable signal set separate from the live attribute.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn posix_spawnattr_getsigmask(a: &Attr, out: *mut Sigset, Tracked(p): Tracked<&mut PointsTo<Sigset>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.mask,
+{
+    ptr_mut_write(out, Tracked(p), a.mask);
+    0
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn posix_spawnattr_setpgroup(a: &mut Attr, g: i32) -> (r: i32)
+    ensures r == 0, *final(a) == (Attr { pgroup: g, ..*old(a) }),
+{
+    a.pgroup = g;
+    0
+}
+
+/// # Safety
+/// The caller lends a writable output separate from the live attribute.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn posix_spawnattr_getpgroup(a: &Attr, out: *mut i32, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(), final(p).value() == a.pgroup,
+{
+    ptr_mut_write(out, Tracked(p), a.pgroup);
+    0
+}
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.posix_spawnattr_getschedparam")]
-pub extern "C" fn posix_spawnattr_getschedparam(_a: *const Attr, _out: *mut c_void) -> i32 {
-    38
-}
+pub extern "C" fn posix_spawnattr_getschedparam(_a: *const Attr, _out: *mut u8) -> (r: i32)
+    ensures r == 38,
+{ 38 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.posix_spawnattr_setschedparam")]
-pub extern "C" fn posix_spawnattr_setschedparam(_a: *mut Attr, _out: *const c_void) -> i32 {
-    38
-}
+pub extern "C" fn posix_spawnattr_setschedparam(_a: *mut Attr, _out: *const u8) -> (r: i32)
+    ensures r == 38,
+{ 38 }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.posix_spawnattr_getschedpolicy")]
-pub extern "C" fn posix_spawnattr_getschedpolicy(_a: *const Attr, _out: *mut i32) -> i32 {
-    38
-}
-#[unsafe(no_mangle)]
-pub extern "C" fn posix_spawnattr_setschedpolicy(_a: *mut Attr, _out: i32) -> i32 {
-    38
-}
+pub extern "C" fn posix_spawnattr_getschedpolicy(_a: *const Attr, _out: *mut i32) -> (r: i32)
+    ensures r == 38,
+{ 38 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
+pub extern "C" fn posix_spawnattr_setschedpolicy(_a: *mut Attr, _out: i32) -> (r: i32)
+    ensures r == 38,
+{ 38 }
+
 /// # Safety
-/// The destination is a writable native action list.
-pub unsafe extern "C" fn posix_spawn_file_actions_init(a: *mut Actions) -> i32 {
-    // SAFETY: the contract.
-    unsafe { actions::init(a) };
+/// The caller lends the head field of a writable native action list.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn posix_spawn_file_actions_init(
+    a: *mut Actions, Tracked(slot): Tracked<&mut caller::Cells<*mut Action>>,
+) -> (r: i32)
+    requires actions::seated(a), old(slot).map.dom() == set![0int], old(slot).map[0].ptr() == actions::head_of(a),
+    ensures r == 0, final(slot).map.dom() == set![0int], final(slot).map[0].ptr() == actions::head_of(a),
+        final(slot).map[0].is_init(), final(slot).map[0].value() == ptr::null_mut::<Action>(),
+{
+    actions::init(a, Tracked(slot));
     0
+}
 }
 #[unsafe(no_mangle)]
 /// # Safety

@@ -175,7 +175,7 @@ pub struct Attribute {
 }
 
 #[inline(always)]
-pub(super) fn fresh_attribute()->(r:Attribute)
+pub fn fresh_attribute()->(r:Attribute)
     ensures r.shared==0 && r.reserved==0
 {
     Attribute{shared:0,reserved:0}
@@ -194,7 +194,7 @@ pub(super) fn configure(a:&mut Attribute,mode:i32)->(rc:i32)
 }
 
 #[inline(always)]
-pub(super) fn shared_value(a:&Attribute)->(mode:i32)
+pub fn shared_value(a:&Attribute)->(mode:i32)
     ensures
         a.shared<=2147483647 ==> mode as int==a.shared as int,
         a.shared>2147483647 ==> mode as int==a.shared as int-4294967296

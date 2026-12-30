@@ -25,7 +25,7 @@ pub struct RwLock {
     reserved: [u32; 11],
 }
 }
-pub use state::Attribute;
+pub use state::{Attribute, fresh_attribute, shared_value};
 const _: () = {
     assert!(size_of::<RwLock>() == 56 && align_of::<RwLock>() == 8);
     assert!(core::mem::offset_of!(RwLock, waiters) == 4);
@@ -34,22 +34,15 @@ const _: () = {
     assert!(size_of::<Deadline>() == 16);
 };
 
+verus! {
 #[inline(always)]
-pub unsafe fn rwlockattr_init(a: *mut Attribute) -> i32 {
-    // SAFETY: the caller gives writable memory for an attribute.
-    unsafe { a.write(state::fresh_attribute()) };
-    0
+pub fn rwlockattr_setpshared(a: &mut Attribute, mode: i32) -> (r: i32)
+    ensures r == if 0 <= mode <= 1 { 0i32 } else { 22i32 },
+            final(a).reserved == old(a).reserved,
+            final(a).shared == if r == 0 { mode as u32 } else { old(a).shared },
+{
+    state::configure(a, mode)
 }
-#[inline(always)]
-pub unsafe fn rwlockattr_setpshared(a: *mut Attribute, mode: i32) -> i32 {
-    // SAFETY: the caller gives an initialized attribute that no one else uses.
-    unsafe { state::configure(&mut *a, mode) }
-}
-#[inline(always)]
-pub unsafe fn rwlockattr_getpshared(a: *const Attribute, out: *mut i32) -> i32 {
-    // SAFETY: the caller gives an initialized attribute and a writable result.
-    unsafe { out.write(state::shared_value(&*a)) };
-    0
 }
 #[inline(always)]
 pub unsafe fn rwlock_init(rw: *mut RwLock, a: *const Attribute) -> i32 {

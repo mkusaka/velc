@@ -94,8 +94,10 @@ sem	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out 
 ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
 ldso	test	python3 -B tests/loader/crafted.py --cc {musl}/bin/musl-gcc --musl {musl}/lib/libc.so --velc {velc}/libc.so
 runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+velc-thread	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+velc-thread	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 constructor_effects
 runtime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
-runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
+runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls startup_tls constructor_effects
 velc-base	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
 velc-base	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
 velc-c	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
@@ -165,6 +167,7 @@ sem	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}
 setxid	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 spawn	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 stdio	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+stdio	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 core/loaded_byte core/zero_or_key
 strftime	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 temp	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 termios	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
