@@ -561,12 +561,13 @@ fn unlock_special(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
 
 /// The answer to a caller that need not give back a normal mutex.
 #[inline(always)]
-fn unlock_answer(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32>)
-    requires able(*old(body)),
+fn unlock_answer(m: &Mutex, no: Tracked<Option<normal::Refusal>>, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32>)
+    requires able(*old(body)), no@ is Some ==> normal::rejects(no@->0, *old(body), m),
     ensures r is None ==> normal::plain(m), able(*final(body)), wider(old(body).eyes, final(body).eyes),
+        no@ is Some ==> r == Some(1i32),
 {
     if checked_kind(m.kind) {
-        return normal::keeps(m, Tracked(body));
+        return normal::keeps(m, no, Tracked(body));
     }
     let status = mutex_kind(m.kind);
     if status != 0 {
@@ -581,16 +582,18 @@ fn unlock_answer(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32
 /// The caller owns the mutex if it is a normal one. For the other kinds the word names the
 /// thread.
 #[inline(always)]
-fn unlock_any(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&mut Body>) -> i32
-    requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),
-    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
+fn unlock_any(m: &Mutex, Tracked(right): Tracked<normal::Right>, Tracked(body): Tracked<&mut Body>) -> (r: i32)
+    requires normal::allowed(right, *old(body), m), able(*old(body)),
+    ensures able(*final(body)), wider(old(body).eyes, final(body).eyes), right is Err ==> r == 1,
 {
     let ghost before = body.eyes;
-    match unlock_answer(m, Tracked(&mut *body)) {
+    let tracked (held, no) = match right { Ok(h) => (Some(h), None), Err(f) => (None, Some(f)) };
+    match unlock_answer(m, Tracked(no), Tracked(&mut *body)) {
         Some(r) => r,
         None => {
-            proof { normal::holds_on(held@, before, body.eyes, m); }
-            normal::unlock(m, held, Tracked(body))
+            let tracked h = held.tracked_unwrap();
+            proof { normal::holds_on(h, before, body.eyes, m); }
+            normal::unlock(m, Tracked(h), Tracked(body))
         }
     }
 }
@@ -602,17 +605,18 @@ fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&
     requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    normal::finish(normal::Slow::Other(m, held), Tracked(body)).0
+    let Tracked(h) = held;
+    normal::finish(normal::Slow::Other(m, Tracked(Ok(h))), Tracked(body)).0
 }
 
 /// The same for callers without a proof: an entry from C, and one that goes on.
 #[inline(always)]
-fn unlock_and_end(m: &Mutex, held: Tracked<normal::Held>, Tracked(comer): Tracked<Comer>) -> (r: i32)
-    requires normal::plain(m) ==> normal::holds(held@, comer.body.eyes, m), came(comer),
-    ensures m.kind == 0 ==> r == 0,
+fn unlock_and_end(m: &Mutex, right: Tracked<normal::Right>, Tracked(comer): Tracked<Comer>) -> (r: i32)
+    requires normal::allowed(right@, comer.body, m), came(comer),
+    ensures m.kind == 0 ==> r == 0, right@ is Err ==> r == 1,
 {
     let tracked mut body = comer.body;
-    normal::unlock_entry(m, held, Tracked(&mut body))
+    normal::unlock_entry(m, right, Tracked(&mut body))
 }
 
 #[inline(always)]
@@ -654,20 +658,22 @@ pub unsafe extern "C" fn __pthread_mutex_timedlock(p: *mut Mutex, t: *const Time
 const _: () = assert!(
     size_of::<Tracked<normal::Held>>() == 0
         && align_of::<Tracked<normal::Held>>() == 1
+        && size_of::<Tracked<normal::Right>>() == 0
+        && align_of::<Tracked<normal::Right>>() == 1
         && size_of::<Tracked<Comer>>() == 0
         && align_of::<Tracked<Comer>>() == 1
 );
 verus! {
-/// C1 and C3: the caller lends the live mutex and supplies its ownership right.
+/// C1 and C3: a live mutex and either the right to release or evidence of a refusal.
 #[allow(improper_ctypes_definitions)] // The last two arguments have no size.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
-extern "C" fn __pthread_mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, comer: Tracked<Comer>) -> (r: i32)
-    requires came(comer@), normal::plain(m) ==> normal::holds(held@, comer@.body.eyes, m),
-    ensures m.kind == 0 ==> r == 0,
+extern "C" fn __pthread_mutex_unlock(m: &Mutex, right: Tracked<normal::Right>, comer: Tracked<Comer>) -> (r: i32)
+    requires came(comer@), normal::allowed(right@, comer@.body, m),
+    ensures m.kind == 0 ==> r == 0, right@ is Err ==> r == 1,
 {
-    unlock_and_end(m, held, comer)
+    unlock_and_end(m, right, comer)
 }
 }
 
