@@ -160,6 +160,20 @@ static int scan_edges(const struct api *f) {
 }
 static void exercise(void) {
   char *a=page(),*b=page(),*l=page(),*r=page();
+  size_t before=checks;
+  for(unsigned c=1;c<=255;c++) {
+    char *s=at(a,1026,1), *set=at(b,3,1);
+    memset(s,c,1024);s[1024]=(char)(c==255?1:c+1);s[1025]=0;
+    set[0]=set[1]=(char)c;set[2]=0;
+    CHECK(candidate.spn(s,set)==1024,c,2);
+    set[0]=set[1]=s[1024];
+    CHECK(candidate.cspn(s,set)==1024,c,2);
+    CHECK(candidate.pbrk(s,set)==s+1024,c,2);
+    s[1024]=0;
+    CHECK(candidate.cspn(s,set)==1024,c,2);
+    CHECK(!candidate.pbrk(s,set),c,2);
+  }
+  if(checks-before!=255*5) fail("missing guarded set cases");
   for (size_t i=0;i<45000;i++) {
     size_t n=i<520?i%65:next()%1024, m=i%5?next()%384:n;
     char *s=at(a,n+1,(unsigned)i), *t=at(b,m+1,(unsigned)i^1);
