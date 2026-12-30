@@ -255,7 +255,12 @@ pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> 
         }
         2 => {
             let y = expf(x);
-            m(0.5, a(y, d(1.0, y)))
+            let sum = a(y, d(1.0, y));
+            if cfg!(target_arch = "x86_64") {
+                m(sum, 0.5)
+            } else {
+                m(0.5, sum)
+            }
         }
         _ => large32(x, false, expf),
     }
