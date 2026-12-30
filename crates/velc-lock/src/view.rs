@@ -5,7 +5,10 @@
 //! that write. It cannot use a receipt from another word or another write of
 //! the same value. No order on different words or release sequence is needed.
 use super::word::{Permission, gets, gives, log};
-use core::{marker::{PhantomData, PhantomPinned}, sync::atomic::Ordering};
+use core::{
+    marker::{PhantomData, PhantomPinned},
+    sync::atomic::Ordering,
+};
 use vstd::prelude::*;
 
 verus! {

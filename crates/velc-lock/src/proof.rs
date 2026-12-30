@@ -41,9 +41,12 @@ pub mod shared {
 #[allow(unused_imports)]
 pub use futex::{crowd_parking, dozing, kernel_calls, parking};
 #[cfg(verus_keep_ghost)]
-use vstd::{invariant::{AtomicInvariant, InvariantPredicate}, resource::{Loc, ghost_var::GhostVar}};
-#[cfg(verus_keep_ghost)]
 use view::{At, last};
+#[cfg(verus_keep_ghost)]
+use vstd::{
+    invariant::{AtomicInvariant, InvariantPredicate},
+    resource::{Loc, ghost_var::GhostVar},
+};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
 // Two of these have steps of the same name, which nobody calls through here.
