@@ -13,6 +13,8 @@ mod compatibility;
 mod errors;
 #[path = "extended.rs"]
 mod extended;
+#[path = "length.rs"]
+pub(crate) mod length;
 #[path = "verified_copy.rs"]
 mod verified_copy;
 #[path = "verified_find.rs"]
@@ -27,10 +29,6 @@ mod verified_scan;
 
 // Exact-byte volatile accesses keep LLVM from introducing recursive libc calls
 // or combining them into wider speculative accesses across the string boundary.
-#[inline(always)]
-unsafe fn byte(p: *const u8) -> u8 {
-    unsafe { p.read_volatile() }
-}
 #[inline(always)]
 unsafe fn store(p: *mut u8, b: u8) {
     unsafe { p.write_volatile(b) }

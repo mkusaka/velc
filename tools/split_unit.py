@@ -171,22 +171,25 @@ def replaced(blobs):
 
 
 def separate_constants(o):
-    """LLVM puts unrelated x86 entry literals in one pool per width. Cut only
-    fixed-size merge records reached at their own local label by RIP+disp32.
+    """LLVM puts unrelated entry literals in one pool per width. Cut only
+    fixed-size merge records reached by local label (x86) or section and offset (Arm).
     Keep even identical records separate, with their original position in the name.
     """
     for i in o.content():
         pool = o.sections[i]
-        if pool.name not in (".rodata.cst4", ".rodata.cst8", ".rodata.cst16"):
+        arm = o.machine == 183
+        pools = (8, 32) if arm else (4, 8, 16)
+        if pool.name not in {f".rodata.cst{w}" for w in pools}:
             continue
         width = pool.entsize
-        if (pool.flags != ALLOC | MERGE or pool.type != 1 or o.relas[i] or width != pool.align
+        if (pool.flags != ALLOC | MERGE or pool.type != 1 or o.relas[i] or pool.align != (8 if arm else width)
                 or pool.name != f".rodata.cst{width}" or not pool.size or pool.size % width):
             raise ValueError(f"unsupported constant pool {pool.name}")
-        for source, rows in o.relas.items():
-            for r in rows:
-                if o.symbols[r.symbol].shndx == i and (not o.sections[source].flags & EXEC or (r.type, r.addend) != (2, -4)):
-                    raise ValueError(f"unsupported reference to {pool.name}")
+        if not arm:
+            for source, rows in o.relas.items():
+                for r in rows:
+                    if o.symbols[r.symbol].shndx == i and (not o.sections[source].flags & EXEC or (r.type, r.addend) != (2, -4)):
+                        raise ValueError(f"unsupported reference to {pool.name}")
         slots = {}
         for off in range(0, pool.size, width):
             piece = pool._replace(name=f"{pool.name}.{off}", data=pool.data[off:off + width], size=width)
@@ -196,6 +199,28 @@ def separate_constants(o):
             else:
                 slots[off] = i
                 o.sections[i] = piece
+        if arm:
+            # ADRP and its LDR or ADD must still address the same merge record.
+            labels = {}
+            for n, s in enumerate(o.symbols):
+                if s.shndx == i and (s.bind != LOCAL or s.value or s.size or s.other or
+                                    not (s.type == T_SECTION or s.type == T_NOTYPE and s.name.startswith("$d"))):
+                    raise ValueError(f"unsupported Arm pool symbol {s}")
+            for source, rows in o.relas.items():
+                for j, r in enumerate(rows):
+                    s = o.symbols[r.symbol]
+                    if s.shndx != i:
+                        continue
+                    if (s.type != T_SECTION or not o.sections[source].flags & EXEC or r.addend not in slots
+                            or r.type not in (275, 286 if width == 8 else 277)):
+                        raise ValueError(f"unsupported Arm reference to {pool.name}")
+                    if r.addend not in labels:
+                        labels[r.addend] = len(o.symbols)
+                        o.symbols.append(s._replace(shndx=slots[r.addend]))
+                    rows[j] = r._replace(symbol=labels[r.addend], addend=0)
+            if labels.keys() != slots.keys():
+                raise ValueError(f"unreferenced Arm literal in {pool.name}")
+            continue
         for n, s in enumerate(o.symbols):
             if s.shndx == i:
                 if (s.bind, s.type, s.other, s.size) != (LOCAL, T_NOTYPE, 0, 0) or s.value not in slots:
@@ -209,7 +234,8 @@ def split(unit, blob, hooks=frozenset(), serve=True):
     """Return {member name: bytes}; hooks has the names of replaced(). serve=False is a wrong
     split for the test of the test: it separates a hook from its state."""
     o = Object(blob)
-    if unit == "velc_c" and o.machine == 62:
+    entries = unit == "velc_c" and o.machine in (62, 183)
+    if entries:
         separate_constants(o)
     content = o.content()
     defines = collections.defaultdict(list)
@@ -230,7 +256,7 @@ def split(unit, blob, hooks=frozenset(), serve=True):
         owner.update({k: min(old, new) for k, v in owner.items() if v in (old, new)})
     # Keep a literal in the member that uses it when there is only one.
     # A shared record instead gets its own member, never two copies.
-    if unit == "velc_c" and o.machine == 62:
+    if entries:
         for i in content:
             if o.sections[i].name.startswith(".rodata.cst"):
                 users = [k for k in content if i in targets[k]]

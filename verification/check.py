@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
     "extent": {"element"},
-    "verified_scan": {"observe"},
+    "length": {"observe"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
@@ -30,7 +30,8 @@ AARCH64 = {
     "compare": {"odd16", "read_mask64", "key_marks", "group_absent"},
     "verified_copy": {"put_windows"},
     "verified_find": {"both_marks"},
-    "verified_scan": {"quiet_marks", "stop_marks", "group_lacks"},
+    "length": {"quiet_marks"},
+    "verified_scan": {"stop_marks", "group_lacks"},
     "wide": {"zero_marks", "move4"},
 }
 # The same for x86-64.
@@ -68,7 +69,7 @@ if not (summary["success"] and summary["is-verifying-entire-crate"] and
         not summary["encountered-error"] and not summary["encountered-vir-error"] and
         summary["verified"] >= 374 and summary["errors"] == 0):
     raise SystemExit(f"verification incomplete: {summary}")
-if data["verus"]["commit"] != "c2ee7483d80a0141c54b29955b53c1b4f8774bf6":
+if data["verus"]["commit"] != "fb5279106582f89d3b3124a4650f55c31780443c":
     raise SystemExit(f"unreviewed verifier version: {data['verus']}")
 required = ("transfer::move_bytes", "transfer::forward", "transfer::backward",
             "transfer::window", "fill::set_bytes", "compare::compare_bytes", "compare::difference", "compare::scan64", "compare::decoded",
@@ -95,7 +96,8 @@ for mod, funcs in {
         if full not in data["func-details"]:
             missing.append(full)
 for module, items in {
-    "extent": "store Extent::split_off Extent::join Extent::place_of",
+    "extent": "store Extent::split_off Extent::join Extent::place_of Extent::read",
+    "strings::length": "length probe within skip_quiet",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
     "strings::wide": "width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",

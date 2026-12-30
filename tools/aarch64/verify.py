@@ -23,7 +23,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build  # noqa: E402
 import crates  # noqa: E402
 
-PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+PIN = "fb5279106582f89d3b3124a4650f55c31780443c"
 
 
 def check(item, out, verus, below):
@@ -92,7 +92,8 @@ def main():
     checked = {pathlib.Path(u[1]).parts[1].removeprefix("velc-") for u in selected}
     names = sorted(checked - {"ffi", "rt"})
     scans = (["verification/static.py", "--source", *names], ["verification/check.py", "--trust"])
-    return max([subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans])
+    codes = [subprocess.run([sys.executable, *scan], cwd=build.ROOT).returncode for scan in scans]
+    return int(any(codes))
 
 
 if __name__ == "__main__":

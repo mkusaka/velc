@@ -1,4 +1,4 @@
-//! hooks: net crates/velc-net/src/legacy.rs
+//! hooks: net crates/velc-net_unit/src/legacy.rs
 use super::*;
 use crate::pbt::*;
 

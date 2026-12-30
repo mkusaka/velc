@@ -22,7 +22,7 @@ fn vector(kind: usize) -> usize {
     assert!(kind == 6);
     unsafe { PAGE }
 }
-calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location, crate::linux::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location, velc_thread::cancel::syscall_cp:
     call __lsysinfo(p) => sysinfo [p];
     call personality(p) => personality [p];
     call __velc_prctl(o, a, b, c, d) => prctl [o, a, b, c, d];
@@ -139,7 +139,7 @@ fn mappings() {
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
-#[kani::stub(crate::linux::__velc_syscall_cp, point)]
+#[kani::stub(velc_thread::cancel::syscall_cp, point)]
 fn control() {
     use calls::Argument;
     let (fd, command, arg, before): (i32, i32, usize, i32) =
@@ -172,7 +172,7 @@ unsafe fn waits(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: u
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, waits)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
-#[kani::stub(crate::linux::__velc_syscall_cp, point)]
+#[kani::stub(velc_thread::cancel::syscall_cp, point)]
 fn polling() {
     use calls::Argument;
     let (fds, n, time, before): (*mut PollFd, usize, i32, i32) =

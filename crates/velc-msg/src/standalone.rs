@@ -30,15 +30,6 @@ const _: () = assert!(
 );
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
 }
 verus! {
 const CAP:usize=1056;
@@ -159,7 +150,7 @@ fn clear_all(mut all:Room<'_,Batch>) {
 /// Every operation of this component is a cancellation point.
 fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> isize {
     // SAFETY: the public entries receive native message structures.
-    let r = unsafe { __velc_syscall_cp(n, a, b, c, d, e, 0) };
+    let r = unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, 0) };
     let error = raw_error(r);
     if error == 0 { r as isize } else { errno(error) }
 }

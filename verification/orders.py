@@ -32,7 +32,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
          "again_shared2": None, "again_shared3": 2, "again_once2": None, "again_cond2": None, "again_cond3": 2,
          "again_quit2": 4, "again_timed3": 2, "again_barrier2": 4, "again_barrier3": 2, "again_unmap2": 3}
 # File, right, wrong, tests that must fail.
-SYNC, EXTRA = "velc-sync/src/standalone.rs", "velc-thread_sync_extra/src/standalone.rs"
+SYNC, EXTRA = "velc-thread/src/rwlock.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/sleeping.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
@@ -104,7 +104,7 @@ def function(text, name):
 
 def functions(text, names):
     """Functions with and without contracts, in the macro that removes these."""
-    text = text.replace("pub unsafe extern \"C\" fn ", "fn ").replace("unsafe fn ", "fn ")
+    text = re.sub(r'(?:pub )?unsafe (?:extern "C" )?fn ', 'fn ', text)
     return "verus! {\n" + "".join(function(text, n) for n in names.split()) + "}\n"
 
 
@@ -266,7 +266,7 @@ pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
 }
 """)
     unit = read(SYNC)
-    (tree / "state.rs").write_text(read("velc-sync/src/state.rs"))
+    (tree / "state.rs").write_text(read("velc-thread/src/rwlock/state.rs"))
     (tree / "sync.rs").write_text("""use core::ptr;
 use loom::sync::atomic::{AtomicU32, Ordering};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
@@ -277,7 +277,7 @@ mod state;
 use proof::{word::unsigned, *};
 pub struct Deadline { sec: i64, nsec: i64 }
 """ + replace(calls(unit) + "#[allow(dead_code)]\n" + structure(unit, "RwLock")
-              + functions(unit, "live address deadline_of expired count_waiter pause enter tell leave take unlock __pthread_rwlock_unlock"),
+              + functions(unit, "live address deadline_of expired count_waiter pause enter tell leave take unlock rwlock_unlock"),
               pause, ("spins < 32", "spins < 1")) + """
 fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) -> isize {
     if operation & 127 == 1 { crate::kernel::wake(a.addr(), value as usize); return 0; }
@@ -286,7 +286,7 @@ fn futex(a: *const AtomicU32, operation: usize, value: u32, _: *const Deadline) 
 }
 pub fn new(shared: u32) -> RwLock { RwLock { word: AtomicU32::new(0), waiters: AtomicU32::new(0), shared, reserved: [0; 11] } }
 pub fn lock(a: &RwLock, writer: bool) { assert_eq!(take((&raw const *a).cast_mut(), writer, true, ptr::null()), 0); }
-pub fn release(a: &RwLock) { assert_eq!(__pthread_rwlock_unlock((&raw const *a).cast_mut()), 0); }
+pub fn release(a: &RwLock) { assert_eq!(rwlock_unlock((&raw const *a).cast_mut()), 0); }
 """)
     unit = read(EXTRA)
     (tree / "extra.rs").write_text("""use loom::sync::atomic::{AtomicU32, Ordering::*};
@@ -381,6 +381,7 @@ def main():
         tree = out / name
         shutil.rmtree(tree, ignore_errors=True)
         shutil.copytree(HERE, tree)
+        shutil.copy(ROOT / "rust-toolchain.toml", tree)
         sources(tree / "src/velc", row)
         run = subprocess.run(["cargo", "build", "--release", "--locked", "--quiet"], cwd=tree, env=env, text=True, capture_output=True)
         if run.returncode:

@@ -4,195 +4,33 @@
 // another libc's process: its errno slot and TLS initialization are velc-owned.
 use crate::exit_plan::{self as hooks, Drain, Phase, Register};
 use crate::startup_checks::{self as checks, PhdrKind};
-#[cfg(verus_keep_ghost)]
-use crate::words::{own_errno, terminated};
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use velc_base::auxv::{self as initial, AUXV, SECURE};
-use velc_base::defined;
+use velc_base::environment::__environ;
+use velc_base::plain::{O_CLOEXEC, closed, opened};
+use velc_base::program_name;
+use velc_base::raw::{current_tp, failed, syscall3, syscall6, wrap};
 use velc_lock::{
     alone::{Alone, Raw, Settled},
     threads, vm,
 };
-use vstd::prelude::*;
+
+use velc_thread::process::{EXIT_GATE, run_exit_hooks};
+use vstd::prelude::verus;
 
 const EBUSY: usize = 16;
 const EINVAL: usize = 22;
-const EINTR: c_int = 4;
 const ENOSYS: c_int = 38;
 const EOPNOTSUPP: usize = 95;
 
-#[inline(always)]
-fn syscall6(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
-    let out;
-    // Linux syscall ABI: rcx and r11 are clobbered. No nomem/pure: the kernel
-    // can access the supplied buffers and change externally observable state.
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("syscall", inlateout("rax") nr => out, in("rdi") a, in("rsi") b,
-             in("rdx") c, in("r10") d, in("r8") e, in("r9") f,
-             lateout("rcx") _, lateout("r11") _, options(nostack));
-        #[cfg(target_arch = "aarch64")]
-        {
-            out = crate::arch::syscall(
-                crate::arch::Word::word(nr),
-                crate::arch::Word::word(a),
-                crate::arch::Word::word(b),
-                crate::arch::Word::word(c),
-                crate::arch::Word::word(d),
-                crate::arch::Word::word(e),
-                crate::arch::Word::word(f),
-            ) as _;
-        }
-    }
-    out
-}
-#[inline(always)]
-fn syscall3(nr: usize, a: usize, b: usize, c: usize) -> usize {
-    syscall6(nr, a, b, c, 0, 0, 0)
-}
-unsafe extern "C" {
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
-}
 /// The same operation as a cancellation point.
 #[inline(always)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
-verus! {
-/// The thread register gives the record of the calling thread, which has its `errno`.
-#[verifier::external_body]
-#[inline(always)]
-fn errno_pointer() -> (at: *mut c_int)
-    ensures own_errno(at),
-    opens_invariants none
-    no_unwind
-{
-    let tc: *mut u8;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("mov {}, fs:[0]", out(reg) tc, options(nostack, readonly, preserves_flags));
-        #[cfg(target_arch = "aarch64")]
-        {
-            tc = crate::arch::thread_record();
-        }
-    }
-    tc.wrapping_add(checks::ERRNO_OFFSET).cast()
-}
-
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __errno_location() -> (at: *mut c_int)
-    ensures own_errno(at),
-    opens_invariants none
-    no_unwind
-{
-    errno_pointer()
-}
-}
-defined! { __errno_location }
-verus! {
-/// Writes the `errno` of the calling thread.
-#[verifier::external_body]
-#[inline(always)]
-fn set_errno(error: c_int) {
-    // SAFETY: the word of this thread, which nobody else uses.
-    unsafe { errno_pointer().write(error) };
-}
-#[inline(always)]
-fn failed(result: usize) -> (r: bool)
-    ensures r == (result >= checks::ERR_START),
-{
-    checks::errno_from_raw(result) != 0
-}
-#[inline(always)]
-fn wrap(result: usize) -> (r: isize)
-    ensures
-        result >= checks::ERR_START ==> r == -1,
-        result <= isize::MAX ==> r as int == result as int,
-{
-    let (value, error) = checks::wrap_result(result);
-    if error != 0 {
-        set_errno(error);
-    }
-    value
-}
-}
-
-// The library's own file access is never a cancellation point, so buffers,
-// locks and descriptors it holds cannot be abandoned half way.
-#[cfg(not(test))]
-core::arch::global_asm!(
-    ".hidden __velc_read_plain, __velc_write_plain",
-    ".hidden __velc_close_plain, __velc_open_plain",
-);
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_read_plain(fd: c_int, buf: *mut c_void, len: usize) -> isize {
-    wrap(syscall3(0, fd as usize, buf as usize, len))
-}
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_write_plain(fd: c_int, buf: *const c_void, len: usize) -> isize {
-    wrap(syscall3(1, fd as usize, buf as usize, len))
-}
-#[cfg(not(test))]
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_close_plain(fd: c_int) -> c_int {
-    closed(syscall3(3, fd as usize, 0, 0))
-}
-verus! {
-/// The call `open`. The kernel reads the path up to its zero and nothing else of this
-/// process.
-#[verifier::external_body]
-#[inline(always)]
-fn open_call(path: *const c_char, call: &checks::OpenArgs) -> usize
-    requires terminated(path), call.nr == 2,
-{
-    syscall3(call.nr, path as usize, call.b, call.c)
-}
-/// `fcntl` with `F_SETFD` and `FD_CLOEXEC`, which uses no memory of this process.
-#[verifier::external_body]
-#[inline(always)]
-fn close_on_exec(fd: usize) {
-    let _ = syscall3(72, fd, 2, 1);
-}
-/// Old kernels do not know the flag `O_CLOEXEC`.
-fn opened(r: usize, flags: c_int) -> (fd: c_int)
-    ensures r >= checks::ERR_START ==> fd == -1, r <= i32::MAX ==> fd as int == r as int,
-{
-    if !failed(r) && flags & O_CLOEXEC != 0 {
-        close_on_exec(r);
-    }
-    wrap(r) as c_int
-}
-#[inline(always)]
-fn open_path(path: *const c_char, flags: c_int, mode: u32) -> c_int
-    requires terminated(path),
-{
-    let call = checks::open_args(None, path as usize, flags, mode);
-    opened(open_call(path, &call), flags)
-}
-
-#[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(no_mangle))]
-unsafe extern "C" fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int
-    requires terminated(path),
-{
-    open_path(path, flags, mode)
-}
-}
-defined! { __velc_open_plain }
 
 /// # Safety
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.
@@ -282,15 +120,6 @@ core::arch::global_asm!(
     ".size __velc_aio_close,.-__velc_aio_close",
     ".popsection",
 );
-fn closed(r: usize) -> c_int {
-    // Linux has already released the descriptor on EINTR; musl treats this as
-    // success. Retrying would risk closing an unrelated descriptor.
-    if r == 0usize.wrapping_sub(EINTR as usize) {
-        0
-    } else {
-        wrap(r) as c_int
-    }
-}
 
 #[cfg_attr(not(test), unsafe(export_name = "__lseek"))]
 pub extern "C" fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64 {
@@ -354,9 +183,10 @@ pub extern "C" fn fsync(fd: c_int) -> c_int {
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn _Exit(status: c_int) -> ! {
-    let _ = syscall3(231, status as usize, 0, 0);
+    let (group, thread, word) = hooks::exit_requests(status);
+    let _ = syscall3(group, word, 0, 0);
     loop {
-        let _ = syscall3(60, status as usize, 0, 0);
+        let _ = syscall3(thread, word, 0, 0);
     }
 }
 
@@ -390,27 +220,6 @@ unsafe extern "C" {
     fn __velc_stdio_exit();
 }
 
-#[path = "program_name.rs"]
-mod program_name;
-
-// The original process thread exposes the strong historical data object.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub static mut h_errno: c_int = 0;
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __h_errno_location() -> *mut c_int {
-    let tp = current_tp();
-    let stack = unsafe { tp.add(88).cast::<usize>().read() };
-    if let Some(offset) = checks::host_error_offset(stack) {
-        unsafe { tp.add(offset).cast() }
-    } else {
-        &raw mut h_errno
-    }
-}
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub static mut __environ: *mut *mut c_char = ptr::null_mut();
-
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub static mut __stack_chk_guard: usize = 0;
 
@@ -426,15 +235,6 @@ pub extern "C" fn __stack_chk_fail() -> ! {
     unsafe {
         asm!("strb wzr, [{z}]", "brk #1", z = in(reg) 0usize, options(noreturn, nostack))
     }
-}
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __getauxval(key: usize) -> usize {
-    let (value, error) = initial::get(key);
-    if error != 0 {
-        unsafe { errno_pointer().write(error) };
-    }
-    value
 }
 
 /// # Safety
@@ -518,20 +318,6 @@ core::arch::global_asm!(
     ".hidden __velc_after_fork"
 );
 
-#[inline(always)]
-fn current_tp() -> *mut u8 {
-    let tp: *mut u8;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags));
-        #[cfg(target_arch = "aarch64")]
-        {
-            tp = crate::arch::thread_record();
-        }
-    }
-    tp
-}
-
 // Raw copy of a validated mapped TLS file image. Use MaybeUninit so C object
 // padding never has to be interpreted as an initialized Rust byte. The CRT is
 // single-threaded until startup constructors; worker population uses the frozen source.
@@ -555,6 +341,26 @@ unsafe fn populate(template: &Template) -> usize {
         return 0;
     }
     unsafe { populate_at(map, template) }
+}
+
+// Only the interpreter publishes a table of startup modules. The static
+// executable's own PT_TLS is copied separately, even without the interpreter.
+core::arch::global_asm!(
+    ".pushsection .text.__velc_startup_images_default,\"ax\",@progbits",
+    ".weak __velc_startup_images",
+    ".hidden __velc_startup_images, __velc_ld_startup_images",
+    ".type __velc_startup_images,@function",
+    "__velc_startup_images:",
+    #[cfg(target_arch = "x86_64")]
+    "xor eax,eax",
+    #[cfg(target_arch = "aarch64")]
+    "mov x0,#0",
+    "ret",
+    ".size __velc_startup_images,.-__velc_startup_images",
+    ".popsection",
+);
+unsafe extern "C" {
+    fn __velc_startup_images(record: usize) -> usize;
 }
 
 /// Makes a record in the fresh mapping `map`, which is released on failure.
@@ -592,7 +398,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
     if template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
     }
-    let first = unsafe { loaded::startup_images(r.tp) };
+    let first = unsafe { __velc_startup_images(r.tp) };
     unsafe {
         tp.cast::<usize>().write(r.tp);
         // As in musl, a count and the first image. The words of a static
@@ -1134,9 +940,6 @@ unsafe fn invoke_main(
 }
 
 // Linux >= 2.6.27 pipe2 with the same old-kernel fallback as musl.
-verus! {
-const O_CLOEXEC: c_int = 0o2000000;
-}
 const O_NONBLOCK: c_int = 0o4000;
 /// # Safety
 /// fd must be valid for exclusive writes of two c_int values.
@@ -1178,14 +981,6 @@ core::arch::global_asm!(
     ".weak __stack_chk_fail_local",
     ".hidden __stack_chk_fail_local",
     ".set __stack_chk_fail_local, __stack_chk_fail",
-    ".weak getauxval",
-    ".set getauxval, __getauxval",
-    ".weak environ",
-    ".set environ, __environ",
-    ".weak ___environ",
-    ".set ___environ, __environ",
-    ".weak _environ",
-    ".set _environ, __environ",
 );
 
 // Preserve the varargs register ABI using tiny assembly adapters. An absent
@@ -1292,21 +1087,22 @@ struct ExitBlock {
 const _: () = assert!(size_of::<ExitEntry>() == hooks::ENTRY_SIZE);
 const _: () = assert!(core::mem::offset_of!(ExitBlock, entries) == hooks::ENTRIES_OFFSET);
 const _: () = assert!(size_of::<ExitBlock>() == hooks::BLOCK_SIZE);
+// Keep the three pieces of the ordinary registry out of Arm's merged globals.
+#[unsafe(link_section = ".bss.velc_exit_builtin")]
 static mut EXIT_BUILTIN: ExitBlock = ExitBlock {
     prev: ptr::null_mut(),
     len: 0,
     entries: [ExitEntry::EMPTY; hooks::CAPACITY],
 };
+#[unsafe(link_section = ".bss.velc_exit_head")]
 static mut EXIT_HEAD: *mut ExitBlock = ptr::null_mut();
+#[unsafe(link_section = ".bss.velc_exit_phase")]
 static mut EXIT_PHASE: Phase = Phase::Collecting;
 
 // 0 unlocked, 1 privately owned, 2 owned with possible waiters. Park only
 // after publishing contention, and wake on release of state 2. This gate
 // protects all registry pointers, initialized slots, lengths and phase changes.
 // No user callback runs under it. Linux futex ownership/liveness is trusted.
-core::arch::global_asm!(".hidden __velc_exit_registry_state");
-#[unsafe(export_name = "__velc_exit_registry_state")]
-static EXIT_GATE: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 #[inline(always)]
 fn exit_gate_enter() {
     if EXIT_GATE
@@ -1376,14 +1172,14 @@ static mut QUICK_COUNT: usize = 0;
 pub unsafe extern "C" fn at_quick_exit(callback: Hook) -> c_int {
     let _guard = ExitGuard::take();
     unsafe {
-        let Some(i) = hooks::quick_push(QUICK_COUNT) else {
+        let Some(slot) = hooks::quick_push(QUICK_COUNT) else {
             return -1;
         };
         (&raw mut QUICK_ENTRIES)
             .cast::<Option<Hook>>()
-            .add(i)
+            .add(slot.index)
             .write(Some(callback));
-        QUICK_COUNT = i + 1;
+        QUICK_COUNT = slot.new_len;
     }
     0
 }
@@ -1435,9 +1231,14 @@ pub unsafe extern "C" fn __cxa_atexit(
     })
 }
 
+verus! {
+// Matches musl's no-op entry point; callbacks drain in exit().
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn __cxa_finalize(_dso: *mut c_void) {
-    // Matches musl's no-op entry point; callbacks drain in exit().
+pub extern "C" fn __cxa_finalize(_dso: *mut u8)
+    opens_invariants none
+    no_unwind
+{}
 }
 
 // Registry mutations and drain choices are serialized. These are not
@@ -1488,7 +1289,9 @@ fn register_exit(entry: ExitEntry) -> c_int {
     }
 }
 
-unsafe fn run_exit_hooks() {
+core::arch::global_asm!(".hidden __velc_run_exit_hooks");
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_run_exit_hooks() {
     unsafe {
         let initial = ExitGuard::take();
         let Some(next) = hooks::begin(EXIT_PHASE) else {
@@ -1613,28 +1416,3 @@ core::arch::global_asm!(
     ".set dl_iterate_phdr, __velc_iterate_static",
     ".set dladdr, __velc_static_dladdr"
 );
-
-/// # Safety
-/// The name and the live environ vector must contain stable, terminated C
-/// strings. As in C, replacement of environ must be serialized with lookup.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn getenv(name: *const c_char) -> *mut c_char {
-    use velc_base::environment::{environ, search, string};
-    // SAFETY: the contract.
-    unsafe {
-        let (name, all) = (name.cast(), __environ.cast());
-        search(name, all, string(name), environ(all)).cast()
-    }
-}
-
-/// # Safety
-/// Same C contract as getenv. Startup decides whether the process runs with
-/// AT_SECURE or changed credentials.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-#[unsafe(link_section = ".text.velc.secure_getenv")]
-pub unsafe extern "C" fn secure_getenv(name: *const c_char) -> *mut c_char {
-    if SECURE.get() {
-        return ptr::null_mut();
-    }
-    unsafe { getenv(name) }
-}

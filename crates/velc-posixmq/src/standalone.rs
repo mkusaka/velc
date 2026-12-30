@@ -26,15 +26,6 @@ pub struct Timespec {
 
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
 }
 
 // The integer-only SysV variadic register prefix and target are identical.
@@ -107,7 +98,7 @@ fn call(op: Op, a: [u64; 5]) -> i64 {
     if matches!(op, Op::Send | Op::Receive) {
         let [a, b, c, d, e] = a.map(|w| w as usize);
         // SAFETY: the caller owns the message, priority and deadline.
-        r = unsafe { __velc_syscall_cp(r as usize, a, b, c, d, e, 0) } as u64;
+        r = unsafe { velc_thread::cancel::syscall_cp(r as usize, a, b, c, d, e, 0) } as u64;
     } else {
         unsafe {
             #[cfg(target_arch = "x86_64")]

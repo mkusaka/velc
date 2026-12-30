@@ -18,16 +18,34 @@ shift 3
 export PYTHONDONTWRITEBYTECODE=1 VERUS_Z3_PATH=$verus/z3
 musl=$refs/musl-prefix lib=$work/sdk/lib t=tests/aarch64 jobs=${JOBS:-$(nproc)}
 log=$work/log
-mkdir -p "$log" "$work/tmp"
+mkdir -p "$log" "$work/tmp" || exit 2
 # Some tests need setgid files, which /tmp may not allow.
 export TMPDIR=$work/tmp
-rm -f "$log"/*.failed
+rm -f "$log"/*.failed || exit 2
+failed=0
+pids=()
+background() {
+    "$@" &
+    pids+=("$!")
+}
+join() {
+    local pid
+    ((${#pids[@]})) || return 0
+    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+    pids=()
+}
 suite() { # NAME COMMAND...
-    local name=$1 start=$SECONDS code=0
+    local name=$1 start=$SECONDS code=0 last=
     shift
-    "$@" >"$log/$name.log" 2>&1 || code=$?
-    ((code == 0)) || echo "$code" >"$log/$name.failed"
-    printf '%-20s exit %d, %d s: %s\n' "$name" "$code" $((SECONDS - start)) "$(tail -n 1 "$log/$name.log" | cut -c1-220)"
+    # Check the log writer even if the command ignores write errors.
+    "$@" 2>&1 | cat >"$log/$name.log" || code=$?
+    if ((code)); then
+        failed=1
+        echo "$code" >"$log/$name.failed" || return 1
+    fi
+    if [[ -f $log/$name.log ]]; then last=$(tail -n 1 "$log/$name.log" | cut -c1-220); fi
+    printf '%-20s exit %d, %d s: %s\n' "$name" "$code" $((SECONDS - start)) "$last"
+    return "$code"
 }
 paired() { # SUITE [OPTION...]
     local name=$1
@@ -42,14 +60,23 @@ app() {
     suite "$1-$2" python3 $t/apps/run.py --sources "$refs/apps" --musl "$musl" --velc "$lib" \
         --out "$work/apps" --mode "$2" --jobs 1 "$1"
 }
+# CI shares one library between all consumers and balances the independent proof suites.
+groups=()
 for group; do
+    case $group in
+        build) groups+=(library audit) ;;
+        verify) groups+=(maps border proofs) ;;
+        *) groups+=("$group") ;;
+    esac
+done
+for group in "${groups[@]}"; do
     echo "== $group"
     case $group in
-    build)
-        suite build python3 tools/aarch64/build.py --out "$work/objs" --verus "$verus" --jobs "$jobs"
+    library)
+        suite build python3 tools/aarch64/build.py --out "$work/objs" --verus "$verus" --jobs "$jobs" || exit 1
+        suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk" || exit 1 ;;
+    audit)
         suite lint python3 tools/aarch64/build.py --lint --out "$work/lint" --verus "$verus" --jobs "$jobs"
-        suite sdk python3 tools/aarch64/sdk.py --objects "$work/objs" --prefix "$work/sdk"
-        [[ ! -e $log/build.failed && ! -e $log/sdk.failed ]] || exit 1
         suite linked python3 verification/contracts.py --archive "$lib/libc.a"
         suite names python3 verification/entries.py aarch64 --check "$work"/objs/*.o
         suite archive-same python3 tools/archive_check.py "$work/objs" "$lib/libc.a"
@@ -61,8 +88,8 @@ for group; do
         suite relink bash tests/archive/relink.sh "$musl" "$lib"
         suite size python3 tests/archive/size.py "$musl" "$lib"
         suite acquires sh -c 'python3 verification/acquires.py --test && python3 verification/acquires.py --archive "$1"' acquires "$lib/libc.a"
-        sha256sum "$lib/libc.a" "$lib/libc.so" ;;
-    verify)
+        sha256sum "$lib/libc.a" "$lib/libc.so" || failed=1 ;;
+    maps)
         # Offline: refs.sh fetched the crates of its parser.
         suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py && python3 tests/contracts/table.py --check'
         # The same places as rustc finds, with its own parser.
@@ -73,10 +100,12 @@ for group; do
         suite structure env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 tools/structure/map.py check "$work/objs"
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
         suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'
+        suite mutation env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/mutants.py --test && python3 verification/mutation.py test --verus "$1" --work "$2"' mutation "$verus" "$work/mutation-test" ;;
+    border)
+        suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus" ;;
+    proofs)
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
-        suite crates-border python3 tests/crates/run.py "$work/crates-border" "$verus"
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
-        suite mutation env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/mutants.py --test && python3 verification/mutation.py test --verus "$1" --work "$2"' mutation "$verus" "$work/mutation-test"
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
         suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;
     mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
@@ -86,19 +115,21 @@ for group; do
         suite contracts python3 tests/contracts/run.py --verus "$verus" --lib "$lib" --out "$work/contracts" --jobs "$jobs" ${CONTRACTS:-}
         suite contracts-wrong python3 tests/contracts/run.py --wrong --verus "$verus" --lib "$lib" --out "$work/contracts-wrong" --jobs "$jobs" ;;
     abi)
-        suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1)) &
-        suite header-list bash tests/sdk/header-list.sh "$musl/include" "$work/sdk/include" &
-        suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so" &
-        paired archive &
-        suite archive-split bash tests/archive-split/check.sh &
-        suite malloc-names python3 tests/malloc-names/run.py --musl "$musl" --velc "$lib" --out "$work/malloc-names" &
-        suite namespace python3 tests/namespace/own.py --musl "$musl" --velc "$lib" --out "$log/namespace.json" &
+        background suite headers python3 $t/abi/headers.py --musl "$musl/include" --velc "$work/sdk/include" --out "$log/headers.json" --jobs $((jobs / 2 + 1))
+        background suite header-list bash tests/sdk/header-list.sh "$musl/include" "$work/sdk/include"
+        background suite dynsym python3 $t/abi/dynsym.py --musl "$musl/lib/libc.so" --velc "$lib/libc.so"
+        background paired archive
+        background suite archive-split bash tests/archive-split/check.sh
+        background suite malloc-names python3 tests/malloc-names/run.py --musl "$musl" --velc "$lib" --out "$work/malloc-names"
+        background suite namespace python3 tests/namespace/own.py --musl "$musl" --velc "$lib" --out "$log/namespace.json"
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
-        suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib" &
-        suite pie python3 tests/pie/tags.py --musl "$musl" --velc "$lib" &
-        suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl" &
-        paired gaps & paired timezone & paired locale & paired process & paired regex & paired memstr & paired dns ;;
+        # Run the timing-sensitive cases before starting any parallel suites.
+        suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl"
+        background suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib"
+        background suite pie python3 tests/pie/tags.py --musl "$musl" --velc "$lib"
+        for name in gaps timezone locale process regex memstr; do background paired "$name"; done
+        paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic"
@@ -117,22 +148,24 @@ for group; do
         suite fuzz-instrumented python3 tests/fuzz/run.py replay --jobs "$jobs" "${fuzz[@]}" ;;
     upstream) upstream static; upstream dynamic ;;
     math)
-        suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad" &
-        suite edges python3 tests/math-edges/run.py --musl "$musl" --velc "$lib" &
+        background suite quad env VERUS="$verus" sh $t/quad/run.sh "$musl" "$work/objs" "$work/quad"
+        background suite edges python3 tests/math-edges/run.py --musl "$musl" --velc "$lib"
         suite math python3 $t/math/compare.py --musl "$musl" --objects "$work/objs" --out "$work/math" ;;
     project)
         for mode in static static-pie dynamic; do
             suite "project-$mode" python3 $t/project/run.py --musl "$musl" --velc "$work/sdk" --mode $mode --out "$log/project-$mode.json"
         done ;;
     apps)
-        app lua static & app lua dynamic & app make static & wait
-        app make dynamic & app sqlite static & app sqlite dynamic & wait
-        app busybox static & app busybox dynamic & ;;
+        background app lua static; background app lua dynamic; background app make static; join
+        background app make dynamic; background app sqlite static; background app sqlite dynamic; join
+        background app busybox static; background app busybox dynamic ;;
     *) echo "unknown group $group" >&2; exit 2 ;;
     esac
-    wait
+    join
 done
-cd "$log" || exit 2
-bad=$(printf '%s\n' *.failed | sed 's/\.failed$//' | grep -v '^\*$')
-[[ -z $bad ]] || { echo "failed suites:" $bad; exit 1; }
+if ((failed)); then
+    echo 'suite failure; see logs:' "$log" >&2
+    for marker in "$log"/*.failed; do [[ ! -e $marker ]] || echo "failed: ${marker##*/}"; done
+    exit 1
+fi
 echo 'every suite passed'

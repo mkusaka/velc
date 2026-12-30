@@ -50,7 +50,6 @@ def shipped():
         return {u: (s, c, e, []) for u, s, c, e in build.units(None)}
     import components
     found = {"core": ("crates/velc-ffi/src/lib.rs", "velc", "2021", ["-Ctarget-cpu=x86-64"]),
-             "runtime": ("crates/velc-rt/src/standalone.rs", "velc_runtime", "2024", []),
              "ldso": ("crates/velc-ldso/src/standalone.rs", "velc_ldso", "2024", [])}
     for crate, unit in components.STATIC.items():
         found[unit] = (f"crates/velc-{crate}/src/standalone.rs", f"velc_{crate}", "2024", [])

@@ -24,8 +24,11 @@ gzip -dc "$d/ref.gz" | sha256sum
 # Leave x87 register cleanup after the final rounded add. This looks
 # algebraically identical and retains the same checked logic, but the
 # cleanup resets C1 before the caller is able to observe it.
-cp crates/velc-trig80/src/* "$d/"
-python3 - "$d/kernels.S" <<'PY'
+cp -R crates/velc-c/src/trig80 "$d/"
+cp crates/velc-c/src/trig80.rs "$d/entries.rs"
+cp crates/velc-math/src/trig80.rs "$d/"
+printf '#![no_std]\nextern crate self as velc_math;\nmod trig80;\nmod entries;\n' >"$d/standalone.rs"
+python3 - "$d/trig80/kernels.S" <<'PY'
 import sys
 from pathlib import Path
 p=Path(sys.argv[1]); s=p.read_text()

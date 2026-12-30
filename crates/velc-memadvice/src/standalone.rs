@@ -8,15 +8,6 @@ use velc_base::arch;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
 }
 global_asm!(
     ".hidden __madvise",
@@ -63,7 +54,8 @@ fn call(op: Op, start: usize, len: usize, x: u64, posix: bool) -> i32 {
     let mut r = number(op);
     if matches!(op, Op::Sync) {
         // SAFETY: the caller authorizes the writeback of its own mapping.
-        r = unsafe { __velc_syscall_cp(r as usize, start, len, x as usize, 0, 0, 0) } as u64;
+        r = unsafe { velc_thread::cancel::syscall_cp(r as usize, start, len, x as usize, 0, 0, 0) }
+            as u64;
     } else {
         issue(&mut r, start, len, x);
     }

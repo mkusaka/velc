@@ -79,8 +79,8 @@ for module in $modules; do
         math|round|fnmatch|decomp|wide) obj=velc ;;
         dirlife) obj=dirfd ;;
         timing) obj=posix ;;
-        jump|sigmask|sigwait) obj=velc_c ;;
-        exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|wmem) obj=velc_c ;;
+        jump|rng|sigmask|sigwait|sync) obj=velc_c ;;
+        atan|exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|trig|trig32|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
     grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
@@ -215,7 +215,7 @@ for module in $modules; do
             echo 'PASS sqrt: 161600 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         trig32)
             grep -Fxq 'f32strict 2432896 calls digest cc1453c19535fb4d' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/trig32.so" "$core/trig32.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/trig32.so" -u sinf -u cosf -u tanf -u sincosf "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/trig32/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/trig32.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"
@@ -236,7 +236,7 @@ for module in $modules; do
             echo 'PASS log: 267744 exact per-call observations of native bits, MXCSR/x87 flags and owner identity' ;;
         trig)
             grep -Fxq 'trigstrict 2445568 calls digest bd6c1defb79ed517' "$out/velc.stdout"
-            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/trig.so" "$core/trig.o"
+            ld -shared -Bsymbolic-functions -z noexecstack -z defs -o "$out/trig.so" -u sin -u cos -u tan -u sincos "$core/libvelc.a"
             "$musl" -std=c11 -DSHARED -O2 -fno-builtin -Wall -Wextra -Werror tests/trig/smoke.c -o "$out/pair"
             "$MUSL_SO" "$out/pair" "$(realpath "$out/trig.so")" "$MUSL_SO" > "$out/pair.stdout"
             cmp "$out/musl.stdout" "$out/pair.stdout"
@@ -310,7 +310,8 @@ for module in $modules; do
             echo 'PASS pthread attributes: empty, custom and capped GNU_STACK requests' ;;
         jump)
             grep -Fxq 'guarded jump contexts and masks passed' "$out/velc.stdout"
-            readelf -Ws "$core/velc_c.o" | grep -Eq 'FUNC +GLOBAL +HIDDEN +[0-9]+ +__sigsetjmp_tail$' ;;
+            # Drain the enlarged symbol table so pipefail doesn't turn a match into SIGPIPE.
+            readelf -Ws "$core/velc_c.o" | grep -E 'FUNC +GLOBAL +HIDDEN +[0-9]+ +__sigsetjmp_tail$' >/dev/null ;;
         temp)
             for impl in velc musl; do
                 denied="$scratch/temp-$impl-denied"

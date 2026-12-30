@@ -160,6 +160,27 @@ impl<T> Extent<T> {
 }
 
 impl Extent<u8> {
+    /// Lend the scanner the existing permissions, including their provenance.
+    pub(crate) proof fn read(tracked &self, p: *const u8, view: Seq<u8>) -> (tracked r: &crate::strings::length::Rights)
+        requires self.shows(p, view),
+        ensures crate::strings::length::scan_right(*r, p, view),
+    {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        self.bytes_of();
+        use_type_invariant(self);
+        assert(p@.addr == self.start()@.addr);
+        assert(p@.addr + view.len() <= usize::MAX);
+        assert forall|i: int| 0 <= i < view.len() implies self.cells.dom().contains(i) &&
+            self.cells[i].ptr() == crate::caller::place(p as *mut u8, i) &&
+            self.cells[i].is_init() && (#[trigger] self.cells[i]).value() == view[i] by {
+            assert(self.image()[i] == Some(view[i]));
+            assert(self.cells[i].ptr() == place(self.base, i));
+            assert(self.cells[i].opt_value() == MemContents::Init(view[i]));
+        }
+        assert(crate::strings::length::scan_right(self.cells, p, view));
+        &self.cells
+    }
+
     /// As `place_of`: the size of an element is one.
     pub(crate) proof fn bytes_of(tracked &self)
         ensures

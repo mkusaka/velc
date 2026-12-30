@@ -136,7 +136,10 @@ def main():
                 if start[0] != place[0] or name.startswith(("_R", "_ZN")) or name in library.hooks:
                     continue
                 reached = library.reach(start)
-                if reached & own:
+                if hook == "__velc_run_exit_hooks" and name in ("__velc_exit_fork_gate", "at_quick_exit", "quick_exit"):
+                    # They share the gate alone. None must pull the ordinary drain.
+                    jobs.append((hook, name, False))
+                elif reached & own:
                     users.append(name)
                 elif reached & state and name not in APART:
                     bad.append(f"{name} reaches state that {hook} uses, but only in another unit")

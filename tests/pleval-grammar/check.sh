@@ -13,7 +13,7 @@ b=$(realpath -- "$VELC_PLEVAL_RUST_BIN")
 test "$(sha256sum "$m/lib/libc.a" | cut -d' ' -f1)" = c9fec8b16716f16a11c2e757edbc0cfd1ee5bbd132141f68d2f960781662627d
 "$v/verus" --version >verus-version.log
 "$b/rustc" --version >rustc-version.log
-grep -Fq 'Version: 0.2026.12.13.c2ee748' verus-version.log
+grep -Fq 'Version: 0.2026.12.27.fb52791' verus-version.log
 grep -Fq 'rustc 1.100.1 (20ddd0171' rustc-version.log
 f=(--edition 2024 --crate-name velc_pleval_grammar --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj)
 vstd=(--extern "vstd=$v/libvstd.rlib" -L"dependency=$v")

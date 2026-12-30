@@ -119,6 +119,9 @@ class Source:
         for q, i in {k for k in [*by_name[short], *(k for _, last in ways for k in by_name[last])]}:
             f = self.facts[q]["functions"][i]
             homes = {pathlib.PurePath(q).stem, pathlib.PurePath(q).parent.name, *self.names.mounted[q], *f["path"].split("::")[:-1]}
+            # A child in foo/bar.rs can import its parent foo.rs through super.
+            if q == f"{pathlib.PurePath(p).parent}.rs":
+                homes.add("super")
             near_by = pathlib.PurePath(q).parent == pathlib.PurePath(p).parent
             if q == p or any((last == f["name"] or last == "*" and f["name"] == short)
                              and (home in homes or home in around and (near_by or pathlib.PurePath(q).name in ("standalone.rs", "lib.rs"))) for home, last in ways):
@@ -277,17 +280,17 @@ def archive(path, nm):
 
 # File, correct text, wrong text, what the check has to say.
 WRONG = [
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
-     'linked! { expf expm1 expm1f }\nunsafe extern "C" { fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
-     'linked! { expf expm1 expm1f }\nunsafe extern "C" { #[link_name = "exp"] fn other(x: f64) -> f64; }', "declares exp, which has an entry"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp expf expm1 expm1f }",
-     'linked! { expf expm1 expm1f }\nunsafe extern "C" { pub safe fn exp(x: f64) -> f64; }', "declares exp, which has an entry"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 expm1f }",
+     'linked! { expm1f }\nunsafe extern "C" { fn expm1(x: f64) -> f64; }', "declares expm1, which has an entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 expm1f }",
+     'linked! { expm1f }\nunsafe extern "C" { #[link_name = "expm1"] fn other(x: f64) -> f64; }', "declares expm1, which has an entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 expm1f }",
+     'linked! { expm1f }\nunsafe extern "C" { pub safe fn expm1(x: f64) -> f64; }', "declares expm1, which has an entry"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
     ("crates/velc-c/src/math.rs", "defined! { expf }", '#[cfg(target_arch = "aarch64")]\ndefined! { expf }', "`defined!` for expf is not compiled in every build"),
-    ("crates/velc-hyper/src/standalone.rs", "linked! { exp ", "defined! { exp }\nlinked! { ", "exp: `defined!` in 2 places"),
+    ("crates/velc-c/src/math.rs", "linked! { expm1 ", "defined! { expm1 }\nlinked! { ", "expm1: `defined!` in 2 places"),
     # The function is safe for rustc, but something that it calls is not proven.
     ("crates/velc-math/src/sqrt.rs", "    if unchanged64(x.to_bits()) {",
      "    if unsafe { (&raw const x).read() } == 1.0 {", "sqrt: called plain, but it may reach velc-math/src/sqrt.rs:root64"),

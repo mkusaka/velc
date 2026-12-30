@@ -1,7 +1,7 @@
 # Both targets: "prepare" makes the tools and references, and the other jobs use
 # exactly these files. Nothing is taken from an earlier run; main only leaves its
-# tools in a cache for work.yml. On AArch64 every job
-# builds velc again, which takes seconds, and one of them proves it. On x86-64
+# tools in a cache for work.yml. AArch64 shares one SDK and audits those same
+# objects; bounded checks fetch just Kani and its sources in parallel. On x86-64
 # "verify" proves and builds all profiles once, and the tests take its objects,
 # since they link nothing that the verifier did not emit; the wrong versions of
 # the proofs need no objects and start beside it. Each suite reports by
@@ -28,16 +28,52 @@ concurrency:
 jobs:
   tested:
     # A commit gets to main after a push to check/* passed with it. For the same
-    # commit main then only makes the tools for work.yml. Without such a run, or
-    # without an answer, everything runs.
+    # commit main then only makes the tools for work.yml. Otherwise main runs
+    # everything, even on a prose-only push.
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       actions: read
+      contents: read
     outputs:
       run: ${{ steps.look.outputs.run }}
+      prose: ${{ steps.scope.outputs.prose }}
     steps:
-      - name: Look for a passed run of this commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          persist-credentials: false
+      # Only check branches and pull requests can skip prose. Compare the whole candidate to its base.
+      - name: Recognise prose with no readers in the checks
+        id: scope
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'refs/heads/main' }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE" || exit 0
+          python3 - <<'PY'
+          import os, re, subprocess
+          if os.environ['GITHUB_EVENT_NAME'] != 'pull_request' and not os.environ['GITHUB_REF'].startswith('refs/heads/check/'):
+              exit(0)
+          diff = subprocess.check_output(['git', 'diff', '--raw', '--no-renames', '-z', 'FETCH_HEAD', 'HEAD', '--'])
+          if not diff:
+              exit(0)
+          fields = diff.rstrip(b'\0').split(b'\0')
+          for i in range(0, len(fields), 2):
+              # Only ordinary files; both sides of a rename must qualify. Never docs/porting.
+              modes, path = fields[i:i+2]
+              if not re.match(rb':(?:100644|000000) (?:100644|000000) ', modes):
+                  exit(0)
+              if not re.fullmatch(rb'docs/(?:handoff(?:-evidence)?-[0-9]{8}|structure|weak-memory)\.md', path):
+                  exit(0)
+              # Stop treating even these as prose if a check or pin starts naming one.
+              refs = subprocess.run(['git', 'grep', '-h', '-F', '-e', path[5:], 'HEAD', '--', ':!*.md'], stdout=subprocess.PIPE)
+              if refs.returncode not in (0, 1) or any(not line.lstrip().startswith((b'//', b'#')) for line in refs.stdout.splitlines()):
+                  exit(0)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('prose=true', file=out)
+          PY
+      - name: Look for a passed full run of this commit
         id: look
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -45,9 +81,17 @@ jobs:
         run: |
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" \
               --jq "[.workflow_runs[] | select(.head_sha == \"$GITHUB_SHA\" and (.head_branch | startswith(\"check/\"))) | .html_url][0] // \"\"") || run=
+          # A prose-only check branch is never evidence for a full integration.
+          if [[ -n $run ]]; then
+            full=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run##*/}/jobs?per_page=100" \
+              --jq 'any(.jobs[]; .name == "aarch64 / verify" and .conclusion == "success")') || full=false
+            [[ $full == true ]] || run=
+          fi
           echo "run=$run" >>"$GITHUB_OUTPUT"
           echo "${run:-No passed run of this commit: everything runs.}" | tee -a "$GITHUB_STEP_SUMMARY"
   x86_64-prepare:
+    needs: tested
+    if: needs.tested.outputs.prose != 'true'
     name: x86_64 / prepare
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 350
@@ -105,8 +149,8 @@ jobs:
           retention-days: 3
           path: ${{ runner.temp }}/built.tar.zst
   x86_64-mutants:
-    # They need the verifier only and are the longest jobs, so they start with "verify".
-    name: x86_64 / mutants-${{ strategy.job-index }}
+    # The global negative controls also compile their own inputs.
+    name: x86_64 / ${{ matrix.label }}
     needs: [tested, x86_64-prepare]
     if: needs.tested.outputs.run == ''
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
@@ -114,7 +158,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0/6, 1/6, 2/6, 3/6, 4/6, 5/6]
+        include:
+          - {label: mutants-0, part: 0/4}
+          - {label: mutants-1, part: 1/4}
+          - {label: mutants-2, part: 2/4}
+          - {label: mutants-3, part: 3/4}
+          - {label: negative}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,11 +177,14 @@ jobs:
           tar -x -f "$RUNNER_TEMP/tools.tar.zst"
           rm "$RUNNER_TEMP/tools.tar.zst"
       - name: Run a part of the wrong versions of make check
-        run: MUTANTS=${{ matrix.part }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 1 'verification/mutants[.]py'
+        env:
+          MUTANTS: ${{ matrix.part }}
+          COMMAND: ${{ matrix.part && 'verification/mutants[.]py' || 'verification/negative[.]sh' }}
+        run: LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 1 "$COMMAND"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: x86_64-mutants-${{ strategy.job-index }}
+          name: x86_64-${{ matrix.label }}
           if-no-files-found: error
           path: result.json
   x86_64-check:
@@ -143,9 +195,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
-        # The wrong versions of the proofs have a job of their own, which does not wait for the objects.
-        commands: ['^(?!.*verification/mutants[.]py)']
+        shard: [0/6, 1/6, 2/6, 3/6, 4/6, 5/6]
+        # The wrong versions of the proofs have jobs of their own, which do not wait for the objects.
+        commands: ['^(?!.*verification/(mutants[.]py|negative[.]sh))']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,7 +220,7 @@ jobs:
           lscpu | grep -E 'Model name|Flags' | grep -oE 'Model name.*|avx512f|amx_tile'
           LD_SHOW_AUXV=1 /bin/true | grep MINSIGSTKSZ
       - name: Run a part of the commands of make check
-        run: SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 2 '${{ matrix.commands }}'
+        run: SHARD=${{ matrix.shard }} LIMIT=7200 tools/lab/ci-x86.sh python3 tools/lab/commands.py . result.json 3 '${{ matrix.commands }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -229,7 +281,35 @@ jobs:
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --shipped --velc target/velc
       - name: Replay with the instrumented units
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
+  aarch64-bounded:
+    name: aarch64 / bounded
+    needs: tested
+    if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 350
+    env:
+      WORK: /home/runner/velc-aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned sources and Kani without waiting for Verus
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          tools/aarch64/refs.sh "$WORK/refs" bounded
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          echo "RUN_DIR=$run" >>"$GITHUB_ENV"
+      - name: Try the harnesses and wrong versions
+        run: tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$WORK/refs/verus" bounded
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.RUN_DIR != ''
+        with:
+          name: aarch64-bounded
+          if-no-files-found: error
+          path: ${{ env.RUN_DIR }}/log/
   aarch64-prepare:
+    needs: tested
+    if: needs.tested.outputs.prose != 'true'
     name: aarch64 / prepare
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 120
@@ -239,27 +319,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the pinned Verus from source
+      - name: Install the pinned Verus release
+        shell: bash
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
           mkdir -p "$WORK"
+          mode=checks
+          if [[ $GITHUB_REF == refs/heads/main ]]; then mode=all; fi
+          JOBS=2 tools/aarch64/refs.sh "$WORK/refs" "$mode" & refs=$!
           tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
-      - name: Fetch and build the pinned references
-        run: tools/aarch64/refs.sh "$WORK/refs"
+          wait "$refs"
       - name: Pack
         run: |
           cd "$HOME"
-          # Each machine has its own stable Rust.
-          tar -c --zstd -f "$RUNNER_TEMP/tools.tar.zst" --exclude=velc-aarch64/verus/verus/source/target \
-              --exclude='.rustup/toolchains/stable-*' \
-              velc-aarch64 .cargo/registry .rustup/toolchains
+          release=$(cat "$WORK/verus.path")
+          # Only the source build needs the compiler development components.
+          if [[ $release == */target-verus/release ]]; then
+            rustup component remove --toolchain 1.100.1 rustc-dev llvm-tools
+          fi
+          "$release/verus" --version
+          tar -c -I 'zstd -T4 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
+              --exclude='.rustup/toolchains/stable-*' --exclude=velc-aarch64/refs/kani.tgz \
+              --exclude=velc-aarch64/refs/musl-tree --exclude=velc-aarch64/refs/musl-build \
+              velc-aarch64/verus.path "${release#"$HOME/"}" velc-aarch64/refs \
+              .cargo/registry/cache .cargo/registry/index .rustup/toolchains
+      - name: Build the SDK once, separate from the tools left for work.yml
+        if: needs.tested.outputs.run == ''
+        run: |
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          tools/aarch64/check.sh "$run" "$WORK/refs" "$(cat "$WORK/verus.path")" library &&
+            tar -c -I 'zstd -T2 -1' -C "$run" -f "$RUNNER_TEMP/library.tar.zst" objs sdk log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aarch64-tools
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-          path: ${{ runner.temp }}/tools.tar.zst
+          path: |
+            ${{ runner.temp }}/tools.tar.zst
+            ${{ runner.temp }}/library.tar.zst
       - name: Leave the tools to work.yml
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -279,17 +377,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: verify, groups: verify}
-          - {name: bounded, groups: bounded}
+          - {name: verify, groups: audit proofs}
           - {name: mutants-0, groups: mutants, part: 0/4}
           - {name: mutants-1, groups: mutants, part: 1/4}
           - {name: mutants-2, groups: mutants, part: 2/4}
           - {name: mutants-3, groups: mutants, part: 3/4}
-          - {name: contracts, groups: contracts}
+          - {name: contracts, groups: contracts border}
           - {name: interface, groups: abi base threads}
-          - {name: numbers, groups: stdio upstream math}
-          - {name: fuzz, groups: fuzz}
-          - {name: project, groups: project}
+          - {name: numbers, groups: stdio upstream math project}
+          - {name: fuzz, groups: fuzz maps}
           - {name: apps, groups: apps}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -306,14 +402,17 @@ jobs:
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # Ubuntu starts a crash reporter for each abort, which takes most of the time.
           sudo sysctl -w kernel.core_pattern=core
-      - name: Build, then prove or compare with musl
-        run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" build ${{ matrix.groups }}
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          echo "RUN_DIR=$run" >>"$GITHUB_ENV"
+          tar -x -C "$run" -f "$RUNNER_TEMP/library.tar.zst"
+      - name: Prove or compare with musl
+        run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.RUN_DIR != ''
         with:
           name: aarch64-${{ matrix.name }}
           if-no-files-found: error
-          path: ${{ env.WORK }}/run/log/
+          path: ${{ env.RUN_DIR }}/log/
   aarch64-mutation:
     # Wrong versions, made by rule, of the functions that this push changed. The
     # whole set has a workflow of its own, mutation.yml.
@@ -339,20 +438,22 @@ jobs:
           rm "$RUNNER_TEMP/tools.tar.zst"
           [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo sysctl -w kernel.core_pattern=core
+          run=$(mktemp -d "$WORK/run.XXXXXXXX")
+          echo "RUN_DIR=$run" >>"$GITHUB_ENV"
       - name: Try the mutants for four minutes
         env:
           # On a branch, all that differs from main.
           BEFORE: ${{ github.event.pull_request.base.sha || github.ref == 'refs/heads/main' && github.event.before || '' }}
-        run: tools/aarch64/mutation.sh "$WORK/run" "$WORK/refs" "$(cat "$WORK/verus.path")" --changed "$BEFORE" --budget 240 --sample 60
+        run: tools/aarch64/mutation.sh "$RUN_DIR" "$WORK/refs" "$(cat "$WORK/verus.path")" --changed "$BEFORE" --budget 240 --sample 60
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.RUN_DIR != ''
         with:
           name: aarch64-mutation
-          path: ${{ env.WORK }}/run/mutation/
+          path: ${{ env.RUN_DIR }}/mutation/
   passed:
-    # The one result to look at. A job that was skipped did not pass, except on main
-    # for a commit whose own run on check/* passed: then all of them are skipped.
-    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-check, aarch64-mutation]
+    # Only prose on check branches and pull requests skips both preparations.
+    # On main a full check of the same commit skips the checks alone.
+    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-bounded, aarch64-check, aarch64-mutation]
     if: always()
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -360,10 +461,15 @@ jobs:
       - name: Require that every job passed
         env:
           TESTED: ${{ needs.tested.outputs.run }}
-          TOOLS: ${{ needs.tested.result }} ${{ needs.x86_64-prepare.result }} ${{ needs.aarch64-prepare.result }}
-          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }}
+          SCOPE: ${{ needs.tested.result }}
+          PROSE: ${{ needs.tested.outputs.prose }}
+          TOOLS: ${{ needs.x86_64-prepare.result }} ${{ needs.aarch64-prepare.result }}
+          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-bounded.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }}
         run: |
-          echo "tools: $TOOLS; checks: $CHECKS; tested before: ${TESTED:-no}"
-          for result in $TOOLS; do test "$result" = success; done
-          if [[ -n $TESTED ]]; then want=skipped; else want=success; fi
+          echo "prose: ${PROSE:-no}; tools: $TOOLS; checks: $CHECKS; tested before: ${TESTED:-no}"
+          test "$SCOPE" = success
+          want=success
+          if [[ $PROSE == true ]]; then want=skipped; fi
+          for result in $TOOLS; do test "$result" = "$want"; done
+          if [[ -n $TESTED ]]; then want=skipped; fi
           for result in $CHECKS; do test "$result" = "$want"; done

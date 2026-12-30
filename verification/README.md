@@ -225,7 +225,7 @@ get shorter, and what is taken for granted in U1 to U4 of
 To move a function: write the entry, add `defined!` beside the definition, replace the
 declarations with `linked!`, remove the lines from the pending table and run
 `contracts.py`. `errno.rs` and `heap.rs` are the safe interface for `errno` and for a
-single object from `malloc`; `files.rs` declares the runtime's own `open`.
+single object from `malloc`; `files.rs` declares the hidden bridge to `velc-base`'s `plain::open_path`.
 
 ## State that threads share
 
@@ -255,7 +255,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 |---|---|---|
 | `quad`, `long double` on AArch64 | operands of comparisons, negation and conversions from and to `double`, `float` and integers; sums and differences with an operand that is not finite | the IEEE 754 arithmetic of CBMC, rounding to nearest, without exception flags |
 | `quad`: `floorl`, `ceill`, `truncl`, `roundl`, `modfl`, `rintl`, `nearbyintl`, `lrintl`, `lroundl`, `logbl`, `frexpl`, `ilogbl`, `nextafterl`, `nexttoward`, `nexttowardf`, `fmaxl`, `fminl`, `copysignl`, `fabsl`, classification and sign | arguments, in every rounding mode | the encoding of the exact result, and the exception flags |
-| `complex`, `quad`: parts, conjugate and projection | arguments | encodings |
+| `velc-c`, `quad`: parts, conjugate and projection | arguments | encodings |
 | `dirfd`, `event`, `execpath`, `filexfer`, `fsmeta`, `identity`, `inotify`, `ipc`, `linux`, `memadvice`, `net`, `posix`, `posixmq`, `postimer`, `process`, `procfd`, `rt`, `velc-c` (signal masks), `sysadmin`, `termios`, `thread_meta`, `vector`, `xattr`: 187 functions that are one system call, `poll`, `statfs` and `fstatfs` (`fcntl` without `F_GETOWN` and `F_DUPFD_CLOEXEC`, which are in the next row) | arguments and answers of the kernel | the statement of musl 1.2.6: the AArch64 number, every register, cancellation, the result and `errno` |
 | `dirfd` `third_descriptor`, `ipc` `semaphores`, `linux` `duplicate_closed_on_exec` and `owner`, `net` `new_socket` and `accept_with_flags`, `posix` `waiting` and `file_times`, `procfd` `priority_from_kernel`, `rt` `closing`, `second_descriptor` and `write_at`, `tmpfile` `file_or_directory`, `vector` `write_at` and `with_flags`: 16 functions with several calls | arguments and answers of the kernel; at most four calls, so a wait for a busy descriptor ends after four | the algorithm of musl 1.2.6, replayed with the same answers, makes the same calls in the same order and gives the same result and `errno` |
 | `velc-c` (pthread attributes), `spawn`, `termios`: the functions that only read or change an object | contents of the object and arguments | the statements of musl 1.2.6, and that no other word changes |
@@ -267,7 +267,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
 | `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads; Verus proves it for any number | a list of numbers |
-| `rng` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
+| `velc-c::stdlib` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 

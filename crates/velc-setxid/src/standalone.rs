@@ -19,7 +19,7 @@ use vstd::raw_ptr::PointsToRaw;
 
 use gate::{error, publish, raw, word};
 use velc_base::gate;
-use velc_base::heap::{obtain, release};
+use velc_base::heap::{checked_release, request};
 use velc_lock::threads::{Held, LIST, MODE};
 
 core::arch::global_asm!(
@@ -494,7 +494,7 @@ unsafe fn larger(user: *const c_char, gid: u32, wanted: i32, before: i32) -> i32
             Some(next) if next <= 0x3fff_ffff => next,
             _ => return -1,
         };
-        let (list, Tracked(memory)) = obtain::<u8>(next as usize * 4);
+        let (list, Tracked(memory)) = request::<u8>(next as usize * 4);
         if list.addr() == 0 {
             return -1;
         }
@@ -508,7 +508,7 @@ unsafe fn larger(user: *const c_char, gid: u32, wanted: i32, before: i32) -> i32
             }
         };
         // SAFETY: the whole block, which nobody uses any more.
-        unsafe { release(list, Ghost(next as int * 4), Tracked(bytes), Tracked(right)) };
+        unsafe { checked_release(list, Ghost(next as int * 4), Tracked(bytes), Tracked(right)) };
         if answer.is_ok() {
             return done;
         }

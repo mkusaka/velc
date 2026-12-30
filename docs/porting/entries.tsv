@@ -15,16 +15,16 @@ _IO_putc	aarch64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_std
 _IO_putc	x86_64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 _IO_putc_unlocked	aarch64	stdio	code	__velc_raw_fputc __velc_raw_putc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
 _IO_putc_unlocked	x86_64	stdio	code	__velc_raw_fputc __velc_raw_putc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
-___environ	aarch64	runtime	data	__environ _environ environ	-
-___environ	x86_64	runtime	data	__environ _environ environ	-
+___environ	aarch64	velc_base	data	__environ _environ environ	-
+___environ	x86_64	velc_base	data	__environ _environ environ	-
 __asctime_r	aarch64	civil	code	asctime_r	__errno_location
 __asctime_r	x86_64	civil	code	asctime_r	__errno_location
 __assert_fail	aarch64	stdio	code	-	__velc_stderr_data abort fprintf
 __assert_fail	x86_64	stdio	code	-	__velc_stderr_data abort fprintf
 __clock_gettime	aarch64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 __clock_gettime	x86_64	posix	code	clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
-__clock_nanosleep	aarch64	posix	code	clock_nanosleep	__velc_syscall_cp
-__clock_nanosleep	x86_64	posix	code	clock_nanosleep	__velc_syscall_cp
+__clock_nanosleep	aarch64	posix	code	clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+__clock_nanosleep	x86_64	posix	code	clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 __crypt_blowfish	aarch64	crypt	code	-	velc_crypt::blowfish::hash velc_crypt::blowfish_tables::INITIAL_P
 __crypt_blowfish	x86_64	crypt	code	-	velc_crypt::blowfish::hash velc_crypt::blowfish_tables::INITIAL_P
 __crypt_des	aarch64	crypt	code	-	memcpy velc_crypt::des::hash
@@ -57,10 +57,10 @@ __dup3	aarch64	dirfd	code	dup3	!system-call __errno_location
 __dup3	x86_64	dirfd	code	dup3	!system-call __errno_location
 __duplocale	aarch64	mb	code	duplocale	__errno_location __velc_malloc velc_mb::multibyte::locale_ext::GLOBAL
 __duplocale	x86_64	mb	code	duplocale	__errno_location __velc_malloc velc_mb::multibyte::locale_ext::GLOBAL
-__environ	aarch64	runtime	data	___environ _environ environ	-
-__environ	x86_64	runtime	data	___environ _environ environ	-
-__errno_location	aarch64	runtime	code	-	-
-__errno_location	x86_64	runtime	code	-	-
+__environ	aarch64	velc_base	data	___environ _environ environ	-
+__environ	x86_64	velc_base	data	___environ _environ environ	-
+__errno_location	aarch64	velc_c	code	-	-
+__errno_location	x86_64	velc_c	code	-	-
 __execvpe	aarch64	execpath	code	execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 __execvpe	x86_64	execpath	code	execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 __fbufsize	aarch64	stdio	code	-	-
@@ -129,16 +129,16 @@ __fxstat	aarch64	posix	code	-	__errno_location __fstatat
 __fxstat	x86_64	posix	code	-	__errno_location __fstatat
 __fxstatat	aarch64	posix	code	-	__fstatat
 __fxstatat	x86_64	posix	code	-	__fstatat
-__getauxval	aarch64	runtime	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
-__getauxval	x86_64	runtime	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+__getauxval	aarch64	velc_c	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+__getauxval	x86_64	velc_c	code	getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
 __getdelim	aarch64	stdio	code	getdelim	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::__velc_raw_getdelim velc_stdio::streams::getdelim::shared
 __getdelim	x86_64	stdio	code	getdelim	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::__velc_raw_getdelim velc_stdio::streams::getdelim::shared
 __gettextdomain	aarch64	cat	code	-	-
 __gettextdomain	x86_64	cat	code	-	-
 __gmtime_r	aarch64	civil	code	gmtime_r	__errno_location velc_civil::tm_at
 __gmtime_r	x86_64	civil	code	gmtime_r	__errno_location velc_civil::tm_at
-__h_errno_location	aarch64	runtime	code	-	h_errno
-__h_errno_location	x86_64	runtime	code	-	h_errno
+__h_errno_location	aarch64	velc_c	code	-	h_errno
+__h_errno_location	x86_64	velc_c	code	-	h_errno
 __inet_aton	aarch64	net	code	inet_aton	memcpy strtoul
 __inet_aton	x86_64	net	code	inet_aton	memcpy strtoul
 __init_array_end	aarch64	ldso	data	__fini_array_end __fini_array_start __init_array_start	-
@@ -249,8 +249,8 @@ __mkostemps	aarch64	temp	code	mkostemps	!system-call __errno_location velc_temp:
 __mkostemps	x86_64	temp	code	mkostemps	!system-call __errno_location velc_temp::tempfile::create
 __mmap	aarch64	linux	code	mmap	!system-call __errno_location velc_lock::vm::WORDS
 __mmap	x86_64	linux	code	mmap	!system-call __errno_location velc_lock::vm::WORDS
-__mo_lookup	aarch64	mo	code	-	<velc_mo::Mo>::translation strlen
-__mo_lookup	x86_64	mo	code	-	<velc_mo::Mo>::translation strlen
+__mo_lookup	aarch64	velc_c	code	-	<velc_text::mo::Mo>::translation strlen
+__mo_lookup	x86_64	velc_c	code	-	<velc_text::mo::Mo>::translation strlen
 __month_to_secs	aarch64	civil	code	-	-
 __month_to_secs	x86_64	civil	code	-	-
 __mprotect	aarch64	linux	code	mprotect	!system-call __errno_location velc_base::auxv::value
@@ -277,18 +277,18 @@ __posix_getopt	aarch64	getopt	code	getopt	__optpos __optreset optind velc_getopt
 __posix_getopt	x86_64	getopt	code	getopt	__optpos __optreset optind velc_getopt::short
 __procfdname	aarch64	procfd	code	-	memcpy velc_procfd::proc_path
 __procfdname	x86_64	procfd	code	-	memcpy
-__progname	aarch64	runtime	data	program_invocation_short_name	-
-__progname	x86_64	runtime	data	program_invocation_short_name	-
-__progname_full	aarch64	runtime	data	program_invocation_name	-
-__progname_full	x86_64	runtime	data	program_invocation_name	-
-__pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
-__pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
-__pthread_create	aarch64	thread	code	pthread_create	!system-call velc_thread_unit::create
-__pthread_create	x86_64	thread	code	pthread_create	!system-call velc_thread_unit::create
+__progname	aarch64	velc_base	data	program_invocation_short_name	-
+__progname	x86_64	velc_base	data	program_invocation_short_name	-
+__progname_full	aarch64	velc_base	data	program_invocation_name	-
+__progname_full	x86_64	velc_base	data	program_invocation_name	-
+__pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::mutex_unlock velc_wait::wait_point
+__pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::mutex_unlock velc_wait::wait_point
+__pthread_create	aarch64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
+__pthread_create	x86_64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
 __pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_lock::vm::WORDS velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task
 __pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_lock::vm::WORDS velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task
-__pthread_join	aarch64	thread	code	pthread_join	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__pthread_join	x86_64	thread	code	pthread_join	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__pthread_join	aarch64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__pthread_join	x86_64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __pthread_key_atfork	aarch64	velc_c	code	-	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __pthread_key_atfork	x86_64	velc_c	code	-	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __pthread_key_create	aarch64	velc_c	code	pthread_key_create	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
@@ -305,20 +305,20 @@ __pthread_mutex_unlock	aarch64	wait	code	pthread_mutex_unlock	!system-call velc_
 __pthread_mutex_unlock	x86_64	wait	code	pthread_mutex_unlock	!system-call velc_wait::unlock_special
 __pthread_once	aarch64	thread_sync_extra	code	pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
 __pthread_once	x86_64	thread_sync_extra	code	pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
-__pthread_rwlock_rdlock	aarch64	sync	code	pthread_rwlock_rdlock	!system-call
-__pthread_rwlock_rdlock	x86_64	sync	code	pthread_rwlock_rdlock	!system-call
-__pthread_rwlock_timedrdlock	aarch64	sync	code	pthread_rwlock_timedrdlock	!system-call
-__pthread_rwlock_timedrdlock	x86_64	sync	code	pthread_rwlock_timedrdlock	!system-call
-__pthread_rwlock_timedwrlock	aarch64	sync	code	pthread_rwlock_timedwrlock	!system-call
-__pthread_rwlock_timedwrlock	x86_64	sync	code	pthread_rwlock_timedwrlock	!system-call
-__pthread_rwlock_tryrdlock	aarch64	sync	code	pthread_rwlock_tryrdlock	-
-__pthread_rwlock_tryrdlock	x86_64	sync	code	pthread_rwlock_tryrdlock	-
-__pthread_rwlock_trywrlock	aarch64	sync	code	pthread_rwlock_trywrlock	-
-__pthread_rwlock_trywrlock	x86_64	sync	code	pthread_rwlock_trywrlock	-
-__pthread_rwlock_unlock	aarch64	sync	code	pthread_rwlock_unlock	!system-call
-__pthread_rwlock_unlock	x86_64	sync	code	pthread_rwlock_unlock	!system-call
-__pthread_rwlock_wrlock	aarch64	sync	code	pthread_rwlock_wrlock	!system-call
-__pthread_rwlock_wrlock	x86_64	sync	code	pthread_rwlock_wrlock	!system-call
+__pthread_rwlock_rdlock	aarch64	velc_c	code	pthread_rwlock_rdlock	!system-call
+__pthread_rwlock_rdlock	x86_64	velc_c	code	pthread_rwlock_rdlock	!system-call
+__pthread_rwlock_timedrdlock	aarch64	velc_c	code	pthread_rwlock_timedrdlock	!system-call
+__pthread_rwlock_timedrdlock	x86_64	velc_c	code	pthread_rwlock_timedrdlock	!system-call
+__pthread_rwlock_timedwrlock	aarch64	velc_c	code	pthread_rwlock_timedwrlock	!system-call
+__pthread_rwlock_timedwrlock	x86_64	velc_c	code	pthread_rwlock_timedwrlock	!system-call
+__pthread_rwlock_tryrdlock	aarch64	velc_c	code	pthread_rwlock_tryrdlock	-
+__pthread_rwlock_tryrdlock	x86_64	velc_c	code	pthread_rwlock_tryrdlock	-
+__pthread_rwlock_trywrlock	aarch64	velc_c	code	pthread_rwlock_trywrlock	-
+__pthread_rwlock_trywrlock	x86_64	velc_c	code	pthread_rwlock_trywrlock	-
+__pthread_rwlock_unlock	aarch64	velc_c	code	pthread_rwlock_unlock	!system-call
+__pthread_rwlock_unlock	x86_64	velc_c	code	pthread_rwlock_unlock	!system-call
+__pthread_rwlock_wrlock	aarch64	velc_c	code	pthread_rwlock_wrlock	!system-call
+__pthread_rwlock_wrlock	x86_64	velc_c	code	pthread_rwlock_wrlock	!system-call
 __pthread_setcancelstate	aarch64	thread	code	__velc_cancel_mode_metadata pthread_setcancelstate	-
 __pthread_setcancelstate	x86_64	thread	code	__velc_cancel_mode_metadata pthread_setcancelstate	-
 __pthread_testcancel	aarch64	thread	code	pthread_testcancel	__velc_cancel_checkpoint
@@ -329,8 +329,8 @@ __qsort_r	aarch64	core	code	qsort_r	!pointer-call
 __qsort_r	x86_64	core	code	qsort_r	!pointer-call
 __res_mkquery	aarch64	net	code	res_mkquery	clock_gettime dn_comp memcpy
 __res_mkquery	x86_64	net	code	res_mkquery	clock_gettime dn_comp memcpy memset
-__res_send	aarch64	resolver	code	res_send	!system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
-__res_send	x86_64	resolver	code	res_send	!system-call __errno_location memcpy memset velc_resolver::conf::load velc_resolver::transport::exchange
+__res_send	aarch64	resolver	code	res_send	!pointer-call !system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
+__res_send	x86_64	resolver	code	res_send	!pointer-call !system-call __errno_location memcpy memset velc_resolver::conf::load velc_resolver::transport::exchange
 __res_state	aarch64	netdb	code	-	velc_netdb::res_state::RES_STATE
 __res_state	x86_64	netdb	code	-	velc_netdb::res_state::RES_STATE
 __sched_cpucount	aarch64	thread_meta	code	-	-
@@ -464,8 +464,8 @@ __velc_civil_utc_name	x86_64	civil	code	-	-
 __velc_classify80	x86_64	velc_c	code	-	-
 __velc_clone_raw	aarch64	clone	code	-	!pointer-call !system-call
 __velc_clone_raw	x86_64	clone	code	-	!pointer-call !system-call
-__velc_close_plain	aarch64	runtime	code	-	!system-call
-__velc_close_plain	x86_64	runtime	code	-	!system-call
+__velc_close_plain	aarch64	velc_c	code	-	!system-call
+__velc_close_plain	x86_64	velc_c	code	-	!system-call
 __velc_copy_sign80	x86_64	velc_c	code	-	-
 __velc_cp_begin	aarch64	velc_thread	code	__velc_cp_gate	!system-call __velc_cp_cancel
 __velc_cp_begin	x86_64	velc_thread	code	__velc_cp_gate	!system-call __velc_cp_cancel
@@ -484,8 +484,8 @@ __velc_dec80_near_min_split	x86_64	strtod	code	-	-
 __velc_dec80_radix_seed	x86_64	strtod	code	-	-
 __velc_dec80_short	x86_64	strtod	code	-	-
 __velc_dec80_stage	x86_64	strtod	code	-	scalbnl
-__velc_detach	aarch64	thread	code	pthread_detach thrd_detach	!system-call velc_thread_unit::finish
-__velc_detach	x86_64	thread	code	pthread_detach thrd_detach	!system-call velc_thread_unit::finish
+__velc_detach	aarch64	thread	code	pthread_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
+__velc_detach	x86_64	thread	code	pthread_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
 __velc_dl_debug_state	aarch64	ldso	code	_dl_debug_state	-
 __velc_dl_debug_state	x86_64	ldso	code	_dl_debug_state	-
 __velc_dl_post	aarch64	dl	code	-	__velc_free
@@ -502,18 +502,18 @@ __velc_exec_list	aarch64	execpath	code	-	!system-call __environ __errno_location
 __velc_exec_list	x86_64	execpath	code	-	!system-call __environ __errno_location __execvpe execve
 __velc_exit_fork_gate	aarch64	runtime	code	-	!system-call __velc_exit_registry_state
 __velc_exit_fork_gate	x86_64	runtime	code	-	!system-call __velc_exit_registry_state
-__velc_exit_registry_state	aarch64	runtime	data	-	-
-__velc_exit_registry_state	x86_64	runtime	data	-	-
-__velc_fcntl	aarch64	linux	code	-	!system-call __errno_location __velc_syscall_cp
-__velc_fcntl	x86_64	linux	code	-	!system-call __errno_location __velc_syscall_cp
+__velc_exit_registry_state	aarch64	velc_thread	data	-	-
+__velc_exit_registry_state	x86_64	velc_thread	data	-	-
+__velc_fcntl	aarch64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+__velc_fcntl	x86_64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 __velc_fini_optional	aarch64	ldso	code	-	!pointer-call pthread_cond_wait pthread_mutex_lock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_self velc_ldso::run::CALLS velc_ldso::state::STATE
 __velc_fini_optional	x86_64	runtime	code	-	__velc_legacy_fini
 __velc_free	aarch64	velc_alloc	code	free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
 __velc_free	x86_64	velc_alloc	code	free	!system-call velc_alloc::allocator::RECYCLED velc_alloc::guarded::contended
-__velc_gamma_cos	aarch64	trig	code	-	-
-__velc_gamma_cos	x86_64	trig	code	-	-
-__velc_gamma_sin	aarch64	trig	code	-	-
-__velc_gamma_sin	x86_64	trig	code	-	-
+__velc_gamma_cos	aarch64	velc_c	code	-	-
+__velc_gamma_cos	x86_64	velc_c	code	-	-
+__velc_gamma_sin	aarch64	velc_c	code	-	-
+__velc_gamma_sin	x86_64	velc_c	code	-	-
 __velc_gettext_fork_gate	aarch64	cat	code	-	!system-call __velc_gettext_lock velc_lock::sleeping::wait
 __velc_gettext_fork_gate	x86_64	process	code	-	-
 __velc_gettext_lock	aarch64	cat	data	-	-
@@ -541,8 +541,8 @@ __velc_ld_begin	aarch64	runtime	code	-	!system-call _Exit __environ __progname _
 __velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
 __velc_ld_hold	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
 __velc_ld_hold	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
-__velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
-__velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main velc_runtime::runtime::program_name::initialize
+__velc_ld_main	aarch64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_base::program_name::initialize velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main
+__velc_ld_main	x86_64	runtime	code	-	!pointer-call __environ velc_base::auxv::AUXV velc_base::program_name::initialize velc_runtime::runtime::IMAGE_BASE velc_runtime::runtime::invoke_main
 __velc_ld_module	aarch64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
 __velc_ld_module	x86_64	runtime	code	-	!system-call <velc_runtime::runtime::loaded::Reserve>::new velc_base::auxv::AUXV velc_lock::threads::LIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
 __velc_ld_publish	aarch64	runtime	code	-	velc_runtime::runtime::loaded::DYNAMIC
@@ -555,6 +555,8 @@ __velc_ld_run	aarch64	ldso	code	-	<velc_ldso::object::Dso>::decode __errno_locat
 __velc_ld_run	x86_64	ldso	code	-	<velc_ldso::object::Dso>::decode __errno_location __velc_close_plain __velc_dl_debug_state __velc_dl_register __velc_free __velc_ld_begin __velc_ld_module __velc_ld_secure __velc_ld_static __velc_malloc __velc_open_plain _exit dprintf getenv memset strerror strlen velc_ldso::api::find velc_ldso::api::known velc_ldso::audit::collect velc_ldso::audit::fits velc_ldso::audit::usable velc_ldso::load::dependencies velc_ldso::load::kernel_mapped velc_ldso::load::library velc_ldso::load::map velc_ldso::reloc::all velc_ldso::run::queue velc_ldso::start::__velc_ld_run::NONE velc_ldso::start::no_tls velc_ldso::start::refuse velc_ldso::start::usage velc_ldso::state::APP velc_ldso::state::DEBUG velc_ldso::state::LIBC velc_ldso::state::STATE velc_ldso::state::VDSO velc_ldso::state::errno
 __velc_ld_secure	aarch64	runtime	code	-	!system-call velc_runtime::runtime::enter_secure
 __velc_ld_secure	x86_64	runtime	code	-	!system-call velc_runtime::runtime::enter_secure
+__velc_ld_startup_images	aarch64	runtime	code	-	velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
+__velc_ld_startup_images	x86_64	runtime	code	-	velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE
 __velc_ld_static	aarch64	runtime	code	-	!system-call velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::enter
 __velc_ld_static	x86_64	runtime	code	-	!system-call velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::loaded::STARTUP velc_runtime::runtime::loaded::TABLE velc_runtime::runtime::loaded::enter
 __velc_ld_symbols	aarch64	ldso	code	-	<velc_ldso::object::Dso>::decode velc_ldso::reloc::one velc_ldso::state::LIBC velc_ldso::state::STATE
@@ -565,21 +567,21 @@ __velc_legacy_fini	aarch64	runtime	code	-	velc_runtime::runtime::LEGACY_FINI
 __velc_legacy_fini	x86_64	runtime	code	-	velc_runtime::runtime::LEGACY_FINI
 __velc_legacy_init	aarch64	runtime	code	-	velc_runtime::runtime::LEGACY_INIT
 __velc_legacy_init	x86_64	runtime	code	-	velc_runtime::runtime::LEGACY_INIT
-__velc_lgamma_cosdf	aarch64	trig32	code	-	velc_trig32::C
-__velc_lgamma_cosdf	x86_64	trig32	code	-	-
-__velc_lgamma_sindf	aarch64	trig32	code	-	velc_trig32::S
-__velc_lgamma_sindf	x86_64	trig32	code	-	-
-__velc_lgammal_cos	x86_64	trig80	code	-	velc_trig80::refine80
+__velc_lgamma_cosdf	aarch64	velc_c	code	-	-
+__velc_lgamma_cosdf	x86_64	velc_c	code	-	-
+__velc_lgamma_sindf	aarch64	velc_c	code	-	-
+__velc_lgamma_sindf	x86_64	velc_c	code	-	-
+__velc_lgammal_cos	x86_64	velc_c	code	-	velc_math::trig80::refine80
 __velc_lgammal_r	aarch64	quad	code	__lgammal_r lgammal_r	<velc_quad::soft::Q>::narrow lgamma_r
-__velc_lgammal_sin	x86_64	trig80	code	-	-
+__velc_lgammal_sin	x86_64	velc_c	code	-	-
 __velc_loader_start	aarch64	ldso	code	-	__velc_ld_main _exit velc_ldso::state::APP
 __velc_loader_start	x86_64	runtime	code	-	-
 __velc_locale_fork_gate	aarch64	mb	code	-	!system-call velc_lock::sleeping::wait velc_mb::multibyte::locale_map::LOCK
 __velc_locale_fork_gate	x86_64	process	code	-	-
 __velc_locale_name	aarch64	mb	code	-	velc_mb::multibyte::locale_ext::GLOBAL
 __velc_locale_name	x86_64	mb	code	-	velc_mb::multibyte::locale_ext::GLOBAL
-__velc_lookup_name	aarch64	resolver	code	-	!system-call memcpy pthread_setcancelstate strlen velc_resolver::conf::literal velc_resolver::name::from_dns_search velc_resolver::name::from_hosts velc_resolver::name::policy_of
-__velc_lookup_name	x86_64	resolver	code	-	!system-call memcpy pthread_setcancelstate strlen velc_resolver::conf::literal velc_resolver::name::from_dns_search velc_resolver::name::from_hosts velc_resolver::name::policy_of
+__velc_lookup_name	aarch64	resolver	code	-	!pointer-call !system-call memcpy pthread_setcancelstate strlen velc_resolver::conf::literal velc_resolver::name::from_dns_search velc_resolver::name::from_hosts velc_resolver::name::policy_of
+__velc_lookup_name	x86_64	resolver	code	-	!pointer-call !system-call memcpy pthread_setcancelstate strlen velc_resolver::conf::literal velc_resolver::name::from_dns_search velc_resolver::name::from_hosts velc_resolver::name::policy_of
 __velc_malloc	aarch64	velc_alloc	code	malloc	!system-call velc_alloc::allocator::allocate
 __velc_malloc	x86_64	velc_alloc	code	malloc	!system-call velc_alloc::allocator::allocate
 __velc_malloc_usable_size	aarch64	velc_alloc	code	malloc_usable_size	-
@@ -588,8 +590,8 @@ __velc_memalign	aarch64	velc_alloc	code	memalign	aligned_alloc
 __velc_memalign	x86_64	velc_alloc	code	memalign	aligned_alloc
 __velc_mntent_fork_gate	aarch64	mntent	code	-	!system-call velc_lock::sleeping::wait velc_mntent::SCRATCH
 __velc_mntent_fork_gate	x86_64	process	code	-	-
-__velc_mo_translation	aarch64	mo	code	-	<velc_mo::Mo>::translation
-__velc_mo_translation	x86_64	mo	code	-	<velc_mo::Mo>::translation
+__velc_mo_translation	aarch64	velc_c	code	-	<velc_text::mo::Mo>::translation
+__velc_mo_translation	x86_64	velc_c	code	-	<velc_text::mo::Mo>::translation
 __velc_mq_open_impl	aarch64	posixmq	code	-	!system-call __errno_location
 __velc_mq_open_impl	x86_64	posixmq	code	-	!system-call __errno_location
 __velc_mremap	aarch64	linux	code	-	!system-call __errno_location velc_lock::vm::WORDS
@@ -598,12 +600,12 @@ __velc_namedsem_fork_gate	aarch64	namedsem	code	-	!system-call velc_lock::sleepi
 __velc_namedsem_fork_gate	x86_64	namedsem	code	-	!system-call velc_lock::sleeping::wait velc_namedsem::LOCK
 __velc_next_toward32	x86_64	core	code	-	-
 __velc_next_toward64	x86_64	core	code	-	-
-__velc_open	aarch64	runtime	code	-	!system-call __velc_syscall_cp
-__velc_open	x86_64	runtime	code	-	!system-call __velc_syscall_cp
-__velc_open_plain	aarch64	runtime	code	-	!system-call
-__velc_open_plain	x86_64	runtime	code	-	!system-call
-__velc_openat	aarch64	runtime	code	-	__velc_syscall_cp
-__velc_openat	x86_64	runtime	code	-	__velc_syscall_cp
+__velc_open	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+__velc_open	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+__velc_open_plain	aarch64	velc_c	code	-	!system-call
+__velc_open_plain	x86_64	velc_c	code	-	!system-call
+__velc_openat	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+__velc_openat	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 __velc_posix_memalign	aarch64	velc_alloc	code	posix_memalign	__errno_location aligned_alloc
 __velc_posix_memalign	x86_64	velc_alloc	code	posix_memalign	__errno_location aligned_alloc
 __velc_prctl	aarch64	linux	code	-	!system-call __errno_location
@@ -640,8 +642,8 @@ __velc_raw_putc	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc fputc_unlo
 __velc_raw_putc	x86_64	stdio	code	_IO_putc_unlocked __velc_raw_fputc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
 __velc_raw_putchar	aarch64	stdio	code	putchar_unlocked	!pointer-call __velc_stdout_data velc_stdio::streams::overflow
 __velc_raw_putchar	x86_64	stdio	code	putchar_unlocked	!pointer-call __velc_stdout_data velc_stdio::streams::overflow
-__velc_read_plain	aarch64	runtime	code	-	!system-call
-__velc_read_plain	x86_64	runtime	code	-	!system-call
+__velc_read_plain	aarch64	velc_c	code	-	!system-call
+__velc_read_plain	x86_64	velc_c	code	-	!system-call
 __velc_readv_plain	aarch64	vector	code	-	!system-call __errno_location
 __velc_readv_plain	x86_64	vector	code	-	!system-call __errno_location
 __velc_realloc	aarch64	velc_alloc	code	realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
@@ -650,10 +652,12 @@ __velc_reallocarray	aarch64	velc_alloc	code	reallocarray	__errno_location reallo
 __velc_reallocarray	x86_64	velc_alloc	code	reallocarray	__errno_location realloc
 __velc_relocate	aarch64	velc_boot	code	-	!system-call
 __velc_relocate	x86_64	velc_boot	code	-	!system-call
-__velc_reverse_name	aarch64	resolver	code	-	!system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
-__velc_reverse_name	x86_64	resolver	code	-	!system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
+__velc_reverse_name	aarch64	resolver	code	-	!pointer-call !system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
+__velc_reverse_name	x86_64	resolver	code	-	!pointer-call !system-call __errno_location __velc_close_plain __velc_open_plain __velc_read_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_robust_cleanup	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
 __velc_robust_cleanup	x86_64	wait	code	-	!system-call velc_lock::vm::WORDS
+__velc_run_exit_hooks	aarch64	runtime	code	-	!pointer-call !system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_BUILTIN velc_runtime::runtime::EXIT_HEAD velc_runtime::runtime::EXIT_PHASE
+__velc_run_exit_hooks	x86_64	runtime	code	-	!pointer-call !system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_BUILTIN velc_runtime::runtime::EXIT_HEAD velc_runtime::runtime::EXIT_PHASE
 __velc_scale80	x86_64	velc_c	code	-	__velc_scale80_plan
 __velc_scale80_plan	x86_64	velc_c	code	-	-
 __velc_scan_float	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>
@@ -677,6 +681,8 @@ __velc_start	aarch64	runtime	code	-	!pointer-call !system-call velc_runtime::run
 __velc_start	x86_64	runtime	code	-	!pointer-call !system-call velc_runtime::runtime::start
 __velc_start_pie	aarch64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
 __velc_start_pie	x86_64	runtime	code	-	!pointer-call !system-call _Exit velc_runtime::runtime::start
+__velc_startup_images	aarch64	ldso	code	-	__velc_ld_startup_images
+__velc_startup_images	x86_64	runtime	code	-	-
 __velc_static_dladdr	aarch64	runtime	code	dladdr	-
 __velc_static_dladdr	x86_64	runtime	code	dladdr	-
 __velc_stderr_buffer	aarch64	stdio	data	-	-
@@ -725,8 +731,6 @@ __velc_strtold80	x86_64	strtod	code	-	__errno_location feraiseexcept strlen velc
 __velc_synccall	aarch64	setxid	code	-	!pointer-call !system-call pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall	x86_64	setxid	code	-	!pointer-call !system-call __velc_synccall_return pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLBACK velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall_return	x86_64	setxid	code	-	!system-call
-__velc_syscall_cp	aarch64	velc_c	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
-__velc_syscall_cp	x86_64	velc_c	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 __velc_syscall_return	aarch64	linux	code	-	__errno_location
 __velc_syscall_return	x86_64	linux	code	-	__errno_location
 __velc_syslog_fork_gate	aarch64	process	code	-	-
@@ -745,8 +749,8 @@ __velc_threads_enter	aarch64	runtime	code	-	!system-call velc_runtime::runtime::
 __velc_threads_enter	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
-__velc_timejoin	aarch64	thread	code	pthread_timedjoin_np	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__velc_timejoin	x86_64	thread	code	pthread_timedjoin_np	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__velc_timejoin	aarch64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__velc_timejoin	x86_64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __velc_timezone_fork_gate	aarch64	process	code	-	-
 __velc_timezone_fork_gate	x86_64	timezone	code	-	!system-call __velc_timezone_lock velc_lock::sleeping::wait
 __velc_timezone_lock	aarch64	timezone	data	-	-
@@ -765,8 +769,8 @@ __velc_tlsdesc_static	aarch64	ldso	code	-	-
 __velc_tlsdesc_static	x86_64	ldso	code	-	-
 __velc_tm_seconds	aarch64	civil	code	-	-
 __velc_tm_seconds	x86_64	civil	code	-	-
-__velc_tryjoin	aarch64	thread	code	pthread_tryjoin_np	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__velc_tryjoin	x86_64	thread	code	pthread_tryjoin_np	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__velc_tryjoin	aarch64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__velc_tryjoin	x86_64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __velc_tsd_destructors	aarch64	velc_c	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __velc_tsd_destructors	x86_64	velc_c	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __velc_tsd_get	aarch64	velc_c	code	pthread_getspecific tss_get	-
@@ -788,8 +792,8 @@ __velc_vmon_l	x86_64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dis
 __velc_vsyslog	aarch64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 __velc_vsyslog	x86_64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 __velc_wcstold80	x86_64	strtod	code	-	__errno_location feraiseexcept iswspace velc_strtod::float_parse::binary80::convert80_bounded::<[i32]> velc_strtod::float_parse::binary80::convert80_compact::<[i32]> wcslen
-__velc_write_plain	aarch64	runtime	code	-	!system-call
-__velc_write_plain	x86_64	runtime	code	-	!system-call
+__velc_write_plain	aarch64	velc_c	code	-	!system-call
+__velc_write_plain	x86_64	velc_c	code	-	!system-call
 __velc_writev_plain	aarch64	vector	code	-	!system-call __errno_location
 __velc_writev_plain	x86_64	vector	code	-	!system-call __errno_location
 __velc_wscan_get	aarch64	stdio	code	__velc_raw_fgetc __velc_raw_getc	!pointer-call velc_stdio::streams::underflow
@@ -830,8 +834,8 @@ _dl_debug_state	aarch64	ldso	code	__velc_dl_debug_state	-
 _dl_debug_state	x86_64	ldso	code	__velc_dl_debug_state	-
 _dlstart	aarch64	ldso	code	-	_DYNAMIC __ehdr_start __velc_ld_relative __velc_ld_run __velc_ld_symbols
 _dlstart	x86_64	ldso	code	-	_DYNAMIC __ehdr_start __velc_ld_relative __velc_ld_run __velc_ld_symbols
-_environ	aarch64	runtime	data	___environ __environ environ	-
-_environ	x86_64	runtime	data	___environ __environ environ	-
+_environ	aarch64	velc_base	data	___environ __environ environ	-
+_environ	x86_64	velc_base	data	___environ __environ environ	-
 _exit	aarch64	runtime	code	-	_Exit
 _exit	x86_64	runtime	code	-	_Exit
 _fini	aarch64	runtime	code	-	-
@@ -856,10 +860,10 @@ abort	aarch64	velc_c	code	-	velc_thread::signal::abort
 abort	x86_64	velc_c	code	-	velc_thread::signal::abort
 abs	aarch64	core	code	-	-
 abs	x86_64	core	code	-	-
-accept	aarch64	net	code	-	__errno_location __velc_syscall_cp
-accept	x86_64	net	code	-	__errno_location __velc_syscall_cp
-accept4	aarch64	net	code	-	!system-call __errno_location __velc_syscall_cp
-accept4	x86_64	net	code	-	!system-call __errno_location __velc_syscall_cp
+accept	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+accept	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+accept4	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+accept4	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 access	aarch64	posix	code	-	!system-call __errno_location
 access	x86_64	posix	code	-	!system-call __errno_location
 acct	aarch64	sysadmin	code	-	!system-call __errno_location
@@ -868,10 +872,10 @@ acos	aarch64	core	code	-	-
 acos	x86_64	core	code	-	-
 acosf	aarch64	core	code	-	-
 acosf	x86_64	core	code	-	-
-acosh	aarch64	invhyper	code	-	log log1p sqrt
-acosh	x86_64	invhyper	code	-	log log1p sqrt
-acoshf	aarch64	invhyper	code	-	log1pf logf sqrtf
-acoshf	x86_64	invhyper	code	-	log1pf logf sqrtf
+acosh	aarch64	velc_c	code	-	log log1p sqrt
+acosh	x86_64	velc_c	code	-	log log1p sqrt
+acoshf	aarch64	velc_c	code	-	log1pf logf sqrtf
+acoshf	x86_64	velc_c	code	-	log1pf logf sqrtf
 acoshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow acosh
 acoshl	x86_64	invhyper80	code	-	log1pl logl sqrtl velc_invhyper80::acosh_route
 acosl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::inverse::ratio
@@ -892,8 +896,8 @@ aio_read	aarch64	aio	code	-	!pointer-call !system-call velc_aio::submit
 aio_read	x86_64	aio	code	-	!pointer-call !system-call velc_aio::submit
 aio_return	aarch64	aio	code	-	-
 aio_return	x86_64	aio	code	-	-
-aio_suspend	aarch64	aio	code	-	__errno_location __velc_interrupts __velc_syscall_cp clock_gettime pthread_testcancel velc_aio::COMPLETIONS
-aio_suspend	x86_64	aio	code	-	__errno_location __velc_interrupts __velc_syscall_cp clock_gettime pthread_testcancel velc_aio::COMPLETIONS
+aio_suspend	aarch64	aio	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate __velc_interrupts clock_gettime pthread_testcancel velc_aio::COMPLETIONS
+aio_suspend	x86_64	aio	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate __velc_interrupts clock_gettime pthread_testcancel velc_aio::COMPLETIONS
 aio_write	aarch64	aio	code	-	!pointer-call !system-call velc_aio::submit
 aio_write	x86_64	aio	code	-	!pointer-call !system-call velc_aio::submit
 alarm	aarch64	posix	code	-	!system-call __errno_location
@@ -911,32 +915,32 @@ asin	aarch64	core	code	-	-
 asin	x86_64	core	code	-	-
 asinf	aarch64	core	code	-	-
 asinf	x86_64	core	code	-	-
-asinh	aarch64	invhyper	code	-	log log1p sqrt
-asinh	x86_64	invhyper	code	-	log log1p sqrt
-asinhf	aarch64	invhyper	code	-	log1pf logf sqrtf
-asinhf	x86_64	invhyper	code	-	log1pf logf sqrtf
+asinh	aarch64	velc_c	code	-	log log1p sqrt
+asinh	x86_64	velc_c	code	-	log log1p sqrt
+asinhf	aarch64	velc_c	code	-	log1pf logf sqrtf
+asinhf	x86_64	velc_c	code	-	log1pf logf sqrtf
 asinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow asinh
 asinhl	x86_64	invhyper80	code	-	log1pl logl sqrtl velc_invhyper80::asinh_route
 asinl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::inverse::ratio
 asinl	x86_64	x87round	code	-	-
 asprintf	aarch64	stdio	code	-	vasprintf
 asprintf	x86_64	stdio	code	-	vasprintf
-at_quick_exit	aarch64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_PHASE velc_runtime::runtime::QUICK_COUNT
+at_quick_exit	aarch64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::loaded::STARTING
 at_quick_exit	x86_64	runtime	code	-	!system-call __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
-atan	aarch64	atan	code	-	-
-atan	x86_64	atan	code	-	-
-atan2	aarch64	atan	code	-	atan
-atan2	x86_64	atan	code	-	atan
-atan2f	aarch64	atan	code	-	atanf
-atan2f	x86_64	atan	code	-	atanf
+atan	aarch64	velc_c	code	-	-
+atan	x86_64	velc_c	code	-	-
+atan2	aarch64	velc_c	code	-	atan
+atan2	x86_64	velc_c	code	-	atan
+atan2f	aarch64	velc_c	code	-	atanf
+atan2f	x86_64	velc_c	code	-	atanf
 atan2l	aarch64	quad	code	-	velc_quad::inverse::atan2
 atan2l	x86_64	x87round	code	-	-
-atanf	aarch64	atan	code	-	-
-atanf	x86_64	atan	code	-	-
-atanh	aarch64	invhyper	code	-	log1p
-atanh	x86_64	invhyper	code	-	log1p
-atanhf	aarch64	invhyper	code	-	log1pf
-atanhf	x86_64	invhyper	code	-	log1pf
+atanf	aarch64	velc_c	code	-	-
+atanf	x86_64	velc_c	code	-	-
+atanh	aarch64	velc_c	code	-	log1p
+atanh	x86_64	velc_c	code	-	log1p
+atanhf	aarch64	velc_c	code	-	log1pf
+atanhf	x86_64	velc_c	code	-	log1pf
 atanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow <velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Div>::div <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub log1p
 atanhl	x86_64	invhyper80	code	-	log1pl velc_invhyper80::atanh_route
 atanl	aarch64	quad	code	-	velc_quad::inverse::atan
@@ -977,10 +981,10 @@ c16rtomb	aarch64	mb	code	-	<velc_mb::multibyte::uchar::c16rtomb::{closure#0}asco
 c16rtomb	x86_64	mb	code	-	<velc_mb::multibyte::uchar::c16rtomb::{closure#0}ascore::ops::function::FnOnce<(&mutu32,)>>::call_once velc_mb::multibyte::uchar::OUT16
 c32rtomb	aarch64	mb	code	-	wcrtomb
 c32rtomb	x86_64	mb	code	-	wcrtomb
-cabs	aarch64	complex	code	-	hypot
-cabs	x86_64	complex	code	-	hypot
-cabsf	aarch64	complex	code	-	hypotf
-cabsf	x86_64	complex	code	-	hypotf
+cabs	aarch64	velc_c	code	-	hypot
+cabs	x86_64	velc_c	code	-	hypot
+cabsf	aarch64	velc_c	code	-	hypotf
+cabsf	x86_64	velc_c	code	-	hypotf
 cabsl	aarch64	quad	code	-	velc_quad::basic::hypot
 cabsl	x86_64	hypot80	code	-	hypotl
 cacos	aarch64	cexp	code	-	clog csqrt
@@ -1003,10 +1007,10 @@ capget	aarch64	identity	code	-	!system-call __errno_location
 capget	x86_64	identity	code	-	!system-call __errno_location
 capset	aarch64	sysadmin	code	-	!system-call __errno_location
 capset	x86_64	sysadmin	code	-	!system-call __errno_location
-carg	aarch64	complex	code	-	atan2
-carg	x86_64	complex	code	-	atan2
-cargf	aarch64	complex	code	-	atan2f
-cargf	x86_64	complex	code	-	atan2f
+carg	aarch64	velc_c	code	-	atan2
+carg	x86_64	velc_c	code	-	atan2
+cargf	aarch64	velc_c	code	-	atan2f
+cargf	x86_64	velc_c	code	-	atan2f
 cargl	aarch64	quad	code	-	velc_quad::inverse::atan2
 cargl	x86_64	x87round	code	-	atan2l
 casin	aarch64	cexp	code	-	clog csqrt
@@ -1089,12 +1093,12 @@ chown	aarch64	fsmeta	code	-	!system-call __errno_location
 chown	x86_64	fsmeta	code	-	!system-call __errno_location
 chroot	aarch64	identity	code	-	!system-call __errno_location
 chroot	x86_64	identity	code	-	!system-call __errno_location
-cimag	aarch64	complex	code	-	-
-cimag	x86_64	complex	code	-	-
-cimagf	aarch64	complex	code	-	-
-cimagf	x86_64	complex	code	-	-
+cimag	aarch64	velc_c	code	-	-
+cimag	x86_64	velc_c	code	-	-
+cimagf	aarch64	velc_c	code	-	-
+cimagf	x86_64	velc_c	code	-	-
 cimagl	aarch64	quad	code	-	-
-cimagl	x86_64	complex	code	-	-
+cimagl	x86_64	velc_c	code	-	-
 clearenv	aarch64	env	code	-	__environ free velc_env::OWNED
 clearenv	x86_64	env	code	-	__environ free velc_env::OWNED
 clearerr	aarch64	stdio	code	clearerr_unlocked	__velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
@@ -1111,20 +1115,20 @@ clock_getres	aarch64	posix	code	-	!system-call __errno_location
 clock_getres	x86_64	posix	code	-	!system-call __errno_location
 clock_gettime	aarch64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
 clock_gettime	x86_64	posix	code	__clock_gettime	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
-clock_nanosleep	aarch64	posix	code	__clock_nanosleep	__velc_syscall_cp
-clock_nanosleep	x86_64	posix	code	__clock_nanosleep	__velc_syscall_cp
+clock_nanosleep	aarch64	posix	code	__clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+clock_nanosleep	x86_64	posix	code	__clock_nanosleep	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 clock_settime	aarch64	posix	code	-	!system-call __errno_location
 clock_settime	x86_64	posix	code	-	!system-call __errno_location
-clog	aarch64	complex	code	-	atan2 hypot log
-clog	x86_64	complex	code	-	atan2 hypot log
-clogf	aarch64	complex	code	-	atan2f hypotf logf
-clogf	x86_64	complex	code	-	atan2f hypotf logf
+clog	aarch64	velc_c	code	-	atan2 hypot log
+clog	x86_64	velc_c	code	-	atan2 hypot log
+clogf	aarch64	velc_c	code	-	atan2f hypotf logf
+clogf	x86_64	velc_c	code	-	atan2f hypotf logf
 clogl	aarch64	quad	code	-	velc_quad::complex::log
 clogl	x86_64	x87round	code	-	cabsl cargl logl
 clone	aarch64	clone	code	-	!pointer-call !system-call __errno_location __velc_abort_fork_gate __velc_clone_raw velc_clone::begin
 clone	x86_64	clone	code	-	!pointer-call !system-call __errno_location __velc_abort_fork_gate __velc_clone_raw velc_clone::begin
-close	aarch64	runtime	code	-	__velc_aio_close __velc_syscall_cp
-close	x86_64	runtime	code	-	__velc_aio_close __velc_syscall_cp
+close	aarch64	runtime	code	-	!system-call __velc_aio_close __velc_cp_gate
+close	x86_64	runtime	code	-	!system-call __velc_aio_close __velc_cp_gate
 closedir	aarch64	dirfd	code	-	__errno_location close free
 closedir	x86_64	dirfd	code	-	__errno_location close free
 closelog	aarch64	stdio	code	-	!system-call __velc_cancel_mode_metadata close velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
@@ -1144,14 +1148,14 @@ cnd_wait	x86_64	wait	code	-	__pthread_cond_timedwait
 common	x86_64	bessel0	code	-	cos sin sqrt velc_bessel0::bessel0_band
 confstr	aarch64	confquery	code	-	__errno_location memcpy
 confstr	x86_64	confquery	code	-	__errno_location memcpy
-conj	aarch64	complex	code	-	-
-conj	x86_64	complex	code	-	-
-conjf	aarch64	complex	code	-	-
-conjf	x86_64	complex	code	-	-
+conj	aarch64	velc_c	code	-	-
+conj	x86_64	velc_c	code	-	-
+conjf	aarch64	velc_c	code	-	-
+conjf	x86_64	velc_c	code	-	-
 conjl	aarch64	quad	code	-	-
-conjl	x86_64	complex	code	-	-
-connect	aarch64	net	code	-	__errno_location __velc_syscall_cp
-connect	x86_64	net	code	-	__errno_location __velc_syscall_cp
+conjl	x86_64	velc_c	code	-	-
+connect	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+connect	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 copy_file_range	aarch64	filexfer	code	-	!system-call __errno_location
 copy_file_range	x86_64	filexfer	code	-	!system-call __errno_location
 copysign	aarch64	core	code	-	-
@@ -1160,36 +1164,36 @@ copysignf	aarch64	core	code	-	-
 copysignf	x86_64	core	code	-	-
 copysignl	aarch64	quad	code	-	-
 copysignl	x86_64	velc_c	code	-	__velc_copy_sign80
-cos	aarch64	trig	code	-	velc_trig::trig
-cos	x86_64	trig	code	-	velc_trig::trig
-cosf	aarch64	trig32	code	-	velc_trig32::trig
-cosf	x86_64	trig32	code	-	velc_trig32::trig
-cosh	aarch64	hyper	code	-	exp expm1
-cosh	x86_64	hyper	code	-	exp expm1
-coshf	aarch64	hyper	code	-	expf expm1f
-coshf	x86_64	hyper	code	-	expf expm1f
+cos	aarch64	velc_c	code	-	velc_math::trig::trig
+cos	x86_64	velc_c	code	-	velc_math::trig::trig
+cosf	aarch64	velc_c	code	-	velc_math::trig32::trig
+cosf	x86_64	velc_c	code	-	velc_math::trig32::trig
+cosh	aarch64	velc_c	code	-	exp expm1
+cosh	x86_64	velc_c	code	-	exp expm1
+coshf	aarch64	velc_c	code	-	expf expm1f
+coshf	x86_64	velc_c	code	-	expf expm1f
 coshl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow cosh
-coshl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::cosh_route
+coshl	x86_64	velc_c	code	-	expl expm1l velc_c::math::cosh_route
 cosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
-cosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
+cosl	x86_64	velc_c	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_math::trig80::quadrant80 velc_math::trig80::reduce_chunks80
 cpow	aarch64	cpow	code	-	cexp clog velc_cpow::recover64
 cpow	x86_64	cpow	code	-	cexp clog velc_cpow::recover64
 cpowf	aarch64	cpow	code	-	cexpf clogf velc_cpow::recover32
 cpowf	x86_64	cpow	code	-	cexpf clogf velc_cpow::recover32
 cpowl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::complex::exp velc_quad::complex::log
 cpowl	x86_64	x87round	code	-	cexpl clean.part.0 clogl
-cproj	aarch64	complex	code	-	-
-cproj	x86_64	complex	code	-	-
-cprojf	aarch64	complex	code	-	-
-cprojf	x86_64	complex	code	-	-
+cproj	aarch64	velc_c	code	-	-
+cproj	x86_64	velc_c	code	-	-
+cprojf	aarch64	velc_c	code	-	-
+cprojf	x86_64	velc_c	code	-	-
 cprojl	aarch64	quad	code	-	_PromotedConst
-cprojl	x86_64	complex	code	-	velc_complex::project80
-creal	aarch64	complex	code	-	-
-creal	x86_64	complex	code	-	-
-crealf	aarch64	complex	code	-	-
-crealf	x86_64	complex	code	-	-
+cprojl	x86_64	velc_c	code	-	velc_math::complex::project80
+creal	aarch64	velc_c	code	-	-
+creal	x86_64	velc_c	code	-	-
+crealf	aarch64	velc_c	code	-	-
+crealf	x86_64	velc_c	code	-	-
 creall	aarch64	quad	code	-	-
-creall	x86_64	complex	code	-	-
+creall	x86_64	velc_c	code	-	-
 creat	aarch64	tmpfile	code	-	open
 creat	x86_64	tmpfile	code	-	open
 crypt	aarch64	crypt	code	-	__crypt_r velc_crypt::shared::SHARED
@@ -1208,10 +1212,10 @@ csinhl	aarch64	quad	code	-	velc_quad::complex::sinh
 csinhl	x86_64	x87round	code	-	csinh
 csinl	aarch64	quad	code	-	velc_quad::complex::sinh
 csinl	x86_64	x87round	code	-	csinhl
-csqrt	aarch64	csqrt	code	-	hypot sqrt
-csqrt	x86_64	csqrt	code	-	hypot sqrt
-csqrtf	aarch64	csqrt	code	-	velc_csqrt::csqrtf
-csqrtf	x86_64	csqrt	code	-	hypot sqrt
+csqrt	aarch64	velc_c	code	-	hypot sqrt
+csqrt	x86_64	velc_c	code	-	hypot sqrt
+csqrtf	aarch64	velc_c	code	-	hypot sqrt
+csqrtf	x86_64	velc_c	code	-	hypot sqrt
 csqrtl	aarch64	quad	code	-	velc_quad::complex::sqrt
 csqrtl	x86_64	x87round	code	-	csqrt
 ctan	aarch64	cexp	code	-	cos exp sin sinh sqrt tan
@@ -1268,8 +1272,8 @@ dlopen	aarch64	dl	code	__velc_dl_static	__velc_free __velc_malloc snprintf
 dlopen	x86_64	dl	code	__velc_dl_static	__velc_free __velc_malloc snprintf
 dlsym	aarch64	dl	code	-	__velc_dlsym
 dlsym	x86_64	dl	code	-	__velc_dlsym
-dn_comp	aarch64	net	code	-	memcpy velc_net::wire_comp::improved
-dn_comp	x86_64	net	code	-	memcpy velc_net::wire_comp::improved
+dn_comp	aarch64	net	code	-	memcpy velc_net_unit::wire_comp::improved
+dn_comp	x86_64	net	code	-	memcpy velc_net_unit::wire_comp::improved
 dn_expand	aarch64	net	code	__dn_expand	-
 dn_expand	x86_64	net	code	__dn_expand	-
 dn_skipname	aarch64	net	code	-	-
@@ -1278,8 +1282,8 @@ dngettext	aarch64	cat	code	-	!system-call velc_cat::gettext::translate
 dngettext	x86_64	cat	code	-	!system-call velc_cat::gettext::translate
 dprintf	aarch64	stdio	code	-	vdprintf
 dprintf	x86_64	stdio	code	-	vdprintf
-drand48	aarch64	rng	code	-	velc_rng::STATE48
-drand48	x86_64	rng	code	-	velc_rng::STATE48
+drand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+drand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 drem	aarch64	velc_c	code	remainder	-
 drem	x86_64	velc_c	code	remainder	-
 dremf	aarch64	velc_c	code	remainderf	-
@@ -1306,8 +1310,8 @@ endmntent	aarch64	mntent	code	-	fclose
 endmntent	x86_64	mntent	code	-	fclose
 endnetent	aarch64	netdb	code	endhostent	-
 endnetent	x86_64	netdb	code	endhostent	-
-endprotoent	aarch64	protocol	code	-	velc_protocol::CURSOR
-endprotoent	x86_64	protocol	code	-	velc_protocol::CURSOR
+endprotoent	aarch64	velc_c	code	-	velc_net::protocol::CURSOR
+endprotoent	x86_64	velc_c	code	-	velc_net::protocol::CURSOR
 endpwent	aarch64	accounts	code	setpwent	fclose velc_accounts::PW_FILE
 endpwent	x86_64	accounts	code	setpwent	fclose velc_accounts::PW_FILE
 endservent	aarch64	netdb	code	-	-
@@ -1320,20 +1324,20 @@ endutent	aarch64	accounts	code	endutxent	-
 endutent	x86_64	accounts	code	endutxent	-
 endutxent	aarch64	accounts	code	endutent	-
 endutxent	x86_64	accounts	code	endutent	-
-environ	aarch64	runtime	data	___environ __environ _environ	-
-environ	x86_64	runtime	data	___environ __environ _environ	-
+environ	aarch64	velc_base	data	___environ __environ _environ	-
+environ	x86_64	velc_base	data	___environ __environ _environ	-
 epoll_create	aarch64	event	code	-	!system-call __errno_location
 epoll_create	x86_64	event	code	-	!system-call __errno_location
 epoll_create1	aarch64	event	code	-	!system-call __errno_location
 epoll_create1	x86_64	event	code	-	!system-call __errno_location
 epoll_ctl	aarch64	event	code	-	!system-call __errno_location
 epoll_ctl	x86_64	event	code	-	!system-call __errno_location
-epoll_pwait	aarch64	event	code	-	__errno_location __velc_syscall_cp
-epoll_pwait	x86_64	event	code	-	__errno_location __velc_syscall_cp
-epoll_wait	aarch64	event	code	-	__errno_location __velc_syscall_cp
-epoll_wait	x86_64	event	code	-	__errno_location __velc_syscall_cp
-erand48	aarch64	rng	code	-	velc_rng::STATE48
-erand48	x86_64	rng	code	-	velc_rng::STATE48
+epoll_pwait	aarch64	event	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+epoll_pwait	x86_64	event	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+epoll_wait	aarch64	event	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+epoll_wait	x86_64	event	code	-	epoll_pwait
+erand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+erand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 erf	aarch64	erf	code	-	exp
 erf	x86_64	erf	code	-	exp
 erfc	aarch64	erf	code	-	exp
@@ -1350,16 +1354,16 @@ err	aarch64	stdio	code	-	verr
 err	x86_64	stdio	code	-	verr
 errx	aarch64	stdio	code	-	verrx
 errx	x86_64	stdio	code	-	verrx
-ether_aton	aarch64	net	code	-	ether_aton_r velc_net::ether::ATON
-ether_aton	x86_64	net	code	-	ether_aton_r velc_net::ether::ATON
+ether_aton	aarch64	net	code	-	ether_aton_r velc_net_unit::ether::ATON
+ether_aton	x86_64	net	code	-	ether_aton_r velc_net_unit::ether::ATON
 ether_aton_r	aarch64	net	code	-	strtoul
 ether_aton_r	x86_64	net	code	-	strtoul
 ether_hostton	aarch64	net	code	-	-
 ether_hostton	x86_64	net	code	-	-
 ether_line	aarch64	net	code	-	-
 ether_line	x86_64	net	code	-	-
-ether_ntoa	aarch64	net	code	-	ether_ntoa_r velc_net::ether::NTOA
-ether_ntoa	x86_64	net	code	-	ether_ntoa_r velc_net::ether::NTOA
+ether_ntoa	aarch64	net	code	-	ether_ntoa_r velc_net_unit::ether::NTOA
+ether_ntoa	x86_64	net	code	-	ether_ntoa_r velc_net_unit::ether::NTOA
 ether_ntoa_r	aarch64	net	code	-	-
 ether_ntoa_r	x86_64	net	code	-	-
 ether_ntohost	aarch64	net	code	-	-
@@ -1386,8 +1390,8 @@ execvp	aarch64	execpath	code	-	__environ __execvpe
 execvp	x86_64	execpath	code	-	__environ __execvpe
 execvpe	aarch64	execpath	code	__execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
 execvpe	x86_64	execpath	code	__execvpe	__errno_location execve getenv strlen velc_execpath::search::<4352:usize> velc_execpath::search::<640:usize>
-exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_runtime::runtime::run_exit_hooks
-exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_runtime::runtime::run_exit_hooks
+exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_thread::process::run_exit_hooks
+exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __fini_array_end __fini_array_start __velc_fini_optional __velc_stdio_exit velc_runtime::runtime::exit::OWNER velc_thread::process::run_exit_hooks
 exp	aarch64	velc_c	code	-	velc_c::math::exp::EXP
 exp	x86_64	velc_c	code	-	-
 exp10	aarch64	exp10	code	pow10	exp2 modf pow
@@ -1444,8 +1448,8 @@ fcntl	aarch64	linux	code	-	__velc_fcntl
 fcntl	x86_64	linux	code	-	__velc_fcntl
 fcvt	aarch64	stdio	code	-	!pointer-call __errno_location memset velc_stdio::compat_cvt::ZEROS velc_stdio::compat_cvt::scientific velc_stdio::float80_decimal::decimal64 velc_stdio::stdio::double_parts
 fcvt	x86_64	stdio	code	-	!pointer-call __errno_location memset velc_stdio::compat_cvt::ZEROS velc_stdio::compat_cvt::scientific velc_stdio::float80_decimal::decimal64 velc_stdio::stdio::double_parts
-fdatasync	aarch64	fsmeta	code	-	__errno_location __velc_syscall_cp
-fdatasync	x86_64	fsmeta	code	-	__errno_location __velc_syscall_cp
+fdatasync	aarch64	fsmeta	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+fdatasync	x86_64	fsmeta	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 fdim	aarch64	core	code	-	-
 fdim	x86_64	core	code	-	-
 fdimf	aarch64	core	code	-	-
@@ -1594,10 +1598,10 @@ fputc	aarch64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::st
 fputc	x86_64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 fputc_unlocked	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc putc_unlocked	!pointer-call velc_stdio::streams::overflow
 fputc_unlocked	x86_64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc putc_unlocked	!pointer-call velc_stdio::streams::overflow
-fputs	aarch64	stdio	code	fputs_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
-fputs	x86_64	stdio	code	fputs_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
-fputs_unlocked	aarch64	stdio	code	fputs	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
-fputs_unlocked	x86_64	stdio	code	fputs	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs	aarch64	stdio	code	fputs_unlocked	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs	x86_64	stdio	code	fputs_unlocked	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs_unlocked	aarch64	stdio	code	fputs	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs_unlocked	x86_64	stdio	code	fputs	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
 fputwc	aarch64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::put
 fputwc	x86_64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::put
 fputwc_unlocked	aarch64	stdio	code	__fputwc_unlocked putwc_unlocked	!pointer-call velc_stdio::streams::wide_streams::put
@@ -1646,8 +1650,8 @@ fstatfs	aarch64	fsstat	code	velc_fsstat::fstat_native	!system-call __errno_locat
 fstatfs	x86_64	fsstat	code	velc_fsstat::fstat_native	!system-call __errno_location
 fstatvfs	aarch64	fsstat	code	-	!system-call __errno_location
 fstatvfs	x86_64	fsstat	code	-	!system-call __errno_location
-fsync	aarch64	runtime	code	-	__velc_syscall_cp
-fsync	x86_64	runtime	code	-	__velc_syscall_cp
+fsync	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+fsync	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 ftell	aarch64	stdio	code	-	__ftello
 ftell	x86_64	stdio	code	-	__ftello
 ftello	aarch64	stdio	code	__ftello	__ftello_unlocked __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
@@ -1674,10 +1678,10 @@ fwide	aarch64	stdio	code	-	__ctype_get_mb_cur_max __velc_stream_enter __velc_str
 fwide	x86_64	stdio	code	-	__ctype_get_mb_cur_max __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 fwprintf	aarch64	stdio	code	-	vfwprintf
 fwprintf	x86_64	stdio	code	-	vfwprintf
-fwrite	aarch64	stdio	code	fwrite_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
-fwrite	x86_64	stdio	code	fwrite_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
-fwrite_unlocked	aarch64	stdio	code	fwrite	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
-fwrite_unlocked	x86_64	stdio	code	fwrite	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
+fwrite	aarch64	stdio	code	fwrite_unlocked	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
+fwrite	x86_64	stdio	code	fwrite_unlocked	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
+fwrite_unlocked	aarch64	stdio	code	fwrite	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
+fwrite_unlocked	x86_64	stdio	code	fwrite	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
 fwscanf	aarch64	stdio	code	__isoc99_fwscanf	vfwscanf
 fwscanf	x86_64	stdio	code	__isoc99_fwscanf	vfwscanf
 gai_strerror	aarch64	netdb	code	-	__velc_lctrans
@@ -1696,8 +1700,8 @@ get_phys_pages	aarch64	linux	code	-	!system-call __errno_location velc_base::aux
 get_phys_pages	x86_64	linux	code	-	!system-call __errno_location velc_base::auxv::value
 getaddrinfo	aarch64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
 getaddrinfo	x86_64	netdb	code	-	__velc_lookup_name malloc memset strlen strtoul velc_netdb::fill velc_netdb::service::by_name velc_netdb::without
-getauxval	aarch64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
-getauxval	x86_64	runtime	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+getauxval	aarch64	velc_c	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
+getauxval	x86_64	velc_c	code	__getauxval	velc_base::auxv::AUXV velc_base::auxv::SECURE
 getc	aarch64	stdio	code	_IO_getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc::shared velc_stdio::streams::underflow
 getc	x86_64	stdio	code	_IO_getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc::shared velc_stdio::streams::underflow
 getc_unlocked	aarch64	stdio	code	_IO_getc_unlocked fgetc_unlocked	!pointer-call velc_stdio::streams::underflow
@@ -1724,8 +1728,8 @@ getegid	aarch64	dirfd	code	-	!system-call
 getegid	x86_64	dirfd	code	-	!system-call
 getentropy	aarch64	temp	code	-	!system-call __errno_location
 getentropy	x86_64	temp	code	-	!system-call __errno_location
-getenv	aarch64	runtime	code	-	__environ
-getenv	x86_64	runtime	code	-	__environ
+getenv	aarch64	velc_c	code	-	__environ
+getenv	x86_64	velc_c	code	-	__environ
 geteuid	aarch64	dirfd	code	-	!system-call
 geteuid	x86_64	dirfd	code	-	!system-call
 getgid	aarch64	dirfd	code	-	!system-call
@@ -1808,12 +1812,12 @@ getppid	aarch64	runtime	code	-	!system-call
 getppid	x86_64	runtime	code	-	!system-call
 getpriority	aarch64	procfd	code	-	!system-call __errno_location
 getpriority	x86_64	procfd	code	-	!system-call __errno_location
-getprotobyname	aarch64	protocol	code	-	strlen velc_protocol::ALIASES velc_protocol::CURSOR
-getprotobyname	x86_64	protocol	code	-	strlen velc_protocol::ALIASES velc_protocol::CURSOR velc_protocol::RESULT
-getprotobynumber	aarch64	protocol	code	-	velc_protocol::ALIASES velc_protocol::CURSOR
-getprotobynumber	x86_64	protocol	code	-	velc_protocol::ALIASES velc_protocol::CURSOR velc_protocol::RESULT
-getprotoent	aarch64	protocol	code	-	velc_protocol::CURSOR
-getprotoent	x86_64	protocol	code	-	velc_protocol::ALIASES velc_protocol::CURSOR velc_protocol::RESULT
+getprotobyname	aarch64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotobyname	x86_64	velc_c	code	-	strlen velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotobynumber	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotobynumber	x86_64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotoent	aarch64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
+getprotoent	x86_64	velc_c	code	-	velc_net::protocol::ALIASES velc_net::protocol::CURSOR velc_net::protocol::RESULT
 getpwent	aarch64	accounts	code	-	fopen velc_accounts::PW velc_accounts::PW_FILE velc_accounts::iterate_pw
 getpwent	x86_64	accounts	code	-	fopen velc_accounts::PW velc_accounts::PW_FILE velc_accounts::iterate_pw
 getpwnam	aarch64	accounts	code	-	__errno_location free strlen velc_accounts::PW velc_accounts::lookup_pw
@@ -1824,8 +1828,8 @@ getpwuid	aarch64	accounts	code	-	__errno_location free velc_accounts::PW velc_ac
 getpwuid	x86_64	accounts	code	-	__errno_location free velc_accounts::PW velc_accounts::lookup_pw
 getpwuid_r	aarch64	accounts	code	-	velc_accounts::pw_r
 getpwuid_r	x86_64	accounts	code	-	velc_accounts::pw_r
-getrandom	aarch64	temp	code	-	__errno_location __velc_syscall_cp
-getrandom	x86_64	temp	code	-	__errno_location __velc_syscall_cp
+getrandom	aarch64	temp	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+getrandom	x86_64	temp	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 getresgid	aarch64	identity	code	-	!system-call __errno_location
 getresgid	x86_64	identity	code	-	!system-call __errno_location
 getresuid	aarch64	identity	code	-	!system-call __errno_location
@@ -1856,10 +1860,10 @@ getspent	aarch64	accounts	code	-	-
 getspent	x86_64	accounts	code	-	-
 getspnam	aarch64	shadow	code	-	__errno_location getspnam_r malloc velc_shadow::getspnam::RECORD velc_shadow::getspnam::TEXT
 getspnam	x86_64	shadow	code	-	__errno_location getspnam_r malloc velc_shadow::getspnam::RECORD velc_shadow::getspnam::TEXT
-getspnam_r	aarch64	shadow	code	-	!system-call __errno_location __velc_syscall_cp _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen strlen velc_shadow::close_stream
-getspnam_r	x86_64	shadow	code	-	!system-call __errno_location __velc_syscall_cp _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen memset strlen velc_shadow::close_stream
-getsubopt	aarch64	subopt	code	-	strlen
-getsubopt	x86_64	subopt	code	-	strlen
+getspnam_r	aarch64	shadow	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen strlen velc_shadow::close_stream
+getspnam_r	x86_64	shadow	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate _pthread_cleanup_pop _pthread_cleanup_push bcmp fdopen fgets fopen memset strlen velc_shadow::close_stream
+getsubopt	aarch64	velc_c	code	-	strlen
+getsubopt	x86_64	velc_c	code	-	strlen
 gettext	aarch64	textdomain	code	-	dgettext
 gettext	x86_64	textdomain	code	-	dgettext
 gettid	aarch64	linux	code	-	!system-call __errno_location
@@ -1904,8 +1908,8 @@ gmtime_r	aarch64	civil	code	__gmtime_r	__errno_location velc_civil::tm_at
 gmtime_r	x86_64	civil	code	__gmtime_r	__errno_location velc_civil::tm_at
 grantpt	aarch64	termios	code	-	-
 grantpt	x86_64	termios	code	-	-
-h_errno	aarch64	runtime	data	-	-
-h_errno	x86_64	runtime	data	-	-
+h_errno	aarch64	velc_base	data	-	-
+h_errno	x86_64	velc_base	data	-	-
 hasmntopt	aarch64	mntent	code	-	strlen
 hasmntopt	x86_64	mntent	code	-	strlen
 hcreate	aarch64	search	code	-	__errno_location calloc free malloc velc_search::HTAB
@@ -1976,12 +1980,12 @@ inet_netof	aarch64	net	code	-	-
 inet_netof	x86_64	net	code	-	-
 inet_network	aarch64	net	code	-	__inet_aton
 inet_network	x86_64	net	code	-	__inet_aton
-inet_ntoa	aarch64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text velc_net::legacy::NTOA
-inet_ntoa	x86_64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text velc_net::legacy::NTOA
-inet_ntop	aarch64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text
-inet_ntop	x86_64	net	code	-	__errno_location memcpy velc_net::checks::dotted_text
-inet_pton	aarch64	net	code	-	__errno_location memcpy strnlen velc_net::checks::expand_groups velc_net::checks::finish6 velc_net::checks::ipv4
-inet_pton	x86_64	net	code	-	__errno_location memcpy strnlen velc_net::checks::expand_groups velc_net::checks::finish6 velc_net::checks::ipv4
+inet_ntoa	aarch64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text velc_net_unit::legacy::NTOA
+inet_ntoa	x86_64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text velc_net_unit::legacy::NTOA
+inet_ntop	aarch64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text
+inet_ntop	x86_64	net	code	-	__errno_location memcpy velc_net_unit::checks::dotted_text
+inet_pton	aarch64	net	code	-	__errno_location memcpy strnlen velc_net_unit::checks::expand_groups velc_net_unit::checks::finish6 velc_net_unit::checks::ipv4
+inet_pton	x86_64	net	code	-	__errno_location memcpy strnlen velc_net_unit::checks::expand_groups velc_net_unit::checks::finish6 velc_net_unit::checks::ipv4
 init_module	aarch64	sysadmin	code	-	!system-call __errno_location
 init_module	x86_64	sysadmin	code	-	!system-call __errno_location
 initgroups	aarch64	setxid	code	-	!system-call __errno_location __velc_synccall free getgrouplist malloc velc_setxid::change
@@ -2122,8 +2126,8 @@ jn	aarch64	besseln	code	-	cos j0 j1 sin sqrt velc_besseln::binary64_aarch64::bac
 jn	x86_64	besseln	code	-	cos fabs j0 j1 log sin sqrt velc_besseln::besseln_nm1 velc_besseln::besseln_phase
 jnf	aarch64	besseln	code	-	j0f j1f velc_besseln::binary32_aarch64::backward velc_besseln::binary32_aarch64::taylor
 jnf	x86_64	besseln	code	-	fabsf j0f j1f logf velc_besseln::besseln_nm1 velc_besseln::besselnf_sign velc_besseln::besselnf_tiny
-jrand48	aarch64	rng	code	-	velc_rng::STATE48
-jrand48	x86_64	rng	code	-	velc_rng::STATE48
+jrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+jrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 kill	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 kill	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 killpg	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
@@ -2140,8 +2144,8 @@ lchown	aarch64	fsmeta	code	-	!system-call __errno_location
 lchown	x86_64	fsmeta	code	-	!system-call __errno_location
 lckpwdf	aarch64	accounts	code	-	-
 lckpwdf	x86_64	accounts	code	-	-
-lcong48	aarch64	rng	code	-	velc_rng::STATE48
-lcong48	x86_64	rng	code	-	velc_rng::STATE48
+lcong48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+lcong48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 ldexp	aarch64	velc_c	code	-	velc_bytes::scale::ldexp
 ldexp	x86_64	velc_c	code	-	velc_bytes::scale::ldexp
 ldexpf	aarch64	velc_c	code	-	velc_bytes::scale::ldexpf
@@ -2236,8 +2240,8 @@ logl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow log
 logl	x86_64	velc_c	code	-	-
 longjmp	aarch64	velc_c	code	_longjmp	__velc_jump_resume
 longjmp	x86_64	velc_c	code	_longjmp	__velc_jump_resume
-lrand48	aarch64	rng	code	-	velc_rng::STATE48
-lrand48	x86_64	rng	code	-	velc_rng::STATE48
+lrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+lrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 lremovexattr	aarch64	xattr	code	-	!system-call __errno_location
 lremovexattr	x86_64	xattr	code	-	!system-call __errno_location
 lrint	aarch64	core	code	-	-
@@ -2342,7 +2346,7 @@ mktime	aarch64	timezone	code	-	!system-call __errno_location __gmtime_r __velc_t
 mktime	x86_64	timezone	code	-	!system-call __errno_location __gmtime_r __velc_tm_seconds velc_timezone::resolve
 mlock	aarch64	memadvice	code	-	!system-call __errno_location
 mlock	x86_64	memadvice	code	-	!system-call __errno_location
-mlock2	aarch64	memadvice	code	-	!system-call __errno_location
+mlock2	aarch64	memadvice	code	-	!pointer-call !system-call velc_memadvice::call
 mlock2	x86_64	memadvice	code	-	!system-call __errno_location
 mlockall	aarch64	memadvice	code	-	!system-call __errno_location
 mlockall	x86_64	memadvice	code	-	!system-call __errno_location
@@ -2366,32 +2370,32 @@ mq_notify	aarch64	mqnotify	code	-	!pointer-call !system-call __errno_location pt
 mq_notify	x86_64	mqnotify	code	-	!pointer-call !system-call __errno_location pthread_attr_init pthread_attr_setdetachstate pthread_create pthread_join pthread_setcancelstate velc_mqnotify::wait
 mq_open	aarch64	posixmq	code	-	__velc_mq_open_impl
 mq_open	x86_64	posixmq	code	-	__velc_mq_open_impl
-mq_receive	aarch64	posixmq	code	-	__errno_location __velc_syscall_cp
-mq_receive	x86_64	posixmq	code	-	__errno_location __velc_syscall_cp
-mq_send	aarch64	posixmq	code	-	__errno_location __velc_syscall_cp
-mq_send	x86_64	posixmq	code	-	__errno_location __velc_syscall_cp
+mq_receive	aarch64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+mq_receive	x86_64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+mq_send	aarch64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+mq_send	x86_64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 mq_setattr	aarch64	posixmq	code	-	!system-call __errno_location
 mq_setattr	x86_64	posixmq	code	-	!system-call __errno_location
-mq_timedreceive	aarch64	posixmq	code	-	__errno_location __velc_syscall_cp
-mq_timedreceive	x86_64	posixmq	code	-	__errno_location __velc_syscall_cp
-mq_timedsend	aarch64	posixmq	code	-	__errno_location __velc_syscall_cp
-mq_timedsend	x86_64	posixmq	code	-	__errno_location __velc_syscall_cp
+mq_timedreceive	aarch64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+mq_timedreceive	x86_64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+mq_timedsend	aarch64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+mq_timedsend	x86_64	posixmq	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 mq_unlink	aarch64	posixmq	code	-	!system-call __errno_location
 mq_unlink	x86_64	posixmq	code	-	!system-call __errno_location
-mrand48	aarch64	rng	code	-	velc_rng::STATE48
-mrand48	x86_64	rng	code	-	velc_rng::STATE48
+mrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+mrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 mremap	aarch64	linux	code	__mremap	__velc_mremap
 mremap	x86_64	linux	code	__mremap	__velc_mremap
 msgctl	aarch64	ipc	code	-	!system-call __errno_location
 msgctl	x86_64	ipc	code	-	!system-call __errno_location
 msgget	aarch64	ipc	code	-	!system-call __errno_location
 msgget	x86_64	ipc	code	-	!system-call __errno_location
-msgrcv	aarch64	ipc	code	-	__errno_location __velc_syscall_cp
-msgrcv	x86_64	ipc	code	-	__errno_location __velc_syscall_cp
-msgsnd	aarch64	ipc	code	-	__errno_location __velc_syscall_cp
-msgsnd	x86_64	ipc	code	-	__errno_location __velc_syscall_cp
-msync	aarch64	memadvice	code	-	__errno_location __velc_syscall_cp
-msync	x86_64	memadvice	code	-	__errno_location __velc_syscall_cp
+msgrcv	aarch64	ipc	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+msgrcv	x86_64	ipc	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+msgsnd	aarch64	ipc	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+msgsnd	x86_64	ipc	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+msync	aarch64	memadvice	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+msync	x86_64	memadvice	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 mtx_destroy	aarch64	wait	code	-	-
 mtx_destroy	x86_64	wait	code	-	-
 mtx_init	aarch64	wait	code	-	-
@@ -2418,8 +2422,8 @@ nanf	aarch64	velc_c	code	-	-
 nanf	x86_64	velc_c	code	-	-
 nanl	aarch64	quad	code	-	-
 nanl	x86_64	velc_c	code	-	-
-nanosleep	aarch64	posix	code	-	__errno_location __velc_syscall_cp
-nanosleep	x86_64	posix	code	-	__errno_location __velc_syscall_cp
+nanosleep	aarch64	posix	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+nanosleep	x86_64	posix	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 nearbyint	aarch64	core	code	-	-
 nearbyint	x86_64	core	code	-	-
 nearbyintf	aarch64	core	code	-	-
@@ -2450,8 +2454,8 @@ nl_langinfo	aarch64	mb	code	__nl_langinfo	velc_mb::multibyte::locale_ext::GLOBAL
 nl_langinfo	x86_64	mb	code	__nl_langinfo	velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::locale_ext::lookup
 nl_langinfo_l	aarch64	mb	code	__nl_langinfo_l	velc_mb::multibyte::locale_ext::lookup
 nl_langinfo_l	x86_64	mb	code	__nl_langinfo_l	velc_mb::multibyte::locale_ext::lookup
-nrand48	aarch64	rng	code	-	velc_rng::STATE48
-nrand48	x86_64	rng	code	-	velc_rng::STATE48
+nrand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
+nrand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 ns_get16	aarch64	net	code	-	-
 ns_get16	x86_64	net	code	-	-
 ns_get32	aarch64	net	code	-	-
@@ -2460,14 +2464,14 @@ ns_initparse	aarch64	net	code	-	__errno_location
 ns_initparse	x86_64	net	code	-	__errno_location
 ns_name_uncompress	aarch64	net	code	-	__dn_expand __errno_location
 ns_name_uncompress	x86_64	net	code	-	__dn_expand __errno_location
-ns_parserr	aarch64	net	code	-	__errno_location velc_net::wire_records::skip
-ns_parserr	x86_64	net	code	-	__errno_location velc_net::wire_records::skip
+ns_parserr	aarch64	net	code	-	__errno_location velc_net_unit::wire_records::skip
+ns_parserr	x86_64	net	code	-	__errno_location velc_net_unit::wire_records::skip
 ns_put16	aarch64	net	code	-	-
 ns_put16	x86_64	net	code	-	-
 ns_put32	aarch64	net	code	-	-
 ns_put32	x86_64	net	code	-	-
-ns_skiprr	aarch64	net	code	-	__errno_location velc_net::wire_records::skip
-ns_skiprr	x86_64	net	code	-	__errno_location velc_net::wire_records::skip
+ns_skiprr	aarch64	net	code	-	__errno_location velc_net_unit::wire_records::skip
+ns_skiprr	x86_64	net	code	-	__errno_location velc_net_unit::wire_records::skip
 ntohl	aarch64	net	code	-	-
 ntohl	x86_64	net	code	-	-
 ntohs	aarch64	net	code	-	-
@@ -2500,8 +2504,8 @@ optreset	aarch64	getopt	data	__optreset	-
 optreset	x86_64	getopt	data	__optreset	-
 pathconf	aarch64	confquery	code	-	__errno_location
 pathconf	x86_64	confquery	code	-	__errno_location
-pause	aarch64	linux	code	-	__errno_location __velc_syscall_cp
-pause	x86_64	linux	code	-	__errno_location __velc_syscall_cp
+pause	aarch64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+pause	x86_64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 pclose	aarch64	stdio	code	-	__errno_location __velc_cancel_mode_metadata fclose waitpid
 pclose	x86_64	stdio	code	-	__errno_location __velc_cancel_mode_metadata fclose waitpid
 perror	aarch64	stdio	code	-	!pointer-call __errno_location __velc_raw_fwrite __velc_stderr_data __velc_stream_enter __velc_stream_leave strerror strlen velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::overflow
@@ -2514,8 +2518,8 @@ pipe2	aarch64	runtime	code	-	!system-call
 pipe2	x86_64	runtime	code	-	!system-call
 pivot_root	aarch64	sysadmin	code	-	!system-call __errno_location
 pivot_root	x86_64	sysadmin	code	-	!system-call __errno_location
-poll	aarch64	linux	code	-	__errno_location __velc_syscall_cp
-poll	x86_64	linux	code	-	__errno_location __velc_syscall_cp
+poll	aarch64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+poll	x86_64	linux	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 popen	aarch64	stdio	code	-	!system-call __environ __errno_location __fdopen __velc_close_plain __velc_stream_enter __velc_stream_leave fclose pipe2 posix_spawn posix_spawn_file_actions_addclose posix_spawn_file_actions_adddup2 posix_spawn_file_actions_destroy posix_spawn_file_actions_init velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
 popen	x86_64	stdio	code	-	!system-call __environ __errno_location __fdopen __velc_close_plain __velc_stream_enter __velc_stream_leave fclose pipe2 posix_spawn posix_spawn_file_actions_addclose posix_spawn_file_actions_adddup2 posix_spawn_file_actions_destroy posix_spawn_file_actions_init velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::HEAD velc_stdio::streams::REGISTRY
 posix_close	aarch64	linux	code	-	close
@@ -2590,16 +2594,16 @@ powf	aarch64	velc_c	code	-	-
 powf	x86_64	velc_c	code	-	-
 powl	aarch64	quad	code	-	velc_quad::exponential::pow
 powl	x86_64	pow80	code	-	A B P Q R __fpclassifyl __signbitl fabsl floorl frexpl scalbnl twom10000 velc_pow80::pow80_split
-ppoll	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-ppoll	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+ppoll	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+ppoll	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 prctl	aarch64	linux	code	-	__velc_prctl
 prctl	x86_64	linux	code	-	__velc_prctl
-pread	aarch64	runtime	code	-	__velc_syscall_cp
-pread	x86_64	runtime	code	-	__velc_syscall_cp
-preadv	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-preadv	x86_64	vector	code	-	__errno_location __velc_syscall_cp
-preadv2	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-preadv2	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+pread	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+pread	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+preadv	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+preadv	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+preadv2	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate preadv readv
+preadv2	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate preadv readv
 printf	aarch64	stdio	code	-	vprintf
 printf	x86_64	stdio	code	-	vprintf
 prlimit	aarch64	execpath	code	-	!system-call __errno_location
@@ -2608,12 +2612,12 @@ process_vm_readv	aarch64	sysadmin	code	-	!system-call __errno_location
 process_vm_readv	x86_64	sysadmin	code	-	!system-call __errno_location
 process_vm_writev	aarch64	sysadmin	code	-	!system-call __errno_location
 process_vm_writev	x86_64	sysadmin	code	-	!system-call __errno_location
-program_invocation_name	aarch64	runtime	data	__progname_full	-
-program_invocation_name	x86_64	runtime	data	__progname_full	-
-program_invocation_short_name	aarch64	runtime	data	__progname	-
-program_invocation_short_name	x86_64	runtime	data	__progname	-
-pselect	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-pselect	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+program_invocation_name	aarch64	velc_base	data	__progname_full	-
+program_invocation_name	x86_64	velc_base	data	__progname_full	-
+program_invocation_short_name	aarch64	velc_base	data	__progname	-
+program_invocation_short_name	x86_64	velc_base	data	__progname	-
+pselect	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+pselect	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 psiginfo	aarch64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave fprintf strsignal velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 psiginfo	x86_64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave fprintf strsignal velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 psignal	aarch64	stdio	code	-	__errno_location __velc_stderr_data __velc_stream_enter __velc_stream_leave fprintf strsignal velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
@@ -2680,8 +2684,8 @@ pthread_cond_init	aarch64	wait	code	-	-
 pthread_cond_init	x86_64	wait	code	-	-
 pthread_cond_signal	aarch64	wait	code	-	!system-call velc_wait::signal
 pthread_cond_signal	x86_64	wait	code	-	!system-call velc_wait::signal
-pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
-pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!system-call __pthread_setcancelstate __pthread_testcancel __velc_syscall_cp velc_base::clock::gettime velc_wait::mutex_lock velc_wait::mutex_unlock
+pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::mutex_unlock velc_wait::wait_point
+pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::mutex_unlock velc_wait::wait_point
 pthread_cond_wait	aarch64	wait	code	-	__pthread_cond_timedwait
 pthread_cond_wait	x86_64	wait	code	-	__pthread_cond_timedwait
 pthread_condattr_destroy	aarch64	velc_c	code	-	-
@@ -2696,10 +2700,10 @@ pthread_condattr_setclock	aarch64	velc_c	code	-	-
 pthread_condattr_setclock	x86_64	velc_c	code	-	-
 pthread_condattr_setpshared	aarch64	velc_c	code	-	-
 pthread_condattr_setpshared	x86_64	velc_c	code	-	-
-pthread_create	aarch64	thread	code	__pthread_create	!system-call velc_thread_unit::create
-pthread_create	x86_64	thread	code	__pthread_create	!system-call velc_thread_unit::create
-pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!system-call velc_thread_unit::finish
-pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!system-call velc_thread_unit::finish
+pthread_create	aarch64	thread	code	__pthread_create	!pointer-call !system-call velc_thread_unit::create
+pthread_create	x86_64	thread	code	__pthread_create	!pointer-call !system-call velc_thread_unit::create
+pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
+pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
 pthread_equal	aarch64	thread	code	__velc_equal thrd_equal	-
 pthread_equal	x86_64	thread	code	__velc_equal thrd_equal	-
 pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_lock::vm::WORDS velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task
@@ -2720,8 +2724,8 @@ pthread_getschedparam	aarch64	thread_meta	code	-	!system-call _Exit __velc_self 
 pthread_getschedparam	x86_64	thread_meta	code	-	!system-call _Exit __velc_self velc_lock::sleeping::wait
 pthread_getspecific	aarch64	velc_c	code	__velc_tsd_get tss_get	-
 pthread_getspecific	x86_64	velc_c	code	__velc_tsd_get tss_get	-
-pthread_join	aarch64	thread	code	__pthread_join	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_join	x86_64	thread	code	__pthread_join	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_join	aarch64	thread	code	__pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_join	x86_64	thread	code	__pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 pthread_key_create	aarch64	velc_c	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 pthread_key_create	x86_64	velc_c	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 pthread_key_delete	aarch64	velc_c	code	__pthread_key_delete	!system-call velc_lock::sleeping::wait velc_lock::threads::LIST velc_thread::keys::STATE
@@ -2768,32 +2772,32 @@ pthread_mutexattr_settype	aarch64	velc_c	code	-	-
 pthread_mutexattr_settype	x86_64	velc_c	code	-	-
 pthread_once	aarch64	thread_sync_extra	code	__pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
 pthread_once	x86_64	thread_sync_extra	code	__pthread_once	!pointer-call !system-call velc_thread_sync_extra::run_once
-pthread_rwlock_destroy	aarch64	sync	code	-	-
-pthread_rwlock_destroy	x86_64	sync	code	-	-
-pthread_rwlock_init	aarch64	sync	code	-	-
-pthread_rwlock_init	x86_64	sync	code	-	-
-pthread_rwlock_rdlock	aarch64	sync	code	__pthread_rwlock_rdlock	!system-call
-pthread_rwlock_rdlock	x86_64	sync	code	__pthread_rwlock_rdlock	!system-call
-pthread_rwlock_timedrdlock	aarch64	sync	code	__pthread_rwlock_timedrdlock	!system-call
-pthread_rwlock_timedrdlock	x86_64	sync	code	__pthread_rwlock_timedrdlock	!system-call
-pthread_rwlock_timedwrlock	aarch64	sync	code	__pthread_rwlock_timedwrlock	!system-call
-pthread_rwlock_timedwrlock	x86_64	sync	code	__pthread_rwlock_timedwrlock	!system-call
-pthread_rwlock_tryrdlock	aarch64	sync	code	__pthread_rwlock_tryrdlock	-
-pthread_rwlock_tryrdlock	x86_64	sync	code	__pthread_rwlock_tryrdlock	-
-pthread_rwlock_trywrlock	aarch64	sync	code	__pthread_rwlock_trywrlock	-
-pthread_rwlock_trywrlock	x86_64	sync	code	__pthread_rwlock_trywrlock	-
-pthread_rwlock_unlock	aarch64	sync	code	__pthread_rwlock_unlock	!system-call
-pthread_rwlock_unlock	x86_64	sync	code	__pthread_rwlock_unlock	!system-call
-pthread_rwlock_wrlock	aarch64	sync	code	__pthread_rwlock_wrlock	!system-call
-pthread_rwlock_wrlock	x86_64	sync	code	__pthread_rwlock_wrlock	!system-call
-pthread_rwlockattr_destroy	aarch64	sync	code	-	-
-pthread_rwlockattr_destroy	x86_64	sync	code	-	-
-pthread_rwlockattr_getpshared	aarch64	sync	code	-	-
-pthread_rwlockattr_getpshared	x86_64	sync	code	-	-
-pthread_rwlockattr_init	aarch64	sync	code	-	-
-pthread_rwlockattr_init	x86_64	sync	code	-	-
-pthread_rwlockattr_setpshared	aarch64	sync	code	-	-
-pthread_rwlockattr_setpshared	x86_64	sync	code	-	-
+pthread_rwlock_destroy	aarch64	velc_c	code	-	-
+pthread_rwlock_destroy	x86_64	velc_c	code	-	-
+pthread_rwlock_init	aarch64	velc_c	code	-	-
+pthread_rwlock_init	x86_64	velc_c	code	-	-
+pthread_rwlock_rdlock	aarch64	velc_c	code	__pthread_rwlock_rdlock	!system-call
+pthread_rwlock_rdlock	x86_64	velc_c	code	__pthread_rwlock_rdlock	!system-call
+pthread_rwlock_timedrdlock	aarch64	velc_c	code	__pthread_rwlock_timedrdlock	!system-call
+pthread_rwlock_timedrdlock	x86_64	velc_c	code	__pthread_rwlock_timedrdlock	!system-call
+pthread_rwlock_timedwrlock	aarch64	velc_c	code	__pthread_rwlock_timedwrlock	!system-call
+pthread_rwlock_timedwrlock	x86_64	velc_c	code	__pthread_rwlock_timedwrlock	!system-call
+pthread_rwlock_tryrdlock	aarch64	velc_c	code	__pthread_rwlock_tryrdlock	-
+pthread_rwlock_tryrdlock	x86_64	velc_c	code	__pthread_rwlock_tryrdlock	-
+pthread_rwlock_trywrlock	aarch64	velc_c	code	__pthread_rwlock_trywrlock	-
+pthread_rwlock_trywrlock	x86_64	velc_c	code	__pthread_rwlock_trywrlock	-
+pthread_rwlock_unlock	aarch64	velc_c	code	__pthread_rwlock_unlock	!system-call
+pthread_rwlock_unlock	x86_64	velc_c	code	__pthread_rwlock_unlock	!system-call
+pthread_rwlock_wrlock	aarch64	velc_c	code	__pthread_rwlock_wrlock	!system-call
+pthread_rwlock_wrlock	x86_64	velc_c	code	__pthread_rwlock_wrlock	!system-call
+pthread_rwlockattr_destroy	aarch64	velc_c	code	-	-
+pthread_rwlockattr_destroy	x86_64	velc_c	code	-	-
+pthread_rwlockattr_getpshared	aarch64	velc_c	code	-	-
+pthread_rwlockattr_getpshared	x86_64	velc_c	code	-	-
+pthread_rwlockattr_init	aarch64	velc_c	code	-	-
+pthread_rwlockattr_init	x86_64	velc_c	code	-	-
+pthread_rwlockattr_setpshared	aarch64	velc_c	code	-	-
+pthread_rwlockattr_setpshared	x86_64	velc_c	code	-	-
 pthread_self	aarch64	thread	code	__velc_self thrd_current	-
 pthread_self	x86_64	thread	code	__velc_self thrd_current	-
 pthread_setaffinity_np	aarch64	sysadmin	code	-	!system-call __velc_self velc_lock::sleeping::wait
@@ -2828,10 +2832,10 @@ pthread_spin_unlock	aarch64	thread_sync_extra	code	-	-
 pthread_spin_unlock	x86_64	thread_sync_extra	code	-	-
 pthread_testcancel	aarch64	thread	code	__pthread_testcancel	__velc_cancel_checkpoint
 pthread_testcancel	x86_64	thread	code	__pthread_testcancel	__velc_cancel_checkpoint
-pthread_timedjoin_np	aarch64	thread	code	__velc_timejoin	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_timedjoin_np	x86_64	thread	code	__velc_timejoin	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_tryjoin_np	aarch64	thread	code	__velc_tryjoin	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_tryjoin_np	x86_64	thread	code	__velc_tryjoin	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_timedjoin_np	aarch64	thread	code	__velc_timejoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_timedjoin_np	x86_64	thread	code	__velc_timejoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_tryjoin_np	aarch64	thread	code	__velc_tryjoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_tryjoin_np	x86_64	thread	code	__velc_tryjoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 ptrace	aarch64	sysadmin	code	-	!system-call __errno_location
 ptrace	x86_64	sysadmin	code	-	!system-call __errno_location
 ptsname	aarch64	termios	code	-	!system-call __errno_location memcpy velc_termios::PTY_NAME
@@ -2870,30 +2874,30 @@ putwchar	aarch64	stdio	code	putwchar_unlocked	__velc_stdout_data fputwc
 putwchar	x86_64	stdio	code	putwchar_unlocked	__velc_stdout_data fputwc
 putwchar_unlocked	aarch64	stdio	code	putwchar	__velc_stdout_data fputwc
 putwchar_unlocked	x86_64	stdio	code	putwchar	__velc_stdout_data fputwc
-pwrite	aarch64	runtime	code	-	!system-call __velc_syscall_cp
-pwrite	x86_64	runtime	code	-	!system-call __velc_syscall_cp
-pwritev	aarch64	vector	code	-	!system-call __errno_location __velc_syscall_cp
-pwritev	x86_64	vector	code	-	!system-call __errno_location __velc_syscall_cp
-pwritev2	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-pwritev2	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+pwrite	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+pwrite	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+pwritev	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+pwritev	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+pwritev2	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate writev
+pwritev2	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate writev
 qsort	aarch64	core	code	-	!pointer-call
 qsort	x86_64	core	code	-	!pointer-call
 qsort_r	aarch64	core	code	__qsort_r	!pointer-call
 qsort_r	x86_64	core	code	__qsort_r	!pointer-call
-quick_exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::EXIT_PHASE velc_runtime::runtime::QUICK_COUNT
+quick_exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::loaded::STARTING
 quick_exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
 quotactl	aarch64	sysadmin	code	-	!system-call __errno_location
 quotactl	x86_64	sysadmin	code	-	!system-call __errno_location
 raise	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 raise	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
-rand	aarch64	rng	code	-	velc_rng::STATE
-rand	x86_64	rng	code	-	velc_rng::STATE
-rand_r	aarch64	rng	code	-	-
-rand_r	x86_64	rng	code	-	-
+rand	aarch64	velc_c	code	-	velc_os::rng::STATE
+rand	x86_64	velc_c	code	-	velc_os::rng::STATE
+rand_r	aarch64	velc_c	code	-	-
+rand_r	x86_64	velc_c	code	-	-
 random	aarch64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
 random	x86_64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
-read	aarch64	runtime	code	-	__velc_syscall_cp
-read	x86_64	runtime	code	-	__velc_syscall_cp
+read	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+read	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 readahead	aarch64	filexfer	code	-	!system-call __errno_location
 readahead	x86_64	filexfer	code	-	!system-call __errno_location
 readdir	aarch64	dirfd	code	-	!system-call velc_dirfd::directory::next
@@ -2904,8 +2908,8 @@ readlink	aarch64	posix	code	-	!system-call __errno_location
 readlink	x86_64	posix	code	-	!system-call __errno_location
 readlinkat	aarch64	posix	code	-	!system-call __errno_location
 readlinkat	x86_64	posix	code	-	!system-call __errno_location
-readv	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-readv	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+readv	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+readv	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 realloc	aarch64	velc_alloc	code	__velc_realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
 realloc	x86_64	velc_alloc	code	__velc_realloc	!system-call __errno_location memcpy velc_alloc::allocator::allocate velc_alloc::resize_tx::retire_moved
 reallocarray	aarch64	velc_alloc	code	__velc_reallocarray	__errno_location realloc
@@ -2914,14 +2918,14 @@ realpath	aarch64	linux	code	-	!system-call __errno_location malloc memcpy memmov
 realpath	x86_64	linux	code	-	!system-call __errno_location malloc memcpy memmove memset strnlen
 reboot	aarch64	sysadmin	code	-	!system-call __errno_location
 reboot	x86_64	sysadmin	code	-	!system-call __errno_location
-recv	aarch64	net	code	-	__errno_location __velc_syscall_cp
-recv	x86_64	net	code	-	__errno_location __velc_syscall_cp
-recvfrom	aarch64	net	code	-	__errno_location __velc_syscall_cp
-recvfrom	x86_64	net	code	-	__errno_location __velc_syscall_cp
-recvmmsg	aarch64	msg	code	-	__errno_location __velc_syscall_cp
-recvmmsg	x86_64	msg	code	-	__errno_location __velc_syscall_cp
-recvmsg	aarch64	msg	code	-	__errno_location __velc_syscall_cp
-recvmsg	x86_64	msg	code	-	__errno_location __velc_syscall_cp
+recv	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recv	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recvfrom	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recvfrom	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recvmmsg	aarch64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recvmmsg	x86_64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recvmsg	aarch64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+recvmsg	x86_64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 regcomp	aarch64	regex	code	-	!pointer-call <velc_regex::expand::Expander>::copy <velc_regex::parse::Parser>::atom <velc_regex::parse::Parser>::mark <velc_regex::positions::EmptyPath>::find <velc_regex::positions::Positions>::copy <velc_regex::tnfa::Tnfa>::connect core::ptr::drop_glue::<velc_regex::positions::EmptyPath> core::ptr::drop_glue::<velc_regex::positions::Positions> core::ptr::drop_glue::<velc_regex::tags::Layout> core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free malloc memcpy memset realloc strlen velc_regex::tags::run
 regcomp	x86_64	regex	code	-	!pointer-call <velc_regex::expand::Expander>::copy <velc_regex::parse::Parser>::atom <velc_regex::parse::Parser>::mark <velc_regex::positions::EmptyPath>::find <velc_regex::positions::Positions>::copy <velc_regex::tnfa::Tnfa>::connect core::ptr::drop_glue::<velc_regex::positions::EmptyPath> core::ptr::drop_glue::<velc_regex::positions::Positions> core::ptr::drop_glue::<velc_regex::tags::Layout> core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free malloc memcpy memset realloc strlen velc_regex::tags::run
 regerror	aarch64	regex	code	-	__velc_lctrans strlen
@@ -2960,14 +2964,14 @@ res_init	aarch64	netdb	code	-	-
 res_init	x86_64	netdb	code	-	-
 res_mkquery	aarch64	net	code	__res_mkquery	clock_gettime dn_comp memcpy
 res_mkquery	x86_64	net	code	__res_mkquery	clock_gettime dn_comp memcpy memset
-res_query	aarch64	resolver	code	res_search	!system-call res_mkquery velc_resolver::query::ask
-res_query	x86_64	resolver	code	res_search	!system-call memset res_mkquery velc_resolver::query::ask
-res_querydomain	aarch64	resolver	code	-	!system-call memcpy res_mkquery strlen velc_resolver::query::ask
-res_querydomain	x86_64	resolver	code	-	!system-call memcpy memset res_mkquery strlen velc_resolver::query::ask
-res_search	aarch64	resolver	code	res_query	!system-call res_mkquery velc_resolver::query::ask
-res_search	x86_64	resolver	code	res_query	!system-call memset res_mkquery velc_resolver::query::ask
-res_send	aarch64	resolver	code	__res_send	!system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
-res_send	x86_64	resolver	code	__res_send	!system-call __errno_location memcpy memset velc_resolver::conf::load velc_resolver::transport::exchange
+res_query	aarch64	resolver	code	res_search	!pointer-call !system-call res_mkquery velc_resolver::query::ask
+res_query	x86_64	resolver	code	res_search	!pointer-call !system-call memset res_mkquery velc_resolver::query::ask
+res_querydomain	aarch64	resolver	code	-	!pointer-call !system-call memcpy res_mkquery strlen velc_resolver::query::ask
+res_querydomain	x86_64	resolver	code	-	!pointer-call !system-call memcpy memset res_mkquery strlen velc_resolver::query::ask
+res_search	aarch64	resolver	code	res_query	!pointer-call !system-call res_mkquery velc_resolver::query::ask
+res_search	x86_64	resolver	code	res_query	!pointer-call !system-call memset res_mkquery velc_resolver::query::ask
+res_send	aarch64	resolver	code	__res_send	!pointer-call !system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
+res_send	x86_64	resolver	code	__res_send	!pointer-call !system-call __errno_location memcpy memset velc_resolver::conf::load velc_resolver::transport::exchange
 rewind	aarch64	stdio	code	-	__fseeko_unlocked __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 rewind	x86_64	stdio	code	-	__fseeko_unlocked __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 rewinddir	aarch64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
@@ -3032,14 +3036,14 @@ sched_setscheduler	aarch64	thread_meta	code	-	__errno_location
 sched_setscheduler	x86_64	thread_meta	code	-	__errno_location
 sched_yield	aarch64	thread_meta	code	-	!system-call __errno_location
 sched_yield	x86_64	thread_meta	code	-	!system-call __errno_location
-secure_getenv	aarch64	runtime	code	-	__environ velc_base::auxv::SECURE
-secure_getenv	x86_64	runtime	code	-	__environ velc_base::auxv::SECURE
-seed48	aarch64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
-seed48	x86_64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
+secure_getenv	aarch64	velc_c	code	-	__environ velc_base::auxv::SECURE
+secure_getenv	x86_64	velc_c	code	-	__environ velc_base::auxv::SECURE
+seed48	aarch64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
+seed48	x86_64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
 seekdir	aarch64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
 seekdir	x86_64	dirfd	code	-	!system-call lseek velc_lock::sleeping::wait
-select	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-select	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+select	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+select	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 sem_close	aarch64	namedsem	code	-	!system-call __errno_location velc_lock::sleeping::wait velc_namedsem::LOCK velc_namedsem::TABLE
 sem_close	x86_64	namedsem	code	-	!system-call __errno_location velc_lock::sleeping::wait velc_namedsem::LOCK velc_namedsem::TABLE
 sem_destroy	aarch64	sem	code	-	-
@@ -3052,8 +3056,8 @@ sem_open	aarch64	namedsem	code	-	__velc_sem_open
 sem_open	x86_64	namedsem	code	-	__velc_sem_open
 sem_post	aarch64	sem	code	-	!system-call __errno_location
 sem_post	x86_64	sem	code	-	!system-call __errno_location
-sem_timedwait	aarch64	sem	code	-	__errno_location __velc_interrupts __velc_syscall_cp pthread_setcancelstate pthread_testcancel
-sem_timedwait	x86_64	sem	code	-	__errno_location __velc_interrupts __velc_syscall_cp pthread_setcancelstate pthread_testcancel
+sem_timedwait	aarch64	sem	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate __velc_interrupts pthread_setcancelstate pthread_testcancel
+sem_timedwait	x86_64	sem	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate __velc_interrupts pthread_setcancelstate pthread_testcancel
 sem_trywait	aarch64	sem	code	-	__errno_location
 sem_trywait	x86_64	sem	code	-	__errno_location
 sem_unlink	aarch64	namedsem	code	-	!system-call __errno_location memcpy strlen
@@ -3068,16 +3072,16 @@ semop	aarch64	ipc	code	-	!system-call __errno_location
 semop	x86_64	ipc	code	-	!system-call __errno_location
 semtimedop	aarch64	ipc	code	-	!system-call __errno_location
 semtimedop	x86_64	ipc	code	-	!system-call __errno_location
-send	aarch64	net	code	-	__errno_location __velc_syscall_cp
-send	x86_64	net	code	-	__errno_location __velc_syscall_cp
+send	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+send	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 sendfile	aarch64	filexfer	code	-	!system-call __errno_location
 sendfile	x86_64	filexfer	code	-	!system-call __errno_location
 sendmmsg	aarch64	msg	code	-	sendmsg
 sendmmsg	x86_64	msg	code	-	sendmsg
-sendmsg	aarch64	msg	code	-	__errno_location __velc_syscall_cp memcpy memset
-sendmsg	x86_64	msg	code	-	__errno_location __velc_syscall_cp memcpy memset
-sendto	aarch64	net	code	-	__errno_location __velc_syscall_cp
-sendto	x86_64	net	code	-	__errno_location __velc_syscall_cp
+sendmsg	aarch64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate memcpy memset
+sendmsg	x86_64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate memcpy memset
+sendto	aarch64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+sendto	x86_64	net	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 setbuf	aarch64	stdio	code	-	-
 setbuf	x86_64	stdio	code	-	-
 setbuffer	aarch64	stdio	code	-	-
@@ -3128,8 +3132,8 @@ setpgrp	aarch64	dirfd	code	-	!system-call __errno_location
 setpgrp	x86_64	dirfd	code	-	!system-call __errno_location
 setpriority	aarch64	procfd	code	-	!system-call __errno_location
 setpriority	x86_64	procfd	code	-	!system-call __errno_location
-setprotoent	aarch64	protocol	code	-	velc_protocol::CURSOR
-setprotoent	x86_64	protocol	code	-	velc_protocol::CURSOR
+setprotoent	aarch64	velc_c	code	-	velc_net::protocol::CURSOR
+setprotoent	x86_64	velc_c	code	-	velc_net::protocol::CURSOR
 setpwent	aarch64	accounts	code	endpwent	fclose velc_accounts::PW_FILE
 setpwent	x86_64	accounts	code	endpwent	fclose velc_accounts::PW_FILE
 setregid	aarch64	setxid	code	-	!system-call __errno_location __velc_synccall velc_setxid::change
@@ -3240,26 +3244,26 @@ sigwait	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait
 sigwait	x86_64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
 sigwaitinfo	aarch64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
 sigwaitinfo	x86_64	velc_c	code	-	velc_thread::mask::mask_error velc_thread::sigwait::point
-sin	aarch64	trig	code	-	velc_trig::trig
-sin	x86_64	trig	code	-	velc_trig::trig
-sincos	aarch64	trig	code	-	velc_trig::large velc_trig::medium
-sincos	x86_64	trig	code	-	velc_trig::large velc_trig::medium
-sincosf	aarch64	trig32	code	-	velc_trig32::C velc_trig32::S velc_trig32::large velc_trig32::medium
-sincosf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
+sin	aarch64	velc_c	code	-	velc_math::trig::trig
+sin	x86_64	velc_c	code	-	velc_math::trig::trig
+sincos	aarch64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
+sincos	x86_64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
+sincosf	aarch64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
+sincosf	x86_64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
 sincosl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
-sincosl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
-sinf	aarch64	trig32	code	-	velc_trig32::trig
-sinf	x86_64	trig32	code	-	velc_trig32::trig
-sinh	aarch64	hyper	code	-	exp expm1
-sinh	x86_64	hyper	code	-	exp expm1
-sinhf	aarch64	hyper	code	-	expf expm1f
-sinhf	x86_64	hyper	code	-	expf expm1f
+sincosl	x86_64	velc_c	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_math::trig80::quadrant80 velc_math::trig80::reduce_chunks80
+sinf	aarch64	velc_c	code	-	velc_math::trig32::trig
+sinf	x86_64	velc_c	code	-	velc_math::trig32::trig
+sinh	aarch64	velc_c	code	-	exp expm1
+sinh	x86_64	velc_c	code	-	exp expm1
+sinhf	aarch64	velc_c	code	-	expf expm1f
+sinhf	x86_64	velc_c	code	-	expf expm1f
 sinhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow sinh
-sinhl	x86_64	hyper80	code	-	expl expm1l velc_hyper80::sinh_route
+sinhl	x86_64	velc_c	code	-	expl expm1l velc_c::math::sinh_route
 sinl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_cos velc_quad::trig::kernel_sin
-sinl	x86_64	trig80	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::quadrant80 velc_trig80::reduce_chunks80
-sleep	aarch64	posix	code	-	__errno_location __velc_syscall_cp
-sleep	x86_64	posix	code	-	__errno_location __velc_syscall_cp
+sinl	x86_64	velc_c	code	-	__velc_lgammal_cos __velc_lgammal_sin __velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_math::trig80::quadrant80 velc_math::trig80::reduce_chunks80
+sleep	aarch64	posix	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+sleep	x86_64	posix	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 snprintf	aarch64	stdio	code	-	vsnprintf
 snprintf	x86_64	stdio	code	-	vsnprintf
 sockatmark	aarch64	net	code	-	ioctl
@@ -3278,10 +3282,10 @@ sqrtf	aarch64	velc_c	code	-	-
 sqrtf	x86_64	velc_c	code	-	-
 sqrtl	aarch64	quad	code	-	<velc_quad::soft::Q>::sqrt
 sqrtl	x86_64	x87round	code	-	-
-srand	aarch64	rng	code	-	velc_rng::STATE
-srand	x86_64	rng	code	-	velc_rng::STATE
-srand48	aarch64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
-srand48	x86_64	rng	code	-	velc_rng::PREVIOUS48 velc_rng::STATE48
+srand	aarch64	velc_c	code	-	velc_os::rng::STATE
+srand	x86_64	velc_c	code	-	velc_os::rng::STATE
+srand48	aarch64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
+srand48	x86_64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
 srandom	aarch64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_random::LIVE
 srandom	x86_64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_random::LIVE
 sscanf	aarch64	scan	code	__isoc99_sscanf	vsscanf
@@ -3442,20 +3446,20 @@ syslog	aarch64	stdio	code	-	__velc_vsyslog
 syslog	x86_64	stdio	code	-	__velc_vsyslog
 system	aarch64	stdio	code	-	__environ __errno_location __velc_cancel_mode_metadata __velc_stream_enter __velc_stream_leave posix_spawn posix_spawnattr_destroy posix_spawnattr_init posix_spawnattr_setflags posix_spawnattr_setsigdefault posix_spawnattr_setsigmask pthread_testcancel sigaction sigprocmask velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::popen::SYSTEM waitpid
 system	x86_64	stdio	code	-	__environ __errno_location __velc_cancel_mode_metadata __velc_stream_enter __velc_stream_leave memcpy posix_spawn posix_spawnattr_destroy posix_spawnattr_init posix_spawnattr_setflags posix_spawnattr_setsigdefault posix_spawnattr_setsigmask pthread_testcancel sigaction sigprocmask velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::popen::SYSTEM waitpid
-tan	aarch64	trig	code	-	velc_trig::large velc_trig::medium
-tan	x86_64	trig	code	-	velc_trig::large velc_trig::medium
-tanf	aarch64	trig32	code	-	velc_trig32::large velc_trig32::medium
-tanf	x86_64	trig32	code	-	velc_trig32::large velc_trig32::medium
-tanh	aarch64	hyper	code	-	expm1
-tanh	x86_64	hyper	code	-	expm1
-tanhf	aarch64	hyper	code	-	expm1f
-tanhf	x86_64	hyper	code	-	expm1f
+tan	aarch64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
+tan	x86_64	velc_c	code	-	velc_math::trig::large velc_math::trig::medium
+tanf	aarch64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
+tanf	x86_64	velc_c	code	-	velc_math::trig32::large velc_math::trig32::medium
+tanh	aarch64	velc_c	code	-	expm1
+tanh	x86_64	velc_c	code	-	expm1
+tanhf	aarch64	velc_c	code	-	expm1f
+tanhf	x86_64	velc_c	code	-	expm1f
 tanhl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow tanh
-tanhl	x86_64	hyper80	code	-	expm1l velc_hyper80::tanh_route
+tanhl	x86_64	velc_c	code	-	expm1l velc_c::math::tanh_route
 tanl	aarch64	quad	code	-	<velc_quad::soft::Qascore::ops::arith::Add>::add <velc_quad::soft::Qascore::ops::arith::Mul>::mul <velc_quad::soft::Qascore::ops::arith::Sub>::sub velc_quad::reduce::rem_pio2 velc_quad::trig::kernel_tan
-tanl	x86_64	trig80	code	-	__velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_trig80::reduce_chunks80 velc_trig80::tan_odd80
-tcdrain	aarch64	termios	code	-	__errno_location __velc_syscall_cp
-tcdrain	x86_64	termios	code	-	__errno_location __velc_syscall_cp
+tanl	x86_64	velc_c	code	-	__velc_lgammal_sin-0x1f __velc_lgammal_sin-0x31 __velc_lgammal_sin-0x6 __velc_lgammal_sin-0x87 velc_math::trig80::reduce_chunks80 velc_math::trig80::tan_odd80
+tcdrain	aarch64	termios	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+tcdrain	x86_64	termios	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 tcflow	aarch64	termios	code	-	!system-call __errno_location
 tcflow	x86_64	termios	code	-	!system-call __errno_location
 tcflush	aarch64	termios	code	-	!system-call __errno_location
@@ -3496,20 +3500,20 @@ tgammaf	aarch64	gamma	code	-	tgamma
 tgammaf	x86_64	gamma	code	-	tgamma
 tgammal	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow tgamma
 tgammal	x86_64	gamma80	code	-	P Q S SN STIR __fpclassifyl expl fabsl floorl powl sinl velc_gamma80::gamma80_degree
-thrd_create	aarch64	thread	code	-	!system-call velc_thread_unit::create
-thrd_create	x86_64	thread	code	-	!system-call velc_thread_unit::create
+thrd_create	aarch64	thread	code	-	!pointer-call !system-call velc_thread_unit::create
+thrd_create	x86_64	thread	code	-	!pointer-call !system-call velc_thread_unit::create
 thrd_current	aarch64	thread	code	__velc_self pthread_self	-
 thrd_current	x86_64	thread	code	__velc_self pthread_self	-
-thrd_detach	aarch64	thread	code	__velc_detach pthread_detach	!system-call velc_thread_unit::finish
-thrd_detach	x86_64	thread	code	__velc_detach pthread_detach	!system-call velc_thread_unit::finish
+thrd_detach	aarch64	thread	code	__velc_detach pthread_detach	!pointer-call !system-call velc_thread_unit::finish
+thrd_detach	x86_64	thread	code	__velc_detach pthread_detach	!pointer-call !system-call velc_thread_unit::finish
 thrd_equal	aarch64	thread	code	__velc_equal pthread_equal	-
 thrd_equal	x86_64	thread	code	__velc_equal pthread_equal	-
 thrd_exit	aarch64	thread	code	-	__pthread_exit
 thrd_exit	x86_64	thread	code	-	__pthread_exit
-thrd_join	aarch64	thread	code	-	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-thrd_join	x86_64	thread	code	-	!system-call __velc_cancel_checkpoint velc_thread_unit::finish
-thrd_sleep	aarch64	thread	code	-	__velc_syscall_cp
-thrd_sleep	x86_64	thread	code	-	__velc_syscall_cp
+thrd_join	aarch64	thread	code	-	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+thrd_join	x86_64	thread	code	-	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+thrd_sleep	aarch64	thread	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+thrd_sleep	x86_64	thread	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 thrd_yield	aarch64	thread	code	-	!system-call
 thrd_yield	x86_64	thread	code	-	!system-call
 time	aarch64	posix	code	-	!pointer-call !system-call __errno_location velc_base::vdso::CLOCK velc_base::vdso::init
@@ -3626,8 +3630,8 @@ updwtmpx	aarch64	accounts	code	updwtmp	-
 updwtmpx	x86_64	accounts	code	updwtmp	-
 uselocale	aarch64	mb	code	__uselocale	-
 uselocale	x86_64	mb	code	__uselocale	-
-usleep	aarch64	posix	code	-	__errno_location __velc_syscall_cp
-usleep	x86_64	posix	code	-	__errno_location __velc_syscall_cp
+usleep	aarch64	posix	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+usleep	x86_64	posix	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 utime	aarch64	fsmeta	code	-	utimensat
 utime	x86_64	fsmeta	code	-	utimensat
 utimensat	aarch64	posix	code	-	!system-call __errno_location
@@ -3688,16 +3692,16 @@ vwprintf	aarch64	stdio	code	-	__velc_stdout_data vfwprintf
 vwprintf	x86_64	stdio	code	-	__velc_stdout_data vfwprintf
 vwscanf	aarch64	stdio	code	__isoc99_vwscanf	__velc_stdin_data vfwscanf
 vwscanf	x86_64	stdio	code	__isoc99_vwscanf	__velc_stdin_data vfwscanf
-wait	aarch64	process	code	-	__errno_location __velc_syscall_cp
-wait	x86_64	process	code	-	__errno_location __velc_syscall_cp
+wait	aarch64	process	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+wait	x86_64	process	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 wait3	aarch64	procfd	code	-	wait4
 wait3	x86_64	procfd	code	-	wait4
 wait4	aarch64	process	code	-	!system-call __errno_location
 wait4	x86_64	process	code	-	!system-call __errno_location
-waitid	aarch64	process	code	-	__errno_location __velc_syscall_cp
-waitid	x86_64	process	code	-	__errno_location __velc_syscall_cp
-waitpid	aarch64	process	code	-	__errno_location __velc_syscall_cp
-waitpid	x86_64	process	code	-	__errno_location __velc_syscall_cp
+waitid	aarch64	process	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+waitid	x86_64	process	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+waitpid	aarch64	process	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+waitpid	x86_64	process	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 warn	aarch64	stdio	code	-	vwarn
 warn	x86_64	stdio	code	-	vwarn
 warnx	aarch64	stdio	code	-	vwarnx
@@ -3818,10 +3822,10 @@ wordfree	aarch64	glob	code	-	free
 wordfree	x86_64	glob	code	-	free
 wprintf	aarch64	stdio	code	-	vwprintf
 wprintf	x86_64	stdio	code	-	vwprintf
-write	aarch64	runtime	code	-	__velc_syscall_cp
-write	x86_64	runtime	code	-	__velc_syscall_cp
-writev	aarch64	vector	code	-	__errno_location __velc_syscall_cp
-writev	x86_64	vector	code	-	__errno_location __velc_syscall_cp
+write	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+write	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
+writev	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
+writev	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 wscanf	aarch64	stdio	code	__isoc99_wscanf	vwscanf
 wscanf	x86_64	stdio	code	__isoc99_wscanf	vwscanf
 y0	aarch64	bessel0	code	-	log velc_bessel0::binary64_aarch64::common0 velc_bessel0::binary64_aarch64::kernel_j0
