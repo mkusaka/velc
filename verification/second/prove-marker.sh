@@ -3,19 +3,39 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 here=$PWD
-shipped=../../crates/velc-mb/src/lib.rs
+scope=${1:-marker}
 export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=$PWD/source/target
 cargo build --quiet --locked --manifest-path source/Cargo.toml
 exporter=$CARGO_TARGET_DIR/debug/velc-second-source
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/rust/src" "$tmp/aeneas" "$tmp/lean"
-items=(Pending tag length_tag pack)
+case $scope in
+    marker)
+        shipped=../../crates/velc-mb/src/lib.rs
+        items=(Pending tag length_tag pack)
+        crate=second_marker
+        module=SecondMarker
+        input=$tmp/rust/src/lib.rs
+        ;;
+    dns-name)
+        shipped=../../crates/velc-net_unit/src/wire_names.rs
+        items=(octets skip)
+        crate=dns_name
+        module=DnsName
+        input=$tmp/rust/src/wire_names.rs
+        ;;
+    *) echo "unknown Lean proof scope: $scope" >&2; exit 2 ;;
+esac
 "$exporter" "$shipped" "${items[@]}" > "$tmp/original.rs"
-{ printf '#![no_std]\n#![forbid(unsafe_code)]\n'; cat "$tmp/original.rs"; } > "$tmp/rust/src/lib.rs"
-"$exporter" "$tmp/rust/src/lib.rs" "${items[@]}" > "$tmp/input.rs"
+printf '#![no_std]\n#![forbid(unsafe_code)]\n' > "$tmp/rust/src/lib.rs"
+if [[ $scope == dns-name ]]; then
+    printf 'mod wire_names;\n' >> "$tmp/rust/src/lib.rs"
+fi
+cat "$tmp/original.rs" >> "$input"
+"$exporter" "$input" "${items[@]}" > "$tmp/input.rs"
 cmp "$tmp/original.rs" "$tmp/input.rs"
-printf '[package]\nname = "second_marker"\nversion = "0.0.0"\nedition = "2024"\n' > "$tmp/rust/Cargo.toml"
+printf '[package]\nname = "%s"\nversion = "0.0.0"\nedition = "2024"\n' "$crate" > "$tmp/rust/Cargo.toml"
 cd "$tmp"
 fetch() {
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$1" -o "$3"
@@ -33,11 +53,11 @@ backend=$tmp/aeneas/backends/lean
 (cd "$backend"; lake exe cache get)
 unset CARGO_TARGET_DIR
 translate() {
-    (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/second_marker.llbc")
-    aeneas/aeneas -backend lean second_marker.llbc
-    if grep -nw sorry SecondMarker.lean; then return 1; fi
-    cat SecondMarker.lean
-    (cd "$backend"; lake env lean --root="$tmp" -o "$tmp/SecondMarker.olean" "$tmp/SecondMarker.lean")
+    (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/$crate.llbc")
+    aeneas/aeneas -backend lean "$crate.llbc"
+    if grep -nw sorry "$module.lean"; then return 1; fi
+    cat "$module.lean"
+    (cd "$backend"; lake env lean --root="$tmp" -o "$tmp/$module.olean" "$tmp/$module.lean")
 }
 prove() {
     (cd "$backend"; lake env sh -c 'export LEAN_PATH="$1:$LEAN_PATH"; exec lean -DwarningAsError=true --root="$1" "$2"' _ "$tmp" "$1")
@@ -48,10 +68,36 @@ wrong() {
         return 1
     fi
     cat wrong.log
-    grep -Eiq 'unsolved goals|tactic .* failed' wrong.log
+    grep -Eiq 'unsolved goals|tactic .* failed|failed to prove' wrong.log
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate
+if [[ $scope == dns-name ]]; then
+    cp "$here/dns-name.lean" Check.lean
+    prove "$tmp/Check.lean" | tee axioms.log
+    for theorem in name_octets name_body_fits name_skip_fits; do
+        grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+    done
+    python3 - <<'PY'
+from pathlib import Path
+text = Path('Check.lean').read_text()
+old = 'p.val < q.val ∧'
+assert text.count(old) == 1
+Path('WrongSpec.lean').write_text(text.replace(old, 'p.val + 1 < q.val ∧'))
+PY
+    wrong "$tmp/WrongSpec.lean"
+    python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/wire_names.rs')
+text = p.read_text()
+old = 'if f==0 {return Some(pos+1);}'
+assert text.count(old) == 1
+p.write_text(text.replace(old, 'if f==0 {return Some(pos);}'))
+PY
+    translate
+    wrong "$tmp/Check.lean"
+    exit
+fi
 cp "$here/mb-marker.lean" Check.lean
 prove "$tmp/Check.lean" | tee axioms.log
 # Permit only Lean's standard foundations in the proved theorem.

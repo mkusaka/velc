@@ -1,7 +1,7 @@
 name: second-proof
 on:
   push:
-    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean', 'work/pv-second-dns', 'work/pv-second-dns-fields']
+    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean', 'work/pv-second-dns', 'work/pv-second-dns-fields', 'work/pv-second-dns-name']
     paths: ['verification/second/**', '.github/workflows/second-proof.yml']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || github.ref_name == 'work/pv-second-dns' && '["dns-windows"]' || github.ref_name == 'work/pv-second-dns-fields' && '["dns-fields"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || github.ref_name == 'work/pv-second-dns' && '["dns-windows"]' || github.ref_name == 'work/pv-second-dns-fields' && '["dns-fields"]' || github.ref_name == 'work/pv-second-dns-name' && '["dns-name"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,8 +45,12 @@ jobs:
         if: matrix.tool == 'dns-fields'
         timeout-minutes: 5
         run: time bash verification/second/prove-mb.sh dns-fields
+      - name: Verify DNS name traversal with Lean
+        if: matrix.tool == 'dns-name'
+        timeout-minutes: 12
+        run: time bash verification/second/prove-marker.sh dns-name
       - name: Try installed tool and subset
-        if: matrix.tool != 'decode' && matrix.tool != 'marker' && matrix.tool != 'dns-windows' && matrix.tool != 'dns-fields'
+        if: matrix.tool != 'decode' && matrix.tool != 'marker' && matrix.tool != 'dns-windows' && matrix.tool != 'dns-fields' && matrix.tool != 'dns-name'
         env:
           TOOL: ${{ matrix.tool }}
         run: bash verification/second/trial.sh "$TOOL"
