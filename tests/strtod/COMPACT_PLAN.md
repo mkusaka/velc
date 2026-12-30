@@ -27,8 +27,10 @@ four rounding modes. The shared non-decimal reader is exercised with
 special values, incomplete hex input and a hex tail just above a tie at
 99, 100 and 101 input units. Decimal cases outside the compact scale
 range exercise full and partial nine-digit workspace cells with and
-without a radix point, and pairs with identical 17-digit estimates but
-opposite discarded tails. The gate compares all 264 records against the
+without a radix point. Longer inputs share a quotient estimate but lie
+below, at and above a binary80 midpoint, with both signs. The workspace
+checks both ends of the estimated interval against the full digit streams
+and falls back to 72-bit bisection. The gate compares all 328 records against the
 pinned reference in static links and the same PIE.
 
 The original 128 records, 704 width cases, 5600 decimal and 17280 hex

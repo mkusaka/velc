@@ -7,6 +7,7 @@
 
 /* A half-ulp prefix with a nonzero tail, at 99, 100 and 101 input units. */
 #define TEN "0000000000"
+#define MID "1.000000000000000000054210108624275221700372640043497085571289062"
 #define HEX_HEAD "0x1.0000000000000001" TEN TEN TEN TEN TEN TEN TEN "00000"
 static const char *marked[] = {
     "  +00012.0340e+002|X", " -00012.0340E-002|x", "+.75e-00|z",
@@ -18,9 +19,16 @@ static const char *marked[] = {
     /* Force the workspace and vary the radix point around a nine-digit cell. */
     "12.34567891e-241|!", "12.345678912e-241|!", "12.3456789123e-241|!",
     "12345678e241|!", "123456789e241|!", "1234567891e241|!",
-    /* A shared 17-digit quotient estimate, with opposite discarded tails. */
+    /* A shared 17-digit prefix, with opposite discarded tails. */
     "1.00000000000000000000e-300|!", "1.00000000000000009999e-300|!",
-    "-9.99999999999999990000e300|!", "-9.99999999999999999999e300|!"
+    "-9.99999999999999990000e300|!", "-9.99999999999999999999e300|!",
+    /* Identical estimate, but below, at and above the first binary80 midpoint. */
+    MID "49999999999999999999999999999999999999999999999|!",
+    MID "5" TEN TEN TEN TEN "000000|!", MID "5" TEN TEN TEN TEN "000001|!",
+    "-" MID "49999999999999999999999999999999999999999999999|!",
+    "-" MID "5" TEN TEN TEN TEN "000000|!", "-" MID "5" TEN TEN TEN TEN "000001|!",
+    /* Short power, padded input and a late nonzero after the prefix. */
+    "1e300|!", "36893488147419103232." TEN TEN TEN TEN TEN TEN TEN TEN TEN "1|!"
 };
 static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 
@@ -29,8 +37,8 @@ int main(void) {
     for (unsigned m = 0; m < sizeof modes / sizeof *modes; ++m) {
         if (fesetround(modes[m])) return 1;
         for (unsigned i = 0; i < sizeof marked / sizeof *marked; ++i) {
-            char input[102];
-            wchar_t wide[102];
+            char input[128];
+            wchar_t wide[128];
             size_t n = 0, expected = sizeof input;
             for (const char *p = marked[i]; *p; ++p) {
                 if (*p == '|') expected = n;
