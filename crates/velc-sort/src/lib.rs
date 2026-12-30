@@ -1322,7 +1322,8 @@ unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
 ///
 /// # Safety
 /// As for `lend_valued`, and `cmp` is a function that writes no element.
-#[inline(always)]
+// Keep one engine behind the two distinct archive entries.
+#[inline(never)]
 unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8)
     requires n*size<=isize::MAX ==> lendable(base,n*size),
 {
