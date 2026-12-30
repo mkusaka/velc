@@ -97,6 +97,9 @@ for mod, funcs in {
             missing.append(full)
 for module, items in {
     "extent": "store Extent::split_off Extent::join Extent::place_of Extent::read",
+    "strings": "strlen strnlen strcmp strncmp find strchr strchrnul",
+    "strings::compatibility": "index strcoll strcoll_l",
+    "memory::extra": "memchr",
     "strings::length": "length probe within skip_quiet",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
