@@ -4086,16 +4086,16 @@
     "sha256": "03dab54a23be9a2748c26747fc5258b3bcbacaa01609b310ad1a3f1ab117f217"
   },
   "crates/velc-strtod/src/binary80.rs": {
-    "sha256": "088ca65a86f570f8532e45d64cabd64d627badd429f2454cf73ef62dcf816b9f"
+    "sha256": "54ea2aad2cedbcff0ffc5f8a0f73206fff678137b7802e5f20617124412e4dc0"
   },
   "crates/velc-strtod/src/decimal_workspace.rs": {
-    "sha256": "6427f7df2972ff9a6debcf03825dfe16dba3813ea20f0c59f4d1958722e6983e"
+    "sha256": "66d3f0da99da95c9382d226d70086363c883e1db887f872960bd2a8b7354a51e"
   },
   "crates/velc-strtod/src/floatscan_aarch64.rs": {
     "sha256": "4884be361bfcdec19e47a0d18676e40160be9af25ec2e768838062d78fd919dc"
   },
   "crates/velc-strtod/src/lib.rs": {
-    "sha256": "8c29656f2a930df5ff4af678142f48e286b042bb37ca6b31094690eb1b313d77"
+    "sha256": "45fac1bf63e299a03e5995ea88f68eb544d9090d008c12172af5da7354638521"
   },
   "crates/velc-strtod/src/limbs.rs": {
     "sha256": "b5c28653119d285a5d82137b412e5e5faad47ac1a19d1e213cbb8d21cb683ba4"
@@ -8256,10 +8256,10 @@
     "sha256": "5b4b742808dae916a1d94944969a8ec8790c2f19d121158ae00f60ef4bc95d4a"
   },
   "tests/strtod/compact-plan-check.sh": {
-    "sha256": "a9795c3b7d0ca3ff84e2ab90b7337abea98db9b1a6cedba1baff752fc5da72e2"
+    "sha256": "979b78548e87f57d84b60d5c521ba95e71ecdc2c6bcb2b76097def90151de8ad"
   },
   "tests/strtod/compact-plan-matrix.c": {
-    "sha256": "aadb06f36cb69ab8cb1f1cb9dd4bb11802b0e0d6b9574ff3e355684476ee9a3c"
+    "sha256": "b0f6e17f8a724d5faf223c0a3e9c29c746d020db073b08bafcf2d13d337c8724"
   },
   "tests/strtod/compact-plan-negative.sh": {
     "sha256": "09dff245a562fb0593a8881f70008d9f20970b23d3eb8e7214df06f1239d4897"
@@ -8346,7 +8346,7 @@
     "sha256": "2bf228860885496883ebb262e8f221b8d35cf78d4947bf70c16a9551ff8da09e"
   },
   "tests/strtod/edges.py": {
-    "sha256": "90e5ac83be27d62040465dee37b540f589e5e45021519422fd076fbfad783fd5"
+    "sha256": "2a73158744f89262f5afec9dfe515c01f8d33c91d16d4bc148afdef10752d6c7"
   },
   "tests/strtod/exhaustive.c": {
     "sha256": "961115cb1f9e3e46c7782c00c779685bbce4e49d223e0aa55834abc44cc46e8c"
@@ -8847,7 +8847,7 @@
     "sha256": "206444ee0f1e75aa33557d123fc148955f66bb8083cc654fedab1bc20d4aaaad"
   },
   "tests/wcstof/gate.sh": {
-    "sha256": "140cb056ce1f1de14559dcc681aca0a8fe8bf270617c0e040fc7eaca92d259dc"
+    "sha256": "394acda56231e332ec33735ae64facbeec82fd462827ec63f08e3b1ed0dcd2b1"
   },
   "tests/wcstof/matrix.c": {
     "sha256": "2544f360304065587c61ff78c0533fcd128b39beb99f392ed8d88305055df7d6"
