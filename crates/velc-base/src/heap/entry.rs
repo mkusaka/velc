@@ -16,7 +16,7 @@ pub struct Own;
 #[cfg(not(verus_keep_ghost))]
 pub struct Place;
 
-linked! { malloc free }
+#[cfg(not(miri))] linked! { malloc free }
 
 verus! {
 
@@ -68,4 +68,24 @@ pub fn request<T>(size: usize) -> (r: (*mut T, Tracked<Fresh<PointsToRaw>>))
     (at as *mut T, Tracked(memory))
 }
 
+}
+
+// Miri's foreign allocator shims take the native C arities, not the
+// trailing zero-sized arguments present before native ABI lowering.
+#[cfg(miri)]
+unsafe extern "C" {
+    #[link_name = "malloc"]
+    safe fn c_malloc(size: usize) -> *mut u8;
+    #[link_name = "free"]
+    fn c_free(at: *mut u8);
+}
+
+#[cfg(miri)]
+fn malloc(size: usize, _: Tracked<&mut Place>) -> *mut u8 {
+    c_malloc(size)
+}
+
+#[cfg(miri)]
+pub(super) unsafe fn free(at: *mut u8, _: Tracked<Option<Own>>) {
+    unsafe { c_free(at) }
 }
