@@ -211,11 +211,11 @@ def main():
         kept = [line for line in old if line.split("\t")[1] == arch]
         if kept != new:
             raise SystemExit("\n".join([f"docs/porting/entries.tsv is out of date for {arch}", *sorted(set(kept) ^ set(new))[:20]]))
-        print(f"{len(new)} names of {arch} are up to date")
+        print(f"{len(new)} definitions of {arch} are up to date")
         return
     lines = sorted([line for line in old if line.split("\t")[1] != arch] + new)
     TABLE.write_text("\n".join(["\t".join(COLUMNS), *lines]) + "\n")
-    print(f"{len(new)} names of {arch}")
+    print(f"{len(new)} definitions of {arch}")
 
 
 if __name__ == "__main__":
