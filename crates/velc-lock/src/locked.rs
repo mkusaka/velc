@@ -37,7 +37,8 @@ impl<'a, T> Seat<'a, T> {
     spec fn fits(self) -> bool { self.key.opens(&self.at.lock) }
 }
 
-/// The state, for the owner of the lock. Without `leave` nobody gets the lock again.
+/// A locked loan needs `leave` to release the lock. An unkeyed loan has no
+/// such backstop: its caller must restore `good` and call `leave` on every exit.
 #[must_use]
 #[verifier::reject_recursive_types(T)]
 pub struct Held<'a, T> {
@@ -66,7 +67,8 @@ impl<T: Rule> Locked<T> {
     }
 
     /// # Safety
-    /// Until the loan ends, no reentry or first peer may use the state (M10, B13).
+    /// If alone, start with no outstanding access and exclude reentry and
+    /// first peers until the state is good again and the loan ends (M10, B13).
     #[verifier::external_body]
     #[inline(always)]
     unsafe fn if_alone(&self) -> (r: Option<Held<'_, T>>)
@@ -80,7 +82,8 @@ impl<T: Rule> Locked<T> {
     }
 
     /// # Safety
-    /// As for `if_alone`: no reentry or first peer using the state until `leave`.
+    /// If alone, no access may be outstanding or overlap the loan, including
+    /// from reentry or a first peer. Restore `good` and call `leave` on every exit.
     #[inline(always)]
     pub unsafe fn enter_leaf(&self) -> (r: Held<'_, T>)
         ensures r.state().good(),
