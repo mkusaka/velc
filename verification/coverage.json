@@ -4270,9 +4270,23 @@
     "remaining": "That the lock and the unlock of a C program hand over the same right is not proved across the two calls, nor is the order of what the lock protects."
   },
   {
+    "symbols": ["pthread_spin_init"],
+    "classification": "checked-logic",
+    "anchors": ["thread_sync_extra::pthread_spin_init"],
+    "property": "Initializes exactly one native word to zero and returns zero, independent of pshared.",
+    "trust": "The caller lends a single aligned writable word with no concurrent users; native AtomicU32 layout and erased argument ABI.",
+    "remaining": "Does not connect the lifetime of this word to the invariant of later lock calls."
+  },
+  {
+    "symbols": ["pthread_spin_destroy"],
+    "classification": "checked-logic",
+    "anchors": ["thread_sync_extra::pthread_spin_destroy"],
+    "property": "Returns zero without accessing the argument or acquiring a memory loan.",
+    "trust": "Native C ABI.",
+    "remaining": "Does not check whether a caller satisfies the POSIX destruction rules."
+  },
+  {
     "symbols": [
-      "pthread_spin_destroy",
-      "pthread_spin_init",
       "pthread_spin_lock",
       "pthread_spin_trylock"
     ],
