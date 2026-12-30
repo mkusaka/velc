@@ -8533,8 +8533,8 @@
       "velc_math::hyper::tanh_route",
       "velc_math::hyper::twice_normal64"
     ],
-    "property": "Verified sign/magnitude split, five disjoint zones and exponent-only doubling of a normal magnitude.",
-    "trust": "SSE arithmetic/rounding, flags and owned underlying expm1 numerical error bound remain trusted or tested.",
+    "property": "Verified sign/magnitude split, five disjoint zones and, on x86-64, exponent-only doubling of a normal magnitude.",
+    "trust": "SSE and AArch64 floating-point arithmetic/rounding, flags and owned underlying expm1 numerical error bound remain trusted or tested.",
     "remaining": "Mechanize combined numeric error bound and exact directed rounding."
   },
   {
