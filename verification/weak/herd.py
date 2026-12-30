@@ -17,8 +17,8 @@ from litmus import BUFFERED, HANDED, KNOWN, LITMUS, ORDER, SLEPT, K, Program, R,
 class A64:
     def __init__(self, program):
         self.code = [[] for _ in set(program.thread)]
-        symbols = {word: word.replace("~", "line_") for word in program.words}
-        self.init = [f"{symbols[word]}=0" for word in program.words]
+        self.symbols = {word: word.replace("~", "line_") for word in program.words}
+        self.init = [f"{self.symbols[word]}=0" for word in program.words]
         self.regs = {}
         self.success = []
         self.values = {i: i + 1 for i in itertools.chain.from_iterable(program.writes.values())}
@@ -37,7 +37,7 @@ class A64:
             t, step = program.thread[i], program.step[i]
             kind = program.kinds[step]
             if (t, word) not in addresses:
-                addresses[t, word] = reg(symbols[word], "X")
+                addresses[t, word] = reg(self.symbols[word], "X")
             addr = f"[{addresses[t, word]}]"
             code = self.code[t]
             if kind == "K" and op == "X" or kind == "E":
@@ -59,7 +59,8 @@ class A64:
                 code.append("DMB ISH")
 
     def outcomes(self, reads):
-        choices = [tuple(f"{self.regs[r]}={self.values[w]}" for r, w in sorted(rf.items())) for rf in reads]
+        locations = {**self.regs, **self.symbols}
+        choices = [tuple(sorted(f"{locations[r]}={self.values[w]}" for r, w in rf.items())) for rf in reads]
         if not choices:
             raise ValueError("litmus has no candidate outcomes")
         return " \\/\n".join("(" + " /\\ ".join(rf) + ")" for rf in sorted(set(choices)))
@@ -73,13 +74,27 @@ def render(name, init, code, want, success=()):
     rows = [" | ".join(row) + ";" for row in itertools.zip_longest(*code, fillvalue="")]
     pre = "\n".join((f"AArch64 {name}", "{", ";\n".join(init) + ";", "}", " | ".join(columns) + ";", *rows))
     filter_ = "filter (" + " /\\ ".join(success) + ")\n" if success else ""
-    return f"{pre}\n{filter_}exists ({want})\n"
+    test = f"{pre}\n{filter_}exists ({want})\n"
+    # herd's initial and final states name the whole register even for W instructions.
+    return re.sub(r"(\d+:)W(\d+)", r"\1X\2", test)
 
 
 def not_ordered(program):
     # The projection of all cyclic witnesses, without asking Python which
     # witnesses the architecture permits. The writes have distinct values.
-    return [rf for rf, mo in program.executions() if not program.one_order(rf, mo)]
+    linear, cyclic = set(), {}
+    for rf, mo in program.executions():
+        # A plain store can leave the same register values under two write
+        # orders. Include final memory to distinguish the witnesses here.
+        outcome = {**rf, **{word: writes[-1] for word, writes in mo.items() if writes}}
+        key = frozenset(outcome.items())
+        if program.one_order(rf, mo):
+            linear.add(key)
+        else:
+            cyclic[key] = outcome
+    if linear & cyclic.keys():
+        raise ValueError("read projection loses modification-order information")
+    return cyclic.values()
 
 
 def cases():
