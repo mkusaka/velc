@@ -1,7 +1,7 @@
 name: second-proof
 on:
   push:
-    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean', 'work/pv-second-dns', 'work/pv-second-dns-fields', 'work/pv-second-dns-name', 'work/pv-second-regex', 'work/pv-second-formats', 'work/pv-second-readers']
+    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean', 'work/pv-second-dns', 'work/pv-second-dns-fields', 'work/pv-second-dns-name', 'work/pv-second-regex', 'work/pv-second-formats', 'work/pv-second-readers', 'work/pv-second-exponent']
     paths: ['verification/second/**', '.github/workflows/second-proof.yml']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || github.ref_name == 'work/pv-second-dns' && '["dns-windows"]' || github.ref_name == 'work/pv-second-dns-fields' && '["dns-fields"]' || github.ref_name == 'work/pv-second-dns-name' && '["dns-name"]' || github.ref_name == 'work/pv-second-regex' && '["regex-digit"]' || github.ref_name == 'work/pv-second-formats' && '["formats"]' || github.ref_name == 'work/pv-second-readers' && '["readers"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || github.ref_name == 'work/pv-second-dns' && '["dns-windows"]' || github.ref_name == 'work/pv-second-dns-fields' && '["dns-fields"]' || github.ref_name == 'work/pv-second-dns-name' && '["dns-name"]' || github.ref_name == 'work/pv-second-regex' && '["regex-digit"]' || github.ref_name == 'work/pv-second-formats' && '["formats"]' || github.ref_name == 'work/pv-second-readers' && '["readers"]' || github.ref_name == 'work/pv-second-exponent' && '["exponent"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,36 +33,26 @@ jobs:
             tail -n 75 "$RUNNER_TEMP/decode.log" | awk '{print "    " $0}'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-      - name: Verify the packed marker with Lean
-        if: matrix.tool == 'marker'
+      - name: Run the independent proof and controls
+        if: contains(fromJSON('["marker","dns-name","dns-windows","dns-fields","regex-digit","formats","readers","exponent"]'), matrix.tool)
         timeout-minutes: 15
-        run: time bash verification/second/prove-marker.sh
-      - name: Verify DNS field windows independently
-        if: matrix.tool == 'dns-windows'
-        timeout-minutes: 5
-        run: time bash verification/second/prove-mb.sh dns-windows
-      - name: Verify DNS header fields independently
-        if: matrix.tool == 'dns-fields'
-        timeout-minutes: 15
-        run: time bash verification/second/prove-mb.sh dns-fields
-      - name: Verify DNS name traversal with Lean
-        if: matrix.tool == 'dns-name'
-        timeout-minutes: 12
-        run: time bash verification/second/prove-marker.sh dns-name
-      - name: Verify regex repeat count digits independently
-        if: matrix.tool == 'regex-digit'
-        timeout-minutes: 5
-        run: time bash verification/second/prove-mb.sh regex-digit
-      - name: Verify format scanner steps independently
-        if: matrix.tool == 'formats'
-        timeout-minutes: 5
-        run: time bash verification/second/prove-mb.sh formats
-      - name: Verify fnmatch, timezone and catalogue reader steps independently
-        if: matrix.tool == 'readers'
-        timeout-minutes: 10
-        run: time bash verification/second/prove-mb.sh readers
+        env:
+          SCOPE: ${{ matrix.tool }}
+        run: |
+          case $SCOPE in
+            marker|dns-name) runner=prove-marker.sh ;;
+            *) runner=prove-mb.sh ;;
+          esac
+          status=0
+          { time bash "verification/second/$runner" "$SCOPE"; } > "$RUNNER_TEMP/scope.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/scope.log"
+          {
+            printf 'Proof exit: %s\n\n' "$status"
+            tail -n 70 "$RUNNER_TEMP/scope.log" | awk '{print "    " $0}'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - name: Try installed tool and subset
-        if: matrix.tool != 'decode' && matrix.tool != 'marker' && matrix.tool != 'dns-windows' && matrix.tool != 'dns-fields' && matrix.tool != 'dns-name' && matrix.tool != 'regex-digit' && matrix.tool != 'formats' && matrix.tool != 'readers'
+        if: contains(fromJSON('["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]'), matrix.tool)
         env:
           TOOL: ${{ matrix.tool }}
         run: bash verification/second/trial.sh "$TOOL"

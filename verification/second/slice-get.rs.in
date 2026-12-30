@@ -1,0 +1,30 @@
+use core::slice::SliceIndex;
+use prusti_contracts::{extern_spec, pure};
+
+// Slice::get delegates to the index's get operation, as in core.
+#[extern_spec]
+impl<T> [T] {
+    #[trusted]
+    #[pure]
+    #[ensures(result === SliceIndex::get(index, self))]
+    fn get<I>(&self, index: I) -> Option<&I::Output> where I: SliceIndex<[T]>;
+}
+
+#[extern_spec]
+unsafe trait SliceIndex<T: ?Sized> {
+    #[trusted]
+    #[pure]
+    fn get(self, slice: &T) -> Option<&Self::Output> where Self: Sized;
+}
+
+// Rust's documented slice.get(usize) result for a valid immutable slice.
+#[extern_spec]
+unsafe impl<T> SliceIndex<[T]> for usize {
+    #[trusted]
+    #[pure]
+    #[ensures(match result {
+        Some(value) => self < slice.len() && *value === slice[self],
+        None => self >= slice.len(),
+    })]
+    fn get(self, slice: &[T]) -> Option<&T>;
+}

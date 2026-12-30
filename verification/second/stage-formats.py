@@ -7,6 +7,7 @@ from pathlib import Path
 exporter, output, scope = sys.argv[1:]
 files = {
     'formats': {'scan_literal': 'stdio/format_grammar', 'width_digit': 'stdio/wide_scan'},
+    'exponent': dict.fromkeys(('digit', 'observed', 'exponent_digits'), 'strtod/lib'),
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -21,6 +22,12 @@ loops = {
         r'(\bloop\s*\{)',
         'i < text.0.len()',
         "forall(|k: usize| k < i ==> text.0[k] != b'%' && text.0[k] != 0)",
+    ),
+    'exponent_digits': (
+        r'(while p<s.len\(\)\s*\{)',
+        'start <= p && p <= s.len()',
+        'forall(|q: usize| start <= q && q < p && q < s.len() ==> b\'0\' <= s[q] && s[q] <= b\'9\')',
+        '0 <= v && v <= CAP && v == magnitude(s, start, p)',
     ),
     'find_closing': (
         r'(while j<n && n-j>=2\s*\{)',
@@ -53,6 +60,8 @@ def checked_item(marker):
 
 
 template = Path(__file__).with_name(f'{scope}.rs.in').read_text()
+if scope == 'exponent':
+    template = template.replace('// model slice.get(usize)', Path(__file__).with_name('slice-get.rs.in').read_text())
 proof = re.sub(r'^// shipped (\w+)$', checked_item, template, flags=re.M)
 path = Path(output)
 path.write_text(proof)
@@ -60,7 +69,11 @@ expected = ''.join(original.values())
 if emit(path, files, '--prusti') != expected:
     raise SystemExit(f'source mismatch: {scope}')
 mutant = path.with_suffix('.wrong.rs')
-old, new = {'formats': ('i+=1;', 'i+=2;'), 'readers': ('j+=1;', 'j+=2;')}[scope]
+old, new = {
+    'formats': ('i+=1;', 'i+=2;'),
+    'readers': ('j+=1;', 'j+=2;'),
+    'exponent': ('p+=1;', 'p+=2;'),
+}[scope]
 if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')
 mutant.write_text(proof.replace(old, new))

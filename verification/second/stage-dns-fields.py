@@ -14,6 +14,7 @@ def emit(path, names, *options):
 
 def stage(template, source, output):
     content = Path(__file__).with_name(template).read_text()
+    content = content.replace('// model slice.get(usize)', Path(__file__).with_name('slice-get.rs.in').read_text())
     marker = re.compile(r'^// shipped (\w+)$', re.M)
     names = marker.findall(content)
     if not names or len(set(names)) != len(names):
