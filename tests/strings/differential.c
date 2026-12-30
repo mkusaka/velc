@@ -106,6 +106,7 @@ static int scan_edges(const struct api *f) {
             CHECK(f->ncmp(s,t,n-1)==0 && errno==EDOM,n,off);
             t[n-1]='x';
           }
+          if(mprotect(a-pg,pg,PROT_READ)) fail("protect source");
           for(int end=0;end<2;end++) {
             char *d=out-other-n-1;
             memset(d-1,0xa5,n+2+other);
@@ -114,6 +115,7 @@ static int scan_edges(const struct api *f) {
             CHECK(!memcmp(s,d,n+1) && d[-1]==(char)0xa5,n,off);
             for(size_t k=1;k<=other;k++) if(d[n+k]!=(char)0xa5) fail("write past nul");
           }
+          if(mprotect(a-pg,pg,PROT_READ|PROT_WRITE)) fail("restore source");
           if(other!=off) continue;
           CHECK(f->len(s)==n && errno==EDOM,n,off);
           CHECK(f->nlen(s,SIZE_MAX)==n && errno==EDOM,n,off);
@@ -171,6 +173,7 @@ static void exercise(void) {
     CHECK(candidate.spn(s,t)==ref.spn(s,t),n,m);
     CHECK(candidate.cspn(s,t)==ref.cspn(s,t),n,m);
     CHECK(candidate.pbrk(s,t)==ref.pbrk(s,t),n,m);
+    if(mprotect(a,pg,PROT_READ)) fail("protect source");
     char *x,*y, *p,*q;
     size_t cap=n+1;
     reset(l,r,&x,&y,cap,i&1);
@@ -197,6 +200,7 @@ static void exercise(void) {
     memcpy(x,t,m+1); memcpy(y,t,m+1);
     p=candidate.ncat(x,s,append);q=ref.ncat(y,s,append);
     verify_copy(x,y,cap,p,q,n,m);
+    if(mprotect(a,pg,PROT_READ|PROT_WRITE)) fail("restore source");
     // A bounded call must not read a terminator after its n-byte extent.
     if (n>0) {
       s=at(a,n,1); t=at(b,n,1);
