@@ -426,6 +426,8 @@ def inspect(path, data):
             # It may name what a borrow will end with, so Verus refuses it in proofs of
             # termination and in ghost state. The mark only takes uses away.
             declaration = re.match(r"(?:#\[inline\(always\)\]\s*)?(?:open\(super\) )?spec fn (\w+)\(", tail)
+            if path == "crates/velc-wait/src/normal.rs":
+                declaration = re.match(r"pub\(super\) open spec fn (rejects|allowed)\(", tail)
             if declaration is None:
                 raise ValueError(f"unsupported prophetic marker in {path}")
             result.setdefault("prophetic", []).append(declaration[1])

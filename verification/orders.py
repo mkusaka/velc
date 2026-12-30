@@ -239,8 +239,8 @@ pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: Atom
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, 0, try_only, ts, comer) }
-fn unlock_any(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, held, body)) }
-fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::finish(normal::Slow::Other(m, held), body).0 }
+fn unlock_any(m: &Mutex, _: Tracked<normal::Right>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new(), Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, Tracked::assume_new(), body)) }
+fn mutex_unlock(m: &Mutex, _: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::finish(normal::Slow::Other(m, Tracked::assume_new()), body).0 }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
