@@ -14,7 +14,10 @@ static const char *marked[] = {
     "-0.000e-99999999999999999999|!", "1e+429496729599|!", "-1E-429496729599|!",
     "1e-240|!", "1e-241|!", "1e240|!", "1e241|!", "0X1.4p2|!",
     HEX_HEAD "1p0|!", HEX_HEAD "01p0|!", HEX_HEAD "001p0|!",
-    "-infinity|!", "nan(payload)|!", "0|x.p2", "0x1|p-"
+    "-infinity|!", "nan(payload)|!", "0|x.p2", "0x1|p-",
+    /* Force the workspace and vary the radix point around a nine-digit cell. */
+    "12.34567891e-241|!", "12.345678912e-241|!", "12.3456789123e-241|!",
+    "12345678e241|!", "123456789e241|!", "1234567891e241|!"
 };
 static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 

@@ -53,7 +53,7 @@ units = {
     "namedsem": (17, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
-    "random": (31, {"": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "random": (32, {"": "enter load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
@@ -80,7 +80,7 @@ units = {
     "ifaddr": (29, {
         "": "aligned extent mask_byte",
         "lists": "fit part Last::tie Chain::append Named::text grows table cut give"}),
-    "resolver": (217, {"": "Address::new Address::empty Address::wide",
+    "resolver": (218, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -93,7 +93,7 @@ units = {
                    "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
-        "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
+        "hostent": "growing forward put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
     "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
     "netdb": (110, {
@@ -153,7 +153,7 @@ units = {
                     "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread_unit": (45, {"": "reclaim_range", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
-    "wait": (186, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_unlock"}),
+    "wait": (192, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry destroy", "mutex_steps": "step_is_sound", "mutex_state": "open_mutex on_take record_end retire on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_destroy mtx_unlock"}),
     "thread_sync_extra": (77, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
@@ -347,13 +347,13 @@ trust = {
     # The vectors that the kernel puts on the first stack, and the environment of the program.
     ("base", "auxv"): {"Slots", "Pairs", "slots", "pairs", "present", "read_pair"},
     ("base", "environment"): {"Text", "Vector", "string", "environ", "read_byte", "record"},
-    ("lock", "locked"): {"Inside", "new", "open"},
+    ("lock", "locked"): {"Inside", "new", "open", "if_alone"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
     ("thread", "keys"): {"Place", "place", "value", "set_value", "forget"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of"},
     ("thread", "rwlock"): {"live", "address", "deadline_of", "pause"},
-    ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
+    ("wait", "normal"): {"live", "address", "relax", "thread", "swap_at", "forget"},
     # What one thread has seen, and atomic operations with what their orders pass on to
     # other threads.
     ("lock", "seen"): {"Eyes", "Hand", "comer", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
@@ -512,7 +512,7 @@ trust = {
 
 # All functions of velc-lock with a proof, but no `spec fn` and nothing that is trusted.
 LOCKS = (
-    "locked::Held::leave locked::Held::state_mut locked::Locked::enter seen::bare "
+    "locked::Held::leave locked::Held::state_mut locked::Locked::enter locked::Locked::enter_leaf seen::bare "
     "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
     "sleeping::give_back sleeping::park sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
     "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
@@ -626,7 +626,7 @@ crate_words = {
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
-    "velc-lock/src/locked.rs": {"verifier::external_body": 3, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 4},
+    "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 8},
     # the one state of a word that is a lock
     "velc-lock/src/proof.rs": {"verifier::external_body": 2, "assume_new": 2},
     # what a thread has seen, the thread itself, and the atomic operations that say so
@@ -724,7 +724,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (163, ERRNO + " auxv::get auxv::find alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (161, ERRNO + " auxv::get auxv::find alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
-                ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
+                ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
@@ -779,7 +779,7 @@ COMERS = {("thread_unit", "release")}
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
 # trusted functions. The crate has to export them, so every place in the units and crates that names one is recorded.
 # A function of the same name in another file is there too: nobody has to know which one is meant.
-MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "from_word", "recalled", "kernel_calls")
+MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "enter_leaf", "from_word", "recalled", "kernel_calls")
 makers = {
     "velc-alloc/src/guarded.rs": {"reopen": 1},
     "velc-alloc/src/pool.rs": {"reopen": 2},
@@ -796,7 +796,7 @@ makers = {
     "velc-namedsem/src/standalone.rs": {"reopen": 1},
     "velc-process/src/atfork.rs": {"reopen": 1},
     "velc-process/src/standalone.rs": {"reopen": 1},
-    "velc-random/src/standalone.rs": {"reopen": 1},
+    "velc-random/src/standalone.rs": {"reopen": 1, "enter_leaf": 1},
     "velc-rt/src/lib.rs": {"claim": 3},
     "velc-rt/src/loaded.rs": {"claim": 4},
     "velc-scan/src/text.rs": {"claim": 2},
@@ -910,7 +910,7 @@ def check_file(owner, path, prefix):
         if owner in ("accounts", "intparse", "wintparse", "wait") or (prefix, path.stem) in (
                 ("velc-c", "pthread"), ("netdb", "reference_empty")):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*(pub )?(?:unsafe )?extern "C" fn (\w+)', source)
-            private = {"mtx_unlock", "__pthread_mutex_unlock"} if owner == "wait" else set()
+            private = {"mtx_destroy", "mtx_unlock", "pthread_mutex_destroy", "__pthread_mutex_unlock"} if owner == "wait" else set()
             if any(label != name or (not public) != (name in private) for label, public, name in pairs):
                 raise SystemExit(f"entry section/name or visibility mismatch: {path}")
             plain = [name for name in funcs if name in PLAIN_ATTR.split()] if prefix == "velc-c" else []
