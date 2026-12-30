@@ -139,8 +139,9 @@ fn near64(x: f64) -> f64 {
         ),
     )
 }
-// Keep the two exponential calls' spills off the central erf and erfc paths.
-#[inline(never)]
+// Outline the x86-64 tail to save size without adding a call on Arm's faster tails.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 fn tail64(b: u64, h: u32) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let x = f64::from_bits(b & 0x7fffffffffffffff);
