@@ -237,7 +237,7 @@ pub(super) fn append_match(found:&mut Matches,name:&[u8],mark:bool)->(r:bool)
     ensures final(found).wf(),r ==> final(found).len()==old(found).len()+1,
         !r ==> final(found).len()==old(found).len()
 {
-    found.append(name,mark)
+    !found.append(name,mark)
 }
 
 /// Bytes whose values are lost.
