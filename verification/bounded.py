@@ -214,6 +214,8 @@ ROWS = [
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
     ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),
+    ("velc-c", "../../velc-os/src/rng.rs", "STATE.store(next, Ordering::Relaxed);", "", "stdlib::numbers"),
+    ("velc-c", "../../velc-os/src/rng.rs", "compare_exchange_weak(state, next,", "compare_exchange_weak(state, state,", "stdlib::numbers"),
     ("velc-c", "../../velc-os/src/rng.rs", "x / 0x10000;", "x / 0x20000;", "stdlib::numbers48"),
     ("velc-c", "../../velc-os/src/rng.rs", "old.write(g.read());", "", "stdlib::seeds"),
     ("rt", "lib.rs", "if failed(flags) || flags & 0x400 != 0", "if failed(flags)", "write_at"),
