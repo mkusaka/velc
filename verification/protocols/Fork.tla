@@ -3,6 +3,8 @@ EXTENDS Integers, Sequences
 
 \* @type: Str;
 CONSTANT Fault
+FaultNone == Fault = "None"
+FaultForward == Fault = "PrepareForward"
 
 \* One transition system per fork return branch. The parent and child share
 \* the same prefixes up to Copy; after Copy neither uses the other's state.

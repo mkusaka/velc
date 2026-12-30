@@ -24,3 +24,5 @@ jobs:
         run: time python3 verification/protocols/check.py "$RUNNER_TEMP/tla2tools.jar"
       - name: Check the thread lifecycle model and control
         run: time cargo run --locked -j 4 --manifest-path verification/protocols/thread-life/Cargo.toml
+      - name: Cross-check bounded fork safety with Apalache
+        run: time bash verification/protocols/apalache.sh

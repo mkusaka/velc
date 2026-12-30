@@ -527,7 +527,7 @@ impl Model for Life {
             ),
         ];
         if !self.early_reap {
-            props.extend([
+            props.extend::<[Property<Self>; 4]>([
                 Property::sometimes("reap and reuse", |_, s| {
                     s.joined == 2 && s.canceled_joined == 1 && s.drops == 2 && !s.mapped
                 }),
