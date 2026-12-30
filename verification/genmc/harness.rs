@@ -114,12 +114,6 @@ fn ordinary<L>(t: &Guarded<L>, with: fn(&L, u32, &dyn Fn())) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main() -> i32 {
-    let plan = env!("VELC_GENMC_PLAN").as_bytes();
-    let mut value = 0;
-    for &b in plan {
-        value = value * 10 + u32::from(b - b'0');
-    }
-    kernel::plan(value);
     match env!("VELC_GENMC_CASE") {
         "lock" => ordinary(&Guarded::new(lock::new()), lock::with),
         "stream" => ordinary(&Guarded::new(stream::new()), stream::with),

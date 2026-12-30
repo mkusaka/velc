@@ -4,7 +4,7 @@ use core::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering::*, fence};
 const QUEUED: i32 = -1;
 const MAX_THREADS: usize = 3;
 static GATE: AtomicU32 = AtomicU32::new(0);
-static PLAN: AtomicU32 = AtomicU32::new(0);
+const PLAN: u32 = parse_plan(env!("VELC_GENMC_PLAN").as_bytes());
 const REVERSE: u32 = 1 << 8;
 const NO_PRIVATE: u32 = 1 << 9;
 
@@ -35,8 +35,14 @@ pub fn tid() -> u32 {
     unsafe { __VERIFIER_thread_self() as u32 }
 }
 
-pub fn plan(value: u32) {
-    PLAN.store(value, Relaxed);
+const fn parse_plan(bytes: &[u8]) -> u32 {
+    let mut index = 0;
+    let mut value = 0;
+    while index < bytes.len() {
+        value = value * 10 + (bytes[index] - b'0') as u32;
+        index += 1;
+    }
+    value
 }
 
 fn take_gate() {
@@ -46,9 +52,9 @@ fn drop_gate() {
     GATE.store(0, Release);
 }
 
+#[inline(never)]
 fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bool) -> i32 {
-    let plan = PLAN.load(Relaxed);
-    if private && plan & NO_PRIVATE != 0 {
+    if private && PLAN & NO_PRIVATE != 0 {
         return 38;
     }
     let id = tid() as usize;
@@ -79,11 +85,11 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
         // The driver enumerates the selected thread and one disturbance per
         // execution. A wake that wins the gate race consumes the queue entry;
         // an interruption or timeout that wins it consumes no wake (F3).
-        let disturbance = if (plan >> 4) & 3 == id as u32
-            && plan & 15 != 0
+        let disturbance = if (PLAN >> 4) & 3 == id as u32
+            && PLAN & 15 != 0
             && slot.visits.fetch_add(1, Relaxed) == 0
         {
-            plan & 15
+            PLAN & 15
         } else {
             0
         };
@@ -148,16 +154,16 @@ pub fn wait_signed(word: &AtomicI32, value: i32) -> i32 {
     wait(word, value as u32)
 }
 
+#[inline(never)]
 pub fn wake_flag(address: usize, mut count: usize, private: bool) -> i32 {
-    let plan = PLAN.load(Relaxed);
-    if private && plan & NO_PRIVATE != 0 {
+    if private && PLAN & NO_PRIVATE != 0 {
         return 38;
     }
     take_gate();
     fence(SeqCst);
     // Do not touch address. Matching a new sleeper at a reused name is legal.
     for i in 0..MAX_THREADS {
-        let index = if plan & REVERSE == 0 {
+        let index = if PLAN & REVERSE == 0 {
             i
         } else {
             MAX_THREADS - 1 - i

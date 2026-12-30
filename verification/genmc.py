@@ -176,9 +176,9 @@ def main():
             return build(target, case, plan, wrong, verus, out)
 
         for case in args.cases or TESTS:
-            options = ["-check-liveness", "-unroll=8"]
-            if case == "cond":
-                options = ["-check-liveness", "-unroll=3"]
+            options = ["-check-liveness", f"-unroll={3 if case == 'cond' else 8}",
+                       "-disable-function-inliner", "-disable-loop-jump-threading",
+                       "-disable-load-annotation", "-disable-assume-propagation"]
             plans = [0, 1, 3, 17, 19, 256] if args.long else [0]
             if case == "cond":
                 plans += [20, 21]  # deadline and cancellation while queued
@@ -211,11 +211,15 @@ def main():
                                 capture_output=True, text=True, timeout=120)
         log = result.stdout + result.stderr
         complete = re.search(r"Number of complete executions explored:\s+(\d+)", log)
+        diagnostic = re.search(r"^Error: .+$", log, re.M)
         if expected:
-            passed = re.search(expected, log, re.I) is not None and re.search(r"^Error|Non-terminating spinloop", log, re.M) is not None
+            passed = (0 < result.returncode < 124 and diagnostic
+                      and re.search(expected, log, re.I) and "INTERNAL FAILURE" not in log)
         else:
-            passed = result.returncode == 0 and complete and int(complete[1]) > 0 and not re.search(r"^Error", log, re.M)
-        evidence = expected if expected else f"{complete[1] if complete else '?'} complete executions"
+            passed = (result.returncode == 0 and complete and int(complete[1]) > 0
+                      and not diagnostic and "INTERNAL FAILURE" not in log)
+        evidence = (diagnostic[0] if passed and expected else expected) or (
+            f"{complete[1] if complete else '?'} complete executions")
         print(f"{'ok' if passed else 'FAIL'} {label}: {evidence}; {time.monotonic() - start:.2f}s", flush=True)
         if not passed:
             print(log[-4500:], flush=True)

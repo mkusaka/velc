@@ -35,7 +35,7 @@ cases hit an LLVM mixed-width initialization, an interpreter assertion, a
 condition transformation timeout, or a blocked spin after reading a wake.
 Use static initializers for the affected objects and annotate the modeled
 sleep explicitly. The Arm Work job now downloads the IR by its producer's
-artifact ID. None of the experimental tool is linked into object builds.
+artifact ID. No tool code enters the shipped object builds.
 
 **Bound and limitations.** One participating main and one worker; up to
 eight iterations of each surviving LLVM loop (three for the condition).
@@ -54,8 +54,7 @@ proof. The futex abstraction covers these alternatives within the bounds:
 
 The identity RMW and bucket can add ordering. The extended sweep enumerates
 finite disturbance plans, not arbitrary signal histories or recycled address
-allocations. The model is not a check of Linux queue internals or progress.
-
+allocations. The model does not check Linux queue internals or progress.
 **Decision.** Test this LLVM route before adding to required CI. Revisit if
 instruction changes are needed, the models disagree on calibration, or the
 bounded cases exceed the budget. Credit only scenarios with passing controls.
