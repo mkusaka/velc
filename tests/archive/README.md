@@ -44,6 +44,7 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | `__velc_stdio_fork_gate` (stdio) | process | a lock that another thread has: of the list or of a stream | As above. The gate finds the streams by the list |
 | `__velc_robust_cleanup` (wait) | thread | acquisition, including relocking after a condition wait | The list is in the thread record. All lock entries reach registration, which refers to the drain even if Linux refuses registration. Private recursive and error-checking mutexes can also be listed: it is not enough to look for robust attribute setters. |
 | `__velc_tsd_destructors` (velc_thread) | thread | `pthread_key_create` or `tss_create` installs a destructor | Values live in the record, but every registration uses the same key table as the destructor loop. This includes keys used by a timer between callbacks. |
+| `__velc_dl_thread_cleanup` (dl) | thread | `__velc_dl_post` publishes a diagnostic | **Yes.** The buffer is in the thread record, so the publisher refers to the hook. A program that never publishes a diagnostic does not need the allocator for thread exit. |
 | `__velc_stdio_thread_end` (stdio) | thread | a stream that the thread has by `flockfile` or `ftrylockfile` | **Yes.** The list of these streams is in the record of the thread, and the hook has no variable at all. So `hold`, which puts a stream into the list, refers to the hook |
 | `__velc_aio_close` (aio) | runtime | an operation on the descriptor | The control block is an argument, but only `aio_read`, `aio_write`, `aio_fsync` and `lio_listio` start an operation, and they count it in the state of the hook |
 | `__gettextdomain` (textdomain) | cat | the name given to `textdomain` | No. It is in one variable, and the hook returns that |
@@ -66,8 +67,10 @@ the same place, which only the member of the hook defines. The checker follows o
 that have one definition.
 
 The end of a thread needs the most from elsewhere, and finds all of it by the record of the
-thread, so the rule of the cutter is not enough for it. Streams, keys and the mutex list are optional, see
-the table. The text of `dlerror` still needs `__velc_free` unconditionally.
+thread, so the rule of the cutter is not enough for it. Streams, keys, the mutex list and the
+text of `dlerror` are optional; see the table. Like musl 1.2.6, thread exit calls a weak default
+when no diagnostic publisher is linked. With the publisher present, velc still frees the
+private buffer before dropping TLS; musl defers the free until the next diagnostic.
 
 Special mutex release is a separate member reached by unlock and condition waits, not by
 thread creation, initialization or lock alone. It cannot depend on a local attribute setter:

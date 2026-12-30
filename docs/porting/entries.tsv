@@ -287,8 +287,8 @@ __pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!pointer-call 
 __pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::uncached_tid velc_wait::wait_point velc_wait::wait_word velc_wait::wake_at
 __pthread_create	aarch64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
 __pthread_create	x86_64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
-__pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
-__pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
+__pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_dl_thread_cleanup __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
+__pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_dl_thread_cleanup __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
 __pthread_join	aarch64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __pthread_join	x86_64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __pthread_key_atfork	aarch64	velc_c	code	-	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
@@ -496,14 +496,18 @@ __velc_detach	aarch64	thread	code	pthread_detach thrd_detach	!pointer-call !syst
 __velc_detach	x86_64	thread	code	pthread_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
 __velc_dl_debug_state	aarch64	ldso	code	_dl_debug_state	-
 __velc_dl_debug_state	x86_64	ldso	code	_dl_debug_state	-
-__velc_dl_post	aarch64	dl	code	-	__velc_free
-__velc_dl_post	x86_64	dl	code	-	__velc_free
+__velc_dl_post	aarch64	dl	code	-	__velc_dl_thread_cleanup __velc_free
+__velc_dl_post	x86_64	dl	code	-	__velc_dl_thread_cleanup __velc_free
 __velc_dl_register	aarch64	dl	code	-	velc_dl::FIND
 __velc_dl_register	x86_64	dl	code	-	velc_dl::CHECK velc_dl::FIND
-__velc_dl_static	aarch64	dl	code	dlopen	__velc_free __velc_malloc snprintf
-__velc_dl_static	x86_64	dl	code	dlopen	__velc_free __velc_malloc snprintf
-__velc_dlsym	aarch64	dl	code	-	!pointer-call __velc_free __velc_malloc snprintf velc_dl::FIND
-__velc_dlsym	x86_64	dl	code	-	!pointer-call __velc_free __velc_malloc snprintf velc_dl::CHECK velc_dl::FIND
+__velc_dl_static	aarch64	dl	code	dlopen	__velc_dl_thread_cleanup __velc_free __velc_malloc snprintf
+__velc_dl_static	x86_64	dl	code	dlopen	__velc_dl_thread_cleanup __velc_free __velc_malloc snprintf
+__velc_dl_thread_cleanup	aarch64	dl	code	-	__velc_free
+__velc_dl_thread_cleanup	aarch64	thread	code	-	-
+__velc_dl_thread_cleanup	x86_64	dl	code	-	__velc_free
+__velc_dl_thread_cleanup	x86_64	thread	code	-	-
+__velc_dlsym	aarch64	dl	code	-	!pointer-call __velc_dl_thread_cleanup __velc_free __velc_malloc snprintf velc_dl::FIND
+__velc_dlsym	x86_64	dl	code	-	!pointer-call __velc_dl_thread_cleanup __velc_free __velc_malloc snprintf velc_dl::CHECK velc_dl::FIND
 __velc_equal	aarch64	thread	code	pthread_equal thrd_equal	-
 __velc_equal	x86_64	thread	code	pthread_equal thrd_equal	-
 __velc_exec_list	aarch64	execpath	code	-	!system-call __environ __errno_location __execvpe execve
@@ -1324,15 +1328,15 @@ dladdr	aarch64	ldso	code	-	pthread_rwlock_rdlock pthread_rwlock_unlock velc_ldso
 dladdr	aarch64	runtime	code	__velc_static_dladdr	-
 dladdr	x86_64	ldso	code	-	pthread_rwlock_rdlock pthread_rwlock_unlock velc_ldso::run::LOCK velc_ldso::state::STATE
 dladdr	x86_64	runtime	code	__velc_static_dladdr	-
-dlclose	aarch64	dl	code	-	!pointer-call __velc_free __velc_malloc snprintf velc_dl::CHECK
-dlclose	x86_64	dl	code	-	!pointer-call __velc_free __velc_malloc snprintf velc_dl::CHECK
+dlclose	aarch64	dl	code	-	!pointer-call __velc_dl_thread_cleanup __velc_free __velc_malloc snprintf velc_dl::CHECK
+dlclose	x86_64	dl	code	-	!pointer-call __velc_dl_thread_cleanup __velc_free __velc_malloc snprintf velc_dl::CHECK
 dlerror	aarch64	dl	code	-	-
 dlerror	x86_64	dl	code	-	-
-dlinfo	aarch64	dl	code	-	!pointer-call __velc_free __velc_malloc snprintf velc_dl::CHECK
-dlinfo	x86_64	dl	code	-	!pointer-call __velc_free __velc_malloc snprintf velc_dl::CHECK
-dlopen	aarch64	dl	code	__velc_dl_static	__velc_free __velc_malloc snprintf
+dlinfo	aarch64	dl	code	-	!pointer-call __velc_dl_thread_cleanup __velc_free __velc_malloc snprintf velc_dl::CHECK
+dlinfo	x86_64	dl	code	-	!pointer-call __velc_dl_thread_cleanup __velc_free __velc_malloc snprintf velc_dl::CHECK
+dlopen	aarch64	dl	code	__velc_dl_static	__velc_dl_thread_cleanup __velc_free __velc_malloc snprintf
 dlopen	aarch64	ldso	code	-	!pointer-call __errno_location __velc_dl_post __velc_free __velc_ld_abandon __velc_ld_hold __velc_ld_publish __velc_ld_resume __velc_malloc dprintf memset munmap pthread_mutex_lock pthread_mutex_unlock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_setcancelstate snprintf velc_ldso::load::dependencies velc_ldso::load::library velc_ldso::reloc::apply velc_ldso::reloc::one velc_ldso::reloc::prepare_lazy velc_ldso::reloc::seal velc_ldso::run::CALLS velc_ldso::run::LOCK velc_ldso::run::constructors velc_ldso::run::queue velc_ldso::state::DEBUG velc_ldso::state::LIBC velc_ldso::state::STATE
-dlopen	x86_64	dl	code	__velc_dl_static	__velc_free __velc_malloc snprintf
+dlopen	x86_64	dl	code	__velc_dl_static	__velc_dl_thread_cleanup __velc_free __velc_malloc snprintf
 dlopen	x86_64	ldso	code	-	!pointer-call __errno_location __velc_dl_post __velc_free __velc_ld_abandon __velc_ld_hold __velc_ld_publish __velc_ld_resume __velc_malloc dprintf memset munmap pthread_mutex_lock pthread_mutex_unlock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_setcancelstate snprintf velc_ldso::load::dependencies velc_ldso::load::library velc_ldso::reloc::all velc_ldso::reloc::apply velc_ldso::reloc::prepare_lazy velc_ldso::reloc::seal velc_ldso::run::CALLS velc_ldso::run::LOCK velc_ldso::run::constructors velc_ldso::run::queue velc_ldso::state::DEBUG velc_ldso::state::LIBC velc_ldso::state::STATE
 dlsym	aarch64	dl	code	-	__velc_dlsym
 dlsym	x86_64	dl	code	-	__velc_dlsym
@@ -2770,8 +2774,8 @@ pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!pointer-call !syst
 pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
 pthread_equal	aarch64	thread	code	__velc_equal thrd_equal	-
 pthread_equal	x86_64	thread	code	__velc_equal thrd_equal	-
-pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
-pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
+pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_dl_thread_cleanup __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
+pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_dl_thread_cleanup __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
 pthread_getaffinity_np	aarch64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getaffinity_np	x86_64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getattr_default_np	aarch64	velc_c	code	-	velc_thread::attributes::live_defaults
