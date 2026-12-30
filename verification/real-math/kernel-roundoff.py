@@ -94,20 +94,25 @@ def check(gappa, name, coeff, pre, power, code, out):
         raise SystemExit(f"missing output for {name}")
     ideal = re.sub(r"\b[a-z][a-z0-9]*\b", lambda m: "e_" + m[0] if m[0] in names else m[0], code)
     ideal = ideal.replace("rnd(", "(")
-    source = "@rnd = float<ieee_64, ne>;\n" + coeff + code + ideal
+    source = "@rnd = float<ieee_64, ne>;\n" + coeff + code + ideal + "err = out - e_out;\n"
     start = time.monotonic()
-    for wrong in (False, True):
-        case = name + ("-wrong" if wrong else "")
+    bound = f"[-1b-{power},1b-{power}]"
+    # The false claim asks for an error of at least 1 at a concrete input.
+    # The uniform proof includes that input, so a failure is not just a timeout.
+    witness = pre.split("[", 1)[1].split(",", 1)[0]
+    for suffix, domain, interval in (("", pre, bound), ("-wrong", f"x in [{witness},{witness}]", "[1,2]")):
+        case = name + suffix
         path = out / (case + ".g")
-        error = "out + 1 - e_out" if wrong else "out - e_out"
-        path.write_text(source + f"{{ {pre} -> {error} in [-1b-{power},1b-{power}] }}\n")
+        path.write_text(source + f"{{ {domain} -> err in {interval} }}\n")
         run = subprocess.run([gappa, str(path)], capture_output=True, text=True, timeout=15)
         (out / (case + ".log")).write_text(run.stdout + run.stderr)
         accepted = run.returncode == 0 and "anything can be proved" not in run.stderr
-        refused = run.returncode == 1 and "some properties were not satisfied" in run.stderr
-        if not (refused if wrong else accepted):
+        refused = run.returncode == 1 and any(msg in run.stderr for msg in (
+            "some properties were not satisfied", "no contradiction was found"))
+        if not (refused if suffix else accepted) or "maximum number of iterations" in run.stderr:
             raise SystemExit(f"{case}: unexpected verdict ({run.returncode}): {run.stderr}")
-    print(f"{name}: abs error <= 2^-{power} on {pre}; +1 mutant refused; {time.monotonic()-start:.2f}s", flush=True)
+    print(f"{name}: abs error <= 2^-{power} on {pre}; false bound refused at {witness}; "
+          f"{time.monotonic()-start:.2f}s", flush=True)
 
 
 def main():
