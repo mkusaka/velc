@@ -439,11 +439,13 @@ pub unsafe extern "C" fn pthread_mutex_init(p: *mut Mutex, a: *const u32) -> i32
 }
 verus! {
 /// An initialized mutex that nobody owns or waits for.
+#[allow(improper_ctypes_definitions)] // The last argument is erased.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pthread_mutex_destroy")]
-pub extern "C" fn pthread_mutex_destroy(m: &Mutex) -> (r: i32)
-    ensures r == 0,
+extern "C" fn pthread_mutex_destroy(m: &Mutex, Tracked(end): Tracked<&mut Option<normal::Retirement>>) -> (r: i32)
+    requires normal::ending(*old(end), m),
+    ensures r == 0, normal::ended(*old(end), *final(end)),
 {
     // A thread that gave back a robust mutex can still have it as the pending
     // one of its list. Other data may come to the same memory now.
@@ -451,6 +453,7 @@ pub extern "C" fn pthread_mutex_destroy(m: &Mutex) -> (r: i32)
         // SAFETY: once in this call from C.
         vm::wait(unsafe { seen::comer() });
     }
+    normal::destroy(Tracked(end));
     0
 }
 
@@ -462,7 +465,7 @@ fn acquire_private(m: &Mutex, try_only: bool, comer: Tracked<Comer>) -> (r: Resu
 {
     if m.kind == 0 {
         proof { normal::private_normal(m); }
-        Ok(normal::lock(m, 0, try_only, ptr::null(), comer))
+        Ok(normal::lock(m, 0, try_only, ptr::null(), comer).0)
     } else {
         Err(comer)
     }
@@ -499,7 +502,7 @@ fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<
 {
     let kind = m.kind;
     if checked_kind(kind) {
-        return Acquisition::Named(normal::lock(m, kind & !128u32, try_only, ts, comer));
+        return Acquisition::Named(normal::lock(m, kind & !128u32, try_only, ts, comer).0);
     }
     let status = mutex_kind(kind);
     if status != 0 {
@@ -513,7 +516,7 @@ fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<
     } else if kind & 8 != 0 {
         Acquisition::Inheriting
     } else {
-        Acquisition::Plain(normal::lock(m, 0, try_only, ts, comer))
+        Acquisition::Plain(normal::lock(m, 0, try_only, ts, comer).0)
     }
 }
 }
@@ -611,12 +614,12 @@ fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&
 
 /// The same for callers without a proof: an entry from C, and one that goes on.
 #[inline(always)]
-fn unlock_and_end(m: &Mutex, right: Tracked<normal::Right>, Tracked(comer): Tracked<Comer>) -> (r: i32)
-    requires normal::allowed(right@, comer.body, m), came(comer),
-    ensures m.kind == 0 ==> r == 0, right@ is Err ==> r == 1,
+fn unlock_and_end(p: *mut Mutex, right: Tracked<normal::Right>, other: Tracked<Option<&normal::Last>>, Tracked(comer): Tracked<Comer>) -> (r: i32)
+    requires normal::access(p, right@, other@), normal::allowed(right@, comer.body, &normal::room(right@, other@).value()), came(comer),
+    ensures other@ is None ==> r == 0, right@ is Err ==> r == 1,
 {
     let tracked mut body = comer.body;
-    normal::unlock_entry(m, right, Tracked(&mut body))
+    normal::unlock_entry(p, right, other, Tracked(&mut body))
 }
 
 #[inline(always)]
@@ -656,24 +659,28 @@ pub unsafe extern "C" fn __pthread_mutex_timedlock(p: *mut Mutex, t: *const Time
 }
 // U3: the two unlock witnesses must not contribute arguments to the C ABI.
 const _: () = assert!(
-    size_of::<Tracked<normal::Held>>() == 0
+    size_of::<Tracked<&mut Option<normal::Retirement>>>() == 0
+        && align_of::<Tracked<&mut Option<normal::Retirement>>>() == 1
+        && size_of::<Tracked<normal::Held>>() == 0
         && align_of::<Tracked<normal::Held>>() == 1
         && size_of::<Tracked<normal::Right>>() == 0
         && align_of::<Tracked<normal::Right>>() == 1
+        && size_of::<Tracked<Option<&normal::Last>>>() == 0
+        && align_of::<Tracked<Option<&normal::Last>>>() == 1
         && size_of::<Tracked<Comer>>() == 0
         && align_of::<Tracked<Comer>>() == 1
 );
 verus! {
 /// C1 and C3: a live mutex and either the right to release or evidence of a refusal.
-#[allow(improper_ctypes_definitions)] // The last two arguments have no size.
+#[allow(improper_ctypes_definitions)] // Only the pointer has a size.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
-extern "C" fn __pthread_mutex_unlock(m: &Mutex, right: Tracked<normal::Right>, comer: Tracked<Comer>) -> (r: i32)
-    requires came(comer@), normal::allowed(right@, comer@.body, m),
-    ensures m.kind == 0 ==> r == 0, right@ is Err ==> r == 1,
+extern "C" fn __pthread_mutex_unlock(p: *mut Mutex, right: Tracked<normal::Right>, other: Tracked<Option<&normal::Last>>, comer: Tracked<Comer>) -> (r: i32)
+    requires came(comer@), normal::access(p, right@, other@), normal::allowed(right@, comer@.body, &normal::room(right@, other@).value()),
+    ensures other@ is None ==> r == 0, right@ is Err ==> r == 1,
 {
-    unlock_and_end(m, right, comer)
+    unlock_and_end(p, right, other, comer)
 }
 }
 

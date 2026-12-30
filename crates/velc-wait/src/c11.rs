@@ -21,10 +21,16 @@ pub(super) fn result(code:i32,attempt:bool,timed:bool)->(r:i32)
 {
     if code==0 {0} else if attempt && code==16 {1} else if timed && code==110 {4} else {2}
 }
+#[allow(improper_ctypes_definitions)] // The last argument is erased.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.mtx_destroy")]
-pub extern "C" fn mtx_destroy(_m:*mut [u64;5]) {}
+extern "C" fn mtx_destroy(_p: *mut Mutex, Tracked(end): Tracked<&mut Option<super::normal::Retirement>>)
+    requires super::normal::ending_at(*old(end), _p),
+    ensures super::normal::ended(*old(end), *final(end)),
+{
+    super::normal::destroy(Tracked(end));
+}
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.cnd_destroy")]
@@ -69,12 +75,13 @@ verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.mtx_unlock")]
-extern "C" fn mtx_unlock(m: &Mutex, held: Tracked<super::normal::Held>, comer: Tracked<super::Comer>) -> (r: i32)
-    requires super::came(comer@), super::normal::plain(m) ==> super::normal::holds(held@, comer@.body.eyes, m),
-    ensures r == 0 || r == 2,
+extern "C" fn mtx_unlock(p: *mut Mutex, held: Tracked<super::normal::Held>, other: Tracked<Option<&super::normal::Last>>, comer: Tracked<super::Comer>) -> (r: i32)
+    requires super::came(comer@), super::normal::access(p, Ok(held@), other@),
+        super::normal::allowed(Ok(held@), comer@.body, &super::normal::room(Ok(held@), other@).value()),
+    ensures r == 0 || r == 2, other@ is None ==> r == 0,
 {
     let Tracked(h) = held;
-    result(super::__pthread_mutex_unlock(m, Tracked(Ok(h)), comer), false, false)
+    result(super::__pthread_mutex_unlock(p, Tracked(Ok(h)), other, comer), false, false)
 }
 }
 #[unsafe(no_mangle)]
