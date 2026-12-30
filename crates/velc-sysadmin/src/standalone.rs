@@ -220,9 +220,9 @@ pub unsafe extern "C" fn stime(seconds: *const i64) -> i32 {
     unsafe { settimeofday(&time, core::ptr::null()) }
 }
 
+verus! {
 /// The reference caches this decision at startup from the same constant
 /// auxiliary vector: AT_SECURE, or a real/effective ID mismatch.
-verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn issetugid() -> (r: i32)
