@@ -1,7 +1,7 @@
 name: second-proof
 on:
   push:
-    branches: ['work/pv-second-trial', 'work/pv-second-proof']
+    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean']
     paths: ['verification/second/**', '.github/workflows/second-proof.yml']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,8 +33,12 @@ jobs:
             tail -n 75 "$RUNNER_TEMP/decode.log" | awk '{print "    " $0}'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - name: Verify the packed marker with Lean
+        if: matrix.tool == 'marker'
+        timeout-minutes: 15
+        run: time bash verification/second/prove-marker.sh
       - name: Try installed tool and subset
-        if: matrix.tool != 'decode'
+        if: matrix.tool != 'decode' && matrix.tool != 'marker'
         env:
           TOOL: ${{ matrix.tool }}
         run: bash verification/second/trial.sh "$TOOL"
