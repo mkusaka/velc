@@ -22,9 +22,10 @@ const EINVAL: usize = 22;
 const ENOSYS: c_int = 38;
 const EOPNOTSUPP: usize = 95;
 
-/// The same operation as a cancellation point.
+/// # Safety
+/// Arguments must meet the operation's memory contract. Cancellation may abandon this frame.
 #[inline(always)]
-fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+unsafe fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
     unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
@@ -33,29 +34,24 @@ fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn read(fd: c_int, buf: *mut c_void, len: usize) -> isize {
-    wrap(point(0, fd as usize, buf as usize, len, 0, 0, 0))
+    // SAFETY: read can write len bytes to the caller's exclusive buffer.
+    wrap(unsafe { point(0, fd as usize, buf as usize, len, 0, 0, 0) })
 }
 
 /// # Safety
 /// buf must be readable by the kernel for len bytes when fd accepts the write.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn write(fd: c_int, buf: *const c_void, len: usize) -> isize {
-    wrap(point(1, fd as usize, buf as usize, len, 0, 0, 0))
+    // SAFETY: write can read len bytes from the caller's buffer.
+    wrap(unsafe { point(1, fd as usize, buf as usize, len, 0, 0, 0) })
 }
 
 /// # Safety
 /// If the kernel reads bytes from fd, buf must be valid for exclusive writes of len bytes.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn pread(fd: c_int, buf: *mut c_void, len: usize, offset: i64) -> isize {
-    wrap(point(
-        17,
-        fd as usize,
-        buf as usize,
-        len,
-        offset as usize,
-        0,
-        0,
-    ))
+    // SAFETY: pread can write len bytes to the caller's exclusive buffer.
+    wrap(unsafe { point(17, fd as usize, buf as usize, len, offset as usize, 0, 0) })
 }
 
 /// # Safety
@@ -67,25 +63,30 @@ pub unsafe extern "C" fn pwrite(fd: c_int, buf: *const c_void, len: usize, offse
     const NO_APPEND: usize = 0x20;
     let part = [buf as usize, len];
     let at = if offset == -1 { -2 } else { offset };
-    let r = point(
-        328,
-        fd as usize,
-        part.as_ptr() as usize,
-        1,
-        at as usize,
-        (at >> 32) as usize,
-        NO_APPEND,
-    );
+    // SAFETY: pwritev2 reads one live iovec and the caller's len readable bytes.
+    let r = unsafe {
+        point(
+            328,
+            fd as usize,
+            part.as_ptr() as usize,
+            1,
+            at as usize,
+            (at >> 32) as usize,
+            NO_APPEND,
+        )
+    };
     let refused = 0usize.wrapping_sub(EOPNOTSUPP);
     if r != refused && r != 0usize.wrapping_sub(ENOSYS as usize) {
         return wrap(r);
     }
     // An old kernel would append.
-    let flags = syscall3(72, fd as usize, 3, 0);
+    // SAFETY: F_GETFL uses no user memory.
+    let flags = unsafe { syscall3(72, fd as usize, 3, 0) };
     if failed(flags) || flags & 0x400 != 0 {
         return wrap(refused);
     }
-    wrap(point(18, fd as usize, buf as usize, len, at as usize, 0, 0))
+    // SAFETY: pwrite reads the same caller-supplied buffer as pwritev2.
+    wrap(unsafe { point(18, fd as usize, buf as usize, len, at as usize, 0, 0) })
 }
 
 /// # Safety
@@ -96,7 +97,8 @@ pub unsafe extern "C" fn close(fd: c_int) -> c_int {
     #[cfg(not(test))]
     // SAFETY: async-signal-safe; it returns the descriptor unchanged.
     let fd = unsafe { __velc_aio_close(fd) };
-    closed(point(3, fd as usize, 0, 0, 0, 0, 0))
+    // SAFETY: close takes only the descriptor.
+    closed(unsafe { point(3, fd as usize, 0, 0, 0, 0, 0) })
 }
 #[cfg(not(test))]
 unsafe extern "C" {
@@ -120,29 +122,35 @@ core::arch::global_asm!(
 
 #[cfg_attr(not(test), unsafe(export_name = "__lseek"))]
 pub extern "C" fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64 {
-    wrap(syscall3(8, fd as usize, offset as usize, whence as usize)) as i64
+    // SAFETY: lseek takes only scalar arguments.
+    wrap(unsafe { syscall3(8, fd as usize, offset as usize, whence as usize) }) as i64
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn getpid() -> c_int {
-    checks::pid_word(syscall3(39, 0, 0, 0))
+    // SAFETY: getpid uses no user memory.
+    checks::pid_word(unsafe { syscall3(39, 0, 0, 0) })
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn getppid() -> c_int {
-    checks::pid_word(syscall3(110, 0, 0, 0))
+    // SAFETY: getppid uses no user memory.
+    checks::pid_word(unsafe { syscall3(110, 0, 0, 0) })
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn dup(fd: c_int) -> c_int {
-    wrap(syscall3(32, fd as usize, 0, 0)) as c_int
+    // SAFETY: dup takes only the descriptor.
+    wrap(unsafe { syscall3(32, fd as usize, 0, 0) }) as c_int
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn dup2(fd: c_int, dest: c_int) -> c_int {
-    let mut r = syscall3(33, fd as usize, dest as usize, 0);
+    // SAFETY: dup2 takes only descriptor numbers.
+    let mut r = unsafe { syscall3(33, fd as usize, dest as usize, 0) };
     while r == 0usize.wrapping_sub(EBUSY) {
-        r = syscall3(33, fd as usize, dest as usize, 0);
+        // SAFETY: the retry uses the same two descriptor numbers.
+        r = unsafe { syscall3(33, fd as usize, dest as usize, 0) };
     }
     wrap(r) as c_int
 }
@@ -151,38 +159,39 @@ pub extern "C" fn dup2(fd: c_int, dest: c_int) -> c_int {
 /// pathname must be a readable NUL-terminated string if used by the kernel.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn unlinkat(dirfd: c_int, pathname: *const c_char, flags: c_int) -> c_int {
-    wrap(syscall3(
-        263,
-        dirfd as usize,
-        pathname as usize,
-        flags as usize,
-    )) as c_int
+    // SAFETY: unlinkat reads only the caller's terminated pathname.
+    wrap(unsafe { syscall3(263, dirfd as usize, pathname as usize, flags as usize) }) as c_int
 }
 
 /// # Safety
 /// pathname must be a readable NUL-terminated string if used by the kernel.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn unlink(pathname: *const c_char) -> c_int {
-    wrap(syscall3(87, pathname as usize, 0, 0)) as c_int
+    // SAFETY: unlink reads only the caller's terminated pathname.
+    wrap(unsafe { syscall3(87, pathname as usize, 0, 0) }) as c_int
 }
 
 /// # Safety
 /// fd must be valid for exclusive writes of two c_int values.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn pipe(fd: *mut c_int) -> c_int {
-    wrap(syscall3(22, fd as usize, 0, 0)) as c_int
+    // SAFETY: pipe writes two integers to the caller's exclusive array.
+    wrap(unsafe { syscall3(22, fd as usize, 0, 0) }) as c_int
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn fsync(fd: c_int) -> c_int {
-    wrap(point(74, fd as usize, 0, 0, 0, 0, 0)) as c_int
+    // SAFETY: fsync takes only the descriptor; no resource is held across cancellation.
+    wrap(unsafe { point(74, fd as usize, 0, 0, 0, 0, 0) }) as c_int
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn _Exit(status: c_int) -> ! {
-    let _ = syscall3(231, status as usize, 0, 0);
+    // SAFETY: exit_group takes only the status.
+    let _ = unsafe { syscall3(231, status as usize, 0, 0) };
     loop {
-        let _ = syscall3(60, status as usize, 0, 0);
+        // SAFETY: exit takes only the status.
+        let _ = unsafe { syscall3(60, status as usize, 0, 0) };
     }
 }
 
@@ -249,7 +258,8 @@ pub unsafe extern "C" fn exit(status: c_int) -> ! {
             __stack_chk_fail();
         }
         loop {
-            let _ = syscall3(34, 0, 0, 0);
+            // SAFETY: pause takes no arguments.
+            let _ = unsafe { syscall3(34, 0, 0, 0) };
         }
     }
     unsafe { run_exit_hooks() };
@@ -332,7 +342,8 @@ unsafe fn copy_template(source: usize, dst: usize, n: usize) {
 // template, never the parent's mutable TLS or BSS. No libc or panic path
 // may run before FS has been set.
 unsafe fn populate(template: &Template) -> usize {
-    let map = syscall6(9, 0, template.envelope, 3, 0x22, usize::MAX, 0);
+    // SAFETY: anonymous mmap requests fresh pages without replacing any mapping.
+    let map = unsafe { syscall6(9, 0, template.envelope, 3, 0x22, usize::MAX, 0) };
     if failed(map) || map == 0 {
         return 0;
     }
@@ -367,7 +378,8 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
         template.initialized,
     );
     let Some(r) = created else {
-        let _ = syscall3(11, map, template.envelope, 0);
+        // SAFETY: this fresh record mapping has not been published.
+        let _ = unsafe { syscall3(11, map, template.envelope, 0) };
         return 0;
     };
     let tp = ptr::with_exposed_provenance_mut::<u8>(r.tp);
@@ -396,6 +408,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
         super::cancel_state::CancelState::initialize_at(tp);
         tp.add(128).cast::<usize>().write(r.keys);
         let Some((head, _, _)) = checks::robust_words(r.tp) else {
+            // SAFETY: the unfinished record is still private and is never used again.
             let _ = syscall3(11, map, template.envelope, 0);
             return 0;
         };
@@ -428,23 +441,28 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
     };
     // Private, anonymous and, for a stack, MAP_STACK.
     let flags = if room == 0 { 0x22 } else { 0x20022 };
-    let map = syscall6(9, 0, whole, 3, flags, usize::MAX, 0);
+    // SAFETY: neither flag combination replaces existing pages or reads a buffer.
+    let map = unsafe { syscall6(9, 0, whole, 3, flags, usize::MAX, 0) };
     if failed(map) || map == 0 {
         return 0;
     }
-    if guard != 0 && syscall3(10, map, guard, 0) != 0 {
-        let _ = syscall3(11, map, whole, 0);
+    // SAFETY: guard covers only reserved pages at the start of this fresh stack.
+    if guard != 0 && unsafe { syscall3(10, map, guard, 0) } != 0 {
+        // SAFETY: the stack and record have not been handed to a thread.
+        let _ = unsafe { syscall3(11, map, whole, 0) };
         return 0;
     }
     let record = unsafe { populate_at(map + room, &template) };
     if record == 0 && room != 0 {
-        let _ = syscall3(11, map, room, 0);
+        // SAFETY: populate_at released only the record, leaving the unused stack.
+        let _ = unsafe { syscall3(11, map, room, 0) };
     }
     if record != 0 {
         let p = ptr::with_exposed_provenance_mut::<u8>(record);
         if !unsafe { loaded::dynamic_images(p) } {
             unsafe {
                 loaded::drop_images(p);
+                // SAFETY: the unstarted thread's images are gone and its mapping is private.
                 let _ = syscall3(11, map, whole, 0);
             }
             return 0;
@@ -484,7 +502,8 @@ unsafe fn reset_thread_after_fork_or_start(alone: &mut Alone) {
     unsafe {
         cell.write(1);
     }
-    let tid = syscall3(218, cell.expose_provenance(), 0, 0);
+    // SAFETY: the writable clear-tid word stays in the record until thread exit.
+    let tid = unsafe { syscall3(218, cell.expose_provenance(), 0, 0) };
     if failed(tid) {
         _Exit(127);
     }
@@ -522,7 +541,8 @@ unsafe fn release_image(image: usize, d: dynamic::Definition) {
     if size != d.mapping || !dynamic::reclaim(image, base, d.memory, size) {
         _Exit(127);
     }
-    let _ = syscall3(11, base, size, 0);
+    // SAFETY: the caller retired this TLS image; reclaim checked its mapping bounds.
+    let _ = unsafe { syscall3(11, base, size, 0) };
 }
 
 // Called by a worker after TSD callbacks with all signals blocked,
@@ -676,7 +696,8 @@ unsafe fn init_tls(
 unsafe fn take_record(record: usize) {
     // ARCH_SET_FS.
     #[cfg(target_arch = "x86_64")]
-    if syscall3(158, 0x1002, record, 0) != 0 {
+    // SAFETY: ARCH_SET_FS installs the caller's initialized, live thread record.
+    if unsafe { syscall3(158, 0x1002, record, 0) } != 0 {
         _Exit(127);
     }
     #[cfg(target_arch = "aarch64")]
@@ -843,13 +864,15 @@ unsafe fn enter_secure(alone: &mut Alone) {
         events: 0,
         revents: 0,
     });
-    if failed(syscall3(7, (&raw mut set) as usize, set.len(), 0)) {
+    // SAFETY: poll reads the descriptors and writes revents in this exclusive array.
+    if failed(unsafe { syscall3(7, (&raw mut set) as usize, set.len(), 0) }) {
         __stack_chk_fail();
     }
     // SAFETY: the kernel filled the live local array.
     for entry in unsafe { (&raw const set).read_volatile() } {
         let path = c"/dev/null".as_ptr() as usize;
-        if entry.revents & INVALID != 0 && failed(syscall3(2, path, 2, 0)) {
+        // SAFETY: open reads the static, terminated /dev/null path.
+        if entry.revents & INVALID != 0 && failed(unsafe { syscall3(2, path, 2, 0) }) {
             __stack_chk_fail();
         }
     }
@@ -924,7 +947,8 @@ pub unsafe extern "C" fn pipe2(fd: *mut c_int, flags: c_int) -> c_int {
     if flags == 0 {
         return unsafe { pipe(fd) };
     }
-    let r = syscall3(293, fd as usize, flags as usize, 0);
+    // SAFETY: pipe2 writes two integers to the caller's exclusive array.
+    let r = unsafe { syscall3(293, fd as usize, flags as usize, 0) };
     if r != 0usize.wrapping_sub(ENOSYS as usize) {
         return wrap(r) as c_int;
     }
@@ -936,10 +960,12 @@ pub unsafe extern "C" fn pipe2(fd: *mut c_int, flags: c_int) -> c_int {
         for i in 0..2 {
             let d = unsafe { fd.add(i).read() } as usize;
             if flags & O_CLOEXEC != 0 {
-                let _ = syscall3(72, d, 2, 1);
+                // SAFETY: F_SETFD takes only a descriptor and a flag word.
+                let _ = unsafe { syscall3(72, d, 2, 1) };
             }
             if flags & O_NONBLOCK != 0 {
-                let _ = syscall3(72, d, 4, O_NONBLOCK as usize);
+                // SAFETY: F_SETFL takes only a descriptor and a flag word.
+                let _ = unsafe { syscall3(72, d, 4, O_NONBLOCK as usize) };
             }
         }
     }
@@ -1027,14 +1053,24 @@ core::arch::global_asm!(
 );
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-extern "C" fn __velc_open(path: *const c_char, flags: c_int, mode: u32) -> c_int {
+unsafe extern "C" fn __velc_open(path: *const c_char, flags: c_int, mode: u32) -> c_int {
     let call = checks::open_args(None, path as usize, flags, mode);
-    opened(point(call.nr, call.a, call.b, call.c, 0, 0, 0), flags)
+    // SAFETY: the open caller supplies a path readable through its terminating zero.
+    opened(
+        unsafe { point(call.nr, call.a, call.b, call.c, 0, 0, 0) },
+        flags,
+    )
 }
 #[cfg_attr(not(test), unsafe(no_mangle))]
-extern "C" fn __velc_openat(dir: c_int, path: *const c_char, flags: c_int, mode: u32) -> c_int {
+unsafe extern "C" fn __velc_openat(
+    dir: c_int,
+    path: *const c_char,
+    flags: c_int,
+    mode: u32,
+) -> c_int {
     let call = checks::open_args(Some(dir), path as usize, flags, mode);
-    wrap(point(call.nr, call.a, call.b, call.c, call.d, 0, 0)) as c_int
+    // SAFETY: the openat caller supplies a path readable through its terminating zero.
+    wrap(unsafe { point(call.nr, call.a, call.b, call.c, call.d, 0, 0) }) as c_int
 }
 
 type CxaHook = unsafe extern "C" fn(*mut c_void);
@@ -1090,29 +1126,35 @@ fn exit_gate_enter() {
         if EXIT_GATE.swap(2, Access::Acquire) == 0 {
             return;
         }
-        let _ = syscall6(
-            202,
-            (&raw const EXIT_GATE).expose_provenance(),
-            128,
-            2,
-            0,
-            0,
-            0,
-        );
+        // SAFETY: FUTEX_WAIT_PRIVATE reads the static atomic word, with no timeout.
+        let _ = unsafe {
+            syscall6(
+                202,
+                (&raw const EXIT_GATE).expose_provenance(),
+                128,
+                2,
+                0,
+                0,
+                0,
+            )
+        };
     }
 }
 #[inline(always)]
 fn exit_gate_leave() {
     if hooks::wake_exit_waiter(EXIT_GATE.swap(0, Access::Release)) {
-        let _ = syscall6(
-            202,
-            (&raw const EXIT_GATE).expose_provenance(),
-            129,
-            1,
-            0,
-            0,
-            0,
-        );
+        // SAFETY: FUTEX_WAKE_PRIVATE names the same live, aligned atomic word.
+        let _ = unsafe {
+            syscall6(
+                202,
+                (&raw const EXIT_GATE).expose_provenance(),
+                129,
+                1,
+                0,
+                0,
+                0,
+            )
+        };
     }
 }
 struct ExitGuard;
@@ -1234,6 +1276,7 @@ fn register_exit(entry: ExitEntry) -> c_int {
             }
             Register::Grow => {
                 let n = size_of::<ExitBlock>();
+                // SAFETY: anonymous mmap allocates fresh pages without replacing existing ones.
                 let raw = syscall6(9, 0, n, 3, 0x22, usize::MAX, 0);
                 if failed(raw) || raw == 0 {
                     if failed(raw) {
@@ -1284,6 +1327,7 @@ unsafe fn run_exit_hooks() {
                 Drain::Drop => {
                     EXIT_HEAD = (*block).prev;
                     if block != &raw mut EXIT_BUILTIN {
+                        // SAFETY: this empty, detached block owns its anonymous mapping.
                         let _ = syscall3(11, block as usize, size_of::<ExitBlock>(), 0);
                     }
                 }

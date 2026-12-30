@@ -16,7 +16,8 @@ verus! {
 pub unsafe extern "C" fn __velc_open_plain(path: *const c_char, flags: c_int, mode: u32) -> c_int
     requires terminated(path),
 {
-    open_path(path, flags, mode)
+    // SAFETY: the caller supplies a readable, terminated path.
+    unsafe { open_path(path, flags, mode) }
 }
 }
 defined! { __velc_open_plain }
