@@ -70,7 +70,7 @@ impl<T: Rule> Locked<T> {
     #[verifier::external_body]
     #[inline(always)]
     unsafe fn if_alone(&self) -> (r: Option<Held<'_, T>>)
-        ensures r matches Some(h) ==> h.state().good() && h.seat.is_none(),
+        ensures r matches Some(h) ==> h.state().good(),
     {
         if crate::threads::MODE.threaded() {
             return None;
