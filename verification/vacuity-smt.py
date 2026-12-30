@@ -8,6 +8,7 @@ obligations become false. Unknown results are never counted as witnesses.
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
 import csv
 import json
 import os
@@ -77,13 +78,16 @@ def words(form):
 def existence(decls, terms, try_zero=()):
     conj = conjunction(terms)
     any_value = ["exists", decls, conj] if decls else conj
-    fixed = [[n, "0" if t == "Int" else "false"] for n, t in decls if n in try_zero and t in ("Int", "Bool")]
-    if fixed:
-        fixed_names = {n for n, _ in fixed}
-        remaining = [[n, t] for n, t in decls if n not in fixed_names]
-        bound = ["let", fixed, conj]
-        candidate = ["exists", remaining, bound] if remaining else bound
-        any_value = ["or", candidate, any_value]
+    simple = [(n, t) for n, t in decls if n in try_zero and t in ("Int", "Bool")]
+    if simple:
+        simple_names = {n for n, _ in simple}
+        remaining = [[n, t] for n, t in decls if n not in simple_names]
+        candidates = []
+        for integer, boolean in (("0", "false"), ("1", "true"), ("(- 1)", "false")):
+            fixed = [[n, integer if t == "Int" else boolean] for n, t in simple]
+            bound = ["let", fixed, conj]
+            candidates.append(["exists", remaining, bound] if remaining else bound)
+        any_value = ["or", *candidates, any_value]
     return ["assert", ["not", any_value]]
 
 
@@ -134,6 +138,9 @@ def probes(scope):
         [FUEL, existence(params, pre, pre_names)],
         [*local[:-1], mutant],
         [FUEL, existence(free, [*pre, mutant[1]], pre_names)],
+        # No assumption from execution: arbitrary outputs and final state.
+        [*[cmd for cmd in local if cmd[:1] == ["declare-const"]],
+         FUEL, *(["assert", p] for p in pre), ["assert", ["not", conjunction(list(found.values()))]]],
     )
 
 
@@ -178,24 +185,30 @@ def plan(parsed):
 
 def solve(path, z3, names, limit):
     job, count = plan(commands(path.read_text()))
-    data, chosen = [], {}
+    data, chosen, query_count = [], {}, 0
     for name, form in job:
         if name is None:
             data.append(smt(form))
         elif count[name] == 1 and (names is None or name.rsplit("::", 1)[-1] in names):
             location, (trivial, tests) = form
-            chosen[name] = location, trivial
+            chosen[name] = location, trivial, len(tests)
+            query_count += len(tests)
             for scope in tests:
                 data.extend(["(push)", f"(set-option :timeout {limit})", *map(smt, scope), "(check-sat)", "(pop)"])
     if not chosen:
         return {}
     run = subprocess.run([str(z3), "-smt2", "-in"], input="\n".join(data) + "\n", text=True,
-                         capture_output=True, timeout=10 + 4 * len(chosen) * limit / 1000)
+                         capture_output=True, timeout=10 + query_count * limit / 1000)
     status = run.stdout.split()
-    if (run.returncode or run.stderr or len(status) != len(chosen) * 4
-            or not set(status) <= {"sat", "unsat", "unknown"}):
+    unexpected = [line for line in run.stderr.splitlines()
+                  if not re.fullmatch(r"WARNING: \(\d+,\d+\): 'if' cannot be used in patterns\.", line)]
+    if run.returncode or unexpected or len(status) != query_count or not set(status) <= {"sat", "unsat", "unknown"}:
         raise ValueError(f"invalid Z3 replay: {run.returncode}, {(run.stderr or run.stdout)[-400:]}")
-    return {name: (*meta, status[4*i:4*i+4]) for i, (name, meta) in enumerate(chosen.items())}
+    answers, offset = {}, 0
+    for name, (location, trivial, size) in chosen.items():
+        answers[name] = location, trivial, status[offset:offset+size]
+        offset += size
+    return answers
 
 
 def exports(arch):
@@ -234,14 +247,20 @@ def exported_here(name, location):
 
 
 def capture(verus, z3, logs, arch):
-    """Verify the default production AArch64 units without emitting objects."""
-    if platform.system() != "Linux" or platform.machine() != arch or arch != "aarch64":
-        raise SystemExit("capture needs a native AArch64 Linux runner; replay works on either CPU")
+    """Verify the default production units without emitting objects."""
+    if platform.system() != "Linux" or platform.machine() != arch:
+        raise SystemExit("capture needs the requested native Linux runner")
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT / "tools/aarch64"))
     import build
 
     units = {n.replace("_", "-"): (path, crate, edition) for n, path, crate, edition in build.units(None)}
+    flags = [x for x in build.FLAGS if not x.startswith("--error-format=")]
+    if arch == "x86_64":
+        units.pop("quad", None)
+        for module, unit in build.components.STATIC.items():
+            units.setdefault(unit.replace("_", "-"), (f"crates/velc-{module}/src/standalone.rs", f"velc_{module}", "2024"))
+        flags = [f for f in flags if f not in ("-Ctarget-feature=-outline-atomics", "-Cforce-unwind-tables=no")]
     requested = {unit: Path(directory).resolve() for unit, directory in logs.items()}
     for path in requested.values():
         if path.exists() and any(path.iterdir()):
@@ -249,8 +268,9 @@ def capture(verus, z3, logs, arch):
         path.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vacuity-crates-") as work:
         crates = build.crates.of(ROOT, Path(work) / "crates", verus.parent)
-        if crates.make(lint=False):
-            raise SystemExit("normal verifier did not seal imports")
+        with redirect_stdout(sys.stderr):
+            if crates.make(lint=False):
+                raise SystemExit("normal verifier did not seal imports")
         imports = crates.imports("verus")
         cases = {unit: [x for x in crates.command(unit, "verus") if not x.startswith("--emit=")]
                  for unit in requested.keys() & crates.uses.keys()}
@@ -258,8 +278,9 @@ def capture(verus, z3, logs, arch):
             if unit not in units:
                 raise SystemExit(f"unknown production unit: {unit}")
             path, crate, edition = units[unit]
-            cases[unit] = ["--crate-name", crate, "--edition", edition,
-                           *[x for x in build.FLAGS if not x.startswith("--error-format=")], *imports, path]
+            own = (["-Ctarget-cpu=x86-64", "-Cforce-unwind-tables=no"] if arch == "x86_64" and unit == "core"
+                   else ["--no-cheating"] if arch == "x86_64" and unit == "pleval" else [])
+            cases[unit] = ["--crate-name", crate, "--edition", edition, *flags, *own, *imports, path]
 
         def run(unit):
             dest = requested[unit]
@@ -281,7 +302,7 @@ def capture(verus, z3, logs, arch):
 
 
 def verdict(row):
-    baseline, pre, false, reach = row
+    baseline, pre, false, reach, _ = row
     if baseline != "unsat":
         return "baseline not proved"
     if false == "unsat" and reach == "unsat":
@@ -317,7 +338,7 @@ fn trivial(x: u8) -> (r: u8) requires x == 1, ensures r == r { x }
     got = {name.rsplit("::", 1)[-1]: (trivial, verdict(row)) for name, (_, trivial, row) in hits.items()}
     if got != expected:
         raise SystemExit(f"vacuity controls: {got}")
-    print("controls distinguish a witness, contradictory requires and a reflexive postcondition")
+    print("controls distinguish a witness, contradictory requires and a reflexive postcondition", file=sys.stderr)
 
 
 def main():
@@ -326,7 +347,7 @@ def main():
     parser.add_argument("--arch", choices=("aarch64", "x86_64"))
     parser.add_argument("--query-ms", type=int, default=500)
     parser.add_argument("--check", type=Path, metavar="VERUS", help="test with a small pinned-Verus fixture")
-    parser.add_argument("--capture", type=Path, metavar="VERUS", help="capture default AArch64 logs before auditing")
+    parser.add_argument("--capture", type=Path, metavar="VERUS", help="capture default native Linux logs before auditing")
     parser.add_argument("logs", nargs="*", help="UNIT=DIR; without --arch, audit all labeled bodies in these logs")
     args = parser.parse_args()
     if args.check:
@@ -372,7 +393,7 @@ def main():
                     matches[unit][short].append((name, trivial, values))
     if manifest is None:
         manifest = {u: {n: {n} for n in hits} for u, hits in matches.items()}
-    print("unit\tentry\tbody\tbaseline,pre,false,reach\tverdict\tobvious tautology")
+    print("unit\tentry\tbody\tbaseline,pre,false,reach,post-alone\tverdict\tobvious tautology\tpost follows from pre")
     counts = Counter()
     for unit, entries in sorted(manifest.items()):
         for name, candidates in sorted(entries.items()):
@@ -386,7 +407,8 @@ def main():
                 if unit not in supplied:
                     state = "unit not captured"
             counts[state] += 1
-            print(unit, name, body, ",".join(values) or "-", state, trivial, sep="\t")
+            implied = values[4] == "unsat" if state == "confirmed under SMT axioms" else "-"
+            print(unit, name, body, ",".join(values) or "-", state, trivial, implied, sep="\t")
     print(f"{sum(counts.values())} entries in {time.monotonic()-start:.2f}s: {dict(counts)}", file=sys.stderr)
     return not counts or set(counts) != {"confirmed under SMT axioms"}
 
