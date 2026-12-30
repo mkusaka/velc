@@ -119,7 +119,7 @@ spec fn named_end(p: Seq<u8>, i: int, j: int) -> bool {
     &&& p[j] == p[i + 1] && p[j + 1] == b']'
 }
 
-#[inline(never)]
+#[inline(always)]
 fn special(p: &[u8], i: usize) -> (r: Option<(u8, usize)>)
     ensures match r {
         Some((k, j)) => named_open(p@, i as int)
