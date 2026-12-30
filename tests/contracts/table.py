@@ -114,12 +114,40 @@ def result(table, types, contracts):
     return "place\ttool\tcheck\tresult\tnote\n" + "".join(f"{p}\tpbt\t{c}\t{r}\t{n}\n" for p, c, r, n in sorted(lines))
 
 
+def owners(text, exists):
+    """What is wrong with the units that the rows of the mutation tests name."""
+    with_checks, asked, errors = {c.split("/")[0] for c in exists}, set(), []
+    for unit, command in re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run\.py (.*)$", text, re.M):
+        for check in re.sub(r"--\S+ \S+", "", command).split():
+            if check == "{unit}":
+                asked.add(unit)
+                continue
+            # The units that only forward to a moved one name its checks.
+            if unit not in with_checks | {"runtime", "velc-c"}:
+                errors.append(f"{TESTS.name}: {unit}: no such unit with checks")
+            if check not in exists and not check.startswith("sequences/"):
+                errors.append(f"{TESTS.name}: {unit}: no such check: {check}")
+    errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
+    return errors + [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
+
+
+def test():
+    """A row of a unit that does not exist would never be selected."""
+    text, exists = TESTS.read_text(), written()
+    row = r"(?m)^search(\ttest\t.* sequences/search_refuses)$"
+    wrong, count = re.subn(row, r"serach\1", text)
+    return count != 1 or bool(owners(text, exists)) or not owners(wrong, exists)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--renew", nargs="+", default=[])
     parser.add_argument("--show", nargs="+", default=[])
+    parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
+    if args.test:
+        return test()
     source, table, errors = Source(), read(), []
     for place in args.show:
         for key, parts in source.contracts.items():
@@ -149,16 +177,7 @@ def main():
         name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
         errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
-    with_checks, asked = {c.split("/")[0] for c in exists}, set()
-    # A moved check can also be named explicitly for a former owner or a C wrapper.
-    for unit, command in re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run\.py (.*)$", TESTS.read_text(), re.M):
-        for check in re.sub(r"--\S+ \S+", "", command).split():
-            if check == "{unit}":
-                asked.add(unit)
-            elif check not in exists and not check.startswith("sequences/"):
-                errors.append(f"{TESTS.name}: {unit}: no such check: {check}")
-    errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
-    errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
+    errors += owners(TESTS.read_text(), exists)
     # A row whose places name no program would compare nothing.
     programs = [str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.c") if "aarch64" not in p.relative_to(ROOT).parts
                 and re.search(r"^(?:int|void)\s+main\s*\(|\bint main\s*\(", p.read_text(errors="replace"), re.M)]

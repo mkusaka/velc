@@ -502,7 +502,7 @@ unsafe fn reset_thread_after_fork_or_start(alone: &mut Alone) {
     unsafe {
         cell.write(1);
     }
-    // SAFETY: the writable clear-tid word stays in the record until thread exit.
+    // SAFETY: the word stays writable until this address is replaced or cleared, or the thread exits.
     let tid = unsafe { syscall3(218, cell.expose_provenance(), 0, 0) };
     if failed(tid) {
         _Exit(127);
