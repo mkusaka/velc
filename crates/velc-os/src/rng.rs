@@ -63,16 +63,21 @@ fn output_r(s:u32)->(r:i32) ensures 0<=r<=i32::MAX, r==tempered(s) as int / 2 {
 }
 }
 
-// Linearization points: atomic store for srand and successful CAS for rand.
-// CAS failure retries using the observed state; no locks or heap are involved.
+// The seed stays atomic even when a draw needs no read-modify-write.
 #[inline]
 pub fn srand(seed: u32) {
     STATE.store(initial(seed), Ordering::Relaxed);
 }
 
 #[inline]
-pub fn rand() -> i32 {
+pub fn rand(threaded: bool) -> i32 {
     let mut state = STATE.load(Ordering::Relaxed);
+    if !threaded {
+        let next = advance(state);
+        STATE.store(next, Ordering::Relaxed);
+        return output(next);
+    }
+    // Preserve the single sequence across concurrent draws and reseeds.
     loop {
         let next = advance(state);
         match STATE.compare_exchange_weak(state, next, Ordering::Relaxed, Ordering::Relaxed) {

@@ -112,6 +112,10 @@ fn numbers() {
         srand(seed);
         assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == u64::from(seed.wrapping_sub(1)));
         let state = ANSWER;
+        // Also check the handoff to the first threaded draw.
+        if kani::any() {
+            assert!(velc_lock::threads::MODE.begin_threads());
+        }
         assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == state);
     }
 }

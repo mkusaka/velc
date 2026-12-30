@@ -2954,8 +2954,8 @@ quotactl	aarch64	sysadmin	code	-	!system-call __errno_location
 quotactl	x86_64	sysadmin	code	-	!system-call __errno_location
 raise	aarch64	velc_c	code	-	!system-call velc_thread::mask::mask_error
 raise	x86_64	velc_c	code	-	!system-call velc_thread::mask::mask_error
-rand	aarch64	velc_c	code	-	velc_os::rng::STATE
-rand	x86_64	velc_c	code	-	velc_os::rng::STATE
+rand	aarch64	velc_c	code	-	velc_lock::threads::MODE velc_os::rng::STATE
+rand	x86_64	velc_c	code	-	velc_lock::threads::MODE velc_os::rng::STATE
 rand_r	aarch64	velc_c	code	-	-
 rand_r	x86_64	velc_c	code	-	-
 random	aarch64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
