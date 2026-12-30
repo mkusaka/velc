@@ -82,8 +82,37 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
     ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
         nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
 {
-    let _ = (a, b, n);
-    0
+    // Amortize the limit check, not the loads: either view can end at any byte.
+    let mut i = 0usize;
+    while n - i >= 4
+        invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
+            i <= n, i <= av.len(), i <= bv.len(), same_prefix(av, bv, i as int, false),
+            nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
+        decreases n - i
+    {
+        let mut j = 0usize;
+        while j < 4
+            invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
+                i + 4 <= n, j <= 4, i + j <= av.len(), i + j <= bv.len(),
+                same_prefix(av, bv, i + j, false), nonnul_prefix(av, i + j), nonnul_prefix(bv, i + j),
+            decreases 4 - j
+        {
+            let k = i + j;
+            proof { within(av, n, k); within(bv, n, k); }
+            // SAFETY: the equal, nonzero prefix proves both bytes readable.
+            let p = unsafe { observe(a, k, Tracked(ma), Ghost(av)) };
+            let q = unsafe { observe(b, k, Tracked(mb), Ghost(bv)) };
+            if p != q || p == 0 { return k; }
+            proof {
+                assert(nonnul_prefix(av, k + 1));
+                assert(nonnul_prefix(bv, k + 1));
+                assert(same_prefix(av, bv, k + 1, false));
+            }
+            j += 1;
+        }
+        i += 4;
+    }
+    i
 }
 
 /// Which of the 16 bytes at `p` differ from those at `q` or are zero.
@@ -299,6 +328,12 @@ pub(super) open spec fn first_match(view: Seq<u8>, c: u8, use_end: bool,
     }
 }
 
+// Arm already skipped whole blocks. On x86 group the branch back, not the reads.
+#[cfg(target_arch = "aarch64")]
+const FIND_PROBES: usize = 1;
+#[cfg(not(target_arch = "aarch64"))]
+const FIND_PROBES: usize = 2;
+
 #[inline(always)]
 pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (found: Option<usize>)
@@ -312,19 +347,28 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
                   nonnul_prefix(view, i as int), no_match(view, c, i as int)
         decreases view.len() - i
     {
-        proof { within(view, usize::MAX, i); }
-        // SAFETY: i is proved to be an index of the readable C string view.
-        let b = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
-        if b == c || (use_end && b == 0) { return Some(i); }
-        if b == 0 {
-            proof { assert(first_match(view, c, use_end, None)); }
-            return None;
+        let mut j = 0usize;
+        while j < FIND_PROBES
+            invariant mv.shows(s, view), i + j <= view.len(), terminated(view), j <= FIND_PROBES,
+                      nonnul_prefix(view, i + j), no_match(view, c, i + j)
+            decreases FIND_PROBES - j
+        {
+            let k = i + j;
+            proof { within(view, usize::MAX, k); }
+            // SAFETY: k is proved to be an index of the readable C string view.
+            let b = unsafe { observe(s, k, Tracked(mv), Ghost(view)) };
+            if b == c || (use_end && b == 0) { return Some(k); }
+            if b == 0 {
+                proof { assert(first_match(view, c, use_end, None)); }
+                return None;
+            }
+            proof {
+                assert(nonnul_prefix(view, k + 1));
+                assert(no_match(view, c, k + 1));
+            }
+            j += 1;
         }
-        proof {
-            assert(nonnul_prefix(view, i + 1));
-            assert(no_match(view, c, i + 1));
-        }
-        i += 1;
+        i += FIND_PROBES;
     }
 }
 

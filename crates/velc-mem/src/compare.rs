@@ -552,15 +552,33 @@ pub(super) open spec fn searches(c: &Span, byte: u8) -> bool {
 }
 
 /// Skip bytes that are not the wanted one, without a claim about the byte at the
-/// result. The verified loop of the caller decides there. Zero skips nothing.
+/// result. Only the bound check is shared: each read still needs its own right.
 #[cfg(not(target_arch = "aarch64"))]
 #[inline(always)]
 unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
     requires searches(c, byte)
     ensures r <= c.n, absent(c, 0, r as int, byte),
 {
-    let _ = (c, byte);
-    0
+    let mut i = 0usize;
+    while c.n - i >= 8
+        invariant searches(c, byte), i <= c.n, absent(c, 0, i as int, byte),
+        decreases c.n - i,
+    {
+        let mut j = 0usize;
+        while j < 8
+            invariant searches(c, byte), i + 8 <= c.n, j <= 8, absent(c, 0, i + j, byte),
+            decreases 8 - j,
+        {
+            let p = i + j;
+            proof { assert(sought(c, p as int, byte)); }
+            // SAFETY: no earlier byte matched, so p is readable even for SIZE_MAX.
+            if unsafe { observed(c, p, false) } == byte { return p; }
+            proof { assert(absent(c, 0, p + 1, byte)); }
+            j += 1;
+        }
+        i += 8;
+    }
+    i
 }
 
 /// Bytes of a 16-byte aligned block from an address to the end of the block.
