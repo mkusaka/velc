@@ -15,5 +15,6 @@ PY
 opts=(--no-cheating --compile --crate-name printable_long_checks --crate-type lib --edition 2024 -C panic=abort -A dead_code --emit obj)
 verus "${opts[@]}" -o "$d/good.o" "$d/good.rs">"$d/good.log" 2>&1;[[ -s "$d/good.o" ]]
 if verus "${opts[@]}" -o "$d/bad.o" "$d/bad.rs">"$d/bad.log" 2>&1;then exit 1;fi
-test ! -e "$d/bad.o";grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$d/bad.log"
+test ! -e "$d/bad.o"
+grep -Eq '^error: (requires not satisfied|postcondition not satisfied|assertion failed|`bit_vector` assertion)' "$d/bad.log"
 echo 'PASS printable long: strict numeral kernel and real misaligned sixth digit rejection'
