@@ -3382,7 +3382,7 @@
     "sha256": "abef4c067563b5d3c4a67254d5ab7570ff34f4a427c4aaef03696727aecd3b45"
   },
   "crates/velc-rt/src/lib.rs": {
-    "sha256": "c0ad2ab300d19f16f97b5514f2a8b3b33b1f4d237e97eb4dbef1d72ed5fbdd87"
+    "sha256": "82ca1813daa01bdfea0f61cb50c0ae06cb0917ad82a6df43a90354363b748da8"
   },
   "crates/velc-rt/src/loaded.rs": {
     "sha256": "19c5b8422cd55f3d058a17e251bfd0ffee94195e57da85456b81f3bcf9210b68"

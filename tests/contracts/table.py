@@ -24,6 +24,9 @@ ROOT = HERE.parents[1]
 TABLE = HERE / "contracts.tsv"
 RESULT = ROOT / "docs/porting/checks/pbt.tsv"
 TESTS = ROOT / "verification/mutation-tests.tsv"
+FORWARDS = {"runtime": "velc-base/open_named_file velc-base/own_errno_word",
+            "stdio": "core/loaded_byte core/zero_or_key",
+            "velc-c": "velc-base/open_named_file velc-base/own_errno_word velc-thread/rwlock_objects"}
 HEAD = ["place", "target", "contract", "check", "why not"]
 NAME = re.compile(r"(\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
 
@@ -149,14 +152,14 @@ def main():
         name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
         errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
-    with_checks, asked = {c.split("/")[0] for c in exists}, set()
-    # A moved check can also be named explicitly for a former owner or a C wrapper.
-    for unit, command in re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run\.py (.*)$", TESTS.read_text(), re.M):
-        for check in re.sub(r"--\S+ \S+", "", command).split():
-            if check == "{unit}":
-                asked.add(unit)
-            elif check not in exists and not check.startswith("sequences/"):
-                errors.append(f"{TESTS.name}: {unit}: no such check: {check}")
+    # Exactly these rows run another unit's checks for forwarded or shared code.
+    rows = TESTS.read_text()
+    for unit, checks in FORWARDS.items():
+        row = f"{unit}\ttest\tpython3 tests/contracts/run.py --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200 {checks}\n"
+        if row not in rows or not set(checks.split()) <= exists.keys():
+            errors.append(f"{TESTS.name}: {unit}: does not run {checks}")
+        rows = rows.replace(row, "", 1)
+    with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run.py ", rows, re.M))
     errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
     errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
     # A row whose places name no program would compare nothing.
