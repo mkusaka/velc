@@ -35,6 +35,8 @@ def semaphore(row):
     text = (ROOT / "crates" / SEM).read_text()
     if row and row[0] == SEM:
         text = replace(text, row[1:3])
+    # Keep one probe before parking so the global loop bound can reach the futex.
+    text = replace(text, ("let mut spins = 100u32;", "let mut spins = 1u32;"))
     return """use core::{mem::MaybeUninit, ptr};
 use vstd::{atomic::{PAtomicU32, PermissionU32}, invariant::open_atomic_invariant, prelude::*};
 struct Shared;
@@ -101,7 +103,25 @@ def inputs(tree, row=None):
     }"""),
             ("(&raw mut w).cast::<Links>()", "w.cast::<Links>()"),
             ("&w.ready,\n        &w.state,", "unsafe { &(*w).ready },\n        unsafe { &(*w).state },"))
-    rewrite("queue", ("pub(super) fn new() -> Self", "pub(super) const fn new() -> Self"))
+    rewrite("queue", ("pub(super) fn new() -> Self", "pub(super) const fn new() -> Self"),
+            *((f"let ({fields}) = ({loads});\n    ptr_mut_write(node, Tracked(p), Links {{ prev, next, left }});",
+               f"let ({fields}) = ({loads});\n    unsafe {{ write_links(node, Links {{ prev, next, left }}) }};")
+              for fields, loads in (("prev, left", "old.prev, old.left"), ("next, left", "old.next, old.left"),
+                                    ("prev, next", "old.prev, old.next"))),
+            ("ptr_mut_write(node, Tracked(&mut own), Links { prev: last, next: core::ptr::null_mut(), left: core::ptr::null_mut() });",
+             "unsafe { write_links(node, Links { prev: last, next: core::ptr::null_mut(), left: core::ptr::null_mut() }) };"))
+    with (tree / "velc/queue.rs").open("a") as queue:
+        queue.write("""
+// The queue gate covers all three stores. Preserve pointer width instead of
+// promoting a Links copy to individual byte accesses in the interpreter.
+unsafe fn write_links(node: *mut Links, links: Links) {
+    unsafe {
+        (&raw mut (*node).prev).write_volatile(links.prev);
+        (&raw mut (*node).next).write_volatile(links.next);
+        (&raw mut (*node).left).write_volatile(links.left);
+    }
+}
+""")
     rewrite("vm", ("crate::backend::lazy_static! {\n    static ref WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];\n}",
                    "static WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];"), ("] = &*WORDS;", "] = &WORDS;"))
     rewrite("sync", ("pub fn new(shared:", "pub const fn new(shared:"),

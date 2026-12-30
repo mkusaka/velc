@@ -119,8 +119,13 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
                 }
             }
         }
-        // GenMC's wait hook is a relaxed read blocked on a nonpositive value.
-        return unsafe { __VERIFIER_cond_wait(slot.result.as_ptr(), core::ptr::null()) } - WOKEN;
+        // RC11 uses the hook's blocking annotation; IMM may return the queued value.
+        loop {
+            let result = unsafe { __VERIFIER_cond_wait(slot.result.as_ptr(), core::ptr::null()) };
+            if result != QUEUED {
+                return result - WOKEN;
+            }
+        }
     }
 }
 
