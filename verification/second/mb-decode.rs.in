@@ -49,6 +49,7 @@ fn set_errno(_: i32) {}
 // shipped feed
 
 #[prusti_contracts::ensures(result >= 0x80000000)]
+#[prusti_contracts::ensures((result & 0x80000000) == 0x80000000)]
 // shipped tag length_tag
 
 #[prusti_contracts::requires(w >= 0x80000000)]

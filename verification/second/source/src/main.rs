@@ -14,9 +14,12 @@ fn item_name(item: &Item) -> Option<&verus_syn::Ident> {
     }
 }
 
-fn render_item(source: &str, item: Item, prusti: bool) -> Result<String, String> {
+fn render_item(source: &str, item: Item, verus: bool, prusti: bool) -> Result<String, String> {
+    if verus && prusti {
+        return Err("the Prusti input must be ordinary Rust with Prusti annotations".into());
+    }
     match item {
-        Item::Fn(fun) => render(source, fun, prusti),
+        Item::Fn(fun) => render(source, fun, verus, prusti),
         Item::Const(ref c)
             if c.attrs.is_empty()
                 && c.ensures.is_none()
@@ -51,7 +54,7 @@ fn leaf_attrs(attrs: &[Attribute], prusti: bool) -> bool {
     })
 }
 
-fn render(source: &str, mut fun: ItemFn, prusti: bool) -> Result<String, String> {
+fn render(source: &str, mut fun: ItemFn, verus: bool, prusti: bool) -> Result<String, String> {
     let name = fun.sig.ident.to_string();
     if !leaf_attrs(&fun.attrs, prusti)
         || fun.sig.unsafety.is_some()
@@ -62,7 +65,7 @@ fn render(source: &str, mut fun: ItemFn, prusti: bool) -> Result<String, String>
     {
         return Err(format!("unsupported function header: {name}"));
     }
-    let body = erase::body(source, &fun.block, prusti)?;
+    let body = erase::body(source, &fun.block, verus, prusti)?;
     fun.sig.erase_spec_fields();
     if let ReturnType::Type(_, tracked, name, _) = &mut fun.sig.output {
         if tracked.is_some() {
@@ -98,20 +101,21 @@ fn run() -> Result<(), String> {
                     {
                         return Err("attributes on the enclosing verus! block".into());
                     }
-                    items.push(item);
+                    items.push((item, true));
                 }
             }
-            _ => items.push(item),
+            _ => items.push((item, false)),
         }
     }
     let mut output = String::new();
     for name in names {
-        let named = |item: &&Item| item_name(item).is_some_and(|id| id == &name);
+        let named = |(item, _): &&(Item, bool)| item_name(item).is_some_and(|id| id == &name);
         if items.iter().filter(named).count() != 1 {
             return Err(format!("expected one top-level definition of {name}"));
         }
         let slot = items.iter().position(|item| named(&item)).unwrap();
-        output.push_str(&render_item(&source, items.swap_remove(slot), prusti)?);
+        let (item, verus) = items.swap_remove(slot);
+        output.push_str(&render_item(&source, item, verus, prusti)?);
     }
     print!("{output}");
     Ok(())

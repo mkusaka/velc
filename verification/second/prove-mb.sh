@@ -49,7 +49,7 @@ else
 fi
 
 wrong() {
-    local name=$1 old=$2 new=$3
+    local name=$1 old=$2 new=$3 anchor=${4:-}
     python3 - "$name" "$old" "$new" <<'PY'
 from pathlib import Path
 from sys import argv
@@ -65,12 +65,23 @@ PY
         return 1
     fi
     cat "$name.log"
-    grep -Ei 'Prusti: verification error.*postcondition' "$name.log"
+    if [[ -n $anchor ]]; then
+        local line
+        line=$(awk -v clause="$anchor" 'index($0, clause) == 1 { print NR }' "$name.rs")
+        [[ $line =~ ^[0-9]+$ ]]
+        awk -v span="$name.rs:$line:" '
+            /^error: \[Prusti: verification error\] postcondition might not hold/ { post = 1; next }
+            post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
+            END { exit !found }
+        ' "$name.log"
+    else
+        grep -Ei 'Prusti: verification error.*postcondition' "$name.log"
+    fi
     echo "PASS proof refused: $name"
 }
 if [[ ${1:-} == decode ]]; then
-    wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);'
-    wrong decode_spec 'result.0 <= 4' 'result.0 <= 2'
+    wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
+    wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
 else
     wrong two_body 'b<=191' 'b<191'
     wrong two_spec '64 * (a % 32)' '65 * (a % 32)'

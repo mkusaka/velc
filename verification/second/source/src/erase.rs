@@ -5,20 +5,24 @@ use verus_syn::{Block, Expr, ExprWhile, Stmt, UnOp, spanned::Spanned, visit};
 #[derive(Default)]
 struct Erase {
     edits: Vec<Range<usize>>,
+    verus: bool,
     prusti: bool,
 }
 
 impl<'ast> visit::Visit<'ast> for Erase {
     fn visit_stmt(&mut self, node: &'ast Stmt) {
         let is_proof = match node {
-            Stmt::Expr(Expr::Unary(e), _) => matches!(e.op, UnOp::Proof(_)),
-            Stmt::Expr(Expr::Assert(_) | Expr::AssertForall(_), _) => true,
+            Stmt::Expr(Expr::Unary(e), _) => self.verus && matches!(e.op, UnOp::Proof(_)),
+            Stmt::Expr(Expr::Assert(_) | Expr::AssertForall(_), _) => self.verus,
             Stmt::Macro(m) if self.prusti => {
                 let path = &m.mac.path;
                 path.leading_colon.is_none()
                     && path.segments.len() == 2
                     && path.segments[0].ident == "prusti_contracts"
-                    && path.segments[1].ident == "body_invariant"
+                    && matches!(
+                        path.segments[1].ident.to_string().as_str(),
+                        "body_invariant" | "prusti_assert"
+                    )
             }
             _ => false,
         };
@@ -37,18 +41,20 @@ impl<'ast> visit::Visit<'ast> for Erase {
             node.ensures.as_ref().map(Spanned::span),
             node.decreases.as_ref().map(Spanned::span),
         ];
-        self.edits.extend(
-            clauses
-                .into_iter()
-                .flatten()
-                .map(|clause| clause.byte_range()),
-        );
+        if self.verus {
+            self.edits.extend(
+                clauses
+                    .into_iter()
+                    .flatten()
+                    .map(|clause| clause.byte_range()),
+            );
+        }
         visit::visit_expr(self, &node.cond);
         visit::visit_block(self, &node.body);
     }
 }
 
-pub fn body(source: &str, block: &Block, prusti: bool) -> Result<String, String> {
+pub fn body(source: &str, block: &Block, verus: bool, prusti: bool) -> Result<String, String> {
     let range = block.brace_token.span.join().byte_range();
     let original = source.get(range.clone()).ok_or("unusable body span")?;
     if !original.starts_with('{') || !original.ends_with('}') {
@@ -57,6 +63,7 @@ pub fn body(source: &str, block: &Block, prusti: bool) -> Result<String, String>
     let mut erased = original.to_owned();
     let mut edits = Erase {
         edits: vec![],
+        verus,
         prusti,
     };
     visit::visit_block(&mut edits, block);
@@ -89,10 +96,15 @@ mod tests {
             "{ while i < n   {prusti_contracts::body_invariant!(i<=n);i+=1;} assert!(i == n);}";
         let wrong =
             "{ while i < n   {prusti_contracts::body_invariant!(i<=n);i+=2;} assert!(i == n);}";
-        let extract =
-            |text, prusti| body(text, &verus_syn::parse_str(text).unwrap(), prusti).unwrap();
-        assert_eq!(extract(original, false), plain);
-        assert_eq!(extract(annotated, true), plain);
-        assert_ne!(extract(wrong, true), plain);
+        let extract = |text, verus, prusti| {
+            body(text, &verus_syn::parse_str(text).unwrap(), verus, prusti).unwrap()
+        };
+        assert_eq!(extract(original, true, false), plain);
+        assert_eq!(extract(annotated, false, true), plain);
+        assert_ne!(extract(wrong, false, true), plain);
+        // `assert` can be the name of an ordinary Rust function.
+        let ordinary = "{ assert(ok); }";
+        assert_eq!(extract(ordinary, false, true), ordinary);
+        assert_ne!(extract(ordinary, false, true), "{  }");
     }
 }
