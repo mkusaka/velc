@@ -103,11 +103,13 @@ jobs:
           name: arm-litmus-fragments
           path: ${{ runner.temp }}/herd-fragments
       - name: Check Arm litmus tests
+        env:
+          ARCH: ${{ needs.request.outputs.arch }}
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends ocaml ocaml-dune menhir libmenhir-ocaml-dev libzarith-ocaml-dev liblogs-ocaml-dev
           args=()
-          if [[ -d "$RUNNER_TEMP/herd-fragments" ]]; then args=(--fragment-dir "$RUNNER_TEMP/herd-fragments"); fi
+          if [[ $ARCH == aarch64 ]]; then args=(--fragment-dir "$RUNNER_TEMP/herd-fragments"); fi
           bash verification/weak/herd.sh "$RUNNER_TEMP/herd" "${args[@]}"
   aarch64:
     permissions:
