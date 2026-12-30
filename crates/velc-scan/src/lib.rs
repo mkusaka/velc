@@ -6,6 +6,9 @@ use super::caller::{Room, Text};
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use vstd::prelude::*;
+#[cfg(kani)]
+#[path = "../../../verification/bounded/scan.rs"]
+mod bounded;
 mod item;
 mod real;
 mod text;
@@ -640,10 +643,11 @@ struct Reader<'a> {
     bytes: &'a [u8],
     used: usize,
 }
-impl Reader<'_> {
+impl<'a> Reader<'a> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool { self.used <= self.bytes@.len() }
-
+}
+impl Reader<'_> {
     /// B8: end the old loan before stdio consumes it or calls the backend.
     #[verifier::external_body]
     #[inline(never)]
