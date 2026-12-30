@@ -101,7 +101,7 @@ fn clear(slots:&mut Room<'_,*mut u8>,n:usize)
                 == if j<i { vstd::raw_ptr::MemContents::Init(ptr::null_mut::<u8>()) } else { old(slots).all()[j] },
         decreases n-i,
     {
-        slots.set(i,ptr::null_mut());
+        slots.set(i,ptr::null_mut::<u8>().with_addr(1));
         i+=1;
     }
 }
