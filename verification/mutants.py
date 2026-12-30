@@ -137,16 +137,24 @@ ROWS = [
     ("velc-lock", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
     ("velc-lock", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
     ("velc-lock", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
+    # The right to storage is usable only at the release write the owner acquired.
+    ("velc-lock", LOCK, "attempt", "HELD, Ordering::Acquire", "HELD, Ordering::Relaxed"),
+    ("velc-lock", LOCK, "queue", "AWAITED, Ordering::Acquire", "AWAITED, Ordering::Relaxed"),
+    ("velc-lock", LOCK, "give_back", "FREE, Ordering::Release", "FREE, Ordering::Relaxed"),
+    ("velc-lock", LOCK, "give_back", "c.available = Some(transfer.sent_right());", ""),
+    ("velc-lock", "view.rs", None, "", """proof fn old_write<R>(tracked t: Transfer<R>, tracked right: At<R>)
+    requires t.read() == Some(Write { index: right.write().index + 1, ..right.write() }),
+{ t.open(right); }"""),
     # A thread forgets that it has to wake another one, or that it was woken.
-    ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
-    ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().book); }"),
+    ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", "Tracked(no_share(inv.constant().lock.book))"),
+    ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().lock.book); }"),
     # A wakeup and a sleep that do not meet, and a sleep whatever the value is.
     ("velc-lock", LOCK, "give_back", "unpark(a, 129,", "unpark(a, 1,"),
     ("velc-lock", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
     ("velc-lock", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
     # A signal took the thread out of the line of the kernel, and its call goes on:
     # nobody counts that.
-    ("velc-lock", "futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
     ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
@@ -155,8 +163,8 @@ ROWS = [
     ("velc-lock", "shared.rs", "on_take", "taken: a.taken + 1, ..a };", "taken: a.taken + 1, asleep: 0, ..a };"),
     # The caller hears that it owns the lock, although it does not.
     ("velc-lock", LOCK, "try_acquire", "if got {", "if !got {"),
-    ("velc-lock", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
-    ("velc-lock", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));",
+    ("velc-lock", LOCK, "acquire", "if got { Tracked((rest, right.tracked_unwrap())) }", "if !got { Tracked((rest, right.tracked_unwrap())) }"),
+    ("velc-lock", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked((share, storage)));",
      "let Tracked(_share): Tracked<Share> = Tracked(share);"),
     # A thread releases the lock twice, or another one than it got.
     ("velc-lock", LOCK, None, "", """fn twice(lock: &Lock) {

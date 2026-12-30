@@ -25,6 +25,7 @@ pub mod ledger;
 pub mod shared;
 #[cfg(verus_keep_ghost)]
 pub mod steps;
+pub mod view;
 pub mod word;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
@@ -39,6 +40,10 @@ pub mod shared {
 // Not every component needs all.
 #[allow(unused_imports)]
 pub use futex::{crowd_parking, dozing, kernel_calls, parking};
+#[cfg(verus_keep_ghost)]
+use vstd::{invariant::{AtomicInvariant, InvariantPredicate}, resource::{Loc, ghost_var::GhostVar}};
+#[cfg(verus_keep_ghost)]
+use view::{At, last};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
 // Two of these have steps of the same name, which nobody calls through here.
@@ -84,11 +89,37 @@ pub open spec fn marked() -> spec_fn(int) -> int {
     |v: int| if v == 0 { free() } else if v >= 0x8000_0000 { awaited() } else { owned() }
 }
 
-#[inline(always)]
-pub open spec fn of_signed(a: &AtomicI32, inv: &Shared) -> bool {
-    &&& inv.constant().word == signed::id(a)
-    &&& inv.constant().view == plain() && inv.constant().flag == 128
+/// The protected storage is represented by its unique slot token. Clients can
+/// link a typed resource to this token without putting its type in `Lock`.
+pub ghost struct SignedNames { pub lock: Names, pub slot: Loc }
+
+pub tracked struct SignedState {
+    pub lock: State,
+    pub available: Option<At<GhostVar<bool>>>,
 }
+
+pub struct SignedRule;
+
+impl InvariantPredicate<SignedNames, SignedState> for SignedRule {
+    #[inline(always)]
+    open spec fn inv(k: SignedNames, s: SignedState) -> bool {
+        &&& Rule::inv(k.lock, s.lock)
+        &&& (s.lock.word.value() == free() <==> s.available is Some)
+        &&& s.available is Some ==> s.available->0.right().id() == k.slot
+            && s.available->0.right()@ && s.available->0.write() == last(s.lock.word)
+    }
+}
+
+pub type Signed = AtomicInvariant<SignedNames, SignedState, SignedRule>;
+
+#[inline(always)]
+pub open spec fn of_signed(a: &AtomicI32, inv: &Signed) -> bool {
+    let k = inv.constant().lock;
+    &&& k.word == signed::id(a) && k.view == plain() && k.flag == 128
+}
+
+#[inline(always)]
+pub open spec fn signed_has(share: Share, inv: &Signed, c: Counts) -> bool { share.has(inv.constant().lock.book, c) }
 
 #[inline(always)]
 pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int, flag: int) -> bool {
@@ -122,7 +153,7 @@ pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Shared>, Tracked(
 
 #[verifier::external_body]
 #[inline(always)]
-pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&'static Shared>)
+pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&'static Signed>)
     ensures of_signed(_a, r@),
 {
     Tracked::assume_new()

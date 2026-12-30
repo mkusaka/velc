@@ -47,3 +47,6 @@ just one of those orders is weakened. Relaxed atomics model the payload so the
 wrong versions have defined executions. This is not a proof about C data races,
 compiler lowering, or arbitrary programs. The check runs in the existing Arm
 memory suite and makes no changes to executable code or trusted bodies.
+[Arm run 52848532387](https://github.com/mkusaka/velc/actions/runs/52848532387)
+checked commit `0cab331171d7754c44b8b5689a9f34e808e1b71b48e216682ca0fb2e4ba15adf`:
+12.43 s for default litmus and 46.68 s for the trial with ten controls (four CPUs).
