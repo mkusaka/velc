@@ -21,19 +21,22 @@ use super::{
         futex::*,
         history::*,
         ledger::*,
-        word::{Permission, log},
+        word::{Permission, log, unsigned},
     },
     seen::*,
 };
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
     prelude::*,
+    raw_ptr::PointsTo,
     resource::{Loc, ghost_var::*, map::*},
 };
 
 verus! {
 
 pub ghost struct Names {
+    pub at: Option<*mut super::Mutex>,
+    pub life: Loc,
     pub held: int,
     pub waiters: int,
     /// The bit of the futex operations that says who shares the mutex.
@@ -48,14 +51,27 @@ pub ghost struct Names {
 pub ghost struct Place { pub at: int, pub told: bool }
 
 pub type Seat = GhostPointsTo<int, Place>;
-pub type Base = GhostVar<int>;
+/// The allocation, not a second permission overlapping its held field.
+pub type Last = PointsTo<super::Mutex>;
+pub type Life = GhostVar<bool>;
+pub type Base = (GhostVar<int>, Option<Last>);
+
+pub open spec fn storage(room: Option<Last>, k: Names) -> bool {
+    match room {
+        None => k.at is None,
+        Some(r) => k.at == Some(r.ptr()) && r.is_init() && r.value().kind == 0 && k.flag == 128
+            && unsigned::id(&r.value().held) == k.held && unsigned::id(&r.value().waiters) == k.waiters,
+    }
+}
+
+pub open spec fn active(life: Life, k: Names) -> bool { life.id() == k.life && life@ }
 
 /// What the owner of a mutex has: its share, and what the word passed on when it took the
 /// mutex. `owns` says that its eyes have seen that.
 pub tracked struct Owner { pub share: Share, pub base: GhostVar<int> }
 
 /// What a caller from C has that owns the mutex.
-pub tracked struct Held { pub inv: &'static Shared, pub own: Owner }
+pub tracked struct Held { pub inv: &'static Shared, pub own: Owner, pub last: Option<Last> }
 
 pub open spec fn owns(o: Owner, eyes: Eyes, k: Names, sure: nat) -> bool {
     o.share.has(k.book, owner(sure)) && o.base.id() == k.base && eyes.sees(k.waiters) >= o.base@
@@ -74,8 +90,9 @@ pub tracked struct State {
     pub bodies: Map<int, Present>,
     /// What the word passed on when the owner took the mutex.
     pub base: GhostVarAuth<int>,
-    /// The other half, while nobody owns the mutex.
-    pub spare: Option<GhostVar<int>>,
+    /// The owner takes these together and returns them in the releasing exchange.
+    pub spare: Option<Base>,
+    pub life: GhostVarAuth<bool>,
 }
 
 /// From this write on the count was not 0.
@@ -96,7 +113,8 @@ pub open spec fn counted(k: Names, s: State) -> bool {
     &&& s.queue@.asleep > 0 ==> above(log(s.waiters), carries(s.held, k.waiters))
     &&& s.base.id() == k.base
     &&& s.held.value() != 0 && s.held.value() < 0x8000_0000 ==> carries(s.held, k.waiters) <= s.base@
-    &&& s.held.value() == 0 ==> s.spare is Some && s.spare->0.id() == k.base
+    &&& s.life.id() == k.life
+    &&& s.held.value() == 0 && s.life@ ==> s.spare is Some && (s.spare->0).0.id() == k.base && storage((s.spare->0).1, k)
 }
 
 /// `taken` is no more than a count of steps, so only the history has it.
@@ -139,12 +157,16 @@ pub open spec fn owner(sure: nat) -> Counts { Counts { sole: (1 - sure) as nat, 
 pub open spec fn owing(n: nat) -> Counts { Counts { one: n, ..nothing() } }
 
 /// A new mutex: nobody uses it and nobody sleeps.
-pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, tracked queue: Queue) -> (tracked out: Shared)
+pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, tracked queue: Queue, tracked room: Option<Last>)
+    -> (tracked out: (Shared, Life))
     requires
+        room is Some ==> room->0.is_init() && room->0.value().kind == 0 && queue@.flag == 128
+            && unsigned::id(&room->0.value().held) == held.id() && unsigned::id(&room->0.value().waiters) == waiters.id(),
         held.value() == 0, waiters.value() == 0,
         queue@ == (Line { at: held.id(), flag: queue@.flag, asleep: 0, woken: 0 }),
     ensures
-        out.constant().held == held.id(), out.constant().waiters == waiters.id(), out.constant().flag == queue@.flag,
+        out.0.constant().held == held.id(), out.0.constant().waiters == waiters.id(), out.0.constant().flag == queue@.flag,
+        active(out.1, out.0.constant()), storage(room, out.0.constant()),
 {
     let tracked book = new_book();
     let tracked pool = no_share(book.loc());
@@ -152,11 +174,26 @@ pub proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, t
         Mutex { owned: false, mark: false, asleep: 0, up: 0, sure: false, one: 0, awake: 0, taken: 0 });
     let tracked (places, _) = GhostMapAuth::new(Map::empty());
     let tracked (base, spare) = GhostVarAuth::new(0int);
-    let k = Names { held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id(),
+    let tracked (life, live) = GhostVarAuth::new(true);
+    let at = if room is Some { Some(room->0.ptr()) } else { None };
+    let k = Names { at, life: life.id(), held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id(),
         places: places.id(), base: base.id() };
     let tracked s = State { held, waiters, queue, pool, book, history, places, bodies: Map::tracked_empty(), base,
-        spare: Some(spare) };
-    AtomicInvariant::new(k, s, 0)
+        life, spare: Some((spare, room)) };
+    (AtomicInvariant::new(k, s, 0), live)
+}
+
+/// Destruction excludes further acquisitions, not an old owner's address-only wake.
+pub proof fn retire(tracked s: &mut State, tracked live: &mut Life, k: Names) -> (tracked room: Last)
+    requires Rule::inv(k, *old(s)), active(*old(live), k), k.at is Some,
+        old(s).held.value() == 0, old(s).waiters.value() == 0,
+    ensures Rule::inv(k, *final(s)), !final(live)@, storage(Some(room), k),
+        final(s).queue == old(s).queue, final(s).book == old(s).book, final(s).history == old(s).history,
+{
+    s.life.agree(live);
+    let tracked (_, last) = s.spare.tracked_take();
+    s.life.update(live, false);
+    last.tracked_unwrap()
 }
 
 /// Only the word with the owner may differ, as after an atomic operation on it.
@@ -214,18 +251,19 @@ proof fn restock(tracked s: &mut State, k: Names, had: nat, gets: nat, total: Co
 }
 
 /// The thread got the free mutex. `awake` says whether it had been woken.
-pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State, awake: nat)
-    -> (tracked out: (Share, GhostVar<int>))
+pub proof fn on_take(tracked s: &mut State, tracked share: Share, tracked live: &Life, k: Names, before: State, awake: nat)
+    -> (tracked out: (Share, Base))
     requires
-        richer(before.held, old(s).held),
+        active(*live, k), richer(before.held, old(s).held),
         Rule::inv(k, before), same_but_held(before, *old(s)), awake <= 1, share.has(k.book, idle(0, awake)),
         before.held.value() == 0, 0 < old(s).held.value() < 0x8000_0000,
     ensures
         Rule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.book, owner(0)),
-        out.1.id() == k.base, out.1@ == carries(old(s).held, k.waiters),
+        out.1.0.id() == k.base, out.1.0@ == carries(old(s).held, k.waiters), storage(out.1.1, k),
 {
+    s.life.agree(live);
     let tracked mut base = s.spare.tracked_take();
-    s.base.update(&mut base, carries(s.held, k.waiters));
+    s.base.update(&mut base.0, carries(s.held, k.waiters));
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { owned: true, awake: (a.awake - awake) as nat, taken: a.taken + 1, ..a };
     assert(within(idle(0, awake), t) ==> take_step(a, next, awake == 1));
@@ -373,10 +411,10 @@ pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, eyes: Eyes, k: N
 
 /// The owner made the mutex free. It owes a wakeup if it removed the mark, or
 /// if it saw a counted thread.
-pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked base: GhostVar<int>, k: Names, before: State, sure: nat)
+pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked base: Base, k: Names, before: State, sure: nat)
     -> (tracked out: Share)
     requires
-        base.id() == k.base, richer(before.held, old(s).held),
+        base.0.id() == k.base, storage(base.1, k), richer(before.held, old(s).held),
         Rule::inv(k, before), same_but_held(before, *old(s)), sure <= 1, share.has(k.book, owner(sure)),
         old(s).held.value() == 0,
     ensures
