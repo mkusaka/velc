@@ -17,6 +17,7 @@ if [[ ! -f $zip ]]; then
     mv "$zip.part" "$zip"
 fi
 printf '%s  %s\n' "$sha" "$zip" | sha256sum --check --quiet -
-unzip -oq "$zip"
-"$package/bin/cvc5" --version >&2
-printf '%s\n' "$PWD/$package/bin/cvc5"
+fresh=$(mktemp -d "$PWD/cvc5.XXXXXX")
+unzip -q "$zip" -d "$fresh"
+"$fresh/$package/bin/cvc5" --version >&2
+printf '%s\n' "$fresh/$package/bin/cvc5"

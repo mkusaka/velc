@@ -134,14 +134,20 @@ verus! {{ fn copy(x: u8) -> (r: u8) ensures r == x {{ {body} }} }}
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verus", required=True, type=Path)
-    parser.add_argument("--cvc5", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("units", nargs="*")
     args = parser.parse_args()
-    verus, cvc5, out = (v.resolve() for v in (args.verus, args.cvc5, args.out))
+    verus, out = (v.resolve() for v in (args.verus, args.out))
     if platform.system() != "Linux" or platform.machine() not in ("aarch64", "x86_64"):
         raise SystemExit("the sweep requires Linux x86-64 or AArch64")
     start = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="solver-cross-") as tool:
+        path = subprocess.run(["bash", str(ROOT / "verification/get-cvc5.sh"), tool],
+                              text=True, stdout=subprocess.PIPE, check=True, timeout=90).stdout.strip()
+        return sweep(args, verus, Path(path).resolve(), out, start)
+
+
+def sweep(args, verus, cvc5, out, start):
     controls(verus, cvc5)
     out.mkdir(parents=True, exist_ok=True)
     below = crates.of(ROOT, out / "crates", verus)
