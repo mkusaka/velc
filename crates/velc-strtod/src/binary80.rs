@@ -560,7 +560,7 @@ fn early_dec80_underflow(dpos:i64,digits:usize,end:usize,sticky:bool,negative:bo
     }
 }
 
-#[inline(always)]
+#[inline(never)]
 fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
     ensures r.0<=18,r.1<1000000000,r.2<1000000000,
        q as int==((r.0 as int)*1000000000+r.1 as int)*1000000000+r.2 as int
@@ -908,6 +908,7 @@ fn convert80_compact(
 }
 
 #[inline(never)]
+#[cold]
 fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
     // Keep all 300 hex digits in one pass. Decimal needs only the span:
     // its digits are read from the original input by the workspace.

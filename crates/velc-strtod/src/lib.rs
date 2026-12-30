@@ -3608,6 +3608,7 @@ fn whole_and_short(a: &Num) -> bool {
     }
     places < 9 || a.scale > 0 || twos > fraction && n.divide_five() == 0
 }
+#[cold]
 fn wide_result(
     f: F,
     mode: u32,

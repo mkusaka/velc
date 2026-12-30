@@ -102,6 +102,7 @@ impl Power {
     // The exact threshold is between these two coefficients, after
     // replacing dropped base cells. In the representable IEC range no
     // cells of the corresponding dyadic thresholds need be dropped.
+    #[cold]
     fn one_cmp(
         &self,
         src: &Source<'_, impl Units + ?Sized>,
