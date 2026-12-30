@@ -440,13 +440,9 @@ pub(super) unsafe fn find_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Extent
 {
     let end = unsafe { length::<4, false>(s, usize::MAX, Tracked(mv), Ghost(view)) };
     proof { assert(view[end as int] == 0); }
-    if c == 0 {
-        proof { assert(final_before(view, c, end + 1, Some(end))); }
-        return Some(end);
-    }
-    let mut i = end;
+    let mut i = end + 1;
     while i > 0
-        invariant mv.shows(s, view), terminated(view), i <= end < view.len(),
+        invariant mv.shows(s, view), terminated(view), i <= end + 1, end < view.len(),
             view[end as int] == 0, nonnul_prefix(view, end as int),
             forall |k: int| i <= k < end + 1 ==> #[trigger] view[k] != c,
         decreases i
@@ -460,7 +456,7 @@ pub(super) unsafe fn find_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Extent
                 assert(nonnul_prefix(view, start as int));
             }
             // A first hit does not identify the last one. Skip only a complete miss.
-            let r = unsafe { quiet16::<true>(s, start, end, c, Tracked(mv), Ghost(view)) };
+            let r = unsafe { quiet16::<true>(s, start, end + 1, c, Tracked(mv), Ghost(view)) };
             if r == 16 {
                 i = start;
                 continue;
