@@ -124,9 +124,10 @@ for group in "${groups[@]}"; do
         background suite namespace python3 tests/namespace/own.py --musl "$musl" --velc "$lib" --out "$log/namespace.json"
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
     base)
+        # Run the timing-sensitive cases before starting any parallel suites.
+        suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl"
         background suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib"
         background suite pie python3 tests/pie/tags.py --musl "$musl" --velc "$lib"
-        background suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl"
         for name in gaps timezone locale process regex memstr; do background paired "$name"; done
         paired dns ;;
     threads)
