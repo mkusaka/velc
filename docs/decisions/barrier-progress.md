@@ -31,6 +31,10 @@ that blocked participants wake or that the destroyer can return.
   ([52863275280](https://github.com/mkusaka/velc/actions/runs/52863275280)).
   The full nine-model suite passed 38 controls in 82 seconds on four
   workers ([52863274360](https://github.com/mkusaka/velc/actions/runs/52863274360)).
+  Removing loop-context retention did not establish the atomic precondition
+  ([52863778574](https://github.com/mkusaka/velc/actions/runs/52863778574));
+  use the same loop isolation setting as the existing futex parking proofs,
+  with the phase loop named explicitly in the boundary check.
   The model does not prove the entering and leaving waits or the
   destroyer's observations.
 

@@ -198,6 +198,7 @@ NAMED_TYPES = {
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
               "crates/velc-lock/src/vm.rs": "rest",
+              "crates/velc-thread_sync_extra/src/standalone.rs": "park_phase",
               "crates/velc-wait/src/normal.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|const|unsafe|proof|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(

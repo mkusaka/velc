@@ -823,6 +823,7 @@ fn name_of(a: &AtomicU32) -> *const u32 {
 /// The phase word is written only with Release; phase zero can be an expected value.
 #[cfg(verus_keep_ghost)]
 #[inline(always)]
+#[verifier::loop_isolation(false)]
 fn park_phase(a: &AtomicU32, op: usize, phase: u32, Tracked(rounds): Tracked<&Rounds>, Tracked(stay): Tracked<&Place>)
     requires
         rounds.constant().phase == unsigned::id(a), op == phase_flag(rounds.constant()),
@@ -832,10 +833,7 @@ fn park_phase(a: &AtomicU32, op: usize, phase: u32, Tracked(rounds): Tracked<&Ro
     let ghost id = seat->0.id();
     let tracked mut credit = vstd::invariant::create_open_invariant_credit();
     let _ = kernel_wait(a, op, phase, core::ptr::null::<u8>(), Ghost(id)) atomically loop |update|
-        invariant
-            seat is Some, seat->0.id() == id,
-            rounds.constant().phase == unsigned::id(a), op == phase_flag(rounds.constant()),
-            stay.id() == rounds.constant().stays, phase == stay.value().round % 2,
+        invariant seat is Some, seat->0.id() == id,
     {
         let tracked mut more = None;
         open_atomic_invariant!(credit => rounds => s => {
