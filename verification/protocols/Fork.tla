@@ -61,7 +61,8 @@ BlockAll == /\ s.pc = "blockAll"
 Copy == /\ s.pc = "copy"
         /\ \E r \in {"parent", "child", "forkError"} :
             s' = [s EXCEPT !.pc = IF r = "child" THEN "repair" ELSE "openAbort",
-                          !.result = r, !.worker = IF r = "child" THEN 5 ELSE @]
+                          !.result = r, !.worker = IF r = "child" THEN 5 ELSE @,
+                          !.mask = IF r = "child" /\ Fault = "UnmaskEarly" THEN 0 ELSE @]
 Repair == /\ s.pc = "repair"
           /\ s' = [s EXCEPT !.pc = "openAbort", !.repaired = TRUE]
 OpenAbort == /\ s.pc = "openAbort"
@@ -85,6 +86,7 @@ PrepareOrder == \A i \in 1..Len(s.prepare) : s.prepare[i] = s.snap + 1 - i
 Boundary == /\ s.pc = "copy" =>
                   /\ s.mask = 2 /\ Held("abort")
                   /\ s.snap # 0 => \A i \in 1..N : Held(Gates[i])
+            /\ (s.result = "child" /\ ~s.repaired) => (s.mask = 2 /\ Held("abort"))
             /\ s.pc \in {"after", "done"} =>
                   /\ s.held = <<>> /\ s.mask = 0 /\ Len(s.prepare) = s.snap
                   /\ \A i \in 1..Len(s.after) : s.after[i] = i

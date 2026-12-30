@@ -51,6 +51,12 @@ def fork(jar, work):
                 (11, "Error: Deadlock reached."))[-1]
     if wrong["worker"] != 1 or wrong["held"] != ["allocator", "ldso", "registry", "keys", "exit"]:
         raise SystemExit(f"unexpected allocation counterexample: {wrong}")
+    wrong = tlc(jar, work, "Fork", spec.format("UnmaskEarly"),
+                (12, "Error: Invariant Boundary is violated."))[-1]
+    if (wrong["result"], wrong["pc"], wrong["repaired"], wrong["mask"], wrong["held"][-1]) != (
+        "child", "repair", False, 0, "abort"
+    ):
+        raise SystemExit(f"unexpected early unmask counterexample: {wrong}")
     traces = {}
     for mode in ("Common", "Late"):
         traces[mode.lower()] = {}

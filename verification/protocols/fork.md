@@ -1,10 +1,12 @@
 # Fork across library gates
 
-The model checks paired gate admission and release (C9), child repair before
-unmasking (part of C5), and atfork callback order and snapshot membership. A
-peer can hold gettext while taking the allocator; this is not a model of every
-nesting between units. A return branch represents one projection of the real
-fork: the parent and child have the same prefix, and independent suffixes.
+The model checks outer-gate membership at copy and an empty set before
+callback dispatch (C9), and that an unrepaired child still has all signals
+masked and holds the abort gate (part of C5). It checks callback order and
+snapshot membership. Gate pairing and LIFO release are built into the
+transitions, not proved of the source. A peer can hold gettext while taking
+the allocator; this is not a model of every nesting between units. The parent
+and child branches have the same prefix and independent suffixes.
 
 The finite search starts with two registrations, allows one peer operation
 with at most one append, and one `fork` or `_Fork` (no recursive fork). It
@@ -20,7 +22,7 @@ does not establish that every source execution takes one of its steps.
 | Model action | velc source | musl 1.2.6 |
 |---|---|---|
 | `Start`, `Prepare` | `crates/velc-process/src/standalone.rs:137–146`, `atfork.rs:62–100` | `src/process/fork.c:47–53`; `src/thread/pthread_atfork.c:20–37`, holds its registry lock across dispatch and copy |
-| `PeerStep` | `crates/velc-cat/src/gettext.rs:159–208`, `:117–131`, `:295–303`; `crates/velc-process/src/atfork.rs:105–135` | `src/locale/dcngettext.c` and `src/locale/bind_textdomain_codeset.c`; `src/thread/pthread_atfork.c:40–54` allocates before registry lock |
+| `PeerStep` | `crates/velc-cat/src/gettext.rs:159–208`, `:117–131`, `:295–303`; `crates/velc-process/src/atfork.rs:105–135` | `bindtextdomain` in `src/locale/dcngettext.c:46–91` allocates with the gettext lock held; `src/thread/pthread_atfork.c:40–54` allocates before taking the registry lock |
 | `BlockApp`, `Close` | `crates/velc-process/src/standalone.rs:146–171` | `src/process/fork.c:51–62` gates only when threaded; also AIO, thread creation and list locks; its ordinary gate order differs |
 | `BlockAll`, `Copy` | `crates/velc-process/src/standalone.rs:112–120`, `:172–173` | `src/process/_Fork.c:29–42` blocks all and takes abort lock; fork or clone |
 | `Repair` | `crates/velc-process/src/standalone.rs:120–123`; `crates/velc-rt/src/lib.rs:542–576` | `src/process/_Fork.c:13–26`; `src/process/fork.c:66–74` additionally invalidates other records and clears VM words in ordinary fork |
@@ -28,16 +30,20 @@ does not establish that every source execution takes one of its steps.
 | `After`, terminal | `crates/velc-process/src/standalone.rs:129–140`, `:148–151`, `:190–192`; `atfork.rs:70–100` | `src/process/fork.c:86–89` restores mask before after-handlers and preserves error across them; `_Fork` dispatches no handlers |
 
 Musl runs prepare in reverse order and parent/child in registration order, as
-velc does. It serializes registrations with an ongoing fork, whereas velc
-allows a prepare callback to wait for a peer to register, without adding that
-registration to the current snapshot. This is a source comparison, not a
-claim of equivalent internal schedules.
+velc does. In the modeled case with a populated registry and a peer, musl
+holds its registry lock across callback dispatch and copy, serializing peer
+registrations. Its empty-list path skips that lock. Velc allows a prepare
+callback to wait for a peer to register without adding that registration to
+the current snapshot. The model represents the append between callback
+records, not a callback that remains active across the append; the native
+late replay adds that rendezvous. This is not internal schedule equivalence.
 
 Controls: force the prepare traversal forward (`let backwards = false` in
 `atfork::run`): `PrepareOrder` fails on the first callback. Move allocator
 acquisition above the other outer gates: TLC finds fork waiting on gettext
-while the peer owns gettext and waits on the allocator. The two edits are
-model controls, not shipped changes. Four cover queries check the parent and
+while the peer owns gettext and waits on the allocator. Restore the signal
+mask before `__velc_after_fork` in the child: `Boundary` fails before repair.
+These are model controls, not shipped changes. Four cover queries check the parent and
 child projections in [`Fork.traces.json`](Fork.traces.json). The native test
 replays the common witness with a third registration before fork on both
 libraries and the late witness with the third registration during the first

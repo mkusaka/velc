@@ -33,5 +33,7 @@ The revised finite search generated 879 states (626 distinct, depth 48);
 all seven TLC invocations took 12 seconds locally. The replay does not
 observe the actual closing and reopening of internal gates.
 
-Evidence: `00ac3fe1` adds the first model and workflow (Actions run
-`52848566270`). The follow-up adds the native replay and the `_Fork` control.
+Evidence: the state counts and controls above are from local TLC trials.
+`00ac3fe1` adds the first model and workflow; Actions `52848566270` was
+cancelled before any steps and is not validation. Actions `52849510913`
+passed the native replay and `_Fork` control on both CPUs at `2ac52de2`.
