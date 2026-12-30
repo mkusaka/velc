@@ -217,11 +217,15 @@ impl Lock {
 }
 }
 use velc_lock::threads::MODE;
-/// A lock was used while there were threads. A child of fork inherits this, so
-/// that it respects locks which threads of its parent hold.
+/// Sticky across close and fork: the child must also respect inherited locks.
 static SHARED: AtomicBool = AtomicBool::new(false);
-/// No lock is needed, as in musl: no thread was ever created. A stream that
-/// flockfile locks before that is still owned when the first thread starts.
+/// Before publishing a backend that can run the program, even via realloc.
+#[inline(always)]
+pub(super) fn end_elision() {
+    SHARED.store(true, Ordering::Release);
+}
+/// Elide only for operations that cannot call the program or start a peer.
+/// See the operation list in docs/assumptions.md, B8.
 #[inline(always)]
 pub(super) fn alone() -> bool {
     !MODE.threaded() && !SHARED.load(Ordering::Relaxed)
@@ -229,7 +233,7 @@ pub(super) fn alone() -> bool {
 #[inline(always)]
 fn note_threads() {
     if !SHARED.load(Ordering::Relaxed) && MODE.threaded() {
-        SHARED.store(true, Ordering::Release);
+        end_elision();
     }
 }
 impl Lock {
@@ -303,12 +307,12 @@ impl Lock {
             thread_bound: PhantomData,
         }
     }
-    /// A cookie callback can start the first peer. Cover the case `hold` elided;
-    /// `enter` leaves an existing recursive owner and its depth alone.
-    pub(super) fn callback(&self) -> Guard<'_> {
+    /// A replacement allocator may start the first peer during this operation.
+    #[inline(always)]
+    pub(super) fn hold_for_allocation(&self) -> Guard<'_> {
         Guard {
             lock: self,
-            acquired: alone() && self.enter(),
+            acquired: self.enter(),
             thread_bound: PhantomData,
         }
     }

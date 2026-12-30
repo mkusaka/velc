@@ -8,7 +8,7 @@
 
 static FILE *stream;
 static pthread_t peer;
-static int stage, acquired, join_inside;
+static int stage, acquired, join_inside, sought;
 static int step(void) { return __atomic_load_n(&stage, __ATOMIC_ACQUIRE); }
 
 static void *probe(void *arg)
@@ -37,8 +37,28 @@ static int peer_can_lock(void)
 	return acquired;
 }
 
+static ssize_t start_peer(void *cookie, const char *p, size_t n)
+{
+	if (n && peer_can_lock()) _Exit(21);
+	return n;
+}
+
+static int seek(void *cookie, off_t *off, int whence)
+{
+	if (!step() || peer_can_lock()) _Exit(22);
+	sought = 1;
+	return 0;
+}
+
 static int check(int mode)
 {
+	if (mode == 4) {
+		// The write starts the first peer; seek must still own the lock afterwards.
+		join_inside = 1;
+		stream = fopencookie(0, "w", (cookie_io_functions_t){.write = start_peer, .seek = seek});
+		if (!stream || fputc('x', stream) != 'x' || step()) return 23;
+		return fseek(stream, 0, SEEK_SET) || !sought || !peer_can_lock() || fclose(stream);
+	}
 	if (mode == 1 && (pthread_create(&peer, 0, empty, 0) || pthread_join(peer, 0))) return 13;
 	join_inside = mode == 3;
 	stream = fopencookie(0, "w", (cookie_io_functions_t){.write = sink});
@@ -69,7 +89,7 @@ static int check(int mode)
 int main(void)
 {
 	// The parent never starts a thread: each child starts in single-thread mode.
-	for (int mode = 0; mode < 4; mode++) {
+	for (int mode = 0; mode < 5; mode++) {
 		pid_t pid = fork();
 		if (!pid) _Exit(check(mode));
 		int status;

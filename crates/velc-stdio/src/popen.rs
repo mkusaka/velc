@@ -126,7 +126,7 @@ pub unsafe extern "C" fn popen(cmd: *const c_char, mode: *const u8) -> *mut c_vo
     } else {
         (descriptors[1], descriptors[0])
     };
-    let _registry = REGISTRY.hold();
+    let _registry = REGISTRY.hold_for_allocation();
     let f = unsafe { fdopen(parent, mode) };
     if f.is_null() {
         preserve_close(parent);

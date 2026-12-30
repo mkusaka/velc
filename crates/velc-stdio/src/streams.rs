@@ -350,6 +350,12 @@ pub(super) unsafe fn locked<'a>(p: *const c_void) -> (&'a File, Guard<'a>) {
     let f = unsafe { file(p) };
     (f, f.lock.hold())
 }
+/// # Safety
+/// As for `locked`, the caller supplies a live FILE for the whole operation.
+pub(super) unsafe fn locked_for_allocation<'a>(p: *const c_void) -> (&'a File, Guard<'a>) {
+    let f = unsafe { file(p) };
+    (f, f.lock.hold_for_allocation())
+}
 /// Keep the lock and its FILE together. The output borrow ends before drop,
 /// including when this thread already owned the recursive lock.
 struct HeldFile<'a> {
@@ -732,15 +738,8 @@ pub unsafe extern "C" fn getdelim(
     delim: i32,
     stream: *const c_void,
 ) -> isize {
-    with_lock!(
-        stream,
-        __velc_raw_getdelim(
-            line: *mut *mut u8,
-            cap: *mut usize,
-            delim: i32,
-            stream: *const c_void,
-        ) -> isize
-    )
+    let _locked = unsafe { locked_for_allocation(stream) };
+    unsafe { __velc_raw_getdelim(line, cap, delim, stream) }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn getline(
@@ -1313,7 +1312,7 @@ pub unsafe extern "C" fn freopen(
     stream: *mut c_void,
 ) -> *mut c_void {
     let ok = {
-        let (f, _guard) = unsafe { locked(stream) };
+        let (f, _guard) = unsafe { locked_for_allocation(stream) };
         unsafe { reopen(f, path, mode) }
     };
     if ok {

@@ -18,13 +18,22 @@ sequences of tests/aarch64/stdio compare the schedule of the callbacks.
 Reentering the same FILE from its callback is not supported. No pinned
 libc-test driver directly exercises fopencookie.
 
-The cookie backend holds the stream lock while it calls the program and
-applies the result, even when the callback starts the first peer. A callback
-that waits for that peer to lock the same stream can deadlock, just as when
-threads already exist. Exiting the thread from the callback or never returning
-bypasses the normal release. `tests/aarch64/threads/cookie_lock.c` checks
-first creation, creation after a join, recursive ownership and joining a
-nonblocking peer inside the callback on both targets.
+Publishing a cookie or growing memory stream disables lock elision for the
+process. A locked operation keeps the stream across callbacks, subsequent
+FILE updates and any further callbacks. `tests/aarch64/threads/cookie_lock.c`
+checks first creation, creation after a join, recursive ownership, joining a
+nonblocking peer inside the callback and a write followed by a seek.
+`alloc_lock.c` starts a peer from a replacement `realloc`. Unlike musl 1.2.6,
+velc excludes it even on the first growth of an `open_memstream`.
+
+A callback must not wait for a peer that needs a lock it holds. A blocking
+`flockfile` followed by a join inside the callback timed out on musl 1.2.6
+and glibc 2.41, both on first creation and after an earlier join. The same
+dependency arises when a flush or exit callback joins a peer opening another
+stream: velc and glibc hold the registry, whereas musl completed that case.
+Exiting the thread from the callback or never returning bypasses normal
+release. The regression tests use nonblocking attempts, not timeouts, as
+their oracle.
 
 The cookie mode scanner shares the verified first-NUL traversal with the
 internal mode-flags helper, but projects only read/write access. It accepts

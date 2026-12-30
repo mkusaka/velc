@@ -158,6 +158,55 @@ see is who else uses the memory.
 | B11 | `wctomb` and `wcrtomb` store at most four bytes, and the number for one character stays the same during a call, for the locale does: no other thread calls `setlocale` during a printf, and a write function of the program (`fopencookie`) does not change the locale of the thread. This is only a promise (`locale` in `narrow_wide.rs`); that the number is not used after the call, by another thread or for a later call is proven (`Here`). `mbrtowc` stores one character and one state. `strchr`, `wcschr` and `btowc` only read. The text of `strerror` stays until the next call. The code for floating output in decimal has no proof. It prints only through `Out`. Its only unsafe parts are the asm of `float_fmt.rs`, which reads the rounding and the masks of the floating point unit and records exceptions there; the only memory that it touches is variables of its own | stream (`write_char`, `encodable`, `decode`, `single`, `has_dollar`, `widened`, `error_text`, `decimal`, `long_decimal`; `rounding`, `raise_hex_flags_masked`, `wide_signaling_load`, `raise80_invalid`) | `aarch64/fmtfp`, `locale`, `tests/printf` |
 | B12 | The pointer of `getdelim` is null or a block of the allocator, of at least the size beside it and at most `isize::MAX`, which nobody else uses. The two variables are not in it, in the buffer, or in each other. The right to change the block is made once for each call and knows how many of its bytes have a right: nobody has one to a byte behind the size beside the pointer, and `resize` takes all of them. The array of `fread` has room for what is asked. The read function of a stream without a buffer of this unit stores no more than it is asked for, and neither it nor the write function uses the stream itself: after a byte from it there is room to put one back | stream (`block`, `resize`, `pull`, `underflow` and `send` in `reads.rs`, `__velc_raw_getdelim`, `__velc_raw_fread`) | `stdio/ops.c`, `tests/stdio` |
 
+### When a stream lock may be elided (B8)
+
+An operation may borrow a FILE without taking its lock only if there is no
+peer **and the code until the end of the borrow cannot run the program**.
+This is a requirement on the implementation, not a promise that the process
+stays single-threaded. `MODE` changes before the first peer starts; only the
+current thread could start it. Signal handlers are outside this argument:
+stdio is not async-signal-safe. The argument below is a source audit, not a
+Verus proof of B8.
+
+`fopencookie`, `open_memstream` and `open_wmemstream` set `SHARED` before
+linking the new FILE. No close or fork clears it. This excludes all four
+cookie hooks and both growing backends (including `realloc`) from every
+elided operation, including registry walks. The guard covers the entire
+operation, not just a call to the backend. On ordinary streams `getdelim`
+(including `getline`), `fgetln`, wide scanning and `freopen` take the real
+lock even on the first call. Narrow scanning uses the manual lock. `popen`
+locks the registry before `fdopen` allocates. A replacement allocator can
+therefore call `fopencookie` under a real lock, not an elided one.
+
+The remaining elision sites, including aliases and their callers, are:
+
+- `with_output!` and `HeldFile`: `fputc`, `putc`, `putchar`, `fputs`,
+  `puts`, `fwrite`. `with_lock!`: `fgetc`, `getc`, `getchar`, `fgets`,
+  `fread`. These include `getw` and `putw` through block I/O. The possible
+  backends are descriptor I/O (private plain system calls, with a terminal
+  probe on the first stdout write) and fixed `fmemopen` storage. Buffers
+  are static, in the allocation made before `link`, or supplied by the
+  caller. Starting I/O neither allocates nor asks the caller to fill one.
+- `locked`: `ungetc`, `ferror`, `feof`, `clearerr`, `fileno`, `fflush`,
+  `fseek`/`fseeko`, `ftell`/`ftello`, `fgetpos`, `fsetpos`, `rewind`;
+  `fwide`, `fgetwc`/`getwc`/`getwchar`, `fputwc`/`putwc`/`putwchar`,
+  `ungetwc`, `fgetws`, `fputws`. They use the same backends, FILE fields,
+  positioning syscalls and local character conversion state.
+- `vfprintf`/`vfwprintf` and their frontends, `err`/`warn` output,
+  `psignal`/`psiginfo` and `perror`: formatting uses stack storage and
+  the same output path. There are no registered format handlers. Message
+  lookup reads existing locale maps. `vasprintf` allocates outside these
+  guards. Exit from `err` follows guard release.
+- `link` and `unlink` only change the list. `fflush(NULL)` (also `_flushlbf`)
+  visits the standard output streams and walks the list with per-stream
+  guards. `fclose` flushes and closes under guards, then unlinks and drops
+  those borrows before `free`. Exit takes real registry and stream locks.
+  The separate `system` lock covers signal setup, spawn without file
+  actions and wait; the command runs in a different process after exec.
+
+A genuinely unlocked entry needs the caller's exclusive right to this
+stream. It does not obtain one by observing `alone()`.
+
 ## Regular expressions
 
 The memory inside the engine is proved from the promises of the allocator (R5). The

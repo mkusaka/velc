@@ -784,6 +784,7 @@ fn growing<const W: usize>(
             // The program never saw the block.
             free(data.cast());
         } else {
+            crate::stream_lock::end_elision();
             slot.write(data);
             size.write(0);
         }
