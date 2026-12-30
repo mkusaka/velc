@@ -9,7 +9,7 @@ use velc_base::caller;
 use velc_base::errno;
 use vstd::prelude::*;
 mod scanner;
-use caller::{Room, string};
+use caller::{Cells, Room, string};
 #[cfg(verus_keep_ghost)]
 use caller::{lendable, place, pointing};
 type CodeUnit = u8;
@@ -97,35 +97,66 @@ pub unsafe extern "C" fn strtoumax(s: *const c_char,end: *mut *mut c_char,base: 
     unsafe { convert::<false>(s,end,base) }
 }
 
+/// Initialized bytes through the terminating zero, lent by the caller.
+#[inline(always)]
+pub closed spec fn decimal_input(s: *const c_char, view: Seq<u8>, cells: Cells<u8>) -> bool {
+    scanner::z(view) && caller::holds(cells, s as *mut u8, view.len() as int) &&
+        caller::valued(cells, view.len() as int) &&
+        forall|i: int| 0 <= i < view.len() ==> #[trigger] view[i] == cells.map[i].value()
+}
+
+spec fn decimal_bits(view: Seq<u8>, word: u64) -> bool {
+    exists|p: scanner::Prefix, stop: int|
+        scanner::prefix_ok(view, 10, p) && p.first <= stop < view.len() &&
+        #[trigger] scanner::good(view, p.first as int, stop, p.base) && scanner::digit(view[stop]) >= p.base &&
+        word == if stop == p.first { 0int } else {
+            let mag = scanner::magnitude(view, p.first as int, stop, p.base) % scanner::modulus();
+            if p.neg { scanner::negative_bits(mag) } else { mag }
+        }
+}
+
+/// Decimal subject sequence (zero if absent), narrowed like the Linux LP64 entry.
+#[inline(always)]
+pub closed spec fn decimal_result(view: Seq<u8>, r: i64, narrow: bool) -> bool {
+    exists|word: u64| #[trigger] decimal_bits(view, word) &&
+        r == if narrow { word as i32 as i64 } else { word as i64 }
+}
+
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.atoi")]
 /// # Safety
 /// `s` must be a readable, NUL-terminated C string.
-pub unsafe extern "C" fn atoi(s: *const c_char)->c_int
-    requires given(s,core::ptr::null_mut()),
+pub unsafe extern "C" fn atoi(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: c_int)
+    requires decimal_input(s, view, *bytes),
+    ensures decimal_result(view, r as i64, true),
 {
-    unsafe { simple(s) as c_int }
+    simple(s, Ghost(view), Tracked(bytes)) as c_int
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.atol")]
 /// # Safety
 /// `s` must be a readable, NUL-terminated C string.
-pub unsafe extern "C" fn atol(s: *const c_char)->c_long
-    requires given(s,core::ptr::null_mut()),
+pub unsafe extern "C" fn atol(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: c_long)
+    requires decimal_input(s, view, *bytes),
+    ensures decimal_result(view, r as i64, false),
 {
-    unsafe { simple(s) as c_long }
+    simple(s, Ghost(view), Tracked(bytes)) as c_long
 }
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.atoll")]
 /// # Safety
 /// `s` must be a readable, NUL-terminated C string.
-pub unsafe extern "C" fn atoll(s: *const c_char)->c_longlong
-    requires given(s,core::ptr::null_mut()),
+pub unsafe extern "C" fn atoll(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: c_longlong)
+    requires decimal_input(s, view, *bytes),
+    ensures decimal_result(view, r as i64, false),
 {
-    unsafe { simple(s) as c_longlong }
+    simple(s, Ghost(view), Tracked(bytes)) as c_longlong
 }
 
 /// The string of the C caller, and the right to read it.
@@ -181,11 +212,14 @@ unsafe fn report(err:i32,value:u64)->(r:u64) ensures r==value {
 }
 
 #[inline(always)]
-unsafe fn simple(s: *const c_char)->u64
-    requires pointing(s as *mut u8),
+fn simple(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: u64)
+    requires decimal_input(s, view, *bytes),
+    ensures decimal_bits(view, r),
 {
-    let (Ghost(view),Tracked(units)) = unsafe { associate(s as *const u8) };
-    scanner::scan(s as *const u8,10,false,true,Ghost(view),Tracked(&units)).value
+    let ghost data = s as *mut u8;
+    assert(place(data, 0) == data);
+    let tracked units = scanner::Units { cells: bytes, data, n: view.len() as int, from: 0 };
+    scanner::scan(s as *const u8, 10, false, true, Ghost(view), Tracked(&units)).value
 }
 }
 
@@ -305,6 +339,7 @@ fn a64_encode(w:u32)->(out:([u8;7],usize))
 
 const _: () = {
     assert!(size_of::<Ghost<int>>() == 0);
+    assert!(size_of::<Ghost<Seq<u8>>>() == 0);
     assert!(size_of::<Tracked<&caller::Cells<u8>>>() == 0);
 };
 

@@ -720,19 +720,28 @@
     "remaining": "Prove slot write frame, static alias call ABI and errno state transition."
   },
   {
-    "symbols": [
-      "atoi",
-      "atol",
-      "atoll"
-    ],
+    "symbols": ["atoi"],
     "classification": "checked-logic",
-    "anchors": [
-      "intparse::scanner::scan",
-      "intparse::simple"
-    ],
-    "property": "Base-ten maximal prefix, full modulo-2^64 recurrence including internal wrapping, and representable result in the valid C domain.",
-    "trust": "Readable input and byte bridge; overflow beyond the C domain is not a portable guarantee.",
-    "remaining": "Verify raw pointer binding and return narrowing against a C model."
+    "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoi"],
+    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed 32-bit result of narrowing the modulo word.",
+    "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+  },
+  {
+    "symbols": ["atol"],
+    "classification": "checked-logic",
+    "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atol"],
+    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed LP64 long result of narrowing the modulo word.",
+    "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+  },
+  {
+    "symbols": ["atoll"],
+    "classification": "checked-logic",
+    "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoll"],
+    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed long long result of narrowing the modulo word.",
+    "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
   },
   {
     "symbols": [
@@ -2780,7 +2789,7 @@
       "civil::publish_time"
     ],
     "property": "Day and month selection, decimal formatting and year field frame, including the length through the year terminator. Copying that many bytes terminates and preserves the unused suffix.",
-    "trust": "The caller lends the exclusive C buffer and readable date/time fields. The ordinary entry performs the raw borrow.",
+    "trust": "Both calls need readable date/time fields. asctime_r borrows the caller's exclusive output; asctime borrows the static output, which concurrent calls must not share. The raw borrow is ordinary Rust.",
     "remaining": "Prove the complete string concatenation and entry pointer loans."
   },
   {
@@ -8604,12 +8613,19 @@
     "remaining": "Refine physical raw pointer range; no network semantics."
   },
   {
-    "symbols": [
-      "ns_initparse",
-      "ns_parserr",
-      "ns_skiprr",
-      "_ns_flagdata"
+    "symbols": ["ns_initparse"],
+    "classification": "checked-logic",
+    "anchors": [
+      "net_unit::wire_records::header",
+      "net_unit::wire_records::layout",
+      "net_unit::wire_records::publish_sections"
     ],
+    "property": "Header fields and section layout are checked; bounded publication writes the known section pointers or null for empty sections and preserves the untouched suffix.",
+    "trust": "The C caller supplies the initialized message and disjoint writable handle. Ordinary Rust borrows the section fields and stores the other results.",
+    "remaining": "Verify the entry pointer loans and the other stores into the C handle."
+  },
+  {
+    "symbols": ["ns_parserr", "ns_skiprr", "_ns_flagdata"],
     "classification": "checked-logic",
     "anchors": [
       "net_unit::wire_records::flags",
@@ -8621,13 +8637,11 @@
       "net_unit::wire::decode16",
       "net_unit::wire::decode32",
       "net_unit::wire_records::parse",
-      "net_unit::wire_records::layout",
-      "net_unit::wire_records::publish_sections",
       "net_unit::wire_records::tail"
     ],
-    "property": "Exact section/index admission, field extraction and record cursor limits. Section publication terminates, writes the known section pointers or null for empty sections, and preserves the untouched suffix.",
-    "trust": "The C caller's message, handle and record; ordinary Rust borrows the section fields and stores the other results.",
-    "remaining": "Verify the entry pointer loans and the other stores into the C structures."
+    "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
+    "trust": "The C caller's message, handle and record; ordinary Rust stores the results field by field.",
+    "remaining": "Verify the entry pointer loans and the record stores into the C structures."
   },
   {
     "symbols": [

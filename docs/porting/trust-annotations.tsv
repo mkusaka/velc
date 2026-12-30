@@ -1893,15 +1893,12 @@ crates/velc-intparse/src/standalone.rs:strtoull:unsafe-block:09a7139041	b132810d
 crates/velc-intparse/src/standalone.rs:strtoumax:unsafe-fn:842b0a9427	7332d4958e	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
 crates/velc-intparse/src/standalone.rs:strtoumax:unchecked-attribute:7332d4958e	7332d4958e	D	boundary: linker	none		high	reading	Verus does not look at no_mangle and link_section, which only give the function its name and section
 crates/velc-intparse/src/standalone.rs:strtoumax:unsafe-block:09a7139041	7332d4958e	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atoi:unsafe-fn:39eafbd40e	3262956d76	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atoi:unchecked-attribute:3262956d76	3262956d76	D	boundary: linker	none		high	reading	Verus does not look at no_mangle and link_section, which only give the function its name and section
-crates/velc-intparse/src/standalone.rs:atoi:unsafe-block:5f32bc26ec	3262956d76	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atol:unsafe-fn:c513a36b15	781c9aef95	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atol:unchecked-attribute:781c9aef95	781c9aef95	D	boundary: linker	none		high	reading	Verus does not look at no_mangle and link_section, which only give the function its name and section
-crates/velc-intparse/src/standalone.rs:atol:unsafe-block:86dce134f5	781c9aef95	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atoll:unsafe-fn:29fce39d14	c9f6dd85a1	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atoll:unchecked-attribute:c9f6dd85a1	c9f6dd85a1	D	boundary: linker	none		high	reading	Verus does not look at no_mangle and link_section, which only give the function its name and section
-crates/velc-intparse/src/standalone.rs:atoll:unsafe-block:8b8b487b60	c9f6dd85a1	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
+crates/velc-intparse/src/standalone.rs:atoi:unsafe-fn:b70b3df804	c69b992587	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
+crates/velc-intparse/src/standalone.rs:atoi:unchecked-attribute:c69b992587	c69b992587	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
+crates/velc-intparse/src/standalone.rs:atol:unsafe-fn:6d6bb6947c	bda4cd5522	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
+crates/velc-intparse/src/standalone.rs:atol:unchecked-attribute:bda4cd5522	bda4cd5522	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
+crates/velc-intparse/src/standalone.rs:atoll:unsafe-fn:4c8c805a1f	7f2e04fc10	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
+crates/velc-intparse/src/standalone.rs:atoll:unchecked-attribute:7f2e04fc10	7f2e04fc10	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
 crates/velc-intparse/src/standalone.rs:associate:unsafe-fn:ea9acb104e	8b7a6e159c	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
 crates/velc-intparse/src/standalone.rs:associate:unsafe-block:bfcce1ce91	8b7a6e159c	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
 crates/velc-intparse/src/standalone.rs:store_end:unsafe-fn:20fec50f17	cd51ed2cf4	D	boundary: C caller, whose promise the contract states	C caller		high	reading	takes the right to one pointer from `lend`; the store is proved
@@ -1911,8 +1908,6 @@ crates/velc-intparse/src/standalone.rs:convert:unsafe-block:80f330e6ac	f310daee5
 crates/velc-intparse/src/standalone.rs:convert:unsafe-block:826fba2086	f310daee55	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function, and stores errno
 crates/velc-intparse/src/standalone.rs:convert:unsafe-block:e1f26eb900	f310daee55	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function, and stores errno
 crates/velc-intparse/src/standalone.rs:report:unsafe-fn:100df67740	8073c523c1	B	verus: a contract on __errno_location states it	none		high	reading	the runtime owns one errno slot for each thread
-crates/velc-intparse/src/standalone.rs:simple:unsafe-fn:a9152784f5	aaf265060f	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:simple:unsafe-block:80f330e6ac	aaf265060f	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
 crates/velc-thread/src/jump.rs:kernel_mask:unsafe-fn:f8327bfe1d	33ccc45666	D	boundary: kernel	none		high	reading	rt_sigprocmask with 8 bytes; one pointer is null and the other is the mask in the buffer
 crates/velc-thread/src/jump.rs:kernel_mask:external-body:33ccc45666	33ccc45666	D	boundary: kernel	none		high	reading	rt_sigprocmask with 8 bytes; one pointer is null and the other is the mask in the buffer
 crates/velc-thread/src/jump.rs:kernel_mask:unsafe-block:54ae2fb83d	33ccc45666	D	boundary: kernel	none		high	reading	rt_sigprocmask with 8 bytes; one pointer is null and the other is the mask in the buffer
