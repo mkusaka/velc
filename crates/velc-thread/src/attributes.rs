@@ -453,12 +453,12 @@ fn stack_default(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (stack: usize)
     ensures 131072 <= stack <= 8388608,
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
-    let (address, count, step) = (auxv::find(3).0, auxv::find(5).0, auxv::find(4).0);
+    let (phdr_addr, count, step) = (auxv::find(3).0, auxv::find(5).0, auxv::find(4).0);
     let mut stack: usize = 131072;
-    if address == 0 || step != 56 || count > u16::MAX as usize { return stack; }
+    if phdr_addr == 0 || step != 56 || count > u16::MAX as usize { return stack; }
     let n = table_bytes(count);
-    if address.checked_add(n).is_none() { return stack; }
-    let data = vstd::raw_ptr::with_exposed_provenance::<u8>(address, headers);
+    if phdr_addr.checked_add(n).is_none() { return stack; }
+    let data = vstd::raw_ptr::with_exposed_provenance::<u8>(phdr_addr, headers);
     proof { caller::layouts(); }
     // SAFETY: AT_PHDR and AT_PHNUM describe the mapped ELF64 table (E7).
     let cells = unsafe { caller::show(data, n) };
