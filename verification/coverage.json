@@ -4020,18 +4020,29 @@
   },
   {
     "symbols": [
+      "pthread_spin_unlock"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::spin_give_back",
+      "thread_sync_extra::pthread_spin_unlock"
+    ],
+    "property": "The entry gives back the unique holder of this word with one release store and returns zero.",
+    "trust": "A live initialized lock, that the caller is its owner and has seen the word, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
+    "remaining": "That the lock and the unlock of a C program hand over the same right is not proved across the two calls, nor is the order of what the lock protects."
+  },
+  {
+    "symbols": [
       "pthread_spin_destroy",
       "pthread_spin_init",
       "pthread_spin_lock",
-      "pthread_spin_trylock",
-      "pthread_spin_unlock"
+      "pthread_spin_trylock"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread_sync_extra::spin_wait",
       "thread_sync_extra::spin_try",
-      "thread_sync_extra::spin_give_back",
-      "thread_sync_extra::pthread_spin_unlock"
+      "thread_sync_extra::spin_give_back"
     ],
     "property": "Every interleaving of the atomic operations keeps at most one owner; a lock and a successful trylock return as that owner.",
     "trust": "A live initialized lock, unlock only by the owner, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
@@ -4039,9 +4050,21 @@
   },
   {
     "symbols": [
+      "pthread_barrier_init"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::barrier_limit",
+      "thread_sync_extra::pthread_barrier_init"
+    ],
+    "property": "Checked count and attribute: an error leaves the object as it is; success writes all eight words, with the shared limit word of musl.",
+    "trust": "The C caller lends a writable aligned object that nobody else uses, and a readable attribute or null.",
+    "remaining": "No proof of the lifetime of the object between the calls. The rounds that use it belong to pthread_barrier_wait."
+  },
+  {
+    "symbols": [
       "call_once",
       "pthread_barrier_destroy",
-      "pthread_barrier_init",
       "pthread_barrier_wait",
       "pthread_once"
     ],
@@ -4051,7 +4074,6 @@
       "thread_sync_extra::registered",
       "thread_sync_extra::told",
       "thread_sync_extra::next_phase",
-      "thread_sync_extra::pthread_barrier_init",
       "thread_sync_extra::barrier_limit",
       "thread_sync_extra::barrier_route",
       "thread_sync_extra::barrier_wake",
@@ -7832,17 +7854,27 @@
   },
   {
     "symbols": [
-      "getpagesize",
-      "getdtablesize"
+      "getpagesize"
     ],
     "classification": "checked-logic",
     "anchors": [
       "confquery::getpagesize",
-      "confquery::page_size",
+      "confquery::page_size"
+    ],
+    "property": "The entry proves a positive result: the page size of the startup vector, or the native default.",
+    "trust": "Validated auxv.",
+    "remaining": "No kernel/loader proof for the origin of the startup vector."
+  },
+  {
+    "symbols": [
+      "getdtablesize"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "confquery::table_limit"
     ],
-    "property": "Verified native page default/narrowing and saturated descriptor soft limit.",
-    "trust": "Validated auxv, Linux resource syscall and native preexisting getrlimit.",
+    "property": "Verified saturated descriptor soft limit.",
+    "trust": "Linux resource syscall and native preexisting getrlimit.",
     "remaining": "No kernel/loader proof for resource data origin."
   },
   {
@@ -9477,14 +9509,29 @@
   },
   {
     "symbols": [
-      "pthread_getattr_default_np",
+      "pthread_getattr_default_np"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread::attributes::init_thread",
+      "thread::attributes::live_defaults",
+      "thread::attributes::default_parts",
+      "thread::attributes::stack_default",
+      "thread::attributes::initialized_image",
+      "c::pthread::write_defaults",
+      "c::pthread::pthread_getattr_default_np"
+    ],
+    "property": "For every atomic snapshot of the defaults the entry writes a complete typed pthread_attr_t, including all reserved words, and returns zero.",
+    "trust": "The caller supplies an exclusive writable destination; mapped ELF program headers and auxiliary vector (E7).",
+    "remaining": "Prove atomic history and OS stack mapping composition; startup DSO-specific defaults are not added."
+  },
+  {
+    "symbols": [
       "pthread_setattr_default_np"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread::attributes::init_thread",
-      "c::pthread::pthread_getattr_default_np",
-      "c::pthread::write_defaults",
       "thread::attributes::live_defaults",
       "thread::attributes::normal_default",
       "thread::attributes::default_parts",

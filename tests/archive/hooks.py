@@ -20,6 +20,7 @@ import concurrent.futures as futures
 import os
 import pathlib
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -98,9 +99,17 @@ def query_links(queries):
 
 
 def names(path):
-    """The exact defined and undefined names of a file. A name may contain spaces."""
-    return tuple(set(subprocess.run([*NM, kind, "-j", path], check=True, capture_output=True, text=True).stdout.splitlines())
-                 for kind in ("--defined-only", "--undefined-only"))
+    """The exact defined and undefined names of a file, from its symbol table: a name may contain any byte but zero."""
+    blob = path.read_bytes()
+    (at,), (size, count) = struct.unpack_from("<Q", blob, 40), struct.unpack_from("<HH", blob, 58)
+    heads = [struct.unpack_from("<IIQQQQIIQQ", blob, at + size * i) for i in range(count)]
+    (table,) = [h for h in heads if h[1] == 2]
+    strings = heads[table[6]][4]
+    found = set(), set()
+    for name, info, _, shndx, _, _ in struct.iter_unpack("<IBBHQQ", blob[table[4]:table[4] + table[5]]):
+        if name and info & 15 not in (3, 4):  # neither a section nor a file
+            found[not shndx].add(blob[strings + name:blob.index(b"\0", strings + name)].decode())
+    return found
 
 
 def release_link(name, defined, undefined):
@@ -149,6 +158,11 @@ def main():
         if not a.wrong:
             if "main" not in names(a.lib / "crt1.o")[1] or "main" not in names(work / "main.o")[0]:
                 bad.append("main was NOT found as undefined in crt1.o and defined in main.o")
+            # Another name with main on a line of its own is no definition of main.
+            (work / "other.o").write_bytes(writer.emit(machine, 0, [(text, []), (note, [])], {
+                "other": writer.Symbol("other\nmain", 1, 2, 0, 1, 0, len(ret)), "main": writer.Symbol("main", 2, 0, 0, 0, 0, 0)}))
+            if names(work / "other.o") != ({"other\nmain"}, {"main"}):
+                bad.append("a name with a line break was NOT kept whole")
             if release_link("mtx_unlock", {"mtx_unlock"}, {"release_listed"}) or release_link("pthread_create", set(), {"release_listed"}):
                 bad.append("an undefined release path was NOT refused")
 
