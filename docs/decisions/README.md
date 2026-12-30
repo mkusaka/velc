@@ -69,3 +69,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0053 Compose two provers at the packed decoder state](0053-decoder-proof-split.md) | Adopted | Lean proves the pending marker, Prusti the bounds and status of the multibyte decoder. |
 | 2026-12-31 | [0054 Check executable ownership projections with Kani](0054-kani-ownership-leaves.md) | Adopted | Eight bodies of search, alloc and lock, compared with snapshots taken before the call. |
 | 2026-12-31 | [0055 Compare two loaded-block masks with scalar predicates](0055-loaded-block-masks.md) | Adopted | Z3 finds no difference over all bytes and keys; the instruction lift is by hand. |
+| 2026-12-31 | [0056 Check ranked single-thread memory effects with Kani](0056-kani-base-state.md) | Adopted | Five leaves of `velc-base` that read or write one cell; part of the core suite. |
