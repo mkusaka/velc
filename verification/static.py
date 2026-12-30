@@ -707,7 +707,7 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "allocator::eight allocator::row allocator::obtain allocator::allocate allocator::allocate_zeroed allocator::retire allocator::block_for allocator::zeros "
          "allocator::aligned_block allocator::malloc allocator::free allocator::realloc allocator::malloc_usable_size pool::Right::lend pool::Right::knows pool::Right::accept pool::slot_fits "
          "pool::Geometry::new pool::State::empty pool::State::map_slab pool::State::take pool::State::put pool::Class::new pool::Class::configured pool::Class::acquire "
-         "pool::Class::release pool::fresh pool::publish pool::lane_hint pool::save_hint pool::acquire pool::search resize_tx::capacity resize_tx::keep_in_place "
+         "pool::Class::release pool::fresh pool::publish pool::lane_hint pool::read_hint pool::save_hint pool::acquire pool::search resize_tx::capacity resize_tx::keep_in_place "
          "resize_tx::grown_extent resize_tx::grow resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
          "plan::padding plan::place plan::requested_alignment plan::power_of_two plan::multiple pool_logic::slot_holds pool_logic::route "
          "pool_logic::range pool_logic::slot_of pool_logic::product pool_logic::resize_size pool_logic::bank_count pool_logic::bank_index "

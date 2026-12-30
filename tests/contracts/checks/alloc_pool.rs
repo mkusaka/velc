@@ -18,10 +18,11 @@ check!(berths, 1000, |d| {
     let tier = Tier::new(ghost());
     for lane in 0..4 {
         let hint = &tier.hot[lane];
-        ensure!(hint.load(Ordering::Relaxed) ^ lane == lane);
+        let tagged = tier.hot[0].load(Ordering::Relaxed);
+        ensure!(read_hint(hint, lane, tagged) == lane);
         let bank = d.size(0, BANKS - 1);
-        save_hint(hint, lane, 0, bank);
-        ensure!(hint.load(Ordering::Relaxed) ^ lane == bank);
+        save_hint(hint, lane, tagged, bank);
+        ensure!(read_hint(hint, lane, tier.hot[0].load(Ordering::Relaxed)) == bank);
     }
     ensure!(tier.extra.iter().all(|b| b.look().is_none()));
     let i = d.size(0, tier.extra.len() - 1);

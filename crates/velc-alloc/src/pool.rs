@@ -557,6 +557,11 @@ fn lane_hint(word: usize, lane: usize) -> (r: usize)
 }
 
 #[inline(always)]
+fn read_hint(cell: &AtomicUsize, lane: usize, tagged: usize) -> usize {
+    if lane == 0 { pool_logic::hint_bank(tagged) } else { lane_hint(cell.load(Ordering::Relaxed), lane) }
+}
+
+#[inline(always)]
 fn save_hint(cell: &AtomicUsize, lane: usize, tagged: usize, b: usize)
     requires b < 128,
 {
@@ -592,7 +597,7 @@ fn search(size: usize, index: usize, tagged: usize) -> (r: Option<(*mut u8, Trac
     let layout = &layouts[index];
     let lane = if tagged >= BANKS { pool_logic::stripe_lane(task()) } else { 0 };
     let hint = &tier.hot[lane];
-    let hot = if lane == 0 { pool_logic::hint_bank(tagged) } else { lane_hint(hint.load(Ordering::Relaxed), lane) };
+    let hot = read_hint(hint, lane, tagged);
     let count = pool_logic::bank_count(layout.stride - SLOT_OFFSET);
     if hot >= count { return None; }
     let mut vacant = None;
