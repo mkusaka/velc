@@ -318,6 +318,7 @@ pub fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut 
         order is Release,
     ensures
         final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
+        noted(*old(p), *final(p), order),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
         moored(*final(eyes)),
     opens_invariants none

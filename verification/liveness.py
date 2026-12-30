@@ -26,7 +26,8 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12,
+          "barrier_round": 12}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -77,6 +78,10 @@ ROWS = [
     ("vm", f"{HERE}/vm.rs", ".and(read_zero(seen).weak_fairness(()))", ""),
     # Completed demand must not oblige a second observation on an idle suffix.
     ("vm", f"{HERE}/vm.rs", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0", "s.inside == 0 && s.asleep == 0"),
+    # A filled barrier never publishes its phase, wakes sleepers, or drains its count.
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(publish().weak_fairness(()))", ""),
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(wake_phase().weak_fairness(()))", ""),
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(leave().weak_fairness(()))", ""),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
@@ -112,6 +117,9 @@ EXPECTED_FAILURES = {
     ("vm", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, steady(), due, ready(seen));"),
     ("vm", ".and(read_zero(seen).weak_fairness(()))"): ("precondition not satisfied", "read_zero(seen).wf1((), spec, steady(), pending, observed_after(seen));"),
     ("vm", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0"): ("precondition not satisfied", "once_then_idle(e, read_zero(0), 5);"),
+    ("barrier_round", ".and(publish().weak_fairness(()))"): ("precondition not satisfied", "publish().wf1((), spec, next::<Cycle>(), q, reached(epoch));"),
+    ("barrier_round", ".and(wake_phase().weak_fairness(()))"): ("precondition not satisfied", "wake_phase().wf1((), spec, next::<Cycle>(), pending, done);"),
+    ("barrier_round", ".and(leave().weak_fairness(()))"): ("precondition not satisfied", "leave().wf1((), spec, next::<Cycle>(), left(epoch, k), left(epoch, (k - 1) as nat));"),
 }
 
 
@@ -177,7 +185,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix="liveness-") as scratch:
             tree = pathlib.Path(scratch)
             shutil.copytree(ROOT / HERE, tree / HERE)
-            for crate in ("lock", "sem", "wait"):
+            crates = ("lock", "thread_sync_extra") if name == "barrier_round" else ("lock", "sem", "wait")
+            for crate in crates:
                 shutil.copytree(ROOT / f"crates/velc-{crate}/src", tree / f"crates/velc-{crate}/src")
             text = (tree / file).read_text()
             if text.count(right) != 1:
