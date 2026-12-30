@@ -221,14 +221,22 @@ fn class_name(p: &[u8]) -> (name: [u8; 16])
     requires p.len() <= 15,
     ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
 {
-    let name = [
-        at(p, 0), at(p, 1), at(p, 2), at(p, 3),
-        at(p, 4), at(p, 5), at(p, 6), at(p, 7),
-        at(p, 8), at(p, 9), at(p, 10), at(p, 11),
-        at(p, 12), at(p, 13), at(p, 14), 0,
-    ];
+    let name = if 5 <= p.len() && p.len() <= 6 {
+        // Every standard class name has one of these two lengths.
+        [
+            *caller::at(p, 0), *caller::at(p, 1), *caller::at(p, 2), *caller::at(p, 3),
+            *caller::at(p, 4), at(p, 5), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ]
+    } else {
+        [
+            at(p, 0), at(p, 1), at(p, 2), at(p, 3),
+            at(p, 4), at(p, 5), at(p, 6), at(p, 7),
+            at(p, 8), at(p, 9), at(p, 10), at(p, 11),
+            at(p, 12), at(p, 13), at(p, 14), 0,
+        ]
+    };
     assert forall|i: int| 0 <= i < 16 implies #[trigger] name@[i] == padded_byte(p@, i) by {
-        if i == 15 { assert(padded_byte(p@, i) == 0); }
+        if i == 15 || (p.len() <= 6 && i >= 6) { assert(padded_byte(p@, i) == 0); }
     }
     name
 }
