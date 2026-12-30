@@ -1,0 +1,7 @@
+// musl 1.2.6 multibyte/internal.c: C/D select a five-bit lead payload.
+// The suffix has prefix 10, so its payload is a base-64 digit.
+#[prusti_contracts::requires(a >= 0xc2 && a / 32 == 6)]
+#[prusti_contracts::ensures(match result {
+    None => b / 64 != 2,
+    Some(ch) => b / 64 == 2 && ch == 64 * (a % 32) as u32 + (b % 64) as u32,
+})]
