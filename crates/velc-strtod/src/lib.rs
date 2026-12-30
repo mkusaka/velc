@@ -1597,7 +1597,7 @@ fn scale_window(low:u128,high:u64)->(r:(u128,u32,bool))
 }
 
 // The same three-word cut works at the top of a longer coefficient.
-#[inline(always)]
+#[inline(never)]
 fn scale_coefficient(d:&[u64],used:usize)->(r:(u128,u32,bool))
     requires used<=d@.len(),3<=d@.len()<=72
     ensures ({
@@ -3702,7 +3702,12 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let min_sub = (f.emin - f.frac as i32) as i64;
     // Suppressed conversions have their own policy for exact integers and flags.
     if narrow && !a.hex && !a.sticky {
-        let w = scale_coefficient(&a.n.d, a.n.n);
+        let w = if a.n.n <= 2 {
+            let low = u128::from(a.n.d[0]) | (u128::from(a.n.d[1]) << 64);
+            scale_window(low, 0)
+        } else {
+            scale_coefficient(&a.n.d, a.n.n)
+        };
         let to = super::scaled::Format {
             bits: f.frac as i32 + 1,
             emin: min_sub as i32,
