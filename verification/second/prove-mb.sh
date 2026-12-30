@@ -7,6 +7,7 @@ cargo test --quiet --locked --manifest-path source/Cargo.toml
 cargo build --quiet --locked --manifest-path source/Cargo.toml
 exporter=$CARGO_TARGET_DIR/debug/velc-second-source
 shipped=../../crates/velc-mb/src/lib.rs
+scope=${1:-leaves}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 stage() {
@@ -16,20 +17,27 @@ stage() {
         "$exporter" "$shipped" "$name"
     done
 }
-if [[ ${1:-} == decode ]]; then
-    # The sole trusted Prusti contract is proved from this same Rust source by
-    # Aeneas/Lean. Failure of the theorem or either control stops this run.
-    marker_source=$(sha256sum "$shipped")
-    bash prove-marker.sh
-    printf '%s\n' "$marker_source" | sha256sum --check
-    python3 stage-decode.py "$exporter" "$shipped" "$tmp/decode.rs"
-else
-    stage > "$tmp/checked.rs"
-    "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
-    "$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
-    cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
-    echo 'PASS checked Rust matches shipped two and three'
-fi
+case $scope in
+    decode)
+        # The sole trusted Prusti contract is proved from this same Rust source by
+        # Aeneas/Lean. Failure of the theorem or either control stops this run.
+        marker_source=$(sha256sum "$shipped")
+        bash prove-marker.sh
+        printf '%s\n' "$marker_source" | sha256sum --check
+        python3 stage-decode.py "$exporter" "$shipped" "$tmp/checked.rs"
+        ;;
+    dns-windows)
+        python3 stage-dns-windows.py "$exporter" "$tmp/checked.rs"
+        ;;
+    leaves)
+        stage > "$tmp/checked.rs"
+        "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
+        "$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
+        cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+        echo 'PASS checked Rust matches shipped two and three'
+        ;;
+    *) echo "unknown proof scope: $scope" >&2; exit 2 ;;
+esac
 
 cd "$tmp"
 archive=prusti-release-ubuntu-latest.zip
@@ -44,14 +52,14 @@ export PRUSTI_CHECK_OVERFLOWS=true
 check() {
     "$compiler" --edition=2024 --crate-type=lib --crate-name=second_mb -A dead_code "$1"
 }
-if [[ ${1:-} == decode ]]; then
+if [[ $scope == decode ]]; then
     export PRUSTI_ENCODE_BITVECTORS=true
-    check decode.rs
+fi
+check checked.rs
+if [[ $scope == decode ]]; then
     echo 'PASS decoder bounds and status contracts, using the Lean-checked pack contract'
-    mv decode.rs checked.rs
 else
-    check checked.rs
-    echo 'PASS verified both multibyte leaves'
+    echo "PASS verified $scope"
 fi
 
 wrong() {
@@ -85,13 +93,20 @@ PY
     fi
     echo "PASS proof refused: $name"
 }
-if [[ ${1:-} == decode ]]; then
-    wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
-    wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
-    wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
-else
-    wrong two_body 'b<=191' 'b<191'
-    wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
-    wrong three_body 'v>=0x800' 'v>0x800'
-    wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
-fi
+case $scope in
+    decode)
+        wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
+        wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
+        wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
+        ;;
+    dns-windows)
+        wrong dns_name_body 'k<=n-p' 'k<n-p' '#[prusti_contracts::ensures(result == (p as u128'
+        wrong dns_record_spec 'end as u128 == at as u128 + len as u128' 'end as u128 == at as u128 + len as u128 + 1' '#[prusti_contracts::ensures(match result { Some(end) =>'
+        ;;
+    leaves)
+        wrong two_body 'b<=191' 'b<191'
+        wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
+        wrong three_body 'v>=0x800' 'v>0x800'
+        wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
+        ;;
+esac

@@ -1,0 +1,38 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+// musl 1.2.6 dn_skipname.c: a forward step stays in the message exactly
+// when the step's mathematical end is at or before the message end.
+#[prusti_contracts::requires(p <= n)]
+#[prusti_contracts::ensures(result == (p as u128 + k as u128 <= n as u128))]
+// shipped wire_names octets
+
+// ns_skiprr in musl 1.2.6 accepts a field ending exactly at eom. Widen the
+// arithmetic in the specification so even an oversized request has an end.
+#[prusti_contracts::ensures(match result { Some(end) =>
+    end as u128 == at as u128 + len as u128 && end <= limit,
+    None => at as u128 + len as u128 > limit,
+})]
+// shipped wire_records advance
+
+// The question ends with two 16-bit fields (type and class). A resource
+// record additionally has a 32-bit lifetime and a 16-bit payload length.
+#[prusti_contracts::ensures(question ==> result == 2 + 2)]
+#[prusti_contracts::ensures(!question ==> result == 2 + 2 + 4 + 2)]
+// shipped wire_records header_len
+
+#[prusti_contracts::ensures(match result {
+    Some(end) => end <= limit &&
+        ((question && end as u128 == name_end as u128 + 4) ||
+         (!question && end as u128 == name_end as u128 + 10)),
+    None => (question && name_end as u128 + 4 > limit) ||
+            (!question && name_end as u128 + 10 > limit),
+})]
+// shipped wire_records record_start
+
+// The next record starts immediately after the complete RDATA window.
+#[prusti_contracts::ensures(match result {
+    Some(end) => end as u128 == data as u128 + length as u128 && end <= limit,
+    None => data as u128 + length as u128 > limit,
+})]
+// shipped wire_records next_record
