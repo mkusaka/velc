@@ -1,4 +1,6 @@
-# Model the x86-64 comparison masks at the assembly boundary
+# 0045: Model the x86-64 comparison masks at the assembly boundary
+
+**2026-12-31 · Adopted**
 
 ## Context
 

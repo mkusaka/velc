@@ -56,3 +56,6 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0040 Keep Alive2 for small LLVM-only refinements](0040-alive2-ctype.md) | Adopted | On-demand check of three loop-free AArch64 functions; not MIR or assembly. |
 | 2026-12-31 | [0041 Put the owner word of a FILE lock first](0041-file-lock-owner-order.md) | Adopted | Reorder the two words of the lock; orders, depth and the outer FILE layout stay. |
 | 2026-12-31 | [0042 Use Stateright for the thread lifetime](0042-thread-lifetime-state-search.md) | Adopted | A typed Rust model of creator, worker, disposer and kernel, whose schedule the native test replays. |
+| 2026-12-31 | [0043 Check executable trusted leaves with Kani](0043-kani-trusted-leaves.md) | Adopted | Ten bodies that Verus assumes, over bounded inputs on both CPUs, with named wrong bodies. |
+| 2026-12-31 | [0044 Check the buffer and copy assumptions of stdio](0044-kani-stdio-memory.md) | Adopted | Six bodies over four-byte objects with every fitting window; errno and strerror are modeled. |
+| 2026-12-31 | [0045 Model the comparison masks at the assembly boundary](0045-x86-comparison-masks.md) | Adopted | Kani checks the wrappers over a model that native tests compare with SSE2 and AVX2. |

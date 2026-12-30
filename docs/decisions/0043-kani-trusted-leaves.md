@@ -1,4 +1,6 @@
-# Check executable Verus assumptions with Kani
+# 0043: Check executable Verus assumptions with Kani
+
+**2026-12-31 · Adopted**
 
 Verus assumes trusted bodies' contracts. Use Kani 0.69.0 and the pinned
 vstd to check the executable projections on native Linux AArch64 and

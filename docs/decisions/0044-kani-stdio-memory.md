@@ -1,4 +1,6 @@
-# Check stdio's buffer and raw-copy assumptions separately
+# 0044: Check stdio's buffer and raw-copy assumptions separately
+
+**2026-12-31 · Adopted**
 
 Execute the shipped bodies for the observable value and frame clauses in
 `buffer.rs` and `sink.rs`, and the returned address in `arguments::error_text`.

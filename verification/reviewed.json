@@ -9411,6 +9411,50 @@
   "verification/bounded/tmpfile.rs": {
     "sha256": "44d790be3a3986a091713880c1a29a63988f5658026ff728433f9e2184aa1277"
   },
+  "verification/bounded/trusted/base_auxv.rs": {
+    "erased_view_construction_sites": 2,
+    "harness_conditions": 1,
+    "sha256": "16d68190e8dc9b5b91f280aa5694d0d6b15a1c9646d3ec8a6b16ca3fc599453c"
+  },
+  "verification/bounded/trusted/base_caller.rs": {
+    "erased_view_construction_sites": 3,
+    "harness_conditions": 1,
+    "sha256": "b044851ae137d2c7d30bb1297647d8393db84ab0c5b48b2e5948cede0c133a29"
+  },
+  "verification/bounded/trusted/base_caller_native.rs": {
+    "sha256": "93bfc0ff2f12de4f6524b50b11c0d7926da3dea849c000fe7c6ab82b4775140a"
+  },
+  "verification/bounded/trusted/base_environment.rs": {
+    "erased_view_construction_sites": 2,
+    "harness_conditions": 1,
+    "sha256": "3e96bd23e08512db0decd031a13123fcea122b690daa4be97d869648ad1c1839"
+  },
+  "verification/bounded/trusted/check.py": {
+    "sha256": "89725304393165673ea8fefe67572c1ed45a943790f3260af36b07b700a2df41"
+  },
+  "verification/bounded/trusted/mem_compare.rs": {
+    "sha256": "75281dd73faafe0a1cf9e9c6f50096f8544a28a89899ab5c9d5464c965c70810"
+  },
+  "verification/bounded/trusted/native_x86_masks.rs": {
+    "sha256": "ede738673fe081efa12430af2a393f507590eee9923f8bbd732419ebe0ef0f0b"
+  },
+  "verification/bounded/trusted/rank.py": {
+    "sha256": "d9659da3d80148f9c11a86a4badcd3fafe1a6e5288d12a36b82f01d1e3425c89"
+  },
+  "verification/bounded/trusted/stdio_arguments.rs": {
+    "sha256": "7df50a33484263267449615e209e3d636ed7103dcb773bfd8182c3152c491d95"
+  },
+  "verification/bounded/trusted/stdio_buffer.rs": {
+    "erased_view_construction_sites": 6,
+    "sha256": "7590d91fe71ec605c989b87330c152a488bd5a3fe928283dfceda347ed72f098"
+  },
+  "verification/bounded/trusted/stdio_sink.rs": {
+    "erased_view_construction_sites": 1,
+    "sha256": "9f7af397547d01dcbf8a590aff48930dff7e1eecb354129594e4f208616056e2"
+  },
+  "verification/bounded/trusted/x86_masks.rs": {
+    "sha256": "818200af126ef368aeb38eafe4e6d7f070fa6fb0685ebf57404baaba191c64d7"
+  },
   "verification/bounded/vector.rs": {
     "sha256": "45d911c30651939dd134b0be1d9fc809690c6b3a0a7043941442d1e19bf463b5"
   },
