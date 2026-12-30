@@ -1013,7 +1013,7 @@ def relink_one(args, name, file, line, replacement, runner):
         code, text = quiet(command, bench.limit[command], tail=4096)
         print(text)
         diagnostic = (r"^csqrt: [1-9]\d* of \d+ blocks differ$" if name == "velc-math" else
-                      r"^FAIL a late import behind RELRO: velc ")
+                      r"^FAIL a late import behind RELRO: velc 1, musl [^\n]+\n +wanted 0; velc said 'protection:")
         return code != 1 or not re.search(diagnostic, text, re.M)
     finally:
         unit.close()
