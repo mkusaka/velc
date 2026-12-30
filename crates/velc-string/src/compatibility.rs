@@ -1,15 +1,24 @@
 //! Additional compatibility wrappers and GNU version ordering.
 use super::{extended::strtok_r, strchr, strcmp, strrchr};
+use crate::extent::Extent;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicPtr, Ordering};
+use vstd::prelude::*;
 
+verus! {
 /// # Safety
 /// s is readable through its terminating nul.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.index")]
-pub unsafe extern "C" fn index(s: *const c_char, c: c_int) -> *mut c_char {
-    unsafe { strchr(s, c) }
+unsafe extern "C" fn index(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires m.shows(s as *const u8, v), super::verified_scan::terminated(v),
+    ensures super::first(s, v, c, false, r),
+{
+    unsafe { strchr(s, c, Tracked(m), Ghost(v)) }
+}
 }
 
 /// # Safety
@@ -19,19 +28,33 @@ pub unsafe extern "C" fn rindex(s: *const c_char, c: c_int) -> *mut c_char {
     unsafe { strrchr(s, c) }
 }
 
+verus! {
 /// # Safety
 /// Both arguments are valid readable nul-terminated strings.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.strcoll")]
-pub unsafe extern "C" fn strcoll(a: *const c_char, b: *const c_char) -> c_int {
-    unsafe { strcmp(a, b) }
+unsafe extern "C" fn strcoll(a: *const c_char, b: *const c_char,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
+    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
+    ensures super::verified_scan::exact_compare(av, bv, usize::MAX, r, false),
+{
+    unsafe { strcmp(a, b, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
 }
 
 /// # Safety
 /// As strcoll; loc is a valid C locale handle. musl 1.2.6 uses byte ordering.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__strcoll_l"))]
-pub unsafe extern "C" fn strcoll_l(a: *const c_char, b: *const c_char, _: *mut c_void) -> c_int {
-    unsafe { strcmp(a, b) }
+unsafe extern "C" fn strcoll_l(a: *const c_char, b: *const c_char, _loc: *mut c_void,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
+    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
+    ensures super::verified_scan::exact_compare(av, bv, usize::MAX, r, false),
+{
+    unsafe { strcmp(a, b, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
+}
 }
 
 /// # Safety

@@ -2027,6 +2027,15 @@ ROWS = [
     ("velc-base", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
+    # The entry must pass the actual bound, lookup mode and operands to the scanner.
+    ("core", STRING + "lib.rs", "strlen", "LENGTH_LIMIT, Tracked(m)", "0, Tracked(m)"),
+    ("core", STRING + "verified_scan.rs", "find_first", "if b == c || (use_end && b == 0)", "if b == c"),
+    ("core", STRING + "lib.rs", "strnlen", "n, Tracked(m)", "usize::MAX, Tracked(m)"),
+    ("core", STRING + "lib.rs", "strchr", "find(s, c, false", "find(s, c, true"),
+    ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true", "find(s, c, false"),
+    ("core", STRING + "lib.rs", "strcmp", "usize::MAX, false, Tracked(ma)", "usize::MAX, true, Tracked(ma)"),
+    ("core", STRING + "lib.rs", "strncmp", "n, false, Tracked(ma)", "0, false, Tracked(ma)"),
+    ("core", MEM + "extra.rs", "memchr", "searching(&span, x, false)", "searching(&span, x, true)"),
     ("core", MEM + "extra.rs", "byte_position", "p.with_addr(", "core::ptr::null_mut::<c_void>().with_addr("),
     ("core", MEM + "extra.rs", "copy_through", "transfer_prefix(dst, src, count,",
      "transfer_prefix(dst, src, count.saturating_sub(1),"),
@@ -2959,6 +2968,10 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("core", MEM + "compare.rs", "skip_absent/1", "i += 4;", "i += 5;"),
+    ("core", STRING + "verified_scan.rs", "find_first", "if next == c || (use_end && next == 0)", "if next == c"),
+    ("core", STRING + "verified_scan.rs", "skip_equal/1", "if p != q || p == 0 { return k; }", "if p == 0 { return k; }"),
+    ("core", STRING + "length.rs", "length", "if _found { return stop; }", "if _found { return i; }"),
     ("velc-math", "trig80.rs", "tan_odd80", "    (n as u32)&1", "    ((n as u32)>>1)&1"),
     ("velc-math", "log80.rs", "small_log1p", "let r=(high & 0x7fff_ffff)<=0x3ffd_9400;", "let r=(high & 0x7fff_ffff)<=0x3ffd_9300;"),
     ("velc-math", "cbrt80.rs", "cube_plan", "let q=shifted/3;", "let q=shifted/2;"),

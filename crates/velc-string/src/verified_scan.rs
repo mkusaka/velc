@@ -84,8 +84,37 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
     ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
         nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
 {
-    let _ = (a, b, n);
-    0
+    // Amortize the limit check, not the loads: either view can end at any byte.
+    let mut i = 0usize;
+    while n - i >= 4
+        invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
+            i <= n, i <= av.len(), i <= bv.len(), same_prefix(av, bv, i as int, false),
+            nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
+        decreases n - i
+    {
+        let mut j = 0usize;
+        while j < 4
+            invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
+                i + 4 <= n, j <= 4, i + j <= av.len(), i + j <= bv.len(),
+                same_prefix(av, bv, i + j, false), nonnul_prefix(av, i + j), nonnul_prefix(bv, i + j),
+            decreases 4 - j
+        {
+            let k = i + j;
+            proof { within(av, n, k); within(bv, n, k); }
+            // SAFETY: the equal, nonzero prefix proves both bytes readable.
+            let p = unsafe { observe(a, k, Tracked(ma), Ghost(av)) };
+            let q = unsafe { observe(b, k, Tracked(mb), Ghost(bv)) };
+            if p != q || p == 0 { return k; }
+            proof {
+                assert(nonnul_prefix(av, k + 1));
+                assert(nonnul_prefix(bv, k + 1));
+                assert(same_prefix(av, bv, k + 1, false));
+            }
+            j += 1;
+        }
+        i += 4;
+    }
+    i
 }
 
 /// Which of the 16 bytes at `p` differ from those at `q` or are zero.
@@ -254,11 +283,17 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
         }
         crate::memory::unlikely();
     }
-    // SAFETY: the same readable views.
-    let mut i = unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) };
+    // A nonempty extent starts above zero, so SIZE_MAX cannot be reached.
+    let full = cfg!(target_arch = "x86_64") && n == usize::MAX;
+    proof { ma.bytes_of(); }
+    let mut i = if full || (cfg!(target_arch = "x86_64") && ignore_case) { 0 } else {
+        // SAFETY: the same readable views.
+        unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
+    };
     proof { assert(same_prefix(av, bv, i as int, ignore_case)); }
-    while i < n
-        invariant ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
+    while full || i < n
+        invariant full ==> av.len() < n,
+                  ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
                   same_prefix(av, bv, i as int, ignore_case),
                   nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
         decreases n - i
@@ -327,6 +362,23 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
             assert(no_match(view, c, i + 1));
         }
         i += 1;
+        // Arm already skipped whole blocks. On x86 fold a second probe into the loop.
+        #[cfg(target_arch = "x86_64")]
+        {
+            proof { within(view, usize::MAX, i); }
+            // SAFETY: the first probe found neither the key nor the terminator.
+            let next = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
+            if next == c || (use_end && next == 0) { return Some(i); }
+            if next == 0 {
+                proof { assert(first_match(view, c, use_end, None)); }
+                return None;
+            }
+            proof {
+                assert(nonnul_prefix(view, i + 1));
+                assert(no_match(view, c, i + 1));
+            }
+            i += 1;
+        }
     }
 }
 

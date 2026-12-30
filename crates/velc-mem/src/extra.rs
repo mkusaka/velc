@@ -126,14 +126,22 @@ unsafe fn copy_through(c: Span, x: c_int) -> (r: Through)
     let end = if i < n { byte_position(dst as *mut c_void, count) } else { null_mut() };
     Through { end, mem }
 }
-}
 
 /// # Safety
 /// Bytes through the first occurrence or n, whichever comes first, are readable, and
 /// nobody changes them during the call.
+#[allow(improper_ctypes_definitions)] // The right to the prefix is erased.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn memchr(s: *const c_void, x: c_int, n: usize) -> *mut c_void {
-    unsafe { searching(&lent(null_mut(), s.cast(), n), x, false) }
+unsafe extern "C" fn memchr(s: *const c_void, x: c_int, n: usize, Tracked(mem): Tracked<Memory>) -> (r: *mut c_void)
+    requires compare::searches(&Span { dst: s as *mut u8, src: s as *const u8, n, mem: Tracked(mem) }, x as u8),
+    ensures
+        r@.addr != 0 ==> r@.provenance == s@.provenance,
+        exists |i: usize| #[trigger] answer(&Span { dst: s as *mut u8, src: s as *const u8, n, mem: Tracked(mem) }, x as u8, false, i, r),
+{
+    let span = Span { dst: s as *mut u8, src: s as *const u8, n, mem: Tracked(mem) };
+    unsafe { searching(&span, x, false) }
+}
 }
 
 /// # Safety
