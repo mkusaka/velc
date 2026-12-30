@@ -152,6 +152,7 @@ impl Tagger<'_> {
     }
 
     /// Turns `node` into the catenation of `tag` and its old content.
+    #[inline(never)]
     fn place(&mut self, node: NodeId, tag: i32, before: bool) -> Result<(), i32> {
         let old = self.ast.add(self.ast.get(node)?.kind, 0)?;
         let leaf = self.ast.literal(TAG, tag, -1)?;
@@ -164,6 +165,7 @@ impl Tagger<'_> {
     }
 
     /// Uses the next tag in front of `node` for the pending ends.
+    #[inline(never)]
     fn tag_before(&mut self, node: NodeId) -> Result<(), i32> {
         if self.placing {
             self.place(node, self.tag, true)?;

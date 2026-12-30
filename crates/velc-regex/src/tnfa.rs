@@ -162,7 +162,7 @@ impl Tnfa {
     /// beginnings of what can follow it.
     fn connect(&mut self, ast: &Ast, root: NodeId, positions: &mut Positions) -> Result<(), i32> {
         // Every state gets room for as many transitions as it can have.
-        links(ast, root, |last, first| {
+        links(ast, root, &mut |last, first| {
             for from in last.of(&positions.all) {
                 let state = self.states.get_mut(from.state as usize).ok_or(SPACE)?;
                 state.len = state.len.checked_add(first.len).ok_or(SPACE)?;
@@ -189,7 +189,7 @@ impl Tnfa {
             backref: 0,
         };
         self.transitions = Buf::filled(total as usize, unused)?;
-        links(ast, root, |last, first| {
+        links(ast, root, &mut |last, first| {
             for i in last.indices() {
                 let mut previous = -1;
                 for j in first.indices() {
@@ -253,10 +253,12 @@ fn joined(pool: &mut Buf<u32>, one: Range, two: Range) -> Result<Range, i32> {
 
 /// Calls `link` with the last positions of every part and the first positions
 /// of what follows it, in the order that decides between equal paths.
+/// Counting and filling share the same traversal and fallible stack operations.
+#[inline(never)]
 fn links(
     ast: &Ast,
     root: NodeId,
-    mut link: impl FnMut(Range, Range) -> Result<(), i32>,
+    link: &mut dyn FnMut(Range, Range) -> Result<(), i32>,
 ) -> Result<(), i32> {
     let mut stack = Buf::new();
     stack.push(root)?;
