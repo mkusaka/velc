@@ -234,7 +234,55 @@ fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
         _ => false,
     }
 }
+verus! {
+spec fn ascii_literal(b: u8) -> bool {
+    0 < b < 128 && b != b'*' && b != b'?' && b != b'[' && b != b'\\'
+}
+
+spec fn matching_byte(p: Seq<u8>, s: Seq<u8>, i: int) -> bool {
+    &&& 0 <= i < p.len() && i < s.len()
+    &&& ascii_literal(p[i]) && p[i] == s[i]
+}
+
+// Stop before a token or character that must take the locale-aware path.
+#[inline(always)]
+fn literal_prefix(p: &[u8], s: &[u8]) -> (r: (usize, bool))
+    ensures r.0 <= p.len() && r.0 <= s.len(),
+        forall|i: int| 0 <= i < r.0 ==> #[trigger] matching_byte(p@, s@, i),
+        !matching_byte(p@, s@, r.0 as int),
+        r.1 == (r.0 < p.len() && r.0 < s.len()
+            && ascii_literal(p@[r.0 as int]) && 0 < s@[r.0 as int] < 128
+            && p@[r.0 as int] != s@[r.0 as int]),
+{
+    let mut i = 0;
+    while i < p.len() && i < s.len()
+        invariant i <= p.len() && i <= s.len(),
+            forall|j: int| 0 <= j < i ==> #[trigger] matching_byte(p@, s@, j),
+        decreases p.len() - i,
+    {
+        let b = *caller::at(p, i);
+        if b == 0 || b >= 128 || b == b'*' || b == b'?' || b == b'[' || b == b'\\' {
+            return (i, false);
+        }
+        let c = *caller::at(s, i);
+        if b != c {
+            return (i, c != 0 && c < 128);
+        }
+        assert(matching_byte(p@, s@, i as int));
+        i += 1;
+    }
+    (i, false)
+}
+}
 fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
+    if flags & FOLD == 0 {
+        let (n, miss) = literal_prefix(p, s);
+        if miss {
+            return false;
+        }
+        p = p.get(n..).unwrap_or(&[]);
+        s = s.get(n..).unwrap_or(&[]);
+    }
     loop {
         let (k, j) = token(p, flags);
         if k == Key::Bad {
@@ -255,6 +303,14 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
 /// start has more characters, so the piece fits nowhere.
 fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
     let mut pos = 0;
+    if flags & FOLD == 0 {
+        let (n, miss) = literal_prefix(p, s);
+        if miss {
+            return Ok(None);
+        }
+        pos = n;
+        p = p.get(n..).unwrap_or(&[]);
+    }
     while !p.is_empty() {
         let (k, j) = token(p, flags);
         let (c, n) = decode(s.get(pos..).unwrap_or(&[]));
@@ -272,6 +328,14 @@ fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
 fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     if flags & PERIOD != 0 && s.first() == Some(&b'.') && p.first() != Some(&b'.') {
         return false;
+    }
+    if flags & FOLD == 0 {
+        let (n, miss) = literal_prefix(p, s);
+        if miss {
+            return false;
+        }
+        p = p.get(n..).unwrap_or(&[]);
+        s = s.get(n..).unwrap_or(&[]);
     }
     loop {
         let (k, j) = token(p, flags);
