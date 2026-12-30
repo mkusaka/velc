@@ -1,6 +1,6 @@
 import DnsName
 
-open Aeneas Aeneas.Std
+open Aeneas Aeneas.Std Aeneas.Std.WP
 open dns_name
 
 -- dn_skipname in musl 1.2.6 checks each forward name step against end.
