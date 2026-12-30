@@ -953,6 +953,8 @@ ROWS = [
     ("stdio", "stdio.rs", "integer", "self.flags&(ZERO|LEFT)==ZERO && !precise", "self.flags&(ZERO|LEFT)==ZERO"),
     ("stdio", "stdio.rs", "integer", "base==8&&self.flags&ALT!=0", "false"),
     ("stdio", "stdio.rs", "integer", "z-inner,inner,digits", "z,inner,digits"),
+    ("stdio", "stdio.rs", "field", "out.repeat(b'0',zeros+1)?;", "out.repeat(b'0',zeros)?;"),
+    ("stdio", "stdio.rs", "field", "digits[0]==b'0'", "digits[0]==b'1'"),
     ("stdio", "stdio.rs", "field", "        out.bytes(prefix)?;\n        out.repeat(b'0',fill)?;", "        out.repeat(b'0',fill)?;\n        out.bytes(prefix)?;"),
     ("stdio", "stdio.rs", "given_precision", "if p<0 {None} else {Some(p as usize)},\n{if p<0 {None}", "if p<0 {None} else {Some(p as usize)},\n{if p<=0 {None}"),
     ("stdio", "stdio.rs", "word/1", "if limit<null.len() {head(null,limit)} else {null}", "null"),

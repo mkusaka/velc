@@ -128,7 +128,7 @@ def validate(known):
             direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
                       and k.removeprefix("velc::").split("::")[:-1] in
                       (["velc_runtime", "runtime"], ["velc_c", "complex"], ["velc_c", "signal"], ["memory"], ["memory", "extra"],
-                       ["strings"], ["strings", "compatibility"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"])]
+                       ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"])]
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             symbols[symbol] = {
