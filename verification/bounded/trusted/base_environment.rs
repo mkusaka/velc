@@ -9,7 +9,7 @@ fn byte<const N: usize>() {
     let idx = kani::any_where(|i: &usize| *i < N);
     // Text::bytes is the initialized string through its first zero.
     let r = unsafe { read_byte(text.as_ptr(), idx, Tracked::assume_new()) };
-    assert!(r == text[idx], "read_byte ensures");
+    kani::assert(r == text[idx], "read_byte ensures");
 }
 
 #[kani::proof]
@@ -30,7 +30,7 @@ fn entry<const N: usize>() {
     let idx = kani::any_where(|i: &usize| *i < N);
     // Vector::env omits the final null. The pointers are only read.
     let p = unsafe { record(vector.as_ptr(), idx, Tracked::assume_new()) };
-    assert!(if idx == N - 1 { p.is_null() } else { p == vector[idx] }, "record ensures");
+    kani::assert(if idx == N - 1 { p.is_null() } else { p == vector[idx] }, "record ensures");
 }
 
 #[kani::proof]

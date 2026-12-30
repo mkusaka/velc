@@ -10,7 +10,7 @@ fn slot<const N: usize>() {
     let i = kani::any_where(|i: &usize| *i < N);
     // Slots::bits represents all entries including the final null.
     let b = unsafe { present(vector.as_ptr(), i, Tracked::assume_new()) };
-    assert!(b == (i != N - 1), "present ensures");
+    kani::assert(b == (i != N - 1), "present ensures");
 }
 
 #[kani::proof]
@@ -37,7 +37,7 @@ fn pair<const N: usize>() {
     let i = kani::any_where(|i: &usize| *i < N);
     // Pairs::words includes AT_NULL, whose value must not be loaded.
     let r = unsafe { read_pair(words.as_ptr().cast(), i, Tracked::assume_new()) };
-    assert!(r.0 == tags[i] && (r.0 == 0 || r.1 == values[i]), "read_pair ensures");
+    kani::assert(r.0 == tags[i] && (r.0 == 0 || r.1 == values[i]), "read_pair ensures");
 }
 
 #[kani::proof]

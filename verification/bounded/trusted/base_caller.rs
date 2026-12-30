@@ -3,7 +3,7 @@ use super::*;
 fn slice<const N: usize>() {
     let bytes: [u8; N] = kani::any();
     let r = slice_of(bytes.as_ptr(), N, Tracked::assume_new());
-    assert!(r.len() == N && r == bytes, "slice_of ensures");
+    kani::assert(r.len() == N && r == bytes, "slice_of ensures");
 }
 
 #[kani::proof]
