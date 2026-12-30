@@ -227,6 +227,22 @@ impl State {
         }
     }
 
+    // Keep the lookup and its saved registers off the path for a mapped slab.
+    #[cold]
+    #[inline(never)]
+    fn map_slab(&mut self, size: usize, layouts: &[Geometry; 9], Ghost(shape): Ghost<Shape>) -> (ok: bool)
+        requires shape.sound(), old(self).valid(shape), old(self).base@.addr == 0, layouts[class_index(size)].fits(shape),
+        ensures final(self).valid(shape), ok ==> final(self).base@.addr != 0, !ok ==> *final(self) == *old(self),
+    {
+        let Some(index) = pool_logic::route(size) else { return false; };
+        let layout = &layouts[index];
+        let Ok((base, Tracked(slab))) = map(layout.slab) else { return false; };
+        self.geometry = *layout;
+        self.base = base;
+        proof { self.right.borrow_mut().slab = Some(slab); }
+        true
+    }
+
     /// A block of `class`. None if it has no slot or no memory.
     #[inline(always)]
     fn take(&mut self, class: &'static Class, size: usize, layouts: &[Geometry; 9]) -> (r: Option<(*mut u8, Tracked<Block>)>)
@@ -234,15 +250,7 @@ impl State {
         ensures final(self).valid(class.shape()), r matches Some(b) ==> class.gives(b.0, b.1@, size),
     {
         proof { use_type_invariant(class); }
-        if self.base.addr() == 0 {
-            // Derive the table address only on the existing mapping path, not on every hit.
-            let Some(index) = pool_logic::route(size) else { return None; };
-            let layout = &layouts[index];
-            let Ok((base, Tracked(slab))) = map(layout.slab) else { return None; };
-            self.geometry = *layout;
-            self.base = base;
-            proof { self.right.borrow_mut().slab = Some(slab); }
-        }
+        if self.base.addr() == 0 && !self.map_slab(size, layouts, Ghost(class.shape())) { return None; }
         let ghost before = *self;
         let ghost stride = class.shape().stride();
         let g = self.geometry;
@@ -276,16 +284,15 @@ impl State {
         let ghost i = block.origin->deed.key();
         assert(before.ids.live(i));
         assert(i * stride == stride * i) by (nonlinear_arith);
-        let g = self.geometry;
-        self.ids.put_address(self.base.addr(), data.addr(), g.stride, g.slots);
+        self.ids.put_address(self.base.addr(), data.addr(), self.geometry.stride, self.geometry.slots);
         proof {
             let other = choose|j: usize| before.ids.took(self.ids, j) && data@.addr == self.base@.addr + 32 + stride * j;
             assert(other == i) by (nonlinear_arith) requires stride * other == stride * i, stride > 0;
             self.right.borrow_mut().accept(block, self.base, before.ids, self.ids, class.shape());
         }
-        if class.trim && self.ids.reset_idle(g.slots) {
+        if class.trim && self.ids.reset_idle(self.geometry.slots) {
             let tracked slab = self.right.borrow_mut().slab.tracked_take();
-            unmap(self.base, g.slab, Tracked(slab));
+            unmap(self.base, self.geometry.slab, Tracked(slab));
             self.base = ptr::null_mut();
         }
     }
