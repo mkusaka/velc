@@ -937,7 +937,7 @@
     "sha256": "91f0140251dfa2dd8cced44fcbe319469f8c3e07e58ad94053cba862cda34d09"
   },
   "crates/velc-alloc/README.md": {
-    "sha256": "a8cb0f51faf04fcc3786f6ad2b1ad28ff87784a075beb087483ea8691d6f60ad"
+    "sha256": "4aa9dbb25905d2066b847f53246e96be413cd073d740adb6bb88cfe1443dc479"
   },
   "crates/velc-alloc/src/allocator.rs": {
     "erased_view_construction_sites": 1,
@@ -4431,7 +4431,7 @@
     "sha256": "8fa840713259ab4fee4531115872501d5f994578afcb5568b213762978631581"
   },
   "tests/allocator-map-reuse/README.md": {
-    "sha256": "680980b81de87bd3f528e279ba4ffcf2c65885d88c7e82dc559743a2c577fa6b"
+    "sha256": "f62e095d04c03ce4f5b81f7dcccd2def6a0ef8f37062cb7483dc9676facf2b8b"
   },
   "tests/allocator-map-reuse/check.sh": {
     "sha256": "1275e61e7a45f974b01dff29a2e5bd1e4926e3f826c970e85dea506ff4139480"
