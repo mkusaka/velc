@@ -2716,7 +2716,7 @@
       "civil::write_year",
       "civil::publish_time"
     ],
-    "property": "Day and month selection, decimal formatting and year field frame. Copying the fixed record terminates, copies through the first zero or the end, and preserves the unused suffix.",
+    "property": "Day and month selection, decimal formatting and year field frame, including the length through the year terminator. Copying that many bytes terminates and preserves the unused suffix.",
     "trust": "The caller lends the exclusive C buffer and readable date/time fields. The ordinary entry performs the raw borrow.",
     "remaining": "Prove the complete string concatenation and entry pointer loans."
   },

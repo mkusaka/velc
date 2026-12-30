@@ -138,7 +138,7 @@ spec fn abs_year(y:int)->int { if y < 0 { -y } else { y } }
 spec fn decimal_places(a:int)->int { if a<10 {1} else if a<100 {2} else if a<1000 {3} else {4} }
 spec fn first_place(n:int)->int { if n==1 {1} else if n==2 {10} else if n==3 {100} else {1000} }
 
-fn write_year(b:&mut [u8;26], year:i64)
+fn write_year(b:&mut [u8;26], year:i64) -> (used: usize)
     requires -999 <= year <= 9999,
     ensures
         forall|i:int| 0 <= i < 20 ==> #[trigger] final(b)@[i] == old(b)@[i],
@@ -147,6 +147,7 @@ fn write_year(b:&mut [u8;26], year:i64)
             let magnitude=abs_year(year as int);
             let start=if year < 0 {21int} else {20int};
             let n=decimal_places(magnitude);
+            &&& used == start+n+2 && used <= 26
             &&& final(b)@[start+n]==10
             &&& final(b)@[start+n+1]==0
             &&& forall|i:int| 0<=i<n ==> #[trigger] final(b)@[start+i] as int ==
@@ -173,13 +174,13 @@ fn write_year(b:&mut [u8;26], year:i64)
     let u=48+u as u8;
     if year<0 {
         b[20]=45;
-        if a<10 { b[21]=u; b[22]=10; b[23]=0; }
-        else if a<100 { b[21]=t; b[22]=u; b[23]=10; b[24]=0; }
-        else { b[21]=h; b[22]=t; b[23]=u; b[24]=10; b[25]=0; }
-    } else if a<10 { b[20]=u; b[21]=10; b[22]=0; }
-    else if a<100 { b[20]=t; b[21]=u; b[22]=10; b[23]=0; }
-    else if a<1000 { b[20]=h; b[21]=t; b[22]=u; b[23]=10; b[24]=0; }
-    else { b[20]=th; b[21]=h; b[22]=t; b[23]=u; b[24]=10; b[25]=0; }
+        if a<10 { b[21]=u; b[22]=10; b[23]=0; 24 }
+        else if a<100 { b[21]=t; b[22]=u; b[23]=10; b[24]=0; 25 }
+        else { b[21]=h; b[22]=t; b[23]=u; b[24]=10; b[25]=0; 26 }
+    } else if a<10 { b[20]=u; b[21]=10; b[22]=0; 23 }
+    else if a<100 { b[20]=t; b[21]=u; b[22]=10; b[23]=0; 24 }
+    else if a<1000 { b[20]=h; b[21]=t; b[22]=u; b[23]=10; b[24]=0; 25 }
+    else { b[20]=th; b[21]=h; b[22]=t; b[23]=u; b[24]=10; b[25]=0; 26 }
 }
 
 // March-based ordinal: placing February last makes the month offset uniform.
@@ -651,7 +652,7 @@ const MONTHS: [&[u8; 3]; 12] = [
     b"Jan", b"Feb", b"Mar", b"Apr", b"May", b"Jun", b"Jul", b"Aug", b"Sep", b"Oct", b"Nov", b"Dec",
 ];
 
-fn format_time(tm: &DisplayTime) -> Option<[u8; 26]> {
+fn format_time(tm: &DisplayTime) -> Option<([u8; 26], usize)> {
     let mut b = [0; 26];
     let day = *DAYS.get(weekday_index(tm.wday)?)?;
     let mon = *MONTHS.get(month_index(tm.mon)?)?;
@@ -679,34 +680,27 @@ fn format_time(tm: &DisplayTime) -> Option<[u8; 26]> {
     b[16] = b':';
     (b[17], b[18]) = two_digits(tm.sec);
     b[19] = b' ';
-    write_year(&mut b, year);
-    Some(b)
+    let used = write_year(&mut b, year);
+    Some((b, used))
 }
 
 verus! {
 #[inline(always)]
-fn publish_time(s: [u8; 26], out: &mut [MaybeUninit<c_char>; 26]) -> (used: usize)
-    ensures
-        0 < used <= 26,
-        used < 26 ==> s[used as int - 1] == 0,
-        forall|j: int| 0 <= j < used - 1 ==> #[trigger] s[j] != 0,
-        forall|j: int| 0 <= j < 26 ==> (#[trigger] final(out)[j]).as_option() ==
-            if j < used { Some(s[j] as c_char) } else { old(out)[j].as_option() },
+fn publish_time(s: [u8; 26], used: usize, out: &mut [MaybeUninit<c_char>; 26])
+    requires used <= 26,
+    ensures forall|j: int| 0 <= j < 26 ==> (#[trigger] final(out)[j]).as_option() ==
+        if j < used { Some(s[j] as c_char) } else { old(out)[j].as_option() },
 {
     let mut i = 0;
-    while i < 26
-        invariant i <= 26,
-            forall|j: int| 0 <= j < i ==> #[trigger] s[j] != 0,
+    while i < used
+        invariant i <= used <= 26,
             forall|j: int| 0 <= j < 26 ==> (#[trigger] out[j]).as_option() ==
                 if j < i { Some(s[j] as c_char) } else { old(out)[j].as_option() },
-        decreases 26 - i,
+        decreases used - i,
     {
-        let byte = s[i];
-        out[i] = MaybeUninit::new(byte as c_char);
+        out[i] = MaybeUninit::new(s[i] as c_char);
         i += 1;
-        if byte == 0 { return i; }
     }
-    i
 }
 }
 
@@ -726,13 +720,13 @@ pub unsafe extern "C" fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_
             wday: (*tm).wday,
         }
     };
-    let Some(s) = format_time(&display) else {
+    let Some((s, used)) = format_time(&display) else {
         overflow();
         return null_mut();
     };
     // SAFETY: the caller gives exclusive storage for 26 bytes, not necessarily initialized.
     let out = unsafe { &mut *buf.cast::<[MaybeUninit<c_char>; 26]>() };
-    publish_time(s, out);
+    publish_time(s, used, out);
     buf
 }
 
