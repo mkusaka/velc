@@ -4,25 +4,17 @@
 use core::{cell::UnsafeCell, ffi::c_void, ptr};
 
 unsafe extern "C" {
-    fn pthread_create(
-        out: *mut usize,
+    fn __VERIFIER_thread_create(
         attr: *const c_void,
         body: extern "C" fn(*mut c_void) -> *mut c_void,
         arg: *mut c_void,
-    ) -> i32;
-    fn pthread_join(thread: usize, out: *mut *mut c_void) -> i32;
-    fn __assert_fail(assertion: *const u8, file: *const u8, line: u32, function: *const u8) -> !;
+    ) -> u64;
+    fn __VERIFIER_thread_join(thread: u64) -> *mut c_void;
+    fn __VERIFIER_assert_fail(assertion: *const u8, file: *const u8, line: i32) -> !;
 }
 
 fn fail(message: &'static str) -> ! {
-    unsafe {
-        __assert_fail(
-            message.as_ptr(),
-            c"velc_genmc".as_ptr().cast(),
-            0,
-            c"main".as_ptr().cast(),
-        )
-    }
+    unsafe { __VERIFIER_assert_fail(message.as_ptr(), c"velc_genmc".as_ptr().cast(), 0) }
 }
 
 // Use GenMC's C assertion hook rather than linking the Rust panic runtime.
@@ -105,20 +97,11 @@ extern "C" fn worker<S>(p: *mut c_void) -> *mut c_void {
 
 fn check<S>(state: &S, body: fn(&S, u32)) {
     let mut arg = Args { state, id: 2, body };
-    let mut thread = 0;
-    assert_eq!(
-        unsafe {
-            pthread_create(
-                &raw mut thread,
-                ptr::null(),
-                worker::<S>,
-                (&raw mut arg).cast(),
-            )
-        },
-        0
-    );
+    let thread =
+        unsafe { __VERIFIER_thread_create(ptr::null(), worker::<S>, (&raw mut arg).cast()) };
+    assert!(thread != 0);
     body(state, 1);
-    assert_eq!(unsafe { pthread_join(thread, ptr::null_mut()) }, 0);
+    let _ = unsafe { __VERIFIER_thread_join(thread) };
 }
 
 fn ordinary<L>(make: fn() -> L, with: fn(&L, u32, &dyn Fn())) {

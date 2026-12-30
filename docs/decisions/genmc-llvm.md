@@ -30,10 +30,14 @@ Runs `52857935699` and `52857943912` exposed the old whole-allocation
 lifetime-marker signature and `icmp samesign` syntax. Restore the LLVM 19
 size argument and drop the comparison hint, without removing lifetimes.
 Use actual AArch64-target IR for IMM and x86-64-target IR for RC11.
-The experimental tool is not linked into object builds.
+Run `52859526767` then reached the interpreter: the direct IR needs
+GenMC's `__VERIFIER_thread_*` entry points, not the `pthread.h` wrappers
+available to its C compiler. The condition also exceeded the transform
+budget. The experimental tool is not linked into object builds.
 
-**Bound and limitations.** One participating main and one worker; eight
-iterations of each surviving LLVM loop. A result needs nonzero completed
+**Bound and limitations.** One participating main and one worker; up to
+eight iterations of each surviving LLVM loop (four for the condition, with
+GenMC's inliner and loop-jump threading disabled). A result needs nonzero completed
 executions; truncation is not proof of liveness. For waits, the model locks
 one bucket for compare/enqueue and wake, uses a fence and an identity RMW to
 read the latest word, and makes wake an address-only operation. This is not

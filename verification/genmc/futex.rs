@@ -25,11 +25,11 @@ static SLOTS: [Slot; MAX_THREADS] = [const {
 }; MAX_THREADS];
 
 unsafe extern "C" {
-    fn pthread_self() -> usize;
+    fn __VERIFIER_thread_self() -> u64;
 }
 
 pub fn tid() -> u32 {
-    unsafe { pthread_self() as u32 }
+    unsafe { __VERIFIER_thread_self() as u32 }
 }
 
 pub fn plan(value: u32) {

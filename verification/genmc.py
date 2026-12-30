@@ -168,6 +168,9 @@ def main():
             return build(target, case, plan, wrong, verus, out)
 
         for case in args.cases or TESTS:
+            options = ["-check-liveness", "-unroll=8"]
+            if case == "cond":
+                options = ["-check-liveness", "-unroll=4", "-disable-function-inliner", "-disable-loop-jump-threading"]
             plans = [0, 1, 3, 17, 19, 256] if args.long else [0]
             if case == "cond":
                 plans += [20, 21]  # deadline and cancellation while queued
@@ -178,13 +181,13 @@ def main():
             for plan in plans:
                 file = llvm(case, plan)
                 for mode in models:
-                    work.append((f"{mode}: {case} plan {plan}", mode, ["-check-liveness", "-unroll=8"], [file], ""))
+                    work.append((f"{mode}: {case} plan {plan}", mode, options, [file], ""))
             plan = 512 if case == "sem" else 0
             file = llvm(case, plan, True)
             for mode in models:
                 why = r"\brace\b" if case in ("lock", "stream", "mutex", "once", "shared") else (
                     "waiters.load" if case == "retire" else "Non-terminating spinloop")
-                work.append((f"{mode}: {case} wrong", mode, ["-check-liveness", "-unroll=8"], [file], why))
+                work.append((f"{mode}: {case} wrong", mode, options, [file], why))
 
     if args.emit_ir:
         return False
