@@ -198,12 +198,13 @@
     "anchors": [
       "net_unit::query::query_fields",
       "net_unit::query::time_id",
+      "net_unit::query::plain",
       "net_unit::query::finish_packet",
       "net_unit::query::question"
     ],
-    "property": "Checks the complete admissible header and return-width range, exact clock folding and frame-preserving output fields around the encoded question name.",
+    "property": "Checks the admissible header and return-width range, exact clock folding, label lengths and bytes on successful name encoding, and frame-preserving output fields around the name.",
     "trust": "The C caller's string and output, and the clock.",
-    "remaining": "Join the proof with that of dn_comp."
+    "remaining": "Prove that every valid name is accepted and connect the encoded name to the bytes returned by the C entry."
   },
   {
     "symbols": [

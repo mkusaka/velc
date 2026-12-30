@@ -86,6 +86,13 @@ def host_links(hosts):
                   if name not in want or name not in hosts or hosts[name] & probes != want[name])
 
 
+def query_links(queries):
+    """The first question has no earlier names to compress against."""
+    roots = {"res_mkquery", "dn_comp"}
+    return sorted(name for name in roots | queries.keys()
+                  if name not in roots or name not in queries or queries[name] & roots != {name})
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("objects", type=pathlib.Path)
@@ -127,7 +134,11 @@ def main():
                 exe = work / name
                 subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
                                 a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
-                return subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
+                # -u alone can leave the requested symbol undefined.
+                shown = subprocess.run([*NM, "--defined-only", "-j", exe], check=True, capture_output=True, text=True).stdout
+                if name not in shown.splitlines():
+                    bad.append(f"no definition of {name} in its link")
+                return shown
 
             # The mutex may have been initialized in another process. Only dispatchers
             # that can release it need the special paths, independent of attribute calls.
@@ -140,13 +151,20 @@ def main():
             hosts = {name: set(linked(name).split()) for name in (
                 "getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
                 "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")}
-            bad += [f"wrong host lookup linkage for {name}" for name in host_links(hosts)]
-            # Each link with one symbol too many or too few has to be refused, and no other.
-            for name in hosts:
-                for symbol in ("__velc_lookup_name", "__velc_reverse_name", "gethostbyname2"):
-                    if host_links({**hosts, name: hosts[name] ^ {symbol}}) != [name]:
-                        bad.append(f"a wrong {symbol} in the link of {name} was NOT refused")
-            count += len(hosts)
+            queries = {name: set(linked(name).split()) for name in ("res_mkquery", "dn_comp")}
+            for links, wrong_links, probes in (
+                (hosts, host_links, ("__velc_lookup_name", "__velc_reverse_name", "gethostbyname2")),
+                (queries, query_links, ("res_mkquery", "dn_comp")),
+            ):
+                bad += [f"wrong linkage for {name}" for name in wrong_links(links)]
+                # Refuse exactly the missing link or the link with one symbol too many or too few.
+                for name in links:
+                    if wrong_links({k: v for k, v in links.items() if k != name}) != [name]:
+                        bad.append(f"the missing link of {name} was NOT refused")
+                    for symbol in probes:
+                        if wrong_links({**links, name: links[name] ^ {symbol}}) != [name]:
+                            bad.append(f"a wrong {symbol} in the link of {name} was NOT refused")
+                count += len(links)
 
         rows, _ = check.members(archive.read_bytes())
         parts = [(name, blob, check.Elf(blob, name)) for name, blob in rows]
