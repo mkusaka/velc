@@ -1515,6 +1515,8 @@ ROWS = [
     ("crypt", "des.rs", "take", "if ch != 0 {", "if ch != 1 {"),
     ("crypt", "des.rs", "hash", "Line::new()", "Line { bytes: [0; 21], used: 1 }"),
     ("crypt", "des.rs", "nibble", "28 - 4 * place as u32", "28 - 5 * place as u32"),
+    ("crypt", "des.rs", "cipher", "let pair = ((twice >> 1) << 32) | ((twice >> 17)", "let pair = ((twice >> 1) << 32) | ((twice >> 16)"),
+    ("crypt", "des.rs", "cipher", "let groups = ((pair >> 8)", "let groups = ((pair >> 9)"),
     ("crypt", "des.rs", "gather", "look(bits, from + i,", "look(bits, from + i + 1,"),
     ("crypt", "blowfish.rs", "hash", "if log < least", "if log <= least"),
     ("crypt", "blowfish.rs", "hash", "        if c == 0 {\n            return None;\n        }\n", ""),
