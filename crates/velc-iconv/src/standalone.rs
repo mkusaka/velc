@@ -662,6 +662,10 @@ pub unsafe extern "C" fn iconv(
     unsafe { convert(state, mode, to, input, il, output, ol) }
 }
 
+/// # Safety
+/// The buffers and slots satisfy `iconv`'s contract, including its overlap rule.
+/// `mode` and `to` come from the open descriptor; `state` is its exclusive
+/// record for stateful input and null for a packed descriptor.
 #[inline(never)]
 unsafe fn convert(
     state: *mut State,
