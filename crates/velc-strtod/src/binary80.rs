@@ -212,7 +212,7 @@ fn reference_hex<const W: usize>(
     // musl says nothing of overflow here (M105), nor of a subnormal result that is not
     // the number itself (M106).
     let overflow = e > EMAX || r.se & 0x7fff == 0x7fff;
-    let lowest = a.scale + i64::from(a.n.bits()) - i64::from(a.n.significant());
+    let lowest = a.scale + i64::from(super::low_bit(&a.n.d, a.n.n));
     let underflow = r.se & 0x7fff == 0 && (a.sticky || lowest < i64::from(QMIN));
     let err = if zero || !a.scan && (overflow || underflow) {
         34
@@ -560,7 +560,7 @@ fn early_dec80_underflow(dpos:i64,digits:usize,end:usize,sticky:bool,negative:bo
     }
 }
 
-#[inline(always)]
+#[inline(never)]
 fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
     ensures r.0<=18,r.1<1000000000,r.2<1000000000,
        q as int==((r.0 as int)*1000000000+r.1 as int)*1000000000+r.2 as int
@@ -908,6 +908,7 @@ fn convert80_compact(
 }
 
 #[inline(never)]
+#[cold]
 fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
     // Keep all 300 hex digits in one pass. Decimal needs only the span:
     // its digits are read from the original input by the workspace.

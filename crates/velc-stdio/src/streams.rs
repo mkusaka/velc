@@ -7,9 +7,9 @@ use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientatio
 use super::caller::Text;
 use super::files::__velc_open_plain;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
-use super::reads::{Stream, read_block, read_delimited};
+use super::reads::{ByteCall, Stream, read_block, read_delimited};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
-use super::stream_lock::{Guard, Lock, alone};
+use super::stream_lock::{Guard, Lock, alone, elision};
 #[path = "cookie.rs"]
 mod cookie;
 #[path = "err.rs"]
@@ -69,6 +69,12 @@ const F_SVB: u32 = 64;
 const F_APP: u32 = 128;
 const BUFSIZ: usize = 1024;
 const NEWLINE: i32 = b'\n' as i32;
+
+// The byte-entry trace is not an argument in the C ABI (U3).
+const _: () = {
+    assert!(core::mem::size_of::<Tracked<&mut ByteCall>>() == 0);
+    assert!(core::mem::align_of::<Tracked<&mut ByteCall>>() == 1);
+};
 
 /// How a kind of stream moves bytes. `write` sends the pending output before
 /// its own bytes and returns how many of the latter it took.
@@ -256,11 +262,6 @@ impl File {
         unsafe { self.buffer() }.front()
     }
     #[inline(always)]
-    fn next_byte(&self) -> Option<u8> {
-        // SAFETY: the reference is gone at the return.
-        unsafe { self.buffer() }.next()
-    }
-    #[inline(always)]
     fn skip(&self, n: usize) {
         // SAFETY: the reference is gone at the return.
         unsafe { self.buffer() }.skip(n);
@@ -443,18 +444,28 @@ verus! {
 // Keep the slow path out of each byte entry. Transfer the stream borrow,
 // not a pointer from which another operation could be started.
 #[inline(never)]
-pub(super) fn overflow(mut f: Stream<'_>, c: u8) -> (r: i32)
-    ensures r == c as i32 || r == -1,
+pub(super) fn overflow(mut f: Stream<'_>, c: u8, Tracked(call): Tracked<&mut ByteCall>) -> (r: i32)
+    requires old(call).legal(),
+    ensures r == c as i32 || r == -1, final(call).write_step(*old(call), c, r),
 {
-    f.send_byte(c)
+    f.send_byte(c, Tracked(call))
 }
-}
+
+/// The caller serializes this FILE, including through a refill.
 #[inline(always)]
-fn get_byte(f: &File) -> i32 {
-    match f.next_byte() {
-        Some(c) => i32::from(c),
-        None => underflow(f),
-    }
+unsafe fn get_byte(f: &File) -> (r: i32)
+    ensures -1 <= r <= 255,
+{
+    unsafe { Stream::new(f) }.next().0
+}
+
+#[inline(always)]
+unsafe fn get_byte_with(f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: i32)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    unsafe { Stream::new(f) }.next_with(Tracked(call)).0
+}
 }
 #[inline(always)]
 fn put_byte(f: &File, c: u8) -> i32 {
@@ -1008,19 +1019,84 @@ pub unsafe extern "C" fn puts(s: *const u8) -> c_int {
 }
 
 verus! {
+/// The lock is the first field of the live FILE, not a different stream's lock.
+#[inline(always)]
+uninterp spec fn file_lock_name(f: &File) -> int;
+
+// The FILE is opaque to Verus because the stream links and callbacks refer back to it.
+#[verifier::external_body]
+#[inline(always)]
+fn file_lock(f: &File) -> (r: &Lock)
+    ensures r.name() == file_lock_name(f),
+{
+    &f.lock
+}
+
+/// This runs before the first backend call; no earlier `Comer` is in use.
+#[inline(always)]
+unsafe fn byte_guard(f: &File) -> (r: Guard<'_>)
+    ensures r.admission(file_lock_name(f)), r.valid(),
+{
+    let Tracked(caller) = unsafe { velc_lock::seen::comer() };
+    let tracked hand = caller.body.hand.tracked_unwrap();
+    file_lock(f).hold_for(Tracked(Some(&hand)))
+}
+
 /// # Safety
 /// The caller serializes access to this live FILE until the call returns.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: &File) -> (r: c_int)
-    ensures r == (c as u8) as i32 || r == -1,
+pub(super) unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
 {
-    unsafe { Stream::new(stream) }.put_byte(c as u8)
+    unsafe { Stream::new(stream) }.put_with(c as u8, Tracked(call))
 }
+
+#[inline(always)]
+unsafe fn put_held(c: c_int, f: &File, Ghost(guard): Ghost<&Guard<'_>>, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires guard.admission(file_lock_name(f)), old(call).legal(),
+    ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
+{
+    unsafe { __velc_raw_fputc(c, f, Tracked(call)) }
 }
+
+/// # Safety
+/// The caller keeps this FILE live; B8 and B13 apply through backend operations.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fputc(c: c_int, stream: *const c_void) -> c_int {
-    with_output!(stream, __velc_raw_fputc(c: c_int) -> c_int)
+pub(super) unsafe extern "C" fn fputc(c: c_int, stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
+{
+    // Preserve the locked helper's placement in section-split links.
+    #[inline(never)]
+    #[allow(improper_ctypes_definitions)] // Erased trace (U3).
+    unsafe extern "C" fn shared(c: c_int, f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+        requires old(call).legal(),
+        ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
+    {
+        let mut guard = unsafe { byte_guard(f) };
+        let r = unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) };
+        guard.finish();
+        r
+    }
+    let (solo, Tracked(sample)) = elision();
+    if solo {
+        assert(sample matches Some(e) && e.permits());
+        unsafe { __velc_raw_fputc(c, stream, Tracked(call)) }
+    } else {
+        unsafe { shared(c, stream, Tracked(call)) }
+    }
+}
+
+#[inline(always)]
+unsafe fn put_unobserved(c: c_int, stream: &File) -> c_int {
+    let tracked mut call = ByteCall::unobserved();
+    unsafe { fputc(c, stream, Tracked(&mut call)) }
+}
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
@@ -1028,52 +1104,109 @@ extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn putchar(c: c_int) -> c_int {
-    unsafe { fputc(c, ptr::from_ref(&OUTPUT).cast()) }
+    unsafe { put_unobserved(c, &OUTPUT) }
 }
 verus! {
 /// # Safety
 /// As for __velc_raw_fputc, the caller serializes this live FILE.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: &File) -> (r: c_int)
-    ensures r == (c as u8) as i32 || r == -1,
+pub(super) unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
 {
-    unsafe { __velc_raw_fputc(c, stream) }
-}
+    unsafe { __velc_raw_fputc(c, stream, Tracked(call)) }
 }
 // A section of its own: the compiler would merge it with fputc, and a program
 // could no longer replace one without the other.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.putc")]
-pub unsafe extern "C" fn putc(c: c_int, stream: *const c_void) -> c_int {
-    unsafe { fputc(c, stream) }
+pub(super) unsafe extern "C" fn putc(c: c_int, stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
+{
+    unsafe { fputc(c, stream, Tracked(call)) }
 }
 
+
+/// The caller serializes access to this live FILE until the call returns.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fgetc(stream: *const c_void) -> c_int {
-    get_byte(unsafe { file(stream) })
+unsafe extern "C" fn __velc_raw_fgetc(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    unsafe { get_byte_with(stream, Tracked(call)) }
 }
+
+#[inline(always)]
+unsafe fn get_held(f: &File, Ghost(guard): Ghost<&Guard<'_>>, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires guard.admission(file_lock_name(f)), old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    unsafe { __velc_raw_fgetc(f, Tracked(call)) }
+}
+
+#[inline(never)]
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+unsafe extern "C" fn fgetc_shared(f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    let mut guard = unsafe { byte_guard(f) };
+    let r = unsafe { get_held(f, Ghost(&guard), Tracked(call)) };
+    guard.finish();
+    r
+}
+
+/// # Safety
+/// The caller keeps this FILE live; B8 and B13 apply through backend operations.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fgetc(stream: *const c_void) -> c_int {
-    with_lock!(stream, __velc_raw_fgetc(stream: *const c_void) -> c_int)
+pub(super) unsafe extern "C" fn fgetc(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    let (solo, Tracked(sample)) = elision();
+    if solo {
+        assert(sample matches Some(e) && e.permits());
+        unsafe { __velc_raw_fgetc(stream, Tracked(call)) }
+    } else {
+        unsafe { fgetc_shared(stream, Tracked(call)) }
+    }
+}
+
+#[inline(always)]
+unsafe fn get_unobserved(f: &File) -> c_int {
+    let tracked mut call = ByteCall::unobserved();
+    unsafe { fgetc(f, Tracked(&mut call)) }
+}
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_getchar() -> c_int {
-    get_byte(&INPUT)
+    unsafe { get_byte(&INPUT) }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getchar() -> c_int {
-    unsafe { fgetc(ptr::from_ref(&INPUT).cast()) }
+    unsafe { get_unobserved(&INPUT) }
 }
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_getc(stream: *const c_void) -> c_int {
-    unsafe { __velc_raw_fgetc(stream) }
-}
+verus! {
 // Apart from fgetc for the same reason as putc.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc")]
-pub unsafe extern "C" fn getc(stream: *const c_void) -> c_int {
-    unsafe { fgetc(stream) }
+pub(super) unsafe extern "C" fn getc(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    unsafe { fgetc(stream, Tracked(call)) }
+}
 }
 
 #[unsafe(no_mangle)]
@@ -1373,14 +1506,24 @@ core::arch::global_asm!(
 
 core::arch::global_asm!(
     ".hidden __velc_raw_fgetc, __velc_raw_getc",
+    ".globl __velc_raw_getc",
+    ".set __velc_raw_getc, __velc_raw_fgetc",
     ".weak fgetc_unlocked",
     ".set fgetc_unlocked, getc_unlocked"
 );
+verus! {
 // Apart from the function that the scanners use, for the same reason.
+/// The caller serializes access to this live FILE until the call returns.
+#[allow(improper_ctypes_definitions)] // Erased trace (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc_unlocked")]
-unsafe extern "C" fn getc_unlocked(stream: *const c_void) -> c_int {
-    get_byte(unsafe { file(stream) })
+unsafe extern "C" fn getc_unlocked(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    unsafe { get_byte_with(stream, Tracked(call)) }
+}
 }
 
 core::arch::global_asm!(
@@ -1540,7 +1683,8 @@ verus! {
 pub unsafe extern "C" fn __overflow(stream: &File, c: c_int) -> (r: c_int)
     ensures r == (c as u8) as i32 || r == -1,
 {
-    overflow(unsafe { Stream::new(stream) }, c as u8)
+    let tracked mut call = ByteCall::unobserved();
+    overflow(unsafe { Stream::new(stream) }, c as u8, Tracked(&mut call))
 }
 }
 

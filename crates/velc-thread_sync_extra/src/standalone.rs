@@ -10,7 +10,11 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-use vstd::{invariant::open_atomic_invariant, prelude::*};
+use vstd::{
+    invariant::open_atomic_invariant,
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
 
 use proof::{word::unsigned, *};
 use velc_lock::{proof, seen, vm};
@@ -90,6 +94,8 @@ const _: () = assert!(
     size_of::<Barrier>() == 32
         && align_of::<Barrier>() == 8
         && offset_of!(Barrier, limit_minus_one) == 8
+        && size_of::<Tracked<&mut Option<PointsTo<[u32; 8]>>>>() == 0
+        && size_of::<Option<&u32>>() == size_of::<*const u32>()
         && size_of::<AtomicU32>() == 4
         && size_of::<Cleanup>() == 24
         && align_of::<Cleanup>() == 8
@@ -583,21 +589,19 @@ pub unsafe extern "C" fn pthread_spin_lock(p: *mut AtomicU32) -> (r: i32)
     0
 }
 
-}
-
+/// The caller gives back the unique holder for this word and thread.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Pointer names a live native spinlock held by the caller.
-pub unsafe extern "C" fn pthread_spin_unlock(p: *mut AtomicU32) -> i32 {
-    // SAFETY: the caller's promise, and once in this call from C.
-    let ((a, inv), comer) = unsafe { (live_spin(p), seen::comer()) };
-    // The caller owns the lock, from a call that got it. So this is the only place
-    // that makes an owner, once for each unlock.
-    spin_give_back(a, inv, Tracked::assume_new(), comer);
+extern "C" fn pthread_spin_unlock(a: &AtomicU32, inv: Tracked<&Spin>,
+    holder: Tracked<Holder>, comer: Tracked<Comer>) -> (r: i32)
+    requires spins(a, inv@), came(comer@), has_spin(holder@, comer@.body.eyes, inv@),
+    ensures r == 0,
+{
+    spin_give_back(a, inv, holder, comer);
     0
 }
 
-verus! {
 /// Returns as the owner of the gate of a barrier, with the desk.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
@@ -707,30 +711,37 @@ fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(s
 {
     give_back(a, op, Tracked(inv), Tracked(share), Tracked(desk), Tracked(eyes))
 }
-}
 
+/// Before publication the caller lends the eight words exclusively. Only the
+/// third can be nonzero in the initial image, as checked by the layout above.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-/// # Safety
-/// Barrier storage is writable and unused; optional attr is a readable initialized native word.
-pub unsafe extern "C" fn pthread_barrier_init(p: *mut Barrier, a: *const u32, count: u32) -> i32 {
-    // SAFETY: not null, so the caller gives a readable attribute.
-    let attr = if a.is_null() { 0 } else { unsafe { a.read() } };
+pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count: u32,
+    Tracked(slot): Tracked<&mut Option<PointsTo<[u32; 8]>>>) -> (r: i32)
+    requires ({
+        let attr = match a { Some(x) => *x, None => 0u32 };
+        1 <= count <= 0x7fffffff && (attr == 0 || attr == 0x80000000) ==>
+            *old(slot) is Some && old(slot)->0.ptr() == p && p@.addr % 8 == 0
+    }),
+    ensures
+        r != 0 ==> *final(slot) == *old(slot),
+        ({
+            let attr = match a { Some(x) => *x, None => 0u32 };
+            if 1 <= count <= 0x7fffffff && (attr == 0 || attr == 0x80000000) {
+                r == 0 && *final(slot) is Some && final(slot)->0.ptr() == p &&
+                    final(slot)->0.is_init() && final(slot)->0.value()@ ==
+                    seq![0u32, 0, (count - 1 + attr) as u32, 0, 0, 0, 0, 0]
+            } else { r == 22 }
+        }),
+{
+    let attr = match a { Some(x) => *x, None => 0 };
     let Some(limit) = barrier_limit(count, attr) else {
         return 22;
     };
-    // SAFETY: the caller gives writable memory that no one uses.
-    unsafe {
-        p.write(Barrier {
-            gate: AtomicU32::new(0),
-            phase: AtomicU32::new(0),
-            limit_minus_one: limit,
-            arrived: AtomicU32::new(0),
-            leaving: AtomicU32::new(0),
-            entering: AtomicU32::new(0),
-            reserved: [0; 2],
-        })
-    };
+    ptr_mut_write(p, Tracked(slot.tracked_borrow_mut()), [0, 0, limit, 0, 0, 0, 0, 0]);
     0
+}
 }
 #[unsafe(no_mangle)]
 /// # Safety

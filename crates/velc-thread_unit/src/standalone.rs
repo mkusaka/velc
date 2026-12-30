@@ -221,7 +221,7 @@ fn current() -> *mut Thread {
     }
     p
 }
-#[inline(always)]
+#[inline(never)]
 fn block(old: *mut u64) -> i32 {
     let all = u64::MAX;
     error(raw(
@@ -236,7 +236,7 @@ fn block(old: *mut u64) -> i32 {
         ],
     ))
 }
-#[inline(always)]
+#[inline(never)]
 fn restore(old: u64) {
     if raw(14, [2, (&raw const old).expose_provenance(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
@@ -328,15 +328,39 @@ fn reclaim_range(tls: usize, len: usize, stack: usize, comer: Tracked<seen::Come
 {
     (tls - stack, len + stack, vm::wait(comer))
 }
+
+/// An allocated stack ends where its thread record mapping begins.
+#[inline(always)]
+#[allow(clippy::question_mark)]
+fn owned_stack_base(stack: Plan, tls: usize) -> (range: Option<(usize, usize)>)
+    requires stack.valid(), stack.size > 0,
+    ensures range.is_some() ==> {
+        let (base, top) = range.unwrap();
+        &&& base > 0 && top == tls
+        &&& base as int + stack.size as int == top as int
+        &&& (base as int + stack.guard as int) % PAGE as int == 0
+        &&& top as int - (base as int + stack.guard as int) == stack.accessible as int
+        &&& top % 16 == 0
+    },
+{
+    let base = tls.wrapping_sub(stack.size);
+    let Some((_, top)) = placement(stack, base) else { return None; };
+    Some((base, top))
+}
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn __velc_self() -> *mut Thread {
     current()
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
-    i32::from(a == b)
+extern "C" fn __velc_equal(a: *mut u8, b: *mut u8) -> (r: i32)
+    ensures r == if a@.addr == b@.addr { 1i32 } else { 0i32 },
+{
+    (a.addr() == b.addr()) as i32
+}
 }
 
 /// Release a thread that never ran, with the images its creator made.
@@ -396,8 +420,8 @@ unsafe fn create_held(
     let top = if stack.size == 0 {
         stack.top
     } else {
-        let base = unsafe { (*p).tls_map } - stack.size;
-        let Some((_, top)) = placement(stack, base) else {
+        let tls = unsafe { (*p).tls_map };
+        let Some((base, top)) = owned_stack_base(stack, tls) else {
             unsafe { abandon(p) };
             return 11;
         };

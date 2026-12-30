@@ -128,7 +128,9 @@ def validate(known):
             direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
                       and k.removeprefix("velc::").split("::")[:-1] in
                       (["velc_runtime", "runtime"], ["velc_c", "complex"], ["velc_c", "signal"], ["memory"], ["memory", "extra"],
-                       ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"])]
+                       ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"],
+                       ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"],
+                       ["velc_thread_meta", "reference_disposition"])]
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             symbols[symbol] = {
@@ -147,8 +149,12 @@ def main():
     known, records = reports(stage)
     symbols = validate(known)
     # An entry of a module that the list of adapters does not name would show none.
-    for module, symbol in (("strings", "strrchr"), ("strings::compatibility", "rindex"), ("strings::extended", "strstr"), ("strings::wide", "wcslen")):
-        check(symbols[symbol]["named_adapter_in_verus"] == [f"velc::{module}::{symbol}"], f"no verified adapter named for {symbol}")
+    for module, symbol in (("velc::strings", "strrchr"), ("velc::strings::compatibility", "rindex"), ("velc::strings::extended", "strstr"),
+                           ("velc::strings::wide", "wcslen"), ("velc::strings::wide::column_width", "wcswidth"),
+                           ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
+                           ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
+                           ("velc_thread_meta::reference_disposition", "pthread_setconcurrency")):
+        check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
     audit_origins(stage, symbols, records)
     # Loss of one anchor must not be hidden by constant summary counts.
     probe = "velc::strings::verified_find::right_skip"

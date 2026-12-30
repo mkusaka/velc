@@ -5,6 +5,8 @@ cd "$ROOT"
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
 s=crates/velc-random/src/standalone.rs
+# Check the control and seal imports through the same locked wrapper, outside the mutant timeout.
+verus --verify-root --verify-function seed_image --crate-type lib --edition 2024 "$s"
 for unit in seed_image ring_update saved_header; do
     case "$unit" in
       seed_image) sed 's/out\[i\]=next;/out[i]=0;/' "$s" >"$d/mutation.rs" ;;

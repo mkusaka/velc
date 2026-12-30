@@ -5,6 +5,7 @@
 //! The unit has `velc-lock` as `sleeping` beside this.
 #![allow(dead_code)]
 use super::sleeping::{Key, Lock};
+use super::threads::{MODE, ModeSample};
 use core::cell::UnsafeCell;
 use vstd::prelude::*;
 
@@ -69,16 +70,28 @@ impl<T: Rule> Locked<T> {
     /// # Safety
     /// If alone, start with no outstanding access and exclude reentry and
     /// first peers until the state is good again and the loan ends (M10, B13).
-    #[verifier::external_body]
     #[inline(always)]
     unsafe fn if_alone(&self) -> (r: Option<Held<'_, T>>)
         ensures r matches Some(h) ==> h.state().good(),
     {
-        if crate::threads::MODE.threaded() {
+        let (threaded, sample) = MODE.sample();
+        if threaded {
             return None;
         }
+        // SAFETY: the caller excludes other access until the loan ends.
+        Some(unsafe { self.open_alone(sample) })
+    }
+
+    /// As for `if_alone`: the snapshot only discharges the mode check, not
+    /// exclusion for the lifetime of the reference.
+    #[verifier::external_body]
+    #[inline(always)]
+    unsafe fn open_alone(&self, Tracked(sample): Tracked<ModeSample>) -> (r: Held<'_, T>)
+        requires sample.unthreaded(),
+        ensures r.state().good(),
+    {
         // SAFETY: the caller keeps the only thread from sharing this state.
-        Some(Held { state: unsafe { &mut *self.inside.0.get() }, seat: None })
+        Held { state: unsafe { &mut *self.inside.0.get() }, seat: None }
     }
 
     /// # Safety

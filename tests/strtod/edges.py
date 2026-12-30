@@ -21,6 +21,11 @@ for f,b,frac in [('f', 'I',23),('d','Q',52)]:
         x=(lo+hi)/2
         for delta in (Q(0),Q(1,10**1300),-Q(1,10**1300)):
             for sign in ('','-'):out.add(sign+decimal(x+delta))
+# Cross the first carry out of the digit loop after leading zeros in each radix.
+for n in (2**64-1,2**64,2**64+1):
+    for sign in ('','-'):
+        out.add(sign+'000'+str(n)+'e-19')
+        out.add(sign+'0x000'+format(n,'x')+'p-64')
 # Force the multiword ratio on both sides of the 27-power block boundaries.
 for exponent in (26,27,28,53,54,55,215,216,217):
     for sign in ('','-'):
