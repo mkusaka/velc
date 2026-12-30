@@ -92,13 +92,46 @@ spec fn selected(entry: Entry, key: u64, by_ticket: bool) -> bool {
     else { entry.worker as u64 == key }
 }
 
+spec fn retired(e: Entry, worker: usize, r: Entry) -> bool {
+    if worker != 0 && e.worker == worker {
+        r.ticket == 0 && r.worker == 0
+    } else {
+        r.ticket == e.ticket && r.worker == e.worker
+    }
+}
+
 #[inline(always)]
 fn retire_slot(e: Entry, worker: usize) -> (r: Entry)
-    ensures if worker != 0 && e.worker == worker {
-                r.ticket == 0 && r.worker == 0
-            } else { r.ticket == e.ticket && r.worker == e.worker }
+    ensures retired(e, worker, r)
 {
     if worker != 0 && e.worker == worker { Entry { ticket: 0, worker: 0 } } else { e }
+}
+
+#[inline(always)]
+fn retire_entries(entries: &mut [Entry], worker: usize)
+    ensures
+        final(entries).len() == old(entries).len(),
+        forall |j: int| 0 <= j < old(entries).len()
+            ==> retired(old(entries)@[j], worker, #[trigger] final(entries)@[j]),
+{
+    let ghost before = entries@;
+    let mut i = 0;
+    while i < entries.len()
+        invariant
+            i <= entries.len(), entries.len() == before.len(),
+            forall |j: int| 0 <= j < entries.len() ==> if j < i {
+                retired(before[j], worker, #[trigger] entries@[j])
+            } else {
+                entries@[j] == before[j]
+            },
+        decreases entries.len() - i,
+    {
+        let entry = entries[i];
+        if worker != 0 && entry.worker == worker {
+            entries[i] = retire_slot(entry, worker);
+        }
+        i += 1;
+    }
 }
 
 #[inline(always)]
@@ -204,10 +237,10 @@ pub(super) fn retire_self() {
     if !entered {
         return;
     }
+    // Keep the scan as a loop, without a call or addressable temporary under LOCK.
+    let count = core::hint::black_box(CAPACITY).min(CAPACITY);
     match with_guard(|data| {
-        for slot in &mut data.entries {
-            *slot = retire_slot(*slot, worker.addr());
-        }
+        retire_entries(&mut data.entries[..count], worker.addr());
     }) {
         Ok(()) | Err(CannotLock::ForkChild) => {}
         // Cannot allow an outstanding publication to outlive a mapping.
