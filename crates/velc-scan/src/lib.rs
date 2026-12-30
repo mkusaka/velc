@@ -576,6 +576,15 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)
             unsafe {args.next()}
         };
         if p<f.len() {p+=1;}
+        if code == 100 || code == 117 {
+            if let Some((n, value)) = c.decimal_field(width) {
+                unsafe { promised(dest, Ghost(size)) };
+                unsafe { store(dest, size, value) };
+                read = read.wrapping_add(n);
+                if dest.addr() != 0 { *matches = matches.wrapping_add(1); }
+                continue;
+            }
+        }
         if code==110 {
             unsafe {number_read(dest,size,read)};
             continue;
@@ -713,6 +722,21 @@ impl Reader<'_> {
     }
 }
 impl Source for Reader<'_> {
+    closed spec fn unread(&self) -> Seq<u8> { self.bytes@.skip(self.used as int) }
+    closed spec fn limit(&self) -> int { self.bytes@.len() - self.used }
+    #[inline(always)]
+    fn bound(&self) -> usize {
+        proof { use_type_invariant(self); }
+        self.bytes.len() - self.used
+    }
+    #[inline(always)]
+    fn byte(&self, i: usize) -> u8 { observed(self.bytes, self.used + i) }
+    #[inline(always)]
+    fn consume(&mut self, n: usize) {
+        proof { use_type_invariant(&*self); }
+        self.used += n;
+        assert(self.unread() =~= old(self).unread().skip(n as int));
+    }
     #[inline(always)]
     fn read(&mut self) -> i32 {
         proof { use_type_invariant(&*self); }

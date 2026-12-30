@@ -34,8 +34,27 @@ static void check(const char *text, const char *format, size_t chunk, int unbuff
     if (fclose(f)) abort();
 }
 
+/* Start inside a window. The width includes the sign but not the blanks;
+ * the second conversion must start at the first digit left by the first. */
+static void decimals(void)
+{
+    char text[] = ": \t-12345 +18446744073709551615!";
+    FILE *f = fmemopen(text, sizeof text - 1, "r");
+    if (!f || fgetc(f) != ':') abort();
+    long a = 0;
+    int b = 0, n = 0, m = 0;
+    unsigned long c = 0;
+    const char *format = "%4ld%n%d %lu%n";
+    if (fscanf(f, format, &a, &n, &b, &c, &m) != 3 || a != -123 || n != 6 || b != 45 ||
+        c != ~0UL || m != sizeof text - 3 || fgetc(f) != '!' || fclose(f)) abort();
+    a = b = c = n = m = 0;
+    if (sscanf(text + 1, format, &a, &n, &b, &c, &m) != 3 || a != -123 || n != 6 || b != 45 ||
+        c != ~0UL || m != sizeof text - 3) abort();
+}
+
 int main(void)
 {
+    decimals();
     const char *cases[] = {"", "  ", "+", "-!", "0x", "0x!", "0b101!", "0Xf!", "-123", "1234567!",
                            "  -012:7 abc XYZ!", "7:+", "1:9 z AB", "\t+5:23 hello QRS."};
     for (int unbuffered = 0; unbuffered < 2; unbuffered++)
