@@ -750,6 +750,7 @@ pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count:
     0
 }
 }
+#[cfg(not(verus_keep_ghost))]
 #[unsafe(no_mangle)]
 /// # Safety
 /// A live barrier with no new entrants during destruction. The thread that is
@@ -773,6 +774,51 @@ pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
 }
 
 verus! {
+#[cfg(verus_keep_ghost)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+/// # Safety
+/// A live barrier with no new entrants during destruction.
+pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> (r: i32)
+    requires seated(p, 8),
+    ensures r == 0,
+{
+    // SAFETY: the caller gives a live barrier and enters this call from C.
+    let (b, Tracked(inv), Tracked(rounds)) = unsafe { live_barrier(p) };
+    let Tracked(from) = unsafe { seen::comer() };
+    let tracked mut from = from;
+    let (_, op) = barrier_route(b.limit_minus_one);
+    destroy_count(b, op, Tracked(inv), Tracked(rounds), Tracked(&mut from.body.eyes));
+    if op == 0 {
+        vm::wait(Tracked(from));
+    }
+    0
+}
+
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn destroy_count(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
+    Tracked(eyes): Tracked<&mut Eyes>)
+    requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), moored(*old(eyes)),
+    ensures moored(*final(eyes)),
+{
+    loop
+        invariant turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), moored(*eyes),
+    {
+        let left;
+        open_atomic_invariant!(rounds => s => {
+            let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
+            left = value;
+            proof { if left == 0 { on_destroy_zero(&mut s, rounds.constant(), place); } }
+        });
+        if left == 0 {
+            return;
+        }
+        park_leaving(&b.leaving, op, left, Tracked(rounds));
+    }
+}
+
 /// The bit of the futex operations for this barrier, from `pthread_barrier_init`.
 spec fn gate_flag(limit: u32) -> int { if limit >= 0x80000000 { 0 } else { 128 } }
 
@@ -816,7 +862,9 @@ fn rouse(a: *const u32, op: usize) {
 
 #[verifier::external_body]
 #[inline(always)]
-fn name_of(a: &AtomicU32) -> *const u32 {
+fn name_of(a: &AtomicU32) -> (r: *const u32)
+    ensures word_at(r as usize) == unsigned::id(a),
+{
     a.as_ptr()
 }
 
@@ -879,6 +927,77 @@ fn wake_phase(a: &AtomicU32, op: usize, Tracked(rounds): Tracked<&Rounds>, Track
         let ghost before = s;
         kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.phase_queue));
         proof { on_phase_wake(&mut s, d, rounds.constant(), before, seen_by(*eyes, rounds.constant())); }
+    });
+}
+
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+#[verifier::loop_isolation(false)]
+fn park_leaving(a: &AtomicU32, op: usize, count: u32, Tracked(rounds): Tracked<&Rounds>)
+    requires rounds.constant().leaving == unsigned::id(a), op == phase_flag(rounds.constant()), count > 0,
+{
+    let tracked mut seat = Some(ticket());
+    let ghost id = seat->0.id();
+    let tracked mut credit = vstd::invariant::create_open_invariant_credit();
+    let _ = kernel_wait(a, op, count, core::ptr::null::<u8>(), Ghost(id)) atomically loop |update|
+        invariant seat is Some, seat->0.id() == id,
+    {
+        let tracked mut more = None;
+        open_atomic_invariant!(credit => rounds => s => {
+            let ghost before = s;
+            match update((s.leaving, s.leaving_queue, seat.tracked_take())) {
+                Ok((word, queue, end)) => {
+                    s.leaving = word;
+                    s.leaving_queue = queue;
+                    on_leaving_return(&mut s, rounds.constant(), before, end@);
+                }
+                Err((word, queue, ticket, another)) => {
+                    s.leaving = word;
+                    s.leaving_queue = queue;
+                    if ticket.inside() {
+                        on_leaving_sleep(&mut s, rounds.constant(), before);
+                    } else {
+                        on_leaving_return(&mut s, rounds.constant(), before, End::Left);
+                    }
+                    seat = Some(ticket);
+                    more = Some(another);
+                }
+            }
+        });
+        match more {
+            None => break,
+            Some(another) => credit = another,
+        }
+    };
+}
+
+/// The wake names the futex without needing the address to remain readable.
+#[cfg(verus_keep_ghost)]
+#[verifier::external_body]
+#[verifier::atomic]
+#[inline(always)]
+fn wake_leaving_at(a: *const u32, op: usize, Tracked(line): Tracked<&mut Queue>)
+    requires word_at(a as usize) == old(line)@.at, op == old(line)@.flag + 1,
+    ensures
+        !understood(old(line)@.flag) ==> final(line)@ == old(line)@,
+        understood(old(line)@.flag) ==> woke(old(line)@, final(line)@, 0x7fffffff) && old(line)@.asleep <= 0x7fffffff,
+    opens_invariants none
+    no_unwind
+{
+    rouse(a, op);
+}
+
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+fn wake_leaving(a: *const u32, op: usize, Tracked(rounds): Tracked<&Rounds>, Tracked(debt): Tracked<Share>)
+    requires
+        rounds.constant().leaving == word_at(a as usize), op == phase_flag(rounds.constant()) + 1,
+        debt.has(rounds.constant().leaving_book, owing_all()),
+{
+    open_atomic_invariant!(rounds => s => {
+        let ghost before = s;
+        wake_leaving_at(a, op, Tracked(&mut s.leaving_queue));
+        proof { on_leaving_wake(&mut s, debt, rounds.constant(), before); }
     });
 }
 
@@ -1053,13 +1172,17 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
     // Destroy may see the zero at once. Then only the address is used.
     let at = name_of(&b.leaving);
     let old;
+    let tracked mut debt = None;
     open_atomic_invariant!(rounds => s => {
         let ghost before = s;
         proof { counted(&s, &ticket, k); }
         old = subtract_one(&b.leaving, AcqRel, Tracked(&mut s.leaving), Tracked(eyes));
-        proof { on_go(&mut s, ticket, k, before); }
+        proof { debt = Some(on_go(&mut s, ticket, k, before)); }
     });
     if last_leaver(old) {
+        #[cfg(verus_keep_ghost)]
+        wake_leaving(at, barrier_wake(op), Tracked(rounds), Tracked(debt.tracked_unwrap()));
+        #[cfg(not(verus_keep_ghost))]
         rouse(at, barrier_wake(op));
     }
     if op == 0 {
@@ -1100,6 +1223,9 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
         }
         let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));
         proof { mine = Some(rest); }
+        #[cfg(verus_keep_ghost)]
+        park_leaving(&b.leaving, op, n, Tracked(rounds));
+        #[cfg(not(verus_keep_ghost))]
         doze(&b.leaving, op, n);
     }
     // Admission is serialized. A following generation cannot pass the gate

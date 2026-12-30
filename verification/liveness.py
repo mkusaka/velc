@@ -27,7 +27,7 @@ TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
 MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12,
-          "barrier_round": 12}
+          "barrier_round": 15}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -82,6 +82,8 @@ ROWS = [
     ("barrier_round", f"{HERE}/barrier_round.rs", ".and(publish().weak_fairness(()))", ""),
     ("barrier_round", f"{HERE}/barrier_round.rs", ".and(wake_phase().weak_fairness(()))", ""),
     ("barrier_round", f"{HERE}/barrier_round.rs", ".and(leave().weak_fairness(()))", ""),
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(wake_leaving().weak_fairness(()))", ""),
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(read_empty(seen).weak_fairness(()))", ""),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
@@ -120,6 +122,8 @@ EXPECTED_FAILURES = {
     ("barrier_round", ".and(publish().weak_fairness(()))"): ("precondition not satisfied", "publish().wf1((), spec, next::<Cycle>(), q, reached(epoch));"),
     ("barrier_round", ".and(wake_phase().weak_fairness(()))"): ("precondition not satisfied", "wake_phase().wf1((), spec, next::<Cycle>(), pending, done);"),
     ("barrier_round", ".and(leave().weak_fairness(()))"): ("precondition not satisfied", "leave().wf1((), spec, next::<Cycle>(), left(epoch, k), left(epoch, (k - 1) as nat));"),
+    ("barrier_round", ".and(wake_leaving().weak_fairness(()))"): ("precondition not satisfied", "wake_leaving().wf1((), spec, quiet(seen), asleep, ready);"),
+    ("barrier_round", ".and(read_empty(seen).weak_fairness(()))"): ("precondition not satisfied", "read_empty(seen).wf1((), spec, quiet(seen), pending, done);"),
 }
 
 
