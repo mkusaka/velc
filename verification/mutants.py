@@ -2073,7 +2073,6 @@ spec"""),
 }
 /// Smallest fill that goes"""),
     ("core", MEM + "transfer.rs", "move_bytes", "n >= BULK && (d >= s || s - d >= n)", "n >= BULK && (d >= s || s - d >= 1)"),
-    ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
     ("core", MEM + "compare.rs", "block2", "x.trailing_zeros() / 8", "x.trailing_zeros() / 4"),
     ("core", MEM + "compare.rs", "block4", "x.trailing_zeros() / 8", "x.leading_zeros() / 8"),
     ("core", MEM + "compare.rs", "block8", "x.trailing_zeros() / 8", "x.trailing_zeros() / 16"),
@@ -2985,7 +2984,9 @@ X86_64_ROWS = [
     ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "mask >> left", "mask >> 0"),
     ("core", STRING + "verified_scan.rs", "find_first", "if next == c || (use_end && next == 0)", "if next == c"),
     ("core", STRING + "verified_scan.rs", "skip_equal", "% 16 == 0 && (b as", "% 16 <= 1 && (b as"),
-    ("core", STRING + "length.rs", "length", "if _found { return stop; }", "if _found { return i; }"),
+    ("core", STRING + "length.rs", "length", '"x86_64") { return i; }', '"x86_64") { return 0; }'),
+    ("core", MEM + "compare.rs", "first_byte", '"x86_64") { return i; }', '"x86_64") { return c.n; }'),
+    ("core", STRING + "verified_scan.rs", "skip_equal", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
     ("velc-math", "trig80.rs", "tan_odd80", "    (n as u32)&1", "    ((n as u32)>>1)&1"),
     ("velc-math", "log80.rs", "small_log1p", "let r=(high & 0x7fff_ffff)<=0x3ffd_9400;", "let r=(high & 0x7fff_ffff)<=0x3ffd_9300;"),
     ("velc-math", "cbrt80.rs", "cube_plan", "let q=shifted/3;", "let q=shifted/2;"),
@@ -3104,6 +3105,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
     ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
     ("stdio", "float128.rs", "render128_into", "digits=rounded(digits,shift,out.negative)<<shift;", "digits=rounded(digits,shift,out.negative);"),
     # Here nothing else refuses pages of no size.

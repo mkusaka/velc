@@ -53,10 +53,6 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Right
     unsafe { s.add(i).read_volatile() }
 }
 
-// A skip passes over the leading bytes that a verified loop would pass over
-// one at a time. It claims nothing about the byte at its result: the loop
-// observes that byte itself and decides.
-
 /// Bytes of a 16-byte aligned block from an address to the end of the block.
 pub(super) open spec fn room(address: int) -> int { 16 - address % 16 }
 
@@ -124,7 +120,9 @@ proof fn quiet_marked<const KEYED: bool>(view: Seq<u8>, n: usize, c: u8, mask: u
 pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), i < n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0
-    ensures r <= room((s as usize).wrapping_add(i) as int), i + r <= n, i + r <= view.len(), quiet(view, c, i as int, i + r)
+    ensures r <= room((s as usize).wrapping_add(i) as int), i + r <= n, i + r <= view.len(), quiet(view, c, i as int, i + r),
+        r < room((s as usize).wrapping_add(i) as int) && i + r < n ==>
+            i + r < view.len() && (view[i + r] == 0 || view[i + r] == c)
 {
     proof { crate::caller::layouts(); }
     let at = s.with_addr(s.addr() + i);
@@ -165,7 +163,8 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
-    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int),
+        r < n ==> r < view.len() && (view[r as int] == 0 || view[r as int] == c)
 {
     if from == n { return n; }
     proof { within(view, n, from); }
@@ -247,6 +246,7 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
 {
     // SAFETY: the same readable view.
     let mut i = unsafe { skip_quiet::<false>(s, 0, n, 0, Tracked(mv), Ghost(view)) };
+    if cfg!(target_arch = "x86_64") { return i; }
     if FIRST && i == 0 {
         if n == 0 { return 0; }
         proof { within(view, n, 0); }
@@ -260,18 +260,9 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     {
         // SAFETY: The helper proves each accessed position before reading,
         // and stops the unrolled window early if it encounters a terminator.
-        let (stop, _found) = unsafe { probe::<WIDTH>(s, n, i, Tracked(mv), Ghost(view)) };
-        #[cfg(target_arch = "aarch64")]
-        {
-            if stop < i + WIDTH { return stop; }
-            i = stop;
-        }
-        #[cfg(not(target_arch = "aarch64"))]
-        {
-            // Keep the next address independent of the probe's early exits.
-            if _found { return stop; }
-            i += WIDTH;
-        }
+        let (stop, _) = unsafe { probe::<WIDTH>(s, n, i, Tracked(mv), Ghost(view)) };
+        if stop < i + WIDTH { return stop; }
+        i = stop;
     }
 
     while i < n

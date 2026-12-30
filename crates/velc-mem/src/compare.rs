@@ -585,13 +585,16 @@ proof fn absent_marks(c: &Span, byte: u8, mask: u64, first: int, from: int, to: 
         forall |j: int| 0 <= j < 16 && (c.mem@.readable())(c.s() + first + j) ==>
             #[trigger] byte_mark(mask, j) == hit(c, first + j, byte),
         forall |j: int| from - first <= j < to - first ==> !#[trigger] byte_mark(mask, j),
-    ensures absent(c, 0, to, byte)
+    ensures absent(c, 0, to, byte),
+        to < c.n && to < first + 16 && byte_mark(mask, to - first) ==> hit(c, to, byte)
     decreases to - from
 {
     if from < to {
         assert(sought(c, from, byte));
         assert(!byte_mark(mask, from - first));
         absent_marks(c, byte, mask, first, from + 1, to);
+    } else if to < c.n {
+        assert(sought(c, to, byte));
     }
 }
 
@@ -600,6 +603,7 @@ proof fn absent_marks(c: &Span, byte: u8, mask: u64, first: int, from: int, to: 
 unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
     requires searches(c, byte), p < c.n, absent(c, 0, p as int, byte),
     ensures r <= room(c.s() + p), p + r <= c.n, absent(c, 0, p + r, byte),
+        r < room(c.s() + p) && p + r < c.n ==> hit(c, p + r, byte),
 {
     proof { assert(sought(c, p as int, byte)); }
     let left = (c.src.addr() + p) % 16;
@@ -617,7 +621,7 @@ unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
 #[inline(always)]
 unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
     requires searches(c, byte), p + 16 <= c.n, (c.s() + p) % 16 == 0, absent(c, 0, p as int, byte),
-    ensures r <= 16, absent(c, 0, p + r, byte),
+    ensures r <= 16, absent(c, 0, p + r, byte), r < 16 ==> hit(c, p + r, byte),
 {
     proof { assert(sought(c, p as int, byte)); }
     proof { assert(((c.s() + p) % 4096) % 16 == 0); }
@@ -633,7 +637,7 @@ unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
 #[inline(always)]
 unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
     requires searches(c, byte)
-    ensures r <= c.n, absent(c, 0, r as int, byte),
+    ensures r <= c.n, absent(c, 0, r as int, byte), r < c.n ==> hit(c, r as int, byte),
 {
     if c.n == 0 { return 0; }
     let whole = 16 - (c.src as usize) % 16;
@@ -670,6 +674,7 @@ pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
 {
     // SAFETY: the same span; nothing after the first equal byte is needed.
     let mut i = unsafe { skip_absent(c, byte) };
+    if cfg!(target_arch = "x86_64") { return i; }
     while i < c.n
         invariant searches(c, byte), i <= c.n, absent(c, 0, i as int, byte),
         decreases c.n - i,

@@ -183,6 +183,8 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
         let r = if first < n { first } else { n };
         proof {
             equal_marked(av, bv, n, mask, 0, left as int, r as int);
+            assert forall |k: int| 0 <= k < r implies #[trigger] av[k] != 0 by { assert(av[k] == bv[k]); }
+            assert forall |k: int| 0 <= k < r implies #[trigger] bv[k] != 0 by { assert(av[k] == bv[k]); }
             assert(same_prefix(av, bv, r as int, false));
         }
         if r < 16 - left { return r; }
