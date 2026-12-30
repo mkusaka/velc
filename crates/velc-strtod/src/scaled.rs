@@ -302,21 +302,19 @@ fn parts(
     let (mut low, mut high, mut sticky) = (product.0, product.1, false);
     if j != 0 {
         #[cfg(target_arch = "x86_64")]
-        let direct = FACTORS.get((j - LOW) as usize);
+        {
+            let factor = FACTORS.get((j - LOW) as usize)?;
+            (low, high, sticky) = high_half(product, &factor.m);
+            scale += 256 - factor.shift;
+        }
         #[cfg(target_arch = "aarch64")]
-        let direct = FACTORS.0.get((j + 7) as usize);
-        if let Some(factor) = direct {
+        if let Some(factor) = FACTORS.0.get((j + 7) as usize) {
             (low, high, sticky) = high_half(product, &factor.m);
             scale += 256 - factor.shift;
         } else {
-            #[cfg(target_arch = "x86_64")]
-            return None;
-            #[cfg(target_arch = "aarch64")]
-            {
-                let (lo, hi, tail, shift) = outer_product(product, (j - LOW) as usize)?;
-                (low, high, sticky) = (lo, hi, tail);
-                scale += 256 - shift;
-            }
+            let (lo, hi, tail, shift) = outer_product(product, (j - LOW) as usize)?;
+            (low, high, sticky) = (lo, hi, tail);
+            scale += 256 - shift;
         }
     }
     // The value is (high, low) * 2^scale; at most two leading bits are zero.
