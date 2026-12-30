@@ -2002,8 +2002,8 @@ hypotf	aarch64	core	code	-	-
 hypotf	x86_64	core	code	-	-
 hypotl	aarch64	quad	code	-	velc_quad::basic::hypot
 hypotl	x86_64	hypot80	code	-	__fpclassifyl sqrtl velc_hypot80::rank80
-iconv	aarch64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES
-iconv	x86_64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES
+iconv	aarch64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES velc_iconv::single_byte
+iconv	x86_64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES velc_iconv::single_byte
 iconv_close	aarch64	iconv	code	-	__errno_location free
 iconv_close	x86_64	iconv	code	-	__errno_location free
 iconv_open	aarch64	iconv	code	-	__errno_location malloc strlen velc_iconv::kind
