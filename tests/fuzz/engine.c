@@ -127,8 +127,8 @@ static void run_batch(unsigned count, unsigned limit)
 		if (gone) child[w] = 0;
 		stop(w);
 		start(w);
-		/* A musl-only timeout on a documented endless input is expected. */
-		if (w == MUSL && (S->result[w][i].flags & DIED || !(S->result[VELC][i].flags & ENDLESS))) musl_interruptions++;
+		/* Expected is only a timeout inside the marked call of a documented endless input. */
+		if (w == MUSL && (S->result[w][i].flags & DIED || !(S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS))) musl_interruptions++;
 		at[w] = -1u;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
@@ -161,7 +161,7 @@ static int verdict(unsigned i, char key[128])
 	else if (v->flags & LATE && (!(m->flags & LATE) || v->flags & ENDLESS)) snprintf(key, 128, "velc does not end");
 	else if (v->flags & UNCOMPARED) return 0;
 	else if (m->flags & DIED) snprintf(key, 128, "musl dies (signal %u)", m->signal);
-	else if (m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS) return 0;
+	else if (m->flags & LATE && !(v->flags & LATE) && v->flags & m->flags & ENDLESS) return 0;
 	else if (m->flags & LATE && !(v->flags & LATE)) snprintf(key, 128, "musl does not end");
 	else if (v->flags & LATE) return 0;
 	else if (v->size != m->size || v->rest != m->rest || memcmp(S->out[VELC][i], S->out[MUSL][i], v->size < OUTPUT_MAX ? v->size : OUTPUT_MAX)) {
@@ -380,7 +380,7 @@ static void look(struct input *batch, unsigned count, unsigned char *fresh)
 		const struct result *v = &S->result[VELC][i], *m = &S->result[MUSL][i];
 		bad += verdict(i, wrong[i]);
 		/* An input that takes musl the whole limit is not kept either. */
-		int waited = m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS;
+		int waited = m->flags & LATE && !(v->flags & LATE) && v->flags & m->flags & ENDLESS;
 		if (v->flags & UNCOMPARED || waited) excluded[v->name]++;
 		died += !!(v->flags & DIED), late += !!(v->flags & m->flags & LATE);
 		if (fresh) fresh[i] = v->flags & FRESH && !(v->flags & (DIED | LATE)) && !waited && !*wrong[i];
