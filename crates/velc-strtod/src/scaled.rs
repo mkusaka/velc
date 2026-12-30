@@ -59,7 +59,7 @@ const fn top(n: &[u64; LIMBS]) -> ([u64; 4], i32) {
     }
     (m, 64 * k as i32 - up as i32)
 }
-const fn factors() -> [Factor; COARSE] {
+static FACTORS: [Factor; COARSE] = {
     let mut table = [Factor {
         m: [0; 4],
         shift: 0,
@@ -116,10 +116,7 @@ const fn factors() -> [Factor; COARSE] {
         j += 1;
     }
     table
-}
-
-#[cfg(target_arch = "x86_64")]
-static FACTORS: [Factor; COARSE] = factors();
+};
 
 #[inline(always)]
 const fn split(x: u128) -> [u64; 2] {
@@ -131,18 +128,18 @@ const fn join(low: u64, high: u64) -> u128 {
 }
 /// Product as low and high half.
 #[inline(always)]
-const fn wide(a: u128, b: u128) -> (u128, u128) {
+fn wide(a: u128, b: u128) -> (u128, u128) {
     let ([a0, a1], [b0, b1]) = (split(a), split(b));
-    let p00 = a0 as u128 * b0 as u128;
-    let p01 = a0 as u128 * b1 as u128 + (p00 >> 64);
-    let p10 = a1 as u128 * b0 as u128 + p01 as u64 as u128;
-    let high = a1 as u128 * b1 as u128 + (p01 >> 64) + (p10 >> 64);
+    let p00 = u128::from(a0) * u128::from(b0);
+    let p01 = u128::from(a0) * u128::from(b1) + (p00 >> 64);
+    let p10 = u128::from(a1) * u128::from(b0) + u128::from(p01 as u64);
+    let high = u128::from(a1) * u128::from(b1) + (p01 >> 64) + (p10 >> 64);
     (join(p00 as u64, p10 as u64), high)
 }
 /// The high half of a product of 256-bit numbers as low and high word, and
 /// whether the low half is not zero.
 #[inline(always)]
-const fn high_half(a: (u128, u128), b: &[u64; 4]) -> (u128, u128, bool) {
+fn high_half(a: (u128, u128), b: &[u64; 4]) -> (u128, u128, bool) {
     let b = (join(b[0], b[1]), join(b[2], b[3]));
     let (r0, c0) = wide(a.0, b.0);
     let (x0, x1) = wide(a.0, b.1);
@@ -152,68 +149,9 @@ const fn high_half(a: (u128, u128), b: &[u64; 4]) -> (u128, u128, bool) {
     let (r1, k1) = r1.overflowing_add(y0);
     let (r2, k2) = z0.overflowing_add(x1);
     let (r2, k3) = r2.overflowing_add(y1);
-    let (r2, k4) = r2.overflowing_add(k0 as u128 + k1 as u128);
-    let r3 = z1 + k2 as u128 + k3 as u128 + k4 as u128;
+    let (r2, k4) = r2.overflowing_add(u128::from(k0) + u128::from(k1));
+    let r3 = z1 + u128::from(k2) + u128::from(k3) + u128::from(k4);
     (r2, r3, r0 | r1 != 0)
-}
-
-// Binary128: j = 14 * block + small, with small in -7..=6. Keep the
-// binary64 range directly addressable. For outer powers one byte repairs
-// the truncation of both operands and the product, checked at build time.
-#[cfg(target_arch = "aarch64")]
-const fn compose(a: Factor, b: Factor, correction: u8) -> Factor {
-    let [x, y, z, w] = a.m;
-    let (lo, hi, _) = high_half((join(x, y), join(z, w)), &b.m);
-    let up = (hi >> 127 == 0) as u32;
-    let hi = (hi << up) | ((lo >> 127) * up as u128);
-    let lo = (lo << up) + correction as u128;
-    Factor {
-        m: [lo as u64, (lo >> 64) as u64, hi as u64, (hi >> 64) as u64],
-        shift: a.shift + b.shift - 256 + up as i32,
-    }
-}
-
-#[cfg(target_arch = "aarch64")]
-static FACTORS: ([Factor; 14], [Factor; 13], [u8; COARSE]) = {
-    let full = factors();
-    let mut small = [full[0]; 14];
-    let mut blocks = [full[0]; 13];
-    let mut correction = [0; COARSE];
-    let mut i = 0;
-    while i < small.len() {
-        small[i] = full[(-7 - LOW) as usize + i];
-        i += 1;
-    }
-    i = 0;
-    while i < blocks.len() {
-        blocks[i] = full[14 * i + 7];
-        i += 1;
-    }
-    i = 0;
-    while i < COARSE {
-        let (a, b) = (small[i % 14], blocks[i / 14]);
-        correction[i] = full[i].m[0].wrapping_sub(compose(a, b, 0).m[0]) as u8;
-        let got = compose(a, b, correction[i]);
-        assert!(got.shift == full[i].shift);
-        let mut k = 0;
-        while k < 4 {
-            assert!(got.m[k] == full[i].m[k]);
-            k += 1;
-        }
-        i += 1;
-    }
-    (small, blocks, correction)
-};
-
-#[cfg(target_arch = "aarch64")]
-#[inline(never)]
-fn outer_factor(i: usize) -> Option<Factor> {
-    let (small, blocks, correction) = &FACTORS;
-    Some(compose(
-        small[i % 14],
-        *blocks.get(i / 14)?,
-        *correction.get(i)?,
-    ))
 }
 
 /// A binary format by its precision and the exponent of its last subnormal
@@ -298,13 +236,7 @@ fn parts(
     let mut scale = q + shift as i32 - zeros as i32 - up as i32;
     let (mut low, mut high, mut sticky) = (product.0, product.1, false);
     if j != 0 {
-        #[cfg(target_arch = "x86_64")]
         let factor = FACTORS.get((j - LOW) as usize)?;
-        #[cfg(target_arch = "aarch64")]
-        let factor = match FACTORS.0.get((j + 7) as usize) {
-            Some(f) => f,
-            None => &outer_factor((j - LOW) as usize)?,
-        };
         (low, high, sticky) = high_half(product, &factor.m);
         scale += 256 - factor.shift;
     }

@@ -129,21 +129,19 @@ impl<'a> Token<'a> {
     }
 }
 
-/// The first letter matched. Read the rest without taking a byte past
-/// the word. On a mismatch leave the first different byte in `b`.
-#[inline(never)]
-fn spell<S:Source>(c:&mut Item<S>,b:&mut i32,word:&[u8])->(r:usize)
-    requires word.len()>0, (*old(b)|32)==word@[0] as i32
-    ensures 1<=r<=word.len()
+/// Take letters while they spell `word`, whatever their case. Returns their
+/// number. `b` is the next byte, or the last one after the whole word.
+fn spell<S:Source,const N:usize>(c:&mut Item<S>,b:&mut i32,word:[u8;N])->(r:usize)
+    ensures r<=N
 {
-    let mut n=1;
-    while n<word.len()
-        invariant 1<=n<=word.len()
-        decreases word.len()-n
+    let mut n=0;
+    while n<N
+        invariant n<=N
+        decreases N-n
     {
-        *b=c.get();
         if *b|32!=word[n] as i32 {break;}
         n+=1;
+        if n<N {*b=c.get();}
     }
     n
 }
@@ -348,8 +346,8 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
         if negative {out.push(45);}
         b=c.get();
     }
-    if b|32==105 {
-        let n=spell(c,&mut b,&[105,110,102,105,110,105,116,121]);
+    let n=spell(c,&mut b,[105,110,102,105,110,105,116,121]);
+    if n!=0 {
         if n==3 {
             c.unget();
         } else if n!=8 {
@@ -360,8 +358,8 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
         out.push(102);
         return Ok(None);
     }
-    if b|32==110 {
-        let n=spell(c,&mut b,&[110,97,110]);
+    let n=spell(c,&mut b,[110,97,110]);
+    if n!=0 {
         if n!=3 {return refuse(c);}
         if c.get()!=40 {
             c.unget();
