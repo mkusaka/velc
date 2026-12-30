@@ -755,6 +755,9 @@ def wrong():
                                ("pthread_mutex_destroy", {"C1", "U3"}), ("mtx_destroy", {"C1", "U3"})):
             if not required <= set(right.verdicts(name, arch)[4].split()):
                 raise SystemExit(f"--test: {name} lost its erased argument assumptions on {arch}")
+    # The borrowed exchange names the same numbers, so the unlock entries alone do not show a loss here.
+    if gone := [n for n in ("M2", "M4", "M8") if ("swap_at", "crates/velc-wait/src/normal.rs") not in right.places[n]]:
+        raise SystemExit(f"--test: the last exchange of a mutex is not in {' '.join(gone)}")
     for name in ("__gettextdomain", "gai_strerror"):
         if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):
             raise SystemExit(f"--test: {name} lost the assembly of the weak default")
