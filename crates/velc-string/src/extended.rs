@@ -1,7 +1,11 @@
 //! Additional allocation-free C string entry points.
+use super::verified_find;
+#[cfg(verus_keep_ghost)]
+use super::verified_scan;
+use crate::extent::Extent;
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr::null_mut;
-use vstd::prelude::{Ghost, Tracked};
+use vstd::prelude::*;
 
 #[inline(always)]
 unsafe fn cmp_ascii(a: *const c_char, b: *const c_char, n: usize) -> c_int {
@@ -171,28 +175,35 @@ pub unsafe extern "C" fn memmem(
     }
 }
 
+verus! {
+spec fn substring(hay: *const c_char, h: Seq<u8>, n: Seq<u8>, r: *mut c_char) -> bool {
+    exists |hit: Option<usize>| #[trigger] verified_find::answer(verified_find::text(h, false),
+        verified_find::text(verified_find::payload(n, false), false), hit) &&
+        verified_scan::selected(hay as *mut u8, verified_scan::ByPointer { ptr: r as *mut u8, found: Ghost(hit) })
+}
+
 /// # Safety
 /// Both arguments point to readable nul-terminated strings.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strstr(hay: *const c_char, needle: *const c_char) -> *mut c_char {
-    // SAFETY: the C precondition supplies bounded bytes or exact views
-    // extending up to and including the first nul of each string.
-    unsafe {
-        super::verified_find::find(
-            hay.cast(),
-            needle.cast(),
-            0,
-            0,
-            false,
-            false,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .ptr
-        .cast()
+unsafe extern "C" fn strstr(hay: *const c_char, needle: *const c_char,
+    Tracked(mh): Tracked<&Extent<u8>>, Ghost(h): Ghost<Seq<u8>>,
+    Tracked(mn): Tracked<&Extent<u8>>, Ghost(n): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires mh.shows(hay as *const u8, h), mn.shows(needle as *const u8, n),
+        verified_find::zview(h), verified_find::zview(n), h.len() <= usize::MAX, n.len() <= usize::MAX,
+    ensures substring(hay, h, n, r),
+{
+    let found = unsafe { verified_find::find(hay as *const u8, needle as *const u8, 0, 0,
+        false, false, Tracked(mh), Ghost(h), Tracked(mn), Ghost(n)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(found.ptr as *mut c_char as *mut u8 == found.ptr);
+        assert(substring(hay, h, n, found.ptr as *mut c_char));
     }
+    found.ptr as *mut c_char
+}
 }
 
 /// # Safety

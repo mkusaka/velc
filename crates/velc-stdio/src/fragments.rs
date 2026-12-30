@@ -78,17 +78,8 @@ pub(super) struct Shape {
 pub(super) fn decimal(
     out: &mut Out<'_>,
     shape: &Shape,
-    digit: &dyn Fn(usize) -> u8,
+    mut group: impl FnMut(&mut Out<'_>, usize) -> Result<(), i32>,
 ) -> Result<(), i32> {
-    let mut at = 0;
-    let mut group = |out: &mut Out<'_>, n: usize| {
-        let mut text = [0u8; 9];
-        for b in text.iter_mut().take(n) {
-            *b = digit(at);
-            at += 1;
-        }
-        out.bytes(text.get(..n).unwrap_or_default())
-    };
     let mut left = shape.decimals;
     let mut live = shape.live;
     let mut whole = shape.whole;

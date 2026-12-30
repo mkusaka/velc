@@ -30,6 +30,15 @@ int main(void) {
         CHECK(write(1,p,n)==n,5);
         free(p);
     }
+    /* Stream groups end at limb boundaries, not at the scientific radix point. */
+    for(int k=0;k<=19;k++) {
+        int n=repeat(&p,buf,ends[1],"%.*e/%.*Le/%.*f/%.*g",k,1.23456789123e-14,
+                     k,1234567890123456.25L,k,1234567890.125,k,9.99999999999e-10);
+        CHECK(n>0 && (size_t)n<sizeof(buf) && p,12);
+        CHECK(read(ends[0],printed,n)==n,13);
+        CHECK(!memcmp(printed,buf,n)&&!memcmp(p,buf,n+1),14);
+        free(p);
+    }
     CHECK(asprintf(&p,"%s","")==0&&p&&p[0]==0,6); free(p);
     int n=sprintf(buf,"%09d %s %c %zu",18,"hello",0,(size_t)123);
     CHECK(asprintf(&p,"%09d %s %c %zu",18,"hello",0,(size_t)123)==n,7);

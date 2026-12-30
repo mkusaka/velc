@@ -315,6 +315,8 @@ unsafe fn by_address(address: *const u8, len: u32, family: i32, block: *mut u8, 
 /// # Safety
 /// `what` is as `by_name` or `by_address` say, and nobody uses the last result of `slot`
 /// any more.
+// Specialize on the caller's Lookup so a static link needs only one direction.
+#[inline(always)]
 unsafe fn growing(slot: &mut Shared, what: Lookup) -> *mut Hostent {
     let mut size = 63usize;
     loop
@@ -344,6 +346,15 @@ unsafe fn growing(slot: &mut Shared, what: Lookup) -> *mut Hostent {
         if r != ERANGE { return result; }
     }
 }
+
+// Share the specialized loop without making one public entry call the other.
+/// # Safety
+/// `name` is a C string and nobody uses the last result of `slot` any more.
+#[inline(never)]
+unsafe fn forward(slot: &mut Shared, name: *const u8, family: i32) -> *mut Hostent {
+    // SAFETY: forwarded contract.
+    unsafe { growing(slot, Lookup::Name { name, family }) }
+}
 }
 
 /// # Safety
@@ -355,7 +366,7 @@ pub unsafe extern "C" fn gethostbyname2(name: *const c_char, family: i32) -> *mu
     let name = name.cast();
     // SAFETY: caller contract. C callers serialize these functions, so nobody else
     // uses the slot.
-    unsafe { growing(&mut *slot, Lookup::Name { name, family }) }
+    unsafe { forward(&mut *slot, name, family) }
 }
 
 /// # Safety

@@ -284,6 +284,19 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 	return f;
 }
 
+static size_t read_all(int fd, char *buf, size_t cap)
+{
+	size_t got = 0;
+	for (;;) {
+		char extra;
+		ssize_t n = got == cap ? read(fd, &extra, 1) : read(fd, buf + got, cap - got);
+		if (n < 0 && errno == EINTR) continue;
+		if (n < 0 || (n && got == cap)) _exit(98);
+		if (!n) return got;
+		got += n;
+	}
+}
+
 static void sequence(unsigned seed, const char *dir)
 {
 	char path[300], other[300], *bytes = 0, *area = 0;
@@ -391,10 +404,18 @@ static void sequence(unsigned seed, const char *dir)
 		setitimer(ITIMER_REAL, &none, 0);
 	}
 	for (int i = 0; i < 2; i++) if (pair[i] >= 0 && pair[i] != fd) {
-		fcntl(pair[i], F_SETFL, O_NONBLOCK);
-		for (;;) {
+		/* Only the socket has a readable second end. Closing its peer
+		 * with unread input can reset the connection after the last byte. */
+		if (fcntl(pair[i], F_SETFL, O_NONBLOCK) < 0) _exit(98);
+		while (!i || kind == SOCKET) {
 			ssize_t n = read(pair[i], data, sizeof data);
-			if (n <= 0) break;
+			if (n < 0 && errno == EINTR) continue;
+			if (n < 0 && kind == SOCKET && errno == ECONNRESET) {
+				SAY("other end reset\n");
+				break;
+			}
+			if (n < 0) _exit(98);
+			if (!n) break;
 			if (kind != INTERRUPTED) SAY("other end %zd %s\n", n, hex(data, n));
 		}
 		close(pair[i]);
@@ -402,8 +423,8 @@ static void sequence(unsigned seed, const char *dir)
 	for (int i = 0; i < 2; i++) {
 		int g = open(i ? other : path, O_RDONLY);
 		static char all[1 << 17];
-		ssize_t n = read(g, all, sizeof all);
-		SAY("contents %zd %s\n", n, hex(all, n));
+		size_t n = read_all(g, all, sizeof all);
+		SAY("contents %zu %s\n", n, hex(all, n));
 		close(g);
 	}
 	free(line);
@@ -436,11 +457,12 @@ static void standard(unsigned seed, const char *dir)
 	}
 	SAY("== %u kind %d input %d output %d\n", seed, STANDARD, input, output);
 	flush();
+	int end = rnd(5);
 	pid_t child = fork();
 	if (child < 0) _exit(98);
 	if (!child) {
 		FILE *streams[4] = {stdin, stdout, stderr, 0};
-		int below[4] = {input ? -1 : 0, output ? -1 : 1, 2, -1}, end = rnd(5);
+		int below[4] = {input ? -1 : 0, output ? -1 : 1, 2, -1};
 		if (signal(SIGALRM, SIG_DFL) == SIG_ERR) _exit(98);
 		alarm(5);
 		dup2(input ? in[0] : fd[0], 0);
@@ -480,22 +502,21 @@ static void standard(unsigned seed, const char *dir)
 			got = pty_output(pair[0], pair[1], child, &status, all, sizeof all);
 			close(pair[1]);
 		} else {
-			ssize_t r;
 			close(pair[1]);
 			if (waitpid(child, &status, 0) != child) _exit(98);
-			while ((r = read(pair[0], all + got, sizeof all - got)) > 0) got += r;
+			got = read_all(pair[0], all, sizeof all);
 		}
 		close(pair[0]);
 		SAY("output %zu %s\n", got, hex(all, got));
 	} else if (waitpid(child, &status, 0) != child) _exit(98);
-	if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) _exit(98);
-	if (WIFEXITED(status) && WEXITSTATUS(status) >= 98) _exit(98);
+	if (!WIFEXITED(status) || WEXITSTATUS(status) != (end ? end : 3)) _exit(98);
 	SAY("status %x\n", status);
 	for (int i = 0; i < 3; i++) {
 		static char all[1 << 17];
 		off_t at = lseek(fd[i], 0, SEEK_CUR);
-		ssize_t r = pread(fd[i], all, sizeof all, 0);
-		SAY("std%d at %lld contents %zd %s\n", i, (long long)at, r, hex(all, r));
+		if (at < 0 || lseek(fd[i], 0, SEEK_SET) != 0) _exit(98);
+		size_t r = read_all(fd[i], all, sizeof all);
+		SAY("std%d at %lld contents %zu %s\n", i, (long long)at, r, hex(all, r));
 		close(fd[i]);
 	}
 }

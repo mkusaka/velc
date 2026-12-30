@@ -150,8 +150,20 @@ pub(super) fn takes_errno(c:u8,len:u8)->(r:bool)
     ensures r == (c == b'm' && len == PLAIN),
 { c == b'm' && len == PLAIN }
 
+pub(super) open spec fn plain_argument(c:u8)->bool {
+    matches!(c,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'c'|b's'|b'p'|b'n'|b'C'|b'S'|
+        b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')
+}
+
+pub(super) fn takes_plain(c:u8)->(r:bool)
+    ensures r==plain_argument(c),
+{
+    super::conversion(c,PLAIN)!=0 || super::is_float(c) || matches!(c,b'n'|b'C'|b'S')
+}
+
 fn format_kind(c:u8,len:u8)->(r:u8)
     ensures r<=MESSAGE,
+      len==PLAIN ==> (r!=UNUSED && r!=MESSAGE)==plain_argument(c),
       (r==DOUBLE) == ((len==PLAIN||len==L) && matches!(c,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')),
       (r==EXTENDED) == (len==BIG_L && matches!(c,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')),
       (r==ADDRESS)==(len==PLAIN&&c==b'p'),
@@ -301,6 +313,10 @@ pub(super) fn preflight(mut input:Input<'_>)->Res {
             input.pop();
             continue;
         }
+        // A literal precision cannot fail preflight, even on overflow. %m takes no argument.
+        let mut look=input.again();
+        if look.peek()==b'.' {look.pop();look.digits();}
+        if takes_plain(look.peek()) {return Ok(());}
         let mut saw=false;
         let d=directive(&mut input,&mut saw)?;
         match format_kind(d.conv,d.len) {
@@ -381,6 +397,7 @@ enum Value {
 }
 
 /// How each argument is read, if the format has positions.
+#[cold]
 pub(super) fn plan(mut input:Input<'_>)->Result<Option<Plan>,i32> {
     let mut saw=false;
     let mut marks=Marks{kinds:[UNUSED;MAX_POSITION+1],mask:0,top:0};
@@ -476,6 +493,7 @@ fn counts_precision(conv:u8)->bool {
 /// # Safety
 /// As for `values`, and the arguments that are pointers lead to the strings and
 /// objects that the format names.
+#[cold]
 pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,plan:Plan,Tracked(here):Tracked<&Here<'_>>)->Res
 {
     let values=unsafe{values(args,&plan)}?;
