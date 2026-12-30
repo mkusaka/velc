@@ -38,6 +38,13 @@ for h,k in [(1,32),(1,48),(3,32)]:
     digits=((h << 68)+k)*5**1143
     print(f'"-0.{digits:01143d}",')
 PY
+# Check the emitted thresholds independently in units of 2^-1139.
+python3 - <<'PY'
+from fractions import Fraction
+with open('guards.h') as rows:
+    units = [-Fraction(row.split('"')[1]) * 2**1139 for row in rows]
+assert units == [2**64 + 2, 2**64 + 3, 3 * 2**64 + 2], 'wrong x87 guard thresholds'
+PY
 "$cc" -O2 -fno-pie -ffreestanding -fno-builtin -Werror -Wall -I. -c "$case_dir/differential.c" -o diff.o
 "$cc" -static diff.o -o musl
 ld -static -z noexecstack -Map=velc.map -o velc "$elf/crt1.o" diff.o "${objs[@]}" "$elf/libvelc.a"
