@@ -928,16 +928,22 @@ def test(args):
     """Test selection after moves and contract verdicts in mutation/test."""
     # The old units' tests must follow both the implementation and the C entry.
     moved = {
-        "velc-misc": "tests/subopt/", "velc-net": "tests/protocol/", "velc-os": "tests/rng/ tests/lcg48/",
-        "velc-math": "tests/math-edges/run.py", "velc-text": "catalogs translations",
-        "velc-thread": "tests/sync/ regression/pthread_rwlock-ebusy rwlock",
-        "velc-base": "tests/aarch64/process/run.py timers timer_tls",
+        "velc-misc": [("aarch64/project", "tests/subopt/")],
+        "velc-net": [("aarch64/project", "tests/protocol/")],
+        "velc-os": [("aarch64/project", "tests/rng/ tests/lcg48/")],
+        "velc-math": [("math-edges", "")], "velc-text": [("aarch64/gaps", "catalogs translations")],
+        "velc-thread": [("aarch64/project", "tests/sync/"), ("aarch64/upstream", "regression/pthread_rwlock-ebusy"),
+                        ("aarch64/threads", "rwlock")],
+        "velc-base": [("aarch64/process", ""), ("aarch64/gaps", "timers"), ("aarch64/dynamic", "timer_tls")],
+        "runtime": [("contracts", "velc-base/open_named_file velc-base/own_errno_word")],
     }
-    moved["runtime"] = "velc-base/open_named_file velc-base/own_errno_word"
-    moved["velc-c"] = " ".join(moved.values()) + " velc-thread/rwlock_objects"
+    moved["velc-c"] = [pair for pairs in moved.values() for pair in pairs] + [("contracts", "velc-thread/rwlock_objects")]
+    moved["execpath"] = [("contracts", "sequences/exec_no_memory")]
+    moved["search"] = [("contracts", "sequences/search_refuses")]
     for name, required in moved.items():
-        selected = {word for kind, command in tests(name) if kind == "test" for word in command.split()}
-        if missing := set(required.split()) - selected:
+        selected = [command.split() for kind, command in tests(name) if kind == "test"]
+        if missing := [(runner, names) for runner, names in required if not any(
+                words[:2] == ["python3", f"tests/{runner}/run.py"] and set(names.split()) <= set(words[2:]) for words in selected)]:
             print(f"wrong: {name} lost tests: {sorted(missing)}")
             return 1
     item = ("test", "verification/mutation/test/lib.rs", "mutation_test", "2024")
@@ -972,26 +978,33 @@ def test(args):
 def relink(args):
     """A loader that forgets what to protect: only a test that loads libc.so sees it, and its command does not say that it does."""
     args.jobs, args.problems = 1, []
-    where, line = "crates/velc-ldso/src/load.rs", b"d.relro = survey.relro;"
+    return (relink_one(args, "ldso", "load.rs", b"d.relro = survey.relro;", "", "crafted.py")
+            or relink_one(args, "velc-math", "csqrt.rs", b"let mut a = z.real;", "let mut a = z.imag;", "tests/math-edges/run.py"))
+
+
+def relink_one(args, name, file, line, replacement, runner):
+    where = f"crates/{name if name.startswith('velc-') else 'velc-' + name}/src/{file}"
     text = (ROOT / where).read_bytes()
-    commands = [(k, c) for k, c in tests("ldso") if "crafted.py" in c]
+    commands = [(k, c) for k, c in tests(name) if runner in c]
     if len(commands) != 1 or text.count(line) != 1:
         print("wrong: the test or the line is not there")
         return 1
-    unit = Unit("ldso", args)
+    unit = (Crate if name in args.crates.uses else Unit)(name, args)
     try:
         tree = unit.trees.get()
         unit.original, errors = unit.compile(tree)
-        tree.put([(where, text.index(line), text.index(line) + len(line), "")])
+        tree.put([(where, text.index(line), text.index(line) + len(line), replacement)])
         blob, more = unit.compile(tree)
         if not unit.original or not blob or blob == unit.original:
             print("wrong: no other object", (errors + more)[:800])
             return 1
+        if name == "velc-math" and unit.objects(unit.original)["velc_c"] == unit.objects(blob)["velc_c"]:
+            print("wrong: csqrt did not change velc_c")
+            return 1
         bench = Bench(unit, commands)
         right, found = bench.run(unit.original, None), bench.run(blob, None)
-        print(*args.problems, f"the right loader: {right}, the wrong one: {found}", sep="\n")
-        # A wrong loader that could not be put into the library was not tested.
-        return bool(args.problems or right or not found or found.startswith("linking:"))
+        print(*args.problems, f"the right {name}: {right}, the wrong one: {found}", sep="\n")
+        return bool(args.problems or right or found not in bench.names.values())
     finally:
         unit.close()
 
