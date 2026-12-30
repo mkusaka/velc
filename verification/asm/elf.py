@@ -64,7 +64,7 @@ def function(image, machine, name):
             fmt = "<QQq" if h[1] == 4 else "<QQ"
             if any(value - 15 <= row[0] < value + size for row in struct.iter_unpack(fmt, take(*h[4:6]))):
                 raise ValueError("relocation in or near the checked function")
-        hits.append((at, take(at, size)))
+        hits.append((at, take(at, size), value))
     return hits
 
 
@@ -75,7 +75,7 @@ def locate(image, arch, symbol):
     else:
         files = [("ELF", image)]
     hits = [(label, body, at, code) for label, body in files if name + b"\0" in body
-            for at, code in function(body, MACHINE[arch], name)]
+            for at, code, _ in function(body, MACHINE[arch], name)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
     return hits[0]

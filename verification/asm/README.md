@@ -97,6 +97,67 @@ named query; the prefix-mask mutant also invalidates loop initialization.
 A same-size artifact mutation must independently fail SHA-256. This is not
 an independent check of the decoder/ISA model or of the compiler in general.
 
+## `vfork` on x86-64 and AArch64
+
+```sh
+python3 verification/asm/vfork.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/vfork.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+Reference: musl 1.2.6 `src/process/{x86_64,aarch64}/vfork.s` and
+`src/internal/syscall_ret.c`. The velc entries are in
+`crates/velc-procfd/src/standalone.rs`.
+
+| x86-64 musl | x86-64 velc | Effect |
+|---|---|---|
+| `pop %rdx` | same | save return PC in a syscall-preserved register and release its stack slot |
+| `mov $58,%eax` | same | choose `SYS_vfork` |
+| `syscall` | same | Linux may return to parent and child, independently |
+| `push %rdx` | same | restore the one return slot on either path |
+| none | `cmp $-4095,%rax` | compare raw result as unsigned |
+| none | `jae` error path | skip the helper for non-errors |
+| none | `ret` | direct return for child 0 or successful parent |
+| `mov %rax,%rdi` | same, on errors only | forward raw result to the Rust helper |
+| `jmp __syscall_ret` | `jmp __velc_vfork_error` | tail-call result translation |
+
+| AArch64 musl | AArch64 velc | Effect |
+|---|---|---|
+| `mov x8,#220` | same, moved after the two argument moves | choose `SYS_clone` |
+| `mov x0,#0x4111` | same | `CLONE_VM` &#124; `CLONE_VFORK` &#124; `SIGCHLD` |
+| `mov x1,#0` | same | use the caller stack, not a new child stack |
+| `svc #0` | same | Linux may return to parent and child, independently |
+| none | `cmn x0,#4095` | carry iff raw result is in the errno interval |
+| `b __syscall_ret` | `b.hs __velc_vfork_error` | tail-call result translation only on errors |
+| none | `ret` | direct return for child 0 or successful parent |
+
+The checks decode exactly 26 or 28 bytes. For all raw 64-bit results the
+branch enters the helper iff the unsigned result exceeds `-4096UL`, as in
+musl. On that edge the raw word is passed unchanged; the helper's Rust errno
+store and Linux's result semantics are not part of this harness. The direct
+edge leaves the raw result in the return register (C observes its `pid_t`
+part). The x86-64 model checks all incoming return addresses and an arbitrary
+prior byte in the shared return slot, as well as arbitrary addresses of bytes
+outside it. Under the ABI's aligned, readable/writable nonwrapping return
+slot, POP and PUSH take RSP from entry RSP to entry RSP+8 and back. The one
+store replaces exactly the incoming eight-byte slot with the saved PC. RET
+uses that slot and advances RSP by eight; the error tail passes the intact
+slot at its original alignment. AArch64 does not change SP or x30 and the
+wrapper makes no user-memory access. No callee-saved register is changed
+on either architecture. CMP and CMN change arithmetic condition flags;
+this is not a flags-preserving ABI. There is no cancellation window here.
+Linux's preservation of RDX (x86-64) or SP and x30 (AArch64), its suspension
+of the parent, and lawful use of the shared stack by the child are premises.
+This is not a proof of the kernel, the helper, or the shared-stack lifetime.
+
+Only the tail displacement is canonicalized for SHA-256. For an archive it
+must be the one expected relocation to the named helper, with the expected
+kind, addend and zero encoded displacement. In the DSO the actual branch
+must land at the executable helper's symbol address. Thus a layout change
+can keep the pin only when the resolved instruction is unchanged. The controls
+change the syscall number or clone flags, the errno test, and the return PC
+source; the respective model query must say SAT. The byte pin, changed archive
+relocation target and changed linked displacement are checked separately.
+
 ## Cancellable syscall assembly gate
 
 ```sh
