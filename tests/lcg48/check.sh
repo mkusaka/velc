@@ -35,7 +35,7 @@ for elf in "$core/libc.so" "$musl/libc.so" "$tmp/s-velc" "$tmp/s-musl"; do
     done
 done
 # Link just the twelve entries and their state, without the rest of libc.
-ld -static --gc-sections -e rand -u srand -u rand_r -u drand48 -u erand48 -u lrand48 -u nrand48 \
+python3 tests/partial.py "$core" ld --no-demangle -static --gc-sections -e rand -u srand -u rand_r -u drand48 -u erand48 -u lrand48 -u nrand48 \
     -u mrand48 -u jrand48 -u srand48 -u seed48 -u lcong48 "$core/velc_c.o" "$core/velc_os.o" "$core/velc_lock.o" -o "$tmp/rng"
 [[ -z $(nm -u "$tmp/rng") ]]
 "$tmp/s-musl" >"$tmp/reference"

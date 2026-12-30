@@ -32,7 +32,8 @@ objcopy -w -L '_R*' "$d/member.o"
 # ld -r keeps undefined symbols from discarded sections. Check every live relocation instead.
 nm -u -P "$d/member.o" >"$d/undefined"
 readelf -rW "$d/member.o" >"$d/relocs"
-[[ $(awk 'NR==FNR {undef[$1]=1; next} $5 in undef {print $5}' "$d/undefined" "$d/relocs" | sort -u) == strlen ]]
+missing=$(awk 'NR==FNR {undef[$1]=1; next} $5 in undef {print $5}' "$d/undefined" "$d/relocs" | sort -u)
+[[ $missing == strlen ]] || python3 tests/partial.py "$r" <<<"$missing"
 for lang in c c++;do
  if [[ $lang == c ]];then compiler=cc;std=c11;else compiler=c++;std=c++17;fi
  for feature in -D_GNU_SOURCE -U_GNU_SOURCE;do

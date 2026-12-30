@@ -144,7 +144,8 @@ def main():
         program = out / f"probe-{tag}"
         # Discard unrelated C entries (including thread hooks) and their dependencies.
         # The map below still checks the actual provider of every probed symbol.
-        run(*gcc, "-static", "-Wl,--gc-sections", probe, *extra, f"-Wl,-Map={out / (tag + '.map')}", "-o", program)
+        check = [sys.executable, HERE.parents[1] / "partial.py", args.objects] if extra else []
+        run(*check, *gcc, "-static", "-Wl,--gc-sections,--no-demangle", probe, *extra, f"-Wl,-Map={out / (tag + '.map')}", "-o", program)
         programs.append(str(program))
     names = run(programs[0]).split()
     unknown = set(args.only) - set(names)
