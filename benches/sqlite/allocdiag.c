@@ -64,11 +64,11 @@ static void track(void *p,size_t n,unsigned op){
  uintptr_t a=(uintptr_t)p;
  unsigned m=2;
 #ifdef VELC_HEADER
- /* S22 Header is exactly 24 bytes: base at +0, mapped_len at +8,
-    requested at +16. p came from this exact velc allocator and is live. */
+ /* The live block's 24-byte header has mapped_len at +8. A slot stores
+    zero in the older format and a non-page-multiple stride in the new one. */
  size_t mapped;
  memcpy(&mapped,(const void *)(a-24+8),sizeof mapped);
- m=mapped?1:0;
+ m=mapped!=0 && mapped%4096==0;
 #endif
  struct count *r=&classes[c];
  r->alloc[m]++;

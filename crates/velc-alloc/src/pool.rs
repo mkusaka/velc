@@ -26,7 +26,7 @@ use super::memory::Bytes;
 use super::memory::{Header, Mapping, map, unmap};
 use super::pool_logic::{self, SlotStack};
 #[cfg(verus_keep_ghost)]
-use super::pool_logic::{capacity_for, slot_holds, slot_place};
+use super::pool_logic::{capacity_for, class_index, slot_holds, slot_place};
 
 verus! {
 
@@ -65,8 +65,29 @@ pub(super) tracked struct Right {
     slab: Option<Mapping>,
 }
 
+impl Geometry {
+    spec fn serves(self, capacity: int) -> bool {
+        &&& self.stride == capacity + 32
+        &&& self.slab == (if capacity == 512 { BURST_SLAB } else { SMALL_SLAB })
+        &&& self.slots == self.slab as int / self.stride as int
+    }
+
+    const fn new(capacity: usize, slab: usize) -> (r: Self)
+        requires 16 <= capacity <= 4096, slab == (if capacity == 512 { BURST_SLAB } else { SMALL_SLAB }),
+        ensures r.serves(capacity as int),
+    {
+        let stride = capacity + SLOT_OFFSET;
+        Self { stride, slots: slab / stride, slab }
+    }
+
+    spec fn fits(self, shape: Shape) -> bool {
+        self.stride == shape.stride() && self.slots == shape.slots && self.slab == shape.slab
+    }
+}
+
 pub(super) struct State {
     base: *mut u8,
+    geometry: Geometry,
     ids: SlotStack,
     #[allow(dead_code)]
     right: Tracked<Right>,
@@ -193,42 +214,58 @@ proof fn slot_fits(i: int, shape: Shape)
 
 impl State {
     pub(super) closed spec fn valid(self, shape: Shape) -> bool {
-        self.right@.valid(self.base, self.ids, shape)
+        self.right@.valid(self.base, self.ids, shape) && (self.base@.addr != 0 ==> self.geometry.fits(shape))
     }
 
     const fn empty(Ghost(shape): Ghost<Shape>, Tracked(deeds): Tracked<GhostMapAuth<usize, *mut u8>>) -> (r: Self)
         requires deeds@ == Map::<usize, *mut u8>::empty(), deeds.id() == shape.id, shape.sound(),
         ensures r.valid(shape),
     {
-        State { base: ptr::null_mut(), ids: SlotStack::empty(), right: Tracked(Right { deeds, slab: None }) }
+        State {
+            base: ptr::null_mut(), geometry: Geometry { stride: 0, slots: 0, slab: 0 },
+            ids: SlotStack::empty(), right: Tracked(Right { deeds, slab: None }),
+        }
+    }
+
+    // Inlining saves registers on Arm; on x86 it spills them on every hit.
+    #[cfg_attr(target_arch = "x86_64", cold)]
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
+    #[cfg_attr(target_arch = "aarch64", inline(always))]
+    fn map_slab(&mut self, size: usize, layouts: &[Geometry; 9], Ghost(shape): Ghost<Shape>) -> (ok: bool)
+        requires shape.sound(), old(self).valid(shape), old(self).base@.addr == 0, layouts[class_index(size)].fits(shape),
+        ensures final(self).valid(shape), ok ==> final(self).base@.addr != 0, !ok ==> *final(self) == *old(self),
+    {
+        let Some(index) = pool_logic::route(size) else { return false; };
+        let layout = &layouts[index];
+        let Ok((base, Tracked(slab))) = map(layout.slab) else { return false; };
+        self.geometry = *layout;
+        self.base = base;
+        proof { self.right.borrow_mut().slab = Some(slab); }
+        true
     }
 
     /// A block of `class`. None if it has no slot or no memory.
     #[inline(always)]
-    fn take(&mut self, class: &'static Class, size: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
-        requires old(self).valid(class.shape()), size <= class.capacity(),
+    fn take(&mut self, class: &'static Class, size: usize, layouts: &[Geometry; 9]) -> (r: Option<(*mut u8, Tracked<Block>)>)
+        requires old(self).valid(class.shape()), size <= class.capacity(), layouts[class_index(size)].fits(class.shape()),
         ensures final(self).valid(class.shape()), r matches Some(b) ==> class.gives(b.0, b.1@, size),
     {
         proof { use_type_invariant(class); }
-        if self.base.addr() == 0 {
-            let Ok((base, Tracked(slab))) = map(class.slab) else { return None; };
-            self.base = base;
-            proof { self.right.borrow_mut().slab = Some(slab); }
-        }
+        if self.base.addr() == 0 && !self.map_slab(size, layouts, Ghost(class.shape())) { return None; }
         let ghost before = *self;
         let ghost stride = class.shape().stride();
-        assert(class.capacity + SLOT_OFFSET == stride);
-        let Some(place) = self.ids.take_offset(class.slots, class.capacity + SLOT_OFFSET, class.slab) else {
+        let g = self.geometry;
+        let Some(place) = self.ids.take_offset(g.slots, g.stride, g.slab) else {
             return None;
         };
-        let ghost i = choose|i: usize| before.ids.gives(self.ids, i, class.slots) && place.data == i * stride + 32;
+        let ghost i = choose|i: usize| before.ids.gives(self.ids, i, g.slots) && place.data == i * stride + 32;
         let tracked (mut head, front, room, deed) =
             self.right.borrow_mut().lend(self.base, before.ids, self.ids, i, class.shape());
         let (here, Tracked(class_at)) = address(class);
         let base = self.base;
         let data = base.with_addr(base.addr() + place.data);
         ptr_mut_write(base.with_addr(base.addr() + place.head) as *mut Header, Tracked(&mut head),
-            Header { base: here as *mut u8, mapped_len: 0, requested: size });
+            Header { base: here as *mut u8, mapped_len: g.stride, requested: size });
         let tracked block = Block { head, front, room, origin: Origin::Slot { class: class_at, deed } };
         Some((data, Tracked(block)))
     }
@@ -247,17 +284,16 @@ impl State {
         let ghost stride = class.shape().stride();
         let ghost i = block.origin->deed.key();
         assert(before.ids.live(i));
-        assert(class.capacity + SLOT_OFFSET == stride && i * stride == stride * i) by (nonlinear_arith)
-            requires class.capacity + SLOT_OFFSET == stride;
-        self.ids.put_address(self.base.addr(), data.addr(), class.capacity + SLOT_OFFSET, class.slots);
+        assert(i * stride == stride * i) by (nonlinear_arith);
+        self.ids.put_address(self.base.addr(), data.addr(), self.geometry.stride, self.geometry.slots);
         proof {
             let other = choose|j: usize| before.ids.took(self.ids, j) && data@.addr == self.base@.addr + 32 + stride * j;
             assert(other == i) by (nonlinear_arith) requires stride * other == stride * i, stride > 0;
             self.right.borrow_mut().accept(block, self.base, before.ids, self.ids, class.shape());
         }
-        if class.trim && self.ids.reset_idle(class.slots) {
+        if class.trim && self.ids.reset_idle(self.geometry.slots) {
             let tracked slab = self.right.borrow_mut().slab.tracked_take();
-            unmap(self.base, class.slab, Tracked(slab));
+            unmap(self.base, self.geometry.slab, Tracked(slab));
             self.base = ptr::null_mut();
         }
     }
@@ -265,22 +301,20 @@ impl State {
 
 pub(super) struct Class {
     guarded: Guarded,
-    capacity: usize,
-    slots: usize,
-    slab: usize,
     trim: bool,
-    #[allow(dead_code)]
-    id: Ghost<Loc>,
 }
 
 impl Class {
     #[verifier::type_invariant]
     spec fn sound(self) -> bool {
-        self.shape().sound() && self.guarded.shape() == self.shape()
+        let s = self.shape();
+        &&& s.sound() && s.stride() % 4096 != 0 && s.capacity <= 4096
+        &&& s.slab == (if s.capacity == 512 { BURST_SLAB as int } else { SMALL_SLAB as int })
+        &&& s.slots == s.slab / s.stride()
     }
 
     pub(super) closed spec fn shape(self) -> Shape {
-        Shape { capacity: self.capacity as int, slots: self.slots as int, slab: self.slab as int, id: self.id@ }
+        self.guarded.shape()
     }
 
     pub(super) open spec fn capacity(self) -> int { self.shape().capacity }
@@ -298,7 +332,9 @@ impl Class {
     }
 
     const fn new(capacity: usize, slab: usize) -> (r: Self)
-        requires 16 <= capacity <= 4096, capacity % 16 == 0, capacity + 32 <= slab <= 2731 * (capacity + 32) - 1,
+        requires 16 <= capacity <= 4096, capacity % 16 == 0, (capacity + 32) % 4096 != 0,
+            slab == (if capacity == 512 { BURST_SLAB } else { SMALL_SLAB }),
+            capacity + 32 <= slab <= 2731 * (capacity + 32) - 1,
         ensures r.capacity() == capacity,
     {
         let slots = slab / (capacity + SLOT_OFFSET);
@@ -314,36 +350,28 @@ impl Class {
     #[inline(always)]
     const fn configured(capacity: usize, slots: usize, slab: usize, trim: bool) -> (r: Self)
         requires
-            16 <= capacity, capacity % 16 == 0, 0 < slots <= 2730, slots * (capacity + 32) <= slab,
+            16 <= capacity <= 4096, capacity % 16 == 0, (capacity + 32) % 4096 != 0,
+            slab == (if capacity == 512 { BURST_SLAB } else { SMALL_SLAB }),
+            slots == slab as int / (capacity + 32), 0 < slots <= 2730, slots * (capacity + 32) <= slab,
         ensures r.capacity() == capacity,
     {
+        let _ = (capacity, slots, slab);
         assert(capacity + 32 <= slab) by (nonlinear_arith) requires 0 < slots, slots * (capacity + 32) <= slab;
         let tracked (deeds, _) = GhostMapAuth::new(Map::<usize, *mut u8>::empty());
         let ghost shape = Shape { capacity: capacity as int, slots: slots as int, slab: slab as int, id: deeds.id() };
         Self {
             guarded: Guarded::new(State::empty(Ghost(shape), Tracked(deeds)), Ghost(shape)),
-            capacity,
-            slots,
-            slab,
             trim,
-            id: Ghost(shape.id),
         }
     }
 
-    #[inline(always)]
-    pub(super) fn room(&self) -> (r: usize)
-        ensures r == self.capacity(),
-    {
-        self.capacity
-    }
-
-    pub(super) fn acquire(&'static self, size: usize, spread: &AtomicUsize) -> (r: Option<(*mut u8, Tracked<Block>)>)
-        requires size <= self.capacity(),
+    fn acquire(&'static self, size: usize, spread: &AtomicUsize, layouts: &[Geometry; 9]) -> (r: Option<(*mut u8, Tracked<Block>)>)
+        requires size <= self.capacity(), layouts[class_index(size)].serves(self.capacity()),
         ensures r matches Some(b) ==> self.gives(b.0, b.1@, size),
     {
         proof { use_type_invariant(self); }
         let mut hold = self.guarded.enter(Some(spread));
-        let r = hold.state_mut().take(self, size);
+        let r = hold.state_mut().take(self, size, layouts);
         self.guarded.leave(hold);
         r
     }
@@ -366,6 +394,30 @@ fn address(class: &'static Class) -> (r: (*const Class, Tracked<&'static PointsT
     ensures r.1@.ptr() == r.0, r.1@.is_init(), r.1@.value() == *class,
 {
     (ptr::from_ref(class), Tracked::assume_new())
+}
+
+// Keep derives after Class: their erased impls would change its symbol in Verus.
+#[derive(Copy, Clone)]
+struct Geometry {
+    stride: usize,
+    slots: usize,
+    slab: usize,
+}
+
+exec static GEOMETRY: [Geometry; 9]
+    ensures forall|i: int| 0 <= i < 9 ==> (#[trigger] GEOMETRY[i]).serves(capacity_for(i)),
+{
+    [
+        Geometry::new(16, SMALL_SLAB),
+        Geometry::new(32, SMALL_SLAB),
+        Geometry::new(64, SMALL_SLAB),
+        Geometry::new(128, SMALL_SLAB),
+        Geometry::new(256, SMALL_SLAB),
+        Geometry::new(512, BURST_SLAB),
+        Geometry::new(1024, SMALL_SLAB),
+        Geometry::new(2048, SMALL_SLAB),
+        Geometry::new(4096, SMALL_SLAB),
+    ]
 }
 
 exec static CLASSES: [Class; 9]
@@ -431,7 +483,8 @@ impl Tier {
         ensures r.serves(_capacity),
     {
         Self {
-            hot: [AtomicUsize::new(0), AtomicUsize::new(1), AtomicUsize::new(2), AtomicUsize::new(3)],
+            // A hint is XORed with its lane, so zero starts each lane at its own bank.
+            hot: [const { AtomicUsize::new(0) }; 4],
             extra: [const { Berth(AtomicPtr::new(ptr::null_mut())) }; BANKS - 1],
         }
     }
@@ -456,8 +509,8 @@ exec static TIERS: [Tier; 9]
 exec static PUBLISH: Lock = Lock::new();
 
 #[inline(never)]
-fn fresh(t: &Tier, bank: usize, primary: &Class) -> (r: Option<&'static Class>)
-    requires t.serves(primary.capacity()),
+fn fresh(t: &Tier, bank: usize, primary: &Class, layout: &Geometry) -> (r: Option<&'static Class>)
+    requires t.serves(primary.capacity()), layout.serves(primary.capacity()),
     ensures r matches Some(c) ==> c.capacity() == primary.capacity(),
 {
     if bank == 0 || bank >= BANKS { return None; }
@@ -468,30 +521,44 @@ fn fresh(t: &Tier, bank: usize, primary: &Class) -> (r: Option<&'static Class>)
     // omitted from its lock inventory. Existing allocation/free never takes it.
     let gate: &'static Lock = &PUBLISH;
     let key = gate.acquire();
-    let result = publish(cell, primary, bank, t.hot[0].load(Ordering::Relaxed) >= BANKS);
+    let result = publish(cell, primary, layout, bank, t.hot[0].load(Ordering::Relaxed) >= BANKS);
     gate.release(key);
     result
 }
 
 global layout Class is size == 5528, align == 8;
 
-fn publish(cell: &Berth, primary: &Class, bank: usize, spread: bool) -> (r: Option<&'static Class>)
-    requires cell.capacity() == primary.capacity(),
+fn publish(cell: &Berth, primary: &Class, layout: &Geometry, bank: usize, spread: bool) -> (r: Option<&'static Class>)
+    requires cell.capacity() == primary.capacity(), layout.serves(primary.capacity()),
     ensures r matches Some(c) ==> c.capacity() == primary.capacity(),
 {
     if let Some(c) = cell.look() { return Some(c); }
     // The Linux allocator rounds arbitrary lengths to native pages. Metadata is
     // in a separate mapping from payloads, never indexed by a caller-provided ID.
     let Ok((base, Tracked(mapping))) = map(size_of::<Class>()) else { return None; };
+    let _ = primary;
     proof { use_type_invariant(primary); }
     let tracked mut right = mapping.bytes.into_value::<Class>(base@.addr);
     let class = base as *mut Class;
     ptr_mut_write(class, Tracked(&mut right),
-        Class::configured(primary.capacity, primary.slots, primary.slab, pool_logic::stripe_trim(bank, spread)));
+        Class::configured(layout.stride - SLOT_OFFSET, layout.slots, layout.slab, pool_logic::stripe_trim(bank, spread)));
     let tracked right: &'static PointsTo<Class> = vstd::modes::tracked_static_ref(right);
     let class = ptr_ref(class, Tracked(right));
     cell.fill(class);
     Some(class)
+}
+
+#[inline(always)]
+fn lane_hint(word: usize, lane: usize) -> (r: usize)
+    ensures r == word ^ lane, r ^ lane == word, word == 0 ==> r == lane,
+{
+    assert((word ^ lane) ^ lane == word && (0usize ^ lane) == lane) by (bit_vector);
+    word ^ lane
+}
+
+#[inline(always)]
+fn read_hint(cell: &AtomicUsize, lane: usize, tagged: usize) -> usize {
+    if lane == 0 { pool_logic::hint_bank(tagged) } else { lane_hint(cell.load(Ordering::Relaxed), lane) }
 }
 
 #[inline(always)]
@@ -501,7 +568,7 @@ fn save_hint(cell: &AtomicUsize, lane: usize, tagged: usize, b: usize)
     if lane == 0 {
         let _ = cell.compare_exchange(tagged, pool_logic::hint_word(tagged, b), Ordering::Relaxed, Ordering::Relaxed);
     } else {
-        cell.store(b, Ordering::Relaxed);
+        cell.store(lane_hint(b, lane), Ordering::Relaxed);
     }
 }
 
@@ -514,26 +581,31 @@ pub(super) fn acquire(size: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
     let tier = &TIERS[index];
     let tagged = tier.hot[0].load(Ordering::Relaxed);
     if tagged == 0 {
-        if let Some(p) = class.acquire(size, &tier.hot[0]) { return Some(p); }
+        if let Some(p) = class.acquire(size, &tier.hot[0], &GEOMETRY) { return Some(p); }
     }
-    search(size, class, tier, tagged)
+    search(size, index, tagged)
 }
 
 #[inline(never)]
-fn search(size: usize, class: &'static Class, tier: &Tier, tagged: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
-    requires size <= class.capacity(), tier.serves(class.capacity()),
+fn search(size: usize, index: usize, tagged: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
+    requires index < 9, index == class_index(size), size <= capacity_for(index as int),
     ensures r matches Some(b) ==> b.1@.valid() && b.1@.at(b.0) && b.1@.size() == size && b.1@.origin is Slot,
 {
+    let class = &CLASSES[index];
+    let tier = &TIERS[index];
+    let layouts = &GEOMETRY;
+    let layout = &layouts[index];
     let lane = if tagged >= BANKS { pool_logic::stripe_lane(task()) } else { 0 };
     let hint = &tier.hot[lane];
-    let hot = if lane == 0 { pool_logic::hint_bank(tagged) } else { hint.load(Ordering::Relaxed) };
-    let count = pool_logic::bank_count(class.capacity);
+    let hot = read_hint(hint, lane, tagged);
+    let count = pool_logic::bank_count(layout.stride - SLOT_OFFSET);
     if hot >= count { return None; }
     let mut vacant = None;
     let mut step = if tagged == 0 { 1 } else { 0 };
     while step < count
         invariant
-            size <= class.capacity(), tier.serves(class.capacity()), hot < count, count == 32 || count == 128, lane < 4,
+            size <= class.capacity(), tier.serves(class.capacity()), layout.serves(class.capacity()),
+            layouts[class_index(size)].serves(class.capacity()), hot < count, count == 32 || count == 128, lane < 4,
             vacant matches Some(b) ==> 0 < b < count,
         decreases count - step,
     {
@@ -548,21 +620,21 @@ fn search(size: usize, class: &'static Class, tier: &Tier, tagged: usize) -> (r:
             c
         } else {
             if b == lane && first {
-                if let Some(c) = fresh(tier, b, class) {
-                    if let Some(p) = c.acquire(size, &tier.hot[0]) { return Some(p); }
+                if let Some(c) = fresh(tier, b, class, layout) {
+                    if let Some(p) = c.acquire(size, &tier.hot[0], layouts) { return Some(p); }
                 }
             }
             if vacant.is_none() { vacant = Some(b); }
             continue;
         };
-        if let Some(p) = c.acquire(size, &tier.hot[0]) {
+        if let Some(p) = c.acquire(size, &tier.hot[0], layouts) {
             if b != hot { save_hint(hint, lane, tagged, b); }
             return Some(p);
         }
     }
     let Some(b) = vacant else { return None; };
-    let Some(c) = fresh(tier, b, class) else { return None; };
-    let Some(p) = c.acquire(size, &tier.hot[0]) else { return None; };
+    let Some(c) = fresh(tier, b, class, layout) else { return None; };
+    let Some(p) = c.acquire(size, &tier.hot[0], layouts) else { return None; };
     save_hint(hint, lane, tagged, b);
     Some(p)
 }

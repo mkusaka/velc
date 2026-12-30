@@ -1,7 +1,8 @@
 # Native x86-64 allocator
 
 The default native archive and owned libc use nine size classes through 4 KiB,
-each with up to 32 lazily provisioned slabs. Aligned requests beyond the pool
+with up to 128 slabs each for 32 and 64 bytes and 32 each for the other seven
+classes. Slabs are provisioned on demand. Aligned requests beyond the pool
 alignment, larger objects, and bursts beyond that capacity use private direct
 mappings. Normally two payload slabs per touched class may be kept warm (up to four after observed contention); higher-numbered
 slabs are unmapped when their checked slot ledger becomes empty. The direct
@@ -74,8 +75,8 @@ the header in front of the pointer is believed and a second `free` is not
 noticed. The promises of the kernel and the caller are A1 to A9 in the
 [list of assumptions](../../docs/assumptions.md).
 
-The default allocator uses up to 32 slabs per size class before falling back
-to direct mapping. Additional descriptors are published once and stay mapped;
+When a class runs out of slots, the allocator falls back to direct mapping.
+Additional descriptors are published once and stay mapped;
 two warm slabs per class are normally retained, up to four on a contended class. Other payload mappings are returned
 only when the checked slot-set transition establishes that no slot is live.
 The header points at the actual stable owner even when a different thread
@@ -97,10 +98,10 @@ ownership and less mmap/munmap work during bursts.
 
 After user prepare callbacks and before the kernel fork, velc freezes new
 descriptor publication, then locks each existing pool in a fixed order. Both
-return paths unlock the stable owner list in the reverse order before running
+return paths unlock the stable owner list in the same order before running
 user callbacks. Allocation/free normally owns at most one class; the publication
 path does not acquire a class while publishing. Direct mappings have no pool
-locks. The coordinate function proves the complete 9×32 walk and its inverse;
+locks. The coordinate function covers all 7×32 + 2×128 banks;
 atomic exclusion, C object liveness, kernel VM snapshots and progress are trust
 boundaries. The isolated native test compares actual parent/child allocations
 and 11,000 live inherited slots, plus a separate instrumented interleaving that
@@ -120,7 +121,8 @@ the original primary class directly without consulting the thread pointer.
 Newly published banks 2 and 3 may stay warm after contention; preexisting
 trimmable banks are not promoted. This can retain up to two more payload
 slabs per affected class (up to 3 MiB more across all nine). Other banks
-keep the original last-live-slot reclamation; the per-class limit stays 32.
+keep the original last-live-slot reclamation. Contention does not change the
+number of banks available to a class.
 
 Optional repeatable timing: `bash tests/alloc-contention/bench.sh BASE CORE`
 on Linux with at least four allowed CPUs, GCC/glibc plus the pinned musl
@@ -144,7 +146,7 @@ still trims a cold slab; the existing limit on warm slabs is unchanged. The
 bounded scalar registry grows by 6,912 bytes on this target. A previously
 needed descriptor may remain allocated even after its payload is trimmed.
 
-The verified class size, wrap, and forward/reverse fork indices cover the 480
+The verified class size, wrap, and fork coordinates cover the 480
 possible banks. Native mapping, atomics and validity of caller-provided
 pointers are still trust boundaries. The small-surge test holds 320,020
 initialized simultaneous objects in a child process with a 128 MiB virtual
