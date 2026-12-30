@@ -15,9 +15,8 @@ kernel_calls! {
 }
 parking! { unsigned, AtomicU32, u32; wake(op) if true }
 
-const WAITERS: u32 = 1 << 31;
-const ID_MASK: u32 = WAITERS - 1;
 verus! {
+const ID_MASK: u32 = 0x7fff_ffff;
 #[inline(always)]
 fn take_depth(depth:u32,recursive:bool)->(r:Option<u32>)
  ensures r.is_none()==(recursive&&depth==u32::MAX),
@@ -197,6 +196,19 @@ impl Lock {
         assert(_share.id() == me && has(_share, inv, owner()));
     }
 
+    // True means new ownership; false means the current thread already owns it.
+    #[inline(always)]
+    fn acquire(&self) -> bool {
+        let id = tid();
+        let previous = self.owner.load(Ordering::Relaxed);
+        if owner_id(previous) == id {
+            return false;
+        }
+        self.own(id, previous);
+        self.depth.store(1, Ordering::Relaxed);
+        true
+    }
+
     #[verifier::assume_unsupported_attributes]
     #[unsafe(export_name = "__velc_stream_contended")]
     fn contended(&self, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
@@ -268,8 +280,7 @@ impl Lock {
     #[inline(always)]
     pub(super) fn manual(&self) -> bool {
         note_threads();
-        let id = tid();
-        let new = self.acquire(id);
+        let new = self.acquire();
         if !new {
             while !self.increment() {
                 core::hint::spin_loop();
@@ -287,17 +298,6 @@ impl Lock {
     pub(super) fn end(&self) {
         abandon(&self.owner, live_marked(&self.owner));
     }
-    // true means a new ownership; false means current thread already owns it.
-    #[inline(always)]
-    fn acquire(&self, id: u32) -> bool {
-        let previous = self.owner.load(Ordering::Relaxed);
-        if owner_id(previous) == id {
-            return false;
-        }
-        self.own(id, previous);
-        self.depth.store(1, Ordering::Relaxed);
-        true
-    }
     #[inline(always)]
     pub(super) fn hold(&self) -> Guard<'_> {
         Guard {
@@ -310,7 +310,7 @@ impl Lock {
     #[unsafe(export_name = "__velc_stream_enter")]
     fn enter(&self) -> bool {
         note_threads();
-        self.acquire(tid())
+        self.acquire()
     }
     #[inline(always)]
     fn release_current(&self) {
@@ -358,8 +358,23 @@ impl Drop for Guard<'_> {
         }
     }
 }
+verus! {
+// The owner field must not be zero or contain the waiters' bit.
 #[inline(always)]
-fn tid() -> u32 {
+fn tid() -> (r: u32)
+    ensures 0 < r <= ID_MASK,
+{
+    let cached = cached_tid();
+    if cached != 0 && cached <= ID_MASK {
+        cached
+    } else {
+        kernel_tid()
+    }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn cached_tid() -> u32 {
     let cached: u32;
     // Same x86-64 TCB as velc runtime/thread: offset 48 is installed before
     // managed startup, CLONE_PARENT_SETTID, and refreshed on fork. My slot
@@ -375,14 +390,16 @@ fn tid() -> u32 {
                 .read_volatile() as _;
         }
     }
-    if cached != 0 && cached <= ID_MASK {
-        cached
-    } else {
-        kernel_tid()
-    }
+    cached
 }
+
+// Linux gettid supplies the live task's number (F8).
+#[verifier::external_body]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(export_name = "__velc_stream_kernel_tid")]
-fn kernel_tid() -> u32 {
+fn kernel_tid() -> (r: u32)
+    ensures 0 < r < 0x4000_0000,
+{
     // Last-thread pthread_exit clears its cached slot before ordinary exit
     // invokes stdio, while the Linux task is still alive.
     let ret: u64;
@@ -395,6 +412,7 @@ fn kernel_tid() -> u32 {
         }
     }
     ret as u32
+}
 }
 #[inline(always)]
 fn futex(word: &AtomicU32, op: i32, value: u32) {

@@ -274,7 +274,7 @@ units = {
                                "Fixed::new Fixed::seek Fixed::read Fixed::load Fixed::write Fixed::end "
                                "Growing::new Growing::seek Growing::reserve Growing::advance Growing::write Growing::put Growing::byte"),
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
-        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed",
+        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed tid Lock::acquire",
         "float_fmt": ("round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80 "
                       "Repr::empty Repr::emit Repr::bytes_into Repr::bytes Repr::places Repr::name Repr::hex_text Repr::exponent is_upper hex_digit "
                       "raised carried render_hex wide_signaling_load render_into carried80 render80_into"),
@@ -491,6 +491,7 @@ trust = {
                               "no_pointer"},
     ("stdio", "wide_positional"): {"has_dollar"},
     ("stdio", "output_bounds"): {"ExFile"},
+    ("stdio", "stream_lock"): {"cached_tid", "kernel_tid"},
     # A literal, errno, the statics of functions that C calls not reentrant, and the units of the other methods.
     ("crypt", "common"): {"failed"},
     ("crypt", "des"): {"stored", "store"},
