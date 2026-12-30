@@ -164,7 +164,7 @@ crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers
 crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	
 crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers	
 crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers	
-crates/velc-linux/src/path.rs:read_link	common	917d8cc57b60	linux/path_calls	
+crates/velc-linux/src/path.rs:read_link	common	bd2ee30dc0b2	linux/path_calls	
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	dd633cf5dd50		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel

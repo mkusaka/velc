@@ -98,6 +98,8 @@ fn ask_directory(room: &mut Room<'_, u8>) -> (r: usize)
 #[inline(always)]
 fn read_link(path: &[u8], Ghost(end): Ghost<int>, to: &mut [u8; ROOM], room: usize) -> (r: usize)
     requires 0 <= end < path.len() <= PATH_MAX, path@[end] == 0, room <= ROOM,
+        // Linux may load the whole word containing the terminator (I3).
+        end - end % 8 + 8 <= path.len(),
     ensures r <= room || r >= checks::ERR_START, forall|i: int| room <= i < ROOM ==> final(to)@[i] == old(to)@[i],
 {
     call(89, path.as_ptr().expose_provenance(), to.as_mut_ptr().expose_provenance(), room)
@@ -212,11 +214,18 @@ impl Canonical {
     }
 
     #[inline(always)]
+    fn backing(&self) -> (r: &[u8])
+        ensures r@ == self.bytes(), r.len() == SHORT || r.len() == PATH_MAX,
+    {
+        match self { Self::Short(a) => a.as_slice(), Self::Full(a) => a.as_slice() }
+    }
+
+    #[inline(always)]
     fn prefix(&self, n: usize) -> (r: &[u8])
         requires n <= self.bytes().len(),
         ensures r@ == self.bytes().subrange(0, n as int),
     {
-        match self { Self::Short(a) => part(a, 0, n), Self::Full(a) => part(a, 0, n) }
+        head(self.backing(), n)
     }
 
     #[inline(always)]
@@ -348,7 +357,7 @@ fn resolve(filename: &[u8], out: &mut Canonical) -> (r: Result<usize, i32>)
         // The parent of a directory needs no lookup.
         if !up || unchecked {
             let room = rest.at;
-            let r = read_link(out.prefix(next + 1), Ghost(next as int), &mut rest.buf, room);
+            let r = read_link(out.backing(), Ghost(next as int), &mut rest.buf, room);
             let e = checks::error(r);
             if e == 0 {
                 let start = match checks::splice(r, room) {

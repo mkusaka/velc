@@ -68,7 +68,7 @@ check!(path_calls, 1000, |d| {
     path[0] = b'0';
     ensure!(c::symlink(target.as_ptr(), path.as_ptr()) == 0);
     let mut to = [9u8; ROOM];
-    let r = read_link(&path[..d.size(2, PATH_MAX)], ghost(), &mut to, space);
+    let r = read_link(&path[..d.size(8, PATH_MAX)], ghost(), &mut to, space);
     let none = read_link(&[0; PATH_MAX], ghost(), &mut [0; ROOM], space);
     c::unlink(path.as_ptr());
     ensure!(checks::error(none) == if space == 0 { 22 } else { 2 });
