@@ -9,10 +9,16 @@ pub(super) open spec fn capacity_for(i: int) -> int {
     else if i == 7 { 2048 } else { 4096 }
 }
 
+pub(super) open spec fn class_index(size: usize) -> int {
+    if size <= 16 { 0 } else if size <= 32 { 1 } else if size <= 64 { 2 } else if size <= 128 { 3 }
+    else if size <= 256 { 4 } else if size <= 512 { 5 } else if size <= 1024 { 6 }
+    else if size <= 2048 { 7 } else { 8 }
+}
+
 #[inline]
 pub(super) fn route(size: usize) -> (r: Option<usize>)
     ensures match r {
-        Some(i) => i < 9 && size <= capacity_for(i as int)
+        Some(i) => i < 9 && i == class_index(size) && size <= capacity_for(i as int)
             && (i > 0 ==> size > capacity_for(i as int - 1)),
         None => size > 4096,
     }

@@ -49,6 +49,7 @@ const fn small(trim: bool) -> Class {
 
 fn sequence(class: &'static Class) {
     let spread = AtomicUsize::new(0);
+    let layouts = [Geometry::new(CAPACITY, SLAB); 9];
     let mut live: [Option<(*mut u8, u64)>; 2] = [None; 2];
     for _ in 0..STEPS {
         let at = usize::from(kani::any::<bool>());
@@ -65,7 +66,7 @@ fn sequence(class: &'static Class) {
         let size = kani::any_where(|n: &usize| *n <= CAPACITY);
         // SAFETY: the harness has one thread.
         let mapped = unsafe { !MAPPED.is_null() };
-        let Some((data, _)) = class.acquire(size, &spread, &Geometry::new(CAPACITY, SLAB)) else {
+        let Some((data, _)) = class.acquire(size, &spread, &layouts) else {
             // One slot is free, so the kernel had no memory.
             assert!(!mapped && unsafe { MAPPED.is_null() });
             continue;

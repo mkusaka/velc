@@ -26,7 +26,7 @@ use super::memory::Bytes;
 use super::memory::{Header, Mapping, map, unmap};
 use super::pool_logic::{self, SlotStack};
 #[cfg(verus_keep_ghost)]
-use super::pool_logic::{capacity_for, slot_holds, slot_place};
+use super::pool_logic::{capacity_for, class_index, slot_holds, slot_place};
 
 verus! {
 
@@ -229,14 +229,16 @@ impl State {
 
     /// A block of `class`. None if it has no slot or no memory.
     #[inline(always)]
-    fn take(&mut self, class: &'static Class, size: usize, layout: &Geometry) -> (r: Option<(*mut u8, Tracked<Block>)>)
-        requires old(self).valid(class.shape()), size <= class.capacity(), layout.fits(class.shape()),
+    fn take(&mut self, class: &'static Class, size: usize, layouts: &[Geometry; 9]) -> (r: Option<(*mut u8, Tracked<Block>)>)
+        requires old(self).valid(class.shape()), size <= class.capacity(), layouts[class_index(size)].fits(class.shape()),
         ensures final(self).valid(class.shape()), r matches Some(b) ==> class.gives(b.0, b.1@, size),
     {
         proof { use_type_invariant(class); }
         if self.base.addr() == 0 {
+            // Derive the table address only on the existing mapping path, not on every hit.
+            let Some(index) = pool_logic::route(size) else { return None; };
+            let layout = &layouts[index];
             let Ok((base, Tracked(slab))) = map(layout.slab) else { return None; };
-            // The mapping already needs this branch. Cache its geometry under the same lock.
             self.geometry = *layout;
             self.base = base;
             proof { self.right.borrow_mut().slab = Some(slab); }
@@ -355,13 +357,13 @@ impl Class {
         }
     }
 
-    fn acquire(&'static self, size: usize, spread: &AtomicUsize, layout: &Geometry) -> (r: Option<(*mut u8, Tracked<Block>)>)
-        requires size <= self.capacity(), layout.serves(self.capacity()),
+    fn acquire(&'static self, size: usize, spread: &AtomicUsize, layouts: &[Geometry; 9]) -> (r: Option<(*mut u8, Tracked<Block>)>)
+        requires size <= self.capacity(), layouts[class_index(size)].serves(self.capacity()),
         ensures r matches Some(b) ==> self.gives(b.0, b.1@, size),
     {
         proof { use_type_invariant(self); }
         let mut hold = self.guarded.enter(Some(spread));
-        let r = hold.state_mut().take(self, size, layout);
+        let r = hold.state_mut().take(self, size, layouts);
         self.guarded.leave(hold);
         r
     }
@@ -539,13 +541,21 @@ fn publish(cell: &Berth, primary: &Class, layout: &Geometry, bank: usize, spread
 }
 
 #[inline(always)]
+fn lane_hint(word: usize, lane: usize) -> (r: usize)
+    ensures r == word ^ lane, r ^ lane == word, word == 0 ==> r == lane,
+{
+    assert((word ^ lane) ^ lane == word && (0usize ^ lane) == lane) by (bit_vector);
+    word ^ lane
+}
+
+#[inline(always)]
 fn save_hint(cell: &AtomicUsize, lane: usize, tagged: usize, b: usize)
     requires b < 128,
 {
     if lane == 0 {
         let _ = cell.compare_exchange(tagged, pool_logic::hint_word(tagged, b), Ordering::Relaxed, Ordering::Relaxed);
     } else {
-        cell.store(b ^ lane, Ordering::Relaxed);
+        cell.store(lane_hint(b, lane), Ordering::Relaxed);
     }
 }
 
@@ -556,29 +566,33 @@ pub(super) fn acquire(size: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
     let Some(index) = pool_logic::route(size) else { return None; };
     let class = &CLASSES[index];
     let tier = &TIERS[index];
-    let layout = &GEOMETRY[index];
     let tagged = tier.hot[0].load(Ordering::Relaxed);
     if tagged == 0 {
-        if let Some(p) = class.acquire(size, &tier.hot[0], layout) { return Some(p); }
+        if let Some(p) = class.acquire(size, &tier.hot[0], &GEOMETRY) { return Some(p); }
     }
-    search(size, class, tier, layout, tagged)
+    search(size, index, tagged)
 }
 
 #[inline(never)]
-fn search(size: usize, class: &'static Class, tier: &Tier, layout: &Geometry, tagged: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
-    requires size <= class.capacity(), tier.serves(class.capacity()), layout.serves(class.capacity()),
+fn search(size: usize, index: usize, tagged: usize) -> (r: Option<(*mut u8, Tracked<Block>)>)
+    requires index < 9, index == class_index(size), size <= capacity_for(index as int),
     ensures r matches Some(b) ==> b.1@.valid() && b.1@.at(b.0) && b.1@.size() == size && b.1@.origin is Slot,
 {
+    let class = &CLASSES[index];
+    let tier = &TIERS[index];
+    let layouts = &GEOMETRY;
+    let layout = &layouts[index];
     let lane = if tagged >= BANKS { pool_logic::stripe_lane(task()) } else { 0 };
     let hint = &tier.hot[lane];
-    let hot = if lane == 0 { pool_logic::hint_bank(tagged) } else { hint.load(Ordering::Relaxed) ^ lane };
+    let hot = if lane == 0 { pool_logic::hint_bank(tagged) } else { lane_hint(hint.load(Ordering::Relaxed), lane) };
     let count = pool_logic::bank_count(layout.stride - SLOT_OFFSET);
     if hot >= count { return None; }
     let mut vacant = None;
     let mut step = if tagged == 0 { 1 } else { 0 };
     while step < count
         invariant
-            size <= class.capacity(), tier.serves(class.capacity()), layout.serves(class.capacity()), hot < count, count == 32 || count == 128, lane < 4,
+            size <= class.capacity(), tier.serves(class.capacity()), layout.serves(class.capacity()),
+            layouts[class_index(size)].serves(class.capacity()), hot < count, count == 32 || count == 128, lane < 4,
             vacant matches Some(b) ==> 0 < b < count,
         decreases count - step,
     {
@@ -594,20 +608,20 @@ fn search(size: usize, class: &'static Class, tier: &Tier, layout: &Geometry, ta
         } else {
             if b == lane && first {
                 if let Some(c) = fresh(tier, b, class, layout) {
-                    if let Some(p) = c.acquire(size, &tier.hot[0], layout) { return Some(p); }
+                    if let Some(p) = c.acquire(size, &tier.hot[0], layouts) { return Some(p); }
                 }
             }
             if vacant.is_none() { vacant = Some(b); }
             continue;
         };
-        if let Some(p) = c.acquire(size, &tier.hot[0], layout) {
+        if let Some(p) = c.acquire(size, &tier.hot[0], layouts) {
             if b != hot { save_hint(hint, lane, tagged, b); }
             return Some(p);
         }
     }
     let Some(b) = vacant else { return None; };
     let Some(c) = fresh(tier, b, class, layout) else { return None; };
-    let Some(p) = c.acquire(size, &tier.hot[0], layout) else { return None; };
+    let Some(p) = c.acquire(size, &tier.hot[0], layouts) else { return None; };
     save_hint(hint, lane, tagged, b);
     Some(p)
 }
