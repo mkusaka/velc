@@ -141,6 +141,10 @@ def probes(scope):
         # No assumption from execution: arbitrary outputs and final state.
         [*[cmd for cmd in local if cmd[:1] == ["declare-const"]],
          FUEL, *(["assert", p] for p in pre), ["assert", ["not", conjunction(list(found.values()))]]],
+        # Unlike the negated existential above, UNSAT here is evidence of a
+        # contradictory effective precondition under the original SMT axioms.
+        [FUEL, *(["declare-const", *decl] for decl in params), *(["assert", p] for p in pre)],
+        [FUEL],
     )
 
 
@@ -194,19 +198,23 @@ def solve(path, z3, names, limit):
             chosen[name] = location, trivial, len(tests)
             query_count += len(tests)
             for scope in tests:
-                data.extend(["(push)", f"(set-option :timeout {limit})", *map(smt, scope), "(check-sat)", "(pop)"])
+                data.extend(["(push)", f"(set-option :timeout {limit})", *map(smt, scope),
+                             "(check-sat)", "(get-info :reason-unknown)", "(pop)"])
     if not chosen:
         return {}
     run = subprocess.run([str(z3), "-smt2", "-in"], input="\n".join(data) + "\n", text=True,
                          capture_output=True, timeout=10 + query_count * limit / 1000)
-    status = run.stdout.split()
+    replies = run.stdout.splitlines()
+    status = replies[::2]
+    reason = [re.fullmatch(r'\(:reason-unknown "([^"\n]*)"\)', text) for text in replies[1::2]]
     unexpected = [line for line in run.stderr.splitlines()
                   if not re.fullmatch(r"WARNING: \(\d+,\d+\): 'if' cannot be used in patterns\.", line)]
-    if run.returncode or unexpected or len(status) != query_count or not set(status) <= {"sat", "unsat", "unknown"}:
+    if (run.returncode or unexpected or len(replies) != query_count * 2 or not all(reason)
+            or not set(status) <= {"sat", "unsat", "unknown"}):
         raise ValueError(f"invalid Z3 replay: {run.returncode}, {(run.stderr or run.stdout)[-400:]}")
     answers, offset = {}, 0
     for name, (location, trivial, size) in chosen.items():
-        answers[name] = location, trivial, status[offset:offset+size]
+        answers[name] = location, trivial, status[offset:offset+size], [m[1] for m in reason[offset:offset+size]]
         offset += size
     return answers
 
@@ -302,14 +310,16 @@ def capture(verus, z3, logs, arch):
 
 
 def verdict(row):
-    baseline, pre, false, reach, _ = row
+    baseline, pre, false, reach, _, feasible, ambient = row
     if baseline != "unsat":
         return "baseline not proved"
-    if false == "unsat" and reach == "unsat":
+    if ambient == "unsat" or (false == "unsat" and reach == "unsat") or (pre == "unsat" and feasible == "unsat"):
         return "inconsistent replay evidence"
+    if feasible == "unsat":
+        return "effective precondition refuted under SMT axioms"
     if false == "unsat":
         return "false postcondition admitted"
-    if pre != "unsat":
+    if pre != "unsat" and feasible != "sat":
         return "no precondition witness"
     if false == "sat" or reach == "unsat":
         return "confirmed under SMT axioms"
@@ -333,9 +343,9 @@ fn trivial(x: u8) -> (r: u8) requires x == 1, ensures r == r { x }
         if json.loads(run.stdout)["verus"]["commit"] != PIN:
             raise SystemExit("expected the pinned Verus release")
         hits = solve(scratch / ".verus-log/root.smt2", z3, None, 500)
-    expected = {"some": (False, "confirmed under SMT axioms"), "none": (False, "false postcondition admitted"),
+    expected = {"some": (False, "confirmed under SMT axioms"), "none": (False, "effective precondition refuted under SMT axioms"),
                 "trivial": (True, "confirmed under SMT axioms")}
-    got = {name.rsplit("::", 1)[-1]: (trivial, verdict(row)) for name, (_, trivial, row) in hits.items()}
+    got = {name.rsplit("::", 1)[-1]: (trivial, verdict(row)) for name, (_, trivial, row, _) in hits.items()}
     if got != expected:
         raise SystemExit(f"vacuity controls: {got}")
     print("controls distinguish a witness, contradictory requires and a reflexive postcondition", file=sys.stderr)
@@ -348,6 +358,7 @@ def main():
     parser.add_argument("--query-ms", type=int, default=500)
     parser.add_argument("--check", type=Path, metavar="VERUS", help="test with a small pinned-Verus fixture")
     parser.add_argument("--capture", type=Path, metavar="VERUS", help="capture default native Linux logs before auditing")
+    parser.add_argument("--only-export", action="append", default=[], metavar="NAME", help="select an export from the target ledger")
     parser.add_argument("logs", nargs="*", help="UNIT=DIR; without --arch, audit all labeled bodies in these logs")
     args = parser.parse_args()
     if args.check:
@@ -358,6 +369,13 @@ def main():
         parser.error("expected 1–10000 ms per query")
     start = time.monotonic()
     manifest = exports(args.arch) if args.arch else None
+    if args.only_export:
+        if manifest is None:
+            parser.error("--only-export requires --arch")
+        wanted = set(args.only_export)
+        if not wanted <= set().union(*manifest.values()):
+            parser.error("requested export not in the target ledger")
+        manifest = {u: {k: v for k, v in rows.items() if k in wanted} for u, rows in manifest.items()}
     matches = defaultdict(lambda: defaultdict(list))
     supplied = {}
     for arg in args.logs:
@@ -387,19 +405,20 @@ def main():
             except (ValueError, subprocess.TimeoutExpired) as e:
                 print(f"could not replay {unit}/{path.name}: {e}", file=sys.stderr)
                 continue
-            for name, (location, trivial, values) in solved.items():
+            for name, (location, trivial, values, reasons) in solved.items():
                 short = name.rsplit("::", 1)[-1]
                 if manifest is None or exported_here(short, location):
-                    matches[unit][short].append((name, trivial, values))
+                    matches[unit][short].append((name, trivial, values, reasons))
     if manifest is None:
         manifest = {u: {n: {n} for n in hits} for u, hits in matches.items()}
-    print("unit\tentry\tbody\tbaseline,pre,false,reach,post-alone\tverdict\tobvious tautology\tpost follows from pre")
+    print("unit\tentry\tbody\tbaseline,pre,false,reach,post-alone,feasible,ambient\tverdict\tobvious tautology"
+          "\tpost follows from pre\tpre-existence unknown reason\tpre-feasibility unknown reason")
     counts = Counter()
     for unit, entries in sorted(manifest.items()):
         for name, candidates in sorted(entries.items()):
             bodies = [body for n in candidates for body in matches[unit][n]]
             if len(bodies) == 1:
-                body, trivial, values = bodies[0]
+                body, trivial, values, reasons = bodies[0]
                 state = verdict(values)
             else:
                 body, trivial, values = "-", "-", []
@@ -408,7 +427,8 @@ def main():
                     state = "unit not captured"
             counts[state] += 1
             implied = values[4] == "unsat" if state == "confirmed under SMT axioms" else "-"
-            print(unit, name, body, ",".join(values) or "-", state, trivial, implied, sep="\t")
+            why = [reasons[i] if values[i] == "unknown" else "-" for i in (1, 5)] if values else ["-", "-"]
+            print(unit, name, body, ",".join(values) or "-", state, trivial, implied, *why, sep="\t")
     print(f"{sum(counts.values())} entries in {time.monotonic()-start:.2f}s: {dict(counts)}", file=sys.stderr)
     return not counts or set(counts) != {"confirmed under SMT axioms"}
 
