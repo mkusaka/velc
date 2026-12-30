@@ -17,15 +17,20 @@ rustup toolchain install "$version" --profile minimal --component miri,rust-src 
 rustc "+$version" --version --verbose | grep -Fx 'commit-hash: 543beefebe9b92570125380e9bdbdd8b0cf55ad1'
 cargo "+$version" miri --version
 export CARGO_BUILD_JOBS=4
+wrong() {
+    local case_name=$1 source=$2
+    if MIRIFLAGS="$base" cargo "+$version" miri run --locked --target "$target" -- "$case_name" >"$log" 2>&1; then
+        echo "$case_name unexpectedly passed" >&2
+        exit 1
+    fi
+    grep -F 'error: Undefined Behavior:' "$log" | grep -E 'out-of-bounds|beyond the end' || { tail -n 60 "$log" >&2; exit 1; }
+    grep -F "$source" "$log" || { tail -n 60 "$log" >&2; exit 1; }
+}
 base='-Zmiri-tree-borrows -Zmiri-strict-provenance -Zmiri-symbolic-alignment-check'
 for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
     echo "== $target =="
     time cargo "+$version" miri setup --target "$target"
     time MIRIFLAGS="$base -Zmiri-many-seeds=0..4" cargo "+$version" miri run --locked --target "$target"
-    if MIRIFLAGS="$base" cargo "+$version" miri run --locked --target "$target" -- short-matches >"$log" 2>&1; then
-        echo 'short match array unexpectedly passed' >&2
-        exit 1
-    fi
-    grep -F 'error: Undefined Behavior:' "$log" | grep -E 'out-of-bounds|beyond the end' || { tail -n 60 "$log" >&2; exit 1; }
-    grep -F 'crates/velc-regex/src/room.rs' "$log" || { tail -n 60 "$log" >&2; exit 1; }
+    wrong short-matches crates/velc-regex/src/room.rs
+    wrong unterminated-class crates/velc-wctype/src/standalone.rs
 done

@@ -4,8 +4,7 @@ use std::mem::MaybeUninit;
 use std::ptr;
 use velc_regex::{Regex, regcomp, regerror, regexec, regfree};
 
-// Link the shipped wide-character tables for regex's C calls.
-use velc_wctype as wctype;
+mod wide_classes;
 
 thread_local! { static UTF: Cell<bool> = const { Cell::new(false) }; }
 
@@ -151,12 +150,13 @@ fn corpus(text: &str) {
 }
 
 fn main() {
-    assert_eq!(wctype::towlower(u32::from(b'A')), u32::from(b'a'));
+    let wrong = std::env::args().nth(1);
+    wide_classes::check(wrong.as_deref() == Some("unterminated-class"));
     let mut storage = MaybeUninit::uninit();
     let re = storage.as_mut_ptr();
     assert_eq!(unsafe { regcomp(re, c"(a|ab)(c|bcd)(d*)".as_ptr(), 1) }, 0);
     let shared = Compiled(re);
-    if std::env::args().nth(1).as_deref() == Some("short-matches") {
+    if wrong.as_deref() == Some("short-matches") {
         // Wrong version: one slot short; Miri must reject the second store.
         shared.search(c"abcd", 2, 0, 1);
         panic!("short match array was not rejected");

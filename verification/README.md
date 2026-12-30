@@ -293,8 +293,11 @@ interleaving. It covers a shared compiled regex with two simultaneous callers
 truncated `regerror`, and at most the first 32 rows of each regex corpus file
 and regression file. Corpus rows are limited to patterns of 24 bytes and
 subjects of 12 bytes, with braces and numeric backreferences skipped. The
-negative run supplies one match slot where it advertises two and must fail
-with an out-of-bounds store from the regex room code.
+regex negative run supplies one match slot where it advertises two and must
+fail with an out-of-bounds store from the regex room code. The wctype driver
+checks all 12 class names, two unknown names and eight character values, plus
+the `tolower` descriptor on three character values. Its negative run omits
+the NUL terminator of a class name and must fail with an out-of-bounds read.
 
 Miri tests actual Rust accesses on the exercised paths for aliasing, provenance,
 initialization, alignment and races. It does not execute the native assembly,
