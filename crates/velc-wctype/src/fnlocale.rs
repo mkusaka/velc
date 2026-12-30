@@ -166,50 +166,77 @@ spec fn name_extent(p: Seq<u8>, n: int) -> bool {
     &&& forall|i: int| 0 <= i < n ==> #[trigger] p[i] != 0
 }
 
-fn class_tag(p: &[u8]) -> (r: usize)
-    ensures
-        p.len() > 15 ==> r == 0,
-        p.len() <= 15 ==> forall|n: int| #[trigger] name_extent(p@, n) ==> exists|t: Seq<(&[u8], usize)>|
-            descriptor::classes(t) && #[trigger] descriptor::answer(t, p@.take(n), r),
+fn name_length(p: &[u8]) -> (n: usize)
+    ensures name_extent(p@, n as int),
 {
-    if p.len() > 15 { return 0; }
     let mut n = 0;
     while n < p.len()
         invariant n <= p.len(), forall|i: int| 0 <= i < n ==> #[trigger] p@[i] != 0,
         decreases p.len() - n,
     {
-        if *caller::at(p, n) == 0 { break; }
+        if *caller::at(p, n) == 0 { return n; }
         n += 1;
     }
-    assert(name_extent(p@, n as int));
-    assert forall|k: int| #[trigger] name_extent(p@, k) implies k == n by {
-        if k < n { assert(p@[k] != 0); }
-        if n < k { assert(p@[n as int] != 0); }
-    }
-    let table: &[(&[u8], usize)] = &descriptor::CLASS;
-    assert(descriptor::classes(table@));
+    n
+}
+
+fn first_class(table: &[(&[u8], usize)], p: &[u8], n: usize) -> (r: Option<usize>)
+    requires n <= p.len(),
+    ensures match r {
+        Some(i) => i < table.len() && (table@[i as int].0@ =~= p@.take(n as int))
+            && forall|j: int| 0 <= j < i ==> !((#[trigger] table@[j]).0@ =~= p@.take(n as int)),
+        None => forall|j: int| 0 <= j < table.len()
+            ==> !((#[trigger] table@[j]).0@ =~= p@.take(n as int)),
+    },
+{
     let mut i = 0;
     while i < table.len()
-        invariant i <= table.len(), descriptor::classes(table@),
-            forall|j: int| 0 <= j < i ==> !(p@.take(n as int) =~= (#[trigger] table@[j]).0@),
+        invariant i <= table.len(), n <= p.len(),
+            forall|j: int| 0 <= j < i ==> !((#[trigger] table@[j]).0@ =~= p@.take(n as int)),
         decreases table.len() - i,
     {
-        let row = caller::at(table, i);
-        if same_name(p, row.0, n) {
-            let ghost name = p@.take(n as int);
-            assert forall|j: int| 0 <= j < table.len() && ((#[trigger] table@[j]).0@ =~= name)
-                && (forall|k: int| 0 <= k < j ==> !(table@[k].0@ =~= name))
-                implies row.1 == table@[j].1 by {
-                if j < i { assert(!(table@[j].0@ =~= name)); }
-                if i < j { assert(!(table@[i as int].0@ =~= name)); }
-            }
-            assert(descriptor::answer(table@, name, row.1));
-            return row.1;
-        }
+        if same_name(p, caller::at(table, i).0, n) { return Some(i); }
         i += 1;
     }
-    assert(descriptor::answer(table@, p@.take(n as int), 0));
-    0
+    None
+}
+
+spec fn class_answer(p: Seq<u8>, n: int, r: usize) -> bool {
+    exists|t: Seq<(&[u8], usize)>| descriptor::classes(t) && #[trigger] descriptor::answer(t, p.take(n), r)
+}
+
+fn class_tag(p: &[u8]) -> (r: usize)
+    ensures
+        p.len() > 15 ==> r == 0,
+        p.len() <= 15 ==> forall|n: int| #[trigger] name_extent(p@, n) ==> class_answer(p@, n, r),
+{
+    if p.len() > 15 { return 0; }
+    let n = name_length(p);
+    let table: &[(&[u8], usize)] = &descriptor::CLASS;
+    let ghost name = p@.take(n as int);
+    let r = if let Some(i) = first_class(table, p, n) {
+        let row = caller::at(table, i);
+        assert forall|j: int| 0 <= j < table.len() && ((#[trigger] table@[j]).0@ =~= name)
+            && (forall|k: int| 0 <= k < j ==> !((#[trigger] table@[k]).0@ =~= name))
+            implies row.1 == table@[j].1 by {
+            if j < i { assert(!(table@[j].0@ =~= name)); }
+            if i < j { assert(!(table@[i as int].0@ =~= name)); }
+            assert(j == i);
+        }
+        assert(descriptor::answer(table@, name, row.1));
+        row.1
+    } else {
+        assert(descriptor::answer(table@, name, 0));
+        0
+    };
+    assert(descriptor::classes(table@));
+    assert forall|k: int| #[trigger] name_extent(p@, k) implies class_answer(p@, k, r) by {
+        if k < n { assert(p@[k] != 0); }
+        if n < k { assert(p@[n as int] != 0); }
+        assert(k == n);
+        assert(descriptor::classes(table@) && descriptor::answer(table@, p@.take(k), r));
+    }
+    r
 }
 }
 fn class(p: &[u8], c: i32, f: i32) -> bool {
