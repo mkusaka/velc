@@ -35,11 +35,6 @@ pub extern "C" fn pthread_setspecific(key: Key, value: *const c_void) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn __velc_tsd_destructors() {
-    keys::destructors()
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn __pthread_key_atfork(who: i32) {
     keys::atfork(who)
 }
@@ -50,7 +45,6 @@ core::arch::global_asm!(
     .hidden __pthread_key_delete
     .hidden __pthread_key_atfork
     .hidden __velc_tsd_get
-    .hidden __velc_tsd_destructors
     .weak pthread_key_create
     .set pthread_key_create, __pthread_key_create
     .weak pthread_key_delete

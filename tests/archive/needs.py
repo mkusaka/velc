@@ -39,7 +39,8 @@ GATES = ["__velc_stdio_fork_gate", "__velc_locale_fork_gate", "__velc_gettext_fo
 # [(hook, defines)]. No hook: the case only has to be the same.
 CASES = [("__velc_run_exit_hooks", {"ATEXIT": 1}), *(("__velc_lctrans", d) for d in LOCALE), ("__gettextdomain", {"DOMAIN": 1}),
          *(("__velc_stdio_exit", {"OPEN": n}) for n in range(14)), *(("__velc_aio_close", {"AIO": n}) for n in range(2)),
-         *((hook, {"FORK": n}) for n, hook in enumerate(GATES)), *(("__velc_stdio_thread_end", {"HELD": n}) for n in range(2)), *(("", {"THREAD": n}) for n in range(7))]
+         *((hook, {"FORK": n}) for n, hook in enumerate(GATES)), *(("__velc_stdio_thread_end", {"HELD": n}) for n in range(2)),
+         *(("__velc_tsd_destructors" if n in (0, 1, 2, 3, 5) else "", {"THREAD": n}) for n in range(7))]
 
 
 def run(*command):
