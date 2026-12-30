@@ -1211,14 +1211,14 @@ crates/velc-string/src/verified_scan.rs:find_last:unsafe-fn:c0a58f619b~2	85a4fcd
 crates/velc-string/src/verified_scan.rs:group_lacks:external-body:2acba75c7c	2acba75c7c	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-block:e2ae0f7c55	2acba75c7c	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-fn:63fc12c87f	2acba75c7c	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
-crates/velc-string/src/verified_scan.rs:observe:unsafe-fn:8a37154f56	75178cc7a8	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
-crates/velc-string/src/verified_scan.rs:observe:unsafe-block:5090916311	75178cc7a8	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
-crates/velc-string/src/verified_scan.rs:length:unsafe-fn:81036a0bda	e800a99ed9	A	verus: proven here			high	reading	the extent covers the bound or the terminator
-crates/velc-string/src/verified_scan.rs:length:unsafe-block:e05cafc8e3	e800a99ed9	A	verus: proven here			high	reading	the extent covers the bound or the terminator
-crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-fn:023c8fbbaf	468de49136	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
-crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-block:a1a28206fc	468de49136	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
-crates/velc-string/src/verified_scan.rs:quiet16:unsafe-fn:ef9b734a78	26a83e9cec	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
-crates/velc-string/src/verified_scan.rs:quiet16:unsafe-block:1c480763e4	26a83e9cec	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
+crates/velc-string/src/verified_scan.rs:observe:unsafe-fn:8a37154f56	752c95aeb4	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
+crates/velc-string/src/verified_scan.rs:observe:unsafe-block:0a7264b267	752c95aeb4	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
+crates/velc-string/src/verified_scan.rs:length:unsafe-fn:81036a0bda	099b8c2cdd	A	verus: proven here			high	reading	the extent covers the bound or the terminator
+crates/velc-string/src/verified_scan.rs:length:unsafe-block:94c252e7fb	099b8c2cdd	A	verus: proven here			high	reading	the extent covers the bound or the terminator
+crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-fn:023c8fbbaf	34142bb152	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
+crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-block:9b97a895fd	34142bb152	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
+crates/velc-string/src/verified_scan.rs:quiet16:unsafe-fn:ef9b734a78	6d3496ed45	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
+crates/velc-string/src/verified_scan.rs:quiet16:unsafe-block:0609d6c4cb	6d3496ed45	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
 crates/velc-string/src/length.rs:length:unsafe-block:353679db82	aafbbc6f60	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:length:unsafe-block:5c381b597f	aafbbc6f60	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:length:unsafe-block:b7ff429a18	aafbbc6f60	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
