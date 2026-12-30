@@ -161,6 +161,8 @@ impl Matches {
         }
     }
     /// Free them all.
+    // Keep the failure cleanup out of the entry on x86-64; outlining grows AArch64.
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
     pub fn discard(self)
         requires self.wf()
     {
