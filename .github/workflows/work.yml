@@ -33,6 +33,8 @@ permissions:
   contents: read
 jobs:
   request:
+    permissions:
+      contents: read
     if: github.event_name == 'push' && !github.event.deleted
     runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
@@ -62,6 +64,8 @@ jobs:
               print('arch=' + arch, 'task=' + task, 'names=' + ' '.join(names),
                     'parts=' + json.dumps([f'{i}/{parts}' for i in range(int(parts))]), sep='\n', file=out)
   aarch64:
+    permissions:
+      contents: read
     needs: request
     if: ${{ !cancelled() && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
     name: aarch64 ${{ matrix.part }}
@@ -137,6 +141,8 @@ jobs:
             ${{ env.WORK }}/run/verify/*.log
             ${{ env.WORK }}/run/verify/verify.json
   x86_64:
+    permissions:
+      contents: read
     needs: request
     if: ${{ !cancelled() && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
     name: x86_64 ${{ matrix.part }}

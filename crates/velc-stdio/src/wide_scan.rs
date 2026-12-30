@@ -244,7 +244,7 @@ impl<'a> Set<'a> {
 struct Input(*const c_void);
 impl Input {
     /// # Safety
-    /// A live stream, whose lock this thread has. Only this makes an `Input`.
+    /// A live stream, exclusive under B8/B13. Only this makes an `Input`.
     #[verifier::external_body]
     #[inline(always)]
     unsafe fn new(f:*const u8)->Input {Input(f.cast())}
@@ -721,6 +721,7 @@ unsafe fn run(f:&Input,mut fmt:Source<'_>,args:&mut Args,matches:&mut i32)->Resu
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfwscanf(f: *const c_void, fmt: *const i32, args: *const VaList) -> i32 {
+    // SAFETY: the caller gives a live stream; the guard keeps it exclusive under B8/B13.
     let _locked = unsafe { crate::streams::locked(f) };
     unsafe { fwide(f, 1) };
     let mut matches = 0;

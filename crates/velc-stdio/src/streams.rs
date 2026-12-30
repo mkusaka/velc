@@ -673,15 +673,22 @@ core::arch::global_asm!(
 );
 /// `flockfile` and `funlockfile`, which a program of ISO C may define itself.
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_lock(p: *const c_void) {
+unsafe extern "C" fn __velc_wscan_lock(p: *const c_void) -> bool {
+    // As in Lock::hold, elision ends before the first cookie is published.
+    if alone() {
+        return false;
+    }
     unsafe { file(p) }.lock.manual();
+    true
 }
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_wscan_unlock(p: *const c_void, used: usize) {
+unsafe extern "C" fn __velc_wscan_unlock(p: *const c_void, used: usize, locked: bool) {
     let f = unsafe { file(p) };
-    // SAFETY: the scanner has ended its last loan and still has the lock.
+    // SAFETY: the scanner has ended its last loan and still has exclusive use.
     unsafe { f.buffer() }.skip(used);
-    f.lock.release();
+    if locked {
+        f.lock.release();
+    }
 }
 /// Lend the unread bytes without fetching input. A negative length means the
 /// stream cannot read; an empty window is not necessarily EOF.
@@ -694,7 +701,7 @@ unsafe extern "C" fn __velc_wscan_start(p: *const c_void, out: *mut *const u8) -
             return -1;
         }
     }
-    // SAFETY: B8. The scanner holds the lock through refill or unlock.
+    // SAFETY: B8. The scanner has exclusive use through refill or unlock.
     let bytes = unsafe { f.buffer() }.peek();
     unsafe { out.write(bytes.as_ptr()) };
     bytes.len() as isize
@@ -705,7 +712,7 @@ unsafe extern "C" fn __velc_scan_refill(
     used: usize,
     out: *mut *const u8,
 ) -> usize {
-    // SAFETY: the previous loan ended before this call, under the same lock.
+    // SAFETY: the previous loan ended before this call, still under B8.
     let mut stream = unsafe { Stream::new(file(p)) };
     stream.scan_refill(used);
     let bytes = stream.buffer().peek();

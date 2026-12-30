@@ -26,7 +26,7 @@ import crates  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
     "aio": "answers",
-    "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::drawer_limits",
+    "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "dirfd": "io::all io::third_descriptor",
     "ipc": "all semaphores",
@@ -52,7 +52,7 @@ HARNESSES = {
             "exponent_as_number parts kind_and_sign largest_and_smallest",
     "velc-base": "buffer::grow_from_nothing buffer::grow_a_block buffer::shrink buffer::filled",
     "rt": "all closing second_descriptor write_at",
-    "scan": "scanner::window",
+    "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
     "strtod": "scaled::quarters",
@@ -144,6 +144,7 @@ ROWS = [
     ("velc-alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
      "pool::keeps_blocks_apart"),
     ("velc-alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
+    ("velc-alloc", "pool.rs", "let layout = &layouts[index];\n        let Ok", "let layout = &layouts[index + 1];\n        let Ok", "pool::production_row"),
     ("velc-alloc", "pool_logic.rs", "3=>32,_=>4", "3=>32,_=>5", "pool::drawer_limits"),
     ("velc-alloc", "pool_logic.rs", "\n if depth>=8 && step<8 {(lane+step)%8}", "\n if depth>=8 && step<8 {lane}", "pool::drawer_limits"),
     ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
@@ -209,6 +210,7 @@ ROWS = [
     ("vector", "vector.rs", "readv=19;writev=20;", "readv=20;writev=19;", "all"),
     ("vector", "vector.rs", "ret(raw(\n        20,", "ret(point(\n        20,", "all"),
     ("scan", "lib.rs", "self.used -= 1;", "self.used = 0;", "scanner::window"),
+    ("scan", "item.rs", "self.source.consume(i);", "self.source.consume(i - 1);", "scanner::decimal_field"),
     ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
     ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
     ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),

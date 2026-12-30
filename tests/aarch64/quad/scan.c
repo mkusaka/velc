@@ -4,8 +4,8 @@
 
 /* scan.o also refers to the wide-stream hooks of the stdio unit. sscanf never
  * reaches them, so the test does not need that unit. */
-__attribute__((weak)) void __velc_wscan_lock(void *f) { abort(); }
-__attribute__((weak)) void __velc_wscan_unlock(void *f, size_t n) { abort(); }
+__attribute__((weak)) _Bool __velc_wscan_lock(void *f) { abort(); }
+__attribute__((weak)) void __velc_wscan_unlock(void *f, size_t n, _Bool locked) { abort(); }
 __attribute__((weak)) long __velc_wscan_start(void *f, const unsigned char **p) { abort(); }
 __attribute__((weak)) size_t __velc_scan_refill(void *f, size_t n, const unsigned char **p) { abort(); }
 __attribute__((weak)) void __velc_wscan_unget(int c, void *f) { abort(); }
