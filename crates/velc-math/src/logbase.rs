@@ -210,12 +210,12 @@ pub extern "C" fn log2(x: f64) -> f64 {
     let mut i = bk(x);
     #[cfg(target_arch = "aarch64")]
     if i >> 63 != 0 {
-        return if route64(i, false) == 1 {
-            d(-1., 0.)
-        } else {
-            let z = s(x, x);
-            d(z, z)
-        };
+        if route64(i, false) == 1 {
+            core::hint::cold_path();
+            return d(-1., 0.);
+        }
+        let z = s(x, x);
+        return d(z, z);
     }
     let data = &(
         table::INV_HI[0],
