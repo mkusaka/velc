@@ -1,5 +1,9 @@
 # Assurance and evidence
 
+Before changing a proof or implementation, read [AGENTS.md](../AGENTS.md),
+the [proof guide](../docs/proof-guide.md), [implementation policy](../docs/implementation-policy.md),
+[test policy](../docs/test-policy.md) and [decision index](../docs/decisions/README.md).
+
 [The machine-readable ledger](../evidence/proof-ledger.json) lists each
 exported name, symbol surfaces, the properties checked in the executing
 code, participating Verus declarations, the boundary and the next specific
@@ -248,9 +252,9 @@ atomics, do not fit.
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
-on code that has no Verus proof. A harness covers every value of its inputs, up
-to the sizes and numbers of steps that it names, so its result is a proof for
-those inputs only. The harnesses are in `verification/bounded` and are compiled
+on shipped code with or without Verus proofs. A harness checks every value
+of its inputs within the sizes and step limits it names; its result does not
+extend beyond those limits. The harnesses in `verification/bounded` are compiled
 with `cfg(kani)` alone; the shipped objects do not change.
 
 | unit | for all | compared with |
@@ -268,7 +272,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
-| `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads; Verus proves it for any number | a list of numbers |
+| `wait`, the queue of a condition | six sequential arrivals or departures on three waiter nodes; Verus checks the list for any number of waiters | a list of numbers |
 | `velc-c::stdlib` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
