@@ -1,7 +1,7 @@
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::marker::PhantomData;
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use velc_lock::proof::{word::unsigned, *};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
@@ -18,12 +18,12 @@ parking! { unsigned, AtomicU32, u32; wake(op) if true }
 verus! {
 const ID_MASK: u32 = 0x7fff_ffff;
 #[inline(always)]
-fn take_depth(depth:u32,recursive:bool)->(r:Option<u32>)
- ensures r.is_none()==(recursive&&depth==u32::MAX),
+fn take_depth(depth:u64,recursive:bool)->(r:Option<u64>)
+ ensures r.is_none()==(recursive&&depth==u64::MAX),
  r.is_some() ==> r.unwrap()==if recursive{depth as int+1}else{1int}
-{if recursive{if depth==u32::MAX{None}else{Some(depth+1)}}else{Some(1)}}
+{if recursive{if depth==u64::MAX{None}else{Some(depth+1)}}else{Some(1)}}
 #[inline(always)]
-fn remaining_depth(depth:u32)->(r:u32)
+fn remaining_depth(depth:u64)->(r:u64)
  requires depth>0
  ensures r+1==depth
 {depth-1}
@@ -163,7 +163,7 @@ fn abandon(a: &AtomicU32, Tracked(inv): Tracked<&Shared>)
 
 pub(super) struct Lock {
     owner: AtomicU32,
-    depth: AtomicU32,
+    depth: AtomicU64,
 }
 
 /// The share from the successful exchange, not a new share inferred from a load.
@@ -273,7 +273,7 @@ impl Lock {
 
     /// Drop one level, reporting whether this was the last observed level.
     #[inline(always)]
-    fn lower_depth(&self) -> (r: (bool, Ghost<u32>))
+    fn lower_depth(&self) -> (r: (bool, Ghost<u64>))
         ensures r.0 == (r.1@ == 1),
     {
         let depth = self.depth.load(Ordering::Relaxed);
@@ -351,7 +351,7 @@ impl Lock {
     pub(super) const fn new() -> Self {
         Self {
             owner: AtomicU32::new(0),
-            depth: AtomicU32::new(0),
+            depth: AtomicU64::new(0),
         }
     }
     #[inline(always)]
@@ -382,6 +382,7 @@ impl Lock {
         note_threads();
         let new = self.acquire(no_hand()).0;
         if !new {
+            // shortcut: recursion saturates at u64::MAX, beyond the LP64 musl count; revisit if deeper recursion is supported.
             while !self.increment() {
                 core::hint::spin_loop();
             }
