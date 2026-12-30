@@ -27,6 +27,14 @@ static void str_exercise(struct extapi cand,struct extapi base) {
   char *a=page(),*b=page(),*l=page(),*r=page();
   locale_t loc=newlocale(LC_ALL_MASK,"C",NULL);
   if(!loc) fail("C locale");
+  for(size_t m=2;m<=4;m++) {
+    char *s=at(a,66,1),*t=at(b,m+1,1);
+    memset(s,'a',65);s[65]=0;
+    memset(t,'a',m);t[m-1]='b';t[m]=0;
+    CHECK(!cand.find(s,t),65,m);
+    s[64]='b';CHECK(cand.find(s,t)==s+65-m,65,m);
+    s[m]='b';CHECK(cand.find(s,t)==s+1,65,m);
+  }
   for(size_t n=0;n<8;n++) for(size_t m=0;m<7;m++)
   for(unsigned i=0;i<(1u<<n);i++) for(unsigned j=0;j<(1u<<m);j++) {
     char s[8],t[7];
