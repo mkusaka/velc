@@ -1,7 +1,7 @@
 name: second-proof
 on:
   push:
-    branches: [main, 'work/pv-second-first']
+    branches: [main, 'work/pv-second-first', 'work/pv-second-decoder']
     paths:
       - 'crates/velc-mb/src/**'
       - 'verification/second/**'
@@ -14,15 +14,26 @@ on:
       - 'verification/second/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
+  workflow_dispatch:
+    inputs:
+      decoder:
+        description: Include the composed multibyte decoder proof
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   prusti:
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: ${{ (inputs.decoder || github.ref_name == 'work/pv-second-decoder') && 15 || 5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Verify multibyte leaves independently
         run: time bash verification/second/prove-mb.sh
+      - name: Verify decoder bounds and status independently
+        if: inputs.decoder || github.ref_name == 'work/pv-second-decoder'
+        env:
+          PRUSTI_ASSERT_TIMEOUT: '2000'
+        run: time bash verification/second/prove-mb.sh decode
