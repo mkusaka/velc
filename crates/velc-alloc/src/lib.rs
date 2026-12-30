@@ -17,8 +17,8 @@ mod pool_logic;
 mod resize_tx;
 mod usable;
 
-// The C side of the two definitions in allocator.rs, without their ghost
-// arguments. These names cannot be replaced by a program's malloc and free.
+// Private C names for definitions in allocator.rs, without their ghost
+// arguments. A program's replacement allocator does not override them.
 pub mod private {
     unsafe extern "C" {
         /// Null or a fresh block of `size` bytes, owned by the caller.
@@ -27,6 +27,9 @@ pub mod private {
         /// Null or a live block from this allocator. Give back the whole block once.
         #[link_name = "__velc_free"]
         pub fn free(at: *mut core::ffi::c_void);
+        #[cfg(test)]
+        #[link_name = "__velc_realloc"]
+        pub(crate) fn realloc(p: *mut core::ffi::c_void, size: usize) -> *mut core::ffi::c_void;
     }
 }
 

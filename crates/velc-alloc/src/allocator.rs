@@ -331,22 +331,21 @@ pub unsafe extern "C" fn free(at: *mut u8, Tracked(own): Tracked<Option<Own>>)
 
 // Every public name is an alias, and a member of its own in the archive. So a program may supply its own
 // allocator, or a part of one, although only `malloc` is weak. As in musl the derived entries then go through the public names again.
+#[cfg(not(test))]
 mod public {
     use super::c_void;
-    // Tests omit the assembly aliases. Still call through the C ABI, which
-    // does not have the erased ownership arguments of the Rust definitions.
-    #[cfg(test)]
-    pub(super) use super::{aligned_alloc, memalign};
     unsafe extern "C" {
-        #[cfg_attr(test, link_name = "__velc_malloc")]
         pub fn malloc(size: usize) -> *mut c_void;
-        #[cfg_attr(test, link_name = "__velc_realloc")]
         pub fn realloc(p: *mut c_void, size: usize) -> *mut c_void;
-        #[cfg(not(test))]
         pub fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
-        #[cfg(not(test))]
         pub fn memalign(align: usize, size: usize) -> *mut c_void;
     }
+}
+// Tests omit the assembly aliases but still need the C ABI without ghost arguments.
+#[cfg(test)]
+mod public {
+    pub(super) use super::{aligned_alloc, memalign};
+    pub(super) use crate::private::{malloc, realloc};
 }
 /// Whether another definition of `malloc` won over the weak alias. It must stay weak: only then the archive
 /// keeps both of its names on one function.
