@@ -74,9 +74,9 @@ spec fn key_room(d: *mut u8, n: usize, dst: Option<Extent<u8>>, src: Seq<u8>) ->
 /// Source is initialized through its first NUL and unchanged during the call.
 /// If its length is less than `n`, lend an exclusive writable destination
 /// of length + 1 bytes, disjoint from the source. Otherwise `d` is unused.
+#[cfg_attr(target_arch = "x86_64", inline(never))] // Do not duplicate the scanner in strxfrm_l.
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
-#[cfg_attr(target_arch = "x86_64", inline(never))] // Do not duplicate the scanner in strxfrm_l.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn strxfrm(d: *mut u8, s: *const u8, n: usize,
     Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(ms): Tracked<&Extent<u8>>,
