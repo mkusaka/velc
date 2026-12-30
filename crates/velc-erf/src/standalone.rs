@@ -90,58 +90,27 @@ fn bits64(x: f64) -> u64 {
 fn near64(x: f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m};
     let z = m(x, x);
-    d(
-        a(
-            f64::from_bits(0x3fc06eba8214db68),
-            m(
-                z,
-                a(
-                    f64::from_bits(0xbfd4cd7d691cb913),
-                    m(
-                        z,
-                        a(
-                            f64::from_bits(0xbf9d2a51dbd7194f),
-                            m(
-                                z,
-                                a(
-                                    f64::from_bits(0xbf77a291236668e4),
-                                    m(z, f64::from_bits(0xbef8ead6120016ac)),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-        a(
-            1.0,
-            m(
-                z,
-                a(
-                    f64::from_bits(0x3fd97779cddadc09),
-                    m(
-                        z,
-                        a(
-                            f64::from_bits(0x3fb0a54c5536ceba),
-                            m(
-                                z,
-                                a(
-                                    f64::from_bits(0x3f74d022c4d36b0f),
-                                    m(
-                                        z,
-                                        a(
-                                            f64::from_bits(0x3f215dc9221c1a10),
-                                            m(z, f64::from_bits(0xbed09c4342a26120)),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    let coefficients = &[
+        f64::from_bits(0x3fc06eba8214db68),
+        f64::from_bits(0xbfd4cd7d691cb913),
+        f64::from_bits(0xbf9d2a51dbd7194f),
+        f64::from_bits(0xbf77a291236668e4),
+        f64::from_bits(0xbef8ead6120016ac),
+        f64::from_bits(0x3fd97779cddadc09),
+        f64::from_bits(0x3fb0a54c5536ceba),
+        f64::from_bits(0x3f74d022c4d36b0f),
+        f64::from_bits(0x3f215dc9221c1a10),
+        f64::from_bits(0xbed09c4342a26120),
+    ];
+    #[cfg(target_arch = "aarch64")]
+    let coefficients = velc_base::arch::fp::together(coefficients);
+    let &[p0, p1, p2, p3, p4, q1, q2, q3, q4, q5] = coefficients;
+    let p = a(p0, m(z, a(p1, m(z, a(p2, m(z, a(p3, m(z, p4))))))));
+    let q = a(
+        1.0,
+        m(z, a(q1, m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, q5))))))))),
+    );
+    d(p, q)
 }
 // Outline the x86-64 tail to save size without adding a call on Arm's faster tails.
 #[cfg_attr(target_arch = "x86_64", inline(never))]
