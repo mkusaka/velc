@@ -26,7 +26,6 @@ pub static LIST: List = List {
 /// The threads that did not end yet.
 pub static LIVE: Live = Live(AtomicU32::new(1));
 
-
 /// The records of the threads, and the lock for them. The lock stands first, because the exclusive
 /// instructions of AArch64 take no offset.
 #[repr(C)]

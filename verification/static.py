@@ -347,7 +347,7 @@ trust = {
     # The vectors that the kernel puts on the first stack, and the environment of the program.
     ("base", "auxv"): {"Slots", "Pairs", "slots", "pairs", "present", "read_pair"},
     ("base", "environment"): {"Text", "Vector", "string", "environ", "read_byte", "record"},
-    ("lock", "locked"): {"Inside", "new", "open", "if_alone"},
+    ("lock", "locked"): {"Inside", "new", "open", "open_alone"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
     ("thread", "keys"): {"Place", "place", "value", "set_value", "forget"},
