@@ -165,8 +165,12 @@ peer **and the code until the end of the borrow cannot run the program**.
 This is a requirement on the implementation, not a promise that the process
 stays single-threaded. `MODE` changes before the first peer starts; only the
 current thread could start it. Signal handlers are outside this argument:
-stdio is not async-signal-safe. The argument below is a source audit, not a
-Verus proof of B8.
+stdio is not async-signal-safe. This inventory is not a Verus proof of B8.
+In particular, [the archive](structure.md#c-names) can bind compiler copies
+to a program's `memcpy` or `memmove`. B6 specifies their memory effects,
+not whether they call back. Such a copy could call `fopencookie` or start
+a peer after the elision decision. Setting `SHARED` then is too late for
+the current operation.
 
 `fopencookie`, `open_memstream` and `open_wmemstream` set `SHARED` before
 linking the new FILE. No close or fork clears it. This excludes all four

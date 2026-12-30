@@ -168,6 +168,7 @@ pub(super) struct Lock {
 }
 
 /// The actual successful exchange, not a second share inferred at release.
+#[allow(dead_code)] // Both reads are erased with the proof.
 tracked struct Opened<'a> { inv: &'a Shared, share: Share }
 struct Key<'a>(Tracked<Opened<'a>>);
 
