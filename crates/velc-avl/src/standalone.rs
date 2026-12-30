@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Native x86-64 musl-compatible tsearch family; see LICENSE-MIT and README.
 use core::{ffi::c_void, ptr::null_mut};
-use velc_base::heap;
+use velc_base::{caller, heap};
 use vstd::prelude::*;
 mod order;
 mod tree;
@@ -359,9 +359,10 @@ spec fn traced(by: Order, key: Key, path: Seq<u8>, trail: Seq<Tree>, n: int) -> 
 
 /// Follow the comparator once. A miss records the choices for insertion without calling it again.
 #[inline(always)]
-fn trace(key: Key, root: N, by: Order, path: &mut [u8; ROUTE], Tracked(tree): Tracked<&Tree>)
+fn trace(key: Key, root: N, by: Order, path: &mut [u8], Tracked(tree): Tracked<&Tree>)
     -> (r: (N, Ghost<(int, Seq<Tree>)>))
-    requires tree.wf(root), 0 <= tree.height() <= ROUTE, by.takes(key), by.takes_all(tree.items()),
+    requires tree.wf(root), 0 <= tree.height() <= ROUTE, old(path).len() == ROUTE,
+        by.takes(key), by.takes_all(tree.items()),
     ensures
         r.0@.addr != 0 ==> exists|i: int| inserted(by, key, tree.items(), tree.items(), r.0, i),
         r.0@.addr == 0 ==> {
@@ -376,7 +377,7 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8; ROUTE], Tracked(tree): Tr
     let tracked mut here = tree;
     while x.addr() != 0
         invariant
-            here.wf(x), 0 <= here.height(), depth + here.height() <= ROUTE,
+            here.wf(x), 0 <= here.height(), depth + here.height() <= ROUTE, path.len() == ROUTE,
             traced(by, key, path@, trail, depth as int), trail[0] == *tree, trail[depth as int] == *here,
             0 <= lo && lo + here.items().len() <= tree.items().len(),
             here.items() == tree.items().subrange(lo, lo + here.items().len()),
@@ -402,7 +403,7 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8; ROUTE], Tracked(tree): Tr
             here.below(1).natural();
         }
         x = tree::child(x, k, Tracked(cell));
-        path[depth] = k as u8;
+        *caller::at_mut(path, depth) = k as u8;
         proof {
             here = here.below_ref(k as int);
             if k == 1 { lo = m + 1; }
@@ -428,7 +429,7 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8; ROUTE], Tracked(tree): Tr
 
 /// Replay a miss and repair the same ancestors as recursive comparator-driven insertion.
 #[cold]
-fn insert(key: Key, slot: Slot, path: &[u8; ROUTE], at: usize,
+fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
     Ghost(route): Ghost<(Order, int, Seq<Tree>)>,
     Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
     -> (r: (N, bool, Ghost<int>))
@@ -468,7 +469,7 @@ fn insert(key: Key, slot: Slot, path: &[u8; ROUTE], at: usize,
     proof { before.spread(); }
     let ghost here = before.below(0).items().len() as int;
     assert(at < n);
-    let k = path[at] as usize;
+    let k = *caller::at(path, at) as usize;
     assert(step(by, key, trail[at as int], k as int, trail[at + 1]));
     let ghost kk = k as int;
     let tracked mut under = xb.tracked_remove(kk);
@@ -936,12 +937,12 @@ unsafe fn release(root: N, heir: Heir)
 /// does not unwind.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Order) -> (r: N)
-    requires slot@.addr == 0 || tree::seated(slot, 8), comp.takes(key as Key),
+unsafe extern "C" fn tsearch(key: Key, slot: Slot, comp: Order) -> (r: N)
+    requires slot@.addr == 0 || tree::seated(slot, 8), comp.takes(key),
     ensures slot@.addr == 0 ==> r@.addr == 0,
 {
     // SAFETY: the contract.
-    unsafe { search(key as Key, slot, comp) }
+    unsafe { search(key, slot, comp) }
 }
 }
 
