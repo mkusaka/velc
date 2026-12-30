@@ -32,6 +32,9 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
+    formats)
+        python3 stage-formats.py "$exporter" "$tmp/checked.rs"
+        ;;
     regex-digit)
         "$exporter" ../../crates/velc-regex/src/bounds.rs accum > "$tmp/shipped-fns.rs"
         { printf '#![no_std]\n#![forbid(unsafe_code)]\n'; cat regex-digit.attrs "$tmp/shipped-fns.rs"; } > "$tmp/checked.rs"
@@ -126,6 +129,10 @@ case $scope in
     dns-fields)
         wrong dns_header_body 'Header{id,flags,counts:[a,b,c,d]}' 'Header{id:flags,flags:id,counts:[a,b,c,d]}' '#[prusti_contracts::ensures(match result { Some(h)'
         wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
+        ;;
+    formats)
+        wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" '#[prusti_contracts::ensures(result.1 =='
+        wrong scanf_width_spec 'w == 214748364 && d >= 7' 'w == 214748364 && d >= 8' '#[prusti_contracts::ensures((result == i32::MAX'
         ;;
     regex-digit)
         wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'

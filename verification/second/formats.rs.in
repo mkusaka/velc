@@ -1,0 +1,31 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+use prusti_contracts::pure;
+
+// A valid C format's readable bytes, including its terminating NUL.
+// The foreign pointer and its loan are outside this model.
+struct Text<'a, T>(&'a [T]);
+impl Text<'_, u8> {
+    #[pure]
+    #[prusti_contracts::requires(i < self.0.len())]
+    fn look(&self, i: usize) -> u8 { self.0[i] }
+}
+
+// C11 7.21.6.1 and POSIX fprintf: ordinary text ends before a conversion or
+// at end of string. musl 1.2.6 printf_core handles %% after this step.
+#[prusti_contracts::requires(text.0.len() > 0)]
+#[prusti_contracts::requires(text.0[text.0.len()-1] == 0)]
+#[prusti_contracts::ensures(result.0 < text.0.len() && result.1 == text.0[result.0])]
+#[prusti_contracts::ensures(result.1 == b'%' || result.1 == 0)]
+#[prusti_contracts::ensures(forall(|k: usize| k < result.0 && k < text.0.len() ==> text.0[k] != b'%' && text.0[k] != 0))]
+// shipped scan_literal
+
+// C11 7.29.2.2 and POSIX fwscanf: the field width is decimal. musl 1.2.6
+// vfwscanf accumulates into int; beyond INT_MAX we model velc's saturation
+// policy, not signed overflow in C.
+#[prusti_contracts::requires(w <= i32::MAX as usize && d < 10)]
+#[prusti_contracts::ensures(result <= i32::MAX as usize)]
+#[prusti_contracts::ensures(result < i32::MAX as usize ==> result / 10 == w && result % 10 == d as usize)]
+#[prusti_contracts::ensures((result == i32::MAX as usize) == (w > 214748364 || (w == 214748364 && d >= 7)))]
+// shipped width_digit
