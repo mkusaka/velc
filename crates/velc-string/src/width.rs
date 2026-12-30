@@ -130,9 +130,10 @@ unsafe fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a
 
 /// # Safety
 /// `p` is a wide string, or has n elements with a value. Nobody changes them during the call.
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcswidth(p: *const i32, n: usize,
+unsafe extern "C" fn wcswidth(p: *const i32, n: usize,
     Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>) -> (r: i32)
     requires ma.shows(p,a), super::z(a,n),
     ensures columns_of(a,n,r), n==0 ==> r==0,
