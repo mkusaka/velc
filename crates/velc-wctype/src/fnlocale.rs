@@ -1,5 +1,5 @@
 //! Bounded matching over built-in character encodings. No globbing or collation.
-use super::{caller, iswctype, towlower, towupper, wctype};
+use super::{caller, iswctype, lookup, shifted, wctype};
 use core::ffi::c_char;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -71,12 +71,29 @@ fn decode(s: &[u8]) -> (i32, usize) {
     }
     (c, char_step(n, s.len()))
 }
+verus! {
+spec fn mapped(c: u32, delta: i32) -> int {
+    if 0 <= c as int + delta as int <= u32::MAX as int { c as int + delta as int } else { c as int }
+}
+
+fn fold_row(c: u32, lower: i32, upper: i32) -> (r: u32)
+    ensures r as int == if mapped(c, upper) == c as int { mapped(c, lower) } else { mapped(c, upper) },
+{
+    let up = shifted(c, upper);
+    if up == c { shifted(c, lower) } else { up }
+}
+}
+#[inline(never)]
+fn case_pair(c: u32) -> u32 {
+    // Both public mappings search the same immutable interval table.
+    lookup(c).map_or(c, |(_, _, _, lower, upper)| fold_row(c, lower, upper))
+}
 fn fold(c: i32, flags: i32) -> i32 {
     if flags & FOLD == 0 || c < 0 {
-        return c;
+        c
+    } else {
+        case_pair(c as u32) as i32
     }
-    let v = towupper(c as u32) as i32;
-    if v == c { towlower(c as u32) as i32 } else { v }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Key {
