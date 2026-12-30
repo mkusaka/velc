@@ -3,9 +3,11 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=$PWD/source/target
+cargo test --quiet --locked --manifest-path source/Cargo.toml
 cargo build --quiet --locked --manifest-path source/Cargo.toml
 exporter=$CARGO_TARGET_DIR/debug/velc-second-source
 shipped=../../crates/velc-mb/src/lib.rs
+scope=${1:-leaves}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 stage() {
@@ -15,14 +17,26 @@ stage() {
         "$exporter" "$shipped" "$name"
     done
 }
-stage > "$tmp/checked.rs"
-"$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
 same_source() {
     "$exporter" --prusti "$1" two three > "$tmp/proof-fns.rs" || return 2
     cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
 }
-same_source "$tmp/checked.rs"
-echo 'PASS checked Rust matches shipped two and three'
+case $scope in
+    decode)
+        # Prusti imports only the property proved by Lean over this pack.
+        marker_source=$(sha256sum "$shipped")
+        bash prove-marker.sh
+        printf '%s\n' "$marker_source" | sha256sum --check
+        python3 stage-decode.py "$exporter" "$shipped" "$tmp/checked.rs"
+        ;;
+    leaves)
+        stage > "$tmp/checked.rs"
+        "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
+        same_source "$tmp/checked.rs"
+        echo 'PASS checked Rust matches shipped two and three'
+        ;;
+    *) echo "unknown proof scope: $scope" >&2; exit 2 ;;
+esac
 
 cd "$tmp"
 archive=prusti-release-ubuntu-latest.zip
@@ -37,11 +51,14 @@ export PRUSTI_CHECK_OVERFLOWS=true
 check() {
     "$compiler" --edition=2024 --crate-type=lib --crate-name=second_mb -A dead_code "$1"
 }
+if [[ $scope == decode ]]; then
+    export PRUSTI_ENCODE_BITVECTORS=true
+fi
 check checked.rs
-echo 'PASS verified both multibyte leaves'
+echo "PASS Prusti verified $scope"
 
 wrong() {
-    local name=$1 old=$2 new=$3
+    local name=$1 old=$2 new=$3 anchor=${4:-} condition=${5:-postcondition}
     python3 - "$name" "$old" "$new" <<'PY'
 from pathlib import Path
 from sys import argv
@@ -68,19 +85,29 @@ PY
     fi
     cat "$name.log"
     local line
-    line=$(awk -v fn="${name%_*}" '
-        /^#\[prusti_contracts::ensures\(/ { post = NR }
-        $1 == "fn" && $2 == fn { print post; exit }
-    ' "$name.rs")
-    [[ -n $line ]]
-    awk -v span="$name.rs:$line:" '
-        /^error: \[Prusti: verification error\] postcondition might not hold/ { post = 1; next }
+    if [[ -n $anchor ]]; then
+        line=$(awk -v clause="$anchor" 'index($0, clause) == 1 { print NR }' "$name.rs")
+    else
+        line=$(awk -v fn="${name%_*}" '
+            /^#\[prusti_contracts::ensures\(/ { post = NR }
+            $1 == "fn" && $2 == fn { print post; exit }
+        ' "$name.rs")
+    fi
+    [[ $line =~ ^[0-9]+$ ]]
+    awk -v span="$name.rs:$line:" -v condition="$condition" '
+        index($0, "error: [Prusti: verification error] " condition " might not hold") == 1 { post = 1; next }
         post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
         END { exit !found }
     ' "$name.log"
-    echo "PASS proof refused at its postcondition: $name"
+    echo "PASS proof refused at its $condition: $name"
 }
-wrong two_body 'b<=191' 'b<191'
-wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
-wrong three_body 'v>=0x800' 'v>0x800'
-wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
+if [[ $scope == decode ]]; then
+    wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
+    wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
+    wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
+else
+    wrong two_body 'b<=191' 'b<191'
+    wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
+    wrong three_body 'v>=0x800' 'v>0x800'
+    wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
+fi
