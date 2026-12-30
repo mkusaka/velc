@@ -5,11 +5,16 @@
 #include <string.h>
 #include <wchar.h>
 
+/* A half-ulp prefix with a nonzero tail, at 99, 100 and 101 input units. */
+#define TEN "0000000000"
+#define HEX_HEAD "0x1.0000000000000001" TEN TEN TEN TEN TEN TEN TEN "00000"
 static const char *marked[] = {
     "  +00012.0340e+002|X", " -00012.0340E-002|x", "+.75e-00|z",
     "2|e+", "2|e-", "2|E", "2|e++3", "2e+3|z",
     "-0.000e-99999999999999999999|!", "1e+429496729599|!", "-1E-429496729599|!",
-    "1e-240|!", "1e-241|!", "1e240|!", "1e241|!", "0X1.4p2|!"
+    "1e-240|!", "1e-241|!", "1e240|!", "1e241|!", "0X1.4p2|!",
+    HEX_HEAD "1p0|!", HEX_HEAD "01p0|!", HEX_HEAD "001p0|!",
+    "-infinity|!", "nan(payload)|!", "0|x.p2", "0x1|p-"
 };
 static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 
@@ -18,8 +23,8 @@ int main(void) {
     for (unsigned m = 0; m < sizeof modes / sizeof *modes; ++m) {
         if (fesetround(modes[m])) return 1;
         for (unsigned i = 0; i < sizeof marked / sizeof *marked; ++i) {
-            char input[100];
-            wchar_t wide[100];
+            char input[102];
+            wchar_t wide[102];
             size_t n = 0, expected = sizeof input;
             for (const char *p = marked[i]; *p; ++p) {
                 if (*p == '|') expected = n;

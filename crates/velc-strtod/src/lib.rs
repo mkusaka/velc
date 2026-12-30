@@ -627,7 +627,7 @@ fn subtract_word(a:u64,b:u64,borrow:bool)->(r:(u64,bool))
     (w,c||d)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn subtract_and_trim<const N:usize>(words:&mut [u64;N], rhs:&[u64;N],used:usize)->(r:(usize,bool))
     requires used<=N
     ensures r.0<=used,
@@ -731,7 +731,7 @@ proof fn differing_top(a:Seq<u64>,b:Seq<u64>)
     assert(x+p*u>y+p*v) by(nonlinear_arith) requires 0<=x<p,0<=y<p,u>=v+1;
 }
 
-#[inline(always)]
+#[inline(never)]
 fn compare_words<const N:usize>(a:&[u64;N],initial_a:usize,b:&[u64;N],initial_b:usize)->(r:i32)
     requires initial_a<=N,initial_b<=N
     ensures
@@ -940,7 +940,7 @@ fn shift_pair(x:u64,l:u32)->(r:(u64,u64))
     (lo,hi)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(n:usize)
     requires used<=N,
       forall|j:int|0<=j<N ==> #[trigger] old(dst)@[j]==0
@@ -1547,7 +1547,7 @@ fn scale_window(low:u128,high:u64)->(r:(u128,u32,bool))
     (w,shift,more)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn width_words<const N:usize>(words:&[u64;N],used:usize)->(width:i32)
     requires used<=N,N<=i32::MAX as int/64
     ensures 0<=width<=64*(used as int),
@@ -2357,12 +2357,12 @@ struct CompactDigits {
 }
 
 #[inline(never)]
-fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usize,dst:&mut [u64;N])->(r:CompactDigits)
+fn compact_prefix<const N:usize>(s:CompactSource<'_>,start:usize,dst:&mut [u64;N],track:bool)->(r:CompactDigits)
     requires N>=16,start<=s.decimal_view().len(),s.decimal_view().len()<=100,
       forall|j:int|0<=j<N ==> #[trigger] old(dst)@[j]==0
     ensures start<=r.p<=s.decimal_view().len(),0<=r.fraction<=r.p-start,
       r.kept<=r.p-start,r.p-start<=100,
-      TRACK ==> tracked_cell(compact_significant(s.decimal_view(),start as int,r.p as int),r.kept,r.head,r.nz),
+      track ==> tracked_cell(compact_significant(s.decimal_view(),start as int,r.p as int),r.kept,r.head,r.nz),
       r.used<N,canonical(final(dst)@,r.used),
       (r.used==0 <==> r.kept==0),
       r.kept>0 ==> r.got && start<=r.first<r.last<=r.p &&
@@ -2385,7 +2385,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
     proof {
         assert(words_value(dst@.take(0))==0);
         assert(pow2(0)==1) by(compute);
-        if TRACK {
+        if track {
             vstd::arithmetic::power::lemma_pow0(10);
             assert(compact_significant(sw,start as int,start as int)=~=Seq::<u8>::empty());
             assert(digit_cell(Seq::<u8>::empty())==0);
@@ -2394,7 +2394,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
     while r.p<size
       invariant size==s.decimal_view().len()<=100,sw==s.decimal_view(),start<=r.p<=size,N>=16,
         0<=r.fraction<=r.p-start,r.kept<=r.p-start,
-        TRACK ==> tracked_cell(compact_significant(sw,start as int,r.p as int),r.kept,r.head,r.nz),
+        track ==> tracked_cell(compact_significant(sw,start as int,r.p as int),r.kept,r.head,r.nz),
         r.used<N,canonical(dst@,r.used),
         (r.used==0 <==> r.kept==0),
         r.kept>0 ==> r.got && start<=r.first<r.last<=r.p &&
@@ -2419,7 +2419,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
             }
 
             assert(dec_prefix_value(sw,start as int,r.p as int+1)==dec_prefix_value(sw,start as int,r.p as int));
-            if TRACK {
+            if track {
                 assert(compact_significant(sw,start as int,r.p as int+1)==compact_significant(sw,start as int,r.p as int));
             }
             r.p+=1;
@@ -2456,7 +2456,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
                 assert(r.first==prior_first);
             }
             r.last=r.p+1;
-            if TRACK {
+            if track {
                 let ghost prev=compact_significant(sw,start as int,r.p as int);
                 let ghost old_head=r.head;
                 let ghost old_nz=r.nz;
@@ -2513,7 +2513,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
                     assert(j>=old_count && old_words[j]==0 && dst@[j]==old_words[j]);
                 }
             }
-        }else if TRACK {
+        }else if track {
             assert(r.kept==0 && c==b'0');
             assert(compact_significant(sw,start as int,r.p as int+1)==compact_significant(sw,start as int,r.p as int));
         }
@@ -2833,7 +2833,7 @@ enum Compact80Plan {
 }
 
 #[inline(never)]
-fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(r:Compact80Plan)
+fn compact_binary80_plan(src:CompactSource<'_>,strict:bool,track:bool)->(r:Compact80Plan)
     requires src.decimal_view().len()<=100
     ensures match r {
         Compact80Plan::Ready{negative,end,e,q,tail,_witness} => {
@@ -2865,7 +2865,7 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
         Compact80Plan::Short{negative,end,cell,_cell_witness} => {
             let (start,mantissa_end,fraction,exp,scale,kept,head,nz)=_cell_witness@;
             let image=src.decimal_view();
-            TRACK && start<mantissa_end<=end<=image.len() &&
+            track && start<mantissa_end<=end<=image.len() &&
               compact_head_model(image,start,negative) &&
               compact_exp_model(image,mantissa_end,end,exp,true,strict) &&
               scale==exp as int-fraction as int && -240<=scale<=240 &&
@@ -2885,7 +2885,7 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
         return Compact80Plan::Other;
     }
     let mut n=[0u64;16];
-    let digits=compact_prefix::<16,TRACK>(src,start,&mut n);
+    let digits=compact_prefix(src,start,&mut n,track);
     if !digits.got {return Compact80Plan::Invalid(22);}
     let (end,exp,ok)=compact_signed_exp(&src,digits.p,strict);
     if !ok {return Compact80Plan::Invalid(0);}
@@ -2901,7 +2901,7 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
         }
         return Compact80Plan::Zero{negative,end,_witness:Ghost((start,digits.p,digits.fraction,exp,scale))};
     }
-    let short=if TRACK {compact_shortcut(digits.kept,digits.nz,digits.head,scale)}else{None};
+    let short=if track {compact_shortcut(digits.kept,digits.nz,digits.head,scale)}else{None};
     if let Some(cell)=short {
         return Compact80Plan::Short{negative,end,cell,_cell_witness:Ghost((
             start,digits.p,digits.fraction,exp,scale,digits.kept,digits.head,digits.nz))};
@@ -2992,8 +2992,8 @@ impl<const N: usize> Big<N> {
     }
     // Share repeated limb loops in the fallback instead of duplicating them at each cut.
     #[inline(never)]
-    fn append(&mut self, base: u32, d: u64) {
-        self.n = append_words(&mut self.d, self.n, u64::from(base), d).0;
+    fn append(&mut self, base: u64, d: u64) {
+        self.n = append_words(&mut self.d, self.n, base, d).0;
     }
     fn cut_bits(&self, k: usize) -> (bool, bool) {
         cut_words(&self.d, k)
@@ -3325,7 +3325,7 @@ struct Num<const N: usize = LIMBS> {
     first: usize,
     last: usize,
 }
-fn parse<const N: usize, const DEC_LIMIT: usize>(
+fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     s: &(impl Units + ?Sized),
     strict: bool,
 ) -> Parsed<N> {
@@ -3376,7 +3376,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
     let mut first = 0usize;
     let mut last = 0usize;
     if N >= 16 && DEC_LIMIT == 100 && !hex && s.len_units() <= 100 && p <= s.len_units() {
-        let compact = compact_prefix::<N, false>(s.compact_source(), p, &mut n.d);
+        let compact = compact_prefix(s.compact_source(), p, &mut n.d, false);
         n.n = compact.used;
         p = compact.p;
         got = compact.got;
@@ -3404,7 +3404,9 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
                         first = lexer_first_nonzero(p, kept, d);
                     }
                     last = p + 1;
-                    n.append(base, d as u64);
+                    if hex || BUILD_DECIMAL {
+                        n.append(u64::from(base), d as u64);
+                    }
                     kept = lexer_generic_keep(kept, max, removed);
                 } else {
                     (removed, sticky) = lexer_drop_digit(removed, sticky, d, kept, max, p);
@@ -3692,14 +3694,18 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let mut d = Big::zero();
     d.append(1, 1);
     if !a.hex {
-        if a.scale >= 0 {
-            for _ in 0..a.scale {
-                a.n.append(5, 0);
-            }
-        } else {
-            for _ in 0..-a.scale {
-                d.append(5, 0);
-            }
+        // The same bounded product on either side of the ratio. As in
+        // compact_pow5, a whole block of 27 fives fits in one word.
+        let side = if a.scale >= 0 { &mut a.n } else { &mut d };
+        let mut power = a.scale.unsigned_abs();
+        while power != 0 {
+            let (step, factor) = if power >= 27 {
+                (27, binary80::FIVE27)
+            } else {
+                (1, 5)
+            };
+            side.append(factor, 0);
+            power -= step;
         }
     }
     let floor = a.n.ratio_floor(&d);
@@ -3742,7 +3748,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             let (guard_width, exclude_boundary) = guard_shape(a.negative, mode, q, cmp);
             let mut envelope = d.clone();
             if guard_width != 1 {
-                envelope.append(guard_width, 0);
+                envelope.append(u64::from(guard_width), 0);
             }
             let guard = delta.shift(64);
             let exact_guard_boundary = if exclude_boundary {
@@ -3833,7 +3839,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     )
 }
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
-    let (bits, err, used, flags) = match parse::<LIMBS, DEC>(bytes, strict) {
+    let (bits, err, used, flags) = match parse::<LIMBS, DEC, true>(bytes, strict) {
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
         Parsed::Nan(k) => (f.inf() | (1u64 << (f.frac - 1)), 0, k, 0),
