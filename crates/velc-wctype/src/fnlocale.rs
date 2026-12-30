@@ -215,20 +215,21 @@ fn at(p: &[u8], i: usize) -> (b: u8)
     if i < p.len() { *caller::at(p, i) } else { 0 }
 }
 
-// Fixed offsets keep the short name copy from pulling in general memcpy.
 #[inline(always)]
 fn class_name(p: &[u8]) -> (name: [u8; 16])
     requires p.len() <= 15,
     ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
 {
-    let name = [
-        at(p, 0), at(p, 1), at(p, 2), at(p, 3),
-        at(p, 4), at(p, 5), at(p, 6), at(p, 7),
-        at(p, 8), at(p, 9), at(p, 10), at(p, 11),
-        at(p, 12), at(p, 13), at(p, 14), 0,
-    ];
-    assert forall|i: int| 0 <= i < 16 implies #[trigger] name@[i] == padded_byte(p@, i) by {
-        if i == 15 { assert(padded_byte(p@, i) == 0); }
+    let mut name = [0u8; 16];
+    let mut left = p.len();
+    while left != 0
+        invariant left <= p.len() <= 15,
+            forall|i: int| 0 <= i < 16 ==>
+                #[trigger] name@[i] == if i < left { 0 } else { padded_byte(p@, i) },
+        decreases left,
+    {
+        left -= 1;
+        name[left] = *caller::at(p, left);
     }
     name
 }
@@ -281,18 +282,7 @@ fn simple_range(p: &[u8], c: i32, f: i32) -> (r: Option<bool>)
     let hit = in_codepoint_range(c, lo as i32, hi as i32) || in_codepoint_range(f, lo as i32, hi as i32);
     Some(hit != invert)
 }
-
-#[inline(always)]
-fn named_input(p: &[u8], j: usize) -> (name: &[u8])
-    ensures name@ == if 6 <= j <= p.len() { p@.subrange(3, j as int - 3) } else { Seq::<u8>::empty() },
-{
-    if j < 6 || j > p.len() { return &[]; }
-    let name = caller::tail(caller::head(p, j - 3), 3);
-    assert(name@ =~= p@.subrange(3, j as int - 3));
-    name
 }
-}
-#[inline(never)]
 fn class(p: &[u8], c: i32, f: i32) -> bool {
     if p.len() > 15 {
         return false;
@@ -303,7 +293,10 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
 #[inline(never)]
-fn set(p: &[u8], c: i32, f: i32) -> bool {
+fn set(p: &[u8], c: i32, f: i32, named: bool) -> bool {
+    if named {
+        return class(p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]), c, f);
+    }
     if let Some(hit) = simple_range(p, c, f) {
         return hit;
     }
@@ -362,15 +355,14 @@ fn direct_literal(w: i32, c: i32, folding: bool) -> (r: Option<bool>)
 }
 }
 #[inline(always)]
-fn accepts(k: Key, p: &[u8], j: usize, c: i32, flags: i32) -> bool {
+fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
     match k {
         Key::One => true,
         Key::Literal(w) => match direct_literal(w, c, flags & FOLD != 0) {
             Some(r) => r,
             None => w == fold(c, flags),
         },
-        Key::Set => set(p.get(..j).unwrap_or(&[]), c, fold(c, flags)),
-        Key::NamedClass => class(named_input(p, j), c, fold(c, flags)),
+        Key::Set | Key::NamedClass => set(p, c, fold(c, flags), k == Key::NamedClass),
         _ => false,
     }
 }
@@ -430,7 +422,7 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if c <= 0 {
             return k == Key::Stop;
         }
-        if !accepts(k, p, j, c, flags) {
+        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return false;
         }
         p = p.get(j..).unwrap_or(&[]);
@@ -451,7 +443,7 @@ fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
         if c == 0 {
             return Err(());
         }
-        if !accepts(k, p, j, c, flags) {
+        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return Ok(None);
         }
         pos += n;
@@ -482,7 +474,7 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if c <= 0 {
             return k == Key::Stop;
         }
-        if !accepts(k, p, j, c, flags) {
+        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return false;
         }
         p = p.get(j..).unwrap_or(&[]);

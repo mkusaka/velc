@@ -3172,7 +3172,6 @@
       "wctype::fnlocale::fold_row",
       "wctype::fnlocale::special",
       "wctype::fnlocale::set_end",
-      "wctype::fnlocale::named_input",
       "wctype::fnlocale::class_name",
       "wctype::fnlocale::ascii_range_letter",
       "wctype::fnlocale::simple_range"
