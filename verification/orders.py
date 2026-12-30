@@ -459,8 +459,10 @@ def main():
             return test, None if run.returncode == 0 else status
         # Loom may abort during unwinding. A secondary panic is not evidence.
         expected = wrong[4]
-        panic = re.search(r"panicked at [^\n]+:\n([^\n]+)", run.stderr)
-        found = panic and (panic[1].startswith(DEADLOCK) if expected == DEADLOCK else panic[1] == expected)
+        header = re.search(r"(?m)^thread .* panicked at .*:$", run.stderr)
+        # LOOM_LOCATION prefixes the diagnostic with a blank line.
+        message = run.stderr[header.end():].lstrip("\n").partition("\n")[0] if header else ""
+        found = message.startswith(DEADLOCK) if expected == DEADLOCK else message == expected
         rejected = run.returncode in (101, -signal.SIGABRT) and found
         return f"{test}: {wrong[1]!r} -> {wrong[2]!r}", None if rejected else f"expected {expected}; {status}"
 
