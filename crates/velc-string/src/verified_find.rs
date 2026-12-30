@@ -992,22 +992,12 @@ unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usi
 }
 
 /// Skip positions where the needle byte at gap cannot match.
-#[cfg(not(target_arch = "aarch64"))]
 #[inline(always)]
 unsafe fn first_start(hay:*const u8, needle:*const u8, gap:usize, fold:bool, binary:bool,
                       Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
     requires mh.shows(hay, hraw), mn.shows(needle, raw), gap<raw.len(), !binary ==> ztext(text(hraw,fold)) && hraw.len()<=usize::MAX
-    ensures r<=hraw.len(), excluded(text(hraw,fold),text(raw,fold),r as int), !binary ==> r<hraw.len()
-{
-    let _=(hay,needle,gap,fold,binary);
-    0
-}
-#[cfg(target_arch = "aarch64")]
-#[inline(always)]
-unsafe fn first_start(hay:*const u8, needle:*const u8, gap:usize, fold:bool, binary:bool,
-                      Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw), gap<raw.len(), !binary ==> ztext(text(hraw,fold)) && hraw.len()<=usize::MAX
-    ensures r<=hraw.len(), excluded(text(hraw,fold),text(raw,fold),r as int), !binary ==> r<hraw.len()
+    ensures r<=hraw.len(), excluded(text(hraw,fold),text(raw,fold),r as int), !binary ==> r<hraw.len(),
+        !binary && !fold && gap==0 ==> hraw[r as int]==0 || hraw[r as int]==raw[0]
 {
     if fold || binary { return 0; }
     proof { string_view(hraw); }
@@ -1030,7 +1020,6 @@ unsafe fn first_start(hay:*const u8, needle:*const u8, gap:usize, fold:bool, bin
         r
     }
 }
-#[cfg(target_arch = "aarch64")]
 proof fn string_view(raw:Seq<u8>)
     requires ztext(text(raw,false))
     ensures raw.len()>0, raw[raw.len()-1]==0, super::verified_scan::covers(raw,usize::MAX),
@@ -1086,11 +1075,11 @@ proof fn window_eq(x:u32,y:u32,mask:u32,a:Seq<u8>,b:Seq<u8>,p:int)
     }
 }
 
-#[inline(never)]
+#[inline(always)]
 unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     Tracked(mh):Tracked<&Extent<u8>>,Ghost(a):Ghost<Seq<u8>>,
     Tracked(mn):Tracked<&Extent<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
-    requires mh.shows(hay,a),mn.shows(needle,b),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
+    requires mh.shows(hay,a),mn.shows(needle,b),1<=m<=4,m==b.len(),a.len()<=usize::MAX,
         ztext(text(a,false)),clean(text(b,false))
     ensures answer(text(a,false),text(b,false),r.value),0<=r.pairs@<=a.len()
 {
@@ -1098,6 +1087,14 @@ unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     let start=unsafe { first_start(hay,needle,m-1,false,false,Tracked(mh),Ghost(a),Tracked(mn),Ghost(b)) };
     let ghost h=text(a,false);
     let ghost v=text(b,false);
+    if m==1 {
+        if unsafe { observe(hay,start,Tracked(mh),Ghost(a)) }==0 {
+            proof { assert(h[start as int]==0); exhausted(h,v,start as int); }
+            return Counted {value:None,pairs:Ghost(0int)};
+        }
+        proof { assert(h[start as int]==v[0]); assert(occurs(h,v,start as int)); }
+        return Counted {value:Some(start),pairs:Ghost(1int)};
+    }
     let mut x=0u32;
     let mut y=0u32;
     let mut i=0usize;
@@ -1162,11 +1159,9 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
         proof { exhausted(h,v,0); }
         return Counted {value:None, pairs:Ghost(0int)};
     }
-    if !binary && !fold && m!=1 && m<=4 {
-        // SAFETY: the same readable views.
-        return unsafe { short_string(hay,needle,m,Tracked(mh),Ghost(hraw),Tracked(mn),Ghost(raw)) };
-    }
-    // SAFETY: the same readable views and a nonempty needle.
+    #[cfg(target_arch = "x86_64")]
+    let mut pos=0usize;
+    #[cfg(target_arch = "aarch64")]
     let mut pos=unsafe { first_start(hay,needle,0,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
     let mut known=if binary { 0 } else { pos };
     #[cfg(target_arch = "aarch64")]
@@ -1263,6 +1258,18 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
 }
 
 
+// Keep the Two-Way stack frame off the short path.
+#[inline(never)]
+unsafe fn long_string(hay:*const u8,needle:*const u8,m:usize,
+    Tracked(mh):Tracked<&Extent<u8>>,Ghost(a):Ghost<Seq<u8>>,
+    Tracked(mn):Tracked<&Extent<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
+    requires mh.shows(hay,a),mn.shows(needle,b),m>4,m==b.len(),a.len()<=usize::MAX,
+        ztext(text(a,false)),clean(text(b,false))
+    ensures answer(text(a,false),text(b,false),r.value),0<=r.pairs@<=3*(a.len() as int)+5*(b.len() as int)
+{
+    unsafe { matches(hay,needle,0,m,false,false,Tracked(mh),Ghost(a),Tracked(mn),Ghost(b)) }
+}
+
 pub(super) open spec fn zview(raw:Seq<u8>) -> bool {
     0 < raw.len() && raw[raw.len()-1]==0 &&
          (forall |i:int| 0<=i<raw.len()-1 ==> #[trigger] raw[i]!=0)
@@ -1297,9 +1304,18 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
             assert(raw[raw.len()-1]==0);
             assert(super::verified_scan::covers(raw,usize::MAX));
         }
-        // SAFETY: both probes stop at the first NUL in the same readable view.
-        let len=if !fold && cfg!(target_arch = "x86_64") {
-            unsafe { super::verified_scan::length::<8,false>(needle,usize::MAX,Tracked(mn), Ghost(raw)) }
+        let len=if !fold {
+            let mut i=1usize;
+            while i<=4
+                invariant mn.shows(needle,raw),zview(raw),1<=i<raw.len()
+                decreases 5-i
+            {
+                if unsafe { observe(needle,i,Tracked(mn),Ghost(raw)) }==0 { break; }
+                i+=1;
+            }
+            if i<=4 { i } else {
+                unsafe { super::verified_scan::length::<4,false>(needle,usize::MAX,Tracked(mn),Ghost(raw)) }
+            }
         } else {
             unsafe { super::verified_scan::length::<4,false>(needle,usize::MAX,Tracked(mn), Ghost(raw)) }
         };
@@ -1322,7 +1338,15 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
         }
         len
     };
-    let result=unsafe { matches(hay,needle,n,m,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(content)) };
+    let result=if !binary && !fold {
+        if m<=4 {
+            unsafe { short_string(hay,needle,m,Tracked(mh),Ghost(hraw),Tracked(mn),Ghost(content)) }
+        } else {
+            unsafe { long_string(hay,needle,m,Tracked(mh),Ghost(hraw),Tracked(mn),Ghost(content)) }
+        }
+    } else {
+        unsafe { matches(hay,needle,n,m,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(content)) }
+    };
     super::verified_scan::materialize(hay as *mut u8,result.value)
 }
 
