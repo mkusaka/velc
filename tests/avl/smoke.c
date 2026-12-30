@@ -15,6 +15,26 @@ static void mix(uint64_t x){digest=(digest^x)*1099511628211ULL;++observations;}
 static int keys[520],last,wanted,vis,kind,used[520];
 static uintptr_t parent[100],expect_parent;
 static int compare(const void *a,const void *b){int x=*(const int*)a,y=*(const int*)b;return(x>y)-(x<y);}
+static const void *answers[96];
+static unsigned at, expected;
+static int record(const void *a,const void *b){
+ if(at==sizeof answers/sizeof *answers)_Exit(77);
+ answers[at++]=b;return compare(a,b);
+}
+static int replay(const void *a,const void *b){
+ if(at>=expected||answers[at++]!=b)_Exit(78);
+ return compare(a,b);
+}
+static void compare_paths(void){
+ void *root=0;
+ for(int i=0;i<30;i+=2)if(!tsearch(keys+i,&root,compare))_Exit(79);
+ for(int i=0;i<30;i++){
+  at=0;void *old=tfind(keys+i,&root,record);expected=at;
+  at=0;void *p=tsearch(keys+i,&root,replay);
+  if(!p||(old&&p!=old)||*(int**)p!=keys+i||at!=expected)_Exit(80);
+ }
+ tdestroy(root,0);
+}
 static void visit(const void *p,VISIT v,int d){
  int k=**(int*const*)p;
  if(d<0||d>95||k<0||k>=520||!used[k])_Exit(61);
@@ -47,6 +67,7 @@ static void perm(int *p,int at){if(at==6){for(int k=0;k<=6;k++)run(p,6,k);return
  for(int i=at;i<6;i++){int a=p[at],b=p[i];p[at]=b;p[i]=a;perm(p,at+1);p[at]=a;p[i]=b;}}
 int main(void){
  for(int i=0;i<520;i++)keys[i]=i;
+ compare_paths();
  if(tsearch(keys,0,compare)||tfind(keys,0,compare)||tdelete(keys,0,compare))return 72;
  tdestroy(0,0);int order[513];for(int i=0;i<513;i++)order[i]=i;
  perm(order,0);run(order,513,511);for(int i=0;i<513;i++)order[i]=512-i;run(order,513,350);
