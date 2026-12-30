@@ -5813,7 +5813,7 @@
       "wctype::__wctrans_l"
     ],
     "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "trust": "The caller shares a terminated name.",
     "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
@@ -5831,7 +5831,7 @@
       "wctype::__wctype_l"
     ],
     "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "trust": "The caller shares a terminated name.",
     "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
@@ -8550,7 +8550,7 @@
       "c::stdlib::getsubopt"
     ],
     "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
-    "trust": "The caller lends the string, pointer slots, table and key strings; the existing text helpers expose slices.",
+    "trust": "The caller lends the string, pointer slots, table and key strings.",
     "remaining": "Physical lifetime and separation of the caller's writable objects."
   },
   {

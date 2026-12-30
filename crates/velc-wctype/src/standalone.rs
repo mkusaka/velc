@@ -236,7 +236,7 @@ pub unsafe extern "C" fn wctype(name: *const u8, Tracked(bytes): Tracked<&Cells<
 {
     let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
     let table = &descriptor::CLASS;
-    let r = descriptor::value(table, text.slice());
+    let r = descriptor::value(table, &text);
     assert(descriptor::answer(table@, text.rest(), r));
     r
 }
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn wctrans(name: *const u8, Tracked(bytes): Tracked<&Cells
 {
     let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
     let table = &descriptor::TRANS;
-    let r = descriptor::value(table, text.slice());
+    let r = descriptor::value(table, &text);
     assert(descriptor::answer(table@, text.rest(), r));
     ptr::null::<i32>().with_addr(r)
 }

@@ -771,6 +771,7 @@ ROWS = [
     ("velc-base", "caller.rs", "pass", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "again", "at: self.at,", "at: self.at.with_addr(0),"),
     ("velc-base", "caller.rs", "length", "while i < most", "while i <= most"),
+    ("velc-base", "caller.rs", "byte_len", "self.char_at(i) != 0", "self.char_at(i) == 0"),
     # A line of fgets: past the array, without a zero, not all that was read, or on
     # past a newline.
     ("stdio", "output_bounds.rs", "cached_line", "let to=at(dst,i);", "let to=dst;"),
@@ -1479,7 +1480,7 @@ ROWS = [
     ("crypt", "des.rs", "take", "if ch != 0 {", "if ch != 1 {"),
     ("crypt", "des.rs", "hash", "Line::new()", "Line { bytes: [0; 21], used: 1 }"),
     ("crypt", "des.rs", "nibble", "28 - 4 * place as u32", "28 - 5 * place as u32"),
-    ("crypt", "des.rs", "gather", "bits[from + i]", "bits[from + i + 1]"),
+    ("crypt", "des.rs", "gather", "look(bits, from + i,", "look(bits, from + i + 1,"),
     ("crypt", "blowfish.rs", "hash", "if log < least", "if log <= least"),
     ("crypt", "blowfish.rs", "hash", "        if c == 0 {\n            return None;\n        }\n", ""),
     ("crypt", "blowfish.rs", "hash", "text[HEAD - 1] = character", "text[HEAD - 2] = character"),
@@ -1747,6 +1748,8 @@ ROWS = [
     ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
+    ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
+    ("velc-misc", "subopt.rs", "match_key", "b.char_at(m)==61", "b.char_at(m)==44"),
     ("velc-misc", "subopt.rs", "getsubopt", "if found {", "if !found {"),
     ("velc-misc", "subopt.rs", "getsubopt", "caller::look(keys, i,", "caller::look(keys, i + 1,"),
     ("velc-misc", "subopt.rs", "getsubopt", "caller::put(p, at, 0,", "caller::put(p, at, 44,"),
