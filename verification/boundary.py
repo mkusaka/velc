@@ -41,7 +41,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-regex/src/standalone.rs": "regfree",
-    "crates/velc-string/src/width.rs": "wcwidth",
+    "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy",
     "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
     "crates/velc-string/src/extended.rs": "strstr",
@@ -58,7 +58,11 @@ EXPECTED_LINKER_ATTRS = {
                                      "pthread_attr_getschedpolicy pthread_attr_getscope pthread_attr_getstack pthread_attr_getstacksize "
                                      "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
                                      "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared "
-                                     "pthread_attr_init pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
+                                     "pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
+    "crates/velc-confquery/src/standalone.rs": "getpagesize",
+    "crates/velc-sysadmin/src/standalone.rs": "issetugid",
+    "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_setconcurrency",
+    "crates/velc-thread_meta/src/standalone.rs": "pthread_getcpuclockid",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_unlock",
     "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy __pthread_mutex_unlock",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
@@ -67,7 +71,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-stdio/src/stdio.rs": "vsnprintf vsprintf",
     "crates/velc-stdio/src/stream_lock.rs": "contended",
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
     "crates/velc-cryptsha512/src/standalone.rs": "__crypt_sha512",

@@ -3994,7 +3994,8 @@
     "anchors": [
       "thread_sync_extra::spin_wait",
       "thread_sync_extra::spin_try",
-      "thread_sync_extra::spin_give_back"
+      "thread_sync_extra::spin_give_back",
+      "thread_sync_extra::pthread_spin_unlock"
     ],
     "property": "Every interleaving of the atomic operations keeps at most one owner; a lock and a successful trylock return as that owner.",
     "trust": "A live initialized lock, unlock only by the owner, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
@@ -4014,6 +4015,7 @@
       "thread_sync_extra::registered",
       "thread_sync_extra::told",
       "thread_sync_extra::next_phase",
+      "thread_sync_extra::pthread_barrier_init",
       "thread_sync_extra::barrier_limit",
       "thread_sync_extra::barrier_route",
       "thread_sync_extra::barrier_wake",
@@ -7796,6 +7798,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "confquery::getpagesize",
       "confquery::page_size",
       "confquery::table_limit"
     ],
@@ -8353,11 +8356,12 @@
       "strings::wide::column_width::classify",
       "strings::wide::column_width::span",
       "strings::wide::column_width::narrowing",
-      "strings::wide::column_width::columns"
+      "strings::wide::column_width::columns",
+      "strings::wide::column_width::wcswidth"
     ],
     "classification": "checked-logic",
     "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",
-    "trust": "C caller extent/read adapter and wchar representation; observed width table.",
+    "trust": "For positive n the C caller lends the initialized wide prefix through zero or n; zero needs no extent. Native wchar representation and observed width table.",
     "remaining": "Raw pointer ownership and out-of-range C int equivalence not claimed."
   },
   {
@@ -9440,6 +9444,9 @@
     "classification": "checked-logic",
     "anchors": [
       "thread::attributes::init_thread",
+      "c::pthread::pthread_getattr_default_np",
+      "c::pthread::write_defaults",
+      "thread::attributes::live_defaults",
       "thread::attributes::normal_default",
       "thread::attributes::default_parts",
       "thread::attributes::default_word",
@@ -9578,10 +9585,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "thread_meta::pthread_getcpuclockid",
       "thread_meta::thread_cpu_clock"
     ],
-    "property": "Exact native per-thread CPU clock numeric packing modulo 32 bits.",
-    "trust": "Valid unjoined pthread TCB lifetime and tid snapshot, C output store and task clock owned by kernel.",
+    "property": "thread_cpu_clock proves exact native numeric packing modulo 32 bits. The entry proves a zero return and an initialized output with the thread-clock tag; the native smoke test checks the exact self and other thread IDs.",
+    "trust": "Valid unjoined pthread TCB lifetime, tid snapshot and writable output permissions; task clock owned by kernel.",
     "remaining": "Clock IDs can become stale after thread exit; no lifetime pinning or cross-process clock access claim."
   },
   {
@@ -10125,7 +10133,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread_meta::reference_disposition::concurrency_result"
+      "thread_meta::reference_disposition::concurrency_result",
+      "thread_meta::reference_disposition::pthread_setconcurrency"
     ],
     "property": "Exact signed i32 partition: EINVAL below zero, success for zero, and EAGAIN above zero.",
     "trust": "Linux x86_64 errno constants and native C ABI.",
@@ -11000,7 +11009,6 @@
       "if_indextoname",
       "ioperm",
       "iopl",
-      "issetugid",
       "mq_notify",
       "setegid",
       "seteuid",
@@ -11014,6 +11022,14 @@
     "property": "No machine-checked logic is claimed.",
     "trust": "The whole function; it is only tested.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["issetugid"],
+    "classification": "checked-logic",
+    "anchors": ["sysadmin::issetugid"],
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "trust": "The startup auxiliary vector and its kernel and loader origin.",
+    "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
   {
     "symbols": [

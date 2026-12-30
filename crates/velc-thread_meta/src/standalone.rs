@@ -17,7 +17,10 @@ use velc_base::arch;
 use velc_base::auxv;
 use velc_base::caller;
 use velc_lock::sleeping::Lock;
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
+};
 mod nice;
 mod reference_disposition;
 mod sched_reference;
@@ -638,17 +641,27 @@ pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8) -> i32 {
     cpu_count(bytes) as i32
 }
 
+verus! {
 /// # Safety
 /// The thread handle must still identify an owned live or unjoined native
 /// TCB and output must be writable. The ID is not a reference to the task:
 /// the kernel may subsequently reject it after the thread exits.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pthread_getcpuclockid(target: *mut Thread, out: *mut i32) -> i32 {
-    let tid = unsafe { (*target).tid.load(Ordering::Relaxed) };
-    unsafe {
-        out.write(thread_cpu_clock(tid));
-    }
+pub unsafe extern "C" fn pthread_getcpuclockid(target: *const u8, out: *mut i32,
+    Tracked(t): Tracked<&PointsTo<AtomicI32>>, Tracked(p): Tracked<&mut PointsTo<i32>>) -> (r: i32)
+    requires target@.addr + 48 <= usize::MAX, t.is_init(),
+        t.ptr() == target.with_addr((target@.addr + 48) as usize) as *mut AtomicI32,
+        old(p).ptr() == out,
+    ensures r == 0, final(p).ptr() == out, final(p).is_init(),
+        final(p).value() as int % 8 == 6,
+{
+    let field = ptr_ref(target.with_addr(target.addr() + 48) as *const AtomicI32, Tracked(t));
+    let tid = field.load(Ordering::Relaxed);
+    ptr_mut_write(out, Tracked(p), thread_cpu_clock(tid));
     0
+}
 }
 
 /// # Safety

@@ -220,12 +220,17 @@ pub unsafe extern "C" fn stime(seconds: *const i64) -> i32 {
     unsafe { settimeofday(&time, core::ptr::null()) }
 }
 
+verus! {
 /// The reference caches this decision at startup from the same constant
 /// auxiliary vector: AT_SECURE, or a real/effective ID mismatch.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn issetugid() -> i32 {
-    let v = |kind| auxv::find(kind).0;
-    i32::from(v(23) != 0 || v(11) != v(12) || v(13) != v(14))
+pub extern "C" fn issetugid() -> (r: i32)
+    ensures r == 0 || r == 1,
+{
+    (auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0
+        || auxv::find(13).0 != auxv::find(14).0) as i32
+}
 }
 
 /// # Safety

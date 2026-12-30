@@ -7,12 +7,15 @@ pub extern "C" fn pthread_getconcurrency() -> i32 {
     0
 }
 
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn pthread_setconcurrency(value: i32) -> i32 {
+pub extern "C" fn pthread_setconcurrency(value: i32) -> (r: i32)
+    ensures r == if value < 0 { 22i32 } else if value == 0 { 0i32 } else { 11i32 },
+{
     concurrency_result(value)
 }
 
-verus! {
 const EAGAIN: i32 = 11;
 const EINVAL: i32 = 22;
 
