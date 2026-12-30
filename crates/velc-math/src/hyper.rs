@@ -4,8 +4,8 @@
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{
-    add32, add64, bits32, bits64, div32, div64, force32, force64, mul32, mul64, narrow, sub32,
-    sub64,
+    add32, add64, bits32, bits64, div32, div64, force32, force64, hold, mul32, mul64, narrow,
+    sub32, sub64,
 };
 use vstd::prelude::*;
 
@@ -160,7 +160,11 @@ pub fn cosh(x: f64, exp: impl FnOnce(f64) -> f64, expm1: impl FnOnce(f64) -> f64
 #[inline(always)]
 pub fn tanh(x: f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
-    let (b, w, neg) = split64(bits64(x));
+    let bits = bits64(x);
+    // Keep the sign in an integer register across the expm1 call.
+    #[cfg(target_arch = "aarch64")]
+    let bits = hold(bits);
+    let (b, w, neg) = split64(bits);
     let x = f64::from_bits(b);
     let y = match tanh_route(w, false) {
         0 => {
@@ -177,10 +181,16 @@ pub fn tanh(x: f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
             d(-t, a(t, 2.0))
         }
         2 => {
+            #[cfg(target_arch = "aarch64")]
+            let t = expm1(a(x, x));
+            #[cfg(target_arch = "x86_64")]
             let t = expm1(m(2.0, x));
             d(t, a(t, 2.0))
         }
         3 => {
+            #[cfg(target_arch = "aarch64")]
+            let t = expm1(a(x, x));
+            #[cfg(target_arch = "x86_64")]
             let t = expm1(m(2.0, x));
             s(1.0, d(2.0, a(t, 2.0)))
         }
