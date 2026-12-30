@@ -1179,13 +1179,13 @@ crates/velc-string/src/verified_find.rs:matches:unsafe-block:d3d9d6ec59	14f69014
 crates/velc-string/src/verified_find.rs:matches:unsafe-fn:39678c880e	14f690141d	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:short_length:unsafe-fn:3760b1756f	0de07fe2c8	A	verus: proven here			high	reading	the probe stops at the first zero or the fifth byte
 crates/velc-string/src/verified_find.rs:short_length:unsafe-block:e67f424959	0de07fe2c8	A	verus: proven here			high	reading	the preceding nonzero byte puts the next one in the view
-crates/velc-string/src/verified_find.rs:short_string:unsafe-block:1a1c93be2e	5edb9a0bd0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:short_string:unsafe-block:1a1c93be2e~2	5edb9a0bd0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:short_string:unsafe-block:493e64dfda	5edb9a0bd0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:short_string:unsafe-block:65e37b0b87	5edb9a0bd0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:short_string:unsafe-block:e6e6117de2	5edb9a0bd0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:short_string:unsafe-block:d98cf1d17b	5edb9a0bd0	A	verus: proven here			high	reading	the start is an index up to the terminator
-crates/velc-string/src/verified_find.rs:short_string:unsafe-fn:59bfc76529	5edb9a0bd0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_find.rs:short_string:unsafe-block:1a1c93be2e	63164a95c1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_find.rs:short_string:unsafe-block:1a1c93be2e~2	63164a95c1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_find.rs:short_string:unsafe-block:493e64dfda	63164a95c1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_find.rs:short_string:unsafe-block:65e37b0b87	63164a95c1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_find.rs:short_string:unsafe-block:e6e6117de2	63164a95c1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_find.rs:short_string:unsafe-block:d98cf1d17b	63164a95c1	A	verus: proven here			high	reading	the start is an index up to the terminator
+crates/velc-string/src/verified_find.rs:short_string:unsafe-fn:59bfc76529	63164a95c1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:observe:external-body:22fb90f72d	22fb90f72d	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_find.rs:observe:unsafe-block:9fcf31ddd4	22fb90f72d	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_find.rs:observe:unsafe-fn:7b6139f4db	22fb90f72d	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
