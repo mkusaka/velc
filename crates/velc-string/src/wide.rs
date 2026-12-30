@@ -195,6 +195,10 @@ spec fn stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int)->bool {
   0<=i<=n && i<=a.len() && i<=b.len() && equal_prefix(a,b,i)
   && (i==n || (i<a.len() && i<b.len() && (a[i]!=b[i] || a[i]==0)))
 }
+// Lend pairs through the first decision, not two independently terminated strings.
+spec fn paired(a:Seq<i32>,b:Seq<i32>,n:usize)->bool {
+  a.len()<=ceiling() && b.len()<=ceiling() && (n==0 || exists|i:int| #[trigger] stop(a,b,n,i))
+}
 spec fn at_stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int)->i32 {
   if i==n {0i32} else if below(a[i],b[i]) {-1i32} else if below(b[i],a[i]) {1i32} else {0i32}
 }
@@ -210,34 +214,32 @@ proof fn no_earlier_stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int,j:int)
 }
 #[inline(always)]
 unsafe fn cmp(p:*const i32,q:*const i32,n:usize,step:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n),step>0,step>1 ==> n==usize::MAX
+    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,n),step>0,step>1 ==> n==usize::MAX
     ensures exists |i:int| 0<=i<=n && i<=a.len() && i<=b.len() && #[trigger] equal_prefix(a,b,i)
         && (i==n && r==0 || i<n && i<a.len() && i<b.len() &&
               (a[i]!=b[i] || a[i]==0) && r==if below(a[i],b[i]) {-1i32}else if below(b[i],a[i]){1i32}else{0i32})
 {
     let mut i=0;
     while step>1 || (cfg!(target_arch="aarch64") && n==usize::MAX) || i<n
-        invariant ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n),i<=a.len(),i<=b.len(),i<=n,
-              step>0,step>1 ==> n==usize::MAX,
-              equal_prefix(a,b,i as int),prefix(a,i as int),prefix(b,i as int)
+        invariant ma.shows(p,a),mb.shows(q,b),paired(a,b,n),i<=a.len(),i<=b.len(),i<=n,
+              step>0,step>1 ==> n==usize::MAX,equal_prefix(a,b,i as int)
         decreases n-i
     {
         // A later pair is readable only after equal nonzero words.
         let mut k=0usize;
         while k<step
-            invariant ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n),i<n,step>0,step>1 ==> n==usize::MAX,
-                i+k<=a.len(),i+k<=b.len(),i+k<=n,k<=step,
-                equal_prefix(a,b,i+k),prefix(a,i+k),prefix(b,i+k)
+            invariant ma.shows(p,a),mb.shows(q,b),paired(a,b,n),i<n,step>0,step>1 ==> n==usize::MAX,
+                i+k<=a.len(),i+k<=b.len(),i+k<=n,k<=step,equal_prefix(a,b,i+k)
             decreases step-k
         {
             proof{
-                if i+k==a.len(){assert(a[a.len()-1]!=0);assert(false);}
-                if i+k==b.len(){assert(b[b.len()-1]!=0);assert(false);}
+                let end=choose|j:int| stop(a,b,n,j);
+                if end<i+k {assert(a[end]==b[end] && a[end]!=0);}
             }
             let x=read(p,i+k,Tracked(ma),Ghost(a));
             let y=read(q,i+k,Tracked(mb),Ghost(b));
             if x!=y||x==0{return order(x,y);}
-            proof{assert(equal_prefix(a,b,i+k+1));assert(prefix(a,i+k+1));assert(prefix(b,i+k+1));}
+            proof{assert(equal_prefix(a,b,i+k+1));}
             k+=1;
         }
         i+=step;
@@ -247,7 +249,7 @@ unsafe fn cmp(p:*const i32,q:*const i32,n:usize,step:usize,Tracked(ma):Tracked<&
 #[inline(always)]
 unsafe fn compare(p:*const i32,q:*const i32,n:usize,step:usize,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n),step>0,step>1 ==> n==usize::MAX
+    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,n),step>0,step>1 ==> n==usize::MAX
     ensures lex_answer(a,b,n,r)
 {
     let r=unsafe{cmp(p,q,n,step,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
@@ -761,14 +763,14 @@ unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut E
 #[inline(always)]
 unsafe fn ordered(p:*const i32,q:*const i32,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
+    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {unsafe{compare(p,q,usize::MAX,1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
 /// The C locale is the only one, so the order is the one of the characters.
 #[inline(always)]
 unsafe fn collate(p:*const i32,q:*const i32,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
+    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {unsafe{ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
 
@@ -786,13 +788,14 @@ unsafe extern "C" fn wcslen(s:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost
 }
 
 /// # Safety
-/// `s` and `t` are wide strings as for wcslen. They may overlap.
+/// Both inputs are aligned, readable and unchanged through the first unequal
+/// pair or a zero on either side, inclusive. They may overlap.
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn wcscmp(s:*const i32,t:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
         Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(s,a),mb.shows(t,b),z(a,usize::MAX),z(b,usize::MAX)
+    requires ma.shows(s,a),mb.shows(t,b),paired(a,b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {
     let step=if cfg!(target_arch="x86_64"){4usize}else{1usize};
@@ -800,13 +803,15 @@ unsafe extern "C" fn wcscmp(s:*const i32,t:*const i32,Tracked(ma):Tracked<&Exten
 }
 
 /// # Safety
-/// `s` and `t` are as for wcsnlen. They may overlap.
+/// Both inputs are aligned, readable and unchanged for `n` pairs or through the
+/// first unequal pair or zero on either side, inclusive, whichever comes first.
+/// They may overlap. No words are required when `n` is zero.
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn wcsncmp(s:*const i32,t:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
         Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(s,a),mb.shows(t,b),z(a,n),z(b,n)
+    requires ma.shows(s,a),mb.shows(t,b),paired(a,b,n)
     ensures lex_answer(a,b,n,r)
 {
     unsafe{compare(s,t,n,1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
@@ -937,7 +942,8 @@ pub unsafe extern "C" fn wcswcs(s: *const i32, t: *const i32) -> *mut i32 {
 }
 
 /// # Safety
-/// `s` and `t` are wide strings as for wcslen. They may overlap.
+/// Both inputs are aligned, readable and unchanged through the first unequal
+/// pair or a zero on either side, inclusive. They may overlap.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.wcscoll")]
 pub unsafe extern "C" fn wcscoll(s: *const i32, t: *const i32) -> i32 {

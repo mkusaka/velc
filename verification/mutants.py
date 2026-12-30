@@ -70,6 +70,14 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(x, 1, Release, Tracked(p), Tracked(eyes));
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
+# These calls meet the callee's preconditions. Only the result promise should fail.
+POST_ONLY = [
+    ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
+     "proof{let i=choose|i:int| stop(a,b,usize::MAX,i); assert(stop(b,a,usize::MAX,i));} "
+     "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
+    ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
+    ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
+]
 ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
@@ -2216,11 +2224,9 @@ spec"""),
 """ + PUT),
     ("core", STRING + "wide.rs", "copying", "write(d,i,0,", "write(d,i,1,"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,", "write(d,cap,0,"),
-    ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
-     "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
     ("core", STRING + "wide_ops.rs", "materialize", "put(p,search.end,0,", "put(p,search.start,0,"),
     ("core", STRING + "wide.rs", "ptr", "(i as u128)*4u128", "(i as u128)*2u128"),
-    ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step"),
+    *POST_ONLY,
     ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_add(1),1"),
     ("core", STRING + "wide.rs", "cmp", "i+=step;", "i+=step+1;"),
     ("core", STRING + "wide.rs", "wcschr", "find::<false>(s,c,Tracked(ma)", "find::<true>(s,c,Tracked(ma)"),
@@ -3431,8 +3437,15 @@ def module(root, path):
     return "::".join(places.pop()) if len(places) == 1 else None
 
 
-def refused(run, path, name, first, last):
+def failed_post(run, path, first, last):
+    return {kind for kind, p, line in REJECTED.findall(run.stderr)
+            if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {"postcondition"}
+
+
+def refused(run, path, row, first, last):
     """The verifier refuses the function: a failed proof, or a right used twice."""
+    if row in POST_ONLY and not failed_post(run, path, first, last):
+        return False
     moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
     if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode:
         return True
@@ -3528,7 +3541,7 @@ def check(row, command, below):
                     [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
-            if (refused(alone(root, scratch), path, name, first, last)
+            if (refused(alone(root, scratch), path, row, first, last)
                     and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
@@ -3537,6 +3550,8 @@ def check(row, command, below):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
+        if row in POST_ONLY and not failed_post(run, path, first, last):
+            return label, "expected only a postcondition failure: " + run.stderr[:300]
         moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
         if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
             return label, None

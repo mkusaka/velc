@@ -8034,8 +8034,8 @@
       "strings::wide::compare",
       "strings::wide::no_earlier_stop"
     ],
-    "property": "Pinned signed wchar_t lexical collation uses the native checked comparator. The actual returned signed order equals the order at the unique stopping position (first unequal wchar, NUL, or bound).",
-    "trust": "Valid terminated wide pointer regions and explicit locale handle. Only pinned C/POSIX/C.UTF-8 ordering.",
+    "property": "The result gives the order at the first unequal pair or NUL on either side. Wide words are signed on x86-64 and unsigned on AArch64.",
+    "trust": "Readable wide pairs through the stopping pair and a valid locale handle where supplied. Only pinned C/POSIX/C.UTF-8 ordering.",
     "remaining": "Full C pointer and arbitrary locale collation are not claimed."
   },
   {
