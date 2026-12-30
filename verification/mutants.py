@@ -2693,6 +2693,8 @@ spec"""),
     ("velc-bytes", "wmem.rs", "first", "while i<n\n", "while i<=n\n"),
     ("velc-bytes", "wmem.rs", "first", "return Some(i);", "return None;"),
     # The entry has to ask for what the function below it needs.
+    ("velc-c", "math.rs", "nan", "scale::nan(tag)", "0.0f64"),
+    ("velc-c", "math.rs", "nanf", "scale::nanf(tag)", "0.0f32"),
     ("velc-c", "pthread.rs", "pthread_getattr_default_np", "write_defaults(a, live_defaults(headers), Tracked(p))", "write_defaults(a, live_defaults(headers), Tracked(p)) ^ 1"),
     ("velc-c", "pthread.rs", "pthread_attr_init", "old(p).ptr() == a", "old(p).ptr() != a"),
     ("velc-c", "pthread.rs", "write_defaults", "ptr_mut_write(a, Tracked(p), image);", ""),
