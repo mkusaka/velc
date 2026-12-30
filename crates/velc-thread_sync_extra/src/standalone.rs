@@ -19,6 +19,8 @@ use vstd::{
 use proof::{word::unsigned, *};
 use velc_lock::{proof, seen, vm};
 #[cfg(verus_keep_ghost)]
+mod barrier_steps;
+#[cfg(verus_keep_ghost)]
 mod gate;
 #[cfg(verus_keep_ghost)]
 mod rounds;
