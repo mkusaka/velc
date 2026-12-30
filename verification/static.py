@@ -251,7 +251,7 @@ units = {
         "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write render vsnprintf vsprintf"),
         "stdio::arguments": "Args::copy_from Args::distant fits_pointer fits_wide fits_byte units message save_count",
         "length": "length probe within skip_quiet",
-        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::next_with Stream::unread Stream::scan_refill Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
+        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::next_with Stream::unread Stream::scan_refill Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::put_with Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest hexadecimal",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -924,7 +924,7 @@ def check_file(owner, path, prefix):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
-                                r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub )?unsafe extern "C" fn \1\b', source)
+                                r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
         if owner == "spawn":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)

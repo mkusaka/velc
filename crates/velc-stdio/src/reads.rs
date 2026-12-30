@@ -197,6 +197,7 @@ pub(super) ghost struct ByteStep {
     pub before: Contents,
     pub after: Contents,
     pub buffered: bool,
+    pub external: bool,
 }
 
 /// A C caller can supply its thread's errno cell. Calls that do not track errno
@@ -212,6 +213,10 @@ impl ByteCall {
         self.errno matches Some(p) ==> p.is_init() && own_errno(p.ptr())
     }
 
+    pub(super) closed spec fn snapshots(self, before: Contents, after: Contents) -> bool {
+        self.step matches Some(step) && step.before == before && step.after == after
+    }
+
     closed spec fn same_slot(self, before: Self) -> bool {
         self.errno.is_some() == before.errno.is_some()
             && (self.errno matches Some(p) ==> p.ptr() == before.errno->0.ptr())
@@ -222,11 +227,25 @@ impl ByteCall {
         &&& self.legal() && self.same_slot(before)
         &&& self.step matches Some(step) && {
             &&& step.buffered == (step.before.unread.len() > 0)
+            &&& step.external == !step.buffered
             &&& step.buffered ==> {
                 &&& r == step.before.unread[0] as i32
                 &&& step.after == (Contents {
                     unread: step.before.unread.skip(1), spare: step.before.spare + 1, ..step.before })
                 &&& self.errno == before.errno
+            }
+        }
+    }
+
+    pub(super) closed spec fn write_step(self, before: Self, c: u8, r: i32) -> bool {
+        &&& r == c as i32 || r == -1
+        &&& self.legal() && self.same_slot(before)
+        &&& self.step matches Some(step) && {
+            &&& !step.external ==> self.errno == before.errno
+            &&& step.buffered ==> {
+                &&& !step.external && r == c as i32
+                &&& step.after == (Contents {
+                    pending: step.before.pending.push(c), room: step.before.room - 1, ..step.before })
             }
         }
     }
@@ -297,16 +316,16 @@ impl Stream<'_> {
         ensures
             -1 <= r.0 <= 255,
             final(call).read_step(*old(call), r.0),
-            final(call).step matches Some(step) && step.before == old(self)@ && step.after == final(self)@,
+            final(call).snapshots(old(self)@, final(self)@),
             old(self)@.unread.len() > 0 ==> !r.1,
             r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
     {
         let ghost before = self@;
-        let (r, buffered) = match self.buffer().next() {
+        let (r, _buffered) = match self.buffer().next() {
             Some(c) => ((c as i32, false), true),
             None => (self.underflow(Tracked(call)), false),
         };
-        proof { call.step = Some(ByteStep { before, after: self@, buffered }); }
+        proof { call.step = Some(ByteStep { before, after: self@, buffered: _buffered, external: !_buffered }); }
         r
     }
 
@@ -363,8 +382,9 @@ impl Stream<'_> {
     /// Sends the pending bytes and then these. Tells how many of these were taken.
     #[verifier::external_body]
     #[inline(always)]
-    fn send(&mut self, p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>) -> usize
-        requires bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n), bytes.filled(p@.addr as int, p@.addr + n),
+    fn send(&mut self, p: *const u8, n: usize, Tracked(bytes): Tracked<&Bytes>, Tracked(call): Tracked<&mut ByteCall>) -> usize
+        requires bytes.holds(p as *mut u8, p@.addr as int, p@.addr + n), bytes.filled(p@.addr as int, p@.addr + n), old(call).legal(),
+        ensures final(call).legal(), final(call).same_slot(*old(call)),
         opens_invariants none
         no_unwind
     { self.0.write(p, n) }
@@ -396,14 +416,15 @@ impl Stream<'_> {
         if !self.buffer().writing() && !self.start() {
             return 0;
         }
+        let tracked mut call = ByteCall::unobserved();
         if n > self.buffer().room() {
-            return self.send(p, n, Tracked(bytes));
+            return self.send(p, n, Tracked(bytes), Tracked(&mut call));
         }
         let mut lines = 0;
         if n != 0 && self.by_lines() {
             lines = whole_lines(lent(p, n, Tracked(bytes)));
             if lines != 0 {
-                let sent = self.send(p, lines, Tracked(bytes));
+                let sent = self.send(p, lines, Tracked(bytes), Tracked(&mut call));
                 if sent < lines {
                     return sent;
                 }
@@ -416,7 +437,7 @@ impl Stream<'_> {
             n
         } else {
             // setvbuf may have replaced the buffer by a smaller one.
-            lines.wrapping_add(self.send(rest, left, Tracked(bytes)))
+            lines.wrapping_add(self.send(rest, left, Tracked(bytes), Tracked(&mut call)))
         }
     }
     /// The fast path of putc. A line boundary or a full buffer leaves the
@@ -442,27 +463,54 @@ impl Stream<'_> {
 
     /// Recheck the line byte after entering write mode.
     #[inline(always)]
-    pub(super) fn send_byte(&mut self, c: u8) -> (r: i32)
-        ensures r == c as i32 || r == -1,
+    pub(super) fn send_byte(&mut self, c: u8, Tracked(call): Tracked<&mut ByteCall>) -> (r: i32)
+        requires old(call).legal(),
+        ensures r == c as i32 || r == -1, final(call).write_step(*old(call), c, r),
     {
-        if !self.buffer().writing() && !self.start() { return -1; }
-        if c as i32 != self.line_byte() && self.buffer().put(c) { return c as i32; }
-        let one = [c];
-        let (p, Tracked(cells)) = cells_of(&one);
-        proof {
-            layouts();
-            assert(holds(*cells, p as *mut u8, 1));
-        }
-        // SAFETY: the local byte stays live and separate from the buffer during send.
-        Self::byte_result(c, self.send(p, 1, unsafe { given(p, 1) }))
+        let ghost before = self@;
+        let (r, _external) = if !self.buffer().writing() && !self.start() {
+            (-1, false)
+        } else if c as i32 != self.line_byte() && self.buffer().put(c) {
+            (c as i32, false)
+        } else {
+            let one = [c];
+            let (p, Tracked(cells)) = cells_of(&one);
+            proof {
+                layouts();
+                assert(holds(*cells, p as *mut u8, 1));
+            }
+            // SAFETY: the local byte stays live and separate from the buffer during send.
+            (Self::byte_result(c, self.send(p, 1, unsafe { given(p, 1) }, Tracked(call))), true)
+        };
+        proof { call.step = Some(ByteStep {
+            before, after: self@, buffered: false, external: _external,
+        }); }
+        r
     }
 
     #[inline(always)]
-    pub(super) fn put_byte(mut self, c: u8) -> (r: i32)
+    pub(super) fn put_byte(self, c: u8) -> (r: i32)
         ensures r == c as i32 || r == -1,
     {
+        let tracked mut call = ByteCall::unobserved();
+        self.put_with(c, Tracked(&mut call))
+    }
+
+    #[inline(always)]
+    pub(super) fn put_with(mut self, c: u8, Tracked(call): Tracked<&mut ByteCall>) -> (r: i32)
+        requires old(call).legal(),
+        ensures r == c as i32 || r == -1, final(call).write_step(*old(call), c, r),
+    {
+        let ghost before = self@;
         let line = self.line_byte();
-        if self.put_buffered(c, line) { c as i32 } else { streams::overflow(self, c) }
+        if self.put_buffered(c, line) {
+            proof { call.step = Some(ByteStep {
+                before, after: self@, buffered: true, external: false,
+            }); }
+            c as i32
+        } else {
+            streams::overflow(self, c, Tracked(call))
+        }
     }
 
     /// An empty buffer needs no call. Otherwise the backend signals failure
@@ -476,7 +524,8 @@ impl Stream<'_> {
         if self.buffer().pending() == 0 { return true; }
         let p = core::ptr::null();
         // SAFETY: no bytes from the caller.
-        self.send(p, 0, unsafe { given(p, 0) });
+        let tracked mut call = ByteCall::unobserved();
+        self.send(p, 0, unsafe { given(p, 0) }, Tracked(&mut call));
         self.buffer().writing()
     }
 

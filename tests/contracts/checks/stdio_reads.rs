@@ -107,7 +107,7 @@ check!(stream_output, 2000, |d| {
         ensure!(f.start() && (mode == 2 || f.buffer().writing()));
     }
     ensure!(f.text(&text[..n]) == n);
-    ensure!(f.send(text[n..].as_ptr(), m, tracked()) == m);
+    ensure!(f.send(text[n..].as_ptr(), m, tracked(), tracked()) == m);
     ensure!(wrote(p, fd, text));
     let (p, fd) = writer(mode);
     let bytes = [d.byte(), 0, 255, 10];
@@ -115,6 +115,13 @@ check!(stream_output, 2000, |d| {
         ensure!(Stream::new(&*p.cast::<File>()).put_byte(b) == i32::from(b));
     }
     ensure!(wrote(p, fd, &bytes));
+    let (p, fd) = writer(0);
+    let f = &*p.cast::<File>();
+    ensure!(Stream::new(f).put_with(bytes[0], tracked()) == i32::from(bytes[0]));
+    let saved = d.number() as i32;
+    streams::errno(saved);
+    ensure!(Stream::new(f).put_with(bytes[1], tracked()) == i32::from(bytes[1]) && errno_now() == saved);
+    ensure!(wrote(p, fd, &bytes[..2]));
     let p = full();
     ensure!(Stream::new(&*p.cast::<File>()).put_byte(10) == -1);
     fclose(p);
