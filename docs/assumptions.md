@@ -139,7 +139,7 @@ a proof possible.
 | C7 | A condition may end when all its waiters were signaled, and not before. So a thread may use it from its call until then (`Right`): a signal until it returns, a waiter until it is signaled. The proof takes the right of a waiter away when the mutex is unlocked, and only a waiter that gave up before a signal came has another one | cond (`live`, `let_go`) | `threads/signals.c` (a condition whose page goes away after the broadcast), orders `quit2`, `quit3` |
 | C8 | The memory on the stack of `signal` and `private_cond_wait` has the values that the lines above gave it, and nobody else uses it before the call. The deadline and its clock (`Until`) stay there during the call | cond (three `assume_new` for `notify` and one for `wait_in_list` in `standalone.rs`, `kernel_wait`). That the calls give all of it back is proved | read from the source |
 
-### Lifetime at mutex release (open)
+### Lifetime at mutex release
 
 The exchange that frees a mutex, not the return from unlock, is the last
 instant at which the old owner may use the object. The next owner can acquire,
@@ -149,22 +149,36 @@ wake by address, not a late load or a Rust reference kept across the exchange.
 wrong version that reads the count after release. It cannot check the lifetime
 of a reference that makes no further load.
 
-`__pthread_mutex_unlock` and `mtx_unlock` still take `&Mutex`. Passing only the
-address to `unpark` does not end that argument's lifetime. `Slow::Other` also
-carries a reference, `normal::let_go` passes a field reference to `seen::swap`,
-and `owner::give`, `leave_free`, `leave_plain` and the PI calls take references
-through the handoff. C1 and the proofs about the word and wake debt do not
-justify a borrow through return. Keeping the mapping in `vm` is not enough:
-it need not keep the object allocated.
+For private normal pthread and plain C11 mutexes, `open_mutex` takes the
+initialized allocation (`Last`, one `PointsTo<Mutex>`), not an overlapping
+permission for the field. `on_take` removes it from the invariant with the
+owner's share and base. `normal::lock` packages them as `Held`. C1 supplies
+the common invariant and a loan of its active lifetime token (`live`); C3
+connects the acquisition to a later unlock. The proof does not follow the
+token through C or prove the initializer. The ghost history and queue can
+outlive the allocation.
 
-A raw handoff needs a right to the last atomic operation, tied to the same
-word as `Held` or `Look`, consumed on success and available on a failed PI
-compare-exchange. The condition door's `store_at` has a `PointsTo` for that
-word; here the invariant has `Permission` for the atomic history, not the
-storage. A second, independent `PointsTo` for a field of a borrowed mutex
-would not prove this. The entries, the condition wait's release and reacquire,
-PI kernel handoff and thread exit all need to agree on this lifetime. It is
-not assumed that a caller defers destruction until unlock returns.
+`__pthread_mutex_unlock` and `mtx_unlock` take a raw pointer. On this path
+the owner borrows `Last` for the kind, address and waiter count. The borrow
+ends before `let_go`. The trusted atomic `swap_at` exchanges the held word
+for zero with Release ordering. Its contract requires the exact pointer
+including provenance and the field identity of the history permission, and
+promises the same old value, history change and transfer as `seen::swap`.
+In that same invariant opening `on_release` returns `Last`. Only the address
+and wake obligation go to `unpark`.
+
+The destroyer supplies the exclusive lifetime token, not the allocation.
+`pthread_mutex_destroy` requires it for kind zero; the no-op `mtx_destroy`
+uses it for the private plain proof. `record_end` records the current history
+and recovers the allocation exactly when there is no owner or counted thread,
+without testing wake debt. C must exclude other users, including attempts to
+lock and condition waits. The ghost check is not a runtime busy check.
+
+Other kinds still use a caller loan through `Slow::Other`. Condition waits
+still use the borrowed release. The lifetime proof does not cover these paths,
+`owner::give`, `leave_free`, `leave_plain`, PI kernel handoff or thread exit.
+Keeping a mapping in `vm` need not keep the object allocated. No caller is
+assumed to defer destruction until unlock returns.
 
 ## The buffer of a stream
 
