@@ -5,7 +5,10 @@ use crate::pbt::*;
 check!(table_key, 20000, |d| {
     let (p, n) = some_string(d, 0, 300);
     let r = key(p.cast(), tracked());
-    ensure!(r.as_ptr() == p.cast_const() && r.len() == n);
+    ensure!(r.place() == p.cast_const() && r.byte_len() == n);
+    for i in 0..=n {
+        ensure!(r.char_at(i) == *p.add(i));
+    }
 });
 
 check!(table_slots, 5000, |d| {

@@ -198,12 +198,13 @@
     "anchors": [
       "net_unit::query::query_fields",
       "net_unit::query::time_id",
+      "net_unit::query::plain",
       "net_unit::query::finish_packet",
       "net_unit::query::question"
     ],
-    "property": "Checks the complete admissible header and return-width range, exact clock folding and frame-preserving output fields around the encoded question name.",
+    "property": "Checks the admissible header and return-width range, exact clock folding, label lengths and bytes on successful name encoding, and frame-preserving output fields around the name.",
     "trust": "The C caller's string and output, and the clock.",
-    "remaining": "Join the proof with that of dn_comp."
+    "remaining": "Prove that every valid name is accepted and connect the encoded name to the bytes returned by the C entry."
   },
   {
     "symbols": [
@@ -340,9 +341,7 @@
   },
   {
     "symbols": [
-      "strstr",
-      "memmem",
-      "strcasestr"
+      "strstr"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -359,7 +358,45 @@
       "strings::verified_find::left_skip",
       "strings::verified_scan::byte_position"
     ],
-    "property": "Critical factorization in opposite orders; every jump excludes earlier starts; least occurrence or absence, embedded NUL in binary mode and ASCII-folded substring search. The live factorization, planning and matcher perform at most 3H + 5N paired-symbol visits in a modeled haystack of length H and pattern of length N. The ghost counter is erased; NUL discovery probes and hardware cost are separate. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
+    "property": "Least occurrence or absence for terminated strings, including the short-window path. Critical factorization in opposite orders and safe jumps for long needles. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters, NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
+    "trust": "C windows bound to exact views, byte observations, aligned block masks and pointer materialization. Compiler lowering, raw loads, lifetime and aliasing remain external.",
+    "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
+  },
+  {
+    "symbols": [
+      "memmem"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::extended::memmem",
+      "strings::verified_find::first_start",
+      "strings::verified_find::critical",
+      "strings::verified_find::matches",
+      "strings::verified_find::match_charge",
+      "strings::verified_find::find",
+      "strings::verified_find::right_skip",
+      "strings::verified_find::left_skip",
+      "strings::verified_scan::byte_position"
+    ],
+    "property": "Least occurrence or absence in bounded byte windows, including embedded NUL. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
+    "trust": "C windows bound to exact views, byte observations, aligned block masks and pointer materialization. Compiler lowering, raw loads, lifetime and aliasing remain external.",
+    "remaining": "Refine raw argument-to-view adapters and account for prefix filter loads; no instruction count or timing theorem."
+  },
+  {
+    "symbols": [
+      "strcasestr"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_find::critical",
+      "strings::verified_find::matches",
+      "strings::verified_find::match_charge",
+      "strings::verified_find::find",
+      "strings::verified_find::right_skip",
+      "strings::verified_find::left_skip",
+      "strings::verified_scan::byte_position"
+    ],
+    "property": "Least ASCII-folded occurrence or absence. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
     "trust": "C windows bound to exact views, one-byte observations, result pointer materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
     "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
   },
@@ -3566,7 +3603,19 @@
   },
   {
     "symbols": [
-      "wcslen",
+      "wcslen"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::wcslen",
+      "strings::wide::forward"
+    ],
+    "property": "Index of the first NUL in wide words.",
+    "trust": "Caller-owned word view and raw reads.",
+    "remaining": "Prove the word-view bridge and address/provenance."
+  },
+  {
+    "symbols": [
       "wcsnlen"
     ],
     "classification": "checked-logic",
@@ -3580,7 +3629,22 @@
   },
   {
     "symbols": [
-      "wcscmp",
+      "wcscmp"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::wcscmp",
+      "strings::wide::cmp",
+      "strings::wide::order",
+      "strings::wide::compare",
+      "strings::wide::no_earlier_stop"
+    ],
+    "property": "The signed result equals the order at the first unequal wchar or NUL. Wide words are signed on x86-64 and unsigned on AArch64.",
+    "trust": "Raw word views, reads and caller extents.",
+    "remaining": "Connect to the exact C object representation."
+  },
+  {
+    "symbols": [
       "wcsncmp"
     ],
     "classification": "checked-logic",
@@ -3590,13 +3654,27 @@
       "strings::wide::compare",
       "strings::wide::no_earlier_stop"
     ],
-    "property": "Signed first unequal wide word and comparison outcome. The actual returned signed order equals the order at the unique stopping position (first unequal wchar, NUL, or bound).",
+    "property": "The signed result equals the order at the unique stopping position (first unequal wchar, NUL, or bound). Wide words are signed on x86-64 and unsigned on AArch64.",
     "trust": "Raw word views, reads and caller extents.",
     "remaining": "Connect to the exact C object representation."
   },
   {
     "symbols": [
-      "wcschr",
+      "wcschr"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::wcschr",
+      "strings::wide::forward",
+      "strings::wide::find",
+      "strings::wide::ptr"
+    ],
+    "property": "First occurrence or absence, including a NUL key. The pointer offset and provenance follow from the pinned with_addr primitive.",
+    "trust": "Raw view, reads and pointer result materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
+    "remaining": "Connect the proved address and provenance to the C pointer representation and the caller's live object."
+  },
+  {
+    "symbols": [
       "wcsrchr"
     ],
     "classification": "checked-logic",
@@ -3605,9 +3683,9 @@
       "strings::wide::find",
       "strings::wide::ptr"
     ],
-    "property": "First or last occurrence and absence decision. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
+    "property": "Last occurrence or absence, including a NUL key. The pointer offset and provenance follow from the pinned with_addr primitive.",
     "trust": "Raw view, reads and pointer result materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Prove return pointer provenance."
+    "remaining": "Connect the proved address and provenance to the C pointer representation and the caller's live object."
   },
   {
     "symbols": [
@@ -3942,11 +4020,23 @@
   },
   {
     "symbols": [
+      "pthread_spin_unlock"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::spin_give_back",
+      "thread_sync_extra::pthread_spin_unlock"
+    ],
+    "property": "The entry gives back the unique holder of this word with one release store and returns zero.",
+    "trust": "A live initialized lock, that the caller is its owner and has seen the word, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
+    "remaining": "That the lock and the unlock of a C program hand over the same right is not proved across the two calls, nor is the order of what the lock protects."
+  },
+  {
+    "symbols": [
       "pthread_spin_destroy",
       "pthread_spin_init",
       "pthread_spin_lock",
-      "pthread_spin_trylock",
-      "pthread_spin_unlock"
+      "pthread_spin_trylock"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -3960,9 +4050,21 @@
   },
   {
     "symbols": [
+      "pthread_barrier_init"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::barrier_limit",
+      "thread_sync_extra::pthread_barrier_init"
+    ],
+    "property": "Checked count and attribute: a rejection needs no slot and leaves a supplied one as it is; success writes all eight words, with the shared limit word of musl.",
+    "trust": "For a count and an attribute that are accepted, the C caller lends a writable aligned object that nobody else uses; the attribute is readable or null.",
+    "remaining": "No proof of the lifetime of the object between the calls. The rounds that use it belong to pthread_barrier_wait."
+  },
+  {
+    "symbols": [
       "call_once",
       "pthread_barrier_destroy",
-      "pthread_barrier_init",
       "pthread_barrier_wait",
       "pthread_once"
     ],
@@ -7158,13 +7260,16 @@
       "iconv::pair",
       "iconv::split_pair",
       "iconv::budget",
+      "iconv::direct_source",
+      "iconv::single_byte",
+      "iconv::direct",
       "iconv::substituted",
       "iconv::ucs_scalar",
       "iconv::page_slot",
       "iconv::bom16",
       "iconv::bom32"
     ],
-    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets.",
+    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
     "trust": "Raw C pointers, descriptor lifetime, committed copy operations and table mapping accuracy; locale-independent standalone scalar adapters.",
     "remaining": "Prove end-to-end raw pointer/sequence mutation and descriptor lifecycle, add non-supported encodings only with appropriate proofs."
   },
@@ -7749,16 +7854,27 @@
   },
   {
     "symbols": [
-      "getpagesize",
+      "getpagesize"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "confquery::getpagesize",
+      "confquery::page_size"
+    ],
+    "property": "The entry proves a positive result only. page_size proves the narrowing and the native default for the value that it is given; that this value is the page size of the startup vector is not proved.",
+    "trust": "Validated auxv.",
+    "remaining": "No kernel/loader proof for the origin of the startup vector."
+  },
+  {
+    "symbols": [
       "getdtablesize"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "confquery::page_size",
       "confquery::table_limit"
     ],
-    "property": "Verified native page default/narrowing and saturated descriptor soft limit.",
-    "trust": "Validated auxv, Linux resource syscall and native preexisting getrlimit.",
+    "property": "Verified saturated descriptor soft limit.",
+    "trust": "Linux resource syscall and native preexisting getrlimit.",
     "remaining": "No kernel/loader proof for resource data origin."
   },
   {
@@ -8311,11 +8427,12 @@
       "strings::wide::column_width::classify",
       "strings::wide::column_width::span",
       "strings::wide::column_width::narrowing",
-      "strings::wide::column_width::columns"
+      "strings::wide::column_width::columns",
+      "strings::wide::column_width::wcswidth"
     ],
     "classification": "checked-logic",
     "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",
-    "trust": "C caller extent/read adapter and wchar representation; observed width table.",
+    "trust": "For positive n the C caller lends the initialized wide prefix through zero or n; zero needs no extent. Native wchar representation and observed width table.",
     "remaining": "Raw pointer ownership and out-of-range C int equivalence not claimed."
   },
   {
@@ -9392,21 +9509,36 @@
   },
   {
     "symbols": [
-      "pthread_getattr_default_np",
-      "pthread_setattr_default_np"
+      "pthread_getattr_default_np"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread::attributes::init_thread",
+      "thread::attributes::live_defaults",
+      "thread::attributes::default_parts",
+      "thread::attributes::stack_default",
+      "thread::attributes::initialized_image",
+      "c::pthread::write_defaults",
+      "c::pthread::pthread_getattr_default_np"
+    ],
+    "property": "For every atomic snapshot of the defaults the entry writes a complete typed pthread_attr_t, including all reserved words, and returns zero.",
+    "trust": "The caller supplies an exclusive writable destination; mapped ELF program headers and auxiliary vector (E7).",
+    "remaining": "Prove atomic history and OS stack mapping composition; startup DSO-specific defaults are not added."
+  },
+  {
+    "symbols": [
+      "pthread_setattr_default_np"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "thread::attributes::normal_default",
       "thread::attributes::default_parts",
-      "thread::attributes::default_word",
       "thread::attributes::merge_defaults",
-      "thread::attributes::initialized_image"
+      "thread::attributes::default_word"
     ],
-    "property": "Verified exact default-attribute checks, default construction, packed size pair round-trip, and capped monotone maximum merge. Shared constructor proves resulting complete native field image.",
-    "trust": "Caller-owned native attribute objects and x86_64 AtomicU64 linearization; process-creation runtime and good ELF program-header mapping.",
-    "remaining": "Prove atomic history and OS stack mapping composition; startup DSO-specific defaults are not added."
+    "property": "Verified exact check of the attribute, packed size pair round-trip, and capped monotone maximum merge; the entry stores the merged word with a compare and exchange.",
+    "trust": "The caller supplies a complete readable native attribute object that nobody changes meanwhile; the atomic update of the packed word.",
+    "remaining": "Prove the atomic history of the packed defaults."
   },
   {
     "symbols": [
@@ -9536,10 +9668,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "thread_meta::pthread_getcpuclockid",
       "thread_meta::thread_cpu_clock"
     ],
-    "property": "Exact native per-thread CPU clock numeric packing modulo 32 bits.",
-    "trust": "Valid unjoined pthread TCB lifetime and tid snapshot, C output store and task clock owned by kernel.",
+    "property": "thread_cpu_clock proves exact native numeric packing modulo 32 bits. The entry proves a zero return and an initialized output with the thread-clock tag; the native smoke test checks the exact self and other thread IDs.",
+    "trust": "Valid unjoined pthread TCB lifetime, tid snapshot and writable output permissions; task clock owned by kernel.",
     "remaining": "Clock IDs can become stale after thread exit; no lifetime pinning or cross-process clock access claim."
   },
   {
@@ -10083,7 +10216,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread_meta::reference_disposition::concurrency_result"
+      "thread_meta::reference_disposition::concurrency_result",
+      "thread_meta::reference_disposition::pthread_setconcurrency"
     ],
     "property": "Exact signed i32 partition: EINVAL below zero, success for zero, and EAGAIN above zero.",
     "trust": "Linux x86_64 errno constants and native C ABI.",
@@ -10958,7 +11092,6 @@
       "if_indextoname",
       "ioperm",
       "iopl",
-      "issetugid",
       "mq_notify",
       "setegid",
       "seteuid",
@@ -10972,6 +11105,14 @@
     "property": "No machine-checked logic is claimed.",
     "trust": "The whole function; it is only tested.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["issetugid"],
+    "classification": "checked-logic",
+    "anchors": ["sysadmin::issetugid"],
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "trust": "The startup auxiliary vector and its kernel and loader origin.",
+    "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
   {
     "symbols": [

@@ -46,8 +46,32 @@ static int run(int which, int fail)
     return 0;
 }
 
+struct trace { size_t n[4], calls; };
+
+static ssize_t record(void *state, const char *p, size_t n)
+{
+    struct trace *t = state;
+    (void)p;
+    if (t->calls == 4) return -1;
+    t->n[t->calls++] = n;
+    return (ssize_t)n;
+}
+
+static int precision(int value)
+{
+    struct trace t = {0};
+    FILE *s = fopencookie(&t, "w", (cookie_io_functions_t){.write = record});
+    if (!s || setvbuf(s, NULL, _IONBF, 0)) return 1;
+    if (fprintf(s, "%.81d", value) != 81 || fclose(s)) return 2;
+    // A nonzero digit follows 80 bytes of padding. Zero is entirely padding.
+    if (value) return t.calls != 3 || t.n[0] != 80 || t.n[1] != 1 || t.n[2] != 0;
+    return t.calls != 2 || t.n[0] != 81 || t.n[1] != 0;
+}
+
 int main(void)
 {
+    if (precision(0)) return 8;
+    if (precision(1)) return 9;
     for (int which = 0; which != 3; ++which)
         for (int fail = 0; fail != 2; ++fail) {
             int r = run(which, fail);

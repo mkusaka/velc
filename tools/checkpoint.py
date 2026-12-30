@@ -642,7 +642,7 @@ def record():
             log.count("PASS sscanf: 12663") == 2 and "PASS IEEE decomposition: 1200000" in log,
             "calendar, scanner, IEEE decomposition")
     require(log.count("PASS multibyte: 9892625") == 2 and
-            log.count("PASS wide: 268854") == 2 and
+            log.count("PASS wide: 268878") == 2 and
             log.count("PASS binary64 formatted output: 14960") == 2, "conversion matrix")
     require(log.count("PASS built-in locales: 2793")==2 and
             log.count("PASS pthread attributes:")==2,
@@ -805,7 +805,11 @@ def record():
             require(same == (profile != "direct" or crate != "velc_alloc"),
                     f"{profile}: unexpected common object change or missing direct allocator: {crate}")
     require("PASS 12 distinct ordinary math, byte-search and allocation addresses; 5632 independent signed cell values" in log and "PASS nearest-cell proof denies comparing other candidate distances to the wrong input" in log, "distinct C entries and checked numeric rounding cells")
-    require("PASS res_mkquery: 1386 private buffer cases, four live forms and two fixed-clock static forms" in log and "PASS query image rejects exact-fit refusal, wrong clock fold and wrong header field" in log, "native memory-only query image and real proof controls")
+    require("PASS res_mkquery: 1386 private buffer cases, four live forms and two fixed-clock static forms" in log, "native memory-only query image")
+    query_receipts = [line for line in log.splitlines() if line.startswith("PASS query image:")]
+    for unit in ("query_fields", "time_id", "plain", "finish_packet"):
+        require(query_receipts.count(f"PASS query image: {unit} mutant rejected at postcondition, no object") == 1,
+                f"one query image proof rejection for {unit}")
     require("Quotient alignment proof rejects shifting one bit short" in log, "exact numeric condition on the actual scaled divisor")
     require("PASS distinct native seek/tell families:" in log, "distinct native seek/tell ABI with locked cursor")
     require("dn_comp: 5760 ordinary synthetic name/table/capacity rows exact in static and same PIE" in log, "normal owned DNS wire-name compression coverage")

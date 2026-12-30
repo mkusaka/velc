@@ -317,7 +317,8 @@ spec fn waits(items: Seq<Exchange>, tcp: Seq<Tcp>, i: int) -> bool {
 fn waiting(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], from: usize) -> (r: Option<usize>)
     requires items.len() <= MAX_QUERIES,
     ensures match r {
-        Some(i) => from <= i < items.len() && waits(items@, tcp@, i as int),
+        Some(i) => from <= i < items.len() && waits(items@, tcp@, i as int)
+            && forall|j: int| from <= j < i ==> !waits(items@, tcp@, j),
         None => forall|i: int| from <= i < items.len() ==> !waits(items@, tcp@, i),
     },
 {
@@ -333,21 +334,30 @@ fn waiting(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], from: usize) -> (r: Opt
     None
 }
 
+spec fn pending(items: Seq<Exchange>, tcp: Seq<Tcp>, i: int, id0: u8, id1: u8) -> bool {
+    waits(items, tcp, i) && items[i].query.len() >= 2
+        && items[i].query@[0] == id0 && items[i].query@[1] == id1
+}
+
 /// The first waiting query with this identifier.
 fn asked(items: &[Exchange], tcp: &[Tcp; MAX_QUERIES], id0: u8, id1: u8) -> (r: Option<usize>)
     requires items.len() <= MAX_QUERIES,
-    ensures r matches Some(i) ==> i < items.len() && waits(items@, tcp@, i as int)
-        && items@[i as int].query.len() >= 2 && items@[i as int].query@[0] == id0 && items@[i as int].query@[1] == id1,
+    ensures match r {
+        Some(i) => i < items.len() && pending(items@, tcp@, i as int, id0, id1)
+            && forall|j: int| 0 <= j < i ==> !pending(items@, tcp@, j, id0, id1),
+        None => forall|j: int| 0 <= j < items.len() ==> !pending(items@, tcp@, j, id0, id1),
+    },
 {
     let mut from = 0usize;
-    while let Some(i) = waiting(items, tcp, from)
+    loop
         invariant items.len() <= MAX_QUERIES, from <= items.len(),
+            forall|j: int| 0 <= j < from ==> !pending(items@, tcp@, j, id0, id1),
         decreases items.len() - from,
     {
+        let i = waiting(items, tcp, from)?;
         if asks(at(items, i).query, id0, id1) { return Some(i); }
         from = i + 1;
     }
-    None
 }
 
 fn same_address(a: &Sock, b: &Sock, len: usize) -> (r: bool)

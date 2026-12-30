@@ -20,6 +20,7 @@ import concurrent.futures as futures
 import os
 import pathlib
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -33,6 +34,10 @@ import wrong  # noqa: E402
 # They reach only state of another unit that a hook uses too, but that it does not serve: the clock of the
 # kernel for aio_suspend, the features of the processor for the two others.
 APART = {"aio_suspend", "nl_langinfo_l", "__nl_langinfo_l"}
+# What decides whether a link of a host or query function is right.
+HOST_PROBES = ("__velc_lookup_name", "__velc_reverse_name", "gethostbyname2")
+QUERY_PROBES = ("res_mkquery", "dn_comp")
+PROBES = {*HOST_PROBES, *QUERY_PROBES}
 
 
 class Library:
@@ -69,6 +74,49 @@ class Library:
         def section(p):
             return self.files[p[0]].sections[p[1]]
         return {p for p in places if section(p).flags & 1 and not section(p).name.startswith(".data.rel.ro")}
+
+
+def host_links(hosts):
+    """The host functions whose program has not exactly the lookups that they need.
+
+    They share the loop that enlarges the buffer, which must not pull in the opposite
+    lookup, nor the entry gethostbyname2, which a program may replace.
+    """
+    forward, reverse = {"__velc_lookup_name"}, {"__velc_reverse_name"}
+    want = {"getaddrinfo": forward, "gethostbyname": forward, "gethostbyname2": forward | {"gethostbyname2"},
+            "gethostbyname_r": forward, "gethostbyname2_r": forward,
+            "getnameinfo": reverse, "gethostbyaddr": reverse, "gethostbyaddr_r": reverse}
+    probes = set().union(*want.values())
+    return sorted(name for name in want.keys() | hosts.keys()
+                  if name not in want or name not in hosts or hosts[name] & probes != want[name])
+
+
+def query_links(queries):
+    """The first question has no earlier names to compress against."""
+    roots = {"res_mkquery", "dn_comp"}
+    return sorted(name for name in roots | queries.keys()
+                  if name not in roots or name not in queries or queries[name] & roots != {name})
+
+
+def names(path):
+    """The exact defined and undefined names of a file, from its symbol table: a name may contain any byte but zero."""
+    blob = path.read_bytes()
+    (at,), (size, count) = struct.unpack_from("<Q", blob, 40), struct.unpack_from("<HH", blob, 58)
+    heads = [struct.unpack_from("<IIQQQQIIQQ", blob, at + size * i) for i in range(count)]
+    (table,) = [h for h in heads if h[1] == 2]
+    strings = heads[table[6]][4]
+    found = set(), set()
+    for name, info, _, shndx, _, _ in struct.iter_unpack("<IBBHQQ", blob[table[4]:table[4] + table[5]]):
+        if name and info & 15 not in (3, 4):  # neither a section nor a file
+            found[not shndx].add(blob[strings + name:blob.index(b"\0", strings + name)].decode(errors="surrogateescape"))
+    return found
+
+
+def release_link(name, defined, undefined):
+    """Whether only a dispatcher that can release a listed mutex has the special paths, and has their definition."""
+    if name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}:
+        return any("release_listed" in n for n in defined)
+    return not any("release_listed" in n for n in defined | undefined)
 
 
 def main():
@@ -108,34 +156,54 @@ def main():
             return any(re.search(rf"\({re.escape(library.hooks[hook][0])}[-.][^)]*\): definition of {hook}\b", line) for line in (run.stdout + run.stderr).splitlines())
 
         if not a.wrong:
+            if "main" not in names(a.lib / "crt1.o")[1] or "main" not in names(work / "main.o")[0]:
+                bad.append("main was NOT found as undefined in crt1.o and defined in main.o")
+            # Another name with main on a line of its own is no definition of main.
+            (work / "other.o").write_bytes(writer.emit(machine, 0, [(text, []), (note, [])], {
+                "other": writer.Symbol("other\nmain", 1, 2, 0, 1, 0, len(ret)), "main": writer.Symbol("main", 2, 0, 0, 0, 0, 0)}))
+            if names(work / "other.o") != ({"other\nmain"}, {"main"}):
+                bad.append("a name with a line break was NOT kept whole")
+            if release_link("mtx_unlock", {"mtx_unlock"}, {"release_listed"}) or release_link("pthread_create", set(), {"release_listed"}):
+                bad.append("an undefined release path was NOT refused")
+
             def linked(name):
                 exe = work / name
                 subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
                                 a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
-                return subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
+                defined, undefined = names(exe)
+                # -u alone can leave the requested symbol undefined.
+                if name not in defined:
+                    bad.append(f"no definition of {name} in its link")
+                # A reference is a dependency too, even if it is weak and nothing defines it.
+                for symbol in sorted(undefined & PROBES):
+                    bad.append(f"{symbol} is undefined in the link of {name}")
+                return defined, undefined
 
             # The mutex may have been initialized in another process. Only dispatchers
             # that can release it need the special paths, independent of attribute calls.
             for name in ("pthread_create", "pthread_mutex_init", "pthread_mutex_lock", "pthread_mutex_destroy",
                          "pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"):
-                if ("release_listed" in linked(name)) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
+                if not release_link(name, *linked(name)):
                     bad.append(f"wrong special unlock linkage for {name}")
                 count += 1
 
-            # Sharing the host buffer retry loop must not pull in the opposite lookup.
-            roots = ("getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
-                     "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")
-            hosts = {name: set(linked(name).split()) for name in roots}
-            forward = {"getaddrinfo", "gethostbyname", "gethostbyname2", "gethostbyname_r", "gethostbyname2_r"}
-            reverse = {"getnameinfo", "gethostbyaddr", "gethostbyaddr_r"}
-            if len(hosts) != 8 or len(forward) != 5 or len(reverse) != 3 or hosts.keys() != forward | reverse:
-                bad.append("incomplete host lookup links")
-            for symbol, users in (("__velc_lookup_name", forward), ("__velc_reverse_name", reverse),
-                                  ("gethostbyname2", {"gethostbyname2"})):
-                found = {name for name, shown in hosts.items() if symbol in shown}
-                if found != users:
-                    bad.append(f"wrong linkage of {symbol} for {sorted(found ^ users)}")
-            count += len(hosts)
+            hosts = {name: linked(name)[0] for name in (
+                "getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
+                "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")}
+            queries = {name: linked(name)[0] for name in ("res_mkquery", "dn_comp")}
+            for links, wrong_links, probes in (
+                (hosts, host_links, HOST_PROBES),
+                (queries, query_links, QUERY_PROBES),
+            ):
+                bad += [f"wrong linkage for {name}" for name in wrong_links(links)]
+                # Refuse exactly the missing link or the link with one symbol too many or too few.
+                for name in links:
+                    if wrong_links({k: v for k, v in links.items() if k != name}) != [name]:
+                        bad.append(f"the missing link of {name} was NOT refused")
+                    for symbol in probes:
+                        if wrong_links({**links, name: links[name] ^ {symbol}}) != [name]:
+                            bad.append(f"a wrong {symbol} in the link of {name} was NOT refused")
+                count += len(links)
 
         rows, _ = check.members(archive.read_bytes())
         parts = [(name, blob, check.Elf(blob, name)) for name, blob in rows]

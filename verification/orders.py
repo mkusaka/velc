@@ -119,7 +119,7 @@ def function(text, name):
 
 def functions(text, names):
     """Functions with and without contracts, in the macro that removes these."""
-    text = re.sub(r'(?:pub )?unsafe (?:extern "C" )?fn ', 'fn ', text)
+    text = re.sub(r'(?:pub )?(?:unsafe (?:extern "C" )?|extern "C" )fn ', 'fn ', text)
     return "verus! {\n" + "".join(function(text, n) for n in names.split()) + "}\n"
 
 
@@ -389,7 +389,7 @@ pub fn spin(a: &AtomicU32, id: u32, inside: &dyn Fn()) {
     let p = (&raw const *a).cast_mut();
     if id != 2 || pthread_spin_trylock(p) != 0 { pthread_spin_lock(p); }
     inside();
-    pthread_spin_unlock(p);
+    pthread_spin_unlock(a, live_spin(p).1, Tracked::assume_new(), unsafe { seen::comer() });
 }
 pub fn new_barrier(threads: u32, shared: bool) -> Barrier {
     let zero = || AtomicU32::new(0);

@@ -5,7 +5,7 @@ use super::{
     ABORT, MARK, NOESC, NOSPACE, descend,
     errno::Errno,
     fm, keep,
-    lists::{Frame, Matches, Stack},
+    lists::{Frame, Matches, Stack, append_match},
     path::{Path, component, prefix},
     system::{Dir, Pattern, Report, mode, there},
 };
@@ -40,7 +40,7 @@ fn visit(path:&mut Path,pattern:&[u8],place:Place,flags:i32,report:&Report,errno
             let e=errno.get();
             return if e!=2&&report.stop(path,e) {ABORT} else {0};
         }
-        return if found.append(path.first(at),mark&&kind==4) {0} else {NOSPACE};
+        return if append_match(found,path.first(at),mark&&kind==4) {0} else {NOSPACE};
     }
     let Some(dir)=Dir::open(path,at==0) else {
         return if report.stop(path,errno.get()) {ABORT} else {0};

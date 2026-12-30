@@ -36,6 +36,7 @@ ftw/file_facts	crates/velc-ftw/src/system.rs	if link { lstat	if !link { lstat	bo
 ftw/directory_stream	crates/velc-ftw/src/system.rs	unsafe { closedir(self.0.as_ptr()) };	core::hint::black_box(self.0);	both
 search/array_store	crates/velc-search/src/array.rs	at, a.width) }	at, a.width - 1) }	both
 search/array_store	search_array.rs	== d.was(key.add(i))	== *key.add(i)	both
+search/table_key	crates/velc-search/src/table.rs	unsafe { Text::bytes(p.cast()) }	unsafe { Text::bytes(c"wrong".as_ptr().cast()) }	both
 spawn/program_start	crates/velc-spawn/src/child.rs	__execvpe(p.file, p.argv, p.env)	__execvpe(p.file, p.argv, p.argv)	both
 spawn/signal_actions	crates/velc-spawn/src/child.rs	handler: usize::from(ignore)	handler: usize::from(!ignore)	both
 temp/temp_attempt	crates/velc-temp/src/tempfile.rs	mkdir(name, checks::DIR_MODE)	mkdir(name, checks::FILE_MODE)	both
