@@ -177,7 +177,19 @@ const fn compose(a: Factor, b: Factor, correction: u8) -> Factor {
 }
 
 #[cfg(target_arch = "aarch64")]
-static FACTORS: ([Factor; 14], [Factor; 13], [u8; COARSE]) = {
+type FactorTable = ([Factor; 14], [Factor; 13], [u8; COARSE]);
+
+#[cfg(target_arch = "aarch64")]
+const fn outer_factor(table: &FactorTable, i: usize) -> Option<Factor> {
+    if i >= COARSE {
+        return None;
+    }
+    let (small, blocks, correction) = table;
+    Some(compose(small[i % 14], blocks[i / 14], correction[i]))
+}
+
+#[cfg(target_arch = "aarch64")]
+static FACTORS: FactorTable = {
     let full = factors();
     let mut small = [full[0]; 14];
     let mut blocks = [full[0]; 13];
@@ -196,7 +208,12 @@ static FACTORS: ([Factor; 14], [Factor; 13], [u8; COARSE]) = {
     while i < COARSE {
         let (a, b) = (small[i % 14], blocks[i / 14]);
         correction[i] = full[i].m[0].wrapping_sub(compose(a, b, 0).m[0]) as u8;
-        let got = compose(a, b, correction[i]);
+        i += 1;
+    }
+    let table = (small, blocks, correction);
+    i = 0;
+    while i < COARSE {
+        let got = outer_factor(&table, i).unwrap();
         assert!(got.shift == full[i].shift);
         let mut k = 0;
         while k < 4 {
@@ -205,7 +222,7 @@ static FACTORS: ([Factor; 14], [Factor; 13], [u8; COARSE]) = {
         }
         i += 1;
     }
-    (small, blocks, correction)
+    table
 };
 
 // Keep the temporary factor and its multiplication out of the common path.
@@ -213,8 +230,7 @@ static FACTORS: ([Factor; 14], [Factor; 13], [u8; COARSE]) = {
 #[cold]
 #[inline(never)]
 fn outer_product(product: (u128, u128), i: usize) -> Option<(u128, u128, bool, i32)> {
-    let (small, blocks, correction) = &FACTORS;
-    let factor = compose(small[i % 14], *blocks.get(i / 14)?, *correction.get(i)?);
+    let factor = outer_factor(&FACTORS, i)?;
     let (low, high, sticky) = high_half(product, &factor.m);
     Some((low, high, sticky, factor.shift))
 }
