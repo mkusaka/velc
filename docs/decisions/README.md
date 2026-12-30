@@ -1,0 +1,58 @@
+# Decisions
+
+Record a trial or a choice between tools in the same change. Use one
+`NNNN-short-title.md` per decision, under 60 lines. State what was tried,
+what was found, the benefit and drawback, the decision and what would change
+it. Cite repository evidence. Mark refusals and failed trials; do not invent
+missing reasons or numbers. Link replacements to superseded records and back.
+
+If the integrator has not assigned a number, add the record as
+`pending-short-title.md` in the same change and list it in the report for
+integration. The integrator assigns `NNNN`, renames the file, updates links,
+and adds its single index row. Keep the index in ascending number order,
+one row per assigned record; do not reserve numbers or index pending files.
+
+| Date | Decision | State | Summary |
+|---|---|---|---|
+| 2026-12-31 | [0001 Use several proof tools](0001-use-several-proof-tools.md) | Adopted | Keep independent, overlapping checks and name exactly what each establishes. |
+| 2026-12-30 | [0002 Work in vertical slices](0002-work-in-vertical-slices.md) | Adopted | Follow one C path, move only what it needs, and measure both targets. |
+| 2026-12-28 | [0003 Move units bottom-up](0003-move-units-bottom-up.md) | Schedule superseded | Keep downward crate boundaries; no migration-first schedule. |
+| 2026-12-30 | [0004 Land only the reviewed, tested SHA](0004-land-only-reviewed-tested-sha.md) | Adopted | Require independent review and full evidence on the same commit. |
+| 2026-12-30 | [0005 Share fresh CI artifacts](0005-share-fresh-ci-artifacts.md) | Adopted | Build once per full run and start independent checks alongside it. |
+| 2026-12-30 | [0006 Route native CI runners](0006-route-native-ci-runners.md) | Adopted | Preserve native defaults and qualify alternate runner classes. |
+| 2026-12-31 | [0007 Pin reviewed trust inputs](0007-pin-reviewed-trust-inputs.md) | Adopted | Check the whole inputs and review changes before repinning. |
+| 2026-12-30 | [0008 Regenerate tables at integration](0008-regenerate-tables-at-integration.md) | Adopted | Reconcile target rows and regenerate from the combined source. |
+| 2026-12-31 | [0009 Make the wrong version fail](0009-make-the-wrong-version-fail.md) | Adopted | Require a passing original and rejection at the intended obligation. |
+| 2026-12-30 | [0010 Pin Verus on both targets](0010-pin-verus-on-both-targets.md) | Adopted | Qualify upgrades with object comparisons and controls on both targets. |
+| 2026-12-28 | [0011 Keep the view library experimental](0011-keep-view-library-experimental.md) | Refused | Keep the experiment out of shipped proofs; do not assume the RC11 cycle rule. |
+| 2026-12-30 | [0012 Match musl and name trust](0012-match-musl-and-name-trust.md) | Adopted | Use pinned musl as the behavioral and performance target and justify extra premises. |
+| 2026-12-30 | [0013 Measure both CPUs and layouts](0013-measure-both-cpus-and-layouts.md) | Adopted | Use matched controls before attributing speed or size changes to code. |
+| 2026-12-30 | [0014 Allow page-local assembly reads](0014-allow-page-local-assembly-reads.md) | Adopted | Do not infer anything from lanes outside the promised C extent. |
+| 2026-12-30 | [0015 Prove raw C entries](0015-prove-raw-c-entries.md) | Adopted | State actual C rights and keep erased cross-unit obligations explicit. |
+| 2026-12-26 | [0016 Prove live atomic invariants](0016-prove-live-atomic-invariants.md) | Adopted | Put word permissions and step histories in vstd invariants. |
+| 2026-12-27 | [0017 Prove model progress with verus-tla](0017-prove-model-progress-with-verus-tla.md) | Adopted | Reuse executing transitions and state fairness separately. |
+| 2026-12-28 | [0018 Check unproved Rust with Kani](0018-check-unproved-rust-with-kani.md) | Adopted | State the AArch64 harness domain; complement Verus without generalizing bounds. |
+| 2026-12-26 | [0019 Search memory orders with loom](0019-search-memory-orders-with-loom.md) | Adopted | Search the shipped paths in small modeled schedules, not every execution. |
+| 2026-12-30 | [0020 Do not switch to size flags](0020-do-not-switch-to-size-flags.md) | Trial not adopted | Keep release flags until a smaller profile also qualifies on speed and proof. |
+| 2026-12-30 | [0021 Use explicit CPU dispatch](0021-use-explicit-cpu-dispatch.md) | Adopted | Keep runtime capability checks and the current non-IFUNC scope. |
+| 2026-12-27 | [0022 Keep shipped code panic-free](0022-keep-shipped-code-panic-free.md) | Adopted | Prove the bound and check that no panic dependency survives compilation. |
+| 2026-12-30 | [0023 Drop scan variants that cost time](0023-drop-scan-variants-that-cost-time.md) | Adopted with refusals | Keep the x86-64 size reduction; revert the slower combined Arm trial. |
+| 2026-12-29 | [0024 Reject the incomplete regex prefilter](0024-reject-regex-prefilter.md) | Refused | The speculative search shortcut grew code and had incomplete semantics. |
+| 2026-12-31 | [0025 Share printf conversion work](0025-share-printf-conversion-work.md) | Adopted with refusals | Keep shared work and the measured layout, not every inlining variant. |
+| 2026-12-30 | [0026 Bound allocator mapping reuse](0026-bound-allocator-mapping-reuse.md) | Adopted with refusals | Keep bounded reuse and separate probe starts, not the colliding trial. |
+| 2026-12-30 | [0027 Put allocator tables in BSS](0027-put-allocator-tables-in-bss.md) | Adopted | Keep the integrated layout; earlier size trials lost allocation speed. |
+| By 2026-12-19 | [0028 Bound startup name probes](0028-bound-startup-name-probes.md) | Historical; replaced | The startup-only filter is absent from the current loader. |
+| 2026-12-28 | [0029 Check the M8 side condition](0029-check-the-m8-side-condition.md) | Adopted | Prove each thread's obligations without assuming RC11 or proving the hardware. |
+| 2026-12-26 | [0030 Reject Vest for DNS](0030-reject-vest-for-dns.md) | Refused | The library did not cover message references or qualify for shipped objects. |
+| 2026-12-28 | [0031 Defer PCell lock state](0031-defer-pcell-lock-state.md) | Deferred | A successful proof trial lacked a valid two-compiler object comparison. |
+| 2026-12-30 | [0032 Keep proof-map attribution conservative](0032-keep-proof-map-conservative.md) | Adopted with refusal | Do not drop ambiguous possible callees to improve a verdict. |
+| 2026-12-31 | [0033 Widen the FILE lock depth](0033-file-lock-depth.md) | Adopted | Keep the 32-bit owner futex; count nested acquisitions in 64 bits. |
+| 2026-12-31 | [0034 Check ctype contracts for vacuity](0034-ctype-vacuity.md) | Adopted | Witness each contract and refuse false and empty postconditions on demand. |
+| 2026-12-31 | [0035 Keep the pinned verifier for weak-memory views](0035-weak-memory-views.md) | Adopted | Prove ownership against the release write; reconsider upstream when its model covers the targets. |
+| 2026-12-31 | [0036 Check a small instruction subset over the bytes](0036-assembly-byte-model.md) | Adopted | Compare the shipped machine code with a model of the few instructions it uses. |
+| 2026-12-31 | [0037 Start cross-unit protocol checks with TLC](0037-protocol-model-checkers.md) | Adopted | Model a composition that no single proof covers and replay its schedules. |
+| 2026-12-31 | [0038 Keep atomic evidence in one table](0038-atomic-inventory.md) | Adopted | One row per written atomic site, checked against the source. |
+| 2026-12-31 | [0039 Prove leaves again with Prusti](0039-independent-rust-provers.md) | Adopted with refusals | Independent contracts for two UTF-8 leaves; other provers did not qualify. |
+| 2026-12-31 | [0040 Keep Alive2 for small LLVM-only refinements](0040-alive2-ctype.md) | Adopted | On-demand check of three loop-free AArch64 functions; not MIR or assembly. |
+| 2026-12-31 | [0041 Put the owner word of a FILE lock first](0041-file-lock-owner-order.md) | Adopted | Reorder the two words of the lock; orders, depth and the outer FILE layout stay. |
+| 2026-12-31 | [0042 Use Stateright for the thread lifetime](0042-thread-lifetime-state-search.md) | Adopted | A typed Rust model of creator, worker, disposer and kernel, whose schedule the native test replays. |

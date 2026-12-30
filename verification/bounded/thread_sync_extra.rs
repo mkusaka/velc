@@ -9,7 +9,10 @@ fn spin() {
     let p: *mut AtomicU32 = word.as_mut_ptr().cast();
     unsafe {
         match kani::any::<u8>() {
-            0 => assert!(pthread_spin_init(p, kani::any()) == 0 && word[0] == 0),
+            0 => assert!(
+                pthread_spin_init(p.cast(), kani::any(), Tracked::assume_new()) == 0
+                    && word[0] == 0
+            ),
             1 => assert!(
                 pthread_spin_unlock(
                     &*p,

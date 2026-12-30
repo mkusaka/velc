@@ -9,11 +9,14 @@ exponent stays unconsumed for permissive parsing and fails in the
 strict scanner, rather than fabricating an exponent. The actual
 scale subtracts the proven fractional digit count.
 
-Within the compact scale interval [-240,240] the plan constructs
+Within the compatibility scale interval [-315,240] the plan constructs
 canonical positive numerator and denominator (or returns signed zero),
 derives their capacity and first-step quotient bounds, and computes the
 exact normalized integer quotient and residual cell passed to the
-unchanged x87 transport. The composition theorem refers directly to
+unchanged x87 transport. The lower limit is a parameter of the theorem:
+-240 retains the original interval. At -315 the denominator needs at
+most 946 bits, so the same exponent bound [-1265,1264] still holds.
+The composition theorem refers directly to
 the accepted source window's decimal digit value and signed exponent.
 No projected read can take a machine bounds panic. Inf, NaN and hex
 use the bounded reader at every length under the compatibility policy.

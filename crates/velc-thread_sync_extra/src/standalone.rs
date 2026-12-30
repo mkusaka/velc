@@ -96,7 +96,9 @@ const _: () = assert!(
         && offset_of!(Barrier, limit_minus_one) == 8
         && size_of::<Tracked<&mut Option<PointsTo<[u32; 8]>>>>() == 0
         && size_of::<Option<&u32>>() == size_of::<*const u32>()
-        && size_of::<AtomicU32>() == 4
+        && size_of::<AtomicU32>() == size_of::<u32>()
+        && align_of::<AtomicU32>() == align_of::<u32>()
+        && size_of::<Tracked<&mut PointsTo<u32>>>() == 0
         && size_of::<Cleanup>() == 24
         && align_of::<Cleanup>() == 8
 );
@@ -438,21 +440,30 @@ unsafe extern "C" fn undo_once(p: *mut c_void) {
     give_up_once(once, inv, Tracked::assume_new());
 }
 
-#[unsafe(no_mangle)]
+verus! {
 /// # Safety
-/// Pointer names writable native spinlock storage, free of concurrent users.
-pub unsafe extern "C" fn pthread_spin_init(p: *mut AtomicU32, _shared: i32) -> i32 {
-    // A lock-free native word in a common mapping needs no process identity.
-    // SAFETY: the caller gives writable memory that no one uses.
-    unsafe { p.write(AtomicU32::new(0)) };
-    0
-}
+/// The caller lends one aligned writable native spinlock word, with no concurrent users.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn pthread_spin_destroy(_p: *mut AtomicU32) -> i32 {
+pub unsafe extern "C" fn pthread_spin_init(p: *mut u32, _shared: i32,
+    Tracked(slot): Tracked<&mut PointsTo<u32>>) -> (r: i32)
+    requires old(slot).ptr() == p,
+    ensures final(slot).ptr() == p, final(slot).is_init(), final(slot).value() == 0, r == 0,
+{
+    // A lock-free native word in a common mapping needs no process identity.
+    ptr_mut_write(p, Tracked(slot), 0);
     0
 }
 
-verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pthread_spin_destroy(_p: *mut AtomicU32) -> (r: i32)
+    ensures r == 0,
+{
+    0
+}
+
 /// EBUSY, the value of a lock that is taken.
 const TAKEN: u32 = 16;
 
