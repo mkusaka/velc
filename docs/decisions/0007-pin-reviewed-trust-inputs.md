@@ -7,7 +7,7 @@ contract or stated coverage changes. Object equality does not review trust.
 
 **Tried and found.** The gate fingerprints complete source and profile files,
 covering trusted bodies and contracts, assembly, toolchain and proof inputs.
-Wrong versions change a trusted postcondition, skip marker, CPU profile or
+Wrong versions change a trusted precondition, skip marker, CPU profile or
 raw instruction. In an isolated wide-memory trial a removed alignment
 requirement left rustc's object unchanged and Verus rejected the proof.
 

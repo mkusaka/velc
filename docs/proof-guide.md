@@ -35,6 +35,12 @@ are historical evidence, not a repository herd7 runner.
 | Alive2 | Does the selected optimized LLVM IR refine the input IR under its modeled semantics? |
 | Gappa | Does a numeric kernel meet a stated rounding-error bound under the chosen domains and rounding model? |
 
+Later revisions have scoped checks for the [TLC fork model](https://github.com/mkusaka/velc/blob/657c6e8bc36b30edc7d6956fb1fe0e716e9d9c3c345cd8a4a5f6eac696bd24b1/docs/decisions/protocol-model-checkers.md),
+[Prusti UTF-8 leaves](https://github.com/mkusaka/velc/blob/657c6e8bc36b30edc7d6956fb1fe0e716e9d9c3c345cd8a4a5f6eac696bd24b1/docs/decisions/independent-rust-provers.md),
+and [Alive2 on AArch64 ctype](https://github.com/mkusaka/velc/blob/657c6e8bc36b30edc7d6956fb1fe0e716e9d9c3c345cd8a4a5f6eac696bd24b1/docs/decisions/alive2-ctype.md).
+Follow the recorded commands on a revision that contains those checks;
+their results are not evidence for this tree.
+
 ## Order of work
 
 1. **Specify the C behavior first.** Read the relevant C and POSIX clauses and
