@@ -2,6 +2,7 @@
 """Retire a condition before releasing the mutex to its two waiters."""
 import json
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,9 @@ def main(musl, velc):
         work = Path(tmp)
         obj, ref, candidate = (work / name for name in ("test.o", "musl", "velc"))
         cc = musl / "bin/musl-gcc"
-        subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-fPIE",
+        # Otherwise gcc calls libgcc for atomics, which the static link leaves out.
+        inline = ["-mno-outline-atomics"] if platform.machine() == "aarch64" else []
+        subprocess.run([cc, *inline, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-fPIE",
                         "-fno-builtin", "-c", HERE / "condition-trace.c", "-o", obj], check=True)
         subprocess.run([cc, "-static", "-no-pie", obj, "-o", ref], check=True)
         archive = "libvelc.a" if (velc / "libvelc.a").is_file() else "libc.a"
