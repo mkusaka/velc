@@ -137,29 +137,23 @@ fn cipher(input: (u32, u32), count: u32, salt: u32, key: &Schedule) -> (u32, u32
     }
     for _i in 0..count {
         for i in 0..16usize {
-            // Expand both 24-bit halves at once, in the two words of one register.
-            // Rotate the first six bits of each half directly into place.
+            // Only the outer groups wrap around the ends of the word.
             let high = (r >> 9) ^ (r << 23);
-            let low = (r >> 25) ^ (r << 7);
-            let pair = ((high as u64) << 32) | low as u64;
-            let groups = (pair & 0x00fc_0000_00fc_0000)
-                | ((pair >> 2) & 0x0003_f000_0003_f000)
-                | ((pair >> 4) & 0x0000_0fc0_0000_0fc0)
-                | ((pair >> 6) & 0x0000_003f_0000_003f);
-            let left = (groups >> 32) as u32;
-            let right = groups as u32;
+            let low = (r >> 31) ^ (r << 1);
+            let left = (high & 0xfc0000) | ((r >> 11) & 0x3f000)
+                | ((r >> 13) & 0xfc0) | ((r >> 15) & 63);
+            let right = ((r << 7) & 0xfc0000) | ((r << 5) & 0x3f000)
+                | ((r << 3) & 0xfc0) | (low & 63);
             assert(left == (((r & 0x0000_0001) << 23) | ((r & 0xf800_0000) >> 9)
                 | ((r & 0x1f80_0000) >> 11) | ((r & 0x01f8_0000) >> 13) | ((r & 0x001f_8000) >> 15))
                 && right == (((r & 0x0001_f800) << 7) | ((r & 0x0000_1f80) << 5)
                 | ((r & 0x0000_01f8) << 3) | ((r & 0x0000_001f) << 1) | ((r & 0x8000_0000) >> 31)))
                 by (bit_vector) requires
-                    high == (r >> 9) ^ (r << 23), low == (r >> 25) ^ (r << 7),
-                    pair == ((high as u64) << 32) | low as u64,
-                    groups == (pair & 0x00fc_0000_00fc_0000)
-                        | ((pair >> 2) & 0x0003_f000_0003_f000)
-                        | ((pair >> 4) & 0x0000_0fc0_0000_0fc0)
-                        | ((pair >> 6) & 0x0000_003f_0000_003f),
-                    left == (groups >> 32) as u32, right == groups as u32;
+                    high == (r >> 9) ^ (r << 23), low == (r >> 31) ^ (r << 1),
+                    left == (high & 0xfc0000) | ((r >> 11) & 0x3f000)
+                        | ((r >> 13) & 0xfc0) | ((r >> 15) & 63),
+                    right == ((r << 7) & 0xfc0000) | ((r << 5) & 0x3f000)
+                        | ((r << 3) & 0xfc0) | (low & 63);
             // The salt swaps bits between the halves before the key is added.
             let swap = (left ^ right) & salt;
             let left = left ^ swap ^ key.l[i];
