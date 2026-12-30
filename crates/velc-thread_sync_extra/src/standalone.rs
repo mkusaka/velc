@@ -206,12 +206,6 @@ fn futex_addr(a: *const u32, op: usize, val: u32) {
 }
 
 verus! {
-/// What a once control says: 0 new, 1 one thread runs the function, 3 the same
-/// and others may sleep, 2 done.
-spec fn once_meaning() -> spec_fn(int) -> Meaning {
-    |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
-}
-
 /// An object with this alignment can be here.
 pub open spec fn seated<T>(p: *mut T, align: int) -> bool {
     p@.addr != 0 && p@.addr as int % align == 0
