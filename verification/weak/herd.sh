@@ -14,14 +14,12 @@ if [[ ! -f herdtools7.tar.gz ]]; then
     mv herdtools7.tar.gz.part herdtools7.tar.gz
 fi
 echo '871aba56371f157d7b067cbdd104fda0c65ea2f70dea823e5f383d42db27b4da  herdtools7.tar.gz' | sha256sum --check
-if [[ ! -d source ]]; then
-    mkdir source.part
-    tar -xzf herdtools7.tar.gz -C source.part --strip-components=1
-    mv source.part source
-fi
-cd source
-sh ./version-gen.sh "$work" # make builds the same target along with the other binaries
+source=$(mktemp -d "$work/source.XXXXXXXX")
+trap 'rm -rf -- "$source"' EXIT
+tar -xzf herdtools7.tar.gz -C "$source" --strip-components=1
+cd "$source"
+GIT_CEILING_DIRECTORIES="$work" sh ./version-gen.sh "$work"
 /usr/bin/time -p dune build --profile release -j 4 herd/herd.exe
 cd "$root/../.." # use the repository's pinned rustc for the lowering probe
-exec /usr/bin/time -p env PYTHONDONTWRITEBYTECODE=1 python3 "$root/herd.py" \
-    --herd "$work/source/_build/default/herd/herd.exe" --models "$work/source/herd/libdir" "$@"
+/usr/bin/time -p env PYTHONDONTWRITEBYTECODE=1 python3 "$root/herd.py" \
+    --herd "$source/_build/default/herd/herd.exe" --models "$source/herd/libdir" "$@"

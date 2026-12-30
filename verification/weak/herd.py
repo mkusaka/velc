@@ -8,6 +8,7 @@ import argparse
 import itertools
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 
@@ -183,8 +184,8 @@ def build_cases(args, directory):
         yield tag, render(tag, init, code, "0:W3=0 /\\ 1:W3=0"), allowed
 
 
-def run(herd, files):
-    result = subprocess.run([*herd, *(str(file) for file in files)], capture_output=True, text=True)
+def run(herd, files, directory):
+    result = subprocess.run([*herd, *(str(file) for file in files)], cwd=directory, capture_output=True, text=True)
     if result.returncode or result.stderr:
         raise SystemExit(f"herd exit {result.returncode}: {result.stderr}\n{result.stdout[-2000:]}")
     observations = {}
@@ -208,12 +209,9 @@ def main():
     args = cli.parse_args()
     if args.emit_dir and not args.objects or args.fragment_dir and args.objects:
         cli.error("--emit-dir needs --objects; --fragment-dir replaces --objects")
-    command = [args.herd, "-model", "aarch64.cat"]
-    if args.models:
-        command += ["-I", str(args.models)]
     with tempfile.TemporaryDirectory(prefix="velc-herd-") as directory:
         directory = pathlib.Path(directory)
-        fragments = args.fragment_dir
+        fragments = args.fragment_dir.resolve() if args.fragment_dir else None
         if args.objects:
             fragments = args.emit_dir or directory
             fragments.mkdir(parents=True, exist_ok=True)
@@ -237,7 +235,16 @@ def main():
             for tag, allowed in FRAGMENTS.items():
                 files.append(fragments / f"{tag}.litmus")
                 expected[tag] = tag, allowed
-        observations = run(command, files)
+        executable = shutil.which(args.herd)
+        if not executable:
+            cli.error(f"cannot execute {args.herd}")
+        model = args.models.resolve() / "aarch64.cat" if args.models else "aarch64.cat"
+        command = [str(pathlib.Path(executable).resolve()), "-model", str(model)]
+        if args.models:
+            command += ["-I", str(args.models.resolve())]
+        # herd searches its current directory before -I for included CAT
+        # files. This private directory contains only generated test data.
+        observations = run(command, files, directory)
     if observations.keys() != expected.keys():
         raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ expected.keys()}")
     good = True
