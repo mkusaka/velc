@@ -858,6 +858,7 @@ extern "C" fn thrd_yield() {
 // A successful launch is the last parent access to the thread object.
 // FUTEX_WAKE uses only the captured numerical key; a detached target
 // is allowed to finish before the syscall. Spurious wakes are harmless.
+#[cfg_attr(target_arch = "aarch64", inline(never))]
 unsafe fn open_gate(p: *mut Thread, success: bool) {
     unsafe {
         let key = (&raw mut (*p).gate).expose_provenance();
