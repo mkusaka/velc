@@ -137,6 +137,10 @@ def validate(known):
                        ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"],
                        ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"], ["velc_avl"],
                        ["velc_thread_meta", "reference_disposition"])]
+            if symbol in ("pthread_mutex_init", "mtx_init"):
+                module = "velc_wait::c11" if symbol == "mtx_init" else "velc_wait"
+                if f"{module}::{symbol}" in known:
+                    direct.append(f"{module}::{symbol}")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             # The byte entries themselves; their other names are aliases in the ELF.
@@ -163,6 +167,7 @@ def main():
                            ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
+                           ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
                            ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")

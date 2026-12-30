@@ -3,7 +3,7 @@
 //! these proofs check translation, not a fairness or memory model.
 use super::{Cond, Mutex, Timespec};
 use core::{ptr, sync::atomic::AtomicU32};
-use vstd::prelude::*;
+use vstd::{prelude::*, raw_ptr::PointsTo};
 
 verus! {
 #[inline(always)]
@@ -45,14 +45,22 @@ unsafe extern "C" fn call_once(flag: *mut AtomicU32, run: unsafe extern "C" fn()
         __pthread_once(flag, run);
     }
 }
+verus! {
+/// # Safety
+/// Lend a writable native mutex with no concurrent users.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn mtx_init(m: *mut Mutex, flags: i32) -> i32 {
-    let kind = flavor(flags);
-    result(
-        unsafe { super::pthread_mutex_init(m, &raw const kind) },
-        false,
-        false,
-    )
+#[unsafe(link_section = ".text.velc.mtx_init")]
+unsafe extern "C" fn mtx_init(m: *mut [u32; 10], flags: i32,
+    Tracked(slot): Tracked<&mut PointsTo<[u32; 10]>>) -> (r: i32)
+    requires old(slot).ptr() == m,
+    ensures r == 0, final(slot).ptr() == m, final(slot).is_init(),
+        final(slot).value() == super::mutex_init_image((flags & 1i32) as u32),
+{
+    super::init_mutex(m, flavor(flags), Tracked(slot));
+    0
+}
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn mtx_lock(m: *mut Mutex) -> i32 {

@@ -4115,7 +4115,6 @@
       "cnd_broadcast",
       "cnd_init",
       "cnd_signal",
-      "mtx_init",
       "mtx_lock",
       "mtx_timedlock",
       "mtx_trylock",
@@ -4124,7 +4123,6 @@
       "pthread_cond_init",
       "pthread_cond_signal",
       "pthread_mutex_destroy",
-      "pthread_mutex_init",
       "pthread_mutex_lock",
       "pthread_mutex_timedlock",
       "pthread_mutex_trylock"
@@ -4281,6 +4279,22 @@
     "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the final releasing exchange returns storage; a quiescent destroy can recover it before an earlier wake. The condition adapters pass the original pointer to this release; the proof requires the same mapping and provenance and does not cover reacquisition. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
     "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
     "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. The checked POSIX nonowner refusal requires both its fresh-load evidence and an arranged loan of the unique Last; the proof does not obtain that loan from a live pointer, including on a freshly initialized unlocked mutex. Progress is proved of the model only; the shared sequence is 32-bit."
+  },
+  {
+    "symbols": ["pthread_mutex_init"],
+    "classification": "checked-logic",
+    "anchors": ["wait::pthread_mutex_init", "wait::mutex_kind", "wait::init_mutex"],
+    "property": "Checks the native attribute, returns the exact rejection code without a write, or writes the native kind and zeroes the rest of the mutex before returning zero.",
+    "trust": "Nullable readable native attribute word; only success borrows the disjoint writable native mutex. Linux LP64 object and atomic layout, erased argument ABI.",
+    "remaining": "Does not establish the lifetime or logical ownership of the object in later lock calls."
+  },
+  {
+    "symbols": ["mtx_init"],
+    "classification": "checked-logic",
+    "anchors": ["wait::c11::mtx_init", "wait::c11::flavor", "wait::init_mutex"],
+    "property": "Initializes the native mutex with the C11 recursion bit and zeroes the remaining words, returning thrd_success.",
+    "trust": "One writable native mutex with no concurrent users, Linux LP64 object and atomic layout, erased argument ABI.",
+    "remaining": "Does not establish the lifetime or logical ownership of the object in later lock calls."
   },
   {
     "symbols": [
