@@ -64,16 +64,16 @@ def query(z3, arch, code):
 
 
 def verified_bytes(image, arch):
-    member, body, offset, code = locate(image, arch, SYMBOL)
+    member, offset, code = locate(image, arch, SYMBOL)
     found = hashlib.sha256(code).hexdigest()
     if found != PINS[arch]:
         raise ValueError(f"{SYMBOL} hash changed: expected {PINS[arch]}, got {found}")
-    return member, body, offset, code
+    return member, offset, code
 
 
 def check(path, arch, z3):
     image = path.read_bytes()
-    member, body, offset, code = verified_bytes(image, arch)
+    member, at, code = verified_bytes(image, arch)
     result, trap = query(z3, arch, code)
     if result != "unsat":
         raise ValueError(f"{SYMBOL}: expected UNSAT, got {result!r}")
@@ -94,7 +94,6 @@ def check(path, arch, z3):
     # Keep the byte range and symbol size fixed. The x86 alternative MOV is
     # two bytes longer, so use the wrong number for that artifact mutation.
     replacement = wrong if arch == "x86_64" else equivalent
-    at = image.index(body) + offset
     altered = image[:at] + replacement + image[at + len(code):]
     try:
         verified_bytes(altered, arch)

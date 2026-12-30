@@ -71,10 +71,10 @@ def function(image, machine, name):
 def locate(image, arch, symbol):
     name = symbol.encode("ascii")
     if image.startswith(b"!<arch>\n"):
-        files, _ = members(image)
+        files, _ = members(image, with_offsets=True)
     else:
-        files = [("ELF", image)]
-    hits = [(label, body, at, code) for label, body in files if name + b"\0" in body
+        files = [("ELF", image, 0)]
+    hits = [(label, origin + at, code) for label, body, origin in files if name + b"\0" in body
             for at, code, _ in function(body, MACHINE[arch], name)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
@@ -105,7 +105,7 @@ def layout_controls():
         return (head + load).ljust(text_at, b"\0") + text + strings + symbols + sections
 
     for kind in (1, 3):
-        if locate(fixture(kind), arm, name)[3] != code:
+        if locate(fixture(kind), arm, name)[2] != code:
             raise ValueError("ELF layout control lost its positive case")
     for image, reason in (
         (fixture(1, skip=1), "misaligned AArch64 instruction range"),
@@ -122,4 +122,16 @@ def layout_controls():
                 raise
         else:
             raise ValueError(f"ELF layout control was accepted: {reason}")
-    print("ELF layout controls: wrong AArch64 alignment, PT_LOAD permissions, coverage and offset refused")
+    # A copy of the member's bytes in metadata must not be mistaken for
+    # the actual member payload when a byte-control mutates the archive.
+    def record(name, data):
+        header = name.ljust(48) + str(len(data)).ljust(10) + "`\n"
+        return header.encode() + data + b"\n" * (len(data) % 2)
+
+    obj = fixture(1)
+    prefix = b"!<arch>\n" + record("/", bytes(4)) + record("//", obj)
+    archive = prefix + record("entry.o/", obj)
+    _, at, found = locate(archive, arm, name)
+    if at != len(prefix) + 60 + 4096 or archive[at:at + len(found)] != code:
+        raise ValueError("archive control did not identify the real member file offset")
+    print("ELF layout controls: wrong AArch64 alignment, PT_LOAD permissions, coverage and offset refused; real archive offset found")

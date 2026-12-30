@@ -100,6 +100,46 @@ named query; the prefix-mask mutant also invalidates loop initialization.
 A same-size artifact mutation must independently fail SHA-256. This is not
 an independent check of the decoder/ISA model or of the compiler in general.
 
+## Emitted AArch64 `strlen`
+
+```sh
+python3 verification/asm/pages.py --z3 "$VERUS/z3"
+python3 verification/asm/strlen_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The check compares the normal path with the same first-NUL contract as the
+x86-64 entry. I14 bounds the string by `isize::MAX` bytes. The model quantifies
+over all starting 64-bit addresses, stable strings with first-NUL index below
+2^63 and a representable address for that index, and arbitrary 128-bit load
+images consistent with such a string. I16 is still needed to actually read
+extra lanes. SHA-256 covers the whole 396-byte symbol (99 instructions),
+including fallback bytes not used under this premise.
+
+- The prefix aligns down the first address. `CMEQ`, `SHRN` and `FMOV` produce
+  one four-bit mark per byte. `LSRV` drops all marks before the input pointer;
+  `RBIT`/`CLZ` and the subsequent shift produce the position relative to that
+  pointer. The SAT query checks against an independent byte-at-a-time search
+  through the suffix, and checks that a miss establishes the loop's first
+  aligned index, not past the first NUL.
+- At the vector loop cutpoint the index is at most the first-NUL index, and
+  its address is aligned. Every possible block is compared with a bytewise
+  search. A hit reaches the scalar check with the exact index. A miss advances
+  by 16, still aligned and not past the first NUL. `CMN` and `B.LO` necessarily
+  take the back edge on a miss under I14; their exceptional fallthrough need
+  not be executed by this model. Both vector load sites use the page lemma.
+- The scalar join with the exact index cannot take its exceptional `B.HI`.
+  The first scalar load reads the same zero from the stable string, and `CBZ`
+  reaches the one modeled return. Offsets and targets of all branches in
+  these fragments are checked against the actual encodings.
+
+Composition uses the increasing index invariant, not a finite loop unroll.
+Neither other fallback paths nor strings outside the stated premises are
+proved. The modeled paths make no data stores, do not change SP or x30, and
+write only caller-clobbered registers (including V0) and NZCV. The controls
+change the alignment mask, loop step, and the final load displacement; each
+must give SAT for its respective query and its changed artifact must fail the
+byte pin.
+
 ## `vfork` on x86-64 and AArch64
 
 ```sh
