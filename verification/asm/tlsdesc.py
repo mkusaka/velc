@@ -299,8 +299,10 @@ def check(path, arch, z3):
     controls = ((3, 8), (25, 8), (193, 16)) if arch == "x86_64" else ((1, 4), (33, 4), (185, 128))
     for i, (at, bit) in enumerate(controls):
         one, two = (flip(small, at, bit), big) if i == 0 else (small, flip(big, at, bit))
-        if solve(arch, one, two, z3)[i] != "sat":
-            raise ValueError(f"wrong TLS version {i} did not give SAT for its contract")
+        expected = ["sat" if i == j else "unsat" for j in range(3)]
+        actual = solve(arch, one, two, z3)
+        if actual != expected:
+            raise ValueError(f"wrong TLS version {i}: expected {expected}, got {actual}")
         changed = flip(image, (a if i == 0 else b) + at, bit)
         try:
             _, one, _, two, _ = linked(changed, arch)

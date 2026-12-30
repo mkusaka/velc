@@ -338,7 +338,8 @@ file-backed executable targets. It also checks both spellings of
 cleared for the canonical hash.
 
 The reference is musl 1.2.6 `src/signal/{x86_64,aarch64}/sigsetjmp.s`.
-On x86-64 the no-mask branch is tested first in velc and last in musl.
+On x86-64 both test the no-mask flag first. Only musl's jump stub is at
+the end.
 The nonzero path uses a different capture sequence:
 
 | x86-64 musl | x86-64 velc |
@@ -390,8 +391,9 @@ value and signal-mask operation, and a still-live same-thread context at
 resume, are premises, not kernel properties of this check.
 
 Wrong no-mask branch, context store or continuation, saved return-PC load,
-and result-argument register must give SAT in their named queries. The same
-wrong bytes must fail the DSO hash, and an actual changed linked displacement
+and result-argument register must match their full expected SAT/UNSAT vectors.
+The AArch64 wrong store and wrong argument each affect capture and resume.
+The same wrong bytes must fail the DSO hash, and a changed linked displacement
 in either entry must fail branch resolution before hashing.
 
 ## TLS descriptor resolvers
@@ -464,9 +466,9 @@ state. Arithmetic flags are not preserved there. AArch64 keeps NZCV and all
 128-bit Q registers, not scalable extension state. Correctness of the
 helper, dynamic TLS allocation, descriptor publication, ordinary accessible
 thread memory and the architecture's thread-pointer mechanism are premises.
-The tests require SAT from a wrong static offset, warm data offset and cold
-reload offset, and reject the corresponding changed artifact hashes and a
-wrong linked helper call.
+A wrong static offset, warm data offset or cold reload offset must give SAT
+in its own query and UNSAT in the other two. The check also rejects the
+corresponding changed artifact hashes and a wrong linked helper call.
 
 ## Cancellable syscall assembly gate
 

@@ -300,12 +300,14 @@ def check(archive, dso, arch, z3):
         if name == SAVE:
             if prove(arch, code, plain, z3) != ["unsat"] * 3:
                 raise ValueError("sigsetjmp continuation violates its contract")
-            controls = (((3, 1, 0), (58, 1, 1), (76, 8, 2), (81, 0x10, 2)) if arch == "x86_64"
-                        else ((3, 1, 0), (13, 4, 1), (33, 4, 2), (26, 2, 2)))
-            for off, bit, point in controls:
+            controls = (((3, 1, (0,)), (58, 1, (1,)), (76, 8, (2,)), (81, 0x10, (2,))) if arch == "x86_64"
+                        else ((3, 1, (0,)), (13, 4, (1, 2)), (33, 4, (2,)), (26, 2, (1, 2))))
+            for off, bit, failures in controls:
                 wrong = flip(code, off, bit)
-                if prove(arch, wrong, plain, z3)[point] != "sat":
-                    raise ValueError(f"sigsetjmp control at +{off:#x} did not give SAT in the named query")
+                expected = ["sat" if i in failures else "unsat" for i in range(3)]
+                actual = prove(arch, wrong, plain, z3)
+                if actual != expected:
+                    raise ValueError(f"sigsetjmp control at +{off:#x}: expected {expected}, got {actual}")
                 must_fail(lambda: check_hash(arch, name, linked(flip(linked_image, at + off, bit), arch, name)[2]),
                           "canonical code changed")
             print(f"{arch}: sigsetjmp branch/capture/resume UNSAT; four wrong versions SAT and artifact hash refused")
