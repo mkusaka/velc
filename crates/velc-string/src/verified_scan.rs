@@ -3,11 +3,13 @@
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
 #[cfg(target_arch = "aarch64")]
 use super::length::quiet16 as scan_quiet16;
-use super::length::{length as scan_length, observe as scan_observe, skip_quiet as scan_skip_quiet};
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use super::length::{in_page, loadable, quiet};
+use super::length::{
+    length as scan_length, observe as scan_observe, skip_quiet as scan_skip_quiet,
+};
 #[cfg(verus_keep_ghost)]
 use super::length::{no_match, within};
 #[cfg(target_arch = "aarch64")]
