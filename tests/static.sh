@@ -310,7 +310,8 @@ for module in $modules; do
             echo 'PASS pthread attributes: empty, custom and capped GNU_STACK requests' ;;
         jump)
             grep -Fxq 'guarded jump contexts and masks passed' "$out/velc.stdout"
-            readelf -Ws "$core/velc_c.o" | grep -Eq 'FUNC +GLOBAL +HIDDEN +[0-9]+ +__sigsetjmp_tail$' ;;
+            # Drain the enlarged symbol table so pipefail doesn't turn a match into SIGPIPE.
+            readelf -Ws "$core/velc_c.o" | grep -E 'FUNC +GLOBAL +HIDDEN +[0-9]+ +__sigsetjmp_tail$' >/dev/null ;;
         temp)
             for impl in velc musl; do
                 denied="$scratch/temp-$impl-denied"
