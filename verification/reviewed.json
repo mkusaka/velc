@@ -1986,7 +1986,7 @@
     "sha256": "65fc7bde68411cf2daaebae8c092eb637891e39c967c2472b1051dfef6eda36d"
   },
   "crates/velc-gamma/src/standalone.rs": {
-    "sha256": "5ffd0df339f083c8ea135cd26daeeed05238c5aae8a872eba679aa1ec123c45a"
+    "sha256": "0d06c6dec5a923788043a1985794c461a0af9cd0541a030af4f011f8994b1da6"
   },
   "crates/velc-gamma80/LICENSE-GAMMA80": {
     "sha256": "49515d6f49a01c0474a539178c6b70d935d4048cdd62fa9f7a79f63fcffadcd8"
@@ -9421,10 +9421,10 @@
     "sha256": "00390e5c5df237c9d0301b9f0d7d5187f62cd6b743c27659d249fe90da7b11d7"
   },
   "verification/coverage.json": {
-    "sha256": "e799ae5491e44caa5435dedbec26db079c8618a09f0aa3bfedde5556f2879441"
+    "sha256": "36fbce2d3040aa449778a39df12f474a1266dcb37f043f1fc896ba73e004e1b4"
   },
   "verification/coverage.py": {
-    "sha256": "3122e4a1fae7b572f66629bb723a0eda36232c6a8f4a3d62fb8e134a5b8b22ce"
+    "sha256": "98edec0bb64abc4d18119b78c1a4df58bba86ab95c4c3b87b7148de3494fc147"
   },
   "verification/entries.py": {
     "sha256": "aa8eb3bafcae4baa36464abf513f9573a5df28e81114496a87f1b68b0866adf1"
