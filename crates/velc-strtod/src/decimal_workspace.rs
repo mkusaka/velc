@@ -128,18 +128,13 @@ impl Power {
             let mut a = 0u64;
             if i >= aoff {
                 let mut radix = 1;
-                for _ in 0..9 {
-                    let mut byte = b'0';
-                    while ptr != 0 {
-                        ptr -= 1;
-                        let ch = s.get_byte(ptr);
-                        if ch != b'.' {
-                            byte = ch;
-                            break;
-                        }
+                while ptr != 0 && radix < BASE as u64 {
+                    ptr -= 1;
+                    let byte = s.get_byte(ptr);
+                    if byte != b'.' {
+                        a += u64::from(byte - b'0') * radix;
+                        radix *= 10;
                     }
-                    a += u64::from(byte - b'0') * radix;
-                    radix *= 10;
                 }
                 a += xcarry;
                 xcarry = a / (BASE as u64);
