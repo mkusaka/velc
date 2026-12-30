@@ -55,7 +55,9 @@ translate
 cp "$here/mb-marker.lean" Check.lean
 prove "$tmp/Check.lean" | tee axioms.log
 # Permit only Lean's standard foundations in the proved theorem.
-grep -Ex "'packed_marker' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+for theorem in packed_marker packed_value; do
+    grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+done
 python3 - <<'PY'
 from pathlib import Path
 p = Path('Check.lean')
