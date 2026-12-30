@@ -123,6 +123,9 @@ for group in "${groups[@]}"; do
         background suite malloc-names python3 tests/malloc-names/run.py --musl "$musl" --velc "$lib" --out "$work/malloc-names"
         background suite namespace python3 tests/namespace/own.py --musl "$musl" --velc "$lib" --out "$log/namespace.json"
         suite driver bash $t/driver/check.sh "$work/sdk" ;;
+    paired-strings)
+        export MUSL=$musl SDK=$work/sdk REFS=$refs VERUS=$verus
+        bash tests/strings/paired.sh || failed=1 ;;
     base)
         # Run the timing-sensitive cases before starting any parallel suites.
         suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl"
