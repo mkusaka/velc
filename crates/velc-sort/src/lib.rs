@@ -437,7 +437,7 @@ impl Sort {
 }
 
 /// The two elements change places.
-#[inline]
+#[inline(always)]
 fn exchange_bytes(s:&Sort,a:usize,b:usize,Tracked(rows):Tracked<&mut Map<int,Cells<Raw>>>)
     requires a<s.n,b<s.n,s.valid(), s.holds(*old(rows),a as int), s.holds(*old(rows),b as int),
     ensures s.holds(*final(rows),a as int), s.holds(*final(rows),b as int),
@@ -481,6 +481,18 @@ fn exchange_bytes(s:&Sort,a:usize,b:usize,Tracked(rows):Tracked<&mut Map<int,Cel
     }
 }
 
+#[inline(never)]
+fn exchange_wide(s:&Sort,a:usize,b:usize,Tracked(rows):Tracked<&mut Map<int,Cells<Raw>>>)
+    requires a<s.n,b<s.n,s.valid(), s.holds(*old(rows),a as int), s.holds(*old(rows),b as int),
+    ensures s.holds(*final(rows),a as int), s.holds(*final(rows),b as int),
+        s.element(*final(rows),a as int)==s.element(*old(rows),b as int),
+        s.element(*final(rows),b as int)==s.element(*old(rows),a as int),
+        forall |i:int| i!=a && i!=b ==> #[trigger] final(rows).dom().contains(i)==old(rows).dom().contains(i)
+            && final(rows)[i]==old(rows)[i],
+{
+    exchange_bytes(s, a, b, Tracked(rows));
+}
+
 #[inline]
 unsafe fn exchange(s:&Sort,a:usize,b:usize,input:Tracked<Model>)->(r:Tracked<Model>)
     requires a<s.n,b<s.n,s.valid(),tied(*s,input@),
@@ -494,7 +506,12 @@ unsafe fn exchange(s:&Sort,a:usize,b:usize,input:Tracked<Model>)->(r:Tracked<Mod
         reveal(tied);
         assert(s.row(before.rows,a as int,before.p[a as int]) && s.row(before.rows,b as int,before.p[b as int]));
     }
-    exchange_bytes(s,a,b,Tracked(&mut rows));
+    // Keep the four-byte exchange inline without repeating the general copy loops.
+    if s.size==4 {
+        exchange_bytes(s,a,b,Tracked(&mut rows));
+    } else {
+        exchange_wide(s,a,b,Tracked(&mut rows));
+    }
     let tracked m;
     proof {
         m=Model { v:exchanged(before.v,a as int,b as int), p:exchanged(before.p,a as int,b as int), rows };
@@ -1322,7 +1339,8 @@ unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
 ///
 /// # Safety
 /// As for `lend_valued`, and `cmp` is a function that writes no element.
-#[inline(always)]
+// Keep one engine behind the two distinct archive entries.
+#[inline(never)]
 unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8)
     requires n*size<=isize::MAX ==> lendable(base,n*size),
 {
@@ -1458,12 +1476,13 @@ pub unsafe extern "C" fn bsearch(key: K, base: K, n: usize, size: usize, cmp: Co
 }
 
 unsafe extern "C" fn compare_bridge(a: K, b: K, ctx: P) -> i32 {
-    let c = unsafe { *ctx.cast::<Compare>() };
+    // qsort passes the function pointer itself as opaque context.
+    let c = unsafe { core::mem::transmute::<P, Compare>(ctx) };
     unsafe { c(a, b) }
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn qsort(base: P, n: usize, size: usize, cmp: Compare) {
-    let ctx = core::ptr::from_ref(&cmp).cast_mut().cast();
+    let ctx = (cmp as *const c_void).cast_mut();
     unsafe { __qsort_r(base, n, size, compare_bridge, ctx) }
 }

@@ -993,23 +993,26 @@ unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usi
 
 /// Skip positions where the needle byte at gap cannot match.
 #[inline(always)]
-unsafe fn first_start(hay:*const u8, needle:*const u8, gap:usize, fold:bool, binary:bool,
+unsafe fn first_start(hay:*const u8, needle:*const u8, gap:usize, n:usize, fold:bool, binary:bool,
                       Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw), gap<raw.len(), !binary ==> ztext(text(hraw,fold)) && hraw.len()<=usize::MAX
+    requires mh.shows(hay, hraw), mn.shows(needle, raw), gap<raw.len(), binary ==> n==hraw.len(),
+        !binary ==> ztext(text(hraw,fold)) && hraw.len()<=usize::MAX
     ensures r<=hraw.len(), excluded(text(hraw,fold),text(raw,fold),r as int), !binary ==> r<hraw.len(),
         !binary && !fold && gap==0 ==> hraw[r as int]==0 || hraw[r as int]==raw[0]
 {
-    if fold || binary { return 0; }
-    proof { string_view(hraw); }
-    // SAFETY: gap is in the needle and the haystack is a string.
+    if fold || (cfg!(target_arch="aarch64") && binary) { return 0; }
+    // A binary zero merely stops this filter; Two-Way still checks it as data.
+    let limit=if binary { n } else { usize::MAX };
+    proof { if !binary { string_view(hraw); } }
+    // SAFETY: gap is in the needle; limit bounds the scan unless a NUL is promised.
     unsafe {
         let key=observe(needle,gap,Tracked(mn), Ghost(raw));
-        let end=super::verified_scan::skip_quiet::<true>(hay,0,usize::MAX,key,Tracked(mh), Ghost(hraw));
+        let end=super::verified_scan::skip_quiet::<true>(hay,0,limit,key,Tracked(mh), Ghost(hraw));
         let r=end.saturating_sub(gap);
         proof {
             let h=text(hraw,fold);
             let v=text(raw,fold);
-            if end==hraw.len() { assert(hraw[hraw.len()-1]!=0); }
+            if !binary && end==hraw.len() { assert(hraw[hraw.len()-1]!=0); }
             assert forall |i:int| 0<=i<r implies !(#[trigger] occurs(h,v,i)) by {
                 if occurs(h,v,i) {
                     assert(h[i+gap]==v[gap as int]);
@@ -1085,7 +1088,7 @@ unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     ensures answer(text(a,false),text(b,false),r.value),0<=r.pairs@<=a.len()
 {
     // SAFETY: use the last needle byte to skip runs of the first byte.
-    let start=unsafe { first_start(hay,needle,m-1,false,false,Tracked(mh),Ghost(a),Tracked(mn),Ghost(b)) };
+    let start=unsafe { first_start(hay,needle,m-1,0,false,false,Tracked(mh),Ghost(a),Tracked(mn),Ghost(b)) };
     let ghost h=text(a,false);
     let ghost v=text(b,false);
     if m==1 {
@@ -1160,10 +1163,12 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
         proof { exhausted(h,v,0); }
         return Counted {value:None, pairs:Ghost(0int)};
     }
-    #[cfg(target_arch = "x86_64")]
-    let mut pos=0usize;
-    #[cfg(target_arch = "aarch64")]
-    let mut pos=unsafe { first_start(hay,needle,0,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
+    let gap=if cfg!(target_arch="x86_64") { m-1 } else { 0 };
+    let mut pos=unsafe { first_start(hay,needle,gap,n,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
+    if binary && pos>n-m {
+        proof { exhausted(h,v,pos as int); }
+        return Counted {value:None,pairs:Ghost(0int)};
+    }
     let mut known=if binary { 0 } else { pos };
     #[cfg(target_arch = "aarch64")]
     if !binary && !fold {

@@ -287,8 +287,8 @@ __pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!pointer-call 
 __pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::uncached_tid velc_wait::wait_point velc_wait::wait_word velc_wait::wake_at
 __pthread_create	aarch64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
 __pthread_create	x86_64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
-__pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping
-__pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping
+__pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
+__pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
 __pthread_join	aarch64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __pthread_join	x86_64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
 __pthread_key_atfork	aarch64	velc_c	code	-	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
@@ -327,8 +327,8 @@ __pthread_testcancel	aarch64	thread	code	pthread_testcancel	__velc_cancel_checkp
 __pthread_testcancel	x86_64	thread	code	pthread_testcancel	__velc_cancel_checkpoint
 __ptsname_r	aarch64	termios	code	ptsname_r	!system-call memcpy
 __ptsname_r	x86_64	termios	code	ptsname_r	!system-call memcpy
-__qsort_r	aarch64	core	code	qsort_r	!pointer-call
-__qsort_r	x86_64	core	code	qsort_r	!pointer-call
+__qsort_r	aarch64	core	code	qsort_r	!pointer-call velc::sort::sort_array
+__qsort_r	x86_64	core	code	qsort_r	!pointer-call velc::sort::sort_array
 __res_mkquery	aarch64	net	code	res_mkquery	clock_gettime memcpy
 __res_mkquery	x86_64	net	code	res_mkquery	clock_gettime memcpy memset
 __res_send	aarch64	resolver	code	res_send	!pointer-call !system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
@@ -452,21 +452,21 @@ __velc_cancel_exit	aarch64	velc_thread	data	-	-
 __velc_cancel_exit	x86_64	velc_thread	data	-	-
 __velc_cancel_lease_fork_child	aarch64	runtime	data	-	-
 __velc_cancel_lease_fork_child	x86_64	runtime	data	-	-
-__velc_cancel_lease_self	aarch64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK
-__velc_cancel_lease_self	x86_64	thread	code	-	!system-call _Exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK
+__velc_cancel_lease_self	aarch64	thread	code	-	!system-call __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::restore
+__velc_cancel_lease_self	x86_64	thread	code	-	!system-call __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::restore
 __velc_cancel_mode_metadata	aarch64	thread	code	__pthread_setcancelstate pthread_setcancelstate	-
 __velc_cancel_mode_metadata	x86_64	thread	code	__pthread_setcancelstate pthread_setcancelstate	-
 __velc_cancel_post_self	aarch64	thread	code	-	__velc_cancel_exit velc_thread_unit::cancel_modes::finish_cancelled
 __velc_cancel_post_self	x86_64	thread	code	-	__velc_cancel_exit velc_thread_unit::cancel_modes::finish_cancelled
-__velc_cancel_request_ticket	aarch64	thread	code	-	!system-call _Exit __velc_cancel_exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::cancel_modes::finish_cancelled
-__velc_cancel_request_ticket	x86_64	thread	code	-	!system-call _Exit __velc_cancel_exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::cancel_modes::finish_cancelled
+__velc_cancel_request_ticket	aarch64	thread	code	-	!system-call __velc_cancel_exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::cancel_modes::finish_cancelled velc_thread_unit::restore
+__velc_cancel_request_ticket	x86_64	thread	code	-	!system-call __velc_cancel_exit __velc_cancel_lease_fork_child velc_lock::sleeping::wait velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::cancel_modes::finish_cancelled velc_thread_unit::restore
 __velc_cancel_return	x86_64	thread	code	-	!system-call
 __velc_cancel_test_metadata	aarch64	thread	code	-	-
 __velc_cancel_test_metadata	x86_64	thread	code	-	-
 __velc_cancel_type_metadata	aarch64	thread	code	-	-
 __velc_cancel_type_metadata	x86_64	thread	code	-	-
-__velc_child_start	aarch64	thread	code	-	!pointer-call !system-call _Exit __pthread_exit velc_thread_unit::exit_task
-__velc_child_start	x86_64	thread	code	-	!pointer-call !system-call _Exit __pthread_exit velc_thread_unit::exit_task
+__velc_child_start	aarch64	thread	code	-	!pointer-call !system-call __pthread_exit velc_thread_unit::exit_task velc_thread_unit::restore
+__velc_child_start	x86_64	thread	code	-	!pointer-call !system-call __pthread_exit velc_thread_unit::exit_task velc_thread_unit::restore
 __velc_civil_utc_name	aarch64	civil	code	-	-
 __velc_civil_utc_name	x86_64	civil	code	-	-
 __velc_classify80	x86_64	velc_c	code	-	-
@@ -795,8 +795,8 @@ __velc_thread_allocate	aarch64	runtime	code	-	!system-call __velc_tls_images vel
 __velc_thread_allocate	x86_64	runtime	code	-	!system-call __velc_tls_images velc_runtime::runtime::TLS_TEMPLATE velc_runtime::runtime::populate_at
 __velc_thread_launch	aarch64	thread	code	-	!system-call __velc_child_start
 __velc_thread_launch	x86_64	thread	code	-	!system-call __velc_child_start
-__velc_thread_renew	aarch64	thread	code	-	!system-call _Exit __velc_tls_reset __velc_tsd_destructors
-__velc_thread_renew	x86_64	thread	code	-	!system-call _Exit __velc_tls_reset __velc_tsd_destructors
+__velc_thread_renew	aarch64	thread	code	-	!system-call __velc_tls_reset __velc_tsd_destructors velc_thread_unit::restore
+__velc_thread_renew	x86_64	thread	code	-	!system-call __velc_tls_reset __velc_tsd_destructors velc_thread_unit::restore
 __velc_threads_enter	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_enter	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
@@ -1403,9 +1403,9 @@ epoll_wait	x86_64	event	code	-	epoll_pwait
 erand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
 erand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 erf	aarch64	erf	code	-	exp
-erf	x86_64	erf	code	-	exp
+erf	x86_64	erf	code	-	velc_erf::tail64
 erfc	aarch64	erf	code	-	exp
-erfc	x86_64	erf	code	-	exp
+erfc	x86_64	erf	code	-	velc_erf::tail64
 erfcf	aarch64	erf	code	-	expf
 erfcf	x86_64	erf	code	-	expf
 erfcl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow erfc
@@ -1963,7 +1963,7 @@ getwchar_unlocked	x86_64	stdio	code	getwchar	__velc_stdin_data fgetwc
 getxattr	aarch64	xattr	code	-	!system-call __errno_location
 getxattr	x86_64	xattr	code	-	!system-call __errno_location
 glob	aarch64	glob	code	-	!pointer-call __errno_location closedir fnmatch free malloc memcpy memset qsort readdir realloc strlen velc_glob::home velc_glob::order velc_glob::tree::visit
-glob	x86_64	glob	code	-	!pointer-call __errno_location closedir fnmatch free malloc memcpy memset qsort readdir realloc strlen velc_glob::home velc_glob::order velc_glob::tree::visit
+glob	x86_64	glob	code	-	!pointer-call __errno_location closedir fnmatch free malloc memcpy memset qsort readdir realloc strlen velc_glob::home velc_glob::lists::append_match velc_glob::lists::discard_matches velc_glob::order velc_glob::tree::visit
 globfree	aarch64	glob	code	-	free
 globfree	x86_64	glob	code	-	free
 gmtime	aarch64	civil	code	-	__errno_location velc_civil::SAVED_TM velc_civil::tm_at
@@ -2002,8 +2002,8 @@ hypotf	aarch64	core	code	-	-
 hypotf	x86_64	core	code	-	-
 hypotl	aarch64	quad	code	-	velc_quad::basic::hypot
 hypotl	x86_64	hypot80	code	-	__fpclassifyl sqrtl velc_hypot80::rank80
-iconv	aarch64	iconv	code	-	__errno_location memcpy velc_iconv::cells::gb_linear velc_iconv::cells::hangul velc_iconv::cells::sjis_cell velc_iconv::iconv::{closure#1} velc_iconv::pages::BIG5 velc_iconv::pages::GB18030 velc_iconv::pages::HKSCS velc_iconv::pages::HKSCS_HIGH velc_iconv::pages::JIS0208 velc_iconv::pages::KSC velc_iconv::pages::PAGES velc_iconv::unlisted::<190:usize>
-iconv	x86_64	iconv	code	-	__errno_location memcpy velc_iconv::cells::gb_linear velc_iconv::cells::hangul velc_iconv::cells::sjis_cell velc_iconv::iconv::{closure#1} velc_iconv::pages::BIG5 velc_iconv::pages::GB18030 velc_iconv::pages::HKSCS velc_iconv::pages::HKSCS_HIGH velc_iconv::pages::JIS0208 velc_iconv::pages::KSC velc_iconv::pages::PAGES velc_iconv::unlisted::<190:usize>
+iconv	aarch64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES
+iconv	x86_64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES
 iconv_close	aarch64	iconv	code	-	__errno_location free
 iconv_close	x86_64	iconv	code	-	__errno_location free
 iconv_open	aarch64	iconv	code	-	__errno_location malloc strlen velc_iconv::kind
@@ -2770,8 +2770,8 @@ pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!pointer-call !syst
 pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
 pthread_equal	aarch64	thread	code	__velc_equal thrd_equal	-
 pthread_equal	x86_64	thread	code	__velc_equal thrd_equal	-
-pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping
-pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping
+pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
+pthread_exit	x86_64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
 pthread_getaffinity_np	aarch64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getaffinity_np	x86_64	thread_meta	code	-	!system-call _Exit __velc_self memset velc_lock::sleeping::wait
 pthread_getattr_default_np	aarch64	velc_c	code	-	velc_thread::attributes::live_defaults
@@ -2944,10 +2944,10 @@ pwritev	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc
 pwritev	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 pwritev2	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate writev
 pwritev2	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate writev
-qsort	aarch64	core	code	-	!pointer-call
-qsort	x86_64	core	code	-	!pointer-call
-qsort_r	aarch64	core	code	__qsort_r	!pointer-call
-qsort_r	x86_64	core	code	__qsort_r	!pointer-call
+qsort	aarch64	core	code	-	!pointer-call velc::sort::compare_bridge velc::sort::sort_array
+qsort	x86_64	core	code	-	!pointer-call velc::sort::compare_bridge velc::sort::sort_array
+qsort_r	aarch64	core	code	__qsort_r	!pointer-call velc::sort::sort_array
+qsort_r	x86_64	core	code	__qsort_r	!pointer-call velc::sort::sort_array
 quick_exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::loaded::STARTING
 quick_exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
 quotactl	aarch64	sysadmin	code	-	!system-call __errno_location
@@ -3395,7 +3395,7 @@ strcoll_l	x86_64	core	code	__strcoll_l	-
 strcpy	aarch64	core	code	-	-
 strcpy	x86_64	core	code	-	velc::strings::verified_copy::copy_string
 strcspn	aarch64	core	code	-	-
-strcspn	x86_64	core	code	-	-
+strcspn	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strdup	aarch64	velc_c	code	-	malloc memcpy
 strdup	x86_64	velc_c	code	-	malloc memcpy
 strerror	aarch64	core	code	-	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
@@ -3433,17 +3433,17 @@ strndup	x86_64	velc_c	code	-	malloc memcpy
 strnlen	aarch64	core	code	-	-
 strnlen	x86_64	core	code	-	-
 strpbrk	aarch64	core	code	-	-
-strpbrk	x86_64	core	code	-	-
+strpbrk	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strptime	aarch64	strptime	code	-	strlen velc_strptime::run
 strptime	x86_64	strptime	code	-	strlen velc_strptime::run
 strrchr	aarch64	core	code	-	-
 strrchr	x86_64	core	code	-	-
 strsep	aarch64	core	code	-	-
-strsep	x86_64	core	code	-	-
+strsep	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strsignal	aarch64	makeshim	code	-	__velc_lctrans
 strsignal	x86_64	makeshim	code	-	__velc_lctrans
 strspn	aarch64	core	code	-	-
-strspn	x86_64	core	code	-	-
+strspn	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strstr	aarch64	core	code	-	velc::strings::verified_find::long_string
 strstr	x86_64	core	code	-	velc::strings::verified_find::long_string velc::strings::verified_find::short_string
 strtod	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::text
@@ -3457,9 +3457,9 @@ strtof_l	x86_64	strtod	code	__strtof_l	velc_strtod::float_parse::convert
 strtoimax	aarch64	intparse	code	__strtoimax_internal	velc_intparse::convert::<true:bool>
 strtoimax	x86_64	intparse	code	__strtoimax_internal	velc_intparse::convert::<true:bool>
 strtok	aarch64	core	code	-	strtok_r velc::strings::compatibility::TOKEN
-strtok	x86_64	core	code	-	strtok_r velc::strings::compatibility::TOKEN
+strtok	x86_64	core	code	-	velc::strings::compatibility::TOKEN velc::strings::verified_scan::scan_set
 strtok_r	aarch64	core	code	-	-
-strtok_r	x86_64	core	code	-	-
+strtok_r	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strtol	aarch64	intparse	code	__strtol_internal	velc_intparse::convert::<true:bool>
 strtol	x86_64	intparse	code	__strtol_internal	velc_intparse::convert::<true:bool>
 strtold	aarch64	strtod	code	-	velc_strtod::floatscan::text
