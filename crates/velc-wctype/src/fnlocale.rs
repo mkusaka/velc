@@ -107,15 +107,45 @@ enum Key {
 fn at(p: &[u8], i: usize) -> u8 {
     p.get(i).copied().unwrap_or(0)
 }
-fn special(p: &[u8], i: usize) -> Option<(u8, usize)> {
-    let k = at(p, i + 1);
-    if at(p, i) != b'[' || !matches!(k, b':' | b'.' | b'=') {
-        return None;
-    }
+verus! {
+spec fn named_open(p: Seq<u8>, i: int) -> bool {
+    &&& 0 <= i && i + 1 < p.len()
+    &&& p[i] == b'['
+    &&& (p[i + 1] == b':' || p[i + 1] == b'.' || p[i + 1] == b'=')
+}
+
+spec fn named_end(p: Seq<u8>, i: int, j: int) -> bool {
+    &&& i + 2 <= j && j + 1 < p.len()
+    &&& p[j] == p[i + 1] && p[j + 1] == b']'
+}
+
+#[inline(always)]
+fn special(p: &[u8], i: usize) -> (r: Option<(u8, usize)>)
+    ensures match r {
+        Some((k, j)) => named_open(p@, i as int)
+            && k == p@[i as int + 1] && named_end(p@, i as int, j as int)
+            && forall|a: int| a < j ==> !#[trigger] named_end(p@, i as int, a),
+        None => !named_open(p@, i as int)
+            || forall|a: int| !#[trigger] named_end(p@, i as int, a),
+    },
+{
+    let n = p.len();
+    if i >= n || *caller::at(p, i) != b'[' || n - i < 4 { return None; }
+    let k = *caller::at(p, i + 1);
+    if k != b':' && k != b'.' && k != b'=' { return None; }
     // The name may be empty: `[::]` is complete.
-    let data = p.get(i + 2..)?;
-    let offset = data.windows(2).position(|pair| pair == [k, b']'])?;
-    Some((k, i + 2 + offset))
+    let mut j = i + 2;
+    while j + 1 < n
+        invariant i + 2 <= j < n == p.len(), named_open(p@, i as int), k == p@[i as int + 1],
+            forall|a: int| a < j ==> !#[trigger] named_end(p@, i as int, a),
+        decreases n - j,
+    {
+        if *caller::at(p, j) == k && *caller::at(p, j + 1) == b']' { return Some((k, j)); }
+        assert(!named_end(p@, i as int, j as int));
+        j += 1;
+    }
+    None
+}
 }
 fn set_end(p: &[u8]) -> Option<usize> {
     let mut i = 1;
@@ -222,7 +252,9 @@ fn set(p: &[u8], c: i32, f: i32) -> bool {
             i += n;
             continue;
         }
-        if let Some((kind, j)) = special(p, i) {
+        if at(p, i) == b'['
+            && let Some((kind, j)) = special(p, i)
+        {
             if kind == b':' && class(p.get(i + 2..j).unwrap_or(&[]), c, f) {
                 return !invert;
             }
@@ -537,11 +569,25 @@ fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         s = s.get(j + 1..).unwrap_or(&[]);
     }
 }
+verus! {
 /// # Safety
-/// Both pointers identify complete readable C strings.
+/// Both C strings remain readable and unchanged for the returned views.
+#[inline(always)]
+unsafe fn input_views<'a>(p: *const u8, s: *const u8) -> (r: (&'a [u8], &'a [u8]))
+    requires caller::pointing(p as *mut u8), caller::pointing(s as *mut u8),
+    ensures
+        forall|i: int| 0 <= i < r.0.len() ==> #[trigger] r.0@[i] != 0,
+        forall|i: int| 0 <= i < r.1.len() ==> #[trigger] r.1@[i] != 0,
+{
+    // SAFETY: the caller supplies two live C strings; overlapping reads are allowed.
+    unsafe { (caller::measured(p), caller::measured(s)) }
+}
+}
+/// # Safety
+/// Both pointers identify complete readable C strings that remain unchanged during the call.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn fnmatch(p: *const c_char, s: *const c_char, flags: i32) -> i32 {
-    let a = unsafe { core::ffi::CStr::from_ptr(p) }.to_bytes();
-    let b = unsafe { core::ffi::CStr::from_ptr(s) }.to_bytes();
+    // SAFETY: the C caller supplies both input strings.
+    let (a, b) = unsafe { input_views(p.cast(), s.cast()) };
     i32::from(!run(a, b, flags))
 }
