@@ -3127,7 +3127,7 @@ unsafe fn nowhere(s: *const u8, Tracked(mv): Tracked<&Extent<u8>>)
 {
     let ghost none = Seq::<u8>::empty();
     proof { mv.bytes_of(); assert(crate::caller::place(s as *mut u8, 0) == s as *mut u8); assert(in_page(0x100001usize)); }
-    let _ = unsafe { scan::quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv.read(s, none)), Ghost(none)) };
+    let _ = unsafe { super::length::quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv.read(s, none)), Ghost(none)) };
 }
 
 """ + QUIET),
