@@ -70,6 +70,14 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(x, 1, Release, Tracked(p), Tracked(eyes));
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
+# These calls meet the callee's preconditions. Only the result promise should fail.
+POST_ONLY = [
+    ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
+     "proof{let i=choose|i:int| stop(a,b,usize::MAX,i); assert(stop(b,a,usize::MAX,i));} "
+     "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
+    ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
+    ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
+]
 ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
@@ -433,6 +441,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "let Tracked(_holder) = spin_wait(a, Tracked(inv), Tracked(&mut eyes));",
      "let Tracked(got) = spin_try(a, Tracked(inv), Tracked(&mut eyes)).1; let tracked _holder = got.tracked_unwrap();"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told_spin(got,", "told_spin(!got,"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_init", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_destroy", "{\n    0\n}", "{\n    16\n}"),
     ("thread_sync_extra", "standalone.rs", "pthread_barrier_init", "[0, 0, limit, 0, 0, 0, 0, 0]", "[0, limit, 0, 0, 0, 0, 0, 0]"),
     ("thread_sync_extra", "standalone.rs", "pthread_barrier_init", "return 22;", "return 0;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_unlock", "holder, comer);\n    0", "holder, comer);\n    1"),
@@ -1413,6 +1423,9 @@ ROWS = [
     # A name outside the span, a string without its end, a template that is not as
     # before, and random bytes for another place.
     # The block of lio_listio: its size, its copy of the list, its header, and who frees it.
+    ("aio", "standalone.rs", "aio_return", "*ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result))", "*ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result)) ^ 1"),
+    ("aio", "standalone.rs", "aio_error", "visible_status(field.load(Acquire))", "field.load(Acquire)"),
+    ("aio", "standalone.rs", "visible_status", "\n    raw & 0x7fff_ffff\n", "\n    raw & 0x3fff_ffff\n"),
     ("aio", "list.rs", "finished", "while i < count", "while i <= count"),
     ("aio", "list.rs", "gather", "let size = HEADER + count * 8;", "let size = HEADER + count * 4;"),
     ("aio", "list.rs", "gather", "if start == 0 || start > usize::MAX - size", "if start > usize::MAX - size"),
@@ -1575,8 +1588,8 @@ ROWS = [
     ("crypt", "des.rs", "take", "if ch != 0 {", "if ch != 1 {"),
     ("crypt", "des.rs", "hash", "Line::new()", "Line { bytes: [0; 21], used: 1 }"),
     ("crypt", "des.rs", "nibble", "28 - 4 * place as u32", "28 - 5 * place as u32"),
-    ("crypt", "des.rs", "cipher", "let low = (r >> 17)", "let low = (r >> 16)"),
-    ("crypt", "des.rs", "cipher", "let groups = ((pair >> 8)", "let groups = ((pair >> 9)"),
+    ("crypt", "des.rs", "cipher", "let low = (r >> 25)", "let low = (r >> 24)"),
+    ("crypt", "des.rs", "cipher", "let groups = (pair &", "let groups = ((pair >> 1) &"),
     ("crypt", "des.rs", "gather", "look(bits, from + i,", "look(bits, from + i + 1,"),
     ("crypt", "blowfish.rs", "hash", "if log < least", "if log <= least"),
     ("crypt", "blowfish.rs", "hash", "        if c == 0 {\n            return None;\n        }\n", ""),
@@ -1862,8 +1875,12 @@ ROWS = [
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
-    ("wctype", "fnlocale.rs", "class_name", "at(p, 14), 0,", "at(p, 14), 1,"),
-    ("wctype", "fnlocale.rs", "plain_path", "|| b == b'/' ||", "|| b == b':' ||"),
+    ("wctype", "fnlocale.rs", "class_word", "at(p, base + 2), 0]", "at(p, base + 1), 0]"),
+    ("wctype", "fnlocale.rs", "class_name", "k, l, m, n, o, z]", "k, l, m, n, o, z ^ 1]"),
+    ("wctype", "fnlocale.rs", "plain_tokens", "|| b == stop ||", "|| b == b':' ||"),
+    ("wctype", "fnlocale.rs", "suffix_run", "width + (end - start)", "width + end"),
+    ("wctype", "fnlocale.rs", "simple_range", "Some(hit != invert)", "Some(hit)"),
+    ("wctype", "fnlocale.rs", "ascii_range_letter", "let lower = b | 32;", "let lower = b | 16;"),
     ("wctype", "fnlocale.rs", "literal_prefix", "|| b == b'*' ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "literal_prefix", "c != 0 && c < 128", "c != 0 && c <= 128"),
     ("wctype", "fnlocale.rs", "literal_prefix", "!folding && c != 0", "folding && c != 0"),
@@ -2165,6 +2182,8 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
+    ("core", STRING + "compatibility.rs", "strxfrm", "place_known(d, s, 0, len,", "place_known(d, s, 1, len,"),
+    ("core", STRING + "compatibility.rs", "strxfrm_l", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src))", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest))", "write(d,payload,1,Tracked(&mut *dest))"),
@@ -2285,11 +2304,11 @@ spec"""),
 """ + PUT),
     ("core", STRING + "wide.rs", "copying", "write(d,i,0,", "write(d,i,1,"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,", "write(d,cap,0,"),
-    ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
-     "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
     ("core", STRING + "wide_ops.rs", "materialize", "put(p,search.end,0,", "put(p,search.start,0,"),
     ("core", STRING + "wide.rs", "ptr", "(i as u128)*4u128", "(i as u128)*2u128"),
-    ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,Tracked(ma)", "compare(s,t,0,Tracked(ma)"),
+    *POST_ONLY,
+    ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_add(1),1"),
+    ("core", STRING + "wide.rs", "cmp", "i+=step;", "i+=step+1;"),
     ("core", STRING + "wide.rs", "wcschr", "find::<false>(s,c,Tracked(ma)", "find::<true>(s,c,Tracked(ma)"),
     ("core", STRING + "wide.rs", "forward", "if c==key{return Some(at+k);}", "if c==key{return None;}"),
     ("core", STRING + "wide.rs", "forward", "at+=k;", "at+=k+1;"),
@@ -3524,8 +3543,15 @@ def module(root, path):
     return "::".join(places.pop()) if len(places) == 1 else None
 
 
-def refused(run, path, name, first, last):
+def failed_post(run, path, first, last):
+    return {kind for kind, p, line in REJECTED.findall(run.stderr)
+            if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {"postcondition"}
+
+
+def refused(run, path, row, first, last):
     """The verifier refuses the function: a failed proof, or a right used twice."""
+    if row in POST_ONLY and not failed_post(run, path, first, last):
+        return False
     moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
     if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode:
         return True
@@ -3621,7 +3647,7 @@ def check(row, command, below):
                     [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
-            if (refused(alone(root, scratch), path, name, first, last)
+            if (refused(alone(root, scratch), path, row, first, last)
                     and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
@@ -3630,6 +3656,8 @@ def check(row, command, below):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
+        if row in POST_ONLY and not failed_post(run, path, first, last):
+            return label, "expected only a postcondition failure: " + run.stderr[:300]
         moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
         if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
             return label, None

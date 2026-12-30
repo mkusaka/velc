@@ -41,6 +41,7 @@ GATES = ["__velc_stdio_fork_gate", "__velc_locale_fork_gate", "__velc_gettext_fo
 CASES = [("__velc_run_exit_hooks", {"ATEXIT": 1}), *(("__velc_lctrans", d) for d in LOCALE), ("__gettextdomain", {"DOMAIN": 1}),
          *(("__velc_stdio_exit", {"OPEN": n}) for n in range(14)), *(("__velc_aio_close", {"AIO": n}) for n in range(2)),
          *((hook, {"FORK": n}) for n, hook in enumerate(GATES)), *(("__velc_stdio_thread_end", {"HELD": n}) for n in range(2)),
+         ("__velc_dl_thread_cleanup", {"DIAGNOSTIC": 1}),
          *(("__velc_tsd_destructors" if n in (0, 1, 2, 3, 5) else "", {"THREAD": n}) for n in range(7))]
 
 
@@ -74,6 +75,7 @@ def main():
             archive = work / "wrong.a"
             objects["mb"] = wrong.forget(objects["mb"], "__velc_lctrans", "__velc_locale_name")
             objects["stdio"] = wrong.forget(objects["stdio"], "__velc_stdio_thread_end", "__velc_stdio_exit")
+            objects["dl"] = wrong.forget(objects["dl"], "__velc_dl_thread_cleanup", "__velc_dl_post")
             archive.write_bytes(wrong.write(split_unit.archive(objects, serve=False)))
         for name in ("files", "text"):
             (work / name).mkdir()
@@ -101,12 +103,15 @@ def main():
                     "-Wl,--start-group", libc, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *last)
                 with open(work / "mounts", "rb", buffering=0) as given:
                     # One name for all, since getopt prints it.
-                    done = subprocess.run(["program", text, work / "mounts"], executable=program, stdin=given, capture_output=True, timeout=300,
+                    args = ["drain"] if "DIAGNOSTIC" in defines and side == "musl" else [text, work / "mounts"]
+                    done = subprocess.run(["program", *args], executable=program, stdin=given, capture_output=True, timeout=300,
                                           env={"MUSL_LOCPATH": str(work / "files/first"), "PATH": os.environ["PATH"]})
                     seen[side] = done.returncode, done.stdout, done.stderr, given.tell()
             return name, hook, seen
         with futures.ThreadPoolExecutor(os.cpu_count()) as pool:
             for name, hook, seen in pool.map(one, CASES):
+                if hook == "__velc_dl_thread_cleanup" and seen["musl"][0] != 0:
+                    raise SystemExit(f"diagnostic reference probe did not run successfully: {seen['musl']}")
                 same = seen["cut"] == seen["musl"]
                 if not same:
                     noticed.add(hook)

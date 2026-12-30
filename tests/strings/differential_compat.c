@@ -31,6 +31,12 @@ int main(int argc,char **argv) {
   char *p=page(),*q=page(),*l=page(),*r=page();
   locale_t loc=newlocale(LC_ALL_MASK,"C",NULL);
   if(!loc) fail("C locale");
+  char *x=at(l,2,1),*y=at(r,2,1);
+  CHECK(a.xfrm(x,"A",3)==1 && b.xfrm(y,"A",3)==1 && !memcmp(x,y,2),1,3);
+  *x=*y=0;
+  CHECK(a.lxfrm(x,"A",3,loc)==1 && b.lxfrm(y,"A",3,loc)==1 && !memcmp(x,y,2),1,3);
+  CHECK(a.xfrm(NULL,"A",1)==1 && b.xfrm(NULL,"A",1)==1,1,1);
+  CHECK(a.lxfrm(NULL,"A",1,loc)==1 && b.lxfrm(NULL,"A",1,loc)==1,1,1);
   const char digits[]="0000001112223344455.::::;6aA\x80\xff";
   const char *seq[]={"","0","00","000","01","1","2","9","10","99","104","a","1111","x9.019","x9.0009","x10.9","x04","\x80","9\x01"};
   for(size_t i=0;i<sizeof(seq)/sizeof(*seq);i++) for(size_t j=0;j<sizeof(seq)/sizeof(*seq);j++)
