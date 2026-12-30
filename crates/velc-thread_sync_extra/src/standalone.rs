@@ -739,7 +739,7 @@ pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count:
     let Some(limit) = barrier_limit(count, attr) else {
         return 22;
     };
-    ptr_mut_write(p, Tracked(slot.tracked_borrow_mut()), [0, 0, limit, 0, 0, 0, 0]);
+    ptr_mut_write(p, Tracked(slot.tracked_borrow_mut()), [0, 0, limit, 0, 0, 0, 0, 0]);
     0
 }
 }
