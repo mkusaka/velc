@@ -3694,14 +3694,18 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let mut d = Big::zero();
     d.append(1, 1);
     if !a.hex {
-        if a.scale >= 0 {
-            for _ in 0..a.scale {
-                a.n.append(5, 0);
-            }
-        } else {
-            for _ in 0..-a.scale {
-                d.append(5, 0);
-            }
+        // The same bounded product on either side of the ratio. As in
+        // compact_pow5, a whole block of 27 fives fits in one word.
+        let side = if a.scale >= 0 { &mut a.n } else { &mut d };
+        let mut power = a.scale.unsigned_abs();
+        while power != 0 {
+            let (step, factor) = if power >= 27 {
+                (27, binary80::FIVE27)
+            } else {
+                (1, 5)
+            };
+            side.n = append_words(&mut side.d, side.n, factor, 0).0;
+            power -= step;
         }
     }
     let floor = a.n.ratio_floor(&d);
