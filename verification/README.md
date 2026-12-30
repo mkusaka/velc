@@ -290,10 +290,10 @@ Tree Borrows, strict provenance and symbolic alignment checks, with Miri seeds
 [the assumptions](../docs/assumptions.md#memory), not the native object or every
 interleaving. It covers a shared compiled regex with two simultaneous callers
 (each with its own match array), a basic backreference, an invalid pattern,
-truncated `regerror`, and at most the first 32 rows of each regex corpus file
-and regression file. Corpus rows are limited to patterns of 24 bytes and
-subjects of 12 bytes, with braces and numeric backreferences skipped. The
-regex negative run supplies one match slot where it advertises two and must
+truncated `regerror`, and inputs from the first 32 corpus rows and regression
+rows 16–22. Both skip braces and limit patterns to 24 bytes. The corpus skips
+numeric backreferences and subjects longer than 12 bytes; the selected
+backreference regressions allow subjects up to five bytes. The regex negative run supplies one match slot where it advertises two and must
 fail with an out-of-bounds store from the regex room code. The wctype driver
 checks all 12 class names, two unknown names and eight character values, plus
 the `tolower` descriptor on three character values. Its negative run omits

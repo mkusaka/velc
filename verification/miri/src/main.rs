@@ -108,9 +108,9 @@ fn unescape(line: &str) -> Vec<u8> {
     out
 }
 
-fn corpus(text: &str) {
+fn corpus(rows: impl Iterator<Item = &'static str>, backrefs: bool) {
     let mut cases = 0;
-    for line in text.lines().take(32) {
+    for line in rows {
         let bytes = unescape(line);
         let header = |i| bytes.get(i).copied().unwrap_or(0);
         let tail = bytes.get(4..).unwrap_or_default();
@@ -122,13 +122,14 @@ fn corpus(text: &str) {
             .split(|&b| b == 0)
             .next()
             .unwrap();
-        // Keep expanding repeats and backtracking out of this small corpus replay.
+        // The selected regressions have short subjects and no recursive backreference.
         if pattern.len() > 24
-            || subject.len() > 12
+            || subject.len() > if backrefs { 5 } else { 12 }
             || pattern.contains(&b'{')
-            || pattern
-                .windows(2)
-                .any(|p| p[0] == b'\\' && matches!(p[1], b'1'..=b'9'))
+            || (!backrefs
+                && pattern
+                    .windows(2)
+                    .any(|p| p[0] == b'\\' && matches!(p[1], b'1'..=b'9')))
         {
             continue;
         }
@@ -170,6 +171,17 @@ fn main() {
     regex(c"\\(a\\)\\1", c"aa", 0, 0, 2);
     regex(c"[", c"", 1, 0, 0);
     unsafe { regerror(1, ptr::null(), ptr::null_mut(), 0) };
-    corpus(include_str!("../../../tests/fuzz/corpus/regex.txt"));
-    corpus(include_str!("../../../tests/fuzz/regress/regex.txt"));
+    corpus(
+        include_str!("../../../tests/fuzz/corpus/regex.txt")
+            .lines()
+            .take(32),
+        false,
+    );
+    corpus(
+        include_str!("../../../tests/fuzz/regress/regex.txt")
+            .lines()
+            .skip(15)
+            .take(7),
+        true,
+    );
 }
