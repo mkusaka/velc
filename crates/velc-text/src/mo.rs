@@ -105,7 +105,7 @@ impl<'a> Mo<'a> {
         let (mut lo, mut hi) = (0, self.n);
         while lo < hi {
             let mid = search_mid(lo, hi, self.n);
-            let k = self.entry(self.src, mid)?.split(|&b| b == 0).next()?;
+            let k = self.entry(self.src, mid)?.iter().take_while(|&&b| b != 0);
             match k.cmp(key) {
                 core::cmp::Ordering::Less => (lo, hi) = step_search(lo, hi, mid, false),
                 core::cmp::Ordering::Greater => (lo, hi) = step_search(lo, hi, mid, true),
