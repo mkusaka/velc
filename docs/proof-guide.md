@@ -16,9 +16,20 @@ and the [assumptions](assumptions.md).
 | loom | Can the modeled threads violate an ordering or handoff property? | Two or three threads, often with preemption bounds; it treats `SeqCst` as `AcqRel` here. No claim that every shipped order is necessary. |
 | Python litmus search | Does a small memory-model program contradict an ordering assumption? | Enumerates the documented programs and executions, not arbitrary programs or the Linux implementation. |
 
-The following are trial questions, not additional CI guarantees. Update this
-table with a checked-in entry point, scope, negative control and cost when a
-trial lands. Prefer an upstream release pinned with a checked digest; read
+These checks are in the tree too, each with a narrow scope. The records give
+their controls and costs.
+
+| Tool | Ask it | Entry point and scope | When it runs |
+|---|---|---|---|
+| TLC (TLA+) | Can a composition over several objects and the kernel break a protocol invariant? | [`verification/protocols/`](../verification/protocols/check.py): fork across the gates of the library, with a native replay of its schedules; a hand-written model, not a refinement ([0037](decisions/0037-protocol-model-checkers.md)) | Every push to `main` and `check/**`, and pull requests |
+| Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)) | Pushes to `main` and pull requests that change them |
+| Alive2 | Does LLVM's optimized IR refine its input? | [`verification/alive2-arm.sh`](../verification/alive2-arm.sh): three loop-free ctype functions on AArch64; not MIR, not the assembly ([0040](decisions/0040-alive2-ctype.md)) | On demand |
+| Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): the two `rt_sigreturn` restorers and `strlen` on x86-64 ([0036](decisions/0036-assembly-byte-model.md)) | On demand |
+| Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)) | On demand |
+
+The following are still trial questions, not checks of this tree. When a trial
+lands, move its row up with a checked-in entry point, scope, negative control
+and cost. Prefer an upstream release pinned with a checked digest; read
 that version's documentation and check its license. A proof tool or harness
 must not add code to a shipped object. The [herd7 spot checks](weak-memory.md#how-far-the-test-goes)
 are historical evidence, not a repository herd7 runner.
@@ -29,10 +40,8 @@ are historical evidence, not a repository herd7 runner.
 | GenMC | Does bounded exploration under the selected weak-memory model find an execution missed by loom? |
 | herd7 | Does the chosen architecture model allow this litmus outcome for the emitted instruction sequence? |
 | Miri | Does executed unsafe Rust violate the interpreter's aliasing, provenance, initialization or race rules? |
-| TLA+ | Can a model spanning multiple objects or the kernel violate a protocol invariant or progress condition? |
-| Second prover | Can an independently written specification of the same shipped source be proved with a different encoding? |
+| Aeneas and Lean | Can a larger kernel than Prusti takes be extracted and proved? An extraction alone proves nothing. |
 | cvc5 | Can a second solver discharge the same obligations? This does not independently validate their encoding. |
-| Alive2 | Does the selected optimized LLVM IR refine the input IR under its modeled semantics? |
 | Gappa | Does a numeric kernel meet a stated rounding-error bound under the chosen domains and rounding model? |
 
 ## Order of work

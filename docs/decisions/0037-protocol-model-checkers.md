@@ -32,7 +32,8 @@ The native check consumes fixed projections that every TLC run compares
 against its four witness searches. This avoids putting Java or the checker
 into the native build jobs; a stale projection still fails the model job.
 The revised finite search generated 879 states (626 distinct, depth 48);
-all seven TLC invocations took 12 seconds locally. The replay does not
+the seven TLC invocations of that time took 12 seconds locally; `947b8a4e`
+added an eighth, the early unmask control. The replay does not
 observe the actual closing and reopening of internal gates.
 
 Evidence: the state counts and controls above are from local TLC trials.
