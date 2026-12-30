@@ -60,7 +60,8 @@ fn read_be(b:&[u8],offset:usize,n:usize)->(r:u64)
     let mut acc=0u64;
     let mut i=0usize;
     while i<word.len()
-        invariant i<=n,1<=n<=8,word@==b@.subrange(offset as int,offset as int+n),word.len()==n,
+        invariant i<=n,1<=n<=8,offset as int+n<=b.len(),
+          word@==b@.subrange(offset as int,offset as int+n),word.len()==n,
           acc<=cap_spec(i as int),acc==be_spec(b@,offset as int,i as nat),
         decreases n-i,
     {
