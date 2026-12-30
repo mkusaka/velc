@@ -1020,7 +1020,7 @@ fn file_lock(f: &File) -> (r: &Lock)
 /// This runs before the first backend call; no earlier `Comer` is in use.
 #[inline(always)]
 unsafe fn byte_guard(f: &File) -> (r: Guard<'_>)
-    ensures r.admission(file_lock_name(f)),
+    ensures r.admission(file_lock_name(f)), r.valid(),
 {
     let Tracked(caller) = unsafe { velc_lock::seen::comer() };
     let tracked hand = caller.body.hand.tracked_unwrap();

@@ -462,14 +462,14 @@ impl Lock {
     pub(super) closed spec fn name(&self) -> int { unsigned::id(&self.owner) }
     #[inline(always)]
     pub(super) fn hold(&self) -> (r: Guard<'_>)
-        ensures r.admission(self.name()),
+        ensures r.admission(self.name()), r.valid(),
     {
         self.hold_for(Tracked(None))
     }
 
     #[inline(always)]
     pub(super) fn hold_for(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: Guard<'_>)
-        ensures r.admission(self.name()),
+        ensures r.admission(self.name()), r.valid(),
     {
         let (acquired, key) = if alone() {
             (false, Tracked(None))
