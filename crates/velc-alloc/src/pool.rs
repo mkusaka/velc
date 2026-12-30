@@ -65,13 +65,6 @@ pub(super) tracked struct Right {
     slab: Option<Mapping>,
 }
 
-#[derive(Copy, Clone)]
-struct Geometry {
-    stride: usize,
-    slots: usize,
-    slab: usize,
-}
-
 impl Geometry {
     spec fn serves(self, capacity: int) -> bool {
         &&& self.stride == capacity + 32
@@ -391,6 +384,14 @@ fn address(class: &'static Class) -> (r: (*const Class, Tracked<&'static PointsT
     ensures r.1@.ptr() == r.0, r.1@.is_init(), r.1@.value() == *class,
 {
     (ptr::from_ref(class), Tracked::assume_new())
+}
+
+// Keep derives after Class: their erased impls would change its symbol in Verus.
+#[derive(Copy, Clone)]
+struct Geometry {
+    stride: usize,
+    slots: usize,
+    slab: usize,
 }
 
 exec static GEOMETRY: [Geometry; 9]
