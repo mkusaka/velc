@@ -3235,6 +3235,7 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),
     ("strtod", "lib.rs", "scale_coefficient", "let sticky=more || (i!=0 && cut_words(d,skipped).1);", "let sticky=more;"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),

@@ -369,6 +369,35 @@ fn low_bit(d:&[u64],used:usize)->(r:u32)
     0
 }
 
+// The first 17 hex digits start at most 60 bits into a word: 60+68 fits in two.
+#[inline(always)]
+fn hex_window(d:&[u64],bits:usize)->(r:(u128,usize,usize))
+    requires 0<bits<=1200
+    ensures 1<=r.1<=4, r.1==1+(bits as int-1)%4,
+        r.2==if bits>64+r.1 {bits as int-64-r.1}else{0int},
+        r.2%4==0, r.2 as int%64<=60,
+        ({
+            let i=r.2 as int/64;
+            let end=bits as int-64*i;
+            let pair=cut_word(d@,i) as u128 | ((cut_word(d@,i+1) as u128)<<64);
+            1<=end<=128 && r.0==(((pair<<(128-end)) as u128)>>(64-r.1))
+        })
+{
+    let width=1+(bits-1)%4;
+    let cut=bits.saturating_sub(64+width);
+    let i=cut/64;
+    assert(cut%4==0);
+    assert(cut%64<=60);
+    let lo=match d.get(i){Some(x)=>*x,None=>0};
+    let hi=match d.get(i+1){Some(x)=>*x,None=>0};
+    assert(lo==cut_word(d@,i as int) && hi==cut_word(d@,i as int+1));
+    let pair=lo as u128 | ((hi as u128)<<64);
+    let end=bits-64*i;
+    assert(1<=end<=128);
+    let head=(pair<<(128-end))>>(64-width);
+    (head,width,cut)
+}
+
 #[inline(always)]
 fn cut_words(d:&[u64],k:usize)->(r:(bool,bool))
     ensures
