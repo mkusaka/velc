@@ -40,7 +40,7 @@ fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
                     fprintf(raw, c"%s: ".as_ptr(), name);
                 }
                 3 => {
-                    __velc_raw_fwrite(c": ".as_ptr().cast(), 1, 2, raw);
+                    __velc_raw_fwrite(c": ".as_ptr().cast(), 1, 2, f);
                 }
                 2 => {
                     vfprintf(raw, fmt, args);
@@ -50,7 +50,7 @@ fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
                     super::perror::perror(ptr::null());
                 }
                 _ => {
-                    __velc_raw_fputc(i32::from(b'\n'), raw);
+                    __velc_raw_fputc(i32::from(b'\n'), f);
                 }
             }
         }

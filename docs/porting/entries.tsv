@@ -1598,10 +1598,10 @@ fputc	aarch64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::st
 fputc	x86_64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 fputc_unlocked	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc putc_unlocked	!pointer-call velc_stdio::streams::overflow
 fputc_unlocked	x86_64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc putc_unlocked	!pointer-call velc_stdio::streams::overflow
-fputs	aarch64	stdio	code	fputs_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
-fputs	x86_64	stdio	code	fputs_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
-fputs_unlocked	aarch64	stdio	code	fputs	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
-fputs_unlocked	x86_64	stdio	code	fputs	!pointer-call <velc_stdio::reads::Stream>::output_any memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs	aarch64	stdio	code	fputs_unlocked	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs	x86_64	stdio	code	fputs_unlocked	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs_unlocked	aarch64	stdio	code	fputs	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
+fputs_unlocked	x86_64	stdio	code	fputs	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
 fputwc	aarch64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::put
 fputwc	x86_64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::put
 fputwc_unlocked	aarch64	stdio	code	__fputwc_unlocked putwc_unlocked	!pointer-call velc_stdio::streams::wide_streams::put
@@ -1678,10 +1678,10 @@ fwide	aarch64	stdio	code	-	__ctype_get_mb_cur_max __velc_stream_enter __velc_str
 fwide	x86_64	stdio	code	-	__ctype_get_mb_cur_max __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
 fwprintf	aarch64	stdio	code	-	vfwprintf
 fwprintf	x86_64	stdio	code	-	vfwprintf
-fwrite	aarch64	stdio	code	fwrite_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
-fwrite	x86_64	stdio	code	fwrite_unlocked	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
-fwrite_unlocked	aarch64	stdio	code	fwrite	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
-fwrite_unlocked	x86_64	stdio	code	fwrite	!pointer-call <velc_stdio::reads::Stream>::output_any __errno_location memcpy velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared velc_stdio::streams::partial
+fwrite	aarch64	stdio	code	fwrite_unlocked	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
+fwrite	x86_64	stdio	code	fwrite_unlocked	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
+fwrite_unlocked	aarch64	stdio	code	fwrite	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
+fwrite_unlocked	x86_64	stdio	code	fwrite	__velc_raw_fwrite velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fwrite::shared
 fwscanf	aarch64	stdio	code	__isoc99_fwscanf	vfwscanf
 fwscanf	x86_64	stdio	code	__isoc99_fwscanf	vfwscanf
 gai_strerror	aarch64	netdb	code	-	__velc_lctrans

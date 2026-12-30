@@ -1,5 +1,5 @@
-//! AArch64 machine observations of 16 bytes. The callers in verified_scan.rs
-//! and wide.rs state what each result means for the string.
+//! AArch64 machine observations of 16 bytes. The callers in length.rs,
+//! verified_scan.rs and wide.rs state what each result means for the string.
 //!
 //! A load never crosses into a page without a readable byte of the string: it
 //! is either an aligned block, or the caller has tested the page offset. All

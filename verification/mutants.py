@@ -46,7 +46,7 @@ LOCK, VM = "sleeping.rs", "vm.rs"
 ENTRY = "velc-base/src/contracts.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
-QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
+QUIET = "/// Which of the 16 bytes at `p` differ from those at `q` or are zero.\n"
 WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
@@ -1088,8 +1088,21 @@ ROWS = [
     unsafe{promised(dst as *const u8,Ghost(BIG_L))};
     let _=unsafe{f.number(&spec,dst,&mut count)};
 }"""),
-    ("stdio", "reads.rs", "string_length", "i += 8;", "i += 9;"),
+    ("stdio", "reads.rs", "scan_view", "content(*cells, n + 1)", "content(*cells, n)"),
+    ("stdio", "reads.rs", "string_length", "(p, usize::MAX, Tracked(&cells.map)", "(p, 0, Tracked(&cells.map)"),
+    ("core", EXTENT, "read", "self.shows(p, view)", "self.shows(p, view.take(0))"),
     ("stdio", "reads.rs", "put_buffered", "c as i32 != line_byte && self.buffer().put(c)", "c as i32 == line_byte && self.buffer().put(c)"),
+    ("stdio", "reads.rs", "byte_result", "if taken == 1 { c as i32 }", "if taken != 0 { c as i32 }"),
+    ("stdio", "reads.rs", "send_byte", "given(p, 1)", "given(p, 0)"),
+    ("stdio", "reads.rs", "put_byte", "{ c as i32 } else", "{ 0 } else"),
+    ("stdio", "reads.rs", "put_line", "{ -1 } else { 0 }", "{ -1 } else { 1 }"),
+    ("stdio", "streams.rs", "write_count", "io_count(size, count)", "io_count(size, size)"),
+    ("stdio", "streams.rs", "__velc_raw_fwrite", "else { return 0; }", "else { return count; }"),
+    ("stdio", "streams.rs", "__velc_raw_fwrite", "p, n, size, count", "p, n, count, size"),
+    ("stdio", "streams.rs", "__velc_raw_fputc", ".put_byte(c as u8)", ".put_byte(0)"),
+    ("stdio", "streams.rs", "__velc_raw_fputs", ".put_string(s)", ".put_string(core::ptr::null())"),
+    ("stdio", "streams.rs", "__velc_raw_putc", "__velc_raw_fputc(c, stream)", "__velc_raw_fputc(0, stream)"),
+    ("stdio", "streams.rs", "__overflow", "}, c as u8)", "}, 0)"),
     ("stdio", "reads.rs", "flush_pending", "self.buffer().writing()\n    }", "true\n    }"),
     ("stdio", "streams.rs", "items", "partial(done, size)", "partial(done, count)"),
     ("stdio", "reads.rs", "output_any", "let left = n - lines;", "let left = n;"),
@@ -3097,8 +3110,8 @@ unsafe fn nowhere(s: *const u8, Tracked(mv): Tracked<&Extent<u8>>)
     requires mv.start() == s as *mut u8, mv.image().len() == 0, s@.addr == 0x100010
 {
     let ghost none = Seq::<u8>::empty();
-    proof { mv.bytes_of(); assert(place(s as *mut u8, 0) == s as *mut u8); assert(in_page(0x100001usize)); }
-    let _ = unsafe { quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv), Ghost(none)) };
+    proof { mv.bytes_of(); assert(crate::caller::place(s as *mut u8, 0) == s as *mut u8); assert(in_page(0x100001usize)); }
+    let _ = unsafe { scan::quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv.read(s, none)), Ghost(none)) };
 }
 
 """ + QUIET),
@@ -3138,11 +3151,11 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("core", MEM + "fill.rs", "small", "n >= 8 { pair(c, 0, n, 8, b)", "n >= 8 { pair(c, 0, n, 4, b)"),
     ("core", "velc-ffi/src/lanes.rs", "first_byte", "/ 4", "/ 8"),
     ("core", "velc-ffi/src/lanes.rs", "first_byte_from", "mask >> (4 * left)", "mask >> left"),
-    ("core", STRING + "verified_scan.rs", "quiet_in_block", "if r < n - i { r } else { n - i }", "r"),
-    ("core", STRING + "verified_scan.rs", "quiet_in_block", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
+    ("core", STRING + "length.rs", "quiet_in_block", "if r < n - i { r } else { n - i }", "r"),
+    ("core", STRING + "length.rs", "quiet_in_block", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
     ("core", STRING + "verified_copy.rs", "put16", "k >= 8 { 8 }", "k >= 8 { 2 }"),
-    ("core", STRING + "verified_scan.rs", "skip_quiet/2", "i += 16;", "i += 17;"),
-    ("core", STRING + "verified_scan.rs", "skip_quiet/2", "if first < whole { return from + first; }", ""),
+    ("core", STRING + "length.rs", "skip_quiet/2", "i += 16;", "i += 17;"),
+    ("core", STRING + "length.rs", "skip_quiet/2", "if first < whole { return from + first; }", ""),
     ("core", STRING + "verified_scan.rs", "skip_equal/2", "if p != q || p == 0 { return i; }", "if p == 0 { return i; }"),
     ("core", STRING + "verified_scan.rs", "skip_equal/2", "% 4096 <= 4080 && (b as", "% 4096 <= 4081 && (b as"),
     ("core", STRING + "verified_scan.rs", "find_last/1", "let mut i = end + 1;", "let mut i = end;"),

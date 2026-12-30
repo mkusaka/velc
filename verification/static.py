@@ -249,7 +249,8 @@ units = {
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
         "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write"),
         "stdio::arguments": "Args::distant fits_pointer fits_wide fits_byte units message save_count",
-        "reads": "wider longer moved enlarge take string_length Stream::next Stream::unread Stream::output Stream::output_any Stream::put_buffered Stream::flush_pending Stream::put_string Stream::text add_buffered add_byte read_delimited read_block",
+        "length": "length probe within skip_quiet",
+        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::unread Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest hexadecimal",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -259,7 +260,7 @@ units = {
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
                                                "Access::long_double_bits Access::pointer"),
-        "streams": "items partial write_block",
+        "streams": "items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep write_piece "
@@ -478,7 +479,7 @@ trust = {
     # numbers on their way to a stream.
     ("stdio", "narrow_wide"): {"Here", "locale", "letters", "write_char", "last_error"},
     # The block of a line, realloc, and the stream: ungetc, flags and errno, the backend.
-    ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "start", "by_lines", "send", "refuse", "to_read", "pull"},
+    ("stdio", "reads"): {"Block", "block", "resize", "Stream", "new", "buffer", "underflow", "start", "line_byte", "send", "refuse", "to_read", "pull"},
     # iswspace, wctomb and errno; the stream or string of a wide scanf and the scanner of
     # numbers; the blocks of its %m.
     ("stdio", "wide_scan"): {"space", "encode", "no_memory", "Input", "new", "get", "back_byte", "back_wide", "number", "Block", "enlarge", "give_back"},
@@ -956,7 +957,7 @@ def check_file(owner, path, prefix):
             "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": "mtx_destroy cnd_destroy",
-            "stdio": "contended",
+            "stdio": {"stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
             "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
