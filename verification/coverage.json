@@ -341,9 +341,7 @@
   },
   {
     "symbols": [
-      "strstr",
-      "memmem",
-      "strcasestr"
+      "strstr"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -360,7 +358,45 @@
       "strings::verified_find::left_skip",
       "strings::verified_scan::byte_position"
     ],
-    "property": "Critical factorization in opposite orders; every jump excludes earlier starts; least occurrence or absence, embedded NUL in binary mode and ASCII-folded substring search. The live factorization, planning and matcher perform at most 3H + 5N paired-symbol visits in a modeled haystack of length H and pattern of length N. The ghost counter is erased; NUL discovery probes and hardware cost are separate. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
+    "property": "Least occurrence or absence for terminated strings, including the short-window path. Critical factorization in opposite orders and safe jumps for long needles. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters, NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
+    "trust": "C windows bound to exact views, byte observations, aligned block masks and pointer materialization. Compiler lowering, raw loads, lifetime and aliasing remain external.",
+    "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
+  },
+  {
+    "symbols": [
+      "memmem"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::extended::memmem",
+      "strings::verified_find::first_start",
+      "strings::verified_find::critical",
+      "strings::verified_find::matches",
+      "strings::verified_find::match_charge",
+      "strings::verified_find::find",
+      "strings::verified_find::right_skip",
+      "strings::verified_find::left_skip",
+      "strings::verified_scan::byte_position"
+    ],
+    "property": "Least occurrence or absence in bounded byte windows, including embedded NUL. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
+    "trust": "C windows bound to exact views, byte observations, aligned block masks and pointer materialization. Compiler lowering, raw loads, lifetime and aliasing remain external.",
+    "remaining": "Refine raw argument-to-view adapters and account for prefix filter loads; no instruction count or timing theorem."
+  },
+  {
+    "symbols": [
+      "strcasestr"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_find::critical",
+      "strings::verified_find::matches",
+      "strings::verified_find::match_charge",
+      "strings::verified_find::find",
+      "strings::verified_find::right_skip",
+      "strings::verified_find::left_skip",
+      "strings::verified_scan::byte_position"
+    ],
+    "property": "Least ASCII-folded occurrence or absence. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
     "trust": "C windows bound to exact views, one-byte observations, result pointer materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
     "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
   },
