@@ -384,6 +384,45 @@ fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
     }
     i
 }
+/// The continuation bytes seen so far, including the special first range.
+spec fn tail_prefix(s:Seq<u8>,i:int,n:int,class:u8)->bool {
+    forall|j:int| 1<=j<n ==> {
+        let b=#[trigger] s[i+j];
+        &&& 128<=b<=191
+        &&& j==1 ==> (class!=1||b>=160)&&(class!=2||b<=159)&&(class!=3||b>=144)&&(class!=4||b<=143)
+    }
+}
+/// Finish a character after its lead byte. Failure leaves the run at the lead.
+#[allow(clippy::question_mark)] // Verus checks the two Option branches.
+#[cfg_attr(target_arch = "aarch64", inline(never))]
+#[cfg_attr(target_arch = "x86_64", inline(always))]
+fn finish_run(src:&Span<'_,u8>,used:usize,Ghost(bytes):Ghost<usize>,first:Pending)->(r:Option<u32>)
+    requires reaches(*src,bytes),used<src.rest().len(),1<=first.left<=3,first.class<=4,
+        used+1+first.left<=bytes,
+    ensures r.is_some() ==> used+1+first.left<=src.rest().len()
+        && tail_prefix(src.rest(),used as int,1+first.left,first.class),
+{
+    proof {src.limits();}
+    let mut q=first;
+    let mut at=1;
+    while q.left!=0
+        invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,
+            q.left<=3,at+q.left==1+first.left,used+at+q.left<=bytes,used+at<=src.rest().len(),
+            q.class==if at==1 {first.class} else {0u8},tail_prefix(src.rest(),used as int,at as int,first.class),
+        decreases q.left,
+    {
+        let c=src.item(used+at);
+        match feed(q,c) {
+            Some(next)=>{
+                assert(src.rest()[used+at]==c);
+                q=next;
+            }
+            None=>return None,
+        }
+        at+=1;
+    }
+    Some(q.v)
+}
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
 /// The run ends before a zero byte, before anything that is not a complete and
@@ -492,26 +531,15 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             made+=1;
             continue;
         }
-        let mut q=start(c);
+        let q=start(c);
         if q.left==0||bytes-used<=q.left as usize {
             break;
         }
-        let mut at=1;
-        while q.left!=0
-            invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
-                made<=room,made<=used<=4*made,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
-            decreases q.left,
-        {
-            match feed(q,src.item(used+at)) {
-                Some(next)=>q=next,
-                None=>return (used,made),
-            }
-            at+=1;
-        }
+        let Some(v)=finish_run(src,used,Ghost(bytes),q) else {break};
         if !COUNTING {
-            to.set(from+made,q.v as i32);
+            to.set(from+made,v as i32);
         }
-        used+=at;
+        used+=1+q.left as usize;
         made+=1;
     }
     (used,made)
