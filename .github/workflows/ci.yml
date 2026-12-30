@@ -332,12 +332,17 @@ jobs:
       - name: Pack
         run: |
           cd "$HOME"
-          # Distribute the release directory, not the compiler build tree or duplicate sources.
-          tar -c -I 'zstd -T2 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
+          release=$(cat "$WORK/verus.path")
+          # Only the source build needs the compiler development components.
+          if [[ $release == */target-verus/release ]]; then
+            rustup component remove --toolchain 1.100.1 rustc-dev llvm-tools
+          fi
+          "$release/verus" --version
+          tar -c -I 'zstd -T4 -3' -f "$RUNNER_TEMP/tools.tar.zst" \
               --exclude='.rustup/toolchains/stable-*' --exclude=velc-aarch64/refs/kani.tgz \
               --exclude=velc-aarch64/refs/musl-tree --exclude=velc-aarch64/refs/musl-build \
-              velc-aarch64/verus.path velc-aarch64/verus/verus/source/target-verus/release \
-              velc-aarch64/refs .cargo/registry .rustup/toolchains
+              velc-aarch64/verus.path "${release#"$HOME/"}" velc-aarch64/refs \
+              .cargo/registry/cache .cargo/registry/index .rustup/toolchains
       - name: Build the SDK once, separate from the tools left for work.yml
         if: needs.tested.outputs.run == ''
         run: |
