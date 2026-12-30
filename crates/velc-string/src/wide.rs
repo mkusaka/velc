@@ -724,24 +724,30 @@ spec fn keyed(a:Seq<i32>,old:Seq<Option<i32>>,new:Seq<Option<i32>>,len:usize,cap
         filled(a,old,new,k,k+1)
     }
 }
-unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut Extent<i32>>,
+unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut Option<Extent<i32>>>,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires ma.shows(s,a),z(a,usize::MAX),cap>0 ==> old(md).start()==d,cap<=old(md).image().len()
-    ensures r<=ceiling(),first_nul(a,r as int),keyed(a,old(md).image(),final(md).image(),r,cap)
+    requires ma.shows(s,a), z(a,usize::MAX),
+        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && cap<=old(md)->0.image().len(),
+    ensures r<=ceiling(),first_nul(a,r as int),
+        cap==0 ==> *final(md)==*old(md),
+        cap>0 ==> *final(md) is Some && final(md)->0.start()==d &&
+            keyed(a,old(md)->0.image(),final(md)->0.image(),r,cap),
 {
     let len=unsafe{width(s,usize::MAX,Tracked(ma),Ghost(a))};
     if let Some(payload)=key_plan(len,cap) {
+        let tracked dest = md.tracked_borrow_mut();
+        let ghost before = dest.image();
         let mut i=0;
         while i<payload
-            invariant i<=payload<=len<=a.len(),payload<cap<=md.image().len(),ma.shows(s,a),md.start()==d,
-                moved(a,old(md).image(),md.image(),i as int)
+            invariant i<=payload<=len<=a.len(),payload<cap<=dest.image().len(),ma.shows(s,a),dest.start()==d,
+                moved(a,before,dest.image(),i as int)
             decreases payload-i,
         {
             let v=read(s,i,Tracked(ma),Ghost(a));
-            write(d,i,v,Tracked(&mut *md));
+            write(d,i,v,Tracked(&mut *dest));
             i+=1;
         }
-        write(d,payload,0,Tracked(&mut *md));
+        write(d,payload,0,Tracked(&mut *dest));
     }
     len
 }
@@ -964,43 +970,46 @@ const _: () = {
     assert!(core::mem::size_of::<Ghost<Seq<i32>>>() == 0);
 };
 
+verus! {
 /// # Safety
-/// `s` is a wide string. `d` is aligned and writable for cap elements, and does not overlap
-/// `s`. Nobody else uses it during the call. If cap is zero, `d` is not used.
+/// Lend the initialized source through zero and, for positive `cap`, a
+/// disjoint exclusive writable destination. For zero no destination is used.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsxfrm(d: *mut i32, s: *const i32, cap: usize) -> usize {
-    unsafe {
-        transform(
-            d,
-            s,
-            cap,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn wcsxfrm(d: *mut i32, s: *const i32, cap: usize,
+    Tracked(md): Tracked<&mut Option<Extent<i32>>>, Tracked(ma): Tracked<&Extent<i32>>,
+    Ghost(a): Ghost<Seq<i32>>) -> (r: usize)
+    requires ma.shows(s,a), z(a,usize::MAX),
+        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && cap<=old(md)->0.image().len(),
+    ensures r<=ceiling(), first_nul(a,r as int),
+        cap==0 ==> *final(md)==*old(md),
+        cap>0 ==> *final(md) is Some && final(md)->0.start()==d &&
+            keyed(a,old(md)->0.image(),final(md)->0.image(),r,cap),
+{
+    unsafe { transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) }
 }
 
 /// # Safety
-/// As wcsxfrm, with a valid locale.
+/// As wcsxfrm, with a valid locale. The built-in key does not read the locale.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__wcsxfrm_l"))]
-pub unsafe extern "C" fn wcsxfrm_l(
-    d: *mut i32,
-    s: *const i32,
-    cap: usize,
-    _locale: *mut core::ffi::c_void,
-) -> usize {
-    unsafe {
-        transform(
-            d,
-            s,
-            cap,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn wcsxfrm_l(d: *mut i32, s: *const i32, cap: usize, _locale: *mut u8,
+    Tracked(md): Tracked<&mut Option<Extent<i32>>>, Tracked(ma): Tracked<&Extent<i32>>,
+    Ghost(a): Ghost<Seq<i32>>) -> (r: usize)
+    requires ma.shows(s,a), z(a,usize::MAX),
+        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && cap<=old(md)->0.image().len(),
+    ensures r<=ceiling(), first_nul(a,r as int),
+        cap==0 ==> *final(md)==*old(md),
+        cap>0 ==> *final(md) is Some && final(md)->0.start()==d &&
+            keyed(a,old(md)->0.image(),final(md)->0.image(),r,cap),
+{
+    unsafe { transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) }
 }
+}
+
+const _: () = assert!(core::mem::size_of::<Tracked<&mut Option<Extent<i32>>>>() == 0);
 
 #[cfg(not(test))]
 core::arch::global_asm!(
