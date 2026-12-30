@@ -1,0 +1,49 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+mod wire;
+use wire::{decode16, decode32};
+use prusti_contracts::{ensures, extern_spec, pure};
+
+// Model only the documented Rust slice.get(usize) result. The slice is an
+// immutable, already valid Rust borrow; the C pointer adapter is not here.
+#[extern_spec]
+impl [u8] {
+    #[pure]
+    #[ensures(match result {
+        Some(byte) => index < self.len() && *byte == self[index],
+        None => index >= self.len(),
+    })]
+    fn get(&self, index: usize) -> Option<&u8>;
+}
+
+// musl 1.2.6 ns_parse.c: a 16-bit field consumes two octets, high first.
+#[prusti_contracts::ensures(match result { Some(v) => at as u128 + 2 <= s.len() as u128 &&
+        v / 256 == s[at] as u16 && v % 256 == s[at+1] as u16,
+    None => at as u128 + 2 > s.len() as u128,
+})]
+// shipped get16
+
+// A 32-bit field has four digits in network order.
+#[prusti_contracts::ensures(match result { Some(v) => at as u128 + 4 <= s.len() as u128 &&
+        v / 16777216 == s[at] as u32 && (v / 65536) % 256 == s[at+1] as u32 &&
+        (v / 256) % 256 == s[at+2] as u32 && v % 256 == s[at+3] as u32,
+    None => at as u128 + 4 > s.len() as u128,
+})]
+// shipped get32
+
+// ns_initparse reads the ID, flags, and four section counts before any records.
+// This fixes their order and endian interpretation, not the validity of flags.
+#[pure]
+fn field(v: u16, high: u8, low: u8) -> bool {
+    v / 256 == high as u16 && v % 256 == low as u16
+}
+
+// shipped Header
+#[prusti_contracts::ensures(match result { Some(h) => s.len() >= 12 &&
+        field(h.id, s[0], s[1]) && field(h.flags, s[2], s[3]) &&
+        field(h.counts[0], s[4], s[5]) && field(h.counts[1], s[6], s[7]) &&
+        field(h.counts[2], s[8], s[9]) && field(h.counts[3], s[10], s[11]),
+    None => s.len() < 12,
+})]
+// shipped header

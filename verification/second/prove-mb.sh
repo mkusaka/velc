@@ -29,6 +29,9 @@ case $scope in
     dns-windows)
         python3 stage-dns-windows.py "$exporter" "$tmp/checked.rs"
         ;;
+    dns-fields)
+        python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
+        ;;
     leaves)
         stage > "$tmp/checked.rs"
         "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
@@ -102,6 +105,10 @@ case $scope in
     dns-windows)
         wrong dns_name_body 'k<=n-p' 'k<n-p' '#[prusti_contracts::ensures(result == (p as u128'
         wrong dns_record_spec 'end as u128 == at as u128 + len as u128' 'end as u128 == at as u128 + len as u128 + 1' '#[prusti_contracts::ensures(match result { Some(end) =>'
+        ;;
+    dns-fields)
+        wrong dns_header_body 'Header{id,flags,counts:[a,b,c,d]}' 'Header{id:flags,flags:id,counts:[a,b,c,d]}' '#[prusti_contracts::ensures(match result { Some(h)'
+        wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
         ;;
     leaves)
         wrong two_body 'b<=191' 'b<191'
