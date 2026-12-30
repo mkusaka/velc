@@ -485,10 +485,10 @@ pub(super) open spec fn plain(m: &Mutex) -> bool { (m.kind & !140u32) <= 2 && m.
 
 pub(super) proof fn private_normal(m: &Mutex)
     requires m.kind == 0,
-    ensures plain(m), m.kind & 128 == 0,
+    ensures plain(m), m.kind & 128 == 0, m.kind & 3 == 0,
 {
     let k = m.kind;
-    assert(k == 0 ==> (k & !140u32) <= 2 && k & 12 == 0 && k & 128 == 0) by (bit_vector);
+    assert(k == 0 ==> (k & !140u32) <= 2 && k & 12 == 0 && k & 128 == 0 && k & 3 == 0) by (bit_vector);
 }
 
 /// `inv` holds the ghost state of this mutex, whose kind says who shares it.
@@ -508,10 +508,10 @@ pub(super) proof fn holds_on(h: Held, a: Eyes, b: Eyes, m: &Mutex)
 
 /// The result for C.
 #[inline(always)]
-pub(super) fn lock(m: &Mutex, try_only: bool, until: *const Timespec, Tracked(comer): Tracked<Comer>) -> i32
-    requires plain(m), came(comer),
+pub(super) fn lock(m: &Mutex, kind: u32, try_only: bool, until: *const Timespec, Tracked(comer): Tracked<Comer>) -> i32
+    requires plain(m), kind == m.kind & 3, came(comer),
 {
-    let (kind, shared) = mutex_type(m.kind);
+    let (_, shared) = mutex_type(m.kind);
     let Tracked(inv) = live(m);
     let Tracked(share) = arrive(Tracked(inv));
     let ghost me = share.id();
@@ -540,7 +540,9 @@ pub(super) fn keeps(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> Option<i32>
     requires plain(m), able(*old(body)),
     ensures able(*final(body)), final(body).eyes == old(body).eyes,
 {
-    let (kind, _) = mutex_type(m.kind);
+    let k = m.kind;
+    let kind = k & !128u32;
+    assert((k & !140u32) <= 2 && k & 12 == 0 ==> (k & !128u32) == k & 3) by (bit_vector);
     if kind != 0 {
         let (old, Tracked(l)) = owner::look(m, Relaxed, Tracked(body.hand.tracked_take()));
         let tracked mut l = l;

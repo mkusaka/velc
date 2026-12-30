@@ -294,8 +294,9 @@ fn tid() -> u32 {
         uncached_tid()
     }
 }
-#[cold]
-#[inline(never)]
+// A call here makes the AArch64 owner paths save registers even with a cached TID.
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+#[cfg_attr(target_arch = "x86_64", cold, inline(never))]
 fn uncached_tid() -> u32 {
     raw(186, 0, 0, 0, 0, 0, 0) as u32
 }
@@ -460,7 +461,7 @@ fn acquire_private(m: &Mutex, try_only: bool, comer: Tracked<Comer>) -> (r: Resu
 {
     if m.kind == 0 {
         proof { normal::private_normal(m); }
-        Ok(normal::lock(m, try_only, ptr::null(), comer))
+        Ok(normal::lock(m, 0, try_only, ptr::null(), comer))
     } else {
         Err(comer)
     }
@@ -471,11 +472,13 @@ enum Acquisition { Invalid(i32), Plain(i32), Named(i32), Robust, Inheriting, Bot
 /// Exactly the plain kinds whose word names the thread, private or shared.
 #[inline(always)]
 fn checked_kind(k: u32) -> (r: bool)
-    ensures r == ((k & !140u32) <= 2 && k & 12 == 0 && k & 3 != 0),
+    ensures r == ((k & !140u32) <= 2 && k & 12 == 0 && k & 3 != 0), r ==> (k & !128u32) == k & 3,
 {
+    let kind = k & !128u32;
     assert(((k & !128u32) == 1 || (k & !128u32) == 2) ==
         ((k & !140u32) <= 2 && k & 12 == 0 && k & 3 != 0)) by (bit_vector);
-    (k & !128) == 1 || (k & !128) == 2
+    assert((k & !140u32) <= 2 && k & 12 == 0 ==> (k & !128u32) == k & 3) by (bit_vector);
+    kind == 1 || kind == 2
 }
 
 /// Check the kind before entering the proven core. The special acquisitions
@@ -495,7 +498,7 @@ fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<
 {
     let kind = m.kind;
     if checked_kind(kind) {
-        return Acquisition::Named(normal::lock(m, try_only, ts, comer));
+        return Acquisition::Named(normal::lock(m, kind & !128u32, try_only, ts, comer));
     }
     let status = mutex_kind(kind);
     if status != 0 {
@@ -509,7 +512,7 @@ fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<
     } else if kind & 8 != 0 {
         Acquisition::Inheriting
     } else {
-        Acquisition::Plain(normal::lock(m, try_only, ts, comer))
+        Acquisition::Plain(normal::lock(m, 0, try_only, ts, comer))
     }
 }
 }

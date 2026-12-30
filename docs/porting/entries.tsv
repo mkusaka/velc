@@ -281,7 +281,7 @@ __progname	aarch64	runtime	data	program_invocation_short_name	-
 __progname	x86_64	runtime	data	program_invocation_short_name	-
 __progname_full	aarch64	runtime	data	program_invocation_name	-
 __progname_full	x86_64	runtime	data	program_invocation_name	-
-__pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::uncached_tid velc_wait::wait_point velc_wait::wait_word
+__pthread_cond_timedwait	aarch64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::wait_point velc_wait::wait_word
 __pthread_cond_timedwait	x86_64	wait	code	pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::uncached_tid velc_wait::wait_point velc_wait::wait_word
 __pthread_create	aarch64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
 __pthread_create	x86_64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
@@ -2682,7 +2682,7 @@ pthread_cond_init	aarch64	wait	code	-	-
 pthread_cond_init	x86_64	wait	code	-	-
 pthread_cond_signal	aarch64	wait	code	-	!system-call velc_wait::signal
 pthread_cond_signal	x86_64	wait	code	-	!system-call velc_wait::signal
-pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::uncached_tid velc_wait::wait_point velc_wait::wait_word
+pthread_cond_timedwait	aarch64	wait	code	__pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::wait_point velc_wait::wait_word
 pthread_cond_timedwait	x86_64	wait	code	__pthread_cond_timedwait	!pointer-call !system-call __pthread_setcancelstate __pthread_testcancel velc_wait::mutex_lock velc_wait::normal::finish velc_wait::uncached_tid velc_wait::wait_point velc_wait::wait_word
 pthread_cond_wait	aarch64	wait	code	-	__pthread_cond_timedwait
 pthread_cond_wait	x86_64	wait	code	-	__pthread_cond_timedwait
@@ -2730,7 +2730,7 @@ pthread_key_delete	aarch64	velc_c	code	__pthread_key_delete	!system-call velc_lo
 pthread_key_delete	x86_64	velc_c	code	__pthread_key_delete	!system-call velc_lock::sleeping::wait velc_lock::threads::LIST velc_thread::keys::STATE
 pthread_kill	aarch64	thread	code	-	!system-call velc_thread_unit::send
 pthread_kill	x86_64	thread	code	-	!system-call velc_thread_unit::send
-pthread_mutex_consistent	aarch64	wait	code	-	!system-call velc_wait::uncached_tid
+pthread_mutex_consistent	aarch64	wait	code	-	!system-call
 pthread_mutex_consistent	x86_64	wait	code	-	!system-call velc_wait::uncached_tid
 pthread_mutex_destroy	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
 pthread_mutex_destroy	x86_64	wait	code	-	!system-call velc_lock::vm::WORDS
