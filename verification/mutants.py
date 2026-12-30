@@ -2886,6 +2886,8 @@ spec"""),
     ("velc-base", "caller.rs", "at_mut", "requires i < old(s).len(),", ""),
     # An array without elements as a slice of the C caller.
     ("resolver", "query.rs", "send_from", "if room >= 512 {", "if room >= 0 {"),
+    ("iconv", "standalone.rs", "direct_source", "if code as u8==3 &&", "if code as u8==2 &&"),
+    ("iconv", "standalone.rs", "direct_source", "from>=32) {Some(from)} else {None}\n}", "from>32) {Some(from)} else {None}\n}"),
     ("iconv", "standalone.rs", "single_byte", "a<128) {a as u16}", "a<=128) {a as u16}"),
     ("iconv", "standalone.rs", "single_byte", "c==0 && a!=0", "c==0"),
     ("iconv", "standalone.rs", "direct", "left-1,room-n", "left,room-n"),

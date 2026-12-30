@@ -12,7 +12,6 @@ mod name_proof;
 mod pages;
 use cells::*;
 use pages::PAGES;
-const UTF8: u8 = 1;
 const U16BE: u8 = 4;
 const U16LE: u8 = 5;
 const U32BE: u8 = 6;
@@ -34,6 +33,7 @@ const BIG5: u8 = 20;
 const EUCKR: u8 = 21;
 const BAD: usize = usize::MAX;
 verus! {
+const UTF8: u8 = 1;
 const ASCII: u8 = 2;
 const LATIN1: u8 = 3;
 #[repr(C)]
@@ -171,6 +171,19 @@ fn budget(left:usize,used:usize,room:usize,out:usize)->(r:Option<(usize,usize)>)
  ensures r.is_some()==(used<=left && out<=room),
  r.is_some() ==> r.unwrap().0 as int+used as int==left as int && r.unwrap().1 as int+out as int==room as int
 {if used<=left && out<=room {Some((left-used,room-out))}else{None}}
+// A single-byte source has no state. The low byte holds the target and the tag.
+#[inline(always)]
+fn direct_source(code:usize)->(r:Option<u8>)
+ ensures ({
+    let from=(code>>8) as u8;
+    r==if code&1==1 && ((code>>1)&127)==UTF8 as usize &&
+        (from==LATIN1 || from==ASCII || from>=32) {Some(from)} else {None}
+ })
+{
+ let from=(code>>8) as u8;
+ assert((code as u8==3)==(code&1==1 && ((code>>1)&127)==1)) by(bit_vector);
+ if code as u8==3 && (from==LATIN1 || from==ASCII || from>=32) {Some(from)} else {None}
+}
 #[inline(always)]
 fn single_byte(a:u8,mode:u8,page:Option<&[u16;256]>)->(r:Option<u16>)
  ensures r.is_some() ==> scalar_spec(r.unwrap() as u32),
@@ -618,23 +631,7 @@ pub unsafe extern "C" fn iconv(
     if input.is_null() || unsafe { input.read() }.is_null() || unsafe { il.read() } == 0 {
         return 0;
     }
-    if cd.is_null() || cd.addr() == BAD {
-        return errs(9);
-    }
-    let state = if cd.addr() & 1 == 0 {
-        cd.cast::<State>()
-    } else {
-        ptr::null_mut()
-    };
-    let code = if state.is_null() {
-        cd.addr()
-    } else {
-        unsafe { (*state).packed }
-    };
-    let mode = (code >> 8) as u8;
-    let to = ((code >> 1) & 127) as u8;
-    if to == UTF8
-        && (matches!(mode, LATIN1 | ASCII) || mode >= 32)
+    if let Some(mode) = direct_source(cd.addr())
         && !output.is_null()
         && !ol.is_null()
     {
@@ -673,23 +670,35 @@ pub unsafe extern "C" fn iconv(
             }
         }
     }
-    unsafe { convert(state, mode, to, input, il, output, ol) }
+    unsafe { convert(cd, input, il, output, ol) }
 }
 
 /// # Safety
 /// The buffers and slots satisfy `iconv`'s contract, including its overlap rule.
-/// `mode` and `to` come from the open descriptor; `state` is its exclusive
-/// record for stateful input and null for a packed descriptor.
+/// `cd` is the same descriptor, with exclusive access to any state it owns.
 #[inline(never)]
 unsafe fn convert(
-    state: *mut State,
-    mode: u8,
-    to: u8,
+    cd: *mut c_void,
     input: *mut *mut c_char,
     il: *mut usize,
     output: *mut *mut c_char,
     ol: *mut usize,
 ) -> usize {
+    if cd.is_null() || cd.addr() == BAD {
+        return errs(9);
+    }
+    let state = if cd.addr() & 1 == 0 {
+        cd.cast::<State>()
+    } else {
+        ptr::null_mut()
+    };
+    let code = if state.is_null() {
+        cd.addr()
+    } else {
+        unsafe { (*state).packed }
+    };
+    let mode = (code >> 8) as u8;
+    let to = ((code >> 1) & 127) as u8;
     let mut substitutions = 0usize;
     loop {
         let remaining = unsafe { il.read() };
