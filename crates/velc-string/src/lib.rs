@@ -1,8 +1,9 @@
 //! Byte-oriented C string functions. No locale state or runtime dependencies.
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use crate::extent::Extent;
 use core::ffi::{c_char, c_int};
-use vstd::prelude::{Ghost, Tracked};
+use vstd::prelude::*;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "block_aarch64.rs"]
@@ -34,95 +35,101 @@ unsafe fn store(p: *mut u8, b: u8) {
     unsafe { p.write_volatile(b) }
 }
 
+verus! {
+// The C caller lends the view and the right to read it together. Both are erased (U3).
 /// # Safety
 /// Source points to a readable nul-terminated string, wholly in one allocation.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strlen(s: *const c_char) -> usize {
-    // SAFETY: The C contract supplies a readable nul-terminated view.
-    unsafe {
-        verified_scan::length::<4, false>(
-            s.cast(),
-            usize::MAX,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn strlen(s: *const c_char, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: usize)
+    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    ensures r < v.len(), verified_scan::nonnul_prefix(v, r as int), v[r as int] == 0,
+{
+    unsafe { verified_scan::length::<4, false>(s as *const u8, usize::MAX, Tracked(m), Ghost(v)) }
 }
 
 /// # Safety
 /// Source is readable through its first nul or for n bytes, whichever comes first.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strnlen(s: *const c_char, n: usize) -> usize {
-    // SAFETY: The C contract supplies a readable bounded view.
-    unsafe {
-        verified_scan::length::<8, true>(s.cast(), n, Tracked::assume_new(), Ghost::assume_new())
-    }
+unsafe extern "C" fn strnlen(s: *const c_char, n: usize, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: usize)
+    requires m.shows(s as *const u8, v), verified_scan::covers(v, n),
+    ensures r <= n, r <= v.len(), verified_scan::nonnul_prefix(v, r as int),
+        r < n ==> r < v.len() && v[r as int] == 0,
+{
+    unsafe { verified_scan::length::<8, true>(s as *const u8, n, Tracked(m), Ghost(v)) }
 }
 
 /// # Safety
 /// Both sources point to readable nul-terminated strings.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strcmp(a: *const c_char, b: *const c_char) -> c_int {
-    unsafe {
-        verified_scan::compare(
-            a.cast(),
-            b.cast(),
-            usize::MAX,
-            false,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn strcmp(a: *const c_char, b: *const c_char,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
+    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), verified_scan::terminated(av), verified_scan::terminated(bv),
+    ensures verified_scan::exact_compare(av, bv, usize::MAX, r, false),
+{
+    unsafe { verified_scan::compare(a as *const u8, b as *const u8, usize::MAX, false, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
 }
 
 /// # Safety
 /// Both sources must be readable through the first nul or for n bytes.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strncmp(a: *const c_char, b: *const c_char, n: usize) -> c_int {
-    unsafe {
-        verified_scan::compare(
-            a.cast(),
-            b.cast(),
-            n,
-            false,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn strncmp(a: *const c_char, b: *const c_char, n: usize,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
+    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), verified_scan::covers(av, n), verified_scan::covers(bv, n),
+    ensures verified_scan::exact_compare(av, bv, n, r, false),
+{
+    unsafe { verified_scan::compare(a as *const u8, b as *const u8, n, false, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
+}
+
+spec fn first(s: *const c_char, v: Seq<u8>, c: c_int, end: bool, r: *mut c_char) -> bool {
+    exists |hit: Option<usize>| #[trigger] verified_scan::first_match(v, c as u8, end, hit) &&
+        verified_scan::selected(s as *mut u8, verified_scan::ByPointer { ptr: r as *mut u8, found: Ghost(hit) })
 }
 
 #[inline(always)]
-unsafe fn find(s: *const c_char, c: c_int, nul_on_failure: bool) -> *mut c_char {
-    // SAFETY: The C contract supplies the readable terminated view.
-    unsafe {
-        verified_scan::pointer_first(
-            s.cast(),
-            c as u8,
-            nul_on_failure,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .ptr
-        .cast()
+unsafe fn find(s: *const c_char, c: c_int, end: bool, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    ensures first(s, v, c, end, r),
+{
+    let found = unsafe { verified_scan::pointer_first(s as *const u8, c as u8, end, Tracked(m), Ghost(v)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(found.ptr as *mut c_char as *mut u8 == found.ptr);
+        assert(first(s, v, c, end, found.ptr as *mut c_char));
     }
+    found.ptr as *mut c_char
 }
 
 /// # Safety
 /// Source points to a readable nul-terminated string.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strchr(s: *const c_char, c: c_int) -> *mut c_char {
-    unsafe { find(s, c, false) }
+unsafe extern "C" fn strchr(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    ensures first(s, v, c, false, r),
+{
+    unsafe { find(s, c, false, Tracked(m), Ghost(v)) }
 }
 
 /// # Safety
 /// Source points to a readable nul-terminated string.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__strchrnul"))]
-pub unsafe extern "C" fn strchrnul(s: *const c_char, c: c_int) -> *mut c_char {
-    unsafe { find(s, c, true) }
+unsafe extern "C" fn strchrnul(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    ensures first(s, v, c, true, r),
+{
+    unsafe { find(s, c, true, Tracked(m), Ghost(v)) }
+}
 }
 
 /// # Safety

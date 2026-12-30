@@ -41,6 +41,9 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
+    "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul",
+    "crates/velc-string/src/compatibility.rs": "index strcoll strcoll_l",
+    "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/math.rs": "nan nanf",
     "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
@@ -437,7 +440,18 @@ def inspect(path, data):
             continue
         if kind == "assume_unsupported_attributes":
             first, tail = tail.split("\n", 1)
-            if first.strip() not in {
+            if path in ("crates/velc-string/src/lib.rs", "crates/velc-string/src/compatibility.rs", "crates/velc-mem/src/extra.rs"):
+                section = re.match(r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
+                if section:
+                    tail = tail[section.end():]
+                decl = DECL.match(tail)
+                name = decl[1] if decl else ""
+                if (section[1] if section else "") != (name if name in ("index", "strcoll") else ""):
+                    raise ValueError(f"unexpected scan section in {path}: {name}")
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l") else "no_mangle"
+                if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
+                    raise ValueError(f"unexpected scan marking in {path}: {name}")
+            elif first.strip() not in {
                 "#[unsafe(no_mangle)]", "#[cfg_attr(not(test), unsafe(no_mangle))]",
                 '#[unsafe(export_name = "__velc_stream_contended")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
