@@ -229,7 +229,9 @@ fn class_name(p: &[u8]) -> (name: [u8; 16])
         decreases left,
     {
         left -= 1;
-        name[left] = *caller::at(p, left);
+        let byte = *caller::at(p, left);
+        // Leave zeros in place so the short copy does not pull in memcpy.
+        if byte != 0 { name[left] = byte; }
     }
     name
 }
@@ -425,6 +427,9 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return false;
         }
+        if j == p.len() && n == s.len() {
+            return true;
+        }
         p = p.get(j..).unwrap_or(&[]);
         s = s.get(n..).unwrap_or(&[]);
     }
@@ -476,6 +481,9 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         }
         if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return false;
+        }
+        if j == p.len() && n == s.len() {
+            return true;
         }
         p = p.get(j..).unwrap_or(&[]);
         s = s.get(n..).unwrap_or(&[]);
