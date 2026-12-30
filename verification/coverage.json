@@ -387,6 +387,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::extended::strcasestr",
       "strings::verified_find::critical",
       "strings::verified_find::matches",
       "strings::verified_find::match_charge",
@@ -396,7 +397,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Least ASCII-folded occurrence or absence. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
-    "trust": "C windows bound to exact views, one-byte observations, result pointer materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
+    "trust": "C windows bound to exact views, one-byte observations, aligned block masks for needle length, result pointer materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
     "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
   },
   {
