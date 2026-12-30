@@ -1,9 +1,8 @@
 //! Verified control flow for length and unsigned first-difference comparison.
 //! What a caller promises of its memory is an `Extent`; the loads that use it are trusted.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
-#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+#[cfg(verus_keep_ghost)]
 use super::length::quiet;
-#[cfg(target_arch = "aarch64")]
 use super::length::quiet16 as scan_quiet16;
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
@@ -50,7 +49,6 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     unsafe { scan_skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)

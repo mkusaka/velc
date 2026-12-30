@@ -26,12 +26,15 @@ check!(berths, 1000, |d| {
     }
     ensure!(tier.extra.iter().all(|b| b.look().is_none()));
     let i = d.size(0, tier.extra.len() - 1);
-    for _ in 0..d.size(1, 3) {
-        let class = d.pick(&[&ONE, &TWO]);
-        tier.extra[i].fill(class);
-        ensure!(tier.extra[i].look().is_some_and(|c| ptr::eq(c, class)));
+    static PEER: Class = Class::new(64, SMALL_SLAB);
+    let large = Tier::new(ghost());
+    for (tier, classes) in [(&tier, [&ONE, &ONE, &PEER, &ONE]), (&large, [&TWO; 4])] {
+        for class in classes {
+            tier.extra[i].fill(class);
+            ensure!(tier.extra[i].look().is_some_and(|c| ptr::eq(c, class)));
+        }
+        ensure!((0..tier.extra.len()).all(|k| k == i || tier.extra[k].look().is_none()));
     }
-    ensure!((0..tier.extra.len()).all(|k| k == i || tier.extra[k].look().is_none()));
 });
 
 check!(kernel_task, 100, |d| {
