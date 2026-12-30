@@ -32,6 +32,13 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
+    regex-digit)
+        "$exporter" ../../crates/velc-regex/src/bounds.rs accum > "$tmp/shipped-fns.rs"
+        { printf '#![no_std]\n#![forbid(unsafe_code)]\n'; cat regex-digit.attrs "$tmp/shipped-fns.rs"; } > "$tmp/checked.rs"
+        "$exporter" --prusti "$tmp/checked.rs" accum > "$tmp/proof-fns.rs"
+        cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+        echo 'PASS repeat digit input matches shipped Rust'
+        ;;
     leaves)
         stage > "$tmp/checked.rs"
         "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
@@ -77,6 +84,16 @@ if text.count(old) != 1:
     raise SystemExit(f'stale proof control: {name}')
 Path(f'{name}.rs').write_text(text.replace(old, new))
 PY
+    if [[ $name == regex_digit_body ]]; then
+        "$exporter" --prusti "$name.rs" accum > "$tmp/proof-fns.rs"
+        if cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"; then
+            echo 'source check accepted a changed repeat digit boundary' >&2
+            return 1
+        else
+            [[ $? == 1 ]]
+        fi
+        echo 'PASS source comparison refused the changed repeat digit boundary'
+    fi
     if check "$name.rs" > "$name.log" 2>&1; then
         echo "wrong version passed: $name" >&2
         return 1
@@ -109,6 +126,10 @@ case $scope in
     dns-fields)
         wrong dns_header_body 'Header{id,flags,counts:[a,b,c,d]}' 'Header{id:flags,flags:id,counts:[a,b,c,d]}' '#[prusti_contracts::ensures(match result { Some(h)'
         wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
+        ;;
+    regex-digit)
+        wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'
+        wrong regex_digit_spec 'n % 10 == d' 'n % 10 == (d+1) % 10' '#[prusti_contracts::ensures(match result { Some(n)'
         ;;
     leaves)
         wrong two_body 'b<=191' 'b<191'

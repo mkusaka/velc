@@ -1,0 +1,7 @@
+// POSIX BRE/ERE intervals use decimal digits and are capped at RE_DUP_MAX.
+// musl 1.2.6's parse_dup_count stops at the first count above 255, and
+// parse_dup rejects it. Describe the last digit and prefix by division.
+#[prusti_contracts::requires(old <= 255 && d < 10)]
+#[prusti_contracts::ensures(match result { Some(n) => n < 256 && n / 10 == old && n % 10 == d,
+    None => old > 25 || (old == 25 && d > 5),
+})]
