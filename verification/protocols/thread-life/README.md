@@ -6,7 +6,7 @@ stack; an already disarmed detached task can still be in its stackless exit
 tail. The two generations may each start joinable or detached. A join can time
 out once per generation and try again. A request can arrive at any modeled
 step once the worker handle is public and joinable, from the original thread
-while it lives and is not itself in a join, or from a running worker to a joiner.
+while it lives and is neither in a join nor canceled in one, or from a running worker to a joiner.
 A change to async delivery acts on a request that is already there. The joiner's mode is deferred and enabled. The worker can take
 one deferred checkpoint or choose disabled or async delivery in its user
 body. Terminal process exit represents the handoff to `exit(0)`, not the exit

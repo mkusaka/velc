@@ -339,7 +339,7 @@ impl Model for Life {
             SetDiagnostic if s.worker == W::Check && !s.diagnostic => s.diagnostic = true,
             RequestWorker
                 if s.main
-                    && matches!(s.waiter, J::Idle | J::Done | J::Cancel)
+                    && matches!(s.waiter, J::Idle | J::Done)
                     && s.creator == C::Returned
                     && s.mapped
                     && !s.detaching
