@@ -51,6 +51,9 @@ def check(item, out, verus, below):
         return unit, {**row, "state": "unproven"}
     if run.returncode or row["errors"] or not result.get("success"):
         return unit, {**row, "state": "failed"}
+    if unit == "core" and subprocess.run([sys.executable, "verification/check.py", "--aarch64"],
+                                         cwd=build.ROOT, text=True, input=run.stdout).returncode:
+        return unit, {**row, "state": "incomplete-core"}
     built, code, _ = build.compile_one(item, out, verus, below)
     if code:
         return unit, {**row, "state": "rejected-by-rustc"}
