@@ -220,7 +220,7 @@ impl Matches {
 
 // Keep x86-64 cleanup out of the entry. A free function also keeps the
 // outlined symbol independent of ghost impl blocks.
-#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "x86_64", cold, inline(never))]
 #[cfg_attr(target_arch = "aarch64", inline(always))]
 pub(super) fn discard_matches(found:Matches)
     requires found.wf()
