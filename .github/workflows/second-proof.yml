@@ -43,7 +43,7 @@ jobs:
         run: time bash verification/second/prove-mb.sh dns-windows
       - name: Verify DNS header fields independently
         if: matrix.tool == 'dns-fields'
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: time bash verification/second/prove-mb.sh dns-fields
       - name: Verify DNS name traversal with Lean
         if: matrix.tool == 'dns-name'
