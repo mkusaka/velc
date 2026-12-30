@@ -8168,19 +8168,30 @@
   },
   {
     "symbols": [
-      "cosh",
-      "coshf"
+      "cosh"
     ],
     "classification": "checked-logic",
     "anchors": [
       "velc_math::hyper::split64",
-      "velc_math::hyper::split32",
       "velc_math::hyper::cosh_route",
-      "velc_math::hyper::power64",
-      "velc_math::hyper::power32"
+      "velc_math::hyper::power64"
     ],
     "property": "Verified positive magnitude, tiny/expm1/exp/scaled-exp disjoint cutoffs and exact encoded factors.",
     "trust": "SSE arithmetic/rounding, flags and owned underlying exp/expm1 numerical error bounds remain trusted or tested.",
+    "remaining": "Mechanize combined numeric error bound and exact directed rounding."
+  },
+  {
+    "symbols": [
+      "coshf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "velc_math::hyper::split32",
+      "velc_math::hyper::cosh_route",
+      "velc_math::hyper::power32"
+    ],
+    "property": "Verified positive magnitude, tiny/expm1f/expf/scaled-expf disjoint cutoffs and exact encoded factors.",
+    "trust": "SSE arithmetic/rounding, flags and owned underlying expf/expm1f numerical error bounds remain trusted or tested.",
     "remaining": "Mechanize combined numeric error bound and exact directed rounding."
   },
   {
