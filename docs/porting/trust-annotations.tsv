@@ -929,8 +929,8 @@ crates/velc-mem/src/transfer.rs:move_bytes:unsafe-fn:51b497d5e0	86c2f7d93e	A	ver
 crates/velc-mem/src/transfer.rs:pair:external-body:36f46d23c1	36f46d23c1	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-mem/src/transfer.rs:pair:unsafe-block:ec582bf6dd	36f46d23c1	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-mem/src/transfer.rs:pair:unsafe-fn:3549377cde	36f46d23c1	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
-crates/velc-mem/src/transfer.rs:small:unsafe-block:59186a8903	4668def5e5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-mem/src/transfer.rs:small:unsafe-fn:fe0e79f10e	4668def5e5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-mem/src/transfer.rs:small:unsafe-block:3d1605ee5f	49ae9b57fe	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-mem/src/transfer.rs:small:unsafe-fn:fe0e79f10e	49ae9b57fe	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/block_aarch64.rs:both_mask:unsafe-fn:7323f14b76	8b94d1dfca	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-string/src/block_aarch64.rs:copy_windows:unsafe-fn:309a16f119	1fe4e2af07	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-string/src/block_aarch64.rs:copy_words:unsafe-fn:d44aa7805b	6ff237df9a	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract

@@ -3079,7 +3079,7 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("core", "velc-ffi/src/lanes.rs", "first_or_end", "/ 4", "/ 8"),
     ("core", MEM + "compare.rs", "skip_absent/2", "if r < 16 { return p + r; }", ""),
     ("core", MEM + "compare.rs", "skip_absent_back/2", "return i; }", "return i - 16; }"),
-    ("core", MEM + "transfer.rs", "small", "n <= 64 { unlikely(); pair(c, 0, n, 32)", "n <= 65 { unlikely(); pair(c, 0, n, 32)"),
+    ("core", MEM + "transfer.rs", "small", "n <= 64 { pair(c, 0, n, 32)", "n <= 65 { pair(c, 0, n, 32)"),
     ("core", MEM + "transfer.rs", "small", "n >= 4 { pair(c, 0, n, 4)", "n >= 3 { pair(c, 0, n, 4)"),
     ("core", MEM + "fill.rs", "small", "n >= 8 { unlikely(); pair(c, 0, n, 8, b)", "n >= 8 { unlikely(); pair(c, 0, n, 4, b)"),
     ("core", MEM + "fill.rs", "small", "pair(c, 0, n, 1 + n / 2, b)", "pair(c, 0, n, 1, b)"),
