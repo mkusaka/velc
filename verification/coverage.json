@@ -4041,8 +4041,15 @@
     "remaining": "Verify complete table contents, references and lifetimes."
   },
   {
+    "symbols": ["localeconv"],
+    "classification": "checked-logic",
+    "anchors": ["mb::multibyte::locale_ext::localeconv"],
+    "property": "Returns a permanent initialized POSIX lconv record: decimal point dot followed by NUL, nine empty strings, and fourteen native CHAR_MAX bytes.",
+    "trust": "Native LP64 layout and thin-reference ABI; C callers do not modify the returned record or strings.",
+    "remaining": "No locale-dependent data beyond the built-in profile."
+  },
+  {
     "symbols": [
-      "localeconv",
       "duplocale",
       "__duplocale",
       "freelocale",

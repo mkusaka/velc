@@ -2838,6 +2838,8 @@ spec"""),
     ("net_unit", "ip.rs", "write_text", "            to.set(n,0);\n            true", "            to.set(n+1,0);\n            true"),
     ("net_unit", "ip.rs", "read_address", "Room::new(dst,16)", "Room::new(dst,15)"),
     ("net_unit", "query.rs", "question", "else {dest.len() as i32}", "else {dest.len() as i32+1}"),
+    ("mb", "locale_ext.rs", "const", "decimal_point: &[b'.', 0]", "decimal_point: &[b',', 0]"),
+    ("mb", "locale_ext.rs", "const", "flags: C_POSIX_FLAGS }", "flags: [C_POSIX_FLAGS[0] - 1; 14] }"),
     ("mb", "uchar.rs", "save_high", "Some((c as u32-0xd7c0)*1024)", "Some((c as u32-0xd7c0)*1023)"),
     ("mb", "lib.rs", "length_tag", "{0x030c0000} else", "{0x03000000} else"),
     # A byte behind the bound or the zero, a character behind the room, and wrong counts.

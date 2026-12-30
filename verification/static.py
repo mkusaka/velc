@@ -164,7 +164,7 @@ units = {
     "msg": (11, {"": "step cap_batch raw_error clear send_all clear_all"}),
     "scan": (118, {"scanner": "Reader::advance Reader::retreat Reader::read Reader::back Reader::bound Reader::byte Reader::consume at store write_fp worth integer number directive Args::numbered leading_decimal scan number_read converted space decode accum Sum::new Sum::push Sum::decimal Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
         "scanner::item": "Item::new Item::open Item::taken Item::get Item::unget Item::solid Item::skip Item::decimal_field Chars::new Chars::read Chars::back Chars::bound Chars::byte Chars::consume"}),
-    "mb": (61, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
+    "mb": (63, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "localeconv handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "execpath": (17, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
     "dl": (7, {"": "publish consume close_status info_route symbol_route bytes"}),
     "ldso": (344, {
@@ -926,6 +926,9 @@ def check_file(owner, path, prefix):
                                 r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
+        if (owner, path.stem) == ("mb", "locale_ext"):
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                                r'extern "C" fn (localeconv)\b', source)
         if owner in ("thread_sync_extra", "thread_unit"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*extern "C" fn (pthread_spin_unlock|__velc_equal)\b', source)
         if (owner, path.stem) == ("avl", "standalone"):
@@ -972,6 +975,7 @@ def check_file(owner, path, prefix):
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
+            "mb": "localeconv" if path.stem == "locale_ext" else "",
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",

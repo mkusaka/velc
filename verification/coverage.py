@@ -145,6 +145,8 @@ def validate(known):
                     direct.append(f"{module}::{symbol}")
             if symbol == "__fsetlocking" and "velc_stdio::streams::stdio_ext::__fsetlocking" in known:
                 direct.append("velc_stdio::streams::stdio_ext::__fsetlocking")
+            if symbol == "localeconv" and "velc_mb::multibyte::locale_ext::localeconv" in known:
+                direct.append("velc_mb::multibyte::locale_ext::localeconv")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             # The byte entries themselves; their other names are aliases in the ELF.
@@ -172,6 +174,7 @@ def main():
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
                            ("velc_aio", "aio_error"), ("velc_aio", "aio_return"),
+                           ("velc_mb::multibyte::locale_ext", "localeconv"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
                            ("velc_stdio::streams::stdio_ext", "__fsetlocking"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),

@@ -85,6 +85,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-setxid/src/standalone.rs": "initgroups",
     "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
+    "crates/velc-mb/src/locale_ext.rs": "localeconv",
     "crates/velc-linux/src/path.rs": "getcwd realpath",
     "crates/velc-c/src/string.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
