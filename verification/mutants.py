@@ -2981,7 +2981,8 @@ ROWS += [
     ("core", STRING + "verified_scan.rs", "skip_equal", "if p != q || p == 0 { return i; }", "if p == 0 { return i; }"),
 ]
 X86_64_ROWS = [
-    ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "mask >> left", "mask >> 0"),
+    ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "(mask & 0xffff) >> left", "(mask & 0xffff) >> 0"),
+    ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "(mask & 0xffff) >> left", "(mask & 0x7fff) >> left"),
     ("core", STRING + "verified_scan.rs", "find_first", "&& use_end { return Some(i); }", "{ return Some(i); }"),
     ("core", STRING + "verified_scan.rs", "skip_equal", "% 16 == 0 && (b as", "% 16 <= 1 && (b as"),
     ("core", STRING + "length.rs", "length", '"x86_64") { return i; }', '"x86_64") { return 0; }'),

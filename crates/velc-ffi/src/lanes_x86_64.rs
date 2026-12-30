@@ -15,15 +15,22 @@ pub(crate) fn first_byte_from(mask: u64, left: usize) -> (r: usize)
         forall|j: int| left <= j < left + r ==> !#[trigger] byte_mark(mask, j),
 {
     broadcast use vstd::std_specs::bits::axiom_u64_trailing_zeros;
-    let rest = mask >> left;
-    let t = rest.trailing_zeros() as usize;
-    let r = if t < 16 - left { t } else { 16 - left };
+    // Ignore high bits rather than requiring the external masks to clear them.
+    let rest = (mask & 0xffff) >> left;
+    let r = if rest == 0 { 16 - left } else { rest.trailing_zeros() as usize };
     proof {
         let l = left as u64;
+        if rest != 0 {
+            let t = rest.trailing_zeros() as u64;
+            assert((rest >> t) & 1 == 1);
+            assert(t < 16 - l) by (bit_vector)
+                requires l < 16, t < 64, (((mask & 0xffff) >> l) >> t) & 1 == 1;
+        }
         assert forall|j: int| left <= j < 16 implies
             #[trigger] byte_mark(mask, j) == byte_mark(rest, j - left) by {
             let k = j as u64;
-            assert((mask >> k) == ((mask >> l) >> ((k - l) as u64))) by (bit_vector) requires l <= k, k < 16;
+            assert((mask >> k) & 1 == (((mask & 0xffff) >> l) >> ((k - l) as u64)) & 1)
+                by (bit_vector) requires l <= k, k < 16;
         }
         assert forall|j: int| left <= j < left + r implies !#[trigger] byte_mark(mask, j) by {
             assert((rest >> ((j - left) as u64)) & 1 == 0);
@@ -38,15 +45,6 @@ pub(crate) fn first_byte(mask: u64) -> (r: usize)
     ensures r <= 16, r < 16 ==> byte_mark(mask, r as int),
         forall|j: int| 0 <= j < r ==> !#[trigger] byte_mark(mask, j),
 {
-    if mask == 0 {
-        proof {
-            assert forall|j: int| 0 <= j < 16 implies !#[trigger] byte_mark(mask, j) by {
-                let k = j as u64;
-                assert((0u64 >> k) & 1 == 0) by (bit_vector);
-            }
-        }
-        return 16;
-    }
     first_byte_from(mask, 0)
 }
 }
