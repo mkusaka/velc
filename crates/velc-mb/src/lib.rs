@@ -323,7 +323,7 @@ spec fn filled(now:Seq<MemContents<i32>>,old:Seq<MemContents<i32>>,at:int,n:int)
 /// Four ASCII bytes, with no write if a byte is zero or not ASCII.
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-fn ascii4<const COUNTING:bool>(to:&mut Room<'_,i32>,at:usize,src:&Span<'_,u8>,i:usize,bytes:usize,a:u8)->(ok:bool)
+fn ascii4<const COUNTING:bool>(to:&mut Room<'_,i32>,at:usize,src:&Span<'_,u8>,i:usize,Ghost(bytes):Ghost<usize>,a:u8)->(ok:bool)
     requires reaches(*src,bytes),i+4<=bytes,i<src.rest().len(),a==src.rest()[i as int],0<a<128,
         !COUNTING ==> at+4<=old(to).all().len(),
     ensures ok ==> i+4<=src.rest().len() && forall|k:int| i<=k<i+4 ==> 0<(#[trigger] src.rest()[k])<128,
@@ -377,7 +377,7 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
         if c<128||!utf {
             #[cfg(target_arch = "x86_64")]
             if utf&&bytes-used>=4&&room-made>=4
-                && ascii4::<COUNTING>(to,if COUNTING {0} else {from+made},src,used,bytes,c) {
+                && ascii4::<COUNTING>(to,if COUNTING {0} else {from+made},src,used,Ghost(bytes),c) {
                 used+=4;
                 made+=4;
                 continue;
