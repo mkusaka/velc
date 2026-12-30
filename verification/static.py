@@ -118,6 +118,7 @@ units = {
     "wctype": (34, {"": "route advance mid btow wtob bit shifted direction find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (57, {
+        "": "regfree",
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
         "bounds": "window char_advance regex_range accum take_result_len gap child wins",
         "capture": "begin finish extent at_boundary checked slot publish",

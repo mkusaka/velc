@@ -4770,7 +4770,8 @@
     "anchors": [
       "base::heap::give_back",
       "regex::object::Owned::free",
-      "regex::object::Owned::take"
+      "regex::object::Owned::take",
+      "regex::regfree"
     ],
     "property": "The block of the compiled expression is freed once and the regex_t is left with a null pointer. The arrays of the engine use only memory that they own and free it once.",
     "trust": "That the regex_t is as regcomp left it, the promise of free, and that Rust drops each array of the expression.",

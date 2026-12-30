@@ -24,6 +24,8 @@ pub const INSIDE_WORD: u32 = 128;
 /// Not a character but the text of a subexpression is matched.
 pub const BACK_REFERENCE: u32 = 256;
 
+vstd::prelude::verus! {
+
 #[derive(Clone, Copy)]
 pub struct Transition {
     pub min: u32,
@@ -60,6 +62,8 @@ pub struct Tnfa {
     pub layout: Layout,
     pub backrefs: bool,
     pub flags: i32,
+}
+
 }
 
 impl Tnfa {

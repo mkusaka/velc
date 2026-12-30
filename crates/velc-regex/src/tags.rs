@@ -11,6 +11,8 @@ use crate::{
     buffer::{Buf, Range, Stack},
 };
 
+vstd::prelude::verus! {
+
 /// How the ends of a subexpression follow from the tags.
 #[derive(Clone, Copy)]
 pub struct Submatch {
@@ -28,6 +30,8 @@ pub struct Layout {
     pub num_tags: usize,
     /// The tag number that stands for the end of the whole match.
     pub end_tag: u32,
+}
+
 }
 
 impl Layout {

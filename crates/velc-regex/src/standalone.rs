@@ -40,6 +40,7 @@ use object::{Blank, Owned};
 use tnfa::Tnfa;
 use translate::{LC_MESSAGES, translated};
 use velc_base::block::{self, SPACE};
+use vstd::prelude::*;
 
 // SAFETY: velc defines it with this type.
 unsafe extern "C" {
@@ -161,17 +162,23 @@ fn search(tnfa: &Tnfa, subject: &mut Subject<'_>, n: usize, eflags: i32) -> Resu
     Ok(Found { spans, reversed })
 }
 
-#[unsafe(no_mangle)]
+verus! {
+
 /// # Safety
-/// Exclusively held regex compiled by this implementation.
-pub unsafe extern "C" fn regfree(r: *mut Regex) {
-    // SAFETY: the caller's contract.
-    if let Some(tnfa) = unsafe { Owned::take(r) }.0 {
-        // SAFETY: `Owned::is_a_value` proves what this needs. Only the block is
-        // used after it, not the value.
-        unsafe { tnfa.at().drop_in_place() };
+/// Exclusively held regex as the last `regcomp` or `regfree` left it.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn regfree(r: *mut Regex)
+    requires r@.addr != 0,
+{
+    // SAFETY: the caller's contract (R2).
+    let (owned, Tracked(left)) = unsafe { Owned::take(r) };
+    if let Some(tnfa) = owned {
         tnfa.free();
     }
+    assert(left.opaque.value()@.addr == 0);
+}
+
 }
 
 #[unsafe(no_mangle)]

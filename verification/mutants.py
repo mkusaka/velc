@@ -1980,6 +1980,8 @@ ROWS = [
     ("regex", "object.rs", "take", "        ptr_mut_write(opaque, Tracked(&mut field), core::ptr::null_mut());\n", ""),
     ("regex", "object.rs", "take", "if at.addr() == 0 {", "if at.addr() == 1 {"),
     ("regex", "object.rs", "free", "let at = self.at;", "let at = self.at.with_addr(0);"),
+    ("regex", "object.rs", "free", "let _ = ptr_mut_read(at, Tracked(&mut value));",
+     "let _ = ptr_mut_read(at, Tracked(&mut value)); let _ = ptr_mut_read(at, Tracked(&mut value));"),
     ("regex", "object.rs", "value", "ptr_ref(at,", "ptr_ref(at.with_addr(0),"),
     # The arrays of the caller.
     ("regex", "room.rs", "set", "if i >= self.n {", "if i > self.n {"),
