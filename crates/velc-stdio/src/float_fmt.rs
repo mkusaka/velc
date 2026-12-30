@@ -148,6 +148,30 @@ impl Repr {
         };
         self.bytes_into(name);
     }
+    /// Print the rounded significand of any of the three binary formats.
+    #[inline(never)]
+    pub(super) fn hex_text(&mut self,digits:u128,places:usize,p:usize,alt:bool,upper:bool,exp:i32)
+        requires old(self).amount()==0,p<=places<=28,digits>>(4*places)<=2,-100000<exp<100000,
+        ensures final(self).like(*old(self)),3<=final(self).amount()<=48,
+    {
+        self.emit(b'0');
+        self.emit(if upper {b'X'} else {b'x'});
+        self.emit(hex_digit((digits>>(4*places)) as u8,upper));
+        if p!=0 || alt {self.emit(b'.');}
+        let ghost start=self.amount();
+        let mut i=1;
+        while i<=p
+            invariant
+                1<=i<=p+1,p<=places<=28,self.amount()==start+i-1,3<=start<=4,self.like(*old(self)),
+            decreases p+1-i,
+        {
+            let digit=digits>>(4*(places-i));
+            assert(digit&15<16) by(bit_vector);
+            self.emit(hex_digit((digit&15) as u8,upper));
+            i+=1;
+        }
+        self.exponent(exp,upper);
+    }
     /// The exponent, whose size has at most five digits.
     pub(super) fn exponent(&mut self,exp:i32,upper:bool)
         requires -100000<exp<100000,0<=old(self).amount()<=41,
@@ -236,25 +260,8 @@ fn render_hex(out:&mut Repr,raw:i32,frac:u64,precision:Option<usize>,alt:bool,up
             p-=1;
         }
     }
-    assert(digits>>52<=2) by(bit_vector) requires digits<=0x20_0000_0000_0000;
-    out.emit(b'0');
-    out.emit(if upper {b'X'} else {b'x'});
-    out.emit(hex_digit((digits>>52) as u8,upper));
-    if p!=0 || alt {out.emit(b'.');}
-    let ghost start=out.amount();
-    let mut i=1;
-    while i<=p
-        invariant
-            1<=i<=p+1,p<=13,out.amount()==start+i-1,3<=start<=4,out.ordinary==old(out).ordinary,
-            out.zeros<=asked(precision),
-        decreases p+1-i,
-    {
-        let digit=digits>>(4*(13-i));
-        assert(digit&15<16) by(bit_vector);
-        out.emit(hex_digit((digit&15) as u8,upper));
-        i+=1;
-    }
-    out.exponent(exp,upper);
+    assert((digits as u128)>>52<=2) by(bit_vector) requires digits<=0x20_0000_0000_0000;
+    out.hex_text(digits as u128,13,p,alt,upper,exp);
 }
 // An ordinary masked x87 addition records only the precision sticky flag.
 // Do not write control registers or change MXCSR. The helper is intentionally
@@ -481,32 +488,22 @@ pub(super) fn render80_into(out:&mut Repr,sig:u64,sign_exponent:u16,conv:u8,prec
         (sig as u128)<<1
     };
     if precision.is_none() {
-        while p!=0 && (packed>>(4*(16-p)))&15==0
-            invariant p<=16,
+        // Only the low word holds fractional digits. Keep the carry for hex_text.
+        assert(packed&0xffff_ffff_ffff_ffff<=0xffff_ffff_ffff_ffff) by(bit_vector);
+        let frac=(packed&0xffff_ffff_ffff_ffff) as u64;
+        while p!=0
+            invariant p<=16,frac as u128==packed&0xffff_ffff_ffff_ffff,
             decreases p,
         {
+            let shift=4*(16-p);
+            assert(((frac>>shift)&15) as u128==((packed>>shift)&15)) by(bit_vector)
+                requires shift<=60,frac as u128==packed&0xffff_ffff_ffff_ffff;
+            if (frac>>shift)&15!=0 {break;}
             p-=1;
         }
     }
     assert(packed>>64<=2) by(bit_vector) requires packed<=0x2_0000_0000_0000_0000;
-    out.emit(b'0');
-    out.emit(if upper {b'X'} else {b'x'});
-    out.emit(hex_digit((packed>>64) as u8,upper));
-    if p!=0 || alt {out.emit(b'.');}
-    let ghost start=out.amount();
-    let mut i=1;
-    while i<=p
-        invariant
-            1<=i<=p+1,p<=16,out.amount()==start+i-1,3<=start<=4,out.ordinary==(sign_exponent&0x7fff!=0x7fff),
-            out.zeros<=asked(precision),
-        decreases p+1-i,
-    {
-        let digit=packed>>(4*(16-i));
-        assert(digit&15<16) by(bit_vector);
-        out.emit(hex_digit((digit&15) as u8,upper));
-        i+=1;
-    }
-    out.exponent(exp,upper);
+    out.hex_text(packed,16,p,alt,upper,exp);
 }
 #[cfg(target_arch = "x86_64")]
 #[verifier::external_body]

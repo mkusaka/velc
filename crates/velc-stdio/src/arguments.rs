@@ -1,6 +1,6 @@
 //! The arguments of a printf, and what the program promises about them.
 #![allow(clippy::needless_lifetimes)] // as the verifier reads them
-use super::super::caller::{Room, limited};
+use super::super::caller::{Room, limited, look, show};
 #[cfg(verus_keep_ghost)]
 use super::super::caller::{layouts, lendable, pointing};
 use super::super::format_grammar::{BIG_L, H, HH, J, L, LL, PLAIN, T, Z};
@@ -19,6 +19,7 @@ global layout u32 is size==4,align==4;
 global layout u64 is size==8,align==8;
 global layout i32 is size==4,align==4;
 /// The arguments that are not taken yet. A copy of the list that the program gave.
+#[repr(transparent)]
 #[verifier::external_body]
 pub(super) struct Args(VaList);
 /// Each function takes the next argument. A register that is not one is an error.
@@ -45,6 +46,15 @@ impl Args {
     #[verifier::external_body]
     #[inline(always)]
     fn again(&self)->Self {Self(self.0)}
+    /// # Safety
+    /// The caller lends one initialized cursor until it has been copied.
+    #[inline(always)]
+    pub(super) unsafe fn copy_from(args:*const Self)->Self
+        requires pointing(args as *mut Self),
+    {
+        let cells=unsafe{show(args,1)};
+        look(args,0,Ghost(1),cells).again()
+    }
     /// Argument `position`, counted from the next one, which stays the next one. All
     /// up to it are pointers.
     pub(super) unsafe fn distant(&self,position:u8)->Result<*const u8,i32> {
