@@ -71,6 +71,21 @@ class Library:
         return {p for p in places if section(p).flags & 1 and not section(p).name.startswith(".data.rel.ro")}
 
 
+def host_links(hosts):
+    """The host functions whose program has not exactly the lookups that they need.
+
+    They share the loop that enlarges the buffer, which must not pull in the opposite
+    lookup, nor the entry gethostbyname2, which a program may replace.
+    """
+    forward, reverse = {"__velc_lookup_name"}, {"__velc_reverse_name"}
+    want = {"getaddrinfo": forward, "gethostbyname": forward, "gethostbyname2": forward | {"gethostbyname2"},
+            "gethostbyname_r": forward, "gethostbyname2_r": forward,
+            "getnameinfo": reverse, "gethostbyaddr": reverse, "gethostbyaddr_r": reverse}
+    probes = set().union(*want.values())
+    return sorted(name for name in want.keys() | hosts.keys()
+                  if name not in want or name not in hosts or hosts[name] & probes != want[name])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("objects", type=pathlib.Path)
@@ -122,19 +137,15 @@ def main():
                     bad.append(f"wrong special unlock linkage for {name}")
                 count += 1
 
-            # Sharing the host buffer retry loop must not pull in the opposite lookup.
-            roots = ("getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
-                     "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")
-            hosts = {name: set(linked(name).split()) for name in roots}
-            forward = {"getaddrinfo", "gethostbyname", "gethostbyname2", "gethostbyname_r", "gethostbyname2_r"}
-            reverse = {"getnameinfo", "gethostbyaddr", "gethostbyaddr_r"}
-            if len(hosts) != 8 or len(forward) != 5 or len(reverse) != 3 or hosts.keys() != forward | reverse:
-                bad.append("incomplete host lookup links")
-            for symbol, users in (("__velc_lookup_name", forward), ("__velc_reverse_name", reverse),
-                                  ("gethostbyname2", {"gethostbyname2"})):
-                found = {name for name, shown in hosts.items() if symbol in shown}
-                if found != users:
-                    bad.append(f"wrong linkage of {symbol} for {sorted(found ^ users)}")
+            hosts = {name: set(linked(name).split()) for name in (
+                "getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
+                "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")}
+            bad += [f"wrong host lookup linkage for {name}" for name in host_links(hosts)]
+            # Each link with one symbol too many or too few has to be refused, and no other.
+            for name in hosts:
+                for symbol in ("__velc_lookup_name", "__velc_reverse_name", "gethostbyname2"):
+                    if host_links({**hosts, name: hosts[name] ^ {symbol}}) != [name]:
+                        bad.append(f"a wrong {symbol} in the link of {name} was NOT refused")
             count += len(hosts)
 
         rows, _ = check.members(archive.read_bytes())

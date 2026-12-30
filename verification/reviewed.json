@@ -8438,7 +8438,7 @@
     "sha256": "f0e481d8a72da3322444da1cfb8406c61d64ec51f80b114a75b0c128a3ff4783"
   },
   "tests/strtod/quotient-negative.sh": {
-    "sha256": "13e6ef055403a48f27f492b82484c1ee8b9ca40cfe2b9bc37b1f6ca04734f179"
+    "sha256": "3d05945c37f3041e943df71aef4cb71fff3e1b9a542ef82216690973687de99e"
   },
   "tests/strtod/ratio-stage-negative.sh": {
     "sha256": "f5718653685091244b672489cc88f9feaa48af674d6a4cd634e6ef42fb7e3a3e"
@@ -9425,7 +9425,7 @@
     "sha256": "e12f6f244f78c9d3637dd5b350be2a3d64f5231bcdc928e0b3bc94f44f332e43"
   },
   "verification/proof_map.py": {
-    "sha256": "a5571404a64750955d2f712c36d311131731e9097aa0138bd16ca814419be96f"
+    "sha256": "d08ad0b86b384089fad62e703d84e153cb69cdeb8336be6e10deca854c92be48"
   },
   "verification/real-math/README.md": {
     "sha256": "d7029c4f144b5ad2f22dd28052f8930b6d884c4161e82c3a56ae06def3896eb6"
