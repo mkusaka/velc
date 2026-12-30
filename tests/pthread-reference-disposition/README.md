@@ -17,6 +17,6 @@ mutex/output bytes. C and C++ signatures are checked for default, POSIX, X/Open
 and GNU profiles. ELF metadata compares strong, separate native definitions.
 
 The actual signed setter decision is machine checked; a wrong positive-domain
-error is rejected before object generation. The three constant dispositions
-are classified as unverified. This test never changes scheduling, priority,
+error is rejected before object generation. Verus checks the three
+exact returns (0, EINVAL, EINVAL). This test never changes scheduling, priority,
 another process, or the host.

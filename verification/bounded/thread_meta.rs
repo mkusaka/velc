@@ -35,7 +35,7 @@ fn constants() {
             }
     );
     assert!(
-        pthread_mutex_getprioceiling(p, out) == 22
+        pthread_mutex_getprioceiling(p.cast(), out) == 22
             && pthread_mutex_setprioceiling(p.cast(), n, out) == 22
     );
 }
