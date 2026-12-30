@@ -9,6 +9,7 @@ fn window() {
     let n = usize::from(kani::any::<u8>() & 3);
     let mut cursor = ManuallyDrop::new(Reader {
         stream: Stream(core::ptr::null_mut()),
+        locked: false,
         bytes: &bytes[..n],
         used: 0,
     });

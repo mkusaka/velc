@@ -15,8 +15,8 @@ mod text;
 use item::{Chars, Item, Source};
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn __velc_wscan_lock(f: *mut c_void);
-    fn __velc_wscan_unlock(f: *mut c_void, used: usize);
+    fn __velc_wscan_lock(f: *mut c_void) -> bool;
+    fn __velc_wscan_unlock(f: *mut c_void, used: usize, locked: bool);
     fn __velc_wscan_start(f: *mut c_void, out: *mut *const u8) -> isize;
     fn __velc_scan_refill(f: *mut c_void, used: usize, out: *mut *const u8) -> usize;
     static stdin: *mut c_void;
@@ -524,16 +524,47 @@ impl Args {
     }
 }
 
+/// Recognize a leading decimal without measuring the rest of the format.
+#[inline(always)]
+fn leading_decimal<S: Source>(c: &mut Item<S>, f: &Text<u8>) -> (r: Option<(Size, usize, usize, u64)>)
+    ensures r.is_none() ==> final(c) == old(c),
+        r.is_some() ==> ({
+        let (size, n, _, _) = r.unwrap();
+        &&& n <= f.rest().len()
+        &&& f.rest()[0] == 37
+        &&& (n == 2 && size == Size::Int || n == 3 && size == Size::Long && f.rest()[1] == 108)
+        &&& (f.rest()[n - 1] == 100 || f.rest()[n - 1] == 117)
+    }),
+{
+    if *f.peek() != 37 { return None; }
+    let first = f.char_at(1);
+    let long = first == 108;
+    let code = if long { f.char_at(2) } else { first };
+    if code != 100 && code != 117 { return None; }
+    let (n, value) = c.decimal_field(0)?;
+    Some((if long { Size::Long } else { Size::Int }, if long { 3 } else { 2 }, n, value))
+}
+
 /// Follow the format.
 ///
 /// # Safety
 /// The arguments are pointers to what the format names, big enough for each
 /// item, and nobody else uses these objects.
-unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)->Result<(),Fail>
-    requires f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
+unsafe fn scan<S:Source>(c:&mut Item<S>,mut format:Text<u8>,args:&mut Args,matches:&mut i32)->Result<(),Fail>
+    requires format.rest().len()<usize::MAX,forall|i:int| 0<=i<format.rest().len() ==> #[trigger] format.rest()[i]!=0
 {
     let mut p:usize=0;
     let mut read:usize=0;
+    if let Some((size, len, n, value)) = leading_decimal(c, &format) {
+        let dest = unsafe { args.next() };
+        unsafe { promised(dest, Ghost(size)) };
+        unsafe { store(dest, size, value) };
+        if dest.addr() != 0 { *matches = matches.wrapping_add(1); }
+        read = n;
+        format.pass(len);
+        if *format.peek() == 0 { return Ok(()); }
+    }
+    let f = format.slice();
     while p<f.len()
         invariant p<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
         decreases f@.len()-p
@@ -576,14 +607,13 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,f:&[u8],args:&mut Args,matches:&mut i32)
             unsafe {args.next()}
         };
         if p<f.len() {p+=1;}
-        if code == 100 || code == 117 {
-            if let Some((n, value)) = c.decimal_field(width) {
-                unsafe { promised(dest, Ghost(size)) };
-                unsafe { store(dest, size, value) };
-                read = read.wrapping_add(n);
-                if dest.addr() != 0 { *matches = matches.wrapping_add(1); }
-                continue;
-            }
+        let decimal = if code == 100 || code == 117 { c.decimal_field(width) } else { None };
+        if let Some((n, value)) = decimal {
+            unsafe { promised(dest, Ghost(size)) };
+            unsafe { store(dest, size, value) };
+            read = read.wrapping_add(n);
+            if dest.addr() != 0 { *matches = matches.wrapping_add(1); }
+            continue;
         }
         if code==110 {
             unsafe {number_read(dest,size,read)};
@@ -659,7 +689,7 @@ const _: () = assert!(core::mem::size_of::<FloatValue>() == 16);
 /// `f` is a string and `args` a list of what it names.
 unsafe fn run<S: Source>(source: S, f: *const c_char, args: *mut VaList) -> i32 {
     // SAFETY: the contract.
-    let (f, args) = unsafe { (Text::bytes(f.cast()).slice(), &mut *args.cast::<Args>()) };
+    let (f, args) = unsafe { (Text::bytes(f.cast()), &mut *args.cast::<Args>()) };
     let mut matches = 0;
     // SAFETY: the contract.
     let end = unsafe { scan(&mut Item::new(source), f, args, &mut matches) };
@@ -667,12 +697,13 @@ unsafe fn run<S: Source>(source: S, f: *const c_char, args: *mut VaList) -> i32 
 }
 
 verus! {
-/// A FILE that stays locked until the last window is committed.
+/// A FILE held exclusively until the last window is committed.
 #[verifier::external_body]
 struct Stream(*mut c_void);
 
 struct Reader<'a> {
     stream: Stream,
+    locked: bool,
     bytes: &'a [u8],
     used: usize,
 }
@@ -690,7 +721,7 @@ impl Reader<'_> {
     {
         self.bytes = &[];
         let mut p = core::ptr::null();
-        // SAFETY: the old window is exhausted and the lock is still held.
+        // SAFETY: the old window is exhausted and the stream is still exclusive.
         let n = unsafe { __velc_scan_refill(self.stream.0, self.used, &mut p) };
         self.used = 0;
         // SAFETY: Buffer::peek gives a slice, also for a failed read.
@@ -723,14 +754,16 @@ impl Reader<'_> {
 }
 impl Source for Reader<'_> {
     closed spec fn unread(&self) -> Seq<u8> { self.bytes@.skip(self.used as int) }
-    closed spec fn limit(&self) -> int { self.bytes@.len() - self.used }
     #[inline(always)]
     fn bound(&self) -> usize {
         proof { use_type_invariant(self); }
         self.bytes.len() - self.used
     }
     #[inline(always)]
-    fn byte(&self, i: usize) -> u8 { observed(self.bytes, self.used + i) }
+    fn byte(&self, i: usize) -> u8 {
+        proof { use_type_invariant(self); }
+        at(self.bytes, self.used + i)
+    }
     #[inline(always)]
     fn consume(&mut self, n: usize) {
         proof { use_type_invariant(&*self); }
@@ -749,19 +782,20 @@ impl Source for Reader<'_> {
 }
 impl Reader<'_> {
     /// # Safety
-    /// The stream is live and only this call uses its buffer while locked.
+    /// The stream is live and only this call uses its buffer while held.
     unsafe fn hold(f: *mut c_void) -> Option<Self> {
-        unsafe { __velc_wscan_lock(f) };
+        let locked = unsafe { __velc_wscan_lock(f) };
         let mut p = core::ptr::null();
         let n = unsafe { __velc_wscan_start(f, &mut p) };
         if n < 0 {
-            unsafe { __velc_wscan_unlock(f, 0) };
+            unsafe { __velc_wscan_unlock(f, 0, locked) };
             return None;
         }
         // SAFETY: B8. The slice from Buffer::peek ends before refill or unlock.
         let bytes = unsafe { core::slice::from_raw_parts(p, n as usize) };
         Some(Self {
             stream: Stream(f),
+            locked,
             bytes,
             used: 0,
         })
@@ -771,7 +805,7 @@ impl Drop for Reader<'_> {
     #[inline(always)]
     fn drop(&mut self) {
         self.bytes = &[];
-        unsafe { __velc_wscan_unlock(self.stream.0, self.used) };
+        unsafe { __velc_wscan_unlock(self.stream.0, self.used, self.locked) };
     }
 }
 

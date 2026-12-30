@@ -12,12 +12,12 @@ pub(super) trait Source: Sized {
 
     /// Look ahead without refilling. Strings have a sentinel instead of a measured bound.
     spec fn unread(&self) -> Seq<u8>;
-    spec fn limit(&self) -> int;
     fn bound(&self) -> (n: usize)
-        ensures n == self.limit();
+        ensures n == self.unread().len() || n == usize::MAX;
     fn byte(&self, i: usize) -> (b: u8)
-        requires i < self.limit(), i <= self.unread().len(),
-        ensures b == if i < self.unread().len() { self.unread()[i as int] } else { 0u8 };
+        requires i <= self.unread().len(),
+        ensures b == if i < self.unread().len() { self.unread()[i as int] } else { 0u8 },
+            b != 0 ==> i < usize::MAX;
     fn consume(&mut self, n: usize)
         requires n <= old(self).unread().len(),
         ensures final(self).unread() == old(self).unread().skip(n as int);
@@ -41,14 +41,14 @@ impl<S:Source> Item<S> {
     #[inline(always)]
     pub(super) fn decimal_field(&mut self, width: usize) -> (r: Option<(usize, u64)>)
         ensures
-            r.is_none() ==> final(self).source == old(self).source,
+            r.is_none() ==> final(self) == old(self),
             r.is_some() ==> 0 < r.unwrap().0 <= old(self).source.unread().len()
                 && final(self).source.unread() == old(self).source.unread().skip(r.unwrap().0 as int),
     {
         let bound = self.source.bound();
         let mut i = 0usize;
         while i < bound && space(self.source.byte(i))
-            invariant i <= bound == self.source.limit(), i <= self.source.unread().len(),
+            invariant i <= bound, i <= self.source.unread().len(),
             decreases bound - i,
         { i += 1; }
         if i == bound { return None; }
@@ -57,11 +57,19 @@ impl<S:Source> Item<S> {
         let first = self.source.byte(i);
         let negative = first == 45;
         if negative || first == 43 { i += 1; }
-        let start = i;
+        if i == end { return None; }
+        let ghost start = i;
+        let digit = self.source.byte(i);
+        if digit < 48 || digit > 57 { return None; }
         let mut sum = Sum::new(10);
-        while i < end
+        sum.decimal(digit as u64 - 48);
+        i += 1;
+        // Without a width, byte itself stops at the window edge or string zero.
+        while !limited || i < end
             invariant
-                start <= i <= end <= bound == self.source.limit(), i <= self.source.unread().len(),
+                start < i <= end <= bound, i <= self.source.unread().len(),
+                bound == self.source.unread().len() || bound == usize::MAX,
+                !limited ==> end == bound,
                 sum.wf(), sum.base == 10, !sum.over, sum.digits@.len() == i - start,
                 forall|k: int| 0 <= k < i - start ==> #[trigger] sum.digits@[k] + 48 == self.source.unread()[start + k],
             decreases end - i,
@@ -69,10 +77,10 @@ impl<S:Source> Item<S> {
             let b = self.source.byte(i);
             if b < 48 || b > 57 { break; }
             if sum.value >= 1844674407370955161 { return None; }
-            sum.decimal((b - 48) as u64);
+            sum.decimal(b as u64 - 48);
             i += 1;
         }
-        if i == start || (i == end && !limited) { return None; }
+        if i == bound && !limited { return None; }
         self.source.consume(i);
         Some((i, sum.signed(negative)))
     }
@@ -136,11 +144,10 @@ impl<'a> Chars<'a> {
 }
 impl<'a> Source for Chars<'a> {
     closed spec fn unread(&self) -> Seq<u8> { self.now.rest() }
-    closed spec fn limit(&self) -> int { usize::MAX as int }
     #[inline(always)]
     fn bound(&self) -> usize { usize::MAX }
     #[inline(always)]
-    fn byte(&self, i: usize) -> u8 { self.now.char_at(i) }
+    fn byte(&self, i: usize) -> u8 { self.now.look(i) }
     #[inline(always)]
     fn consume(&mut self, n: usize) { self.now.pass(n); }
     #[inline(always)]
