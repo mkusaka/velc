@@ -79,6 +79,8 @@ mod alloc;
 mod extra;
 #[path = "velc/lock.rs"]
 mod lock;
+#[path = "velc/pocket.rs"]
+mod pocket;
 #[path = "velc/stream.rs"]
 mod stream;
 #[path = "velc/sync.rs"]

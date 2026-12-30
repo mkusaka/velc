@@ -159,14 +159,14 @@ def sources(tree, row=None):
             text = replace(text, *([row[1:3]] if isinstance(row[1], str) else zip(row[1], row[2])))
         return text.replace("core::sync::atomic", "loom::sync::atomic")
     tree.mkdir(parents=True)
-    for name in ("proof", "word", "view", "futex"):
+    for name in ("proof", "word", "view", "futex", "pocket"):
         # Several modules have a copy, and a crate exports a macro once.
         text = re.sub(r"^#\[macro_export\]\n", "", read(f"velc-lock/src/{name}.rs"), flags=re.M)
         (tree / f"{name}.rs").write_text(re.sub(r"^pub use (\w+;|futex::\{crowd_parking)", r"pub(crate) use \1", text, flags=re.M))
     pause = ("core::hint::spin_loop();", "loom::thread::yield_now();")
     lock = read(LOCK)
     lock = replace(lock[:lock.index("// Plain `inline`")], pause, ("SPINS: u32 = 100", "SPINS: u32 = 1"),
-                   ("const fn new", "fn new"))
+                   ("const fn new", "fn new"), ("const fn with_storage", "fn with_storage"))
     (tree / "lock.rs").write_text("\n".join(l for l in lock.splitlines() if not l.startswith("//!")) + """
 fn futex(a: &AtomicI32, _: usize, value: i32) { crate::kernel::wait_signed(a, value); }
 fn wake(a: *const AtomicI32) { crate::kernel::wake(a.addr(), 1); }

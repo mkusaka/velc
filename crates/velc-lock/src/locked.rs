@@ -35,7 +35,7 @@ struct Seat<'a, T> {
 
 impl<'a, T> Seat<'a, T> {
     #[verifier::type_invariant]
-    spec fn fits(self) -> bool { self.key.opens(&self.at.lock) }
+    spec fn fits(self) -> bool { self.key.opens(&self.at.lock) && self.key.slot_ready() }
 }
 
 /// A locked loan needs `leave` to release the lock. An unkeyed loan has no
@@ -59,7 +59,7 @@ impl<T: Rule> Locked<T> {
     #[verifier::external_body]
     #[inline(always)]
     fn open(&self, key: Key) -> (r: Held<'_, T>)
-        requires key.opens(&self.lock),
+        requires key.opens(&self.lock), key.slot_ready(),
         ensures r.state().good(),
     {
         // SAFETY: there is one key at a time, and `leave` takes it back together
