@@ -641,6 +641,11 @@ proof fn count_head(s:Seq<i32>,c:i32,u:u32,utf:bool,k:usize)
         assert(u>=0x80000000) by(bit_vector) requires c<0,u==c as u32;
     }
 }
+/// The width of the first `k` characters, or -1 if one of them has no encoding.
+spec fn width_of_first(s:Seq<i32>,k:int,utf:bool)->int {byte_count(s.take(k),utf)}
+proof fn width_of_all(s:Seq<i32>,utf:bool)
+    ensures width_of_first(s,s.len() as int,utf)==byte_count(s,utf),
+{assert(s.take(s.len() as int)=~=s);}
 proof fn count_through(s:Seq<i32>,at:int,utf:bool,k:usize)
     requires 0<=at<s.len(),0<k==encoded_width(s[at] as u32,utf),byte_count(s.take(at),utf)>=0,
     ensures byte_count(s.take(at+1),utf)==byte_count(s.take(at),utf)+k,
@@ -684,7 +689,7 @@ fn narrow<const COUNTING:bool>(mut to:Room<'_,u8>,source:Text<'_,i32>,n:usize,ut
         COUNTING ==> r as int==if byte_count(source.rest(),utf)<0 {ERR as int} else {byte_count(source.rest(),utf)},
         !COUNTING && source.start()>0 && (*final(next))@.addr==0 ==> r<n && r==byte_count(source.rest(),utf),
         !COUNTING && r!=ERR && (*final(next))@.addr!=0 ==>
-            r==byte_count(source.rest().take(((*final(next))@.addr-source.start())/4),utf),
+            r==width_of_first(source.rest(),((*final(next))@.addr-source.start())/4,utf),
         !COUNTING && (r==ERR || (*final(next))@.addr!=0) ==>
             source.start()<=(*final(next))@.addr<=source.start()+4*source.rest().len(),
         !COUNTING && r==ERR ==> unencodable(source.rest(),utf,(*final(next))@.addr-source.start()),
@@ -702,7 +707,7 @@ fn narrow<const COUNTING:bool>(mut to:Room<'_,u8>,source:Text<'_,i32>,n:usize,ut
             i<=4*(most-src.rest().len()),4*(most+1)<=usize::MAX,counting ==> *next==*old(next),
             counting ==> byte_count(source.rest(),utf)==add_count(i as int,byte_count(src.rest(),utf)),
             src.rest().len()<src.left(),src.rest()==source.rest().skip(most-src.rest().len()),
-            byte_count(source.rest().take(most-src.rest().len()),utf)==i,
+            width_of_first(source.rest(),most-src.rest().len(),utf)==i,
             src.start()==source.start()+4*(most-src.rest().len()),most==source.rest().len(),
             super::caller::width::<i32>()==4,
         decreases src.rest().len(),
@@ -723,7 +728,7 @@ fn narrow<const COUNTING:bool>(mut to:Room<'_,u8>,source:Text<'_,i32>,n:usize,ut
             continue;
         }
         if c==0 {
-            assert(source.rest().take(most-src.rest().len())=~=source.rest());
+            proof {width_of_all(source.rest(),utf);}
             if !counting {
                 to.set(i,0);
                 *next=null();
@@ -761,7 +766,7 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
         counting ==> r as int==if byte_count(source.rest(),utf)<0 {ERR as int} else {byte_count(source.rest(),utf)},
         !counting && source.start()>0 && (*final(next))@.addr==0 ==> r<bytes && r==byte_count(source.rest(),utf),
         !counting && r!=ERR && (*final(next))@.addr!=0 ==>
-            r==byte_count(source.rest().take(((*final(next))@.addr-source.start())/4),utf),
+            r==width_of_first(source.rest(),((*final(next))@.addr-source.start())/4,utf),
         !counting && (r==ERR || (*final(next))@.addr!=0) ==>
             source.start()<=(*final(next))@.addr<=source.start()+4*source.rest().len(),
         !counting && r==ERR ==> unencodable(source.rest(),utf,(*final(next))@.addr-source.start()),
@@ -779,7 +784,7 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
     while wide!=0
         invariant !counting ==> to.all().len()==bytes && i<=bytes && written(to.all(),i as int),
             src.left()==wide<=limit,src.rest().len()==most-(limit-wide),src.rest().len()<=wide,
-            src.rest()==source.rest().skip(limit-wide),byte_count(source.rest().take(limit-wide),utf)==i,
+            src.rest()==source.rest().skip(limit-wide),width_of_first(source.rest(),limit-wide,utf)==i,
             src.start()==source.start()+4*(limit-wide),most==source.rest().len(),
             super::caller::width::<i32>()==4,
             i<=4*(most-src.rest().len()),4*most<=usize::MAX,counting ==> *next==*old(next),
@@ -815,7 +820,7 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
             n
         };
         if c==0 {
-            assert(source.rest().take(limit-wide)=~=source.rest());
+            proof {width_of_all(source.rest(),utf);}
             if !counting {
                 *next=null();
             }
