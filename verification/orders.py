@@ -24,7 +24,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
-TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "borrowed2": None, "retire2": None, "robust2": None, "shared2": None,
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "borrowed2": None, "retire2": None, "named2": None, "robust2": None, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
@@ -97,7 +97,7 @@ ROWS = [
     # The new owner can release and retire the mutex before the old owner returns.
     (NORMAL, ("let (old, Tracked(share)) = let_go(target,", "let wake = if exit_wakes(unlock_wakes(old), waiting)"),
      ("let late = core::ptr::from_ref(m); let (old, Tracked(share)) = let_go(target,",
-      "if unlock_wakes(old) { super::still_live(late); } let wake = if exit_wakes(unlock_wakes(old), waiting)"), ["retire2"],
+      "if unlock_wakes(old) { super::still_live(late); } let wake = if exit_wakes(unlock_wakes(old), waiting)"), ["retire2", "named2"],
      "assertion `left != right` failed: assertion: access after handoff"),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"], DEADLOCK),
@@ -223,7 +223,8 @@ mod queue;
 #[path = "owner.rs"]
 mod owner;
 mod robust {
-    pub fn forget(_: &super::Mutex) { unreachable!("only for other kinds") }
+    // The per-thread list is outside the model; the owner check and depth are not.
+    pub fn forget(_: &super::Mutex) {}
 }
 #[path = "gate.rs"]
 mod gate;
@@ -241,7 +242,7 @@ const SHUT: u32 = 1;
 const SIGNALED: u32 = 1;
 const LEAVING: u32 = 2;
 """ + ("verus! {\n" + block(unit, "trait Turns: ") + "}\n" + functions(unit, "mark exit_wakes unlock_wakes futex_op futex_wait_op owned claim_word mutex_type recurse_update recurse_release wait_retry lock_handoff enter"
-                " condition_result")
+                " condition_result mutex_kind checked_kind unlock_answer unlock_any mutex_unlock")
         + "".join(structure(unit, n) for n in ("Cond", "Waiter"))
         + functions(unit, "private_cond_wait signal")).replace(".as_ptr().expose_provenance()", ".at()") + """
 trait At { fn at(&self) -> usize; }
@@ -249,10 +250,10 @@ impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 /// A mutex and a condition. The memory of the condition ends with `destroy`.
 pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
-fn tid() -> u32 { unreachable!("only for other kinds") }
-fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, 0, try_only, ts, comer).0 }
-fn unlock_any(m: &Mutex, _: Tracked<normal::Right>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new(), Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, Tracked::assume_new(), body)) }
-fn mutex_unlock(m: &Mutex, _: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::finish(normal::Slow::Other(m, Tracked::assume_new()), body).0 }
+loom::thread_local! { static TID: core::cell::Cell<u32> = core::cell::Cell::new(0); }
+fn tid() -> u32 { TID.with(|t| t.get()) }
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, m.kind & 3, try_only, ts, comer).0 }
+fn unlock_special(_: &Mutex, _: Tracked<&mut Body>) -> i32 { unreachable!("only for other kinds") }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
@@ -287,6 +288,19 @@ pub fn retire(m: &Mutex, id: u32) {
     if id == 2 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
     release(m);
     if id == 2 { m.waiters.store(u32::MAX, SeqCst); }
+}
+pub fn recursive() -> Mutex {
+    Mutex { kind: 1, held: AtomicU32::new(mark(claim_word(1, 1))), recurse: AtomicU32::new(1), ..new_mutex() }
+}
+pub fn named(m: &Mutex, id: u32) {
+    TID.with(|t| t.set(id));
+    if id == 1 {
+        release(m);
+        assert!(owned(m.held.load(Relaxed), id));
+    } else {
+        assert_eq!(normal::unlock_entry(ptr::from_ref(m).cast_mut(), Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new()), 1);
+    }
+    retire(m, id);
 }
 fn still_live(late: *const Mutex) {
     // The model retains the allocation but poisons the count on retirement.

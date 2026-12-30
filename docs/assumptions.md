@@ -113,7 +113,7 @@ functions end; `ENDLESS` in `verification/boundary.py` names them.
 | M2 | A read-modify-write that succeeds acts on the latest value of its word, whatever its order. Loads and failed exchanges say nothing. A plain store comes after every write that its thread has seen, so the proof asks that this is the last one: the owner of a spin lock saw its own write, and the owner of the gate of a barrier those of the last owner and round. The store that opens the door of a waiter is the first one to its word | lock, crowd, mutex, cond (`word.rs`, `seen.rs`; also `store_at` and `subtract_at`), `swap_at` in `crates/velc-wait/src/normal.rs` | orders |
 | M7 | An Acquire load comes after the write whose value it finds, if that write releases. `recalled` in `word.rs` gives evidence for a value only while no write without a release put it into this word: each operation notes in `relaxed` of the word which values such a write left there. That "done" of `pthread_once` and the open door of a waiter are never written so is proved in their invariants | crowd, and cond for an open door | orders `once2`, `once3`, and wrong versions: a Relaxed load, "done" written without a release, evidence from a value that a relaxed exchange wrote |
 | M3 | An owner sees what the last owner wrote (Acquire and Release) | cond: the list goes from owner to owner of the gate, and the memory of a waiter through its words. The proof asks for Acquire and Release at the gate, for Release where the door of a waiter opens and for both at a count; at the word that says who a waiter belongs to it takes the orders of the source as enough. At the gate of a barrier it follows from M4: the word of the gate passes on what its last owner had seen of the other words (`Marks` in `rounds.rs`). No other Verus proof claims it | orders, with wrong versions for each unit. Loom sees the atomic words, but not the links in the memory of a waiter, so it does not notice a Relaxed store to `ready`; Verus does |
-| M4 | All writes to one word are in one order. A thread never reads an older value than one that it wrote or read before, or that a thread had seen whose release it read with an acquire, also through read-modify-writes in between. A load says no more: it may be old | mutex (`seen.rs`: what the owner reads in the count of waiters is not older than the thread that left the mark, so the argument that no wakeup is lost is a proof now), the words of a barrier. Both use `velc-lock/src/seen.rs`. The private release uses `swap_at` in `crates/velc-wait/src/normal.rs`. What a thread has seen (`Eyes`) stays with it: the type is not `Send`, no invariant that threads share has it, and each unit checks that for its invariants (`everywhere`, `bare`). It goes to another thread only by a release and an acquire of one word (`carries`) | orders `mutex2`, `mutex3`, `barrier2`, `barrier3`, with wrong versions for the orders at both |
+| M4 | All writes to one word are in one order. A thread never reads an older value than one that it wrote or read before, or that a thread had seen whose release it read with an acquire, also through read-modify-writes in between. A load says no more: it may be old | mutex (`seen.rs`: what the owner reads in the count of waiters is not older than the thread that left the mark, so the argument that no wakeup is lost is a proof now), the words of a barrier. Both use `velc-lock/src/seen.rs`. Plain mutex releases from C use `swap_at` in `crates/velc-wait/src/normal.rs`. What a thread has seen (`Eyes`) stays with it: the type is not `Send`, no invariant that threads share has it, and each unit checks that for its invariants (`everywhere`, `bare`). It goes to another thread only by a release and an acquire of one word (`carries`) | orders `mutex2`, `mutex3`, `barrier2`, `barrier3`, with wrong versions for the orders at both |
 | M8 | The operations on all words that a proof ties together, and the steps of the kernel on them, can be put in one order, if each write of a thread releases, or is an exchange with an acquire that finds a 0 while no other word is `adrift`: loaded by the thread without an acquire, and no write with a release since (`ready` in `seen.rs`). C11 does not promise this; it comes from AArch64 and x86-64, and from compilers that move nothing over an acquire or a release. On AArch64 it rests on LDAXR, LDAR, CASA or SWPA for an acquire, not LDAPR, and on a compiler that does not move an acquire above an earlier release of the same thread, which C11 would let it do. That each thread keeps the condition within a call is proved where `Eyes` are used. An exchange that fails is a load without an acquire and says nothing about the other threads | mutex, barrier, `vm.rs`, condition: it is a requires clause of each write that need not release. The store and the count that end the use of a waiter's memory ask for their orders instead (`store_at`, `subtract_at`). The release transfer of `swap_at` in `crates/velc-wait/src/normal.rs` relies on this machine and compiler assumption too. `Eyes` come once in a call, from `comer`. That nothing is adrift at its begin is a promise of the entry; that each call ends so is proved for the functions that take them. A handler of a signal that makes a call in the middle of another one is not covered. [weak-memory.md](weak-memory.md) counts the places | `verification/weak/litmus.py` tries small programs in the models of C11, RC11 and AArch64, with the kernel; [weak-memory.md](weak-memory.md) says what it leaves out; `verification/writes.py` reads the source for the usual ways to write to such a word without a contract, and says which it does not see; `verification/acquires.py` finds a weaker acquire in the built library; wrong versions of the mutex, the barrier and the condition |
 | M9 | Where `Alone` is claimed the calling thread is the only one of the process until the value ends: the start of the process up to the first code of the program, in the interpreter from its first call to its last. What was written then is seen by every later thread, since it was made afterwards | `claim`, `set`, `get` in `alone.rs` of base, for the values that `rt` keeps from the start and the functions that the interpreter registers in `dl` | read from the source; rustc refuses a second use, with a wrong version |
 | M10 | Who has the lock of a `Locked` is the only one to use its state, and finds it as the last owner left it. This is A3 for the other units; M3 is only searched. Verus checks `good` at calls to `leave`, not that every exit calls it. Without `leave` a locked loan strands the lock. For the random family only, `if_alone` lends the state without a key when `MODE` excludes peers. The caller must start with no outstanding access, exclude overlapping access until completion and restore `good` and call `leave` on every exit. Thread creation publishes the threaded mode before the first peer runs. Normal fork closes the gate across the copy and reopens it before handlers, including in the child whose mode resets. This does not cover reentry from signals, creation of a thread in a signal handler, or use after a multithreaded `_Fork` | `open` in `locked.rs`, for random, mntent and tsd; `if_alone` for random (B13) | orders `lock2`, `lock3` |
@@ -127,7 +127,7 @@ a proof possible.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_marked`, `live_spin`, `live_barrier` in lock, `live` of `rwlock.rs` and `live_once` in crowd, `live` of `gate.rs` in cond, which takes the condition itself and uses up a `Promise` of the C entry. They also say which flag all calls use. For private normal storage, `live` in `crates/velc-wait/src/normal.rs` borrows the active `Life` for acquisition. Reclamation requires the matching exclusive `Life`, with no such loans outstanding: `pthread_mutex_destroy` in `crates/velc-wait/src/standalone.rs` requires it for kind zero; `mtx_destroy` in `crates/velc-wait/src/c11.rs` proves reclamation only when supplied it | none; otherwise the behaviour is undefined |
+| C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_marked`, `live_spin`, `live_barrier` in lock, `live` of `rwlock.rs` and `live_once` in crowd, `live` of `gate.rs` in cond, which takes the condition itself and uses up a `Promise` of the C entry. They also say which flag all calls use. For plain mutex storage, `live` in `crates/velc-wait/src/normal.rs` borrows the active `Life` for acquisition. Reclamation requires the matching exclusive `Life`, with no such loans outstanding: `pthread_mutex_destroy` in `crates/velc-wait/src/standalone.rs` requires it for plain mutexes; `mtx_destroy` in `crates/velc-wait/src/c11.rs` proves reclamation only when supplied it | none; otherwise the behaviour is undefined |
 | C2 | Nobody uses or sleeps on memory that is given to `sem_init` | sem (`fresh`, `place`) | none |
 | C3 | Only an owner releases a lock, once for each acquisition. For a plain mutex (neither robust nor priority-inheriting), `__pthread_mutex_unlock` takes the thread's `Comer` and a `Right` as erased arguments. The owner supplies `Held`. Only for POSIX recursive and error-checking mutexes, private or shared, a nonowner may instead supply `Refusal`: by C11 below, the actual fresh `Look` for this thread and word cannot name this thread as owner. This one-use implication on the load is the caller's evidence, not a prediction of the return code. The proof checks the kind, comparison and `EPERM` return without a `Held`. It does not establish the implication from thread history, or connect separate C calls. Normal mutexes, condition waits and C11 `mtx_unlock` (even `mtx_recursive`, 7.26.4.6) still require ownership. Robust and priority-inheriting mutexes use the separate protocol in C11 below. Verified callers must supply the rights; unverified callers promise them | the entries `__pthread_mutex_unlock`, `__pthread_cond_timedwait`, `__pthread_rwlock_unlock`, `pthread_spin_unlock`, and `release_current` for the lock of a `FILE` | none |
 | C9 | What closes a lock for a fork opens it once afterwards, in the parent and in the child | lock (`reopen`) | `tests/aarch64/gaps/forks.c` |
@@ -145,21 +145,28 @@ The exchange that frees a mutex, not the return from unlock, is the last
 instant at which the old owner may use the object. The next owner can acquire,
 release, destroy and free it before the first owner returns. F6 permits a late
 wake by address, not a late load or a Rust reference kept across the exchange.
-`retire2` in orders models reuse by overwriting the waiter count. It checks a
-wrong version that reads the count after release. It cannot check the lifetime
-of a reference that makes no further load.
+`retire2` and `named2` in orders model reuse by overwriting the waiter count.
+Both check a wrong version that reads the count after release. `named2` also
+checks a recursive decrement and a nonowner refusal. Neither can check the
+lifetime of a reference that makes no further load.
 
-For private normal pthread and plain C11 mutexes, `open_mutex` takes the
+For mutexes without robustness or priority inheritance, `open_mutex` takes the
 initialized allocation (`Last`, one `PointsTo<Mutex>`), not an overlapping
 permission for the field. `on_take` removes it from the invariant with the
-owner's share and base. `normal::lock` packages them as `Held`. C1 supplies
+owner's share and base. `normal::lock` packages them as `Held` on a fresh
+acquisition, not on another lock by the recursive owner. C1 supplies
 the common invariant and a loan of its active lifetime token (`live`); C3
 connects the acquisition to a later unlock. The proof does not follow the
 token through C or prove the initializer. The ghost history and queue can
-outlive the allocation.
+outlive the allocation. For shared mutexes the storage proof concerns the
+same mapping and provenance, not an alias in another process.
 
-`__pthread_mutex_unlock` and `mtx_unlock` take a raw pointer. On this path
-the owner borrows `Last` for the kind, address and waiter count. The borrow
+`__pthread_mutex_unlock` and `mtx_unlock` take a raw pointer. A nonowner
+borrows storage only for the refusal. For an owner, `unlock_any` keeps the
+original `Held` on refusal or a recursive decrement. Only the final release
+passes it to `unlock`, after `keeps` has checked the owner and depth and
+removed a named mutex from the list. The owner borrows `Last` for these
+checks, the kind, the address and the waiter count. The borrow
 ends before `let_go`. The trusted atomic `swap_at` exchanges the held word
 for zero with Release ordering. Its contract requires the exact pointer
 including provenance and the field identity of the history permission, and
@@ -168,13 +175,13 @@ In that same invariant opening `on_release` returns `Last`. Only the address
 and wake obligation go to `unpark`.
 
 The destroyer supplies the exclusive lifetime token, not the allocation.
-`pthread_mutex_destroy` requires it for kind zero; the no-op `mtx_destroy`
-uses it for the private plain proof. `record_end` records the current history
+`pthread_mutex_destroy` requires it for plain mutexes; the no-op `mtx_destroy`
+uses it when supplied. `record_end` records the current history
 and recovers the allocation exactly when there is no owner or counted thread,
 without testing wake debt. C must exclude other users, including attempts to
 lock and condition waits. The ghost check is not a runtime busy check.
 
-Other kinds still use a caller loan through `Slow::Other`. Condition waits
+Robust and PI mutexes still use a caller loan through `unlock_any`. Condition waits
 still use the borrowed release. The lifetime proof does not cover these paths,
 `owner::give`, `leave_free`, `leave_plain`, PI kernel handoff or thread exit.
 Keeping a mapping in `vm` need not keep the object allocated. No caller is

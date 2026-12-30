@@ -429,7 +429,7 @@ def inspect(path, data):
             # termination and in ghost state. The mark only takes uses away.
             declaration = re.match(r"(?:#\[inline\(always\)\]\s*)?(?:open\(super\) )?spec fn (\w+)\(", tail)
             if path == "crates/velc-wait/src/normal.rs":
-                declaration = re.match(r"pub\(super\) open spec fn (rejects|allowed)\(", tail)
+                declaration = re.match(r"pub\(super\) open spec fn (rejects|allowed|permits)\(", tail)
             if declaration is None:
                 raise ValueError(f"unsupported prophetic marker in {path}")
             result.setdefault("prophetic", []).append(declaration[1])
