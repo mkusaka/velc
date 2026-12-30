@@ -134,7 +134,7 @@ def validate(known):
                       and k.removeprefix("velc::").split("::")[:-1] in
                       (["velc_runtime", "runtime"], ["velc_c", "complex"], ["velc_c", "signal"], ["memory"], ["memory", "extra"],
                        ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"],
-                       ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"], ["velc_avl"],
+                       ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"], ["velc_avl"], ["velc_aio"],
                        ["velc_thread_meta", "reference_disposition"])]
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
@@ -162,6 +162,7 @@ def main():
                            ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
+                           ("velc_aio", "aio_error"), ("velc_aio", "aio_return"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
                            ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
