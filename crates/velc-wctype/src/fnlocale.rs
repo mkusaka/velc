@@ -438,6 +438,10 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     // Find the anchored suffix, then fit the intervening pieces in order.
     let (mut pos, mut suffix, mut width) = (0, 0, 0);
     while pos < p.len() {
+        (pos, width) = suffix_run(p, pos, width);
+        if pos == p.len() {
+            break;
+        }
         let (k, n) = token(p.get(pos..).unwrap_or(&[]), flags);
         if k == Key::Bad || n == 0 {
             return false;
@@ -510,29 +514,40 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     true
 }
 verus! {
-spec fn one_path_byte(b: u8) -> bool {
-    b < 128 && b != b'/' && b != b'[' && b != b'\\'
+spec fn one_token_byte(b: u8, stop: u8) -> bool {
+    b < 128 && b != stop && b != b'[' && b != b'\\'
 }
 
-// These bytes are one token each and cannot be pathname separators.
+// ASCII tokens that neither start a bracket or escape nor end this scan.
 #[inline(always)]
-fn plain_path(p: &[u8], start: usize) -> (end: usize)
+fn plain_tokens(p: &[u8], start: usize, stop: u8) -> (end: usize)
     requires start <= p.len(),
     ensures start <= end <= p.len(),
-        end < p.len() ==> !one_path_byte(p@[end as int]),
-        forall|i: int| start <= i < end ==> one_path_byte(#[trigger] p@[i]),
+        end < p.len() ==> !one_token_byte(p@[end as int], stop),
+        forall|i: int| start <= i < end ==> one_token_byte(#[trigger] p@[i], stop),
 {
     let mut i = start;
     while i < p.len()
         invariant start <= i <= p.len(),
-            forall|j: int| start <= j < i ==> one_path_byte(#[trigger] p@[j]),
+            forall|j: int| start <= j < i ==> one_token_byte(#[trigger] p@[j], stop),
         decreases p.len() - i,
     {
         let b = *caller::at(p, i);
-        if b >= 128 || b == b'/' || b == b'[' || b == b'\\' { return i; }
+        if b >= 128 || b == stop || b == b'[' || b == b'\\' { return i; }
         i += 1;
     }
     i
+}
+
+#[inline(always)]
+fn suffix_run(p: &[u8], start: usize, width: usize) -> (r: (usize, usize))
+    requires width <= start <= p.len(),
+    ensures start <= r.0 <= p.len(), r.1 == width + (r.0 - start), r.1 <= r.0,
+        r.0 < p.len() ==> !one_token_byte(p@[r.0 as int], b'*'),
+        forall|i: int| start <= i < r.0 ==> one_token_byte(#[trigger] p@[i], b'*'),
+{
+    let end = plain_tokens(p, start, b'*');
+    (end, width + (end - start))
 }
 }
 fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
@@ -550,7 +565,7 @@ fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         let mut pos = 0;
         let mut sep = 0;
         while pos < p.len() {
-            pos = plain_path(p, pos);
+            pos = plain_tokens(p, pos, b'/');
             let Some(rest) = p.get(pos..) else { break };
             match rest.first() {
                 None => break,
