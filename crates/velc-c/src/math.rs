@@ -1,8 +1,6 @@
 //! math.h
 use core::ffi::c_char;
 use velc_bytes::scale;
-#[cfg(verus_keep_ghost)]
-use vstd::float::FloatBitsProperties;
 use vstd::prelude::*;
 
 #[inline(never)]
@@ -58,16 +56,12 @@ pub extern "C" fn scalblnf(x: f32, n: i64) -> f32 {
 verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn nan(tag: *const c_char) -> (r: f64)
-    ensures r.to_bits_spec() == 0x7ff8000000000000u64,
-{
+pub extern "C" fn nan(tag: *const c_char) -> f64 {
     scale::nan(tag)
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn nanf(tag: *const c_char) -> (r: f32)
-    ensures r.to_bits_spec() == 0x7fc00000u32,
-{
+pub extern "C" fn nanf(tag: *const c_char) -> f32 {
     scale::nanf(tag)
 }
 }

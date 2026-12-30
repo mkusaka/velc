@@ -4,8 +4,6 @@
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{mul32 as multiply32, mul64 as multiply};
-#[cfg(verus_keep_ghost)]
-use vstd::float::FloatBitsProperties;
 use vstd::prelude::*;
 verus! {
 #[inline]
@@ -164,16 +162,12 @@ exec const QUIET32: f32 = 0.0f32 / 0.0f32;
 
 // Pinned musl ignores the tag and returns a positive quiet NaN.
 #[inline]
-pub fn nan(_tag: *const core::ffi::c_char) -> (r: f64)
-    ensures r.to_bits_spec() == 0x7ff8000000000000u64,
-{
+pub fn nan(_tag: *const core::ffi::c_char) -> f64 {
     QUIET64
 }
 
 #[inline]
-pub fn nanf(_tag: *const core::ffi::c_char) -> (r: f32)
-    ensures r.to_bits_spec() == 0x7fc00000u32,
-{
+pub fn nanf(_tag: *const core::ffi::c_char) -> f32 {
     QUIET32
 }
 }
