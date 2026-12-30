@@ -56,6 +56,7 @@ unsafe fn get(image: Image, at: usize, n: usize) -> (r: usize)
 }
 
 /// Whether the terminated string at `at` is `text`.
+#[inline(never)]
 unsafe fn same(image: Image, at: usize, text: &[u8]) -> (r: bool)
     requires image.valid()
     ensures r ==> at + text.len() < image.size

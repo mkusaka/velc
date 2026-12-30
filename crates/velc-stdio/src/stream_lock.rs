@@ -15,9 +15,8 @@ kernel_calls! {
 }
 parking! { unsigned, AtomicU32, u32; wake(op) if true }
 
-const WAITERS: u32 = 1 << 31;
-const ID_MASK: u32 = WAITERS - 1;
 verus! {
+const ID_MASK: u32 = 0x7fff_ffff;
 #[inline(always)]
 fn take_depth(depth:u32,recursive:bool)->(r:Option<u32>)
  ensures r.is_none()==(recursive&&depth==u32::MAX),
@@ -167,6 +166,22 @@ pub(super) struct Lock {
     depth: AtomicU32,
 }
 
+/// The share from the successful exchange, not a new share inferred from a load.
+#[allow(dead_code)] // Read by proofs.
+pub(super) tracked struct Fresh<'a> {
+    inv: &'a Shared,
+    share: Share,
+    ghost tid: u32,
+}
+
+impl Fresh<'_> {
+    pub(super) closed spec fn number(self) -> u32 { self.tid }
+
+    pub(super) closed spec fn opens(self, lock: &Lock) -> bool {
+        of_unsigned(&lock.owner, self.inv, marked(), 128) && has(self.share, self.inv, owner())
+    }
+}
+
 impl Lock {
     /// Gets the free lock. The word had the value `seen` a moment ago.
     #[inline(always)]
@@ -185,16 +200,18 @@ impl Lock {
 
     /// Returns as the owner.
     #[inline(always)]
-    fn own(&self, id: u32, seen: u32)
+    fn own(&self, id: u32, seen: u32) -> (r: Tracked<Fresh<'_>>)
         requires 0 < id < 0x8000_0000,
+        ensures r@.opens(self), r@.number() == id,
     {
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
         let ghost me = share.id();
         let (got, Tracked(rest)) =
             if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share)) } else { (false, Tracked(share)) };
-        let Tracked(_share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
-        assert(_share.id() == me && has(_share, inv, owner()));
+        let Tracked(share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
+        assert(share.id() == me && has(share, inv, owner()));
+        Tracked(Fresh { inv, share, tid: id })
     }
 
     #[verifier::assume_unsupported_attributes]
@@ -216,24 +233,119 @@ impl Lock {
     }
 }
 }
-use velc_lock::threads::MODE;
+use velc_lock::threads::{MODE, ModeSample};
+
+use velc_lock::seen::Hand;
+
+verus! {
+#[inline(always)]
+fn no_hand<'a>() -> Tracked<Option<&'a Hand>> { Tracked(None) }
+
+impl Lock {
+    // The recursive path only recognizes a prior acquisition, so it returns no share.
+    #[inline(always)]
+    fn acquire(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
+        ensures
+            r.0 == r.1@.is_some(),
+            r.1@ matches Some(key) ==> key.opens(self) && (hand matches Some(h) ==> key.number() == h.number()),
+    {
+        let id = tid_for(Tracked(hand));
+        let previous = self.owner.load(Ordering::Relaxed);
+        if owner_id(previous) == id {
+            return (false, Tracked(None));
+        }
+        let Tracked(key) = self.own(id, previous);
+        self.depth.store(1, Ordering::Relaxed);
+        (true, Tracked(Some(key)))
+    }
+
+    #[inline(never)]
+    #[verifier::assume_unsupported_attributes]
+    #[unsafe(export_name = "__velc_stream_enter")]
+    fn enter(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
+        ensures
+            r.0 == r.1@.is_some(),
+            r.1@ matches Some(key) ==> key.opens(self) && (hand matches Some(h) ==> key.number() == h.number()),
+    {
+        note_threads();
+        self.acquire(Tracked(hand))
+    }
+
+    /// Drop one level, reporting whether this was the last observed level.
+    #[inline(always)]
+    fn lower_depth(&self) -> (r: (bool, Ghost<u32>))
+        ensures r.0 == (r.1@ == 1),
+    {
+        let depth = self.depth.load(Ordering::Relaxed);
+        if depth == 0 {
+            return (false, Ghost(depth));
+        }
+        let left = remaining_depth(depth);
+        self.depth.store(left, Ordering::Relaxed);
+        (left == 0, Ghost(depth))
+    }
+
+    /// An automatic holder gives back the share it got, never a C caller's share.
+    #[inline(never)]
+    #[verifier::assume_unsupported_attributes]
+    #[unsafe(export_name = "__velc_stream_leave")]
+    fn leave(&self, Tracked(key): Tracked<Option<Fresh<'_>>>)
+        requires key matches Some(k) && k.opens(self),
+    {
+        let (last, Ghost(depth)) = self.lower_depth();
+        if last {
+            assert(depth == 1);
+            let tracked k = key.tracked_unwrap();
+            self.free(Tracked(k.inv), Tracked(k.share));
+        }
+    }
+}
+
 /// Sticky across close and fork: the child must also respect inherited locks.
-static SHARED: AtomicBool = AtomicBool::new(false);
+exec static SHARED: AtomicBool = AtomicBool::new(false);
 /// Before publishing a cookie, whose callbacks may start the first thread.
 #[inline(always)]
 pub(super) fn end_elision() {
     SHARED.store(true, Ordering::Release);
 }
-/// No cookie has been published. For replacement functions see B13.
+/// Both observations needed for eliding a FILE lock. This is not a loan of
+/// the FILE: exclusion must last across the operation, as in B8 and B13.
+#[allow(dead_code)] // Used only by the verifier.
+pub(super) tracked struct Elision {
+    mode: ModeSample,
+    ghost shared: bool,
+}
+
+impl Elision {
+    pub(super) closed spec fn permits(self) -> bool { self.mode.unthreaded() && !self.shared }
+}
+
+#[inline(always)]
+pub(super) fn elision() -> (r: (bool, Tracked<Option<Elision>>))
+    ensures r.0 == r.1@.is_some(), r.1@ matches Some(e) ==> e.permits(),
+{
+    let (threaded, Tracked(mode)) = MODE.sample();
+    if threaded {
+        return (false, Tracked(None));
+    }
+    let shared = SHARED.load(Ordering::Relaxed);
+    if shared {
+        return (false, Tracked(None));
+    }
+    let tracked witness = Elision { mode, shared };
+    (true, Tracked(Some(witness)))
+}
+
 #[inline(always)]
 pub(super) fn alone() -> bool {
-    !MODE.threaded() && !SHARED.load(Ordering::Relaxed)
+    elision().0
 }
 #[inline(always)]
 fn note_threads() {
     if !SHARED.load(Ordering::Relaxed) && MODE.threaded() {
         end_elision();
     }
+}
 }
 impl Lock {
     pub(super) const fn new() -> Self {
@@ -268,8 +380,7 @@ impl Lock {
     #[inline(always)]
     pub(super) fn manual(&self) -> bool {
         note_threads();
-        let id = tid();
-        let new = self.acquire(id);
+        let new = self.acquire(no_hand()).0;
         if !new {
             while !self.increment() {
                 core::hint::spin_loop();
@@ -287,50 +398,14 @@ impl Lock {
     pub(super) fn end(&self) {
         abandon(&self.owner, live_marked(&self.owner));
     }
-    // true means a new ownership; false means current thread already owns it.
-    #[inline(always)]
-    fn acquire(&self, id: u32) -> bool {
-        let previous = self.owner.load(Ordering::Relaxed);
-        if owner_id(previous) == id {
-            return false;
-        }
-        self.own(id, previous);
-        self.depth.store(1, Ordering::Relaxed);
-        true
-    }
-    #[inline(always)]
-    pub(super) fn hold(&self) -> Guard<'_> {
-        Guard {
-            lock: self,
-            acquired: !alone() && self.enter(),
-            thread_bound: PhantomData,
-        }
-    }
-    #[inline(never)]
-    #[unsafe(export_name = "__velc_stream_enter")]
-    fn enter(&self) -> bool {
-        note_threads();
-        self.acquire(tid())
-    }
     #[inline(always)]
     fn release_current(&self) {
-        let depth = self.depth.load(Ordering::Relaxed);
-        if depth == 0 {
-            return;
-        }
-        let left = remaining_depth(depth);
-        self.depth.store(left, Ordering::Relaxed);
-        if left == 0 {
+        if self.lower_depth().0 {
             // Only the thread whose number is in the word gets here, with the last
             // of its uses. What it got in `own` stayed in the word since, because
             // a C caller may keep the lock from one call to the next.
             self.free(live_marked(&self.owner), Tracked::assume_new());
         }
-    }
-    #[inline(never)]
-    #[unsafe(export_name = "__velc_stream_leave")]
-    fn leave(&self) {
-        self.release_current();
     }
     /// Forget owners that exist only in the parent of a fork.
     pub(super) fn reset(&self) {
@@ -344,22 +419,100 @@ impl Lock {
         }
     }
 }
+verus! {
 pub(super) struct Guard<'a> {
     lock: &'a Lock,
     acquired: bool,
+    #[allow(dead_code)] // Read by proofs.
+    key: Tracked<Option<Fresh<'a>>>,
+    #[allow(dead_code)] // Read by proofs.
+    active: Ghost<bool>,
     // Like a standard mutex guard, it cannot be moved to another thread.
     thread_bound: PhantomData<*mut ()>,
 }
+
+impl Guard<'_> {
+    pub(super) closed spec fn valid(self) -> bool { self.fits_stream_lock(self.lock) }
+
+    pub(super) closed spec fn admission(self, name: int) -> bool {
+        self.valid() && self.active@ && self.lock.name() == name
+    }
+
+    pub(super) closed spec fn fits_stream_lock(self, lock: &Lock) -> bool {
+        &&& self.lock == lock
+        &&& self.acquired == self.key@.is_some()
+        &&& self.key@ matches Some(key) ==> key.opens(lock)
+    }
+
+    #[inline(always)]
+    pub(super) fn finish(&mut self)
+        requires old(self).valid(),
+        ensures final(self).valid(), forall|name: int| !#[trigger] final(self).admission(name),
+    {
+        if self.acquired {
+            let tracked key = self.key.borrow_mut().tracked_take();
+            self.acquired = false;
+            self.lock.leave(Tracked(Some(key)));
+        }
+        self.active = Ghost(false);
+    }
+}
+
+impl Lock {
+    pub(super) closed spec fn name(&self) -> int { unsigned::id(&self.owner) }
+    #[inline(always)]
+    pub(super) fn hold(&self) -> (r: Guard<'_>)
+        ensures r.admission(self.name()), r.valid(),
+    {
+        self.hold_for(Tracked(None))
+    }
+
+    #[inline(always)]
+    pub(super) fn hold_for(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: Guard<'_>)
+        ensures r.admission(self.name()), r.valid(),
+    {
+        let (acquired, key) = if alone() {
+            (false, Tracked(None))
+        } else {
+            self.enter(Tracked(hand))
+        };
+        Guard { lock: self, acquired, key, active: Ghost(true), thread_bound: PhantomData }
+    }
+}
+}
+
 impl Drop for Guard<'_> {
     #[inline(always)]
     fn drop(&mut self) {
-        if self.acquired {
-            self.lock.leave();
-        }
+        self.finish();
     }
 }
+verus! {
+// The owner field must not be zero or contain the waiters' bit.
 #[inline(always)]
-fn tid() -> u32 {
+fn tid() -> (r: u32)
+    ensures 0 < r <= ID_MASK,
+{
+    tid_for(Tracked(None))
+}
+
+#[inline(always)]
+fn tid_for(Tracked(hand): Tracked<Option<&Hand>>) -> (r: u32)
+    ensures 0 < r <= ID_MASK, hand matches Some(h) ==> r == h.number(),
+{
+    let cached = cached_tid(Tracked(hand));
+    if cached != 0 && cached <= ID_MASK {
+        cached
+    } else {
+        kernel_tid(Tracked(hand))
+    }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn cached_tid(Tracked(hand): Tracked<Option<&Hand>>) -> (r: u32)
+    ensures hand matches Some(h) ==> (0 < r <= ID_MASK ==> r == h.number()),
+{
     let cached: u32;
     // Same x86-64 TCB as velc runtime/thread: offset 48 is installed before
     // managed startup, CLONE_PARENT_SETTID, and refreshed on fork. My slot
@@ -375,14 +528,16 @@ fn tid() -> u32 {
                 .read_volatile() as _;
         }
     }
-    if cached != 0 && cached <= ID_MASK {
-        cached
-    } else {
-        kernel_tid()
-    }
+    cached
 }
+
+// Linux gettid supplies the live task's number (F8).
+#[verifier::external_body]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(export_name = "__velc_stream_kernel_tid")]
-fn kernel_tid() -> u32 {
+fn kernel_tid(Tracked(hand): Tracked<Option<&Hand>>) -> (r: u32)
+    ensures 0 < r < 0x4000_0000, hand matches Some(h) ==> r == h.number(),
+{
     // Last-thread pthread_exit clears its cached slot before ordinary exit
     // invokes stdio, while the Linux task is still alive.
     let ret: u64;
@@ -395,6 +550,7 @@ fn kernel_tid() -> u32 {
         }
     }
     ret as u32
+}
 }
 #[inline(always)]
 fn futex(word: &AtomicU32, op: i32, value: u32) {

@@ -7,6 +7,8 @@ use super::caller::{Text, head, length, prefix};
 #[cfg(verus_keep_ghost)]
 use super::caller::{lendable, pointing};
 use super::lines_math::line_window;
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+use super::reads::ByteCall;
 use super::reads::Stream;
 #[cfg(verus_keep_ghost)]
 use super::streams::File;
@@ -599,6 +601,7 @@ fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tra
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let buffer=f.buffer();
     let window=buffer.peek();
+    #[cfg(target_arch = "aarch64")]
     if window.is_empty() { return (0,false,Tracked(line)); }
     let n=line_window(0,window.len(),i,cap);
     let ghost all=window@;
@@ -658,9 +661,19 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:Stream<'_>)->(r:(Option<u
         }
         if count!=0 {
             i+=count;
-            if found || i==cap-1 {break}
+            if found {break}
+            #[cfg(target_arch = "aarch64")]
+            if i==cap-1 {break}
+            #[cfg(not(target_arch = "aarch64"))]
+            continue;
         }
-        let (b,eof)=f.underflow();
+        #[cfg(target_arch = "aarch64")]
+        let (b,eof) = {
+            let tracked mut call = ByteCall::unobserved();
+            f.underflow(Tracked(&mut call))
+        };
+        #[cfg(not(target_arch = "aarch64"))]
+        let (b,eof)=f.next();
         if b<0 {
             if i==0 || !eof {return (None,Tracked(line));}
             break;

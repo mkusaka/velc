@@ -24,18 +24,19 @@ tests/aarch64/locale compares names, files and catalogues with musl. NULL-state 
 uses distinct static states and requires caller serialization.
 
 Run `make check` to exercise 9,892,625 multibyte observations and
-268,854 wide-string cases under the two static profiles. Each case uses
+268,878 wide-string cases under the two static profiles. Each case uses
 the same C object against the candidate and pinned musl. The state
 layout and declarations are also checked in `make sdk`.
 
-Verus proves the conversions from the C entry on: every place that is read or
-written is in the arrays that the caller promises, no byte behind the first
-zero or the bound is read, the loops end, and a byte or character that is
-decoded or encoded has the value of the standard. The pointers of the caller
-become arrays in `velc_base::caller`. Not proved are the vector
-instructions of AArch64 (their contracts are in `wide16_aarch64.rs`), the slot
-of errno, and the locale objects, which are safe Rust as far as they do not
-come from the C caller. The release fixture compares every one of the 1,112,064 legal Unicode
+Verus checks the conversion loops and their array accesses through
+`velc_base::caller`, the conversion arithmetic, and the room selected by a
+null or non-null bulk destination. The x86-64 four-byte ASCII step reads
+only through the first byte that is not plain and proves the values of the
+four stores on success. `tests/bulk_mutants.py` checks wrong versions of
+these contracts. The bulk C entries, aggregate counts and state transitions
+are not proved end to end. The AArch64 vector instructions (contracted in
+`wide16_aarch64.rs`), the errno slot and the current locale remain outside
+these proofs. The release fixture compares every one of the 1,112,064 legal Unicode
 scalars at every input byte split, full possible two-byte inputs, null/empty
 input, pending surrogates, initial errno and untouched reserved state bytes.
 Both c16rtomb and mbrtoc16 maintain independent implicit states.

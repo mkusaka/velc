@@ -341,6 +341,34 @@ spec fn cut_mask(off:u32)->u64
     recommends off<64
 { ((1u64<<off)-1) as u64 }
 
+// The position of the lowest set bit, or zero for a zero coefficient.
+#[inline(never)]
+fn low_bit(d:&[u64],used:usize)->(r:u32)
+    requires used<=d@.len(),used<=u32::MAX as int/64
+    ensures r<=64*(used as int),
+        (!below_word(d@,used as int) && r==0) ||
+        (exists|j:int| 0<=j<used && !below_word(d@,j) && #[trigger] d@[j]!=0 &&
+            r==64*j+d@[j].trailing_zeros() as int)
+{
+    let mut i=0;
+    while i<used && i<d.len()
+        invariant i<=used<=d@.len(),used<=u32::MAX as int/64,
+            forall|j:int|0<=j<i ==> #[trigger] d@[j]==0,
+        decreases used-i
+    {
+        let word=d[i];
+        if word!=0 {
+            proof {vstd::std_specs::bits::axiom_u64_trailing_zeros(word);}
+            assert(!below_word(d@,i as int));
+            return 64*(i as u32)+word.trailing_zeros();
+        }
+        assert forall|j:int|0<=j<i as int+1 implies #[trigger] d@[j]==0 by {};
+        i+=1;
+    }
+    assert(!below_word(d@,used as int));
+    0
+}
+
 #[inline(always)]
 fn cut_words(d:&[u64],k:usize)->(r:(bool,bool))
     ensures
@@ -3020,14 +3048,7 @@ impl<const N: usize> Big<N> {
         cut_words(&self.d, k)
     }
     fn significant(&self) -> u32 {
-        let bits = self.bits() as u32;
-        for i in 0..self.n {
-            let v = self.word(i);
-            if v != 0 {
-                return bits - i as u32 * 64 - v.trailing_zeros();
-            }
-        }
-        0
+        self.bits() as u32 - low_bit(&self.d, self.n)
     }
     #[inline(never)]
     fn divide_five(&mut self) -> u64 {
@@ -3036,10 +3057,7 @@ impl<const N: usize> Big<N> {
         rem
     }
     fn power_of_two(&self) -> bool {
-        if self.n == 0 || self.word(self.n - 1).count_ones() != 1 {
-            return false;
-        }
-        (0..self.n - 1).all(|i| self.word(i) == 0)
+        self.significant() == 1
     }
     fn bits(&self) -> i32 {
         width_words(&self.d, self.n)
@@ -3420,8 +3438,8 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                     last = p + 1;
                     if hex || BUILD_DECIMAL {
                         // Keep the first word in the digit loop; share the longer limb walk.
-                        if n.n == 1 {
-                            n.n = append_words(&mut n.d, 1, u64::from(base), d as u64).0;
+                        if n.n <= 1 {
+                            n.n = append_words(&mut n.d, n.n, u64::from(base), d as u64).0;
                         } else {
                             n.append(u64::from(base), d as u64);
                         }
@@ -3584,12 +3602,13 @@ fn whole_and_short(a: &Num) -> bool {
     // Ten divides it as often as two and five do.
     let fraction = (-a.scale).max(0);
     let mut n = a.n.clone();
-    let twos = i64::from(n.bits()) - i64::from(n.significant());
+    let twos = i64::from(low_bit(&n.d, n.n));
     if twos < fraction || (0..fraction).any(|_| n.divide_five() != 0) {
         return false;
     }
     places < 9 || a.scale > 0 || twos > fraction && n.divide_five() == 0
 }
+#[cold]
 fn wide_result(
     f: F,
     mode: u32,
@@ -3643,7 +3662,7 @@ fn wide_result(
         },
     )
 }
-fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
+fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let sign = f.sign(a.negative);
     if a.n.n == 0 {
         return (sign, 0, 0);
@@ -3681,11 +3700,11 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         return wide_result(
             f,
             mode,
-            &a,
+            a,
             dpos > 311,
             if dpos > 311 { early_over } else { early_under },
             narrow,
-            !narrow && dpos > 311 && exact_overflow(&a, f.frac + 1),
+            !narrow && dpos > 311 && exact_overflow(a, f.frac + 1),
         );
     }
     if a.hex {
@@ -3694,7 +3713,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             return wide_result(
                 f,
                 mode,
-                &a,
+                a,
                 e > f.emax as i64,
                 if e > f.emax as i64 {
                     early_over
@@ -3702,14 +3721,14 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
                     early_under
                 },
                 narrow,
-                !narrow && e > f.emax as i64 && exact_overflow(&a, f.frac + 1),
+                !narrow && e > f.emax as i64 && exact_overflow(a, f.frac + 1),
             );
         }
     }
-    let unrounded = MUSL_COMPAT && !narrow && f.frac == 23 && whole_and_short(&a);
+    let unrounded = MUSL_COMPAT && !narrow && f.frac == 23 && whole_and_short(a);
     let exact = !narrow
         && (a.hex || dpos > if f.frac == 23 { 38 } else { 308 })
-        && exact_overflow(&a, f.frac + 1);
+        && exact_overflow(a, f.frac + 1);
     let mut d = Big::zero();
     d.append(1, 1);
     if !a.hex {
@@ -3730,7 +3749,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let floor = a.n.ratio_floor(&d);
     let e = floor + a.scale as i32;
     if e > f.emax {
-        return wide_result(f, mode, &a, true, early_over, narrow, exact);
+        return wide_result(f, mode, a, true, early_over, narrow, exact);
     }
     // Far below the lowest bit nothing is left to divide, and the numbers would not fit
     // (`numbers_fit`): the quotient is 0 and the rest below half of a bit.
@@ -3799,7 +3818,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         en += 1;
     }
     if en > f.emax {
-        return wide_result(f, mode, &a, true, early_over, narrow, false);
+        return wide_result(f, mode, a, true, early_over, narrow, false);
     }
     let mant = 1u64 << f.frac;
     if q < mant {
@@ -3862,7 +3881,7 @@ fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
         Parsed::Nan(k) => (f.inf() | (1u64 << (f.frac - 1)), 0, k, 0),
-        Parsed::Num(a) => {
+        Parsed::Num(ref mut a) => {
             let k = a.end;
             let (v, e, flags) = numeric(a, f, rounding(), narrow);
             (v, e, k, flags)

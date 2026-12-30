@@ -25,20 +25,22 @@ check!(stream_underflow, 2000, |d| {
     let from = core::slice::from_raw_parts(d.place(0, n, 1), n);
     let p = reader(from, d.pick(&[0, 2]));
     let f = &*p.cast::<File>();
+    // Check file_lock against the actual FILE field before borrowing it.
+    ensure!(streams::stdio_file_lock::same_lock(f));
     let mut s = Stream::new(f);
     ensure!(to_read(&mut s));
     ensure!(core::ptr::eq(s.buffer(), f.buffer()));
     for b in from {
         let c = match s.buffer().next() {
             Some(c) => (i32::from(c), false),
-            None => s.underflow(),
+            None => s.underflow(tracked()),
         };
         ensure!(c == (i32::from(*b), false));
         // There is room for a byte that goes back, whatever the buffer is.
         s.unread(*b ^ 1);
         ensure!(s.buffer().peek()[0] == *b ^ 1 && s.buffer().next() == Some(*b ^ 1));
     }
-    ensure!(s.buffer().peek().is_empty() && s.underflow() == (-1, true) && !f.failed());
+    ensure!(s.buffer().peek().is_empty() && s.underflow(tracked()) == (-1, true) && !f.failed());
     // At its end the stream gives no more, and that is no error.
     ensure!(!to_read(&mut s) && !f.failed());
     let e = d.number() as i32;
@@ -46,10 +48,20 @@ check!(stream_underflow, 2000, |d| {
     fclose(p);
     let (p, fd) = writer(0);
     let f = &*p.cast::<File>();
-    ensure!(if d.bool() { !to_read(&mut Stream::new(f)) } else { Stream::new(f).underflow() == (-1, false) });
+    ensure!(if d.bool() { !to_read(&mut Stream::new(f)) } else { Stream::new(f).underflow(tracked()) == (-1, false) });
     ensure!(f.failed());
     fclose(p);
     c::close(fd);
+
+    let bytes = [d.byte(), d.byte(), d.byte()];
+    let p = reader(&bytes, 0);
+    let mut s = Stream::new(&*p.cast::<File>());
+    ensure!(s.next_with(tracked()).0 == i32::from(bytes[0]));
+    ensure!(s.buffer().peek() == &bytes[1..]);
+    streams::errno(e);
+    ensure!(s.next_with(tracked()).0 == i32::from(bytes[1]) && errno_now() == e);
+    ensure!(s.buffer().peek() == &bytes[2..]);
+    fclose(p);
 });
 
 static mut CLAIM: isize = 0;
@@ -97,7 +109,7 @@ check!(stream_output, 2000, |d| {
         ensure!(f.start() && (mode == 2 || f.buffer().writing()));
     }
     ensure!(f.text(&text[..n]) == n);
-    ensure!(f.send(text[n..].as_ptr(), m, tracked()) == m);
+    ensure!(f.send(text[n..].as_ptr(), m, tracked(), tracked()) == m);
     ensure!(wrote(p, fd, text));
     let (p, fd) = writer(mode);
     let bytes = [d.byte(), 0, 255, 10];
@@ -105,6 +117,13 @@ check!(stream_output, 2000, |d| {
         ensure!(Stream::new(&*p.cast::<File>()).put_byte(b) == i32::from(b));
     }
     ensure!(wrote(p, fd, &bytes));
+    let (p, fd) = writer(0);
+    let f = &*p.cast::<File>();
+    ensure!(Stream::new(f).put_with(bytes[0], tracked()) == i32::from(bytes[0]));
+    let saved = d.number() as i32;
+    streams::errno(saved);
+    ensure!(Stream::new(f).put_with(bytes[1], tracked()) == i32::from(bytes[1]) && errno_now() == saved);
+    ensure!(wrote(p, fd, &bytes[..2]));
     let p = full();
     ensure!(Stream::new(&*p.cast::<File>()).put_byte(10) == -1);
     fclose(p);

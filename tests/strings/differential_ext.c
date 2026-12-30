@@ -10,6 +10,7 @@ struct extapi {
   int (*icmp)(const char *,const char *), (*nicmp)(const char *,const char *,size_t);
   int (*icmp_l)(const char *,const char *, locale_t);
   int (*nicmp_l)(const char *,const char *,size_t,locale_t);
+  void *(*binary)(const void *,size_t,const void *,size_t);
 };
 static struct extapi extbind(const char *path) {
   void *h=dlopen(path,RTLD_LOCAL|RTLD_NOW);
@@ -17,7 +18,7 @@ static struct extapi extbind(const char *path) {
   #define SYM(s) owned(h,#s,path)
   return (struct extapi){SYM(strstr),SYM(strcasestr),SYM(strsep),SYM(strtok_r),
       SYM(strlcpy),SYM(strlcat),SYM(strcasecmp),SYM(strncasecmp),
-      SYM(strcasecmp_l),SYM(strncasecmp_l)};
+      SYM(strcasecmp_l),SYM(strncasecmp_l),SYM(memmem)};
   #undef SYM
 }
 static void eqoffset(const char *l,const char *x,const char *r,const char *y,size_t n,size_t m) {
@@ -36,14 +37,28 @@ static void str_exercise(struct extapi cand,struct extapi base) {
       {-1,-1,-1,3,4,3},{-1,-1,-1,-1,4,4},{-1,-1,-1,-1,-1,5}};
   for(size_t i=0;i<=5;i++) for(size_t j=0;j<=5;j++)
     CHECK(cand.find(s+i,s+j)==(first[i][j]<0?NULL:s+first[i][j]),5-i,5-j);
-  for(size_t m=1;m<=5;m++) {
+  size_t before=checks;
+  for(size_t m=1;m<=33;m++) {
+    char *s=at(a,97,1),*t=at(b,m,1);
+    memset(s,'a',97);memset(t,'a',m);t[m-1]='b';
+    CHECK(!cand.binary(s,97,t,m),97,m);
+    s[96]='b';CHECK(cand.binary(s,97,t,m)==s+97-m,97,m);
+    s[1]=0;s[m+2]='b';CHECK(cand.binary(s,97,t,m)==s+3,97,m);
+    t[m-1]=0;s[m+2]=0;
+    CHECK(cand.binary(s,97,t,m)==base.binary(s,97,t,m),97,m);
+    CHECK(cand.binary(s,0,t,0)==s,0,m);
+  }
+  for(size_t m=1;m<=33;m++) {
     char *s=at(a,66,1),*t=at(b,m+1,1);
     memset(s,'a',65);s[65]=0;
     memset(t,'a',m);t[m-1]='b';t[m]=0;
     CHECK(!cand.find(s,t),65,m);
     s[64]='b';CHECK(cand.find(s,t)==s+65-m,65,m);
     s[m]='b';CHECK(cand.find(s,t)==s+1,65,m);
+    t[m-1]='B';CHECK(cand.ifind(s,t)==s+1,65,m);
+    t[m-1]=1;CHECK(!cand.ifind(s,t),65,m);
   }
+  if(checks-before!=33*(5+5)) fail("missing guarded substring cases");
   for(size_t n=0;n<8;n++) for(size_t m=0;m<7;m++)
   for(unsigned i=0;i<(1u<<n);i++) for(unsigned j=0;j<(1u<<m);j++) {
     char s[8],t[7];
@@ -119,5 +134,5 @@ int main(int argc,char **argv) {
   pg=(size_t)sysconf(_SC_PAGESIZE);
   if(pg<4096) fail("unexpected page size");
   str_exercise(extbind(argv[1]),extbind(argv[2]));
-  printf("PASS: %zu checks; 10 extended symbols bound to actual candidate ELF\n",checks);
+  printf("PASS: %zu checks; 11 extended symbols bound to actual candidate ELF\n",checks);
 }

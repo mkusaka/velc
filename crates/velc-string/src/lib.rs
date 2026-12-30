@@ -284,53 +284,69 @@ pub unsafe extern "C" fn strncat(d: *mut c_char, s: *const c_char, n: usize) -> 
     d
 }
 
-#[inline(always)]
-unsafe fn span(s: *const c_char, set: *const c_char, accepting: bool) -> usize {
-    // SAFETY: Both C arguments give readable nul-terminated views.
-    unsafe {
-        verified_scan::scan_set(
-            s.cast(),
-            set.cast(),
-            accepting,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
+verus! {
+/// # Safety
+/// Both sources point to readable nul-terminated strings.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn strspn(s: *const c_char, accept: *const c_char,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: usize)
+    requires ms.shows(s as *const u8, v), ma.shows(accept as *const u8, set),
+        verified_scan::terminated(v), verified_scan::terminated(set),
+    ensures verified_scan::span_result(v, set, true, r),
+{
+    unsafe { verified_scan::scan_set(s as *const u8, accept as *const u8, true,
+        Tracked(ms), Ghost(v), Tracked(ma), Ghost(set)) }
+}
+
+/// # Safety
+/// Both sources point to readable nul-terminated strings.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn strcspn(s: *const c_char, reject: *const c_char,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>,
+    Tracked(mr): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: usize)
+    requires ms.shows(s as *const u8, v), mr.shows(reject as *const u8, set),
+        verified_scan::terminated(v), verified_scan::terminated(set),
+    ensures verified_scan::span_result(v, set, false, r),
+{
+    unsafe { verified_scan::scan_set(s as *const u8, reject as *const u8, false,
+        Tracked(ms), Ghost(v), Tracked(mr), Ghost(set)) }
+}
+
+spec fn first_in_set(s: *const c_char, v: Seq<u8>, set: Seq<u8>, r: *mut c_char) -> bool {
+    exists |i: usize| #[trigger] verified_scan::span_result(v, set, false, i) &&
+        verified_scan::selected(s as *mut u8, verified_scan::ByPointer {
+            ptr: r as *mut u8, found: Ghost(if v[i as int] == 0 { None } else { Some(i) }) })
+}
+
+/// # Safety
+/// Both sources point to readable nul-terminated strings.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn strpbrk(s: *const c_char, accept: *const c_char,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires ms.shows(s as *const u8, v), ma.shows(accept as *const u8, set),
+        verified_scan::terminated(v), verified_scan::terminated(set),
+    ensures first_in_set(s, v, set, r),
+{
+    let hit = unsafe { verified_scan::pointer_set(s as *const u8, accept as *const u8,
+        Tracked(ms), Ghost(v), Tracked(ma), Ghost(set)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(hit.ptr as *mut c_char as *mut u8 == hit.ptr);
+        assert(first_in_set(s, v, set, hit.ptr as *mut c_char));
     }
+    hit.ptr as *mut c_char
 }
-
-/// # Safety
-/// Both sources point to readable nul-terminated strings.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strspn(s: *const c_char, accept: *const c_char) -> usize {
-    unsafe { span(s, accept, true) }
-}
-
-/// # Safety
-/// Both sources point to readable nul-terminated strings.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strcspn(s: *const c_char, reject: *const c_char) -> usize {
-    unsafe { span(s, reject, false) }
-}
-
-/// # Safety
-/// Both sources point to readable nul-terminated strings.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strpbrk(s: *const c_char, accept: *const c_char) -> *mut c_char {
-    // SAFETY: The C contract supplies both readable terminated views.
-    unsafe {
-        verified_scan::pointer_set(
-            s.cast(),
-            accept.cast(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .ptr
-        .cast()
-    }
 }
 
 // The three public weak aliases share their addresses with hidden strong

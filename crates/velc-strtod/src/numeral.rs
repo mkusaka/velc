@@ -246,8 +246,9 @@ fn decimal<S:Source>(f:&mut Reader<S>,first:u8,pok:bool)->(r:Number<S>)
             } else if used<2*WORD_DIGITS {
                 low=low*10+d as u64;
                 used+=1;
-            } else if d!=0 {
-                more=true;
+            } else {
+                more=more || d!=0;
+                if gotrad {c=f.get();break;}
             }
         } else if c==46&&!gotrad {
             gotrad=true;
@@ -255,6 +256,15 @@ fn decimal<S:Source>(f:&mut Reader<S>,first:u8,pok:bool)->(r:Number<S>)
         } else {
             break;
         }
+        c=f.get();
+    }
+    // Only a full coefficient past the radix can leave another digit here.
+    while dec(c).is_some()
+        invariant f.after(c),f.source.len()==old(f).source.len()
+        decreases f.source.len()+1-f.pos
+    {
+        more=more || c!=48;
+        count=count.wrapping_add(1);
         c=f.get();
     }
     if count!=0 {gotdig=true;}

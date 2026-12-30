@@ -164,12 +164,22 @@ fn divf(x: f32, y: f32) -> f32 {
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-fn widen(x: f32) -> f64 {
+fn widen_sse<const CLEAR: u8>(x: f32) -> f64 {
     let out;
+    // As in the musl build of expf, clear the destination that cvtss2sd otherwise reads.
+    // SAFETY: SSE2 is baseline; the early output cannot overlap the input.
     unsafe {
-        asm!("cvtss2sd {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
+        asm!(".if {clear}", "pxor {a}, {a}", ".endif", "cvtss2sd {a}, {b}",
+            a=out(xmm_reg)out, b=in(xmm_reg)x, clear=const CLEAR,
+            options(nomem,nostack));
     }
     out
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn widen(x: f32) -> f64 {
+    widen_sse::<0>(x)
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -195,23 +205,23 @@ fn float_bits(x: f32) -> u32 {
 }
 #[inline(always)]
 pub fn exponential32(x: f32, coefficients: &'static [f64; 4]) -> f32 {
-    if exp_usual(float_bits(x)) {
-        return exp_finite(x, coefficients);
-    }
-    match exp_route(float_bits(x)) {
-        1 => return 0.0,
-        2 => return addf(x, x),
-        3 => {
-            if x > f32::from_bits(0x42b17217) {
-                let t = f32::from_bits(224u32 << 23);
-                return mulf(t, t);
+    let bits = float_bits(x);
+    if !exp_usual(bits) {
+        match exp_route(bits) {
+            1 => return 0.0,
+            2 => return addf(x, x),
+            3 => {
+                if x > f32::from_bits(0x42b17217) {
+                    let t = f32::from_bits(224u32 << 23);
+                    return mulf(t, t);
+                }
+                if x < f32::from_bits(0xc2cff1b4) {
+                    let t = f32::from_bits(32u32 << 23);
+                    return mulf(t, t);
+                }
             }
-            if x < f32::from_bits(0xc2cff1b4) {
-                let t = f32::from_bits(32u32 << 23);
-                return mulf(t, t);
-            }
+            _ => (),
         }
-        _ => (),
     }
     exp_finite(x, coefficients)
 }
@@ -219,7 +229,11 @@ pub fn exponential32(x: f32, coefficients: &'static [f64; 4]) -> f32 {
 #[inline(always)]
 fn exp_finite(x: f32, coefficients: &'static [f64; 4]) -> f32 {
     let &[inverse, e0, e1, e2] = together(coefficients);
-    let z = mul(inverse, widen(x));
+    #[cfg(target_arch = "aarch64")]
+    let wide = widen(x);
+    #[cfg(target_arch = "x86_64")]
+    let wide = widen_sse::<1>(x);
+    let z = mul(inverse, wide);
     let biased = add(z, T);
     let residual = sub(z, sub(biased, T));
     let factor = f64::from_bits(exp_scale(biased.to_bits()));

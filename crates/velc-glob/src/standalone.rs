@@ -16,7 +16,7 @@ mod path;
 mod system;
 mod tree;
 use caller::{Room, Text};
-use lists::Matches;
+use lists::{Matches, append_match, discard_matches};
 use path::{MAX, Path};
 use system::{ErrFn, Handler, Report};
 verus! {
@@ -86,13 +86,25 @@ fn descend(rem:bool,kind:u8)->(ok:bool) ensures ok==(!rem || kind==0 || kind==4 
 {!rem || kind==0 || kind==4 || kind==10}
 }
 verus! {
-/// The first `n` slots become null.
+/// The first `n` slots become null; the remaining slots keep their values.
 #[inline(always)]
 fn clear(slots:&mut Room<'_,*mut u8>,n:usize)
- requires n<=old(slots).all().len(),
- ensures final(slots).all().len()==old(slots).all().len(),
-{let mut i=0;while i<n invariant i<=n<=slots.all().len(),slots.all().len()==old(slots).all().len(), decreases n-i,
- {slots.set(i,ptr::null_mut());i+=1;}}
+    requires n<=old(slots).all().len(),
+    ensures final(slots).all().len()==old(slots).all().len(),
+        forall|j:int| 0<=j<final(slots).all().len() ==> #[trigger] final(slots).all()[j]
+            == if j<n { vstd::raw_ptr::MemContents::Init(ptr::null_mut::<u8>()) } else { old(slots).all()[j] },
+{
+    let mut i=0;
+    while i<n
+        invariant i<=n<=slots.all().len(),slots.all().len()==old(slots).all().len(),
+            forall|j:int| 0<=j<slots.all().len() ==> #[trigger] slots.all()[j]
+                == if j<i { vstd::raw_ptr::MemContents::Init(ptr::null_mut::<u8>()) } else { old(slots).all()[j] },
+        decreases n-i,
+    {
+        slots.set(i,ptr::null_mut());
+        i+=1;
+    }
+}
 #[inline(always)]
 fn slot(off:usize,i:usize,n:usize)->(r:Option<usize>)
  ensures match r{Some(k)=>i<n && k as int==off as int+i as int,None=>i>=n || off as int+i as int>usize::MAX},
@@ -150,7 +162,7 @@ fn home(pattern: &[u8], path: &mut Path) -> Result<(usize, usize), i32> {
 unsafe fn result(g: &mut Glob, off: usize, append: bool, sort: bool, found: Matches) -> bool {
     let count = found.count();
     let Some((base, new, bytes)) = layout(off, g.n, count) else {
-        found.discard();
+        discard_matches(found);
         return false;
     };
     let v = if append {
@@ -162,7 +174,7 @@ unsafe fn result(g: &mut Glob, off: usize, append: bool, sort: bool, found: Matc
     }
     .cast::<*mut u8>();
     if v.is_null() {
-        found.discard();
+        discard_matches(found);
         return false;
     }
     // SAFETY: the array was just allocated with `bytes` bytes.
@@ -222,12 +234,12 @@ pub unsafe extern "C" fn glob(
         };
     }
     if res == NOSPACE {
-        found.discard();
+        discard_matches(found);
         return res;
     }
     if found.count() == 0 {
         if flags & NOCHECK != 0 {
-            if !found.append(pattern, false) {
+            if !append_match(&mut found, pattern, false) {
                 return NOSPACE;
             }
         } else if res == 0 {

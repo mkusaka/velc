@@ -302,6 +302,31 @@ fn spot(begin:*const u8,k:usize)->(r:*const u8)
     ensures r@.addr==begin@.addr+k,r@.provenance==begin@.provenance,
 {begin.with_addr(begin.addr()+k)}
 
+#[inline(always)]
+fn publish_sections(sections: &mut [MaybeUninit<*const u8>; 4], begin: *const u8,
+    counts: [u16; 4], plan: Layout)
+    requires plan.known <= 4,
+    ensures forall|i: int| 0 <= i < 4 ==> (#[trigger] final(sections)[i]).as_option() ==
+        if i >= plan.known { old(sections)[i].as_option() }
+        else if counts[i] == 0 { Some(null::<u8>()) }
+        else { Some(begin.with_addr((begin@.addr as usize).wrapping_add(plan.starts[i]))) },
+{
+    let mut i = 0;
+    while i < plan.known
+        invariant i <= plan.known <= 4,
+            forall|j: int| 0 <= j < 4 ==> (#[trigger] sections[j]).as_option() ==
+                if j >= i { old(sections)[j].as_option() }
+                else if counts[j] == 0 { Some(null::<u8>()) }
+                else { Some(begin.with_addr((begin@.addr as usize).wrapping_add(plan.starts[j]))) },
+        decreases plan.known - i,
+    {
+        let at = if counts[i] == 0 { null() }
+            else { begin.with_addr(begin.addr().wrapping_add(plan.starts[i])) };
+        sections[i] = MaybeUninit::new(at);
+        i += 1;
+    }
+}
+
 /// Whether `at` points into the message of this handle, or to its end.
 spec fn belongs(h:Msg,at:*const u8)->bool {
     &&& at@.provenance==h.begin@.provenance
@@ -440,15 +465,9 @@ pub unsafe extern "C" fn ns_initparse(msg: *const u8, length: i32, handle: *mut 
     h.flags.write(head.flags);
     h.counts.write(head.counts);
     // Like the reference, set the sections up to the malformed one.
-    let known = plan.starts.iter().zip(head.counts).take(plan.known);
-    for (place, (at, count)) in h.sections.iter_mut().zip(known) {
-        place.write(if count == 0 {
-            null()
-        } else {
-            msg.wrapping_add(*at)
-        });
-    }
-    if !plan.complete {
+    let complete = plan.complete;
+    publish_sections(&mut h.sections, msg, head.counts, plan);
+    if !complete {
         return fail(SIZE);
     }
     h.section.write(4);
