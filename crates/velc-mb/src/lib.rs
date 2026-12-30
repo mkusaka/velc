@@ -390,6 +390,25 @@ fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
     }
     i
 }
+/// Decode four bytes without reading past the terminating NUL.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn four(src:&Span<'_,u8>,i:usize,Ghost(bytes):Ghost<usize>,a:u8)->(r:Option<u32>)
+    requires reaches(*src,bytes),i+4<=bytes,i<src.rest().len(),240<=a<=244,
+    ensures r==if i+4<=src.rest().len() {
+        let b=src.rest()[i+1];
+        let c=src.rest()[i+2];
+        let d=src.rest()[i+3];
+        if 128<=b<=191 && 128<=c<=191 && 128<=d<=191 && (a!=240 || b>=144) && (a!=244 || b<=143) {
+            Some((262144*(a-240)+4096*(b-128)+64*(c-128)+(d-128)) as u32)
+        } else {None::<u32>}
+    } else {None::<u32>},
+{
+    let p=feed(start(a),src.item(i+1))?;
+    let p=feed(p,src.item(i+2))?;
+    let p=feed(p,src.item(i+3))?;
+    Some(p.v)
+}
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
 /// The run ends before a zero byte, before anything that is not a complete and
@@ -477,7 +496,11 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             made+=plain;
             continue;
         }
-        if bytes-used>=3&&c>=194&&c<240 {
+        #[cfg(target_arch = "x86_64")]
+        let min_short=2;
+        #[cfg(target_arch = "aarch64")]
+        let min_short=3;
+        if bytes-used>=min_short&&c>=194&&c<240 {
             let b=src.item(used+1);
             let v;
             if c<224 {
@@ -485,6 +508,8 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
                 v=two;
                 used+=2;
             } else {
+                #[cfg(target_arch = "x86_64")]
+                if bytes-used<3 {break;}
                 if b<128 {
                     break;
                 }
@@ -498,26 +523,38 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             made+=1;
             continue;
         }
-        let mut q=start(c);
+        let q=start(c);
         if q.left==0||bytes-used<=q.left as usize {
             break;
         }
-        let mut at=1;
-        while q.left!=0
-            invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
-                made<=room,made<=used<=4*made,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
-            decreases q.left,
+        #[cfg(target_arch = "x86_64")]
         {
-            match feed(q,src.item(used+at)) {
-                Some(next)=>q=next,
-                None=>return (used,made),
+            let Some(v)=four(src,used,Ghost(bytes),c) else {break;};
+            if !COUNTING {
+                to.set(from+made,v as i32);
             }
-            at+=1;
+            used+=4;
         }
-        if !COUNTING {
-            to.set(from+made,q.v as i32);
+        #[cfg(target_arch = "aarch64")]
+        {
+            let mut q=q;
+            let mut at=1;
+            while q.left!=0
+                invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
+                    made<=room,made<=used<=4*made,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
+                decreases q.left,
+            {
+                match feed(q,src.item(used+at)) {
+                    Some(next)=>q=next,
+                    None=>return (used,made),
+                }
+                at+=1;
+            }
+            if !COUNTING {
+                to.set(from+made,q.v as i32);
+            }
+            used+=at;
         }
-        used+=at;
         made+=1;
     }
     (used,made)
