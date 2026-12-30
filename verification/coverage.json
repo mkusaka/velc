@@ -346,6 +346,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::extended::memmem",
       "strings::extended::strstr",
       "strings::verified_find::first_start",
       "strings::verified_find::short_length",

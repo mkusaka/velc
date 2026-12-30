@@ -10,6 +10,7 @@ struct extapi {
   int (*icmp)(const char *,const char *), (*nicmp)(const char *,const char *,size_t);
   int (*icmp_l)(const char *,const char *, locale_t);
   int (*nicmp_l)(const char *,const char *,size_t,locale_t);
+  void *(*binary)(const void *,size_t,const void *,size_t);
 };
 static struct extapi extbind(const char *path) {
   void *h=dlopen(path,RTLD_LOCAL|RTLD_NOW);
@@ -17,7 +18,7 @@ static struct extapi extbind(const char *path) {
   #define SYM(s) owned(h,#s,path)
   return (struct extapi){SYM(strstr),SYM(strcasestr),SYM(strsep),SYM(strtok_r),
       SYM(strlcpy),SYM(strlcat),SYM(strcasecmp),SYM(strncasecmp),
-      SYM(strcasecmp_l),SYM(strncasecmp_l)};
+      SYM(strcasecmp_l),SYM(strncasecmp_l),SYM(memmem)};
   #undef SYM
 }
 static void eqoffset(const char *l,const char *x,const char *r,const char *y,size_t n,size_t m) {
@@ -27,7 +28,17 @@ static void str_exercise(struct extapi cand,struct extapi base) {
   char *a=page(),*b=page(),*l=page(),*r=page();
   locale_t loc=newlocale(LC_ALL_MASK,"C",NULL);
   if(!loc) fail("C locale");
-  for(size_t m=1;m<=5;m++) {
+  for(size_t m=1;m<=33;m++) {
+    char *s=at(a,97,1),*t=at(b,m,1);
+    memset(s,'a',97);memset(t,'a',m);t[m-1]='b';
+    CHECK(!cand.binary(s,97,t,m),97,m);
+    s[96]='b';CHECK(cand.binary(s,97,t,m)==s+97-m,97,m);
+    s[1]=0;s[m+2]='b';CHECK(cand.binary(s,97,t,m)==s+3,97,m);
+    t[m-1]=0;s[m+2]=0;
+    CHECK(cand.binary(s,97,t,m)==base.binary(s,97,t,m),97,m);
+    CHECK(cand.binary(s,0,t,0)==s,0,m);
+  }
+  for(size_t m=1;m<=33;m++) {
     char *s=at(a,66,1),*t=at(b,m+1,1);
     memset(s,'a',65);s[65]=0;
     memset(t,'a',m);t[m-1]='b';t[m]=0;
