@@ -1,23 +1,23 @@
 //! Verified control flow for length and unsigned first-difference comparison.
 //! What a caller promises of its memory is an `Extent`; the loads that use it are trusted.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+use super::length::quiet;
 #[cfg(target_arch = "aarch64")]
 use super::length::quiet16 as scan_quiet16;
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
-#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
-use super::length::{in_page, loadable, quiet};
+#[cfg(verus_keep_ghost)]
+use super::length::{in_page, loadable};
 use super::length::{
     length as scan_length, observe as scan_observe, skip_quiet as scan_skip_quiet,
 };
 #[cfg(verus_keep_ghost)]
 use super::length::{no_match, within};
-#[cfg(target_arch = "aarch64")]
 use crate::extent::element;
 use crate::extent::Extent;
-#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+#[cfg(verus_keep_ghost)]
 use crate::lanes::byte_mark;
-#[cfg(target_arch = "aarch64")]
 use crate::lanes::first_byte;
 use vstd::prelude::*;
 
@@ -44,7 +44,8 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires mv.shows(s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
-    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int),
+        r < n ==> r < view.len() && (view[r as int] == 0 || view[r as int] == c)
 {
     unsafe { scan_skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
@@ -78,51 +79,9 @@ pub(super) open spec fn same_prefix(a: Seq<u8>, b: Seq<u8>, bound: int, ignore_c
         canonical(#[trigger] b[i], ignore_case) && a[i] != 0 && b[i] != 0
 }
 
-#[cfg(not(target_arch = "aarch64"))]
-#[inline(always)]
-unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
-    Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
-    requires ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n)
-    ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
-        nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
-{
-    // Amortize the limit check, not the loads: either view can end at any byte.
-    let mut i = 0usize;
-    while n - i >= 4
-        invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
-            i <= n, i <= av.len(), i <= bv.len(), same_prefix(av, bv, i as int, false),
-            nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
-        decreases n - i
-    {
-        let mut j = 0usize;
-        while j < 4
-            invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
-                i + 4 <= n, j <= 4, i + j <= av.len(), i + j <= bv.len(),
-                same_prefix(av, bv, i + j, false), nonnul_prefix(av, i + j), nonnul_prefix(bv, i + j),
-            decreases 4 - j
-        {
-            let k = i + j;
-            proof { within(av, n, k); within(bv, n, k); }
-            // SAFETY: the equal, nonzero prefix proves both bytes readable.
-            let p = unsafe { observe(a, k, Tracked(ma), Ghost(av)) };
-            let q = unsafe { observe(b, k, Tracked(mb), Ghost(bv)) };
-            if p != q || p == 0 { return k; }
-            proof {
-                assert(nonnul_prefix(av, k + 1));
-                assert(nonnul_prefix(bv, k + 1));
-                assert(same_prefix(av, bv, k + 1, false));
-            }
-            j += 1;
-        }
-        i += 4;
-    }
-    i
-}
-
 /// Which of the 16 bytes at `p` differ from those at `q` or are zero.
 ///
 /// Trusted as quiet_marks. Nothing is said of a byte that is outside of one of the views.
-#[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn stop_marks(p: *const u8, q: *const u8, Ghost(a): Ghost<*const u8>, Ghost(b): Ghost<*const u8>, Ghost(i): Ghost<int>,
@@ -132,12 +91,14 @@ unsafe fn stop_marks(p: *const u8, q: *const u8, Ghost(a): Ghost<*const u8>, Gho
         #[trigger] byte_mark(mask, j) == (av[i + j] != bv[i + j] || av[i + j] == 0)
 {
     // SAFETY: the precondition.
+    #[cfg(target_arch = "aarch64")]
     unsafe { super::block::stop_mask(p, q) }
+    #[cfg(target_arch = "x86_64")]
+    unsafe { crate::lanes::stop_mask(p, q) }
 }
 
 /// If no byte from one index to another is zero, as far as the view goes, they are all in
 /// it: else its zero would be among them.
-#[cfg(target_arch = "aarch64")]
 proof fn ends_within(view: Seq<u8>, n: usize, from: int, to: int)
     requires covers(view, n), 0 <= from <= to <= n, from < view.len(), nonnul_prefix(view, from),
         forall |k: int| from <= k < to && k < view.len() ==> #[trigger] view[k] != 0
@@ -151,24 +112,22 @@ proof fn ends_within(view: Seq<u8>, n: usize, from: int, to: int)
 }
 
 /// The bytes from one index to another are equal and not zero.
-#[cfg(target_arch = "aarch64")]
 spec fn alike(a: Seq<u8>, b: Seq<u8>, from: int, to: int) -> bool {
     forall |k: int| from <= k < to ==> #[trigger] a[k] == #[trigger] b[k] && a[k] != 0
 }
 
 /// The bytes without a mark are in both views and equal.
-#[cfg(target_arch = "aarch64")]
-proof fn equal_marked(av: Seq<u8>, bv: Seq<u8>, n: usize, mask: u64, i: int, r: int)
-    requires covers(av, n), covers(bv, n), 0 <= i < av.len(), i < bv.len(), i + 16 <= n, 0 <= r <= 16,
-        nonnul_prefix(av, i), nonnul_prefix(bv, i),
-        forall |j: int| 0 <= j < 16 && 0 <= i + j < av.len() && i + j < bv.len() ==>
-            #[trigger] byte_mark(mask, j) == (av[i + j] != bv[i + j] || av[i + j] == 0),
-        forall |j: int| 0 <= j < r ==> !#[trigger] byte_mark(mask, j),
+proof fn equal_marked(av: Seq<u8>, bv: Seq<u8>, n: usize, mask: u64, i: int, left: int, r: int)
+    requires covers(av, n), covers(bv, n), 0 <= i < av.len(), i < bv.len(), i + r <= n,
+        0 <= left < 16, 0 <= r <= 16 - left, nonnul_prefix(av, i), nonnul_prefix(bv, i),
+        forall |j: int| 0 <= j < 16 && 0 <= i - left + j < av.len() && i - left + j < bv.len() ==>
+            #[trigger] byte_mark(mask, j) == (av[i - left + j] != bv[i - left + j] || av[i - left + j] == 0),
+        forall |j: int| left <= j < left + r ==> !#[trigger] byte_mark(mask, j),
     ensures i + r <= av.len(), i + r <= bv.len(),
         alike(av, bv, i, i + r)
 {
     assert forall |k: int| i <= k < i + r && k < av.len() && k < bv.len() implies #[trigger] av[k] == bv[k] && av[k] != 0 by {
-        assert(!byte_mark(mask, k - i));
+        assert(!byte_mark(mask, k - i + left));
     }
     assert forall |k: int| i <= k < i + r && k < av.len() && k < bv.len() implies av[k] == #[trigger] bv[k] && bv[k] != 0 by {
         assert(av[k] == bv[k]);
@@ -176,8 +135,7 @@ proof fn equal_marked(av: Seq<u8>, bv: Seq<u8>, n: usize, mask: u64, i: int, r: 
     if av.len() <= bv.len() { ends_within(av, n, i, i + r); } else { ends_within(bv, n, i, i + r); }
 }
 
-/// Pass over at most 16 bytes that are equal and not zero. They need not be aligned.
-#[cfg(target_arch = "aarch64")]
+/// Pass over at most 16 bytes that are equal and not zero. Only Arm allows unaligned loads.
 #[inline(always)]
 unsafe fn equal16(a: *const u8, b: *const u8, i: usize, _n: usize,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
@@ -198,12 +156,12 @@ unsafe fn equal16(a: *const u8, b: *const u8, i: usize, _n: usize,
             Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv))
     };
     let r = first_byte(mask);
-    proof { equal_marked(av, bv, _n, mask, i as int, r as int); }
+    proof { equal_marked(av, bv, _n, mask, i as int, 0, r as int); }
     r
 }
 
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
+#[allow(clippy::manual_is_multiple_of)] // Verus reasons about the remainder directly.
 unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
     requires ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n)
@@ -211,6 +169,32 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
         nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
 {
     let mut i = 0usize;
+    #[cfg(target_arch = "x86_64")]
+    {
+        let left = a.addr() % 16;
+        if n == 0 || left != b.addr() % 16 { return 0; }
+        let p = a.with_addr(a.addr() - left);
+        let q = b.with_addr(b.addr() - left);
+        proof {
+            within(av, n, 0);
+            within(bv, n, 0);
+            assert((p@.addr % 4096) % 16 == 0);
+            assert((q@.addr % 4096) % 16 == 0);
+        }
+        // SAFETY: each aligned block contains byte zero of its view.
+        let mask = unsafe { stop_marks(p, q, Ghost(a), Ghost(b), Ghost(0 - left),
+            Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) };
+        let first = crate::lanes::first_byte_from(mask, left);
+        let r = if first < n { first } else { n };
+        proof {
+            equal_marked(av, bv, n, mask, 0, left as int, r as int);
+            assert forall |k: int| 0 <= k < r implies #[trigger] av[k] != 0 by { assert(av[k] == bv[k]); }
+            assert forall |k: int| 0 <= k < r implies #[trigger] bv[k] != 0 by { assert(av[k] == bv[k]); }
+            assert(same_prefix(av, bv, r as int, false));
+        }
+        if r < 16 - left { return r; }
+        i += 16 - left;
+    }
     while n - i >= 16
         invariant ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
             same_prefix(av, bv, i as int, false),
@@ -221,7 +205,18 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
             within(av, n, i);
             within(bv, n, i);
         }
-        if (a as usize).wrapping_add(i) % 4096 <= 4080 && (b as usize).wrapping_add(i) % 4096 <= 4080 {
+        let grouped = if cfg!(target_arch = "aarch64") {
+            (a as usize).wrapping_add(i) % 4096 <= 4080 && (b as usize).wrapping_add(i) % 4096 <= 4080
+        } else {
+            (a as usize).wrapping_add(i) % 16 == 0 && (b as usize).wrapping_add(i) % 16 == 0
+        };
+        if grouped {
+            proof {
+                if cfg!(target_arch = "x86_64") {
+                    assert(((a as usize).wrapping_add(i) % 4096) % 16 == 0);
+                    assert(((b as usize).wrapping_add(i) % 4096) % 16 == 0);
+                }
+            }
             // SAFETY: byte i is in both views and both groups stay in a page.
             let r = unsafe { equal16(a, b, i, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) };
             proof {
@@ -288,7 +283,7 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
     // A nonempty extent starts above zero, so SIZE_MAX cannot be reached.
     let full = cfg!(target_arch = "x86_64") && n == usize::MAX;
     proof { ma.bytes_of(); }
-    let mut i = if full || (cfg!(target_arch = "x86_64") && ignore_case) { 0 } else {
+    let mut i = if cfg!(target_arch = "x86_64") && ignore_case { 0 } else {
         // SAFETY: the same readable views.
         unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
     };
@@ -346,8 +341,10 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
 {
     // SAFETY: the same readable view.
     let mut i = unsafe { skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view)) };
+    if cfg!(target_arch = "x86_64") && use_end { return Some(i); }
     loop
         invariant mv.shows(s, view), i <= view.len(), terminated(view),
+                  cfg!(target_arch = "x86_64") ==> i < view.len() && (view[i as int] == 0 || view[i as int] == c),
                   nonnul_prefix(view, i as int), no_match(view, c, i as int)
         decreases view.len() - i
     {
@@ -355,7 +352,7 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
         // SAFETY: i is proved to be an index of the readable C string view.
         let b = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
         if b == c || (use_end && b == 0) { return Some(i); }
-        if b == 0 {
+        if cfg!(target_arch = "x86_64") || b == 0 {
             proof { assert(first_match(view, c, use_end, None)); }
             return None;
         }
@@ -364,23 +361,6 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
             assert(no_match(view, c, i + 1));
         }
         i += 1;
-        // Arm already skipped whole blocks. On x86 fold a second probe into the loop.
-        #[cfg(target_arch = "x86_64")]
-        {
-            proof { within(view, usize::MAX, i); }
-            // SAFETY: the first probe found neither the key nor the terminator.
-            let next = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
-            if next == c || (use_end && next == 0) { return Some(i); }
-            if next == 0 {
-                proof { assert(first_match(view, c, use_end, None)); }
-                return None;
-            }
-            proof {
-                assert(nonnul_prefix(view, i + 1));
-                assert(no_match(view, c, i + 1));
-            }
-            i += 1;
-        }
     }
 }
 

@@ -2,10 +2,11 @@
 #[cfg(verus_keep_ghost)]
 use super::supported;
 use super::{platform, raw, Span};
-#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+#[cfg(verus_keep_ghost)]
 use crate::lanes::byte_mark;
 #[cfg(target_arch = "aarch64")]
-use crate::lanes::{first_byte as first_lane, first_byte_from, first_or_end};
+use crate::lanes::first_or_end;
+use crate::lanes::{first_byte as first_lane, first_byte_from};
 use vstd::prelude::*;
 
 verus! {
@@ -551,38 +552,7 @@ pub(super) open spec fn searches(c: &Span, byte: u8) -> bool {
         0 < c.s() + i < usize::MAX && (c.mem@.readable())(c.s() + i)
 }
 
-/// Skip bytes that are not the wanted one, without a claim about the byte at the
-/// result. Only the bound check is shared: each read still needs its own right.
-#[cfg(not(target_arch = "aarch64"))]
-#[inline(always)]
-unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
-    requires searches(c, byte)
-    ensures r <= c.n, absent(c, 0, r as int, byte),
-{
-    let mut i = 0usize;
-    while c.n - i >= 4
-        invariant searches(c, byte), i <= c.n, absent(c, 0, i as int, byte),
-        decreases c.n - i,
-    {
-        let mut j = 0usize;
-        while j < 4
-            invariant searches(c, byte), i + 4 <= c.n, j <= 4, absent(c, 0, i + j, byte),
-            decreases 4 - j,
-        {
-            let p = i + j;
-            proof { assert(sought(c, p as int, byte)); }
-            // SAFETY: no earlier byte matched, so p is readable even for SIZE_MAX.
-            if unsafe { observed(c, p, false) } == byte { return p; }
-            proof { assert(absent(c, 0, p + 1, byte)); }
-            j += 1;
-        }
-        i += 4;
-    }
-    i
-}
-
 /// Bytes of a 16-byte aligned block from an address to the end of the block.
-#[cfg(target_arch = "aarch64")]
 spec fn room(address: int) -> int { 16 - address % 16 }
 
 /// Which bytes of the aligned block that starts `left` bytes before byte p are the wanted one.
@@ -590,49 +560,55 @@ spec fn room(address: int) -> int { 16 - address % 16 }
 /// Trusted: the mask of the machine. Byte p is readable and the block is in one page,
 /// so it can be loaded. Nothing is said of the bytes that the caller did not
 /// promise; they may belong to anybody.
-#[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn key_marks(c: &Span, p: usize, left: usize, byte: u8) -> (mask: u64)
     requires left < 16, (c.s() + p - left) % 16 == 0, (c.mem@.readable())(c.s() + p),
-        c.s() + p <= usize::MAX,
+        c.s() + p <= usize::MAX, (c.s() + p - left) % 4096 <= 4080,
     ensures forall |j: int| 0 <= j < 16 && (c.mem@.readable())(c.s() + (p - left) + j) ==>
         #[trigger] byte_mark(mask, j) == hit(c, p - left + j, byte)
 {
     // SAFETY: an aligned block with a readable byte. A wrapping offset is used since it
     // may start before the object.
-    unsafe { raw::equal_mask16(c.src.wrapping_add(p).wrapping_sub(left), byte) }
+    let block = c.src.wrapping_add(p).wrapping_sub(left);
+    #[cfg(target_arch = "aarch64")]
+    unsafe { raw::equal_mask16(block, byte) }
+    #[cfg(target_arch = "x86_64")]
+    unsafe { crate::lanes::key_mask::<false>(block, byte) }
 }
 
 /// The bytes are looked at in order, and one that is not the wanted one lets the next
 /// one be read.
-#[cfg(target_arch = "aarch64")]
 proof fn absent_marks(c: &Span, byte: u8, mask: u64, first: int, from: int, to: int)
     requires searches(c, byte), 0 <= from, first <= from <= to <= first + 16, to <= c.n,
         absent(c, 0, from, byte),
         forall |j: int| 0 <= j < 16 && (c.mem@.readable())(c.s() + first + j) ==>
             #[trigger] byte_mark(mask, j) == hit(c, first + j, byte),
         forall |j: int| from - first <= j < to - first ==> !#[trigger] byte_mark(mask, j),
-    ensures absent(c, 0, to, byte)
+    ensures absent(c, 0, to, byte),
+        to < c.n && to < first + 16 && byte_mark(mask, to - first) ==> hit(c, to, byte)
     decreases to - from
 {
     if from < to {
         assert(sought(c, from, byte));
         assert(!byte_mark(mask, from - first));
         absent_marks(c, byte, mask, first, from + 1, to);
+    } else if to < c.n {
+        assert(sought(c, to, byte));
     }
 }
 
 /// Pass over the rest of the aligned block that holds p.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
     requires searches(c, byte), p < c.n, absent(c, 0, p as int, byte),
     ensures r <= room(c.s() + p), p + r <= c.n, absent(c, 0, p + r, byte),
+        r < room(c.s() + p) && p + r < c.n ==> hit(c, p + r, byte),
 {
     proof { assert(sought(c, p as int, byte)); }
     let left = (c.src.addr() + p) % 16;
     let ghost first = p - left;
+    proof { assert(((c.s() + first) % 4096) % 16 == 0); }
     // SAFETY: the block holds byte p.
     let mask = unsafe { key_marks(c, p, left, byte) };
     let r = first_byte_from(mask, left);
@@ -642,13 +618,13 @@ unsafe fn absent_in_block(c: &Span, p: usize, byte: u8) -> (r: usize)
 }
 
 /// As absent_in_block for a whole block inside the span.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
     requires searches(c, byte), p + 16 <= c.n, (c.s() + p) % 16 == 0, absent(c, 0, p as int, byte),
-    ensures r <= 16, absent(c, 0, p + r, byte),
+    ensures r <= 16, absent(c, 0, p + r, byte), r < 16 ==> hit(c, p + r, byte),
 {
     proof { assert(sought(c, p as int, byte)); }
+    proof { assert(((c.s() + p) % 4096) % 16 == 0); }
     // SAFETY: the block starts with byte p.
     let mask = unsafe { key_marks(c, p, 0, byte) };
     let r = first_lane(mask);
@@ -658,11 +634,10 @@ unsafe fn absent16(c: &Span, p: usize, byte: u8) -> (r: usize)
 
 /// The blocks are read in order and none after the first equal byte, so that a
 /// span that is only readable up to that byte is enough, as in C.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
     requires searches(c, byte)
-    ensures r <= c.n, absent(c, 0, r as int, byte),
+    ensures r <= c.n, absent(c, 0, r as int, byte), r < c.n ==> hit(c, r as int, byte),
 {
     if c.n == 0 { return 0; }
     let whole = 16 - (c.src as usize) % 16;
@@ -699,6 +674,7 @@ pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
 {
     // SAFETY: the same span; nothing after the first equal byte is needed.
     let mut i = unsafe { skip_absent(c, byte) };
+    if cfg!(target_arch = "x86_64") { return i; }
     while i < c.n
         invariant searches(c, byte), i <= c.n, absent(c, 0, i as int, byte),
         decreases c.n - i,

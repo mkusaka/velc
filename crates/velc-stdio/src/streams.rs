@@ -960,6 +960,7 @@ verus! {
 /// # Safety
 /// The caller serializes access to this live FILE and supplies one readable
 /// string through its first zero, disjoint from the buffer, as for strlen.
+#[cfg_attr(target_arch = "x86_64", inline(never))] // Keep the scanner out of the locking wrapper.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: &File) -> (r: c_int)

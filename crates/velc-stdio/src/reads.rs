@@ -172,13 +172,6 @@ proof fn scan_view(p: *const u8, n: int, tracked cells: &Cells<u8>) -> (view: Se
     view
 }
 
-// AArch64 only probes the stop byte after the vector skip. On x86-64
-// unroll more of the exact-byte fallback to amortize its bound check.
-#[cfg(target_arch = "aarch64")]
-const LENGTH_PROBES: usize = 4;
-#[cfg(not(target_arch = "aarch64"))]
-const LENGTH_PROBES: usize = 16;
-
 #[inline(always)]
 fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<u8>>) -> (r: usize)
     requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n), n < isize::MAX,
@@ -186,7 +179,7 @@ fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Ce
 {
     let ghost view = scan_view(p, n, cells);
     // SAFETY: the same map and non-wrapping string as the caller supplied.
-    let r = unsafe { length::length::<LENGTH_PROBES, false>(p, usize::MAX, Tracked(&cells.map), Ghost(view)) };
+    let r = unsafe { length::length::<4, false>(p, usize::MAX, Tracked(&cells.map), Ghost(view)) };
     assert(view[r as int] == 0);
     r
 }

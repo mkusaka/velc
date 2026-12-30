@@ -23,6 +23,10 @@ mod fragments;
 #[allow(dead_code)]
 #[path = "../../velc-ffi/src/lanes.rs"]
 mod lanes;
+#[cfg(target_arch = "x86_64")]
+#[allow(dead_code)]
+#[path = "../../velc-ffi/src/lanes_x86_64.rs"]
+mod lanes;
 #[path = "../../velc-string/src/length.rs"]
 mod length;
 mod lines_math;
