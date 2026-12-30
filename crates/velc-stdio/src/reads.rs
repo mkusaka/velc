@@ -694,6 +694,7 @@ unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: us
         lendable(line, 1), lendable(cap, 1),
     ensures r.0 matches Some((q, size, n, found)) ==> {
         &&& ready(*final(owner), r.1@, q, i + n, size as int) && i + n < size && (found ==> n > 0)
+        &&& !found ==> final(f)@.unread.len() == 0
         &&& before_end(r.1@, q, i + n - (if found { 1int } else { 0 }), delim)
     },
 {
@@ -702,6 +703,9 @@ unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: us
     let tracked mut bytes = bytes;
     let buffer = f.buffer();
     let window = buffer.peek();
+    if cfg!(target_arch = "aarch64") && window.is_empty() && i < room {
+        return (Some((p, room, 0, false)), Tracked(bytes));
+    }
     let ghost all = window@;
     let (k, found) = line_span(window, delim as u8);
     let (min, wanted) = if cfg!(target_arch = "aarch64") && k < room - i {
@@ -808,6 +812,12 @@ pub(super) unsafe fn read_delimited(line: *mut *mut u8, cap: *mut usize, p: *mut
         i += n;
         if found { break; }
         if again && n == 0 { return (f.refuse(EINVAL), Ghost(p), Tracked(bytes)); }
+        #[cfg(target_arch = "aarch64")]
+        let (c, eof) = {
+            let tracked mut call = ByteCall::unobserved();
+            f.underflow(Tracked(&mut call))
+        };
+        #[cfg(not(target_arch = "aarch64"))]
         let (c, eof) = f.next();
         if c < 0 {
             if i == 0 || !eof { return (-1, Ghost(p), Tracked(bytes)); }
