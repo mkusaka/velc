@@ -19,7 +19,7 @@ on:
       task:
         description: What to do
         type: choice
-        options: [verify, mutants, bounded, orders, contracts, asm, suites, script, command]
+        options: [verify, mutants, bounded, orders, contracts, liveness, asm, suites, script, command]
         default: verify
       names:
         description: Units, harnesses, tests, groups or the command; nothing means all
@@ -56,7 +56,7 @@ jobs:
               raise SystemExit('text before the target')
           tasks = {'verify', 'mutants', 'suites', 'asm'}
           if arch == 'aarch64':
-              tasks.update(('bounded', 'orders', 'contracts'))
+              tasks.update(('bounded', 'orders', 'contracts', 'liveness'))
           elif arch != 'x86_64':
               raise SystemExit('unknown target')
           if task not in tasks or parts not in (('1', '2', '3', '4') if task == 'mutants' else ('1',)):

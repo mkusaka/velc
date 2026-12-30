@@ -26,7 +26,7 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -64,6 +64,19 @@ ROWS = [
      "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
     # A thread that owes a wakeup may never run.
     ("crowd", f"{HERE}/crowd.rs", ".and(wake().weak_fairness(()))", ""),
+    # Demand may stay unserved, a callback may never finish, or its wake is lost.
+    ("once", f"{HERE}/once.rs", ".and(start().weak_fairness(()))", ""),
+    ("once", f"{HERE}/once.rs", ".and(end(true).weak_fairness(()))", ""),
+    ("once", f"{HERE}/once.rs", ".and(wake().weak_fairness(()))", ""),
+    # An owner keeps its part, or no contender attempts an idle lock.
+    ("rwlock", f"{HERE}/rwlock.rs", ".and(generalized_weak_fairness(busy(), release()))", ""),
+    ("rwlock", f"{HERE}/rwlock.rs", ".and(generalized_weak_fairness(free(), acquire()))", ""),
+    # Without these fairness premises a quiescent VM wait can stall.
+    ("vm", f"{HERE}/vm.rs", ".and(leave().weak_fairness(()))", ""),
+    ("vm", f"{HERE}/vm.rs", ".and(wake().weak_fairness(()))", ""),
+    ("vm", f"{HERE}/vm.rs", ".and(read_zero(seen).weak_fairness(()))", ""),
+    # Completed demand must not oblige a second observation on an idle suffix.
+    ("vm", f"{HERE}/vm.rs", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0", "s.inside == 0 && s.asleep == 0"),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
@@ -88,6 +101,20 @@ ROWS = [
 ]
 
 
+# These mutants must reach and fail the affected fairness obligation.
+EXPECTED_FAILURES = {
+    ("once", ".and(start().weak_fairness(()))"): ("precondition not satisfied", "start().wf1((), spec, next_once(), idle(), running());"),
+    ("once", ".and(end(true).weak_fairness(()))"): ("precondition not satisfied", "end(true).wf1((), spec, next, running(), done());"),
+    ("once", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, next, due, drained());"),
+    ("rwlock", ".and(generalized_weak_fairness(busy(), release()))"): ("assertion failed", "assert(always(p).implies(eventually(r)).satisfied_by(t));"),
+    ("rwlock", ".and(generalized_weak_fairness(free(), acquire()))"): ("assertion failed", "assert(always(p).implies(eventually(a)).satisfied_by(t));"),
+    ("vm", ".and(leave().weak_fairness(()))"): ("precondition not satisfied", "leave().wf1((), spec, steady(), held(n, seen), held((n - 1) as nat, seen));"),
+    ("vm", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, steady(), due, ready(seen));"),
+    ("vm", ".and(read_zero(seen).weak_fairness(()))"): ("precondition not satisfied", "read_zero(seen).wf1((), spec, steady(), pending, observed_after(seen));"),
+    ("vm", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0"): ("precondition not satisfied", "once_then_idle(e, read_zero(0), 5);"),
+}
+
+
 def verify(verus, source, *options, cwd=ROOT):
     run = subprocess.run([f"{verus}/verus", "--output-json", "--crate-type=lib", "--edition", "2021", *options, source],
                          cwd=cwd, text=True, capture_output=True, env={**os.environ, "VERUS_Z3_PATH": f"{verus}/z3"})
@@ -110,6 +137,9 @@ def main():
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("models", nargs="*")
     args = cli.parse_args()
+    unknown = sorted(set(args.models) - MODELS.keys())
+    if unknown:
+        cli.error("unknown liveness model(s): " + ", ".join(unknown))
     git = ["git", "-C", str(args.tla)]
     head = subprocess.run([*git, "rev-parse", "HEAD"], text=True, capture_output=True, check=True).stdout.strip()
     dirty = subprocess.run([*git, "status", "--porcelain"], text=True, capture_output=True, check=True).stdout
@@ -154,7 +184,14 @@ def main():
                 return row, "stale row"
             (tree / file).write_text(text.replace(right, bad_text))
             good, _, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library, cwd=tree)
-            return row, None if errors and not good else "accepted or not compiled: " + log[-1000:]
+            if good or not errors:
+                return row, "accepted or not compiled: " + log[-1000:]
+            if (name, right) in EXPECTED_FAILURES:
+                diagnostic, expected = EXPECTED_FAILURES[name, right]
+                if diagnostic not in log or expected not in log:
+                    return row, "expected " + diagnostic + " at " + expected + "\n" + log[-2000:]
+                print(f"{name}: omission of {right} refused at {expected}")
+            return row, None
 
     rows = [r for r in ROWS if r[0] in models]
     with futures.ThreadPoolExecutor(args.jobs) as pool:
