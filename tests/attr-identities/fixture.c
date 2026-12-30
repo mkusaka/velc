@@ -86,6 +86,7 @@ int main(void)
     CHECK(mtx_init(&mx.value,mtx_plain)==thrd_success&&cnd_init(&cv.value)==thrd_success);
     CHECK(!memcmp(&mx.value,plain,sizeof plain));
     mtx_destroy(&mx.value);
+    KEPT(mx);
     MARK(mx);
     CHECK(mtx_init(&mx.value,mtx_recursive|mtx_timed)==thrd_success);
     CHECK(!memcmp(&mx.value,recursive,sizeof recursive));
