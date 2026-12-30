@@ -20,7 +20,7 @@ def split(text, first, size):
     out = {}
     for block in text.split("== ")[1:]:
         seed = int(block.split(" ", 1)[0])
-        if seed in out or not block.endswith(f"done {seed}\n"):
+        if seed in out or not block.endswith(f"\ndone {seed}\n"):
             raise SystemExit(f"duplicate or incomplete sequence {seed}")
         out[seed] = block.splitlines()[:-1]
     if out.keys() != set(range(first, first + size)):
@@ -38,6 +38,13 @@ def main():
     p.add_argument("--show", type=int, default=12)
     p.add_argument("--out", type=pathlib.Path)
     a = p.parse_args()
+    for joined in ("== 3 a\nXdone 3\n", "== 3 a\ndone 3"):  # nothing may share the line that is dropped
+        try:
+            split(joined, 3, 1)
+        except SystemExit:
+            continue
+        raise AssertionError(joined)
+    assert split("== 3 a\nb\ndone 3\n", 3, 1) != split("== 3 a\nc\ndone 3\n", 3, 1)
     if platform.machine() != "aarch64":
         raise SystemExit("native aarch64 required")
     with tempfile.TemporaryDirectory(prefix="velc-stdio-") as work:
