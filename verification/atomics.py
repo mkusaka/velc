@@ -45,7 +45,8 @@ LOCAL = {"velc-wait/src/cond.rs": {"store_at": ("store", 0, 2), "subtract_at": (
          "velc-wait/src/normal.rs": {"swap_at": ("swap", 0, 1), "set_depth": ("store", 0, "Relaxed"),
                                     "pause": ("dmb ish (AArch64)", None, "full barrier"),
                                     "relax": ("dmb ish (AArch64)", None, "full barrier")},
-         "velc-wait/src/robust.rs": {"mark_and_wait": ("compare_exchange", 0, "Release", "Relaxed")},
+         "velc-wait/src/robust.rs": {"mark_and_wait": ("compare_exchange", 0, "Release", "Relaxed"),
+                                    "reset_depth": ("store", (0, ".recurse"), "SeqCst")},
          "velc-wait/src/standalone.rs": {"pause": ("dmb ish (AArch64)", None, "full barrier")},
          "velc-sem/src/standalone.rs": {"pause": ("dmb ish (AArch64)", None, "full barrier")}}
 # Preserve offsets (including lines) when hiding comments and quoted strings.
@@ -244,6 +245,7 @@ def main():
             ("velc-wait/src/normal.rs", "set_depth(&m.recurse, n)", "set_depth(&m.waiters, n)", "store via set_depth"),
             ("velc-wait/src/robust.rs", "mark_and_wait(&m.held, old, ts, 0, shared)",
              "mark_and_wait(&m.waiters, old, ts, 0, shared)", "compare_exchange via mark_and_wait"),
+            ("velc-wait/src/robust.rs", "reset_depth(m, kind);", "", "store via reset_depth"),
             ("velc-wait/src/standalone.rs", "arch::pause();", "", "dmb ish (AArch64) via arch::pause"),
             ("velc-sem/src/standalone.rs", "arch::pause();", "", "dmb ish (AArch64) via arch::pause"),
         ):

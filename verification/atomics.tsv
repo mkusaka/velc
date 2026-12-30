@@ -451,16 +451,17 @@ velc-wait/src/robust.rs	lock	m.held	compare_exchange via mark_and_wait	1	Release
 velc-wait/src/robust.rs	lock	m.waiters	fetch_sub	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	m.waiters	load	3	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	h.pending	store	3	SeqCst	-	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	lock	m.recurse	store via reset_depth	1	SeqCst	owner-only plain pthread_mutex_trylock:_m_count (robust owner death)	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	announce	h.pending	store	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.held	load via owner::look	1	SeqCst	plain volatile pthread_mutex_unlock:_m_lock	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.recurse	load via owner::depth	1	SeqCst	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.recurse	store via owner::keep	1	SeqCst	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.held	compare_exchange via owner::leave_free	1	SeqCst/SeqCst	full/full pthread_mutex_unlock:a_cas (PI)	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.waiters	store via owner::spoil	1	SeqCst	full pthread_mutex_unlock:a_store (waiters)	-	-	-	-	-	-	-	-
-velc-wait/src/robust.rs	release_listed	h.pending	store via owner::settle	1	SeqCst	plain pthread_mutex_unlock:robust_list.pending	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	h.pending	store via owner::settle	1	SeqCst	plain volatile pthread_mutex_unlock:robust_list.pending (process-shared only in musl)	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.waiters	load via owner::waiting	1	SeqCst	plain volatile pthread_mutex_unlock:_m_waiters	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	release_listed	m.held	swap via owner::give	1	SeqCst	full pthread_mutex_unlock:a_swap	-	-	-	-	-	-	-	-
-velc-wait/src/robust.rs	release_listed	h.pending	store via owner::settle	2	SeqCst	plain pthread_mutex_unlock:robust_list.pending	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	h.pending	store via owner::settle	2	SeqCst	plain volatile pthread_mutex_unlock:robust_list.pending (process-shared only in musl)	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	wait_inheriting	h.pending	store	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	wait_inheriting	h.pending	store	2	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	pthread_mutex_consistent	m.held	load	1	SeqCst	-	-	-	-	-	-	-	-	-

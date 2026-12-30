@@ -367,9 +367,9 @@ crates/velc-stdio/src/reads.rs:Stream::buffer	common	01536b7423f0	stdio/stream_u
 crates/velc-stdio/src/reads.rs:Stream::line_byte	common	dc39b135c8df	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
-crates/velc-stdio/src/reads.rs:Stream::send	common	8efe3f64fffc	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::send	common	e2d06b7c2c06	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::start	common	11f8f368259f	stdio/stream_output	
-crates/velc-stdio/src/reads.rs:Stream::underflow	common	511db2ac42fd	stdio/stream_underflow	
+crates/velc-stdio/src/reads.rs:Stream::underflow	common	f7f0fa23c24e	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:block	common	6ab6d493cb9f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/reads.rs:pull	common	71ba0e2db203	stdio/stream_pull	
 crates/velc-stdio/src/reads.rs:resize	common	d8d01ce02688	stdio/line_block	
