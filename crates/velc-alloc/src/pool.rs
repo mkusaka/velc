@@ -227,9 +227,10 @@ impl State {
         }
     }
 
-    // Keep the lookup and its saved registers off the path for a mapped slab.
-    #[cold]
-    #[inline(never)]
+    // Inlining saves registers on Arm; on x86 it spills them on every hit.
+    #[cfg_attr(target_arch = "x86_64", cold)]
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
+    #[cfg_attr(target_arch = "aarch64", inline(always))]
     fn map_slab(&mut self, size: usize, layouts: &[Geometry; 9], Ghost(shape): Ghost<Shape>) -> (ok: bool)
         requires shape.sound(), old(self).valid(shape), old(self).base@.addr == 0, layouts[class_index(size)].fits(shape),
         ensures final(self).valid(shape), ok ==> final(self).base@.addr != 0, !ok ==> *final(self) == *old(self),

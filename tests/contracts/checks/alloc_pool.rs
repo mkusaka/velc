@@ -6,8 +6,8 @@ pub fn nothing() -> State {
     State::empty(ghost(), tracked())
 }
 
-static ONE: Class = Class::new(64, 4096);
-static TWO: Class = Class::new(4096, 65536);
+static ONE: Class = Class::new(64, SMALL_SLAB);
+static TWO: Class = Class::new(4096, SMALL_SLAB);
 
 check!(class_address, 100, |d| {
     let class = d.pick(&[&ONE, &TWO]);
