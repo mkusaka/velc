@@ -563,10 +563,11 @@ spec fn written<T>(all:Seq<MemContents<T>>,n:int)->bool {
 /// A string of characters as bytes. `next` becomes the place of the first one
 /// that is not converted, or null behind the last.
 #[inline(always)]
-fn narrow(mut to:Room<'_,u8>,counting:bool,src:Text<'_,i32>,n:usize,utf:bool,next:&mut *const i32)->(r:usize)
-    requires !counting ==> to.all().len()==n,
-    ensures counting ==> *final(next)==*old(next),!counting ==> r==ERR || r<=n,
+fn narrow<const COUNTING:bool>(mut to:Room<'_,u8>,src:Text<'_,i32>,n:usize,utf:bool,next:&mut *const i32)->(r:usize)
+    requires !COUNTING ==> to.all().len()==n,
+    ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=n,
 {
+    let counting=COUNTING;
     let mut src=src;
     let mut i=0;
     proof {src.limits();}
@@ -577,20 +578,23 @@ fn narrow(mut to:Room<'_,u8>,counting:bool,src:Text<'_,i32>,n:usize,utf:bool,nex
         decreases src.rest().len(),
     {
         let c=*src.peek();
-        if (c as u32)<128 {
+        let plain=(c as u32).wrapping_sub(1);
+        if plain<127 {
+            assert(1<=c<=127) by(bit_vector) requires plain==(c as u32).wrapping_sub(1),plain<127;
             if !counting {
                 to.set(i,c as u8);
-            }
-            if c==0 {
-                if !counting {
-                    *next=null();
-                    assert(written(to.all(),i+1));
-                }
-                return i;
             }
             i+=1;
             src.skip();
             continue;
+        }
+        if c==0 {
+            if !counting {
+                to.set(i,0);
+                *next=null();
+                assert(written(to.all(),i+1));
+            }
+            return i;
         }
         let (out,k)=encode(c as u32,utf);
         if k==0 {
@@ -890,7 +894,12 @@ pub unsafe extern "C" fn wcsrtombs(
     let (to, next) = unsafe { (target(d, n), &mut *src) };
     // SAFETY: the contract.
     let from = unsafe { Text::wide(*next) };
-    narrow(to, d.is_null(), from, n, mode(), next)
+    let utf = mode();
+    if d.is_null() {
+        narrow::<true>(to, from, n, utf, next)
+    } else {
+        narrow::<false>(to, from, n, utf, next)
+    }
 }
 /// # Safety
 /// Input is valid C wide string, output storage has C restrict extent.
