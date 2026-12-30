@@ -234,7 +234,9 @@ the memory to a right that safe code cannot make or copy, so its use is safe cod
 
 - `Locked<T>` (`locked.rs`) is a lock with the state behind it. `enter` gives a `Held`,
   the only way to the state, and `leave` takes it back. In verified code `leave` asks for
-  the condition (`Rule::good`) which the next owner gets from `enter`.
+  the condition (`Rule::good`) which the next owner gets from `enter`. The random family
+  can borrow the same state without a key through `enter_leaf` while alone (M10, B13).
+  The caller must exclude reentry and first peers for that loan; `leave` still requires `good`.
 - `Settled<T>` (`alone.rs`) is written with the right of the only thread, `Alone`, and
   read by everybody afterwards. `Alone` is claimed where the process starts.
 

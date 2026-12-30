@@ -1,6 +1,6 @@
 //! A lock with the state behind it. Only this file knows that the state is in
-//! memory which others can reach. Who has the lock gets it as a `Held`, which has
-//! the key too, so the use of the state ends with the lock.
+//! memory which others can reach. A `Held` carries the key when locked, or an
+//! exclusive loan for a leaf operation in a single-threaded process (M10).
 //!
 //! The unit has `velc-lock` as `sleeping` beside this.
 #![allow(dead_code)]
@@ -42,7 +42,7 @@ impl<'a, T> Seat<'a, T> {
 #[verifier::reject_recursive_types(T)]
 pub struct Held<'a, T> {
     state: &'a mut T,
-    seat: Seat<'a, T>,
+    seat: Option<Seat<'a, T>>,
 }
 
 impl<T: Rule> Locked<T> {
@@ -62,7 +62,34 @@ impl<T: Rule> Locked<T> {
     {
         // SAFETY: there is one key at a time, and `leave` takes it back together
         // with this reference.
-        Held { state: unsafe { &mut *self.inside.0.get() }, seat: Seat { at: self, key } }
+        Held { state: unsafe { &mut *self.inside.0.get() }, seat: Some(Seat { at: self, key }) }
+    }
+
+    /// # Safety
+    /// Until the loan ends, no reentry or first peer may use the state (M10, B13).
+    #[verifier::external_body]
+    #[inline(always)]
+    unsafe fn if_alone(&self) -> (r: Option<Held<'_, T>>)
+        ensures r matches Some(h) ==> h.state().good(),
+    {
+        if crate::threads::MODE.threaded() {
+            return None;
+        }
+        // SAFETY: the caller keeps the only thread from sharing this state.
+        Some(Held { state: unsafe { &mut *self.inside.0.get() }, seat: None })
+    }
+
+    /// # Safety
+    /// As for `if_alone`: no reentry or first peer using the state until `leave`.
+    #[inline(always)]
+    pub unsafe fn enter_leaf(&self) -> (r: Held<'_, T>)
+        ensures r.state().good(),
+    {
+        // SAFETY: the caller supplies the exclusion required by M10.
+        match unsafe { self.if_alone() } {
+            Some(h) => h,
+            None => self.enter(),
+        }
     }
 
     /// Get the lock, and with it the state.
@@ -94,15 +121,16 @@ impl<T: Rule> Held<'_, T> {
     pub fn leave(self)
         requires self.state().good(),
     {
-        let seat = self.seat;
-        proof { use_type_invariant(&seat); }
-        seat.at.lock.release(seat.key);
+        if let Some(seat) = self.seat {
+            proof { use_type_invariant(&seat); }
+            seat.at.lock.release(seat.key);
+        }
     }
 }
 
 }
 
-// SAFETY: the lock is the only way to the state, which may go from thread to thread.
+// SAFETY: safe access requires the lock. Only an exclusive caller may elide it.
 unsafe impl<T: Send> Sync for Locked<T> {}
 
 impl<T> Locked<T> {

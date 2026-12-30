@@ -1,6 +1,7 @@
 #define _XOPEN_SOURCE 700
 #include <errno.h>
 #include <stdint.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,12 @@ static uint64_t hash=14695981039346656037ULL;
 static void push(uint32_t x){hash^=x;hash*=1099511628211ULL;}
 static uint32_t word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
 static int degree(size_t n){return n<32?0:n<64?7:n<128?15:n<256?31:63;}
+static void *draw(void *arg){
+ uint64_t sum=0;
+ for(unsigned i=0;i<8192;i++)sum+=(unsigned)random();
+ *(uint64_t *)arg=sum;
+ return NULL;
+}
 int main(void){
  const unsigned seeds[]={0,1,2,0x7fffffff,0xffffffff,0x8f1ab1};
  for(unsigned b=0;b<500;b++){long n=random();C(n>=0 && n<=0x7fffffff,100);push(n);}
@@ -65,6 +72,17 @@ int main(void){
   for(unsigned j=0;j<91;j++){long actual=random(); C(actual==expected[j],118);push(actual);}
   C(setstate(old)==live,119);
  }
+ /* Cross the first creation with a live sequence, then fork after join. */
+ uint64_t a,b,c,d;
+ srandom(17);draw(&a);draw(&b);long next=random();
+ srandom(17);
+ pthread_t peer;C(!pthread_create(&peer,NULL,draw,&c),120);
+ draw(&d);C(!pthread_join(peer,NULL),121);
+ C(a+b==c+d,122);
+ pid_t child=fork();C(child>=0,123);
+ if(child==0)_exit(random()!=next);
+ int status;C(waitpid(child,&status,0)==child && status==0,124);
+ C(random()==next,125);
  printf("%016llx\n",(unsigned long long)hash);
  return 59;
 }
