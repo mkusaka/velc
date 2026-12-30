@@ -168,6 +168,7 @@ crates/velc-linux/src/path.rs:read_link	common	ca7a77f30f56	linux/path_calls
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	dd633cf5dd50		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
+crates/velc-lock/src/locked.rs:Locked::if_alone	common		velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	fba5a3387726	velc-lock/locked_state	
 crates/velc-lock/src/proof.rs:live_marked	common	ed31b25e52df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare

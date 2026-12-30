@@ -2054,8 +2054,8 @@ init_module	aarch64	sysadmin	code	-	!system-call __errno_location
 init_module	x86_64	sysadmin	code	-	!system-call __errno_location
 initgroups	aarch64	setxid	code	-	!system-call __errno_location __velc_synccall free getgrouplist malloc velc_setxid::change
 initgroups	x86_64	setxid	code	-	!system-call __errno_location __velc_synccall free getgrouplist malloc velc_setxid::change
-initstate	aarch64	random	code	-	!system-call __errno_location memcpy velc_lock::sleeping::wait velc_random::LIVE
-initstate	x86_64	random	code	-	!system-call __errno_location memcpy velc_lock::sleeping::wait velc_random::LIVE
+initstate	aarch64	random	code	-	!system-call __errno_location memcpy velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
+initstate	x86_64	random	code	-	!system-call __errno_location memcpy velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
 inotify_add_watch	aarch64	inotify	code	-	!system-call __errno_location
 inotify_add_watch	x86_64	inotify	code	-	!system-call __errno_location
 inotify_init	aarch64	inotify	code	-	!system-call __errno_location
@@ -2958,8 +2958,8 @@ rand	aarch64	velc_c	code	-	velc_lock::threads::MODE velc_os::rng::STATE
 rand	x86_64	velc_c	code	-	velc_lock::threads::MODE velc_os::rng::STATE
 rand_r	aarch64	velc_c	code	-	-
 rand_r	x86_64	velc_c	code	-	-
-random	aarch64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
-random	x86_64	random	code	-	!system-call velc_lock::sleeping::wait velc_random::LIVE
+random	aarch64	random	code	-	!system-call velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
+random	x86_64	random	code	-	!system-call velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
 read	aarch64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 read	x86_64	runtime	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 readahead	aarch64	filexfer	code	-	!system-call __errno_location
@@ -3218,8 +3218,8 @@ setsockopt	aarch64	net	code	-	!system-call __errno_location
 setsockopt	x86_64	net	code	-	!system-call __errno_location
 setspent	aarch64	accounts	code	-	-
 setspent	x86_64	accounts	code	-	-
-setstate	aarch64	random	code	-	!system-call __errno_location velc_lock::sleeping::wait velc_random::LIVE
-setstate	x86_64	random	code	-	!system-call __errno_location velc_lock::sleeping::wait velc_random::LIVE
+setstate	aarch64	random	code	-	!system-call __errno_location velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
+setstate	x86_64	random	code	-	!system-call __errno_location velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
 settimeofday	aarch64	sysadmin	code	-	__errno_location clock_settime
 settimeofday	x86_64	sysadmin	code	-	__errno_location clock_settime
 setuid	aarch64	identity	code	-	__velc_setxid
@@ -3350,8 +3350,8 @@ srand	aarch64	velc_c	code	-	velc_os::rng::STATE
 srand	x86_64	velc_c	code	-	velc_os::rng::STATE
 srand48	aarch64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
 srand48	x86_64	velc_c	code	-	velc_os::rng::PREVIOUS48 velc_os::rng::STATE48
-srandom	aarch64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_random::LIVE
-srandom	x86_64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_random::LIVE
+srandom	aarch64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
+srandom	x86_64	random	code	-	!system-call memcpy velc_lock::sleeping::wait velc_lock::threads::MODE velc_random::LIVE
 sscanf	aarch64	scan	code	__isoc99_sscanf	vsscanf
 sscanf	x86_64	scan	code	__isoc99_sscanf	vsscanf
 stat	aarch64	posix	code	-	__fstatat
