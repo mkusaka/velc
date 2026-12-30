@@ -52,6 +52,11 @@ ROWS = [
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"], WRITE),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"], WRITE),
     (NORMAL, "swap_at(p, Release,", "swap_at(p, Relaxed,", ["mutex2", "adapter2"], WRITE),
+    (NORMAL, "if kind != 0 {\n        who = thread();", "if kind != 0 || try_only {\n        who = thread();",
+     ["mutex2"], "assertion: model TID not set"),
+    (NORMAL, "proof { private_normal(m); }\n        let tracked Held",
+     "robust::forget(m);\n        proof { private_normal(m); }\n        let tracked Held",
+     ["mutex2"], "assertion: mutex kind has no owner list"),
     (ROBUST, "if kind == 1 {\n        m.recurse.store(0, SeqCst);", "if kind == 2 {\n        m.recurse.store(0, SeqCst);", ["robust2"],
      "assertion `left == right` failed: stale recursion depth"),
     (ROBUST, "compare_exchange(old, new, SeqCst, SeqCst)", "compare_exchange(old, new, Relaxed, Relaxed)", ["robust2"], READ),
@@ -222,7 +227,9 @@ mod queue;
 mod owner;
 mod robust {
     // The per-thread list is outside the model; ownership and depth are not.
-    pub fn forget(_: &super::Mutex) {}
+    pub fn forget(m: &super::Mutex) {
+        assert!(matches!(m.kind & !128, 1 | 2), "assertion: mutex kind has no owner list");
+    }
 }
 #[path = "gate.rs"]
 mod gate;
@@ -249,7 +256,11 @@ impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 loom::thread_local! { static TID: core::cell::Cell<u32> = core::cell::Cell::new(0); }
-fn tid() -> u32 { TID.with(|t| t.get()) }
+fn tid() -> u32 {
+    let id = TID.with(|t| t.get());
+    assert!(id != 0, "assertion: model TID not set");
+    id
+}
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, m.kind & 3, try_only, ts, comer).0 }
 fn unlock_special(_: &Mutex, _: Tracked<&mut Body>) -> i32 { unreachable!("only for other kinds") }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
