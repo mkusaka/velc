@@ -288,6 +288,7 @@ struct Interrupts(Pair, backend::sync::atomic::AtomicU32);
 #[cfg(feature = "shuttle")]
 fn interrupt(s: &Interrupts, id: u32) {
     use backend::sync::atomic::Ordering::Relaxed;
+    wait::Pair::set_thread(id);
     let p = &s.0;
     if id == 1 {
         // A queued wait, not an already completed call, receives each error.
@@ -305,6 +306,7 @@ fn interrupt(s: &Interrupts, id: u32) {
         p.0.lock();
         let result = p.0.wait_result(true);
         assert!(matches!(result, 110 | 125), "assertion: lost condition error");
+        p.0.assert_owned();
         let bit = if result == 125 { 1 } else { 2 };
         assert_eq!(s.1.fetch_or(bit, Relaxed) & bit, 0, "assertion: duplicate condition error");
     } else {
@@ -392,7 +394,7 @@ fn main() {
         #[cfg(feature = "shuttle")]
         "fork" => check(threads, || Guarded::new(lock::new()), fork, counted_rounds),
         #[cfg(feature = "shuttle")]
-        "interrupt" => check(threads, || Interrupts(Guarded::new(wait::Pair::new()), backend::sync::atomic::AtomicU32::new(0)),
+        "interrupt" => check(threads, || Interrupts(Guarded::new(wait::Pair::new_checked()), backend::sync::atomic::AtomicU32::new(0)),
             interrupt, |s, _| assert_eq!(s.1.load(backend::sync::atomic::Ordering::Relaxed), 3,
                                        "assertion: lost condition error")),
         #[cfg(feature = "shuttle")]

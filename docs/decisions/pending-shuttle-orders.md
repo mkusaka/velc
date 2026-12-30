@@ -6,9 +6,11 @@ model weak memory. Preserve Loom's bounds and its negative controls.
 
 **Trial.** Shuttle 0.9.12 is Apache-2.0. `verification/orders/Cargo.lock`
 pins the crate (SHA-256 `2c211916f7d6abd67baf8068d8d0475e3ca47f7097fc5bddb7fe37ed17756052`)
-and its dependencies. The release's README and `shuttle-std` atomic docs
-state that all atomic orderings are treated as SeqCst. The same extraction,
+and its dependencies. [`shuttle-std` 0.1.7's atomic module][sc] documents
+that all atomic orderings are treated as SeqCst. The same extraction,
 scenarios and user-space wait/wake queue are used where the backends agree.
+
+[sc]: https://docs.rs/shuttle-std/0.1.7/src/shuttle_std/sync/atomic/mod.rs.html#11-14
 
 **Scope.** `python3 verification/orders.py --shuttle --verus DIR --out DIR`
 uses PCT with depth 5 and random scheduling, 100 executions per scheduler
@@ -19,7 +21,9 @@ threads. Deadlock and step-limit exhaustion are failures, not successful
 searches. `--iterations` and `--seed` allow longer runs by hand.
 
 The interrupt scenario delivers ECANCELED and ETIMEDOUT to distinct queued
-waits before broadcast, then checks that both return with the mutex. Fork
+waits before broadcast. It checks each error and compares the returning
+thread's ID to the error-checking mutex's owner before unlock. A wrong
+version skips relocking while preserving the wait result. Fork
 copies a closed lock and payload into fresh storage, reopens both copies
 and checks independent progress. It does not fork an OS process, execute
 atfork handlers, or emulate address spaces beyond the distinct copy.

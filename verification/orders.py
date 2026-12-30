@@ -118,6 +118,8 @@ SHUTTLE_WRONG = [
     (EXTRA, "if once_notify(old) {", "if false && once_notify(old) {", ["once4"], "deadlock! blocked tasks:"),
     (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(!end.gave_up, 0, relock", ["interrupt8"],
      "assertion: lost condition error"),
+    (WAIT, "let relock = mutex_lock(unsafe { &*m }, false, ptr::null(), comer);", "let relock = 0;", ["interrupt8"],
+     "assertion: condition returned without its mutex"),
     (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "", ["rounds6"], "deadlock! blocked tasks:"),
     (LOCK, "self.release(Key(Tracked::assume_new()));", "", ["fork8"], "assertion: child lock was not reopened"),
     next(row for row in ROWS if "retire2" in row[3]),
@@ -302,6 +304,18 @@ impl Pair {
         let zero = || AtomicU32::new(0);
         Self(new_mutex(), Cond { shared: 0, seq: zero(), waiters: zero(), clock: 0, gate: zero(),
             head: Root::new(), reserved: 0, tail: Root::new() })
+    }
+    #[cfg(feature = "shuttle")]
+    pub fn new_checked() -> Self {
+        let mut p = Self::new();
+        p.0.kind = 2;
+        p
+    }
+    #[cfg(feature = "shuttle")]
+    pub fn set_thread(id: u32) { TID.with(|slot| slot.set(id)); }
+    #[cfg(feature = "shuttle")]
+    pub fn assert_owned(&self) {
+        assert!(owned(self.0.held.load(Relaxed), tid()), "assertion: condition returned without its mutex");
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null(), unsafe { seen::comer() }), 0); }
     pub fn unlock(&self) { release(&self.0); }
