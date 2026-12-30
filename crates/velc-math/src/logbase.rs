@@ -9,7 +9,7 @@ mod table;
 #[cfg(target_arch = "aarch64")]
 use super::fp::{
     add32 as af, add64 as a, bits32 as sk, bits64 as bk, div32 as df, div64 as d, fma64,
-    mul32 as mf, mul64 as m, narrow, sub32 as sf, sub64 as s, widen,
+    mul32 as mf, mul64 as m, narrow, sub32 as sf, sub64 as s, together, widen,
 };
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
@@ -198,13 +198,15 @@ fn scaled(r: f64, ih: f64, il: f64) -> (f64, f64) {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn log2(x: f64) -> f64 {
     let mut i = bk(x);
-    if i == 0x3ff0000000000000 {
-        return 0.0;
-    }
-    let ih = b(table::INV_HI[0]);
-    let il = b(table::INV_LO[0]);
+    let data = &(table::INV_HI[0], table::INV_LO[0], table::R64, table::NEAR);
+    #[cfg(target_arch = "aarch64")]
+    let data = together(data);
+    let (ih, il) = (b(data.0), b(data.1));
     if close2(i) {
-        let c = |j| b(table::NEAR[j]);
+        if i == 0x3ff0000000000000 {
+            return 0.0;
+        }
+        let c = |j| b(data.3[j]);
         let r = s(x, 1.);
         #[cfg(target_arch = "x86_64")]
         let rh = b(bk(r) & 0xffffffff00000000);
@@ -264,7 +266,7 @@ pub extern "C" fn log2(x: f64) -> f64 {
     let lo = a(a(s(t3, hi), t1), t2);
     let r2 = q(r);
     let r4 = q(r2);
-    let c = |j| b(table::R64[j]);
+    let c = |j| b(data.2[j]);
     let p = a(
         a(a(c(0), m(r, c(1))), m(r2, a(c(2), m(r, c(3))))),
         m(r4, a(c(4), m(r, c(5)))),
