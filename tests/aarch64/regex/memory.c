@@ -76,6 +76,7 @@ static void check(int ok, const char *what, size_t i, long at)
 int main(int argc, char **argv)
 {
     int velc = argc == 2 && !strcmp(argv[1], "velc");
+    long after_failure = 0, after_success = 0;
     setlocale(LC_ALL, "C.UTF-8");
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         regex_t re;
@@ -97,6 +98,8 @@ int main(int argc, char **argv)
                 check(!re.__opaque, "null before extra regfree", i, at);
                 if (!re.__opaque) {
                     regfree(&re);
+                    if (status) after_failure++;
+                    else after_success++;
                     check(!re.__opaque && !live && !faults, "extra regfree", i, at);
                 }
             }
@@ -124,6 +127,7 @@ int main(int argc, char **argv)
         regfree(&re);
         check(!live && !faults, "blocks of regfree", i, -1);
     }
+    if (after_failure > 0 && after_success > 0) puts("extra regfree after failure and success");
     printf("%ld calls, %ld bad\n", runs, bad);
     return bad != 0;
 }
