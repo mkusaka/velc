@@ -219,6 +219,7 @@ pub open spec fn recovered(a: Retirement, b: Retirement) -> bool {
 pub proof fn record_end(tracked s: &mut State, tracked e: &mut Retirement)
     requires ready(*old(e)), Rule::inv(old(e).inv.constant(), *old(s)),
     ensures Rule::inv(old(e).inv.constant(), *final(s)), recovered(*old(e), *final(e)),
+        final(e).observed->0.state() == old(s).history.now(),
         final(s).history == old(s).history, final(s).queue == old(s).queue, final(s).book == old(s).book,
 {
     e.observed = Some(s.history.remember(s.history.all().len() - 1));
