@@ -57,7 +57,9 @@ jobs:
           tasks = {'verify', 'mutants', 'suites'}
           if arch == 'aarch64':
               tasks.update(('bounded', 'orders', 'contracts'))
-          elif arch != 'x86_64':
+          elif arch == 'x86_64':
+              tasks.add('herd')
+          else:
               raise SystemExit('unknown target')
           if task not in tasks or parts not in (('1', '2', '3', '4') if task == 'mutants' else ('1',)):
               raise SystemExit('unknown task or split')
@@ -66,6 +68,23 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('arch=' + arch, 'task=' + task, 'names=' + ' '.join(names),
                     'parts=' + json.dumps([f'{i}/{parts}' for i in range(int(parts))]), sep='\n', file=out)
+  herd:
+    needs: request
+    if: needs.request.outputs.task == 'herd'
+    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install OCaml build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ocaml ocaml-dune menhir libmenhir-ocaml-dev libzarith-ocaml-dev liblogs-ocaml-dev
+      - name: Check Arm litmus tests
+        run: bash verification/weak/herd.sh "$RUNNER_TEMP/herd"
   aarch64:
     permissions:
       contents: read
@@ -147,7 +166,7 @@ jobs:
     permissions:
       contents: read
     needs: request
-    if: ${{ !cancelled() && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
+    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
     name: x86_64 ${{ matrix.part }}
     # The variable names a machine outside the shared job limit; without it GitHub's own is used.
     runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
