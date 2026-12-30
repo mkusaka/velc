@@ -9336,7 +9336,7 @@
   },
   "verification/bounded/search.rs": {
     "erased_view_construction_sites": 11,
-    "sha256": "c7e8d46cf2c1573f0b8d6dccfcf2ed89ba7b42877d020d44043ed24a3e8906f3"
+    "sha256": "e7db6bd03ae09965ae1b68e32bf4dbdae9be6eab6fde0f3b83f4a56f4206da38"
   },
   "verification/bounded/spawn.rs": {
     "erased_view_construction_sites": 7,
