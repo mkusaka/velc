@@ -210,7 +210,7 @@ impl Matches {
             assert(self.held@[i as int].wf());
             let address=p.with_addr(p.addr()+NODE) as *mut u8;
             assert(address==self.published_name(i as int));
-            to.set(base+i,address);
+            to.set(base+i,address.with_addr(0));
             p=ptr_ref(p,Tracked(&self.held.borrow().tracked_borrow(i as int).cell)).next;
             i+=1;
         }
