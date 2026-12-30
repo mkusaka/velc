@@ -6,7 +6,7 @@ use super::buffer::{Bytes, at, store, wanted};
 use super::caller::{Text, head, length, prefix};
 #[cfg(verus_keep_ghost)]
 use super::caller::{lendable, pointing};
-use super::lines_math::{delimiter_span, line_window};
+use super::lines_math::line_window;
 use super::reads::Stream;
 #[cfg(verus_keep_ghost)]
 use super::streams::File;
@@ -602,7 +602,7 @@ fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tra
     let ghost all=window@;
     let window=head(window,n);
     let ghost part_of=window@;
-    let (n,found)=delimiter_span(window,b'\n');
+    let (n,found)=super::reads::line_span(window,b'\n');
     let to=at(dst,i);
     proof { part(line,dst,dst@.addr as int,dst@.addr+cap,dst@.addr+i,n as int); }
     // SAFETY: the bytes from `i` on, which the caller gives.

@@ -3,7 +3,7 @@
 use super::buffer::{Buffer, Bytes, at, given, lent, store, wanted};
 #[cfg(verus_keep_ghost)]
 use super::buffer::{Contents, part, reachable, there};
-use super::caller::{Cells, Room, cells_of, string};
+use super::caller::{Cells, Room, cells_of, string, tail};
 #[cfg(verus_keep_ghost)]
 use super::caller::{content, ends, holds, layouts, lendable, place, pointing, width};
 use super::length;
@@ -460,6 +460,65 @@ spec fn ready(owner: Block, bytes: Bytes, p: *mut u8, i: int, room: int) -> bool
 pub(super) open spec fn before_end(bytes: Bytes, p: *mut u8, n: int, delim: i32) -> bool {
     0 <= delim < 128 ==> without(bytes, p, n, delim as int)
 }
+/// Compare a complete group at once so the compiler can use one vector load.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn match_group(bytes: &[u8], i: usize, d: u8) -> (found: bool)
+    requires i + 16 <= bytes.len(),
+    ensures !found ==> forall |j: int| i <= j < i + 16 ==> #[trigger] bytes[j] != d,
+{
+    let found = (bytes[i] == d) | (bytes[i + 1] == d) | (bytes[i + 2] == d) | (bytes[i + 3] == d)
+        | (bytes[i + 4] == d) | (bytes[i + 5] == d) | (bytes[i + 6] == d) | (bytes[i + 7] == d)
+        | (bytes[i + 8] == d) | (bytes[i + 9] == d) | (bytes[i + 10] == d) | (bytes[i + 11] == d)
+        | (bytes[i + 12] == d) | (bytes[i + 13] == d) | (bytes[i + 14] == d) | (bytes[i + 15] == d);
+    assert(!found ==> forall |j: int| i <= j < i + 16 ==> #[trigger] bytes[j] != d);
+    found
+}
+
+/// Skip only complete groups with no delimiter; leave short windows to the original scan.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn quiet_prefix(bytes: &[u8], d: u8) -> (i: usize)
+    ensures i <= bytes.len(), forall |j: int| 0 <= j < i ==> #[trigger] bytes[j] != d,
+{
+    let n = bytes.len();
+    if n < 32 || n > isize::MAX as usize { return 0; }
+    let last = n - 16;
+    let mut i = 0;
+    while i <= last
+        invariant i <= n, last + 16 == n, n == bytes.len(), n <= isize::MAX,
+            forall |j: int| 0 <= j < i ==> #[trigger] bytes[j] != d,
+        decreases n - i,
+    {
+        if match_group(bytes, i, d) { break; }
+        i += 16;
+    }
+    i
+}
+
+#[inline(always)]
+pub(super) fn line_span(bytes: &[u8], d: u8) -> (r: (usize, bool))
+    ensures r.0 <= bytes.len(),
+        r.1 ==> 0 < r.0 && bytes[r.0 - 1] == d,
+        !r.1 ==> r.0 == bytes.len(),
+        forall |j: int| 0 <= j < (if r.1 { r.0 - 1 } else { r.0 as int }) ==> #[trigger] bytes[j] != d,
+{
+    #[cfg(target_arch = "aarch64")]
+    let i = quiet_prefix(bytes, d);
+    #[cfg(not(target_arch = "aarch64"))]
+    let i = 0;
+    let rest = tail(bytes, i);
+    let (n, found) = delimiter_span(rest, d);
+    proof {
+        if found { assert(rest[n - 1] == bytes[i + n - 1]); }
+        assert forall |j: int| 0 <= j < i + n - (if found { 1int } else { 0 }) implies
+            #[trigger] bytes[j] != d by {
+            if j >= i { assert(bytes[j] == rest[j - i]); }
+        }
+    }
+    (i + n, found)
+}
+
 /// Adds the bytes of the buffer, through the delimiter. None if there is no memory for
 /// them; then the buffer lost what there was room for.
 ///
@@ -484,7 +543,7 @@ unsafe fn add_buffered(line: *mut *mut u8, cap: *mut usize, p: *mut u8, room: us
     let buffer = f.buffer();
     let window = buffer.peek();
     let ghost all = window@;
-    let (k, found) = delimiter_span(window, delim as u8);
+    let (k, found) = line_span(window, delim as u8);
     let (min, wanted) = match line_growth(i, k, room, found) { Some(x) => x, None => return (None, Tracked(bytes)) };
     if min != 0 {
         let (grown, size) = enlarge(p, Ghost(i as int), Ghost(room as int), min, wanted,
