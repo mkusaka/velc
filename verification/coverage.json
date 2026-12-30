@@ -3800,6 +3800,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcsncmp",
       "strings::wide::cmp",
       "strings::wide::order",
       "strings::wide::compare",
@@ -8394,7 +8395,7 @@
       "strings::wide::wcscoll"
     ],
     "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "Both wide pointer regions remain readable and unchanged through their zeros.",
+    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive.",
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
@@ -8408,7 +8409,7 @@
       "strings::wide::wcscoll_l"
     ],
     "property": "The shared locale entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "Both wide pointer regions remain readable and unchanged through their zeros; the locale handle is not dereferenced. The linker supplies the locale alias.",
+    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. The valid locale handle is not dereferenced. The linker supplies the locale alias.",
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
