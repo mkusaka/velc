@@ -23,6 +23,10 @@ fn regions(h:u32,sg:bool,short:bool,complement:bool)->(r:u8)
    let (inf,small,tiny,tinyc,quarter,mid,end)=if short
      {(0x7f800000u32,0x3f580000u32,0x31800000u32,0x23800000u32,0x3e800000u32,0x40c00000u32,0x41e00000u32)}
    else {(0x7ff00000u32,0x3feb0000u32,0x3e300000u32,0x3c700000u32,0x3fd00000u32,0x40180000u32,0x403c0000u32)};
+   #[cfg(target_arch = "x86_64")]
+   if complement && !short && h>=end {
+      return if h>=inf {0} else {5};
+   }
    if h>=inf {0}
    else if h<small {
       if h<(if complement{tinyc}else{tiny}) {1}
