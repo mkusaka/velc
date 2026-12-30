@@ -104,13 +104,17 @@ def check(gappa, name, coeff, pre, power, code, out):
         case = name + suffix
         path = out / (case + ".g")
         path.write_text(source + f"{{ {domain} -> err in {interval} }}\n")
-        run = subprocess.run([gappa, str(path)], capture_output=True, text=True, timeout=15)
-        (out / (case + ".log")).write_text(run.stdout + run.stderr)
-        accepted = run.returncode == 0 and "anything can be proved" not in run.stderr
-        refused = run.returncode == 1 and any(msg in run.stderr for msg in (
-            "some properties were not satisfied", "no contradiction was found"))
-        if not (refused if suffix else accepted) or "maximum number of iterations" in run.stderr:
-            raise SystemExit(f"{case}: unexpected verdict ({run.returncode}): {run.stderr}")
+        run = subprocess.run([gappa, "-Bcoq", str(path)], capture_output=True, text=True, timeout=15)
+        (out / (case + ".log")).write_text(run.stderr)
+        (out / (case.replace("-", "_") + ".v")).write_text(run.stdout)
+        # The pinned Gappa can exhaust part of its search and still emit a
+        # complete theorem. A failed search alone is not a negative control.
+        accepted = (run.returncode == 0 and "Qed." in run.stdout
+                    and "anything can be proved" not in run.stderr)
+        refused = (run.returncode == 1 and "maximum number of iterations" not in run.stderr
+                   and any(msg in run.stderr for msg in ("some properties were not satisfied", "no contradiction was found")))
+        if not (refused if suffix else accepted):
+            raise ValueError(f"{case}: unexpected verdict ({run.returncode}): {run.stderr}")
     print(f"{name}: abs error <= 2^-{power} on {pre}; false bound refused at {witness}; "
           f"{time.monotonic()-start:.2f}s", flush=True)
 
@@ -127,9 +131,15 @@ def main():
             raise SystemExit(f"review the model after a change to {file}")
         src[file] = raw.decode()
     args.out.mkdir(parents=True, exist_ok=True)
+    failures = 0
     for model in models(src):
-        check(args.gappa, *model, args.out)
+        try:
+            check(args.gappa, *model, args.out)
+        except (ValueError, subprocess.TimeoutExpired) as e:
+            print(e, flush=True)
+            failures += 1
+    return bool(failures)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
