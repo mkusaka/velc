@@ -159,6 +159,18 @@ fn limbs<S: Source>(
     }
     round(ring, point as i32, bits, emin, sign, pok)
 }
+
+/// Remainder of finite `x` modulo 2^power, for 0 <= power <= MANT_DIG.
+fn power_remainder(x: Q, power: i32) -> Q {
+    let drop = Q::pow2(power).exp() - x.exp() + MANT_DIG - 1;
+    if drop >= MANT_DIG {
+        return x;
+    }
+    // Clearing only fraction bits keeps the exponent, so subtraction is exact.
+    let whole = Q(x.0 & (u128::MAX << drop.max(0)));
+    (x - whole).copysign(x)
+}
+
 /// Round the digits of a ring that is not zero.
 #[inline(never)]
 fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
@@ -192,7 +204,7 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, po
     let mut bias = Q::ZERO;
     if bits < MANT_DIG {
         bias = Q::pow2(2 * MANT_DIG - bits - 1).copysign(y);
-        frac = y.fmod(Q::pow2(MANT_DIG - bits));
+        frac = power_remainder(y, MANT_DIG - bits);
         y = y - frac;
         y = y + bias;
     }
@@ -202,7 +214,7 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, po
         if quarters != 0 {
             frac = frac + signed(sign, u64::from(quarters)) * Q::pow2(-2);
         }
-        if MANT_DIG - bits >= 2 && frac.fmod(Q::ONE).is_zero() {
+        if MANT_DIG - bits >= 2 && power_remainder(frac, 0).is_zero() {
             frac = frac + Q::ONE;
         }
     }
