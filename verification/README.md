@@ -1,5 +1,9 @@
 # Assurance and evidence
 
+Before changing a proof or implementation, read [AGENTS.md](../AGENTS.md),
+the [proof guide](../docs/proof-guide.md), [implementation policy](../docs/implementation-policy.md),
+[test policy](../docs/test-policy.md) and [decision index](../docs/decisions/README.md).
+
 [The machine-readable ledger](../evidence/proof-ledger.json) lists each
 exported name, symbol surfaces, the properties checked in the executing
 code, participating Verus declarations, the boundary and the next specific
