@@ -86,6 +86,12 @@ int main(int argc,char **argv) {
   if(!strcmp(argv[1],"stack"))return stack();
   return 92;
  }
+ char input[]="12";
+ int a=-1,b=-1,c=-1;
+ if(vs(input,"")!=0||vs(input,"%1d%1d%d",&a,&b,&c)!=2||a!=1||b!=2||c!=-1)return 93;
+ FILE *stream=fmemopen(input,2,"r");
+ a=b=-1;
+ if(!stream||vf(stream,"")!=0||vf(stream,"%1d%1d%d",&a,&b,&c)!=2||a!=1||b!=2||c!=-1||fclose(stream))return 94;
  char *pages=mmap(0,24576,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
  if(pages==MAP_FAILED||mprotect(pages+4096,4096,PROT_NONE)||mprotect(pages+12288,4096,PROT_NONE)
      ||mprotect(pages+20480,4096,PROT_NONE))return 91;
