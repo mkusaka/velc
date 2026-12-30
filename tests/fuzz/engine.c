@@ -125,7 +125,8 @@ static void run_batch(unsigned count, unsigned limit)
 		if (gone) child[w] = 0;
 		stop(w);
 		start(w);
-		at[w] = -1u, restarts++;
+		/* Only restarting the velc worker loses the coverage counters used by table. */
+		at[w] = -1u, restarts += w == VELC;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
 	}
