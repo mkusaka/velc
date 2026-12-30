@@ -6,6 +6,8 @@ mod scans;
 #[cfg(verus_keep_ghost)]
 use crate::caller::layouts;
 use crate::caller::{own_string, Cells};
+#[cfg(target_arch = "aarch64")]
+use crate::strings::length;
 use vstd::prelude::*;
 verus! {
 /// Here is a text `/` or `.` that nobody may write. Two calls may give two places.
@@ -88,13 +90,18 @@ fn dir_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked
     let p=s as *const u8;
     let last=scans::reverse::<true>(p,n-1,Ghost(a),Tracked(&cells));
     if last==0 && scans::read(p,0,Ghost(a),Tracked(&cells))==b'/'{assert(run(a,0,n as int,true));proof{scans::unchanged(cells,s,a);}return PathResult{p:literal(true),image:Ghost(scans::present(a)),cells:Tracked(cells)};}
-    let slash=scans::reverse::<false>(p,last,Ghost(a),Tracked(&cells));
-    if scans::read(p,slash,Ghost(a),Tracked(&cells))!=b'/'{
+    // On Arm skip the byte already classified by each reverse scan, except at zero.
+    // On x86-64 the extra branches cost more than the repeated reads.
+    let skip=cfg!(target_arch = "aarch64");
+    let start=if skip && last>0 {last-1}else{last};
+    let slash=scans::reverse::<false>(p,start,Ghost(a),Tracked(&cells));
+    if (!skip || slash==0) && scans::read(p,slash,Ghost(a),Tracked(&cells))!=b'/'{
         assert(slash==0);assert(run(a,0,last+1,false));assert(dir_dot(a,n as int));
         proof{scans::unchanged(cells,s,a);}
         return PathResult{p:literal(false),image:Ghost(scans::present(a)),cells:Tracked(cells)};
     }
-    let prefix=scans::reverse::<true>(p,slash,Ghost(a),Tracked(&cells));
+    let start=if skip && slash>0 {slash-1}else{slash};
+    let prefix=scans::reverse::<true>(p,start,Ghost(a),Tracked(&cells));
     if prefix==0 && scans::read(p,0,Ghost(a),Tracked(&cells))==b'/'{assert(run(a,0,slash+1,true));assert(run(a,slash+1,last+1,false));assert(dir_root(a,n as int));proof{scans::unchanged(cells,s,a);}return PathResult{p:literal(true),image:Ghost(scans::present(a)),cells:Tracked(cells)};}
     assert(slash<last);
     proof {
@@ -148,8 +155,29 @@ fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>
     requires scans::text(cells,s as *const u8,a),a.len()<=isize::MAX,scans::terminated(a),
     ensures dirname_result(s,a,r),
 {
+    #[cfg(target_arch = "aarch64")]
+    let n = {
+        let p = s as *const u8;
+        proof {
+            layouts();
+            assert(a.len() * crate::caller::width::<u8>() == a.len()) by (nonlinear_arith)
+                requires crate::caller::width::<u8>() == 1;
+            assert forall|i: int| 0 <= i < a.len() implies cells.map.dom().contains(i) &&
+                cells.map[i].ptr() == crate::caller::place(s, i) && cells.map[i].is_init() &&
+                cells.map[i].value() == #[trigger] a[i] by {
+                assert(cells.map.dom().contains(i));
+            }
+            assert(a[a.len()-1] == 0);
+        }
+        // SAFETY: borrow the same readable cells through the terminator before editing.
+        unsafe { length::skip_quiet::<false>(p, 0, usize::MAX, 0, Tracked(&cells.map), Ghost(a)) }
+    };
+    #[cfg(target_arch = "x86_64")]
     let n=scans::width(s as *const u8,usize::MAX,Ghost(a),Tracked(&cells));
-    assert(n<usize::MAX);if n==0{return literal(false);}
+    assert(n<usize::MAX);
+    assert(n<a.len() && a[n as int]==0);
+    assert(scans::initial(a,n as int));
+    if n==0{return literal(false);}
     dir_nonempty(s,n,Ghost(a),Tracked(cells)).p
 }
 #[verifier::assume_unsupported_attributes]
