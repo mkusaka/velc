@@ -1,4 +1,6 @@
-# Compose proofs at the packed decoder state
+# 0053: Compose proofs at the packed decoder state
+
+**2026-12-31 · Adopted**
 
 The UTF-8 leaf proof does not check the incremental decoder or its reads.
 An independently specified check of `decode` needs the fact that an incomplete

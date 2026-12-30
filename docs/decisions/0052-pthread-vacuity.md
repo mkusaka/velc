@@ -1,4 +1,6 @@
-# Keep concrete witnesses for the pthread attribute contracts
+# 0052: Keep concrete witnesses for the pthread attribute contracts
+
+**2026-12-31 · Adopted**
 
 The general SMT replay could not establish precondition satisfiability for
 many pointer and permission arguments. We tried constructing inputs in Verus

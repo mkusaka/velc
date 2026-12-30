@@ -9628,6 +9628,9 @@
   "verification/trig_certificate.py": {
     "sha256": "fdadc839b72fc0e84ddf2b853e53b07b797e1d74920d48458cfc9c57802b23a2"
   },
+  "verification/vacuity-pthread.py": {
+    "sha256": "71c3a5a31c25a940eee90380d3e3be1dac5470acfe320794c31231c0c731f9dd"
+  },
   "verification/vacuity.py": {
     "sha256": "239582c18bbf90e99eb21ac8b966b4ead5c72633d9ae4bedc53a3e23b46c69f6"
   },

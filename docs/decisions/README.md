@@ -65,3 +65,5 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0049 Prove progress over shipped synchronization steps](0049-verus-tla-progress.md) | Adopted | Temporal models of `pthread_once` and others use the same step predicates as the code invariants. |
 | 2026-12-31 | [0050 Prove aggregate progress of reader-writer locks and the VM gate](0050-reader-writer-and-vm-progress.md) | Adopted | Somebody is admitted under the named fairness; no claim for a single caller. |
 | 2026-12-31 | [0051 Check the return of a refused stream with Kani](0051-kani-stream-refuse.md) | Adopted | The shipped body returns −1 for any descriptor and error; the errno slot is modeled. |
+| 2026-12-31 | [0052 Keep concrete witnesses for the pthread attribute contracts](0052-pthread-vacuity.md) | Adopted | 41 entries are called with real values that meet their preconditions, and each refuses `ensures false`. |
+| 2026-12-31 | [0053 Compose two provers at the packed decoder state](0053-decoder-proof-split.md) | Adopted | Lean proves the pending marker, Prusti the bounds and status of the multibyte decoder. |
