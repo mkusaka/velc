@@ -89,7 +89,7 @@ ROWS = [
     (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(false, end.wait, relock", ["timed3"]),
     # The new owner can release and retire the mutex before the old owner returns.
     (NORMAL, "let wake = if exit_wakes(unlock_wakes(old), waiting)",
-     "super::still_live(&m.waiters); let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"]),
+     "if unlock_wakes(old) { super::still_live(&m.waiters); } let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"]),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
 ]
@@ -269,8 +269,8 @@ fn pause() { loom::thread::yield_now(); }
 fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }
 fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }
 pub fn new() -> Mutex { new_mutex() }
-/// The first thread already owns it. A poison count models reuse, not a real dangling load.
-pub fn taken() -> Mutex { Mutex { held: AtomicU32::new(claim_word(0, 0)), ..new_mutex() } }
+/// Only the first owner has the waiter mark. The second can retire the object before the wake.
+pub fn taken() -> Mutex { Mutex { held: AtomicU32::new(mark(claim_word(0, 0))), ..new_mutex() } }
 pub fn retire(m: &Mutex, id: u32) {
     if id == 2 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
     assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
