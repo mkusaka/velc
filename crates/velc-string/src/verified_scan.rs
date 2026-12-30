@@ -40,7 +40,8 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires mv.shows(s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
-    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
+    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int),
+        r < n ==> r < view.len() && (view[r as int] == 0 || view[r as int] == c)
 {
     unsafe { scan::skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
@@ -336,8 +337,10 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
 {
     // SAFETY: the same readable view.
     let mut i = unsafe { skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view)) };
+    if cfg!(target_arch = "x86_64") && use_end { return Some(i); }
     loop
         invariant mv.shows(s, view), i <= view.len(), terminated(view),
+                  cfg!(target_arch = "x86_64") ==> i < view.len() && (view[i as int] == 0 || view[i as int] == c),
                   nonnul_prefix(view, i as int), no_match(view, c, i as int)
         decreases view.len() - i
     {
@@ -345,7 +348,7 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
         // SAFETY: i is proved to be an index of the readable C string view.
         let b = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
         if b == c || (use_end && b == 0) { return Some(i); }
-        if b == 0 {
+        if cfg!(target_arch = "x86_64") || b == 0 {
             proof { assert(first_match(view, c, use_end, None)); }
             return None;
         }
@@ -354,23 +357,6 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
             assert(no_match(view, c, i + 1));
         }
         i += 1;
-        // Arm already skipped whole blocks. On x86 fold a second probe into the loop.
-        #[cfg(target_arch = "x86_64")]
-        {
-            proof { within(view, usize::MAX, i); }
-            // SAFETY: the first probe found neither the key nor the terminator.
-            let next = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
-            if next == c || (use_end && next == 0) { return Some(i); }
-            if next == 0 {
-                proof { assert(first_match(view, c, use_end, None)); }
-                return None;
-            }
-            proof {
-                assert(nonnul_prefix(view, i + 1));
-                assert(no_match(view, c, i + 1));
-            }
-            i += 1;
-        }
     }
 }
 

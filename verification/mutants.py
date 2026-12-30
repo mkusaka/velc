@@ -2028,8 +2028,8 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
-    ("core", STRING + "lib.rs", "strlen", "LENGTH_LIMIT, Tracked(m)", "0, Tracked(m)"),
-    ("core", STRING + "verified_scan.rs", "find_first", "if b == c || (use_end && b == 0)", "if b == c"),
+    ("core", STRING + "lib.rs", "strlen", "usize::MAX, Tracked(m)", "0, Tracked(m)"),
+    ("core", STRING + "verified_scan.rs", "find_first", "if b == c || (use_end && b == 0)", "if b == 0"),
     ("core", STRING + "lib.rs", "strnlen", "n, Tracked(m)", "usize::MAX, Tracked(m)"),
     ("core", STRING + "lib.rs", "strchr", "find(s, c, false", "find(s, c, true"),
     ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true", "find(s, c, false"),
@@ -2982,7 +2982,7 @@ ROWS += [
 ]
 X86_64_ROWS = [
     ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "mask >> left", "mask >> 0"),
-    ("core", STRING + "verified_scan.rs", "find_first", "if next == c || (use_end && next == 0)", "if next == c"),
+    ("core", STRING + "verified_scan.rs", "find_first", "&& use_end { return Some(i); }", "{ return Some(i); }"),
     ("core", STRING + "verified_scan.rs", "skip_equal", "% 16 == 0 && (b as", "% 16 <= 1 && (b as"),
     ("core", STRING + "length.rs", "length", '"x86_64") { return i; }', '"x86_64") { return 0; }'),
     ("core", MEM + "compare.rs", "first_byte", '"x86_64") { return i; }', '"x86_64") { return c.n; }'),

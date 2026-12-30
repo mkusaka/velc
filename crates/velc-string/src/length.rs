@@ -167,19 +167,28 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
         r < n ==> r < view.len() && (view[r as int] == 0 || view[r as int] == c)
 {
     if from == n { return n; }
-    proof { within(view, n, from); }
+    proof {
+        within(view, n, from);
+        assert(mv.dom().contains(0));
+        mv.tracked_borrow(0).is_nonnull();
+        assert(mv[0].ptr()@.addr == s@.addr);
+    }
     let whole = 16 - (s as usize).wrapping_add(from) % 16;
     // SAFETY: byte from is in the view.
     let first = unsafe { quiet_in_block::<KEYED>(s, from, n, c, Tracked(mv), Ghost(view)) };
     if first < whole { return from + first; }
     let mut i = from + whole;
-    while n - i >= 16
-        invariant scan_right(*mv, s, view), from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
+    // For a terminated scan the aligned address is at most MAX - 15, and
+    // the non-null base makes the index at most MAX - 16.
+    while (cfg!(target_arch = "x86_64") && n == usize::MAX) || n - i >= 16
+        invariant scan_right(*mv, s, view), s@.addr != 0, from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
             quiet(view, c, 0, i as int), (s as usize).wrapping_add(i) % 16 == 0,
         decreases n - i
     {
         proof {
             block_in_page((s as usize).wrapping_add(i));
+            assert((s@.addr + i) % 16 == 0);
+            assert(s@.addr + i <= usize::MAX - 15);
             assert(nonnul_prefix(view, i as int));
             within(view, n, i);
         }
