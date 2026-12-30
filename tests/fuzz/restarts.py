@@ -10,7 +10,8 @@ import run
 args = sys.argv[1:]
 source = run.HERE
 failures = []
-for case, reason in [('T', 'velc restarted and its counters are lost'), ('K', 'unexpected musl interruption')]:
+LOST = 'velc restarted and its counters are lost'
+for case, reason in [('T', LOST), ('P', LOST), ('A', LOST), ('K', 'unexpected musl interruption')]:
     with tempfile.TemporaryDirectory() as tmp:
         run.HERE = root = Path(tmp)
         for name in ('engine.c', 'worker.c', 'hooks.c', 'shared.h', 'fuzz.h'):
@@ -33,4 +34,4 @@ for case, reason in [('T', 'velc restarted and its counters are lost'), ('K', 'u
             failures.append(f'{case}: table changed')
 if failures:
     raise SystemExit('\n'.join(failures))
-print('table unchanged after a transient musl timeout and a killed musl on an excluded input')
+print('table unchanged after a transient musl timeout, also before and after a marked call, and a killed musl on an excluded input')

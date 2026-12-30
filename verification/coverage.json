@@ -3625,7 +3625,7 @@
       "mb::multibyte::run",
       "mb::multibyte::widen_part"
     ],
-    "property": "Decode within input and output bounds, leave a nonzero pending marker in the state when the byte bound cuts a character, and check the returned cursor range.",
+    "property": "Decode within input and output bounds, leave a nonzero pending marker in the state when a character is reported as incomplete, and check the returned cursor range.",
     "trust": "Mode, C array loans, external state, error publication and the AArch64 vector operations.",
     "remaining": "Prove exact aggregate output and that the pending state holds the prefix that was read, so that the next C call resumes the same character."
   },
