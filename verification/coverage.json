@@ -457,18 +457,44 @@
   },
   {
     "symbols": [
-      "strspn",
-      "strcspn",
+      "strspn"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::strspn",
+      "strings::verified_scan::scan_set"
+    ],
+    "property": "Membership bitmap and length of the maximal prefix of accepted bytes.",
+    "trust": "Input and set validity, byte observations and erased arguments.",
+    "remaining": "Connect the readable views to concrete C arrays and machine loads."
+  },
+  {
+    "symbols": [
+      "strcspn"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::strcspn",
+      "strings::verified_scan::scan_set"
+    ],
+    "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
+    "trust": "Input and set validity, byte observations and erased arguments.",
+    "remaining": "Connect the readable views to concrete C arrays and machine loads."
+  },
+  {
+    "symbols": [
       "strpbrk"
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::strpbrk",
       "strings::verified_scan::scan_set",
-      "strings::verified_scan::pointer_set"
+      "strings::verified_scan::pointer_set",
+      "strings::verified_scan::byte_position"
     ],
-    "property": "Membership bitmap and first stopping offset, modeled null or match selection.",
-    "trust": "Input and delimiter validity and byte/pointer correspondence.",
-    "remaining": "Verify C adapters against concrete readable spans."
+    "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
+    "trust": "Input and set validity, byte observations, erased arguments and the pointer primitive.",
+    "remaining": "Connect the readable views and derived pointer to concrete C arrays and machine loads."
   },
   {
     "symbols": [
