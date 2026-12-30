@@ -317,6 +317,80 @@ normalization, `sigsetjmp`/`siglongjmp`, signal-mask handling, and unwind
 metadata are not checked here. The wrong slot mutations must give SAT in
 capture and resume and fail the SHA-256 gate on the changed artifact.
 
+## Signal-jump entries
+
+```sh
+python3 verification/asm/sigjump.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/sigjump.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The checked spans are 93/44 bytes of `sigsetjmp` and the 5/4-byte
+`siglongjmp` tail branch, from `crates/velc-c/src/jump*.S`. The archive check
+resolves the three `sigsetjmp` relocations and the `siglongjmp` relocation to
+exact definitions. It accepts the splitter's hidden anchor for the local
+capture only if that anchor denotes the exact `setjmp` section and offset.
+The DSO check instead resolves all four encoded branches to their actual
+file-backed executable targets. It also checks both spellings of
+`sigsetjmp` refer to the same entry. Only the verified displacements are
+cleared for the canonical hash.
+
+The reference is musl 1.2.6 `src/signal/{x86_64,aarch64}/sigsetjmp.s`.
+On x86-64 the no-mask branch is tested first in velc and last in musl.
+The nonzero path uses a different capture sequence:
+
+| x86-64 musl | x86-64 velc |
+|---|---|
+| `test %esi,%esi`; `jz` no-mask stub | same TEST; `jz` directly to local plain `setjmp` |
+| `popq 64(%rdi)` | read `(%rsp)` into RCX and store it to 64 without changing RSP |
+| `mov %rbx,80(%rdi)` | same store |
+| `mov %rdi,%rbx` | `mov %rdi,(%rdi)` makes the buffer address the **saved** RBX, without changing live RBX |
+| `call setjmp@PLT` | inline the seven plain capture moves through the saved RSP; put the local continuation from RIP-relative LEA into offset 56 |
+| no separate first transfer | `xor %esi,%esi`; tail-jump to the helper with the caller's original return slot |
+| `pushq 64(%rbx)` | on resume, load offset 64 into R10 and push R10 after restoring RBX |
+| `mov %rbx,%rdi`; `mov %eax,%esi` | same moves |
+| `mov 80(%rbx),%rbx` | same load |
+| `jmp __sigsetjmp_tail` | same tail jump |
+| no-mask stub `jmp setjmp@PLT` | already taken directly by the conditional branch |
+
+| AArch64 musl | AArch64 velc |
+|---|---|
+| `cbz x1,setjmp` | `cbnz w1,save`; fallthrough `b` to plain `setjmp` |
+| `str x30,[x0,#176]` | same |
+| `str x19,[x0,#192]` | same |
+| `mov x19,x0` | same |
+| `bl setjmp` | call the same local capture entry |
+| `mov w1,w0` | same |
+| `mov x0,x19` | same |
+| `ldr x30,[x0,#176]` | same |
+| `ldr x19,[x0,#192]` | same |
+| `b __sigsetjmp_tail` | same |
+
+Musl's `src/signal/siglongjmp.c` simply forwards its two arguments to
+`longjmp`. The velc assembly is one `jmp` or `b` that forwards them without
+making another stack frame. The emitted `longjmp` normalization itself is
+not within these spans; the raw resume's normalized input comes from that
+separate contract.
+
+The queries cover every 32-bit save flag and nonzero resume value, and all
+word values and addresses subject to a live nonwrapping context and ABI
+stack alignment. The zero-flag route reaches the checked plain capture with
+no signal-mask work. The nonzero route saves the exact continuation image,
+leaves the mask word for `__sigsetjmp_tail`, and calls it on the first side
+with zero. Resume restores the buffer argument, original RBX or X19, return
+PC, and the nonzero result argument for the helper. It passes the original
+stack alignment to the helper. x86-64 only rewrites the original, disjoint
+return slot on resume, changes arithmetic flags on capture, and does not save
+flags; AArch64 touches no stack memory and these instructions do not change
+NZCV. The other saved registers follow the plain capture/resume proof.
+There is no cancellation window. The helper's register preservation, return
+value and signal-mask operation, and a still-live same-thread context at
+resume, are premises, not kernel properties of this check.
+
+Wrong no-mask branch, context store or continuation, saved return-PC load,
+and result-argument register must give SAT in their named queries. The same
+wrong bytes must fail the DSO hash, and an actual changed linked displacement
+in either entry must fail branch resolution before hashing.
+
 ## Cancellable syscall assembly gate
 
 ```sh
