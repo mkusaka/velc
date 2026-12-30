@@ -33,6 +33,15 @@ static void scalar(uint32_t c){
    out(r);out((uint64_t)errno);out((uint64_t)mbsinit(&m));out((uint64_t)v);count++;
  }
 }
+static void ascii(void){
+ for(unsigned i=0;i<128;i++){
+  char c=(char)i;mbstate_t m={0};wchar_t w=999;
+  errno=79;
+  if(mbrtowc(NULL,&c,1,&m)!=(size_t)(i!=0)||errno!=79||!mbsinit(&m))_exit(20);
+  if(mbrtowc(&w,&c,0,&m)!=(size_t)-2||w!=999||!mbsinit(&m))_exit(21);
+  if(mbrtowc(&w,NULL,0,&m)!=0||w!=999||!mbsinit(&m))_exit(22);
+ }
+}
 static void invalid(const char *s,unsigned n){
  for(unsigned k=0;k<=n;k++){
   mbstate_t m={0};wchar_t v=0x449999;errno=99;size_t r=mbrtowc(&v,s,k,&m);
@@ -66,6 +75,7 @@ static long kern(long no,long a,long b,long c,long d,long e,long f){
 int main(void){
  str(setlocale(LC_ALL,NULL));out(MB_CUR_MAX);
  str(setlocale(LC_ALL,"POSIX"));str(setlocale(LC_CTYPE,NULL));out(MB_CUR_MAX);
+ ascii();
  for(unsigned i=0;i<256;i++){
    char c=(char)i,r[4]={0};wchar_t w=4494;mbstate_t s={0};
    errno=199;out(mbrtowc(&w,&c,1,&s));out((uint64_t)w);out((uint64_t)errno);
@@ -73,6 +83,7 @@ int main(void){
  }
  bulk("A\xff" "z",L"A\xdf80z");
  str(setlocale(LC_CTYPE,"C.UTF-8"));str(setlocale(LC_ALL,NULL));out(MB_CUR_MAX);
+ ascii();
  for(uint32_t c=0;c<=0x10ffff;c++)scalar(c);
  const char bad[][5]={{(char)0xc0,(char)0x80,0},{(char)0xe0,(char)0x9f,(char)0xbf,0},{(char)0xed,(char)0xa0,(char)0x80,0},
  {(char)0xf0,(char)0x8f,(char)0x80,(char)0x80,0},{(char)0xf4,(char)0x90,(char)0x80,(char)0x80,0},
