@@ -4,12 +4,13 @@ set -euo pipefail
 [[ $(uname -sm) == 'Linux aarch64' ]]
 root=$PWD
 verus=$(realpath -- "${1:?Verus directory}")
-work=$(realpath -m -- "${2:?scratch directory}")
-mkdir -p "$work"
+cache=$(realpath -m -- "${2:?scratch directory}")
+mkdir -p "$cache"
+work=$(mktemp -d "$cache/run.XXXXXX")
 version='23.1.8~++20261215074230+8bd1f7f0e771-1~exp1~20261215074251.108'
 commit=a68009c9e81575bdcc249d3cc534514a76112221
 start=$SECONDS
-cd "$work"
+cd "$cache"
 fetch() {
     if [[ ! -f $2 ]]; then
         curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' "$1" -o "$2.part"
@@ -36,8 +37,9 @@ fetch "https://codeload.github.com/AliveToolkit/alive2/tar.gz/$commit" alive2.tg
     726a23e7fc915611bdad66ad4fc02924c93cf8dc1bf7b1aaf64933e26ec80dd2
 # Supply the audited tag to the version banner instead of letting git describe
 # mistake the surrounding repository for the extracted release archive.
-mkdir -p alive2
-if [[ ! -f alive2/CMakeLists.txt ]]; then tar -xzf alive2.tgz -C alive2 --strip-components=1; fi
+cd "$work"
+mkdir alive2
+tar -xzf "$cache/alive2.tgz" -C alive2 --strip-components=1
 printf '%s\n' '#!/bin/sh' "[ \"\$1\" != describe ] || { echo v23.0-$commit; exit; }" 'exec git "$@"' >release-version
 chmod +x release-version
 cmake -G Ninja -S alive2 -B build -DBUILD_LLVM_UTILS=ON -DCMAKE_BUILD_TYPE=Release \
@@ -46,38 +48,79 @@ cmake --build build --target alive-tv --parallel 4
 printf 'Alive2 and dependencies ready in %ds\n' "$((SECONDS-start))"
 start=$SECONDS
 cd "$root"
-source=crates/velc-ctype/src/lib.rs
-flags=(--crate-type=lib --crate-name velc_ctype --edition=2021 -Cpanic=abort --emit=llvm-ir
-    --extern "vstd=$verus/libvstd.rlib" -L "dependency=$verus" -Ccodegen-units=1 -Crelocation-model=pic)
-# Keep rustc's ABI attributes and MIR passes fixed; vary only LLVM's passes.
-rustc "${flags[@]}" -Copt-level=3 -Cno-prepopulate-passes "$source" -o "$work/ctype0.ll"
-rustc "${flags[@]}" -Copt-level=3 "$source" -o "$work/ctype3.ll"
-python3 - "$source" "$work" <<'PY'
+python3 -B - "$verus" "$work" <<'PY'
 from pathlib import Path
-import shutil
+import subprocess
 import sys
-src, dst = map(Path, sys.argv[1:])
-text = src.read_text()
-needle = 'if 48<=c&&c<=57 {1} else {0}'
-assert text.count(needle) == 1
-(dst / 'wrong.rs').write_text(text.replace(needle, 'if 48<=c&&c<=56 {1} else {0}'))
-shutil.copyfile(src.with_name('table.rs'), dst / 'table.rs')
+from unittest.mock import patch
+
+sys.path.insert(0, 'tools/aarch64')
+import build
+
+verus, out = map(Path, sys.argv[1:])
+below = build.crates.of(build.ROOT, out / 'crates', verus)
+if below.make(lint=False):
+    raise SystemExit('production imports were not sealed')
+core = next(unit for unit in build.units(None) if unit[0] == 'core')
+real_run = subprocess.run
+calls = []
+
+
+def emit(command, *args, **kwargs):
+    if command[:3] != ['rustc', '--crate-name', core[2]]:
+        return real_run(command, *args, **kwargs)
+    calls.append(command)
+    if command.count('--emit=obj') != 1 or command.count('-o') != 1:
+        raise SystemExit('production object invocation changed')
+    command = command.copy()
+    command[command.index('--emit=obj')] = '--emit=llvm-ir'
+    dst = command.index('-o') + 1
+    command[dst] = str(out / 'before.ll')
+    pre = real_run([*command, '-Cno-prepopulate-passes'], *args, **kwargs)
+    if pre.returncode:
+        return pre
+    command[dst] = str(out / 'after.ll')
+    return real_run(command, *args, **kwargs)
+
+
+with patch.object(build.subprocess, 'run', side_effect=emit):
+    unit, code, log = build.compile_one(core, out, verus, below)
+if code or len(calls) != 1:
+    raise SystemExit(f'could not capture production core IR: {unit}, {log}')
 PY
-rustc "${flags[@]}" -Copt-level=3 "$work/wrong.rs" -o "$work/wrong.ll"
+printf 'Production core imports and IR ready in %ds\n' "$((SECONDS-start))"
+start=$SECONDS
 cd "$work"
+extract=/usr/lib/llvm-23/bin/llvm-extract
+verdict() {
+    grep -qx "  $1 correct transformations" "$3"
+    grep -qx "  $2 incorrect transformations" "$3"
+    grep -qx '  0 failed-to-prove transformations' "$3"
+    grep -qx '  0 Alive2 errors' "$3"
+}
 for fn in isdigit tolower toupper; do
-    llvm-extract-23 --func="$fn" ctype0.ll -o before.bc
-    llvm-extract-23 --func="$fn" ctype3.ll -o after.bc
-    timeout 30s build/alive-tv before.bc after.bc | tee "$fn.log"
-    grep -q '^  1 correct transformations$' "$fn.log"
-    grep -q '^  0 incorrect transformations$' "$fn.log"
-    grep -q '^  0 Alive2 errors$' "$fn.log"
+    "$extract" -S --func="$fn" before.ll -o "$fn-before.ll"
+    "$extract" -S --func="$fn" after.ll -o "$fn-after.ll"
+    if cmp -s <(awk '/^define /,/^}/' "$fn-before.ll") <(awk '/^define /,/^}/' "$fn-after.ll"); then
+        echo "no body difference for $fn" >&2; exit 1
+    fi
+    timeout 30s build/alive-tv "$fn-before.ll" "$fn-after.ll" | tee "$fn.log"
+    verdict 1 0 "$fn.log"
 done
-llvm-extract-23 --func=isdigit ctype0.ll -o before.bc
-llvm-extract-23 --func=isdigit wrong.ll -o wrong.bc
+python3 - <<'PY'
+from pathlib import Path
+import re
+source = Path('isdigit-after.ll').read_text()
+mutant, count = re.subn(r'(icmp ult i32 [^,\n]+, )10\b', r'\g<1>9', source)
+if count != 1:
+    raise SystemExit('expected one optimized digit cutoff')
+Path('wrong.ll').write_text(mutant)
+PY
 status=0
-timeout 30s build/alive-tv before.bc wrong.bc | tee wrong.log || status=${PIPESTATUS[0]}
-(( status < 124 ))
-grep -q '^  1 incorrect transformations$' wrong.log
+timeout 30s build/alive-tv isdigit-before.ll wrong.ll >wrong.log || status=$?
+tee <wrong.log
+(( status == 0 || status == 1 ))
+verdict 0 1 wrong.log
 grep -q 'Value mismatch' wrong.log
-printf 'Three ctype refinements and a wrong digit cutoff in %ds\n' "$((SECONDS-start))"
+grep -q '0x00000039\|#x00000039' wrong.log
+printf 'Three production ctype refinements and a wrong digit cutoff in %ds\n' "$((SECONDS-start))"
