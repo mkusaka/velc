@@ -203,12 +203,17 @@ spec fn converted(rest:Seq<u8>,n:usize,r:usize)->bool {
 fn decode(src:&Span<'_,u8>,n:usize,word:&mut u32,utf:bool)->(r:(usize,u32))
     requires reaches(*src,n),
     ensures converted(src.rest(),n,r.0),
+        n==0 ==> r==(MORE,0u32) && *final(word)==*old(word),
+        n>0 && *old(word)==0 && src.rest().len()==0 ==> r==(0usize,0u32) && *final(word)==0,
+        n>0 && *old(word)==0 && src.rest().len()>0 && src.rest()[0]<128 ==>
+            r==(1usize,src.rest()[0] as u32) && *final(word)==0,
 {
     proof {src.limits();}
     if n==0 {
         return (MORE,0);
     }
     let mut i=0;
+    let ghost initial=*word;
     let mut p=unpack(*word);
     if p.left==0 {
         let c=src.item(0);
@@ -225,6 +230,7 @@ fn decode(src:&Span<'_,u8>,n:usize,word:&mut u32,utf:bool)->(r:(usize,u32))
     while i<n&&p.left!=0
         invariant reaches(*src,n),src.rest().len()<=src.left(),i<=n,i<=src.rest().len(),i+p.left<=4,p.left<=3,p.class<=4,
             p.left==0 ==> i>0,
+            initial==0 ==> src.rest().len()>0 && src.rest()[0]>=128,
         decreases n-i,
     {
         let c=src.item(i);
@@ -257,6 +263,15 @@ proof fn layouts()
 {
     broadcast use {vstd::layout::layout_of_primitives,vstd::layout::align_of_u8};
 }
+/// Both locale modes decode an initial ASCII byte identically, including NUL.
+#[inline(always)]
+fn initial_ascii(src:&Span<'_,u8>)->(yes:bool)
+    requires src.left()>0
+    ensures yes==(src.rest().len()==0 || src.rest()[0]<128)
+{
+    src.item(0)<128
+}
+
 /// # Safety
 /// `d` is null or has room for one character. `s` is null, or the bytes up to the
 /// first zero, but at most `n`, have a value and do not change.
@@ -645,7 +660,12 @@ fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usi
 pub unsafe extern "C" fn mbrtowc(d: *mut i32, s: *const u8, n: usize, st: *mut State) -> usize {
     static OWN: AtomicU32 = AtomicU32::new(0);
     // SAFETY: the contract.
-    unsafe { with_state(st, &OWN, |w| receive(d, s, n, w, mode())) }
+    unsafe {
+        with_state(st, &OWN, |w| {
+            let ascii = *w == 0 && n != 0 && !s.is_null() && initial_ascii(&Span::new(s, n));
+            receive(d, s, n, w, !ascii && mode())
+        })
+    }
 }
 /// # Safety
 /// See mbrtowc.
