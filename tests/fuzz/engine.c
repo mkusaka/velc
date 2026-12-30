@@ -90,14 +90,20 @@ static void stop(int w)
 	if (waitpid(child[w], 0, 0) != child[w]) fail("waitpid");
 	child[w] = 0;
 }
-/* Whether worker w still lives and works on input i. It is halted then and writes nothing until stop. */
+/* Whether worker w still lives and works on input i. It is halted then and writes nothing until stop.
+   One that does not halt within a second, for example in a system call that only a kill ends, is no such worker. */
 static int halted(int w, unsigned i)
 {
 	int status;
 	kill(child[w], SIGSTOP);
-	if (waitpid(child[w], &status, WUNTRACED) != child[w]) fail("waitpid");
-	if (!WIFSTOPPED(status)) return child[w] = 0;
-	return state_of(w) == WORK && __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST) == i;
+	for (int n = 0; n < 100; n++) {
+		pid_t p = waitpid(child[w], &status, WUNTRACED | WNOHANG);
+		if (p < 0) fail("waitpid");
+		if (p && !WIFSTOPPED(status)) return child[w] = 0;
+		if (p) return state_of(w) == WORK && __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST) == i;
+		nanosleep(&(struct timespec){0, 10000000}, 0);
+	}
+	return 0;
 }
 
 /* Run what is in S->in[0..count]. */
@@ -135,7 +141,7 @@ static void run_batch(unsigned count, unsigned limit)
 		else late = 1;
 		if (gone) child[w] = 0;
 		/* The worker may have gone on, ended or been killed by others since: then the limit is not why it ends. */
-		if (late) at_limit = halted(w, i);
+		if (late && w == MUSL && S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS) at_limit = halted(w, i);
 		stop(w);
 		/* Only now nobody else writes the flags. */
 		if (late) S->result[w][i].flags |= LATE;
