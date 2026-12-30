@@ -79,7 +79,7 @@ def file_for(name):
     if crate=="velc_strtod" and path[:2]==["float_parse","wide_source"]: path.pop(0)
     if crate=="velc_strtod" and path[0]=="float_parse": path[0]="lib"
     if crate=="velc_stdio" and path[:3]==["stdio","wide_print","wide_positional"]: del path[:2]
-    if crate=="velc_stdio" and len(path)>2 and path[0]=="stdio" and path[1] in {"pos_printf","narrow_wide","monetary"}: path.pop(0)
+    if crate=="velc_stdio" and len(path)>2 and path[0]=="stdio" and path[1] in {"arguments","pos_printf","narrow_wide","monetary"}: path.pop(0)
     if crate=="velc_stdio" and path[:2]==["stdio","wide_scan"]: path.pop(0)
     if crate=="velc_stdio" and path[:2]==["stdio","wide_print"]: path.pop(0)
     if crate=="velc_stdio" and path[:1]==["streams"] and len(path)>2 and path[1] in {"popen","memstream","wide_streams","perror","stdio_ext","cookie","err"}: path.pop(0)
@@ -130,6 +130,8 @@ def validate(known):
                       (["velc_runtime", "runtime"], ["velc_c", "complex"], ["velc_c", "signal"], ["memory"], ["memory", "extra"],
                        ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"],
                        ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"])]
+            if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
+                direct.append(f"velc_stdio::stdio::{symbol}")
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
                 "named_adapter_in_verus": direct, "anchors": anchors,

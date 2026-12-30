@@ -257,10 +257,8 @@ pub fn render_digits(raw:u64,base:u64,upper:bool,emit_zero:bool) -> (r:([u8;24],
              (!upper && b'a' <= digits@[i] <= b'f')))
     },
 {
-    // Each copy divides by a constant.
-    if base == 10 { digits_in(raw,10,upper,emit_zero) }
-    else if base == 16 { digits_in(raw,16,upper,emit_zero) }
-    else { digits_in(raw,8,upper,emit_zero) }
+    // Share the loop; digit_step still divides by constants.
+    digits_in(raw,base,upper,emit_zero)
 }
 
 #[inline(always)]

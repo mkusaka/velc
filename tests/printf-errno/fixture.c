@@ -56,6 +56,9 @@ int main(void)
     char buf[12];
     char invalid[]={'%','l','m',0};
     errno=ENOENT; C(usev(buf,sizeof(buf),invalid)<0 && errno==EINVAL);
+    /* A precision does not make %m consume an argument or stop preflight. */
+    buf[0]='x'; errno=ENOENT;
+    C(usev(buf,sizeof(buf),"prefix %.1m %lm")==-1 && errno==EINVAL && !buf[0]);
     puts("actual output EAGAIN and invalid length modifier");
     return 0;
 }

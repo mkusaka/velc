@@ -154,7 +154,7 @@ static void search_one(const U *s, int n, int key)
 {
 	const char *t = (const char *)s;
 	at(memchr(s, key, n + 1), s); at(memchr(s, key, n), s); at(memrchr(s, key, n), s);
-	at(strchr(t, key), s); at(strchrnul(t, key), s); at(strrchr(t, key), s);
+	at(strchr(t, key), s); at(strchrnul(t, key), s); at(strrchr(t, key), s); at(rindex(t, key), s);
 	at(memchr(s, 0, SIZE_MAX), s); at(memchr(s, 0, SIZE_MAX / 2 + 1), s);
 	val(strlen(t)); val(strnlen(t, SIZE_MAX)); val(strnlen(t, n)); val(strnlen(t, n / 2)); val(strnlen(t, n + 1));
 }
