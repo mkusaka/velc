@@ -213,19 +213,23 @@ fn gone(s: &Guarded<sync::RwLock>, id: u32) {
 
 /// Each thread puts away a mapping that it wrote to, and takes one. Loom
 /// reports it if two have the same one, or if one may miss what was written.
-fn reuse(d: &alloc::Drawer, _: u32) {
+fn reuse(row: &[alloc::Drawer], start: usize) {
     let add = |p: *mut u8| {
         // SAFETY: never freed, and loom reports a second thread.
         unsafe { (*p.cast::<UnsafeCell<u32>>()).with_mut(|n| *n += 1) };
     };
     let mine = Box::into_raw(Box::new(UnsafeCell::new(0u32))).cast();
     add(mine);
-    if !alloc::put(d, mine) {
+    let scan = || row[start..].iter().chain(&row[..start]);
+    if !scan().any(|d| alloc::put(d, mine)) {
         add(mine);
     }
-    let found = alloc::take(d);
-    if !found.is_null() {
-        add(found);
+    for d in scan() {
+        let found = alloc::take(d);
+        if !found.is_null() {
+            add(found);
+            break;
+        }
     }
 }
 /// Who finds a class sees it as it was written.
@@ -252,6 +256,13 @@ fn main() {
         "stream" => check(threads, || Guarded::new(stream::new()), |s, id| stream::with(&s.0, id, &|| s.add()), counted),
         "spin" => check(threads, || Guarded::new(extra::new_once()), |s, id| extra::spin(&s.0, id, &|| s.add()), counted),
         "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
+        "robust" => {
+            for kind in 0..=2 {
+                check(threads, move || Guarded::new(wait::listed(kind)), |s, id| {
+                    wait::owner_death(&s.0, id, &|| if id == 1 { s.add() } else { assert_eq!(s.get(), 1) });
+                }, no_end);
+            }
+        }
         "shared" => check(
             threads,
             || Guarded::new(sync::new(0)),
@@ -281,7 +292,8 @@ fn main() {
             },
             |s, _| assert!(s.get() == 1 || s.get() == 2),
         ),
-        "drawer" => check(threads, alloc::new_drawer, reuse, no_end),
+        "drawer" => check(threads, alloc::new_drawer, |d, _| reuse(std::slice::from_ref(d), 0), no_end),
+        "burst" => check(threads, || [alloc::new_drawer(), alloc::new_drawer()], |row, id| reuse(row, usize::from(id == 3)), no_end),
         "berth" => check(threads, alloc::new_berth, publish, no_end),
         "cond" => check(threads, || Guarded::new(wait::Pair::new()), broadcast, no_end),
         "quit" => check(threads, || Guarded::new(wait::Pair::new()), broadcast_timed, no_end),

@@ -49,7 +49,7 @@ fn self_action(kind:u32,immediate:bool)->(r:u8)
  ensures (r==0)==(kind==1),(r==1)==(kind!=1 && immediate),(r==2)==(kind==2 && !immediate),r<=3
 {if kind==1{0}else if immediate{1}else if kind==2{2}else{3}}
 }
-#[inline(always)]
+#[inline(never)]
 pub(super) fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -> i32 {
     futex_error(raw(
         202,
@@ -64,7 +64,7 @@ pub(super) fn kernel(m: &Mutex, take: bool, shared: bool, ts: *const Timespec) -
 // No live owner remains, or the normal (non-error-checking) owner attempts
 // to relock itself. An unrelated futex, local to this thread, cannot wake
 // another program's waiter or alter kernel ownership of the PI word.
-#[inline(always)]
+#[inline(never)]
 pub(super) fn wait_deadline(ts: *const Timespec) -> i32 {
     let never = AtomicU32::new(0);
     loop {
