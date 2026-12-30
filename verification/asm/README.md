@@ -423,6 +423,37 @@ The AArch64 wrong store and wrong argument each affect capture and resume.
 The same wrong bytes must fail the DSO hash, and a changed linked displacement
 in either entry must fail branch resolution before hashing.
 
+## Pthread clone launcher
+
+```sh
+python3 verification/asm/thread_launch.py ARCH ARCHIVE DSO --z3 "$VERUS_DIR/z3"
+```
+
+Checks `__velc_thread_launch` (28/52 bytes) in the archive and interpreter.
+The related musl 1.2.6 implementations are `src/thread/{x86_64,aarch64}/clone.s`.
+Musl's trampoline accepts an arbitrary callback; velc's pthread-specific
+entry takes syscall-shaped arguments and starts one fixed helper.
+
+| CPU | Musl instructions in order | Velc instructions in order |
+|---|---|---|
+| x86-64 | `xor eax,eax`; `mov al,56`; `mov r11,rdi`; `mov rdi,rdx`; `mov rdx,r8`; `mov r8,r9`; `mov r10,[rsp+8]`; `mov r9,r11`; `and rsi,-16`; `sub rsi,8`; `mov [rsi],rcx` | `mov r10,rcx`; `mov eax,56`. Already-shaped flags, child SP, parent TID, child TID, and TLS (the record). No child stack store before clone. |
+| x86-64 | `syscall`; `test eax,eax`; `jnz parent`; `xor ebp,ebp`; `pop rdi`; `call r9`; `mov edi,eax`; `xor eax,eax`; `mov al,60`; `syscall`; `hlt`; parent `ret` | `syscall`; `test rax,rax`; `jz child`; `ret`; child `xor ebp,ebp`; `mov rdi,r8`; `call __velc_child_start`; `ud2` |
+| AArch64 | `and x1,x1,#-16`; `stp x0,x3,[x1,#-16]!`; `uxtw x0,w2`; `mov x2,x4`; `mov x3,x5`; `mov x4,x6`; `mov x8,#220` | `mov x9,x4`; `add x10,x4,#2640`; `mov x4,x3`; `mov x3,x10`; `mov x8,#220`. Flags, child SP and parent TID already in X0–X2; X3 receives TLS above the record; X4 receives child TID. |
+| AArch64 | `svc #0`; `cbz x0,child`; `ret`; child `mov x29,#0`; `ldp x1,x0,[sp],#16`; `blr x1`; `mov x8,#93`; `svc #0` | `svc #0`; `cbz x0,child`; `ret`; child `mov x29,#0`; `mov x30,#0`; `mov x0,x9`; `bl __velc_child_start`; `brk #1` |
+
+Fixed operands check each shuffle and the parent path without changing its
+stack or callee-saved registers. The query checks every raw clone result,
+all record values and all initially aligned child stack addresses at least
+16: the zero child branch, clone number, TLS displacement and child helper
+entry alignment. Only x86-64 CALL writes a user word, at child SP−8. The
+returned flags are not preserved on x86-64; AArch64 CBZ preserves NZCV and
+BL writes LR. No cancellation window. The Linux stack switch and preservation
+of live arguments are premises, as are ownership and availability of stack
+space and the helper ABI. Kernel and helper effects are not modeled. Wrong
+clone number, child displacement and (AArch64) TLS offset give SAT and fail
+the canonical hash. An incorrect archive relocation addend or linked call
+target must be refused before the relocation field is masked.
+
 ## Detached thread unmap and exit
 
 ```sh
