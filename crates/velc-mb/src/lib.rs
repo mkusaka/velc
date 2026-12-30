@@ -342,12 +342,41 @@ fn ascii4<const COUNTING:bool>(to:&mut Room<'_,i32>,at:usize,src:&Span<'_,u8>,i:
         assert(k==i || k==i+1 || k==i+2 || k==i+3);
     }
     if !COUNTING {
+        proof {to.fits();}
         to.set(at,a as i32);
         to.set(at+1,b as i32);
         to.set(at+2,c as i32);
         to.set(at+3,d as i32);
     }
     true
+}
+/// The C locale converts each nonzero byte independently.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize)->(used:usize)
+    requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
+    ensures used<=bytes,used<=src.rest().len(),used<=room,
+        filled(final(to).all(),old(to).all(),from as int,if COUNTING {0} else {used as int}),
+{
+    proof {src.limits();to.fits();}
+    let cap=if bytes<room {bytes} else {room};
+    let ghost first=to.all();
+    let mut i=0;
+    while i<cap
+        invariant reaches(*src,bytes),src.rest().len()<=src.left(),cap<=bytes,cap<=room,
+            i<=cap,i<=src.rest().len(),first==old(to).all(),
+            !COUNTING ==> from+room<=to.all().len()<=usize::MAX,
+            filled(to.all(),first,from as int,if COUNTING {0} else {i as int}),
+        decreases cap-i,
+    {
+        let c=src.item(i);
+        if c==0 {break;}
+        if !COUNTING {
+            to.set(from+i,unit(c) as i32);
+        }
+        i+=1;
+    }
+    i
 }
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
@@ -361,6 +390,11 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
     ensures r.0<=bytes,r.0<=src.rest().len(),r.1<=room,r.1<=r.0,
         filled(final(to).all(),old(to).all(),from as int,if COUNTING {0} else {r.1 as int}),
 {
+    #[cfg(target_arch = "x86_64")]
+    if !utf {
+        let used=run_bytes::<COUNTING>(to,from,src,bytes,room);
+        return (used,used);
+    }
     proof {src.limits();}
     proof {to.fits();}
     let ghost first=to.all();
@@ -375,8 +409,9 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             break;
         }
         if c<128||!utf {
+            // Do not retry blocks at every ASCII separator in mixed input.
             #[cfg(target_arch = "x86_64")]
-            if utf&&bytes-used>=4&&room-made>=4
+            if used==made&&bytes-used>=4&&room-made>=4
                 && ascii4::<COUNTING>(to,if COUNTING {0} else {from+made},src,used,Ghost(bytes),c) {
                 used+=4;
                 made+=4;
@@ -811,15 +846,19 @@ pub unsafe extern "C" fn wctomb(d: *mut u8, c: i32) -> i32 {
     // SAFETY: the contract.
     unsafe { wcrtomb(d, c, null_mut()) as i32 }
 }
+verus! {
 /// The room of a destination that may be null.
 ///
 /// # Safety
-/// `d` is null, or aligned with `n` elements in front of the end of the address space, which
-/// nobody else uses during `'a`. That is `lendable`, which `Room::new` asks for.
+/// If `d` is not null, the caller lends `n` writable elements exclusively for `'a`.
 #[inline(always)]
-unsafe fn target<'a, T>(d: *mut T, n: usize) -> Room<'a, T> {
-    // SAFETY: the contract; a room of no elements does not use the pointer.
-    unsafe { Room::new(d, if d.is_null() { 0 } else { n }) }
+unsafe fn target<'a,T>(d:*mut T,n:usize)->(r:Room<'a,T>)
+    requires d@.addr!=0 ==> super::caller::lendable(d,n as int),
+    ensures r.all().len()==if d@.addr==0 {0int} else {n as int}, r.start()==d@.addr,
+{
+    // SAFETY: a room of no elements does not use the pointer.
+    unsafe {Room::new(d,if d.addr()==0 {0} else {n})}
+}
 }
 /// # Safety
 /// Input is valid C wide string, source pointer and output have C restrict extents.
