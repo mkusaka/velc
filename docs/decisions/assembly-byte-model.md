@@ -19,8 +19,9 @@ from whether Linux correctly handles the signal frame.
   instruction, not a Linux syscall contract. Not built or benchmarked here.
 - **Decision:** use a fail-closed byte decoder and a small SMT-LIB encoding for
   this entry. Reuse the MIT-licensed Z3 from the existing SHA-256-checked Verus
-  release in CI; no new provisioner or runtime dependency. Z3's documented
-  SMT-LIB input keeps the model independent of its Python bindings.
+  release in CI (Z3 [4.16.0](https://github.com/Z3Prover/z3/tree/z3-4.16.0));
+  no new provisioner or runtime dependency. Z3's documented SMT-LIB input
+  keeps the model independent of its Python bindings.
 - **Tradeoff:** there is no second ISA semantics in this check. The decoder and
   instruction effects are handwritten and trusted. On this tiny prefix the
   instruction restrictions do most of the work; the solver independently checks
@@ -30,6 +31,9 @@ from whether Linux correctly handles the signal frame.
   particularly vector and x87 instructions, would need handwritten effects, or
   if an executable Sail setup for both targets fits the CI budget.
 
-Evidence: the source and its negative controls are in
-[`verification/asm`](../../verification/asm); the comparison and exact scope
-are in [its readme](../../verification/asm/README.md).
+Evidence: `aacdb41a4a2ad81c632374149bfbbff560287a84d5af4c434ea6d5ae45e7aea8`
+contains the source and controls in [`verification/asm`](../../verification/asm).
+Public work run [52848999125](https://github.com/mkusaka/velc/actions/runs/52848999125)
+checked the x86-64 archive and DSO for all four rustc build profiles in
+0.07–0.08 s per pair. The comparison and exact scope are in
+[the machine-code readme](../../verification/asm/README.md).

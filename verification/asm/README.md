@@ -1,5 +1,51 @@
 # Machine-code checks
 
+## Source inventory
+
+```sh
+python3 verification/asm/inventory.py x86_64 --wrong
+python3 verification/asm/inventory.py aarch64 --wrong
+```
+
+The TSV lists the inline, naked and global assembly macros for the requested
+CPU and their `.S` inputs, plus the independently assembled start objects and
+hosted `fnmatch` trampoline. It reads the checked-in trust ledger for target,
+context and unit membership, without writing or refreshing it. The independent
+source scan checks macro locations and literal assembly includes; an unlisted
+`.S` file under `crates/` or `tools/` is an error. Dropping a macro row, dropping
+the include set, or adding an unlisted file must fail. This scan counts source
+sites, not macro expansions, instructions, functions, or proofs. Later stages
+need the built objects to resolve macro variants, link reachability and aliases
+that emit no instructions.
+
+| CPU | Inline | Naked | Global | Standalone files |
+|---|---:|---:|---:|---:|
+| x86-64 | 285 | 0 | 207 | 3 |
+| AArch64 | 70 | 1 | 159 | 2 |
+
+## Page geometry for 16-byte reads
+
+```sh
+python3 verification/asm/pages.py --z3 "$VERUS_DIR/z3"
+```
+
+The check separates the arithmetic in `in_page` / `block_in_page` of
+`crates/velc-string/src/length.rs` from the machine-code obligation. For all
+64-bit addresses and every lane 0–15, and each representable power-of-two kernel
+page size at least 4096, a 16-byte-aligned load does not wrap and stays in one
+page. A load rounded down to 16 bytes stays in the page of the promised byte.
+For AArch64's unaligned alternative, a 4096-byte offset at most 4080 suffices
+for the same result. This uses that hardware pages are aligned to their size;
+it does not change or establish the readable-page premise I16. It does not yet
+establish which addresses/widths the compiler uses, that a same-page extra lane
+may legally be loaded, or that a function ignores lanes outside the C object.
+
+Z3 must find a crossing with 4096-byte pages when alignment is missing (start
+4081), when the round-down is to eight rather than 16 (start 4088), and when
+the guard allows 4081. Table and SMT outputs are not a search over sample
+addresses; the three positive queries ask for counterexamples over the entire
+bit-vector domain and must be UNSAT.
+
 ## `rt_sigreturn` on x86-64 and AArch64
 
 ```sh
