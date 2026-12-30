@@ -23,5 +23,5 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
-| aarch64 | 54 | 4 | 12 | 6 |
-| x86_64 | 48 | 2 | 49 | 37 |
+| aarch64 | 54 | 4 | 15 | 6 |
+| x86_64 | 48 | 2 | 53 | 37 |
