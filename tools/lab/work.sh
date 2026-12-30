@@ -56,6 +56,7 @@ P
         build
         python3 tests/contracts/run.py --verus "$verus" --lib "$SDK/lib" --out "$out/contracts" --jobs "$jobs" "$@" ;;
     suites)
+        if [[ $* == rng-pair ]]; then build; exec bash tests/rng/pair.sh; fi
         code=0
         build "$@" || code=$?
         for failed in "$out"/log/*.failed; do
@@ -100,6 +101,7 @@ verify)
 mutants) python3 verification/mutants.py --jobs "$jobs" "$@" ;;
 suites)
     build
+    if [[ $* == rng-pair ]]; then MUSL=$MUSL_PREFIX SDK=$ROOT/target/velc exec bash tests/rng/pair.sh; fi
     pattern=$(IFS='|'; echo "$*")
     python3 tools/lab/commands.py . "target/work.json" 2 "$pattern" ;;
 script) parser; bash -euo pipefail -c "$*" ;;
