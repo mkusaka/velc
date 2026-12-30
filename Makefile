@@ -93,6 +93,7 @@ runtime: build
 	bash tests/env/environ-alias.sh target/velc
 	source tools/env.sh; VELC_OUT="$$ROOT/target/velc" MUSL_CC="$$MUSL_PREFIX/bin/musl-gcc" ./crates/velc-rt/src/check.sh
 strings: build
+	bash tests/iconv/paired.sh
 	source tools/env.sh; mkdir -p target/tests; "$$MUSL_PREFIX/bin/musl-gcc" -O2 -Wall -Wextra -Werror -fno-builtin tests/strings/differential.c -o target/tests/strings; "$$MUSL_SO" target/tests/strings "$$ROOT/target/velc/libvelc.so" "$$MUSL_SO"
 	source tools/env.sh; "$$MUSL_PREFIX/bin/musl-gcc" -O2 -Wall -Wextra -Werror -fno-builtin tests/strings/differential_ext.c -o target/tests/strings-ext; "$$MUSL_SO" target/tests/strings-ext "$$ROOT/target/velc/libvelc.so" "$$MUSL_SO"
 	source tools/env.sh; "$$MUSL_PREFIX/bin/musl-gcc" -O2 -Wall -Wextra -Werror -fno-builtin tests/strings/differential_compat.c -o target/tests/strings-compat; "$$MUSL_SO" target/tests/strings-compat "$$ROOT/target/velc/libvelc.so" "$$MUSL_SO"
