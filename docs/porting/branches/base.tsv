@@ -298,7 +298,7 @@ src/signal/psiginfo.c:psiginfo	velc-stdio/src/err.rs:psiginfo	0	same	tests/psign
 src/signal/psignal.c:psignal	velc-stdio/src/err.rs:psignal	3	same	tests/aarch64/gaps/points.c	
 src/signal/raise.c:raise	velc-thread/src/mask.rs:raise	0	same	tests/aarch64/gaps/admin.c	
 src/signal/setitimer.c:setitimer	velc-posix/src/posix.rs:setitimer	5	same	tests/timing/smoke.c	
-src/signal/sigaction.c:sigaction	velc-thread/src/signal.rs:sigaction	14	fixed fix(signal): open the library's signals in a program that starts with them blocked	tests/aarch64/gaps/spawn.c	the same commit has the first pthread_create
+src/signal/sigaction.c:sigaction	velc-c/src/signal.rs:sigaction	14	fixed fix(signal): open the library's signals in a program that starts with them blocked	tests/aarch64/gaps/spawn.c	the same commit has the first pthread_create
 src/signal/sigaddset.c:sigaddset	velc-thread/src/mask.rs:sigaddset	2	same	tests/aarch64/gaps/aio.c	
 src/signal/sigaltstack.c:sigaltstack	velc-thread/src/signal.rs:sigaltstack	4	same	tests/signal/smoke.c	
 src/signal/sigandset.c:sigandset	velc-thread/src/mask.rs:sigandset	1	same	tests/sigmask/smoke.c	
@@ -311,8 +311,8 @@ src/signal/siginterrupt.c:siginterrupt	velc-thread/src/signal.rs:siginterrupt	1	
 src/signal/sigisemptyset.c:sigisemptyset	velc-thread/src/mask.rs:sigisemptyset	2	same	tests/sigmask/smoke.c	
 src/signal/sigismember.c:sigismember	velc-thread/src/mask.rs:sigismember	1	same	tests/aarch64/gaps/wordexp.c	
 src/signal/siglongjmp.c:siglongjmp	velc-c/src/jump.S:siglongjmp	0	same	tests/jump/smoke.c	
-src/signal/signal.c:__sysv_signal	velc-thread/src/signal.rs:__sysv_signal	1	same	none: read only	
-src/signal/signal.c:bsd_signal	velc-thread/src/signal.rs:bsd_signal	1	same	none: read only	
+src/signal/signal.c:__sysv_signal	velc-c/src/signal.rs:__sysv_signal	1	same	none: read only	
+src/signal/signal.c:bsd_signal	velc-c/src/signal.rs:bsd_signal	1	same	none: read only	
 src/signal/signal.c:signal	velc-thread/src/signal.rs:signal	1	same	tests/aarch64/gaps/mq.c	
 src/signal/sigorset.c:sigorset	velc-thread/src/mask.rs:sigorset	1	same	tests/sigmask/smoke.c	
 src/signal/sigpause.c:sigpause	velc-thread/src/signal.rs:sigpause	1	same	tests/signal/xsi.c	

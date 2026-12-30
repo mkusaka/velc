@@ -35,13 +35,13 @@ def measure(log):
             last = stamp
             if line.startswith('##[group]Run '):
                 step = line.removeprefix('##[group]Run ')
-                if step.startswith(('actions/upload', 'actions/download', 'tar ', 'cd "$HOME"', 'mkdir -p "$WORK/refs"')):
+                if step.startswith(('actions/upload', 'actions/download', 'tar ', 'cd "$HOME"')):
                     phase = 'transfer'
                 elif step.startswith('actions/checkout'):
                     phase = 'setup'
                 else:
                     phase = 'prepare' if name.endswith('prepare') else 'work'
-            if 'Final size is ' in line and ('-tools ' in line or '-built ' in line or '-library ' in line):
+            if 'Final size is ' in line and ('-tools ' in line or '-built ' in line):
                 print(line.split('Artifact ID')[0])
         if start:
             requested = min(start, system[0][0]) if system else start
