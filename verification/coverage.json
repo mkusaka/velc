@@ -3931,12 +3931,13 @@
       "wait::normal::lock",
       "wait::normal::unlock",
       "wait::normal::unlock_entry",
+      "wait::unlock_any",
       "wait::normal::let_go",
       "wait::mutex_state::record_end",
       "wait::cond::wait_in_list",
       "wait::cond::notify"
     ],
-    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. The private normal unlock entries return storage in the releasing exchange; a quiescent destroy can recover it before an earlier wake. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the C unlock entries return storage in the final releasing exchange; a quiescent destroy can recover it before an earlier wake. The storage proof requires the same mapping and provenance. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
     "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
     "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. Progress is proved of the model only; the shared sequence is 32-bit."
   },
@@ -9360,9 +9361,9 @@
       "wait::normal::destroy",
       "wait::mutex_state::record_end"
     ],
-    "property": "With the private plain lifetime token, the caller recovers storage exactly when the current history has no owner or counted thread, independently of outstanding wakes. No executable operation.",
+    "property": "With the lifetime token for a private plain or recursive mutex, the caller recovers storage exactly when the current history has no owner or counted thread, independently of outstanding wakes. No executable operation.",
     "trust": "C supplies the matching initialized lifetime and excludes other users. The kernel accepts a late wake by address.",
-    "remaining": "No connection between separate C calls, no recursive mutex reclamation proof."
+    "remaining": "No connection between separate C calls or proof of the lifetime token's creation by mtx_init."
   },
   {
     "symbols": [
