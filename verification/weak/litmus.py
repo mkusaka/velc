@@ -388,9 +388,11 @@ def main():
         for m in models:
             latest = outcome(program, m, {**handoff, 6: 3})
             older = outcome(program, m, {**handoff, 6: 0})
-            good = latest and older == stale
+            initial = outcome(program, m, {**handoff, 6: START})
+            good = latest and older == stale and (stale or not initial)
             failed += not good
-            print("ok  " if good else "FAIL", f"last owner ({release}/{acquire}, {m}): latest={latest}, stale={older}")
+            print("ok  " if good else "FAIL",
+                  f"last owner ({release}/{acquire}, {m}): latest={latest}, stale={older}, initial={initial}")
     for name, threads, right in ORDER:
         got = tuple(int(broken(Program(*threads), m) is not None) for m in models)
         failed += got != right

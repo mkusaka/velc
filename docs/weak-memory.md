@@ -247,16 +247,32 @@ to find the record as its parent wrote it.
   proof holds only as far as a reader checks that every right goes in as an `At`. A type
   of our own for rights could close this, but it would be one more trusted thing.
 
+## A storage slot in the signed lock
+
+`velc-lock/src/view.rs` specializes the trial to a direct handoff on one word.
+The existing atomic contracts now attach a resource to the specific release
+write and record the modification read by a successful acquire. `sleeping.rs`
+uses this to put the storage slot back on unlock and to take it on both the
+fast and the contended acquisition. No fresh per-thread view or order across
+words is assumed. The slot is not yet a proof about the actual state behind
+`Locked` or a class of the allocator.
+
+The successive-release litmus in `verification/weak/litmus.py` enumerates the
+executions of one program (three threads, two words, seven operations). In the
+reduced C11 and Arm models only the current payload may be read when both
+orders hold; weakening either admits an old payload. The Verus controls
+weaken the fast or contended acquire or the release, skip depositing the slot,
+try an older release's right, and try to share a thread's receipt.
+
 ## What follows
 
 - Trial 1 is worth keeping, and is in all proofs with several words now. It adds no trusted
   item and costs under 3 % of the work of the prover.
-- Trial 2 stays a trial. In the library it could replace the part of `open` in
-  `locked.rs` and `guarded.rs` (M10, A3), of `Drawer` and `Berth` (A4, A5), and of the
-  memory of waiters (M3) that speaks about orders. For that the proof of the lock has to
-  take `Eyes` along, in the 14 units that include it, to replace a
-  statement that `orders.py` already tests by an axiom of the same kind. That is little
-  gain for the work. It pays for new code with plain memory behind a word.
+- The general mark-based trial stays separate. The direct handoff above does
+  not need `Eyes`; joining observations across words would. The next use of the
+  slot is to link it to the right to the typed state of `Locked` and `Guarded`
+  (M10, A3). `Drawer`, `Berth` and the memory of waiters have their own handoff
+  paths (A4, A5 and M3).
 - A full view library with an invariant for each word (as in iRC11) is not worth it. Its
   rules rest on RC11, which AArch64 and rustc do not keep for relaxed operations, so one
   order would again be an axiom, and a false one.

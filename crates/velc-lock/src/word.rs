@@ -16,9 +16,9 @@
 //! them: the mutex, the barrier, the condition and the count of `vm.rs`. Who ties words
 //! together with the operations here has to exclude that pair: `docs/weak-memory.md`.
 //!
-//! Nothing is claimed about other memory; that a critical
-//! section is seen by the next owner is the acquire and release pair, which is
-//! trusted.
+//! The signed RMW contracts also attach the caller's staged right to a release
+//! write, and give an acquire a receipt for the exact write it reads (`view.rs`).
+//! This uses direct release/acquire synchronization, not an order across words.
 #![allow(dead_code)]
 use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use vstd::prelude::*;

@@ -133,7 +133,7 @@ ROWS = [
     to.set(&mut two, 2);
 }"""),
     ("velc-lock", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
-    ("velc-lock", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
+    ("velc-lock", LOCK, "queue", "if old == FREE {\n            return", "if old != AWAITED {\n            return"),
     ("velc-lock", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
     ("velc-lock", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
     ("velc-lock", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
@@ -145,6 +145,7 @@ ROWS = [
     ("velc-lock", "view.rs", None, "", """proof fn old_write<R>(tracked t: Transfer<R>, tracked right: At<R>)
     requires t.read() == Some(Write { index: right.write().index + 1, ..right.write() }),
 { t.open(right); }"""),
+    ("velc-lock", "view.rs", None, "", "proof fn shared_receipt() { crate::seen::everywhere::<Transfer<()>>(); }"),
     # A thread forgets that it has to wake another one, or that it was woken.
     ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", "Tracked(no_share(inv.constant().lock.book))"),
     ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().lock.book); }"),

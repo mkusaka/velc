@@ -6,7 +6,7 @@
 //! the same value. No order on different words or release sequence is needed.
 #[cfg(verus_keep_ghost)]
 use super::word::{Permission, gets, gives, log};
-use core::marker::{PhantomData, PhantomPinned};
+use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
 use core::sync::atomic::Ordering;
 use vstd::prelude::*;
@@ -38,7 +38,6 @@ pub tracked struct Transfer<R> {
     sent: Option<At<R>>,
     ghost read: Option<Write>,
     ghost thread: PhantomData<*mut ()>,
-    ghost local: PhantomPinned,
 }
 
 impl<R> Transfer<R> {
@@ -53,7 +52,7 @@ impl<R> Transfer<R> {
     pub proof fn prepare(tracked pending: Option<R>) -> (tracked out: Self)
         ensures out.pending() == pending, out.sent() is None, out.read() is None,
     {
-        Self { pending, sent: None, read: None, thread: PhantomData, local: PhantomPinned }
+        Self { pending, sent: None, read: None, thread: PhantomData }
     }
 
     #[inline(always)]

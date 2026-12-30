@@ -50,3 +50,9 @@ memory suite and makes no changes to executable code or trusted bodies.
 [Arm run 52848532387](https://github.com/mkusaka/velc/actions/runs/52848532387)
 checked commit `0cab331171d7754c44b8b5689a9f34e808e1b71b48e216682ca0fb2e4ba15adf`:
 12.43 s for default litmus and 46.68 s for the trial with ten controls (four CPUs).
+
+The signed lock now proves the handoff of a linear storage slot. The same
+trusted RMW bodies supply the effects of the executed orders. A successful
+acquire must name the write at which release deposited the slot. The waiter
+mark and futex steps still use the existing lock history. The slot does not
+by itself give a proof of the bytes behind `Locked` or `Guarded`.

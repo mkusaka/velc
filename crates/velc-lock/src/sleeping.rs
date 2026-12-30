@@ -48,13 +48,13 @@ fn pause() {
 }
 
 #[inline(always)]
-open spec fn place(k: SignedNames) -> (int, u32) { (k.lock.word, k.lock.flag) }
+spec fn place(k: SignedNames) -> (int, u32) { (k.lock.word, k.lock.flag) }
 #[inline(always)]
-open spec fn sleeps_at(k: SignedNames, value: int) -> bool { (k.lock.view)(value) == awaited() }
+spec fn sleeps_at(k: SignedNames, value: int) -> bool { (k.lock.view)(value) == awaited() }
 #[inline(always)]
-open spec fn awaits(share: Share, k: SignedNames) -> bool { duty(share, k.lock) }
+spec fn awaits(share: Share, k: SignedNames) -> bool { duty(share, k.lock) }
 #[inline(always)]
-open spec fn dozes(share: Share, k: SignedNames) -> bool { share.has(k.lock.book, nothing()) }
+spec fn dozes(share: Share, k: SignedNames) -> bool { share.has(k.lock.book, nothing()) }
 
 #[inline(always)]
 proof fn on_sleep(tracked s: &mut SignedState, tracked share: Share, k: SignedNames, before: SignedState) -> (tracked out: Share)
@@ -78,7 +78,9 @@ proof fn on_return(tracked s: &mut SignedState, tracked share: Share, k: SignedN
 }
 
 #[inline(always)]
-open spec fn ready(right: Storage, inv: &Signed) -> bool { right.id() == inv.constant().slot && right@ }
+spec fn ready(right: Storage, inv: &Signed) -> bool { right.id() == inv.constant().slot && right@ }
+
+proof fn for_all_threads() { crate::seen::everywhere::<Signed>(); }
 
 #[inline(always)]
 fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>)
@@ -93,7 +95,7 @@ fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracke
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
-        got = signed::exchange(a, FREE, HELD, Ordering::Acquire, Tracked(&mut c.lock.word), Tracked(&mut transfer));
+        got = signed::exchange::<Storage>(a, FREE, HELD, Ordering::Acquire, Tracked(&mut c.lock.word), Tracked(&mut transfer));
         proof {
             if got is Ok {
                 right = Some(transfer.open(c.available.tracked_take()));
@@ -141,7 +143,7 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
         let tracked mut transfer = Transfer::<Storage>::prepare(None);
         open_atomic_invariant!(inv => c => {
             let ghost before = c.lock;
-            old = signed::swap(a, AWAITED, Ordering::Acquire, Tracked(&mut c.lock.word), Tracked(&mut transfer));
+            old = signed::swap::<Storage>(a, AWAITED, Ordering::Acquire, Tracked(&mut c.lock.word), Tracked(&mut transfer));
             proof {
                 if old == FREE { right = Some(transfer.open(c.available.tracked_take())); }
                 mine = on_claim(&mut c.lock, mine, inv.constant().lock, before);
@@ -181,7 +183,7 @@ fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(held): Track
     let old;
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
-        old = signed::swap(a, FREE, Ordering::Release, Tracked(&mut c.lock.word), Tracked(&mut transfer));
+        old = signed::swap::<Storage>(a, FREE, Ordering::Release, Tracked(&mut c.lock.word), Tracked(&mut transfer));
         proof {
             c.available = Some(transfer.sent_right());
             share = on_release(&mut c.lock, share, inv.constant().lock, before);
