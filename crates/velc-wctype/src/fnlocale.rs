@@ -215,25 +215,31 @@ fn at(p: &[u8], i: usize) -> (b: u8)
     if i < p.len() { *caller::at(p, i) } else { 0 }
 }
 
+// Fixed groups let the compiler copy full words without retaining general memcpy.
+#[inline(always)]
+fn class_word(p: &[u8], base: usize) -> (word: [u8; 4])
+    requires base <= 12,
+    ensures forall|i: int| 0 <= i < 4 ==> #[trigger] word@[i] == padded_byte(p@, base + i),
+{
+    if base + 4 <= p.len() {
+        [*caller::at(p, base), *caller::at(p, base + 1), *caller::at(p, base + 2), *caller::at(p, base + 3)]
+    } else if base < p.len() {
+        [at(p, base), at(p, base + 1), at(p, base + 2), 0]
+    } else {
+        [0; 4]
+    }
+}
+
 #[inline(always)]
 fn class_name(p: &[u8]) -> (name: [u8; 16])
     requires p.len() <= 15,
     ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
 {
-    let mut name = [0u8; 16];
-    let mut left = p.len();
-    while left != 0
-        invariant left <= p.len() <= 15,
-            forall|i: int| 0 <= i < 16 ==>
-                #[trigger] name@[i] == if i < left { 0 } else { padded_byte(p@, i) },
-        decreases left,
-    {
-        left -= 1;
-        let byte = *caller::at(p, left);
-        // Leave zeros in place so the short copy does not pull in memcpy.
-        if byte != 0 { name[left] = byte; }
-    }
-    name
+    let [a, b, c, d] = class_word(p, 0);
+    let [e, f, g, h] = class_word(p, 4);
+    let [i, j, k, l] = class_word(p, 8);
+    let [m, n, o, z] = class_word(p, 12);
+    [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, z]
 }
 
 spec fn range_letter(b: u8) -> bool {
@@ -285,6 +291,7 @@ fn simple_range(p: &[u8], c: i32, f: i32) -> (r: Option<bool>)
     Some(hit != invert)
 }
 }
+#[inline(never)]
 fn class(p: &[u8], c: i32, f: i32) -> bool {
     if p.len() > 15 {
         return false;

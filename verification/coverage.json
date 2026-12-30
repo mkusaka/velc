@@ -3173,6 +3173,7 @@
       "wctype::fnlocale::special",
       "wctype::fnlocale::set_end",
       "wctype::fnlocale::class_name",
+      "wctype::fnlocale::class_word",
       "wctype::fnlocale::ascii_range_letter",
       "wctype::fnlocale::simple_range"
     ],
