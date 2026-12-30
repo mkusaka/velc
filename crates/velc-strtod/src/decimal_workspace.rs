@@ -76,11 +76,11 @@ impl Power {
                 self.write(self.len, carry);
                 self.len += 1;
             } else {
-                self.err = self.err.saturating_add(u128::from(self.word(0)) + BASE - 1) / BASE;
-                for j in 1..CELLS {
-                    self.write(j - 1, self.word(j));
+                // Insert the high carry and collect the discarded low cell in one pass.
+                for word in self.digits.iter_mut().rev() {
+                    core::mem::swap(word, &mut carry);
                 }
-                self.write(CELLS - 1, carry);
+                self.err = self.err.saturating_add(u128::from(carry) + BASE - 1) / BASE;
                 self.omitted += 9;
             }
         }
@@ -164,6 +164,7 @@ impl Power {
         c
     }
 
+    #[inline(never)]
     pub(super) fn cmp(&self, src: &Source<'_, impl Units + ?Sized>, q: u128, plus: u32) -> i32 {
         let lower = self.one_cmp(src, q, plus, false);
         if self.err == 0 || lower <= 0 {
