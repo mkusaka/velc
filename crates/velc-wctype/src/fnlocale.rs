@@ -179,6 +179,7 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
     let tag = unsafe { wctype(at, cells) };
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
+#[inline(never)]
 fn set(p: &[u8], c: i32, f: i32) -> bool {
     let invert = matches!(at(p, 1), b'!' | b'^');
     let mut i = 1 + usize::from(invert);
@@ -223,6 +224,7 @@ fn set(p: &[u8], c: i32, f: i32) -> bool {
     }
     invert
 }
+#[inline(always)]
 fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
     let f = fold(c, flags);
     match k {
