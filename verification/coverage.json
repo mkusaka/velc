@@ -10300,16 +10300,28 @@
     "remaining": "No scheduler or thread-concurrency change; only the pinned reference return disposition."
   },
   {
-    "symbols": [
-      "pthread_getconcurrency",
-      "pthread_mutex_getprioceiling",
-      "pthread_mutex_setprioceiling"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Pinned constant returns, with no priority, mutex, output or errno changes.",
-    "trust": "Native static and same-PIE behavior and C ABI compared with pinned musl.",
-    "remaining": "These functions do not support priority-ceiling protocols or concurrency controls."
+    "symbols": ["pthread_getconcurrency"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::reference_disposition::pthread_getconcurrency"],
+    "property": "Returns zero, the pinned implementation's concurrency level.",
+    "trust": "Native C ABI and pinned reference behavior.",
+    "remaining": "No scheduler or concurrency-control claim."
+  },
+  {
+    "symbols": ["pthread_mutex_getprioceiling"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::reference_disposition::pthread_mutex_getprioceiling"],
+    "property": "Returns EINVAL unconditionally; the implementation does not dereference either argument.",
+    "trust": "Native C ABI and Linux EINVAL value.",
+    "remaining": "This is refusal as in the pinned reference, not support for the priority-ceiling protocol."
+  },
+  {
+    "symbols": ["pthread_mutex_setprioceiling"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::reference_disposition::pthread_mutex_setprioceiling"],
+    "property": "Returns EINVAL unconditionally; the implementation does not dereference either pointer or act on the ceiling.",
+    "trust": "Native C ABI and Linux EINVAL value.",
+    "remaining": "This is refusal as in the pinned reference, not support for the priority-ceiling protocol."
   },
   {
     "symbols": [
