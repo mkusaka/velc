@@ -7,12 +7,13 @@
 #   bounded HARNESS... Kani (AArch64)
 #   orders TEST...     the weak memory litmus tests (AArch64)
 #   contracts NAME...  the trusted functions against their contracts (AArch64)
+#   asm                check emitted machine code on freshly built artifacts
 #   suites GROUP...    AArch64: groups of tools/aarch64/check.sh
 #                      x86-64: the commands of make check that match one of these patterns
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
-# No name means all. The x86-64 library of "suites" and "command" is built without proofs.
+# No name means all. The x86-64 library of "suites", "asm" and "command" is built without proofs.
 # AArch64 needs WORK, REFS and VERUS as tools/aarch64/check.sh does. On x86-64 run it with ci-x86.sh.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
@@ -55,6 +56,10 @@ P
     contracts)
         build
         python3 tests/contracts/run.py --verus "$verus" --lib "$SDK/lib" --out "$out/contracts" --jobs "$jobs" "$@" ;;
+    asm)
+        (($# == 0)) || unknown
+        tools/aarch64/check.sh "$out" "$REFS" "$verus" library
+        time -p bash verification/asm/check.sh aarch64 "$SDK/lib" "$VERUS_Z3_PATH" ;;
     suites)
         code=0
         build "$@" || code=$?
@@ -98,6 +103,11 @@ verify)
     mkdir -p target/work
     exec bash tools/work-static.sh target/work all "$@" ;;
 mutants) python3 verification/mutants.py --jobs "$jobs" "$@" ;;
+asm)
+    (($# == 0)) || unknown
+    parser
+    MODE=matrix build
+    time -p bash verification/asm/check.sh x86_64 target "$VERUS_DIR/z3" ;;
 suites)
     build
     pattern=$(IFS='|'; echo "$*")

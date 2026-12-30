@@ -3,6 +3,9 @@
 CI runs `check.sh` on the output of its existing builds: the split archives
 and native interpreter DSOs on both targets, plus the hosted x86-64 DSO for
 `strlen`. The script also runs the controls. It does not produce an object.
+For a work run without the full release verification, request
+`bash tools/lab/run.sh x86_64 asm` or `bash tools/lab/run.sh aarch64 asm`.
+The work task builds its own library; x86-64 work builds are rustc-only.
 
 ## Source inventory
 
