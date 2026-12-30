@@ -24,7 +24,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
-TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "adapter2": None, "retire2": None, "named2": None, "robust2": None, "shared2": None,
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "depth1": None, "mutex2": None, "mutex3": 3, "adapter2": None, "retire2": None, "named2": None, "robust2": None, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
@@ -186,12 +186,19 @@ fn call(word: &AtomicU32, operation: usize, value: u32) {
 }
 """)
     stream = read(STREAM)
+    increment = re.search(r"(?ms)^    fn increment\(.*?^    \}\n", stream)[0]
     stream = replace(stream[:stream.index("use velc_lock::threads")], ("use velc_lock::proof::{word::unsigned, *};", '#[path = "proof.rs"]\nmod proof;\nuse proof::{word::unsigned, *};'))
-    (tree / "stream.rs").write_text(stream + """
+    (tree / "stream.rs").write_text(stream + "impl Lock {\n" + increment + "}\n" + """
 fn futex(a: &AtomicU32, operation: i32, value: u32) {
     if operation == 128 { crate::kernel::wait(a, value); } else { crate::kernel::wake(a as *const AtomicU32 as usize, 1) }
 }
-pub fn new() -> Lock { Lock { owner: AtomicU32::new(0), depth: AtomicU32::new(0) } }
+pub fn new() -> Lock { Lock { owner: AtomicU32::new(0), depth: Default::default() } }
+pub fn old_depth(a: &Lock) {
+    a.owner.store(1, Ordering::Relaxed);
+    a.depth.store(u32::MAX.into(), Ordering::Relaxed);
+    assert!(a.increment(), "recursive FILE lock refused at UINT32_MAX");
+    assert_eq!(u64::from(a.depth.load(Ordering::Relaxed)), u64::from(u32::MAX) + 1);
+}
 pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
     a.own(id, 0);
     inside();
