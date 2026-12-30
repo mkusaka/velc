@@ -394,6 +394,52 @@ and result-argument register must give SAT in their named queries. The same
 wrong bytes must fail the DSO hash, and an actual changed linked displacement
 in either entry must fail branch resolution before hashing.
 
+## Standalone clone trampoline
+
+```sh
+python3 verification/asm/clone_raw.py ARCH ARCHIVE DSO --z3 "$VERUS_DIR/z3"
+```
+
+Checks `__velc_clone_raw` in the standalone archive and interpreter (57
+x86-64 bytes, 68 AArch64 bytes), not the separate pthread launcher in
+`velc-thread_unit`. Reference: musl 1.2.6 `src/thread/{x86_64,aarch64}/clone.s`.
+The following groups list the instructions in each source's execution order.
+
+| x86-64 musl | velc |
+|---|---|
+| `xor eax,eax; mov al,56; mov r11,rdi` | `and rsi,-16; sub rsi,16; mov [rsi],rdi; mov [rsi+8],rcx` |
+| `mov rdi,rdx; mov rdx,r8; mov r8,r9; mov r10,[rsp+8]` | same except `mov edi,edx` for the flags `int` |
+| `mov r9,r11; and rsi,-16; sub rsi,8; mov [rsi],rcx` | `mov eax,56`; function already on child stack instead of R9 |
+| `syscall; test eax,eax; jnz parent` | `syscall; test eax,eax; jz child`; parent `ret` immediately |
+| `xor ebp,ebp; pop rdi; call r9` | `xor ebp,ebp; pop rax; pop rdi; call rax` |
+| `mov edi,eax; xor eax,eax; mov al,60; syscall; hlt; parent: ret` | `mov edi,eax; mov eax,60; syscall; ud2` |
+
+| AArch64 musl | velc |
+|---|---|
+| `and x1,x1,#-16; stp x0,x3,[x1,#-16]!` | same |
+| `uxtw x0,w2; mov x2,x4; mov x3,x5; mov x4,x6` | `mov w0,w2` zero-extends instead, other three identical |
+| `mov x8,#220; svc #0; cbz x0,child; ret` | same |
+| `mov x29,#0; ldp x1,x0,[sp],#16; blr x1` | also sets X30 to zero before the pair load; BLR then sets the link |
+| `mov x8,#93; svc #0` | same, followed by `brk #1` if exit returns |
+
+The fixed operand checks enforce the ABI-to-kernel register permutation:
+32-bit flags, adjusted child SP, parent TID, child TID, TLS on x86-64; TLS
+before child TID on AArch64. The SMT query checks every representable stack
+argument with at least 16 bytes below its aligned top and every sign-extended
+Linux 32-bit clone result. It checks syscall numbers, the zero-result child
+branch, both saved and reloaded words, and the callback SP (top−8 on x86-64,
+16-byte-aligned top on AArch64). Only `[top−16,top)` is written by the
+trampoline, including the x86-64 callback return word. The parent path does
+not change SP before its ordinary return or write callee-saved registers;
+x86-64 arithmetic flags and syscall scratch RCX/R11 are clobbered. AArch64
+before the callback uses flag-neutral instructions (excluding kernel effects).
+There is no cancellation window. Premises: Linux supplies the selected stack
+on the zero result and preserves the saved child words and parent continuation;
+stack and syscall pointer arguments are valid and their writes do not alias the
+trampoline saves; the callback obeys its ABI. Kernel, callback and public clone
+wrapper effects are not modeled. Changed spill/update, clone syscall number
+and branch displacement must give SAT and fail the actual artifact hash.
+
 ## TLS descriptor resolvers
 
 ```sh
