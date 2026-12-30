@@ -430,32 +430,50 @@ pub(super) unsafe fn find_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Extent
     None
 }
 
-#[cfg(not(target_arch = "aarch64"))]
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
+#[allow(clippy::manual_is_multiple_of)] // Verus reasons about the remainder directly.
 pub(super) unsafe fn find_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>)
     -> (found: Option<usize>)
     requires mv.shows(s, view), terminated(view)
     ensures last_match(view, c, found)
 {
-    let mut i = 0usize;
-    let mut last = None;
-    loop
-        invariant mv.shows(s, view), i <= view.len(), terminated(view), nonnul_prefix(view, i as int),
-                  final_before(view, c, i as int, last)
-        decreases view.len() - i
-    {
-        proof { within(view, usize::MAX, i); }
-        // SAFETY: i is proved to be an index of the readable C string view.
-        let b = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
-        if b == c { last = Some(i); }
-        proof { assert(final_before(view, c, i + 1, last)); }
-        if b == 0 {
-            proof { assert(last_match(view, c, last)); }
-            return last;
-        }
-        proof { assert(nonnul_prefix(view, i + 1)); }
-        i += 1;
+    let end = unsafe { length::<4, false>(s, usize::MAX, Tracked(mv), Ghost(view)) };
+    proof { assert(view[end as int] == 0); }
+    if c == 0 {
+        proof { assert(final_before(view, c, end + 1, Some(end))); }
+        return Some(end);
     }
+    let mut i = end;
+    while i > 0
+        invariant mv.shows(s, view), terminated(view), i <= end < view.len(),
+            view[end as int] == 0, nonnul_prefix(view, end as int),
+            forall |k: int| i <= k < end + 1 ==> #[trigger] view[k] != c,
+        decreases i
+    {
+        if i >= 16 && (s as usize).wrapping_add(i) % 16 == 0 {
+            let start = i - 16;
+            proof {
+                mv.bytes_of();
+                assert((s as usize).wrapping_add(start) % 16 == 0);
+                assert(((s as usize).wrapping_add(start) % 4096) % 16 == 0);
+                assert(nonnul_prefix(view, start as int));
+            }
+            // A first hit does not identify the last one. Skip only a complete miss.
+            let r = unsafe { quiet16::<true>(s, start, end, c, Tracked(mv), Ghost(view)) };
+            if r == 16 {
+                i = start;
+                continue;
+            }
+        }
+        i -= 1;
+        if unsafe { observe(s, i, Tracked(mv), Ghost(view)) } == c {
+            proof { assert(final_before(view, c, end + 1, Some(i))); }
+            return Some(i);
+        }
+    }
+    proof { assert(final_before(view, c, end + 1, None)); }
+    None
 }
 
 
