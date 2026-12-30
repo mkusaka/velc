@@ -158,19 +158,19 @@ spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
 }
 
 #[inline(always)]
-fn unpack(ends: &[u32], properties: &[Properties; 256], i: usize) -> (row: Row)
+fn unpack(ends: &[u32], properties: &[Properties; 256], i: usize) -> (row: Option<Row>)
     requires i < ends.len(),
-    ensures row == rows(ends@, properties@)[i as int],
+    ensures row == Some(rows(ends@, properties@)[i as int]),
 {
     let lo = if i == 0 { 0 } else {
-        let prev = ends[i-1];
+        let prev = *ends.get(i-1)?;
         assert(prev >> 8 < u32::MAX) by(bit_vector);
         (prev >> 8) + 1
     };
-    let end = ends[i];
+    let end = *ends.get(i)?;
     assert(end & 255u32 <= 255u32) by(bit_vector);
     let (mask, lower, upper) = properties[(end & 255) as usize];
-    (lo, end >> 8, mask, lower, upper)
+    Some((lo, end >> 8, mask, lower, upper))
 }
 
 spec fn found(t: Seq<Row>, c: u32, r: Option<(usize, Row)>) -> bool {
@@ -199,7 +199,7 @@ fn find(ends: &[u32], properties: &[Properties; 256], c: u32) -> (r: Option<(usi
  decreases high-low
  {
     let i=mid(low,high);
-    let row=unpack(ends, properties, i);
+    let row=unpack(ends, properties, i)?;
     let kind=route(c,row.0,row.1);
     if kind==0 {
        assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t[j]).0 by {
@@ -222,6 +222,8 @@ fn find(ends: &[u32], properties: &[Properties; 256], c: u32) -> (r: Option<(usi
  None
 }
 }
+// All the class predicates and case mappings use the same interval search.
+#[inline(never)]
 fn lookup(c: u32) -> Option<Row> {
     find(&PACKED.ends, &PACKED.properties, c).map(|(_, row)| row)
 }
