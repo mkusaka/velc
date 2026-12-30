@@ -7,6 +7,7 @@
 
 /* A half-ulp prefix with a nonzero tail, at 99, 100 and 101 input units. */
 #define TEN "0000000000"
+#define ZEROS TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN
 #define MID "1.000000000000000000054210108624275221700372640043497085571289062"
 #define HEX_HEAD "0x1.0000000000000001" TEN TEN TEN TEN TEN TEN TEN "00000"
 static const char *marked[] = {
@@ -28,7 +29,9 @@ static const char *marked[] = {
     "-" MID "49999999999999999999999999999999999999999999999|!",
     "-" MID "5" TEN TEN TEN TEN "000000|!", "-" MID "5" TEN TEN TEN TEN "000001|!",
     /* Short power, padded input and a late nonzero after the prefix. */
-    "1e300|!", "36893488147419103232." TEN TEN TEN TEN TEN TEN TEN TEN TEN "1|!"
+    "1e300|!", "36893488147419103232." TEN TEN TEN TEN TEN TEN TEN TEN TEN "1|!",
+    /* Equal floors: only the final decimal digit changes the inexact flag. */
+    "1." ZEROS "0|!", "1." ZEROS "1|!", "-1." ZEROS "0|!", "-1." ZEROS "1|!"
 };
 static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 
