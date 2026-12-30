@@ -45,10 +45,11 @@ flux)
     cargo flux --version
     end; start subset
     cd probe
+    printf '\n[package.metadata.flux]\nenabled = true\ncheck-overflow = "strict"\n' >> Cargo.toml
     cargo flux
     end; start control
     python3 -c 'from pathlib import Path; p=Path("src/lib.rs"); p.write_text(p.read_text().replace("i < bytes.len()", "i <= bytes.len()"))'
-    reason='index.*(bound|range)|assertion.*bounds'
+    reason='out-of-bounds access|assertion.*bounds'
     wrong cargo flux
     ;;
 prusti)
@@ -58,6 +59,7 @@ prusti)
     rustc_wrapper=$(find "$tmp/prusti" -name prusti-rustc -type f -print -quit)
     test -n "$rustc_wrapper"
     export JAVA_HOME=${JAVA_HOME_17_X64:-${JAVA_HOME:?}}
+    rustup toolchain install nightly-2026-08-15 --profile minimal --component rustc-dev --no-self-update
     end; start subset
     "$rustc_wrapper" --edition=2021 --crate-type=lib probe/src/lib.rs
     end; start control
@@ -80,7 +82,7 @@ aeneas|hax)
         mkdir aeneas
         tar xzf aeneas.tgz -C aeneas
         aeneas/aeneas -version
-        aeneas/charon --version
+        aeneas/charon --help
     fi
     end; start extraction
     cd probe
@@ -104,6 +106,7 @@ aeneas|hax)
     ;;
 creusot)
     apt opam libgmp-dev pkg-config bubblewrap
+    opam init --bare -y
     archive https://codeload.github.com/creusot-rs/creusot/tar.gz/bd2a1c60706e73bbf0ab720f2399467d5d22ec8c \
         34f0f0431ca88ce646d3c80a6f3ae5a4c1db0b35b852aa7db27b2b6ab5d3a079 creusot.tgz
     mkdir creusot
@@ -112,7 +115,7 @@ creusot)
     end; start subset
     cd probe
     cp "$tmp/creusot/why3find.json" .
-    printf '\n[dependencies]\ncreusot-std = { path = "../creusot/creusot-std" }\n' >> Cargo.toml
+    printf '\n[dependencies]\ncreusot-std = { path = "../creusot/creusot-std", default-features = false, features = ["creusot-deps"] }\n' >> Cargo.toml
     python3 - <<'PY'
 from pathlib import Path
 p = Path('src/lib.rs')
@@ -129,7 +132,8 @@ refinedrust)
     apt nix-bin
     repo refinedrust https://gitlab.mpi-sws.org/lgaeher/refinedrust-dev.git 16087d8b56d59b745c459b4b2583a366f667af9c
     cd refinedrust
-    sudo nix --extra-experimental-features 'nix-command flakes' build --cores 4 --max-jobs 1 --no-write-lock-file .#frontend .#refinedrust .#stdlib
+    sudo nix --extra-experimental-features 'nix-command flakes' --option build-users-group '' \
+        build --cores 4 --max-jobs 1 --no-write-lock-file .#frontend .#refinedrust .#stdlib
     ;;
 gillian-rust)
     archive https://codeload.github.com/GillianPlatform/gillian-rust/tar.gz/83d739e83034d71162fb66b569041cf301123df7 \
