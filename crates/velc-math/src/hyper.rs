@@ -66,6 +66,7 @@ fn tanh_route(h:u32,f:bool)->(r:u8)
     if h>d {4} else if h>c {3} else if h>b {2} else if h>=a {1} else {0}
 }
 // The two positive-multiplier tanh routes supply finite normal magnitudes below 21.
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 #[inline(always)]
 fn twice_normal64(bits:u64)->(scaled:u64)
     requires 0 < bits>>52 < 2046,
@@ -190,11 +191,17 @@ pub fn tanh(x: f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
             d(-t, a(t, 2.0))
         }
         2 => {
+            #[cfg(target_arch = "x86_64")]
             let t = expm1(f64::from_bits(twice_normal64(b)));
+            #[cfg(target_arch = "aarch64")]
+            let t = expm1(m(2.0, x));
             d(t, a(t, 2.0))
         }
         3 => {
+            #[cfg(target_arch = "x86_64")]
             let t = expm1(f64::from_bits(twice_normal64(b)));
+            #[cfg(target_arch = "aarch64")]
+            let t = expm1(m(2.0, x));
             s(1.0, d(2.0, a(t, 2.0)))
         }
         _ => s(1.0, d(0.0, x)),
