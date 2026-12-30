@@ -1,15 +1,19 @@
 ------------------------------- MODULE Fork -------------------------------
 EXTENDS Integers, Sequences
 
-\* @type: Str;
-CONSTANT Fault
+CONSTANT
+    \* @type: Str;
+    Fault
+FaultNone == Fault = "None"
+FaultForward == Fault = "PrepareForward"
 
 \* One transition system per fork return branch. The parent and child share
 \* the same prefixes up to Copy; after Copy neither uses the other's state.
-\* @type: {pc: Str, held: Seq(Str), mask: Int, result: Str, repaired: Bool,
-\*         worker: Int, registered: Int, snap: Int, duringPrepare: Bool,
-\*         prepare: Seq(Int), after: Seq(Int)};
-VARIABLE s
+VARIABLE
+    (* @type: {pc: Str, held: Seq(Str), mask: Int, result: Str, repaired: Bool,
+              worker: Int, registered: Int, snap: Int, duringPrepare: Bool,
+              prepare: Seq(Int), after: Seq(Int)}; *)
+    s
 
 Gates == <<"ldso", "registry", "keys", "exit", "gettext", "random", "namedsem",
            "stdio", "syslog", "timezone", "mntent", "locale", "allocator">>
