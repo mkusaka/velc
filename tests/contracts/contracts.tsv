@@ -2,7 +2,7 @@ place	target	contract	check	why not
 crates/velc-accounts/src/records.rs:Line::bytes	common	e5ff35184979	accounts/line_bytes	
 crates/velc-accounts/src/records.rs:given	common	4168d55235a4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-aio/src/list.rs:begin	common	5748bbae36e4	aio/list_operations	
-crates/velc-aio/src/list.rs:delegate	common	2f4d9ca8da06	aio/batch_threads	
+crates/velc-aio/src/list.rs:delegate	common	cf486e55d0d4	aio/batch_threads	
 crates/velc-aio/src/list.rs:notify	common	6fa5db0c6955	aio/list_notices	
 crates/velc-aio/src/list.rs:obtain	common	3e9082c0033c	aio/batch_blocks	
 crates/velc-aio/src/list.rs:outcome	common	a4fba39ad487	aio/list_operations	
