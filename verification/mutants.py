@@ -187,7 +187,21 @@ ROWS = [
     ("stdio", "stream_lock.rs", "contend", "park(a, 128,", "park(a, 0,"),
     ("stdio", "stream_lock.rs", "abandon", "a, ENDED,", "a, 0,"),
     ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
-    ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
+    ("stdio", "stream_lock.rs", "try_own", "if got {", "if !got {"),
+    ("stdio", "stream_lock.rs", None, "", """fn without_ownership(a: &Lock) {
+    let Tracked(inv) = live_marked(&a.owner);
+    let Tracked(share) = arrive(Tracked(inv));
+    a.return_key(Key(Tracked(Opened { inv, share })));
+}"""),
+    ("stdio", "stream_lock.rs", None, "", """fn other_stream(a: &Lock, b: &Lock) {
+    let key = a.own(1, 0);
+    b.return_key(key);
+}"""),
+    ("stdio", "stream_lock.rs", None, "", """fn after_release(a: &Lock) {
+    let key = a.own(1, 0);
+    a.return_key(key);
+    a.return_key(key);
+}"""),
     ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share))", "Tracked(share)"),
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
