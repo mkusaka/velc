@@ -73,7 +73,7 @@ impl Mode {
 }
 
 /// Records `pos` for the tags that are kept.
-#[inline(always)]
+#[inline(never)]
 pub fn stamp(row: &mut [isize], tags: Range, pool: &[u32], pos: isize) {
     for &tag in tags.of(pool) {
         if let Some(offset) = row.get_mut(tag as usize) {

@@ -1772,6 +1772,8 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
     ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
+    ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
+    ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
     ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
@@ -2006,6 +2008,8 @@ ROWS = [
     ("regex", "object.rs", "take", "        ptr_mut_write(opaque, Tracked(&mut field), core::ptr::null_mut());\n", ""),
     ("regex", "object.rs", "take", "if at.addr() == 0 {", "if at.addr() == 1 {"),
     ("regex", "object.rs", "free", "let at = self.at;", "let at = self.at.with_addr(0);"),
+    ("regex", "object.rs", "free", "let _ = ptr_mut_read(at, Tracked(&mut value));",
+     "let _ = ptr_mut_read(at, Tracked(&mut value)); let _ = ptr_mut_read(at, Tracked(&mut value));"),
     ("regex", "object.rs", "value", "ptr_ref(at,", "ptr_ref(at.with_addr(0),"),
     # The arrays of the caller.
     ("regex", "room.rs", "set", "if i >= self.n {", "if i > self.n {"),

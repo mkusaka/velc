@@ -7,7 +7,11 @@ The musl changelog records character class/case data updated to Unicode
 observable, not a claim to implement every property of that Unicode release.
 The oracle result and run-length-compressed source are reproduced by
 MUSL_CC=... python3 generate.py --check. The result rows are a complete,
-strictly ordered partition of 0..0x10ffff by construction.
+strictly ordered partition of 0..0x10ffff by construction. At compile time
+we store each interval's inclusive end and an index into shared mask and
+case-delta triples in one word. The compiler checks adjacency and exact
+reconstruction of every row. Verus checks the decoder and the binary
+search over the reconstructed rows.
 See integrated THIRD_PARTY_NOTICES.md for musl's MIT notice. No musl code,
 runtime, or shared library is linked into production.
 

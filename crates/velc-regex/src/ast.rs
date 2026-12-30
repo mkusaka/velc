@@ -106,6 +106,8 @@ impl Ast {
         Ok(id)
     }
 
+    // Share the node allocation paths across parsing, tagging and expansion.
+    #[inline(never)]
     pub fn literal(&mut self, min: i32, max: i32, position: i32) -> Result<NodeId, i32> {
         self.add(Kind::Literal(Literal::new(min, max, position)), 0)
     }
@@ -114,11 +116,13 @@ impl Ast {
         self.literal(EMPTY, -1, -1)
     }
 
+    #[inline(never)]
     pub fn iter(&mut self, arg: NodeId, min: i32, max: i32) -> Result<NodeId, i32> {
         let submatches = self.get(arg)?.submatches;
         self.add(Kind::Iter { arg, min, max }, submatches)
     }
 
+    #[inline(never)]
     pub fn cat(&mut self, left: Option<NodeId>, right: NodeId) -> Result<NodeId, i32> {
         self.join(Kind::Cat, left, right)
     }

@@ -125,7 +125,8 @@ def main():
         chunks = {(key, first): pool.submit(patterns, program, a.seed, first, min(size, a.patterns - first))
                   for first in range(0, a.patterns, size) for key, program in cases.items()}
         limits = {(key, n): pool.submit(limit, program, n) for n in range(LIMITS) for key, program in cases.items()}
-        alone = {name: {key: pool.submit(output, program, []) for key, program in build(work, a.musl, a.velc, name).items()}
+        alone = {name: {key: pool.submit(output, program, ["velc"] if name == "memory" and key[1] == "velc" else [])
+                        for key, program in build(work, a.musl, a.velc, name).items()}
                  for name in ("memory", "blocks", "edges")}
         for mode in ("static", "dynamic"):
             tally = report[f"{mode} table"] = {"match": 0, "wide": 0, "unjudged": 0, "different": 0}
