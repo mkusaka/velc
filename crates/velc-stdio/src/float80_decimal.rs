@@ -8,7 +8,6 @@ use super::float_fmt::{raise_hex_flags_masked, round_up, rounding};
 use super::format_grammar::{ALT, LEFT, PLUS, SPACE, ZERO};
 use super::sink::Out;
 use super::stdio::{Significand, Spec};
-use core::cell::Cell;
 use vstd::prelude::*;
 
 // The shortest nonzero long double has 11514 decimal digits before its last
@@ -442,12 +441,7 @@ impl<'a> Decimal<'a> {
             usize::from(first != 0)
         };
         if count > self.limbs.len() - self.z {
-            for to in 0..self.z - self.a {
-                *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
-            }
-            self.r -= self.a as i32;
-            self.z -= self.a;
-            self.a = 0;
+            self.compact()?;
         }
         if count != 0 {
             *self.limbs.get_mut(self.z)? = first;
@@ -456,6 +450,16 @@ impl<'a> Decimal<'a> {
             *self.limbs.get_mut(self.z + 1)? = second;
         }
         self.z += count;
+        Some(())
+    }
+    #[cold]
+    fn compact(&mut self) -> Option<()> {
+        for to in 0..self.z - self.a {
+            *self.limbs.get_mut(to)? = *self.limbs.get(self.a + to)?;
+        }
+        self.r -= self.a as i32;
+        self.z -= self.a;
+        self.a = 0;
         Some(())
     }
     fn trim(&mut self) {
@@ -517,20 +521,7 @@ impl<'a> Decimal<'a> {
         }
         places
     }
-    /// The digit `at` places after the first decimal, or before it. `last`
-    /// is the limb of the previous call after the position of its first digit.
-    fn digit(&self, last: &(Cell<i32>, Cell<[u8; 9]>), at: i32) -> u8 {
-        let (first, text) = last;
-        let digits = text.as_array_of_cells();
-        if let Some(digit) = digits.get(at.wrapping_sub(first.get()) as u32 as usize) {
-            return digit.get();
-        }
-        let place = at.rem_euclid(9);
-        first.set(at - place);
-        text.set(limb_text(self.limb(self.r + 1 + at.div_euclid(9))));
-        digits.get(place as usize).map_or(b'0', Cell::get)
-    }
-    /// Write `n` digits from position `at` on, as counted by `digit`.
+    /// Write `n` digits from position `at` relative to the radix point.
     fn emit(&self, out: &mut Out<'_>, at: i32, mut n: usize) -> Result<(), i32> {
         let mut limb = self.r + 1 + at.div_euclid(9);
         let mut skip = at.rem_euclid(9) as usize;
@@ -663,7 +654,7 @@ fn decimal(
     if zero {
         out.repeat(b'0', pad)?;
     }
-    // Position of the first decimal printed, as counted by `digit`.
+    // Position of the first fractional digit relative to the original radix point.
     let first = if sci { -exp } else { 0 };
     if out.is_stream() {
         let shape = super::fragments::Shape {
@@ -674,9 +665,13 @@ fn decimal(
             top,
             exponent: sci.then_some(exp),
         };
-        let last = (Cell::new(i32::MIN), Cell::new([0; 9]));
-        super::fragments::decimal(out, &shape, &|i| {
-            d.digit(&last, first - whole as i32 + i as i32)
+        let mut at = first - whole as i32;
+        super::fragments::decimal(out, &shape, |out, n| {
+            // Each stream piece lies in one limb, even across a scientific radix point.
+            let skip = at.rem_euclid(9) as usize;
+            let text = limb_text(d.limb(d.r + 1 + at.div_euclid(9)));
+            at += n as i32;
+            out.bytes(text.get(skip..skip + n).ok_or(EOVERFLOW)?)
         })?;
     } else {
         d.emit(out, first - whole as i32, whole)?;

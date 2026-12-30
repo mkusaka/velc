@@ -102,11 +102,10 @@ fn decfloat<S: Source>(number: Decimal<S>, bits: i32, emin: i32, sign: i32, pok:
 
     let mut value = u128::from(words[0]);
     if used > WORD_DIGITS {
-        let unit = if used == 2 * WORD_DIGITS {
-            10u64.pow(WORD_DIGITS)
-        } else {
-            10u64.pow(used - WORD_DIGITS)
-        };
+        let mut unit = 1u64;
+        for _ in WORD_DIGITS..used {
+            unit *= 10;
+        }
         value = value * u128::from(unit) + u128::from(words[1]);
     }
     let power = point - i64::from(used);
@@ -227,7 +226,6 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, po
 }
 
 /// The value of a hexadecimal number.
-#[cold]
 fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
     let emax = -emin - bits + 3;
     let normal = emin + bits - 1;
