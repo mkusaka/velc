@@ -8319,7 +8319,7 @@
     ],
     "classification": "checked-logic",
     "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",
-    "trust": "C caller extent/read adapter and wchar representation; observed width table.",
+    "trust": "For positive n the C caller lends the initialized wide prefix through zero or n; zero needs no extent. Native wchar representation and observed width table.",
     "remaining": "Raw pointer ownership and out-of-range C int equivalence not claimed."
   },
   {
@@ -9546,7 +9546,7 @@
       "thread_meta::pthread_getcpuclockid",
       "thread_meta::thread_cpu_clock"
     ],
-    "property": "Exact native per-thread CPU clock numeric packing modulo 32 bits.",
+    "property": "thread_cpu_clock proves exact native numeric packing modulo 32 bits. The entry proves a zero return and an initialized output with the thread-clock tag; the native smoke test checks the exact self and other thread IDs.",
     "trust": "Valid unjoined pthread TCB lifetime, tid snapshot and writable output permissions; task clock owned by kernel.",
     "remaining": "Clock IDs can become stale after thread exit; no lifetime pinning or cross-process clock access claim."
   },
@@ -10967,7 +10967,6 @@
       "if_indextoname",
       "ioperm",
       "iopl",
-      "issetugid",
       "mq_notify",
       "setegid",
       "seteuid",
@@ -10981,6 +10980,14 @@
     "property": "No machine-checked logic is claimed.",
     "trust": "The whole function; it is only tested.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["issetugid"],
+    "classification": "checked-logic",
+    "anchors": ["sysadmin::issetugid"],
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "trust": "The startup auxiliary vector and its kernel and loader origin.",
+    "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
   {
     "symbols": [

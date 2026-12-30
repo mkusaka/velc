@@ -129,15 +129,19 @@ unsafe fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a
 }
 
 /// # Safety
-/// `p` is a wide string, or has n elements with a value. Nobody changes them during the call.
+/// For positive `n`, the caller lends initialized, unchanged elements through
+/// the first zero or `n`, whichever comes first. For zero, no storage is needed.
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn wcswidth(p: *const i32, n: usize,
-    Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>) -> (r: i32)
-    requires ma.shows(p,a), super::z(a,n),
-    ensures columns_of(a,n,r), n==0 ==> r==0,
+    Tracked(ma): Tracked<Option<&Extent<i32>>>, Ghost(a): Ghost<Seq<i32>>) -> (r: i32)
+    requires n != 0 ==> ma is Some && ma->0.shows(p,a) && super::z(a,n),
+    ensures n != 0 ==> columns_of(a,n,r), n == 0 ==> r == 0,
 {
-    unsafe { columns(p, n, Tracked(ma), Ghost(a)) }
+    if n == 0 { return 0; }
+    unsafe { columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) }
 }
 }
+
+const _: () = assert!(core::mem::size_of::<Tracked<Option<&Extent<i32>>>>() == 0);

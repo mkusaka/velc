@@ -94,7 +94,7 @@ const _: () = assert!(
     size_of::<Barrier>() == 32
         && align_of::<Barrier>() == 8
         && offset_of!(Barrier, limit_minus_one) == 8
-        && size_of::<Tracked<&mut PointsTo<[u32; 8]>>>() == 0
+        && size_of::<Tracked<&mut Option<PointsTo<[u32; 8]>>>>() == 0
         && size_of::<Option<&u32>>() == size_of::<*const u32>()
         && size_of::<AtomicU32>() == 4
         && size_of::<Cleanup>() == 24
@@ -718,15 +718,19 @@ fn gate_unlock(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(s
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count: u32,
-    Tracked(slot): Tracked<&mut PointsTo<[u32; 8]>>) -> (r: i32)
-    requires old(slot).ptr() == p, p@.addr % 8 == 0,
+    Tracked(slot): Tracked<&mut Option<PointsTo<[u32; 8]>>>) -> (r: i32)
+    requires ({
+        let attr = match a { Some(x) => *x, None => 0u32 };
+        1 <= count <= 0x7fffffff && (attr == 0 || attr == 0x80000000) ==>
+            *old(slot) is Some && old(slot)->0.ptr() == p && p@.addr % 8 == 0
+    }),
     ensures
-        final(slot).ptr() == p,
         r != 0 ==> *final(slot) == *old(slot),
         ({
             let attr = match a { Some(x) => *x, None => 0u32 };
             if 1 <= count <= 0x7fffffff && (attr == 0 || attr == 0x80000000) {
-                r == 0 && final(slot).is_init() && final(slot).value()@ ==
+                r == 0 && *final(slot) is Some && final(slot)->0.ptr() == p &&
+                    final(slot)->0.is_init() && final(slot)->0.value()@ ==
                     seq![0u32, 0, (count - 1 + attr) as u32, 0, 0, 0, 0, 0]
             } else { r == 22 }
         }),
@@ -735,7 +739,7 @@ pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count:
     let Some(limit) = barrier_limit(count, attr) else {
         return 22;
     };
-    ptr_mut_write(p, Tracked(slot), [0, 0, limit, 0, 0, 0, 0, 0]);
+    ptr_mut_write(p, Tracked(slot.tracked_borrow_mut()), [0, 0, limit, 0, 0, 0, 0]);
     0
 }
 }
