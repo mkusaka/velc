@@ -430,8 +430,22 @@
   {
     "symbols": [
       "strcpy",
+      "stpcpy"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::strcpy",
+      "strings::stpcpy",
+      "strings::verified_copy::copy_string",
+      "strings::verified_scan::byte_position"
+    ],
+    "property": "Copy through the first zero, preserve every later byte and return the destination or its zero with destination provenance.",
+    "trust": "Caller extents, erased arguments, volatile accesses, block masks and Arm copy windows.",
+    "remaining": "Refine raw access and machine masks and check the weak alias at link time."
+  },
+  {
+    "symbols": [
       "strncpy",
-      "stpcpy",
       "stpncpy"
     ],
     "classification": "checked-logic",

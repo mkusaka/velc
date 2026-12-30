@@ -172,6 +172,8 @@ def main():
             if name in FIXED:
                 return FIXED[name], one_side(work, "velc", a.velc, name), 0
             left, right = one_side(work, "musl", a.musl / "lib", name), one_side(work, "velc", a.velc, name)
+            if name == "names":  # Never retry away a terminal mismatch.
+                return left, right, 0
             for again in range(4):
                 if left == right:
                     return left, right, again
