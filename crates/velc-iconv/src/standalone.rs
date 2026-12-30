@@ -195,11 +195,13 @@ fn single_byte(a:u8,mode:u8,page:Option<&[u16;256]>)->(r:Option<u16>)
              None => r==if mode==LATIN1 || (mode==ASCII && a<128) || a==0 {Some(a as u16)} else {None},
          }
 {
- let c=match page {
-     Some(table)=>table[a as usize],
-     None=>if mode==LATIN1 || (mode==ASCII && a<128) {a as u16} else {0},
- };
- if (c==0 && a!=0) || !scalar(c as u32) {None} else {Some(c)}
+ match page {
+     Some(table)=>{
+         let c=table[a as usize];
+         if (c==0 && a!=0) || !scalar(c as u32) {None} else {Some(c)}
+     },
+     None=>if mode==LATIN1 || (mode==ASCII && a<128) || a==0 {Some(a as u16)} else {None},
+ }
 }
 #[inline(always)]
 fn direct(c:u16,left:usize,room:usize)->(r:Option<([u8;4],usize,usize,usize)>)
