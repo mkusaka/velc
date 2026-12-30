@@ -313,7 +313,12 @@ pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<
     {
         let ghost original = md.image();
         let ghost stop = choose |k: int| 0 <= k < src.len() && k < original.len() && #[trigger] src[k] == 0;
-        let mut i = 0usize;
+        // A fixed first group lets short strings finish without alignment tests.
+        let first = 4usize;
+        proof { assert(accessible(src, original, first)); }
+        let mut i = unsafe { copy(d, s, first, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
+        proof { if stop < i { assert(src[stop] != 0); } }
+        if i < first { return i; }
         loop
             invariant ms.shows(s, src), md.start() == d, md.image().len() == original.len(),
                 original == old(md).image(), i <= stop < src.len() <= isize::MAX,
