@@ -139,7 +139,7 @@ case $scope in
         wrong scanf_width_spec 'w == 214748364 && d >= 7' 'w == 214748364 && d >= 8' '#[prusti_contracts::ensures((result == i32::MAX'
         ;;
     readers)
-        wrong fnmatch_closing_body 'observed(p,j+1)==93' 'observed(p,j+1)==94' '#[prusti_contracts::ensures(result < p.len()'
+        wrong fnmatch_closing_body 'observed(p,j+1)==93' 'observed(p,j+1)==94' 'body_invariant!(forall(|q: usize| start <= q && q < j' 'loop invariant'
         wrong tz_skip_spec 'else { i+1 })' 'else { i })' '#[prusti_contracts::ensures(result == if i == s.len()'
         wrong tzif_kind_spec 'result == b[l.ids0+k] as usize' 'result == b[l.ids0+k] as usize + 1' '#[prusti_contracts::ensures(result == b[l.ids0+k]'
         wrong catalog_records_body 'count<=cap' 'count<cap' '#[prusti_contracts::ensures(result == (start as u128'

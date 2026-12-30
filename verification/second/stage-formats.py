@@ -25,7 +25,7 @@ loops = {
     ),
     'exponent_digits': (
         r'(while p<s.len\(\)\s*\{)',
-        'start <= p && p <= s.len()',
+        'start <= p && p < s.len()',
         'forall(|q: usize| start <= q && q < p && q < s.len() ==> b\'0\' <= s[q] && s[q] <= b\'9\')',
         '0 <= v && v <= CAP && v == magnitude(s, start, p)',
     ),
