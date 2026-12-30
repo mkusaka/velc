@@ -102,8 +102,7 @@ fn low32(n:i64)->(o:i64)
     ensures o==wrapped(n as int), int_ok(o as int), (n as int-o as int)%4294967296==0,
         int_ok(n as int) ==> o==n,
 {
-    let (_,r)=floor_pair(n,4294967296);
-    if r>2147483647 {r-4294967296} else {r}
+    n as i32 as i64
 }
 
 proof fn next_digit(f:int,n:int,d:int)
