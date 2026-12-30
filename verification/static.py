@@ -318,7 +318,7 @@ conjured = {
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("sync", "standalone"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("base", "heap"): 1, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 3, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("alloc", "allocator"): 1, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("base", "caller"): 7, ("base", "auxv"): 2, ("base", "environment"): 2, ("scan", "text"): 2, ("bytes", "dup"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
@@ -589,8 +589,8 @@ crate_words = {
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
-    "velc-alloc/src/allocator.rs": {"unsafe": 28, "extern": 12, "verifier::external_body": 4, "uninterp": 1, "assume_new": 3,
-                                    "verifier::assume_unsupported_attributes": 2, "export_name": 10, "link_section": 1},
+    "velc-alloc/src/allocator.rs": {"unsafe": 28, "extern": 12, "verifier::external_body": 4, "uninterp": 1, "assume_new": 1,
+                                    "verifier::assume_unsupported_attributes": 4, "export_name": 10, "link_section": 1},
     "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
     "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock
     "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1, "link_name": 2},  # public aliases and private calls
@@ -665,7 +665,7 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
          "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
          "allocator::obtain allocator::allocate allocator::allocate_zeroed allocator::retire allocator::block_for allocator::zeros "
-         "allocator::aligned_block allocator::malloc allocator::free pool::Right::lend pool::Right::knows pool::Right::accept pool::slot_fits "
+         "allocator::aligned_block allocator::malloc allocator::free allocator::realloc allocator::malloc_usable_size pool::Right::lend pool::Right::knows pool::Right::accept pool::slot_fits "
          "pool::State::empty pool::State::take pool::State::put pool::Class::new pool::Class::configured pool::Class::acquire "
          "pool::Class::release pool::fresh pool::publish pool::save_hint pool::acquire pool::search resize_tx::capacity resize_tx::keep_in_place "
          "resize_tx::grown_extent resize_tx::grow resize_tx::retire_moved resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
@@ -686,7 +686,7 @@ crate_proofs = {**{("velc-thread", m): (132, ATTRIBUTES + " jump::mask_route jum
                 ("velc-base", "x86_64"): (141, ERRNO + " alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
-                ("velc-alloc", "aarch64"): (125, ALLOC), ("velc-alloc", "x86_64"): (125, ALLOC),
+                ("velc-alloc", "aarch64"): (127, ALLOC), ("velc-alloc", "x86_64"): (127, ALLOC),
                 ("velc-bytes", "aarch64"): (45, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (61, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 ("velc-math", "aarch64"): (254, MATH),
@@ -862,14 +862,14 @@ def check_file(owner, path, prefix):
     marker = "verifier::assume_unsupported_attributes"
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
-        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub (?:unsafe )?extern "C" )?fn (\w+)', source)
+        funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub(?:\(super\))? (?:unsafe )?extern "C" )?fn (\w+)', source)
         if owner in ("intparse", "wintparse", "sync", "wait") or (prefix, path.stem) == ("velc-c", "pthread"):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
             if any(label != name for label, name in pairs):
                 raise SystemExit(f"entry section/name mismatch: {path}")
             funcs = [name for _, name in pairs]
         exports = {
-            "velc-alloc": "malloc free",
+            "velc-alloc": "malloc free realloc malloc_usable_size",
             "velc-c": {"setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy",

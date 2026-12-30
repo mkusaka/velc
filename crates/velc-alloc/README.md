@@ -62,10 +62,13 @@ exists at run time.
 Not proven: the lock proves that it has one owner, but does not give the right
 to the state behind it, so `open` in `guarded.rs` states that, for who has the key of the lock; the same holds for the two
 places that hand a mapping or a class to another thread (`Drawer`, `Berth`), of
-which `verification/orders.py` searches the orders. The walk over all locks
-for fork, `calloc` with the `malloc` of the program, and the functions with a
-C name, which only pass their arguments on, are ordinary Rust. That a pointer
-given to `free` is a live block is the promise of the caller. A wrong pointer
+which `verification/orders.py` searches the orders. The entries for `malloc`, `free`, `realloc` and `malloc_usable_size` are
+checked with erased arguments: `realloc` updates the caller's block on success
+and leaves it alone on failure; the size query only borrows it. The walk over
+all locks for fork and the other entries are ordinary Rust. They test for
+replacement or call a public, replaceable name without a verified contract
+for that call. That a pointer given to `free` is a live block is the promise
+of the caller. A wrong pointer
 is not found out: only an address that is no slot of the class is ignored, but
 the header in front of the pointer is believed and a second `free` is not
 noticed. The promises of the kernel and the caller are A1 to A9 in the

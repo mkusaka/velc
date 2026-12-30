@@ -14,7 +14,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
-    "crates/velc-alloc/src/allocator.rs": "malloc free",
+    "crates/velc-alloc/src/allocator.rs": "malloc free realloc malloc_usable_size",
     "crates/velc-rt/src/lib.rs": "__errno_location __velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-string/src/width.rs": "wcwidth",
@@ -409,6 +409,8 @@ def inspect(path, data):
                 '#[unsafe(export_name = "__velc_stream_contended")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
+                '#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]',
+                '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
             if path in (
