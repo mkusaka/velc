@@ -630,8 +630,12 @@ crates/velc-resolver/src/transport.rs:transfer	fuzz	tests/fuzz resolver	ok	aarch
 crates/velc-resolver/src/transport.rs:verdict	fuzz	tests/fuzz resolver	ok	aarch64 3/4 regions
 crates/velc-resolver/src/transport.rs:waiting	fuzz	tests/fuzz resolver	ok	aarch64 4/4 regions
 crates/velc-scan/src/item.rs:<Chars as Source>::back	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/item.rs:<Chars as Source>::bound	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/item.rs:<Chars as Source>::byte	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/item.rs:<Chars as Source>::consume	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/item.rs:<Chars as Source>::read	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
 crates/velc-scan/src/item.rs:Chars::new	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/item.rs:Item::decimal_field	fuzz	tests/fuzz scanf	ok	aarch64 13/18 regions
 crates/velc-scan/src/item.rs:Item::get	fuzz	tests/fuzz scanf	ok	aarch64 4/4 regions
 crates/velc-scan/src/item.rs:Item::new	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/item.rs:Item::open	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
@@ -641,6 +645,9 @@ crates/velc-scan/src/item.rs:Item::taken	fuzz	tests/fuzz scanf	ok	aarch64 1/1 re
 crates/velc-scan/src/item.rs:Item::unget	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
 crates/velc-scan/src/lib.rs:<Reader as Drop>::drop	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:<Reader as Source>::back	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/lib.rs:<Reader as Source>::bound	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/lib.rs:<Reader as Source>::byte	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
+crates/velc-scan/src/lib.rs:<Reader as Source>::consume	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:<Reader as Source>::read	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
 crates/velc-scan/src/lib.rs:Args::again	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:Args::next	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
@@ -660,10 +667,11 @@ crates/velc-scan/src/lib.rs:at	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
 crates/velc-scan/src/lib.rs:converted	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:decode	fuzz	tests/fuzz scanf	ok	aarch64 7/7 regions
 crates/velc-scan/src/lib.rs:decode_outcome	fuzz	tests/fuzz scanf	ok	aarch64 3/3 regions
-crates/velc-scan/src/lib.rs:directive	fuzz	tests/fuzz scanf	ok	aarch64 18/18 regions
+crates/velc-scan/src/lib.rs:directive	fuzz	tests/fuzz scanf	ok	aarch64 17/18 regions
 crates/velc-scan/src/lib.rs:errno	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:fail	fuzz	tests/fuzz scanf	ok	aarch64 3/3 regions
 crates/velc-scan/src/lib.rs:integer	fuzz	tests/fuzz scanf	ok	aarch64 16/17 regions
+crates/velc-scan/src/lib.rs:leading_decimal	fuzz	tests/fuzz scanf	ok	aarch64 5/8 regions
 crates/velc-scan/src/lib.rs:listed	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:modifier	fuzz	tests/fuzz scanf	ok	aarch64 9/9 regions
 crates/velc-scan/src/lib.rs:number	fuzz	tests/fuzz scanf	ok	aarch64 5/5 regions
@@ -672,7 +680,7 @@ crates/velc-scan/src/lib.rs:observed	fuzz	tests/fuzz scanf	ok	aarch64 2/2 region
 crates/velc-scan/src/lib.rs:promised	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-scan/src/lib.rs:radix	fuzz	tests/fuzz scanf	ok	aarch64 5/5 regions
 crates/velc-scan/src/lib.rs:run	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-scan/src/lib.rs:scan	fuzz	tests/fuzz scanf	ok	aarch64 30/31 regions
+crates/velc-scan/src/lib.rs:scan	fuzz	tests/fuzz scanf	ok	aarch64 35/38 regions
 crates/velc-scan/src/lib.rs:space	fuzz	tests/fuzz scanf	ok	aarch64 3/3 regions
 crates/velc-scan/src/lib.rs:store	fuzz	tests/fuzz scanf	ok	aarch64 6/6 regions
 crates/velc-scan/src/lib.rs:store_extended	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
@@ -1048,25 +1056,12 @@ crates/velc-stdio/src/stdio.rs:word	fuzz	tests/fuzz printf	ok	aarch64 2/3 region
 crates/velc-stdio/src/stdio.rs:write	fuzz	tests/fuzz printf	ok	aarch64 3/4 regions
 crates/velc-stdio/src/stream_lock.rs:<Guard as Drop>::drop	fuzz	tests/fuzz scanf	ok	aarch64 1/2 regions
 crates/velc-stdio/src/stream_lock.rs:<Guard as Drop>::drop	fuzz	tests/fuzz stream	ok	aarch64 1/2 regions
-crates/velc-stdio/src/stream_lock.rs:Lock::acquire	fuzz	tests/fuzz scanf	ok	aarch64 1/2 regions
-crates/velc-stdio/src/stream_lock.rs:Lock::free	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/stream_lock.rs:Lock::hold	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
 crates/velc-stdio/src/stream_lock.rs:Lock::hold	fuzz	tests/fuzz stream	ok	aarch64 2/2 regions
-crates/velc-stdio/src/stream_lock.rs:Lock::manual	fuzz	tests/fuzz scanf	ok	aarch64 2/3 regions
 crates/velc-stdio/src/stream_lock.rs:Lock::new	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/stream_lock.rs:Lock::new	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
-crates/velc-stdio/src/stream_lock.rs:Lock::own	fuzz	tests/fuzz scanf	ok	aarch64 3/3 regions
-crates/velc-stdio/src/stream_lock.rs:Lock::release	fuzz	tests/fuzz scanf	ok	aarch64 2/2 regions
-crates/velc-stdio/src/stream_lock.rs:Lock::release_current	fuzz	tests/fuzz scanf	ok	aarch64 2/3 regions
 crates/velc-stdio/src/stream_lock.rs:alone	fuzz	tests/fuzz scanf	ok	aarch64 1/2 regions
 crates/velc-stdio/src/stream_lock.rs:alone	fuzz	tests/fuzz stream	ok	aarch64 1/2 regions
-crates/velc-stdio/src/stream_lock.rs:attempt	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-stdio/src/stream_lock.rs:give_back	fuzz	tests/fuzz scanf	ok	aarch64 1/2 regions
-crates/velc-stdio/src/stream_lock.rs:note_threads	fuzz	tests/fuzz scanf	ok	aarch64 1/3 regions
-crates/velc-stdio/src/stream_lock.rs:owner_id	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-stdio/src/stream_lock.rs:remaining_depth	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-stdio/src/stream_lock.rs:tid	fuzz	tests/fuzz scanf	ok	aarch64 3/3 regions
-crates/velc-stdio/src/stream_lock.rs:wake_needed	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::buffer	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::buffer	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::capacity	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
