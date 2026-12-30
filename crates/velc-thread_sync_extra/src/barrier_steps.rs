@@ -1,4 +1,4 @@
-//! Projection of the round desk, its observed words, and its phase futex.
+//! Projection of the round desk, its observed words, and the phase and leaving futexes.
 use super::history::Model;
 use vstd::prelude::*;
 
@@ -14,11 +14,14 @@ pub ghost struct Cycle {
     pub pending: nat,
     pub phase_sleepers: nat,
     pub phase_woken: nat,
+    pub leaving_sleepers: nat,
+    pub leaving_debt: nat,
+    pub destroy_reads: nat,
 }
 
 pub open spec fn new_cycle(parties: nat, shared: bool) -> Cycle {
     Cycle { parties, shared, epoch: 0, arrived: 0, leaving: 0, entering: 0, pending: 0,
-        phase_sleepers: 0, phase_woken: 0 }
+        phase_sleepers: 0, phase_woken: 0, leaving_sleepers: 0, leaving_debt: 0, destroy_reads: 0 }
 }
 
 impl Model for Cycle {
@@ -52,7 +55,8 @@ pub open spec fn pin(a: Cycle, b: Cycle) -> bool {
 }
 
 pub open spec fn depart(a: Cycle, b: Cycle) -> bool {
-    a.pending == 0 && a.leaving > 0 && b == Cycle { leaving: (a.leaving - 1) as nat, ..a }
+    a.pending == 0 && a.leaving > 0 && b == Cycle { leaving: (a.leaving - 1) as nat,
+        leaving_debt: a.leaving_debt + if a.leaving == 1 { 1nat } else { 0 }, ..a }
 }
 
 /// A participant can park only until the phase of its round is published.
@@ -68,6 +72,27 @@ pub open spec fn phase_wake(a: Cycle, b: Cycle) -> bool {
     a.phase_woken < a.epoch && b == Cycle { phase_sleepers: 0, phase_woken: a.epoch, ..a }
 }
 
+pub open spec fn leaving_sleep(a: Cycle, b: Cycle) -> bool {
+    a.leaving > 0 && b == Cycle { leaving_sleepers: a.leaving_sleepers + 1, ..a }
+}
+
+pub open spec fn leaving_interrupt(a: Cycle, b: Cycle) -> bool {
+    a.leaving_sleepers > 0 && b == Cycle { leaving_sleepers: (a.leaving_sleepers - 1) as nat, ..a }
+}
+
+pub open spec fn leaving_wake(a: Cycle, b: Cycle) -> bool {
+    a.leaving_debt > 0 && b == Cycle { leaving_sleepers: 0, leaving_debt: (a.leaving_debt - 1) as nat, ..a }
+}
+
+/// The acquire may observe an earlier zero; it need not follow the last departure.
+pub open spec fn destroy_saw_zero(a: Cycle, b: Cycle) -> bool {
+    b == Cycle { destroy_reads: a.destroy_reads + 1, ..a }
+}
+
+pub open spec fn leaving_sound(s: Cycle) -> bool {
+    s.leaving == 0 && s.leaving_sleepers > 0 ==> s.leaving_debt > 0
+}
+
 pub open spec fn step(a: Cycle, b: Cycle) -> bool {
     ||| b == a
     ||| arrive(a, b)
@@ -79,6 +104,16 @@ pub open spec fn step(a: Cycle, b: Cycle) -> bool {
     ||| phase_sleep(a, b)
     ||| phase_interrupt(a, b)
     ||| phase_wake(a, b)
+    ||| leaving_sleep(a, b)
+    ||| leaving_interrupt(a, b)
+    ||| leaving_wake(a, b)
+    ||| destroy_saw_zero(a, b)
+}
+
+pub proof fn leaving_stays_sound(a: Cycle, b: Cycle)
+    requires leaving_sound(a), step(a, b),
+    ensures leaving_sound(b),
+{
 }
 
 }
