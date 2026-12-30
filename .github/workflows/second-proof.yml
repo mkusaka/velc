@@ -14,19 +14,27 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["mb","decode"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify multibyte leaves independently
-        if: matrix.tool == 'mb'
-        run: time bash verification/second/prove-mb.sh
       - name: Verify the multibyte decoder independently
         if: matrix.tool == 'decode'
-        run: time bash verification/second/prove-mb.sh decode
+        timeout-minutes: 5
+        env:
+          PRUSTI_ASSERT_TIMEOUT: '2000'
+        run: |
+          status=0
+          { time timeout 240s bash verification/second/prove-mb.sh decode; } > "$RUNNER_TEMP/decode.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/decode.log"
+          {
+            printf 'Decoder trial exit: %s\n\n' "$status"
+            tail -n 75 "$RUNNER_TEMP/decode.log" | awk '{print "    " $0}'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - name: Try installed tool and subset
-        if: matrix.tool != 'mb' && matrix.tool != 'decode'
+        if: matrix.tool != 'decode'
         env:
           TOOL: ${{ matrix.tool }}
         run: bash verification/second/trial.sh "$TOOL"

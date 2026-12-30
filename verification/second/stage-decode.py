@@ -23,7 +23,7 @@ if len(head.findall(proof)) != 1:
 invariant = (
     'prusti_contracts::body_invariant!(i <= n && i <= src.0.len());',
     'prusti_contracts::body_invariant!(i < n ==> i < src.0.len());',
-    'prusti_contracts::body_invariant!((i as u128) + (p.left as u128) <= 4);',
+    'prusti_contracts::body_invariant!(i <= 4 && (p.left as usize) <= 4-i);',
     'prusti_contracts::body_invariant!(p.left == 0 ==> i != 0);',
     'prusti_contracts::body_invariant!(n <= src.0.len() || (0 < src.0.len() && src.0[src.0.len()-1] == 0));',
 )
