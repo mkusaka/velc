@@ -457,7 +457,7 @@ crates/velc-wait/src/cond.rs:subtract_at	common	4186e649fa6f	wait/words_of_a_wai
 crates/velc-wait/src/gate.rs:live	common	e9094bc83753	wait/condition_edges	
 crates/velc-wait/src/normal.rs:address	common	a21dc4dfc6cf	wait/mutex_word	
 crates/velc-wait/src/normal.rs:forget	common	9fd8f990b09d	wait/robust_list wait/pi_forget	
-crates/velc-wait/src/normal.rs:live	common	c17b1c5133f4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-wait/src/normal.rs:live	common	412334903080		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-wait/src/normal.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-wait/src/normal.rs:swap_at	common	173a7a31582f	wait/mutex_word	
 crates/velc-wait/src/normal.rs:thread	common	7a038a693c86	wait/mutex_word	
