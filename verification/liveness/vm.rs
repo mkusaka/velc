@@ -1,5 +1,5 @@
-//! After the last new mapping pin, a demanded VM wait sees zero: existing pins
-//! leave, the last leave's wake is made, and a runnable wait observes the zero.
+//! After new mapping pins stop, a demand episode reaches a successful
+//! observation. The observation need not be of the final zero.
 use verus_temporal_logic::{action::*, defs::*, rules::*};
 use vstd::prelude::*;
 
@@ -49,29 +49,32 @@ spec fn wake() -> Action<Vm, (), ()> {
     }
 }
 
-spec fn read_zero() -> Action<Vm, (), ()> {
+spec fn read_zero(seen: nat) -> Action<Vm, (), ()> {
     Action {
-        precondition: |_: (), s: Vm| s.inside == 0 && s.asleep == 0,
+        precondition: |_: (), s: Vm| s.zero_reads == seen && s.inside == 0 && s.asleep == 0,
         transition: |_: (), s: Vm| (Vm { zero_reads: s.zero_reads + 1, ..s }, ()),
     }
 }
 
-proof fn actions_are_steps(a: Vm, b: Vm)
+proof fn actions_are_steps(a: Vm, b: Vm, seen: nat)
     ensures
         leave().forward(())(a, b) ==> vm_steps::leave(a, b),
         wake().forward(())(a, b) ==> vm_steps::wake(a, b),
-        read_zero().forward(())(a, b) ==> vm_steps::saw_zero(a, b),
+        read_zero(seen).forward(())(a, b) ==> vm_steps::saw_zero(a, b),
 {
 }
 
-/// Over a suffix with no new pins and a continuously pending wait, an active
-/// pin holder eventually leaves, a wake owed is made, and a runnable waiter
-/// eventually reads a continuously visible zero. This is aggregate fairness.
-pub closed spec fn quiescent_demand() -> TempPred<Vm> {
+/// The caller supplies continued demand from observation count `seen` until
+/// the first new successful observation. This is not a count of futex attempts.
+pub closed spec fn quiescent_demand(seen: nat) -> TempPred<Vm> {
     always(lift_action(steady()))
         .and(leave().weak_fairness(()))
         .and(wake().weak_fairness(()))
-        .and(read_zero().weak_fairness(()))
+        .and(read_zero(seen).weak_fairness(()))
+}
+
+pub open spec fn episode_start(k: nat, seen: nat) -> StatePred<Vm> {
+    |s: Vm| s.inside == k && s.zero_reads == seen
 }
 
 pub open spec fn held(k: nat, seen: nat) -> StatePred<Vm> {
@@ -89,9 +92,9 @@ spec fn ready(seen: nat) -> StatePred<Vm> {
 pub open spec fn observed_after(seen: nat) -> StatePred<Vm> { |s: Vm| s.zero_reads > seen }
 
 proof fn pins_drain(k: nat, seen: nat)
-    ensures quiescent_demand().entails(lift_state(held(k, seen)).leads_to(lift_state(held(0, seen)))),
+    ensures quiescent_demand(seen).entails(lift_state(held(k, seen)).leads_to(lift_state(held(0, seen)))),
 {
-    let spec = quiescent_demand();
+    let spec = quiescent_demand(seen);
     let p = |n: nat| lift_state(held(n, seen));
     assert forall|n: nat| #![trigger p(n)] n > 0 implies spec.entails(p(n).leads_to(p((n - 1) as nat))) by {
         assert(spec.entails(always(p(n).implies(lift_state(leave().pre(()))))));
@@ -102,9 +105,9 @@ proof fn pins_drain(k: nat, seen: nat)
 }
 
 proof fn awake_after_drain(seen: nat)
-    ensures quiescent_demand().entails(lift_state(held(0, seen)).leads_to(lift_state(ready(seen)))),
+    ensures quiescent_demand(seen).entails(lift_state(held(0, seen)).leads_to(lift_state(ready(seen)))),
 {
-    let spec = quiescent_demand();
+    let spec = quiescent_demand(seen);
     let from = lift_state(held(0, seen));
     let doomed = lift_state(sleeping(seen));
     let to = lift_state(ready(seen));
@@ -125,19 +128,77 @@ proof fn awake_after_drain(seen: nat)
     temp_pred_equality(from, doomed.or(to));
 }
 
-/// Some pending VM wait reaches its verified successful observation. From
-/// that observation the shipped `wait`/`wait_for` returns without retrying.
+/// Some pending VM wait reaches a verified successful observation. From it
+/// `wait`/`wait_for` returns without retrying, even if it observed an older zero.
 pub proof fn some_wait_clears(k: nat, seen: nat)
-    ensures quiescent_demand().entails(lift_state(held(k, seen)).leads_to(lift_state(observed_after(seen)))),
+    ensures quiescent_demand(seen).entails(lift_state(episode_start(k, seen)).leads_to(lift_state(observed_after(seen)))),
 {
-    let spec = quiescent_demand();
+    let spec = quiescent_demand(seen);
     let clear = lift_state(ready(seen));
-    assert(spec.entails(always(clear.implies(lift_state(read_zero().pre(()))))));
-    read_zero().wf1((), spec, steady(), ready(seen), observed_after(seen));
+    let goal = lift_state(observed_after(seen));
+    let pending = |s: Vm| ready(seen)(s) && s.zero_reads == seen;
+    let p = lift_state(pending);
+    assert(spec.entails(always(p.implies(lift_state(read_zero(seen).pre(()))))));
+    read_zero(seen).wf1((), spec, steady(), pending, observed_after(seen));
+    leads_to_self(goal);
+    or_leads_to(spec, p, goal, goal);
+    assert(spec.entails(always(clear.implies(p.or(goal)))));
+    always_implies_to_leads_to(spec, clear, p.or(goal));
+    leads_to_trans(spec, clear, p.or(goal), goal);
     pins_drain(k, seen);
     awake_after_drain(seen);
     leads_to_trans(spec, lift_state(held(k, seen)), lift_state(held(0, seen)), clear);
-    leads_to_trans(spec, lift_state(held(k, seen)), clear, lift_state(observed_after(seen)));
+    leads_to_trans(spec, lift_state(held(k, seen)), clear, goal);
+    let start = lift_state(episode_start(k, seen));
+    let initial = lift_state(held(k, seen));
+    assert(spec.entails(always(start.implies(initial))));
+    always_implies_to_leads_to(spec, start, initial);
+    leads_to_trans(spec, start, initial, goal);
+}
+
+/// An action that occurs at `when` and stays disabled thereafter meets WF.
+proof fn once_then_idle(e: Execution<Vm>, action: Action<Vm, (), ()>, when: nat)
+    requires
+        lift_action(action.forward(())).satisfied_by(e.suffix(when)),
+        forall|i: nat| i > when ==> !#[trigger] lift_state(action.pre(())).satisfied_by(e.suffix(i)),
+    ensures action.weak_fairness(()).satisfied_by(e),
+{
+    let enabled = lift_state(action.pre(()));
+    let occurs = lift_action(action.forward(()));
+    assert forall|i: nat| #[trigger] always(enabled).implies(eventually(occurs)).satisfied_by(e.suffix(i)) by {
+        if i <= when {
+            let j = (when - i) as nat;
+            execution_equality(e.suffix(i).suffix(j), e.suffix(when));
+            assert(occurs.satisfied_by(e.suffix(i).suffix(j)));
+        } else {
+            execution_equality(e.suffix(i).suffix(0), e.suffix(i));
+            assert(!enabled.satisfied_by(e.suffix(i).suffix(0)));
+        }
+    }
+}
+
+/// One waiter can complete and then stutter forever without another demand.
+pub proof fn one_wait_can_finish()
+    ensures exists|e: Execution<Vm>| #[trigger] quiescent_demand(0).satisfied_by(e)
+        && episode_start(1, 0)(e.head())
+        && (forall|i: nat| i >= 6 ==> (#[trigger] (e.nat_to_state)(i)).zero_reads == 1),
+{
+    let start = Vm { inside: 1, ..vm_steps::empty() };
+    let counted = Vm { waiting: 1, ..start };
+    let sleeping = Vm { asleep: 1, ..counted };
+    let released = Vm { inside: 0, debt: 1, ..sleeping };
+    let awake = Vm { asleep: 0, debt: 0, ..released };
+    let uncounted = vm_steps::empty();
+    let done = Vm { zero_reads: 1, ..uncounted };
+    let e = Execution { nat_to_state: |i: nat|
+        if i == 0 { start } else if i == 1 { counted } else if i == 2 { sleeping }
+        else if i == 3 { released } else if i == 4 { awake } else if i == 5 { uncounted } else { done } };
+    assert forall|i: nat| #[trigger] lift_action(steady()).satisfied_by(e.suffix(i)) by {}
+    once_then_idle(e, leave(), 2);
+    once_then_idle(e, wake(), 3);
+    once_then_idle(e, read_zero(0), 5);
+    assert(quiescent_demand(0).satisfied_by(e));
+    assert forall|i: nat| i >= 6 implies (#[trigger] (e.nat_to_state)(i)).zero_reads == 1 by {}
 }
 
 }

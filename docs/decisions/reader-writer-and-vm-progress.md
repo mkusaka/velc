@@ -10,17 +10,21 @@ release forces a smaller count or an idle lock admits a caller.
 The proof also constructs a fair run in which one writer parks, then two
 readers alternately take and release the lock with counts `1, 2, 1, 2, …`.
 Every release sees another reader, so the writer never becomes eligible.
-In musl 1.2.6, `pthread_rwlock_tryrdlock.c` ignores the waiter bit for
-admission, `pthread_rwlock_trywrlock.c` requires zero, and
-`pthread_rwlock_unlock.c` does not wake at `2 → 1`. The same schedule
-works there. Aggregate progress is not individual reader or writer fairness.
+This witness is for a private velc lock. In musl 1.2.6,
+`pthread_rwlock_tryrdlock.c` ignores the waiter bit for admission,
+`pthread_rwlock_trywrlock.c` requires zero, and `pthread_rwlock_unlock.c`
+does not wake at `2 → 1`. The same schedule works there. Aggregate progress
+is not individual reader or writer fairness.
 
 For the VM gate, the existing lock invariant now records its projected
 counts and completion observations in `vm_steps.rs`; previously it had
-no shared temporal history. After arrivals stop, weak fairness drains
-existing pins, pays the last release's wake debt, and lets a runnable
-waiter observe the continuously visible zero. The proof tracks success
-of some pending wait, not thread identity or the following mapping call.
+no shared temporal history. After arrivals stop, weak fairness lets
+existing pins leave and pays wake debt. If an episode remains pending
+when the gate stays empty with no sleepers, some waiter succeeds.
+Observation fairness ends at the first new success; a one-wait trace
+then stutters forever. The proof tracks a successful observation, not
+thread identity, the order of the observation relative to the drain, or
+the following mapping call.
 If pins overlap forever, the count need not reach zero. `vmlock.c` in
 musl 1.2.6 waits for the same zero and permits the same overlap.
 
@@ -34,6 +38,14 @@ failed their corresponding obligations. The
 [base/head comparison](https://github.com/mkusaka/velc/actions/runs/52856706443)
 found identical `thread_sync_extra` and crate objects on both CPUs. These
 are unbounded temporal proofs, not measurements of scheduler fairness.
+
+Review rejected perpetual observation fairness: the one-wait stuttering
+proof refuses the wrong version that leaves observation enabled after
+success. The [corrected run](https://github.com/mkusaka/velc/actions/runs/52859891536)
+checked eight models and rejected 35 wrong versions in 81 seconds.
+Manual model names are checked before opening the tool inputs; the
+[dispatch control](https://github.com/mkusaka/velc/actions/runs/52859891517)
+rejects `--help` instead of turning verification into help.
 
 A per-caller result would need an execution model that remembers the
 identity and eligibility of each waiter, and fairness for that caller.

@@ -74,7 +74,9 @@ ROWS = [
     # Without these fairness premises a quiescent VM wait can stall.
     ("vm", f"{HERE}/vm.rs", ".and(leave().weak_fairness(()))", ""),
     ("vm", f"{HERE}/vm.rs", ".and(wake().weak_fairness(()))", ""),
-    ("vm", f"{HERE}/vm.rs", ".and(read_zero().weak_fairness(()))", ""),
+    ("vm", f"{HERE}/vm.rs", ".and(read_zero(seen).weak_fairness(()))", ""),
+    # Completed demand must not oblige a second observation on an idle suffix.
+    ("vm", f"{HERE}/vm.rs", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0", "s.inside == 0 && s.asleep == 0"),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
@@ -108,7 +110,8 @@ EXPECTED_FAILURES = {
     ("rwlock", ".and(generalized_weak_fairness(free(), acquire()))"): ("assertion failed", "assert(always(p).implies(eventually(a)).satisfied_by(t));"),
     ("vm", ".and(leave().weak_fairness(()))"): ("precondition not satisfied", "leave().wf1((), spec, steady(), held(n, seen), held((n - 1) as nat, seen));"),
     ("vm", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, steady(), due, ready(seen));"),
-    ("vm", ".and(read_zero().weak_fairness(()))"): ("precondition not satisfied", "read_zero().wf1((), spec, steady(), ready(seen), observed_after(seen));"),
+    ("vm", ".and(read_zero(seen).weak_fairness(()))"): ("precondition not satisfied", "read_zero(seen).wf1((), spec, steady(), pending, observed_after(seen));"),
+    ("vm", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0"): ("precondition not satisfied", "once_then_idle(e, read_zero(0), 5);"),
 }
 
 
@@ -134,6 +137,9 @@ def main():
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("models", nargs="*")
     args = cli.parse_args()
+    unknown = sorted(set(args.models) - MODELS.keys())
+    if unknown:
+        cli.error("unknown liveness model(s): " + ", ".join(unknown))
     git = ["git", "-C", str(args.tla)]
     head = subprocess.run([*git, "rev-parse", "HEAD"], text=True, capture_output=True, check=True).stdout.strip()
     dirty = subprocess.run([*git, "status", "--porcelain"], text=True, capture_output=True, check=True).stdout
