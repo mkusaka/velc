@@ -13,6 +13,7 @@ if __name__ == "__main__":
         ("mb", "lib.rs", "decode", "        if p.left==0 {\n            *word=0;\n            return (err(),0);",
          "        if p.left==0 {\n            *word=1;\n            return (err(),0);"),
         ("mb", "lib.rs", "run", "    (used,made)", "    (used,if COUNTING {0} else {made})"),
+        ("mb", "lib.rs", "four", "Some(p.v)", "Some(p.v.wrapping_add(1))"),
         ("mb", "lib.rs", "widen", "if !COUNTING&&i==n {\n                *next=p.address(0);",
          "if !COUNTING&&i==n {\n                *next=null();"),
         ("mb", "lib.rs", "widen", "return src.slice().len();", "return src.slice().len().wrapping_sub(1);"),

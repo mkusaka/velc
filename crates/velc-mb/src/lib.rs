@@ -390,6 +390,24 @@ fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
     }
     i
 }
+/// Decode four bytes without reading past the terminating NUL.
+#[inline(always)]
+fn four(src:&Span<'_,u8>,i:usize,Ghost(bytes):Ghost<usize>,a:u8)->(r:Option<u32>)
+    requires reaches(*src,bytes),i+4<=bytes,i<src.rest().len(),240<=a<=244,
+    ensures r==if i+4<=src.rest().len() {
+        let b=src.rest()[i+1];
+        let c=src.rest()[i+2];
+        let d=src.rest()[i+3];
+        if 128<=b<=191 && 128<=c<=191 && 128<=d<=191 && (a!=240 || b>=144) && (a!=244 || b<=143) {
+            Some((262144*(a-240)+4096*(b-128)+64*(c-128)+(d-128)) as u32)
+        } else {None::<u32>}
+    } else {None::<u32>},
+{
+    let p=feed(start(a),src.item(i+1))?;
+    let p=feed(p,src.item(i+2))?;
+    let p=feed(p,src.item(i+3))?;
+    Some(p.v)
+}
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
 /// The run ends before a zero byte, before anything that is not a complete and
@@ -477,47 +495,27 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             made+=plain;
             continue;
         }
-        if bytes-used>=3&&c>=194&&c<240 {
+        let (step,v)=if c<240 {
+            if c<194||bytes-used<2 {break;}
             let b=src.item(used+1);
-            let v;
             if c<224 {
-                let Some(two)=two(c,b) else {break};
-                v=two;
-                used+=2;
+                let Some(v)=two(c,b) else {break;};
+                (2,v)
             } else {
-                if b<128 {
-                    break;
-                }
-                let Some(three)=three(c,b,src.item(used+2)) else {break};
-                v=three;
-                used+=3;
+                if bytes-used<3||b<128 {break;}
+                let Some(v)=three(c,b,src.item(used+2)) else {break;};
+                (3,v)
             }
-            if !COUNTING {
-                to.set(from+made,v as i32);
-            }
-            made+=1;
-            continue;
-        }
-        let mut q=start(c);
-        if q.left==0||bytes-used<=q.left as usize {
-            break;
-        }
-        let mut at=1;
-        while q.left!=0
-            invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
-                made<=room,made<=used<=4*made,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
-            decreases q.left,
-        {
-            match feed(q,src.item(used+at)) {
-                Some(next)=>q=next,
-                None=>return (used,made),
-            }
-            at+=1;
-        }
+        } else {
+            let q=start(c);
+            if c>244||bytes-used<=q.left as usize {break;}
+            let Some(v)=four(src,used,Ghost(bytes),c) else {break;};
+            (4,v)
+        };
         if !COUNTING {
-            to.set(from+made,q.v as i32);
+            to.set(from+made,v as i32);
         }
-        used+=at;
+        used+=step;
         made+=1;
     }
     (used,made)
