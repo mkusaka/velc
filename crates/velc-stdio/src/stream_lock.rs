@@ -228,24 +228,54 @@ impl Lock {
     }
 }
 }
-use velc_lock::threads::MODE;
+use velc_lock::threads::{MODE, ModeSample};
+
+verus! {
 /// Sticky across close and fork: the child must also respect inherited locks.
-static SHARED: AtomicBool = AtomicBool::new(false);
+exec static SHARED: AtomicBool = AtomicBool::new(false);
 /// Before publishing a cookie, whose callbacks may start the first thread.
 #[inline(always)]
 pub(super) fn end_elision() {
     SHARED.store(true, Ordering::Release);
 }
-/// No cookie has been published. For replacement functions see B13.
+/// Both observations needed for eliding a FILE lock. This is not a loan of
+/// the FILE: exclusion must last across the operation, as in B8 and B13.
+#[allow(dead_code)] // Used only by the verifier.
+pub(super) tracked struct Elision {
+    mode: ModeSample,
+    ghost shared: bool,
+}
+
+impl Elision {
+    pub(super) closed spec fn permits(self) -> bool { self.mode.unthreaded() && !self.shared }
+}
+
+#[inline(always)]
+pub(super) fn elision() -> (r: (bool, Tracked<Option<Elision>>))
+    ensures r.0 == r.1@.is_some(), r.1@ matches Some(e) ==> e.permits(),
+{
+    let (threaded, Tracked(mode)) = MODE.sample();
+    if threaded {
+        return (false, Tracked(None));
+    }
+    let shared = SHARED.load(Ordering::Relaxed);
+    if shared {
+        return (false, Tracked(None));
+    }
+    let tracked witness = Elision { mode, shared };
+    (true, Tracked(Some(witness)))
+}
+
 #[inline(always)]
 pub(super) fn alone() -> bool {
-    !MODE.threaded() && !SHARED.load(Ordering::Relaxed)
+    elision().0
 }
 #[inline(always)]
 fn note_threads() {
     if !SHARED.load(Ordering::Relaxed) && MODE.threaded() {
         end_elision();
     }
+}
 }
 impl Lock {
     pub(super) const fn new() -> Self {

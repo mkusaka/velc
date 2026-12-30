@@ -216,6 +216,7 @@ pub exec static MODE: Mode
 /// A snapshot of the mode read by one thread. It is not a loan of memory and
 /// does not prevent reentry or publication of a peer after the read (M10, B13).
 pub tracked struct ModeSample {
+    #[allow(dead_code)] // Read by proofs.
     ghost word: u32,
     thread: PhantomData<*mut ()>,
 }

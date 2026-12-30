@@ -192,6 +192,8 @@ ROWS = [
     ("stdio", "stream_lock.rs", "abandon", "a, ENDED,", "a, 0,"),
     ("stdio", "reads.rs", "next", "Some(c) => (c as i32, false),", "Some(c) => (0, false),"),
     ("stdio", "streams.rs", "getc_unlocked", "unsafe { get_byte(stream) }", "unsafe { get_byte(stream) } + 1"),
+    ("stdio", "stream_lock.rs", "elision", "if threaded {", "if !threaded {"),
+    ("stdio", "stream_lock.rs", "elision", "if shared {", "if !shared {"),
     ("stdio", "stream_lock.rs", "tid", "if cached != 0 && cached <= ID_MASK {", "if cached <= ID_MASK {"),
     ("stdio", "stream_lock.rs", "tid", "if cached != 0 && cached <= ID_MASK {", "if cached != 0 {"),
     ("stdio", "stream_lock.rs", "acquire", "self.own(id, previous);", "self.own(previous, id);"),
