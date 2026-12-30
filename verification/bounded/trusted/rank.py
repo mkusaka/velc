@@ -8,6 +8,8 @@ Verus coverage. Name-based reachability is a triage signal, not a dependency
 proof. In particular, zero is not evidence of independence: indirect calls,
 ghost-only dependencies and macro expansions can be missing. A recorded test
 is function-level evidence, not credit for every clause or unsafe operation.
+The evidence column reads trust-annotations.tsv, checks/pbt.tsv and
+checks/fuzz.tsv; it does not ingest mutation or external CI logs.
 """
 import collections
 import csv
@@ -61,7 +63,7 @@ def evidence(basis, tested):
         return "Kani model" if "native-tested" in basis else "Kani"
     if tested or "; native " in basis:
         return "test"
-    return "no recorded run"
+    return "unlisted in annotations/pbt/fuzz"
 
 
 def main():
@@ -98,7 +100,7 @@ def main():
             if receipt["result"] == "ok":
                 checked[receipt["place"]].add(receipt["check"])
     places = {r["key"]: f"{r['location'].rsplit(':', 1)[0]}:{r['function']}" for r in rows}
-    print("proven name count\twith partly checked\treviewed body\tkey\trun evidence\tchecks\tannotation basis")
+    print("proven name count\twith partly checked\treviewed body\tkey\tevidence in annotations/pbt/fuzz\tchecks\tannotation basis")
     for proven, partial, pin, key in rank(rows, pins, hits):
         basis = annotations.get(key, {}).get("basis", "-")
         tested = sorted(checked.get(places.get(key), ()))

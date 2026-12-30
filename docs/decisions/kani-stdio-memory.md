@@ -30,4 +30,6 @@ Start this as the `stdio` manual suite in the existing trusted-leaf job.
 Keep the default job within five minutes; include more checks there only
 with timings. Run 52855176627 passed six bodies and their controls on both
 CPUs, but Kani's resolver rejected the relative errno stub path in `refuse`.
-Use the absolute crate path and rerun; no body failure was found.
+Run 52856678332 used the absolute crate path and passed all seven checks
+and their named controls. The check took 87 s on AArch64 and 48 s on x86-64.
+The model checks the return from `refuse`, not real thread-local errno.

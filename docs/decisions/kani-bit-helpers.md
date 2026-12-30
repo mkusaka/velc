@@ -19,6 +19,7 @@ This trial does not add proof credit or change the code that ships.
   alter a payload bit or take the wrong sign under projection.
 
 There is no size or unwind bound beyond the operand types and the named
-ranges. The lane and class spec helpers are bound by text. Keep this as the
-manual `bits` suite until native timings and controls are known. The local
-clause and helper comparison passed.
+ranges. The lane and class spec helpers are bound by text. In run
+52856678722 all 13 AArch64 and 10 x86-64 originals and their named controls
+passed. Four-worker wall time was 45 s AArch64 and 23 s x86-64. Keep this
+as a separate sweep so it need not share the default memory-check budget.
