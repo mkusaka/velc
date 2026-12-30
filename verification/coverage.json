@@ -8173,12 +8173,24 @@
   },
   {
     "symbols": [
-      "tanh",
-      "tanhf"
+      "tanh"
     ],
     "classification": "checked-logic",
     "anchors": [
       "velc_math::hyper::split64",
+      "velc_math::hyper::tanh_route",
+      "velc_math::hyper::twice_normal64"
+    ],
+    "property": "Verified sign/magnitude split, five disjoint zones and exponent-only doubling of a normal magnitude.",
+    "trust": "SSE arithmetic/rounding, flags and owned underlying expm1 numerical error bound remain trusted or tested.",
+    "remaining": "Mechanize combined numeric error bound and exact directed rounding."
+  },
+  {
+    "symbols": [
+      "tanhf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "velc_math::hyper::split32",
       "velc_math::hyper::tanh_route"
     ],
