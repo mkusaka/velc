@@ -58,6 +58,8 @@ P
     suites)
         code=0
         build "$@" || code=$?
+        bash tests/aarch64/pthread-scripts.sh > "$out/pthread.log" 2>&1 || code=$?
+        echo "::notice title=pthread::$(tail -c 3700 "$out/pthread.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
         for failed in "$out"/log/*.failed; do
             [[ ! -e $failed ]] || { echo "== $failed"; tail -n 60 "${failed%.failed}.log"; }
         done
