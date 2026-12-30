@@ -25,6 +25,7 @@ struct api {
 
 static size_t checks, pg;
 static struct api candidate, ref;
+static unsigned scanned;
 static void fail(const char *msg) { fprintf(stderr, "%s\n",msg); exit(1); }
 static void *owned(void *h, const char *name, const char *path) {
   void *p=dlsym(h,name);
@@ -84,6 +85,7 @@ static int scan_edges(const struct api *f) {
   pid_t child=fork();
   if(child<0) fail("fork");
   if(!child) {
+    checks=0;
     char *a=page()+pg, *b=page()+pg;
     for(size_t n=0;n<=128;n++) for(size_t off=0;off<16;off++) {
       char *s=a-off-n-1;
@@ -130,10 +132,12 @@ static int scan_edges(const struct api *f) {
         }
       }
     }
+    if(checks!=1195520) fail("incomplete guarded scan count");
     _exit(0);
   }
   int status;
   if(waitpid(child,&status,0)!=child) fail("waitpid");
+  if(!status) scanned |= f==&ref ? 1u : f==&candidate ? 2u : 0u;
   return status;
 }
 static void exercise(void) {
@@ -209,11 +213,15 @@ int main(int argc, char **argv) {
   pg=(size_t)sysconf(_SC_PAGESIZE);
   if(pg<4096) fail("unexpected page size");
   candidate=bind(argv[1]); ref=bind(argv[2]);
+  if(candidate.len==ref.len || candidate.nlen==ref.nlen || candidate.cmp==ref.cmp ||
+     candidate.ncmp==ref.ncmp || candidate.chr==ref.chr || candidate.chrnul==ref.chrnul ||
+     candidate.mem==ref.mem) fail("guarded scans need distinct implementations");
   int musl=scan_edges(&ref), velc=scan_edges(&candidate);
   if(musl || velc) {
     fprintf(stderr,"guarded scans: musl status %d, velc status %d\n",musl,velc);
     return 1;
   }
+  if(scanned!=3) fail("guarded scans need both reference and candidate");
   exercise();
   printf("PASS: %zu checks; 17 candidate bindings owned by exact ELF; comparison exact numerically\n",checks);
   return 0;

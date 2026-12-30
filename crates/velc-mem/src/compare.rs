@@ -665,7 +665,7 @@ unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
 }
 
 /// Return the length only as a sentinel, never as a load address.
-/// On a hit no observation is made beyond the first matching byte.
+/// A block load may read later lanes, but the result ignores them after the first match.
 #[inline(always)]
 pub(super) unsafe fn first_byte(c: &Span, byte: u8) -> (r: usize)
     requires searches(c, byte)
