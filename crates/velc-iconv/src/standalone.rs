@@ -13,8 +13,6 @@ mod pages;
 use cells::*;
 use pages::PAGES;
 const UTF8: u8 = 1;
-const ASCII: u8 = 2;
-const LATIN1: u8 = 3;
 const U16BE: u8 = 4;
 const U16LE: u8 = 5;
 const U32BE: u8 = 6;
@@ -36,6 +34,8 @@ const BIG5: u8 = 20;
 const EUCKR: u8 = 21;
 const BAD: usize = usize::MAX;
 verus! {
+const ASCII: u8 = 2;
+const LATIN1: u8 = 3;
 #[repr(C)]
 struct State {
     packed: usize,
@@ -172,6 +172,23 @@ fn budget(left:usize,used:usize,room:usize,out:usize)->(r:Option<(usize,usize)>)
  r.is_some() ==> r.unwrap().0 as int+used as int==left as int && r.unwrap().1 as int+out as int==room as int
 {if used<=left && out<=room {Some((left-used,room-out))}else{None}}
 #[inline(always)]
+fn single_byte(a:u8,mode:u8,page:Option<&[u16;256]>)->(r:Option<u16>)
+ ensures r.is_some() ==> scalar_spec(r.unwrap() as u32),
+         match page {
+             Some(t) => {
+                 let c=t@[a as int];
+                 r==if (c!=0 || a==0) && scalar_spec(c as u32) {Some(c)} else {None}
+             },
+             None => r==if mode==LATIN1 || (mode==ASCII && a<128) || a==0 {Some(a as u16)} else {None},
+         }
+{
+ let c=match page {
+     Some(table)=>table[a as usize],
+     None=>if mode==LATIN1 || (mode==ASCII && a<128) {a as u16} else {0},
+ };
+ if (c==0 && a!=0) || !scalar(c as u32) {None} else {Some(c)}
+}
+#[inline(always)]
 fn direct(c:u16,left:usize,room:usize)->(r:Option<([u8;4],usize,usize,usize)>)
  requires left>0, scalar_spec(c as u32)
  ensures r.is_some()==(room>=if c<128 {1int}else if c<2048 {2int}else{3int}),
@@ -180,8 +197,10 @@ fn direct(c:u16,left:usize,room:usize)->(r:Option<([u8;4],usize,usize,usize)>)
              l as int+1==left && m as int+n as int==room &&
              n==(if c<128 {1usize}else if c<2048 {2usize}else{3usize}) &&
              (n==1 ==> b[0] as int==c as int) &&
-             (n==2 ==> c as int==(b[0] as int-192)*64+b[1] as int-128) &&
-             (n==3 ==> c as int==(b[0] as int-224)*4096+(b[1] as int-128)*64+b[2] as int-128)
+             (n==2 ==> 194<=b[0]<=223 && 128<=b[1]<=191 &&
+                 c as int==(b[0] as int-192)*64+b[1] as int-128) &&
+             (n==3 ==> 224<=b[0]<=239 && 128<=b[1]<=191 && 128<=b[2]<=191 &&
+                 c as int==(b[0] as int-224)*4096+(b[1] as int-128)*64+b[2] as int-128)
          })
 {
  let (bytes,n)=encode_u8(c as u32);
@@ -624,14 +643,9 @@ pub unsafe extern "C" fn iconv(
             // Read only the byte being committed, including for overlapping buffers.
             let p = unsafe { input.read() };
             let a = unsafe { p.cast::<u8>().read() };
-            let c = match page {
-                Some(table) => table[usize::from(a)],
-                None if mode == LATIN1 || (mode == ASCII && a < 128) => u16::from(a),
-                None => 0,
-            };
-            if (c == 0 && a != 0) || !scalar(u32::from(c)) {
+            let Some(c) = single_byte(a, mode, page) else {
                 return errs(84);
-            }
+            };
             let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
             else {
                 return errs(7);
