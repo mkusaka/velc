@@ -382,7 +382,7 @@ impl Lock {
         note_threads();
         let new = self.acquire(no_hand()).0;
         if !new {
-            // shortcut: recursion saturates at u64::MAX, beyond the LP64 musl count; revisit if deeper recursion is supported.
+            // At u64::MAX the owner spins; it cannot unlock from inside this call.
             while !self.increment() {
                 core::hint::spin_loop();
             }
