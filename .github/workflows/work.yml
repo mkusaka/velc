@@ -44,6 +44,7 @@ jobs:
       task: ${{ steps.parse.outputs.task }}
       names: ${{ steps.parse.outputs.names }}
       parts: ${{ steps.parse.outputs.parts }}
+      arm-litmus-id: ${{ steps.arm-litmus-upload.outcome == 'success' && steps.arm-litmus-upload.outputs.artifact-id || '' }}
     steps:
       - id: parse
         env:
@@ -80,9 +81,10 @@ jobs:
           /usr/bin/time -p python3 tools/aarch64/build.py --verus "$verus" --out "$RUNNER_TEMP/herd-objs" --jobs 4 sem thread_sync_extra
           /usr/bin/time -p python3 verification/weak/herd.py --objects "$RUNNER_TEMP/herd-objs" --emit-dir "$RUNNER_TEMP/herd-fragments"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: arm-litmus-upload
         if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'herd'
         with:
-          name: arm-litmus-fragments
+          name: arm-litmus-fragments-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: error
           retention-days: 3
           path: ${{ runner.temp }}/herd-fragments
@@ -97,10 +99,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Require a successful native fragment upload
+        if: needs.request.outputs.arch == 'aarch64'
+        env:
+          ARTIFACT_ID: ${{ needs.request.outputs.arm-litmus-id }}
+        run: test -n "$ARTIFACT_ID" || { echo 'missing Arm litmus fragments' >&2; exit 1; }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.request.outputs.arch == 'aarch64'
         with:
-          name: arm-litmus-fragments
+          artifact-ids: ${{ needs.request.outputs.arm-litmus-id }}
           path: ${{ runner.temp }}/herd-fragments
       - name: Check Arm litmus tests
         env:

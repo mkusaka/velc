@@ -839,8 +839,8 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
     }
     i
 }
-/// A string of bytes as characters. `next` as in narrow. The state stays as it
-/// was if the characters are only counted.
+/// A string of bytes as characters. `next` as in narrow. When counting, the
+/// caller supplies a copy of the conversion state.
 #[inline(always)]
 fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
     requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,src.start()>0,

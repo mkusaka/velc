@@ -1,7 +1,8 @@
 # Verified actual compact binary80 denominator construction
 
-The short native decimal path admits signed decimal scale from -240
-through 240. Its actual mantissa divider now obtains the denominator
+The compact compatibility plan admits signed decimal scale from -315
+through 240. The separate exact IEEE reader keeps its [-240,240] gate.
+The mantissa divider obtains the denominator
 from the verified compact construction, initialized at one and
 multiplied in the same 27-power chunks and leftover single powers.
 For each admitted scale it proves the exact mathematical denominator
@@ -19,9 +20,10 @@ established by the actual code. Canonical compact numerator,
 outer decimal lexical/clipping guarantees, the large workspace,
 and the final floating rounding/machine state are separate.
 
-The existing native binary80 gate now covers 312 records including
-26/27/28, 53/54/55, and scales just inside/outside the lower compact
-boundary, plus both signs and four rounding modes. Prior and candidate
+The 864-record width gate covers both sides of the -315 scale boundary,
+including fractional digits that shift the effective scale. The original
+312-record binary80 gate covered 26/27/28, 53/54/55 and scales around
+-240, plus both signs and four rounding modes. Prior and candidate
 produce identical bytes in this gate. Omitting one denominator
 factor of five in the old actual caller passed 174 proofs but changed
 280 of these rows; the new proof rejects the equivalent fault.

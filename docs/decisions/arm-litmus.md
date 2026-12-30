@@ -31,12 +31,13 @@ No shipped defect found. Replacing STLXR by STXR, CASL by
 CAS and SWPA by SWP each permits an old payload. LDAPR permits store
 buffering where the emitted LDAR does not.
 
-**Decision.** Keep the independent Arm model, but transfer the eight small
-litmus files after the ARM SDK upload. The x86-64 shard runs the simulator
-after its existing checks. Missing fragments fail that last step; they do
-not hold back the SDK or either existing suite. The cold native tool build
-exceeded five minutes, while native disassembly
-and the feature probe do not warrant a tool build. The production inputs
+**Decision.** Keep the independent Arm model in one required x86-64 job.
+The native 7.59 build exceeded five minutes and its upstream release has
+no binary asset. ARM emits the eight fragments after the SDK upload and
+publishes an attempt-specific artifact. Herd waits for ARM preparation and
+requires a successful upload's artifact ID. Neither x86-64 shards nor SDK
+consumers depend on herd or the fragments. The final gate requires herd
+for full checks and expects it to be skipped for prose or a prior full pass. The production inputs
 are the LDAXR/STLXR pair on one address from `sem_post` and the LDAR in
 `__pthread_once`, normalized into synthetic litmus fragments for the
 successful exclusive and the acquire load. CAS/CASL, SWPA and LDAPR are from a separate Rust lowering probe

@@ -1,4 +1,6 @@
-# Keep atomic-operation evidence in one source-indexed table
+# 0038: Keep atomic-operation evidence in one source-indexed table
+
+**2026-12-31 · Adopted**
 
 `verification/atomics.tsv` gives each written atomic site a stable row. The
 source path is relative to `crates/`. The site number distinguishes repeated
@@ -11,7 +13,7 @@ For CAS the orders are success/failure; `try_update` uses the same convention.
 **Context and trial.** The proofs, liveness models and search harnesses record
 evidence at different granularities. We tried a Python source scan next to the
 existing `writes.py` checks, instead of adding a compiler or regenerating the
-proof tables. The inventory has 492 lexical sites, with 108 initial musl notes
+proof tables. The inventory has 493 lexical sites, with 108 initial musl notes
 and 60 rows linked to Loom scenarios. A scenario link means the site belongs to the
 code exercised by the named scenario, not that every branch was observed.
 A dash means no annotation yet, not a finding or an absence of coverage.

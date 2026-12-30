@@ -3800,6 +3800,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcsncmp",
       "strings::wide::cmp",
       "strings::wide::order",
       "strings::wide::compare",
@@ -8047,22 +8048,54 @@
   },
   {
     "symbols": [
-      "log10",
-      "log10f",
-      "log2",
-      "log2f"
+      "log10"
     ],
     "classification": "checked-logic",
     "anchors": [
       "math::logbase::route64",
+      "math::logbase::reduce_ten64"
+    ],
+    "property": "Verified value classification, negative/NaN profiles and exact binary64 mantissa-exponent bit partitioning.",
+    "trust": "The polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log10f"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "math::logbase::route32",
-      "math::logbase::close2",
-      "math::logbase::reduce64",
-      "math::logbase::reduce32",
-      "math::logbase::reduce_ten64",
       "math::logbase::reduce_ten32"
     ],
-    "property": "Verified value classification and negative/NaN profiles, log2 near-one threshold, bounded tables and exact mantissa-exponent bit partitioning.",
+    "property": "Verified value classification, negative/NaN profiles and exact binary32 mantissa-exponent bit partitioning.",
+    "trust": "The physical SSE narrowing, polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log2"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "math::logbase::route64",
+      "math::logbase::close2",
+      "math::logbase::reduce64"
+    ],
+    "property": "Verified value classification, negative/NaN profiles, near-one threshold, bounded tables and exact binary64 mantissa-exponent bit partitioning.",
+    "trust": "The polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log2f"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "math::logbase::route32",
+      "math::logbase::reduce32"
+    ],
+    "property": "Verified value classification, negative/NaN profiles, bounded tables and exact binary32 mantissa-exponent bit partitioning.",
     "trust": "The physical SSE narrowing, polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
     "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
   },
@@ -8362,7 +8395,7 @@
       "strings::wide::wcscoll"
     ],
     "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "Both wide pointer regions remain readable and unchanged through their zeros.",
+    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive.",
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
@@ -8376,7 +8409,7 @@
       "strings::wide::wcscoll_l"
     ],
     "property": "The shared locale entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "Both wide pointer regions remain readable and unchanged through their zeros; the locale handle is not dereferenced. The linker supplies the locale alias.",
+    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. The valid locale handle is not dereferenced. The linker supplies the locale alias.",
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
@@ -8473,12 +8506,24 @@
   },
   {
     "symbols": [
-      "tanh",
-      "tanhf"
+      "tanh"
     ],
     "classification": "checked-logic",
     "anchors": [
       "velc_math::hyper::split64",
+      "velc_math::hyper::tanh_route",
+      "velc_math::hyper::twice_normal64"
+    ],
+    "property": "Verified sign/magnitude split, five disjoint zones and exponent-only doubling of a normal magnitude.",
+    "trust": "SSE arithmetic/rounding, flags and owned underlying expm1 numerical error bound remain trusted or tested.",
+    "remaining": "Mechanize combined numeric error bound and exact directed rounding."
+  },
+  {
+    "symbols": [
+      "tanhf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "velc_math::hyper::split32",
       "velc_math::hyper::tanh_route"
     ],
@@ -11642,10 +11687,8 @@
     "symbols": [
       "__overflow",
       "__uflow",
-      "aio_error",
       "aio_fsync",
       "aio_read",
-      "aio_return",
       "aio_write",
       "cuserid",
       "daemon",
@@ -11671,6 +11714,22 @@
     "property": "No machine-checked logic is claimed.",
     "trust": "The whole function; it is only tested.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["aio_error"],
+    "classification": "checked-logic",
+    "anchors": ["aio::aio_error", "aio::visible_status"],
+    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result.",
+    "trust": "Live aligned initialized atomic status field, Linux aiocb layout, and the atomic load model.",
+    "remaining": "No proof of which concurrent store the load observes or when the operation completes."
+  },
+  {
+    "symbols": ["aio_return"],
+    "classification": "checked-logic",
+    "anchors": ["aio::aio_return"],
+    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block.",
+    "trust": "Linux aiocb layout and a stable readable field after observing completion.",
+    "remaining": "No proof of the worker supplying this field or of the caller observing completion."
   },
   {
     "symbols": ["issetugid"],

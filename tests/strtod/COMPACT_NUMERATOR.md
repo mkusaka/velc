@@ -27,8 +27,9 @@ machine rounding/flag behavior.
 
 The native fixture covers both strtold and wcstold, both signs and all
 four rounding modes, positive powers and inputs at and just beyond the
-100-unit compact boundary. All 704 rows match prior and pinned static
-and same PIE. The decimal (5600) and hex (17280) matrices and separate
+100-unit compact boundary. The width gate now checks 864 rows. All 704
+rows of the original fixture matched the prior and pinned results in
+static and same-PIE comparisons. The decimal (5600) and hex (17280) matrices and separate
 16 KiB binary80 stack guard still pass. An actual old digit accumulation
-mutation passed 178 proofs but changed 664 of the 704 rows; the new
+mutation passed 178 proofs but changed 664 of the original 704 rows; the new
 mantissa proof rejects it and rejects an omitted positive scale factor.

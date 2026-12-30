@@ -5,11 +5,11 @@
 use super::caller::{holds, valued};
 use super::{
     Aiocb, Attr, EAGAIN, EINPROGRESS, EINVAL, NOTIFY_SIGNAL, NOTIFY_THREAD, READ, SigEvent, WRITE,
-    aio_error, aio_read, aio_suspend, aio_write, attributes,
+    aio_read, aio_suspend, aio_write, attributes,
     caller::{self, Cells},
-    free, gate, heap, malloc, pthread_create, queue_signal, set_errno,
+    free, gate, heap, malloc, pthread_create, queue_signal, set_errno, visible_status,
 };
-use core::{ffi::c_void, mem::transmute, ptr::null_mut};
+use core::{ffi::c_void, mem::transmute, ptr::null_mut, sync::atomic::Ordering::Acquire};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::PointsTo;
 use vstd::{
@@ -153,8 +153,8 @@ fn outcome(cb: *mut Aiocb, Tracked(right): Tracked<Operation>) -> (r: (i32, Trac
     requires cb@.addr != 0, right.control() == cb, !right.idle(),
     ensures r.0 == EINPROGRESS ==> r.1@ == Some(right),
 {
-    // SAFETY: the precondition.
-    (unsafe { aio_error(cb) }, Tracked::assume_new())
+    // SAFETY: the existing operation right keeps the atomic status field live.
+    (visible_status(unsafe { (*cb).error.load(Acquire) }), Tracked::assume_new())
 }
 
 /// Sleeps until this operation is over. False says that a signal came before.
