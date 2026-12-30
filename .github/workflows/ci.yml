@@ -90,6 +90,8 @@ jobs:
           echo "run=$run" >>"$GITHUB_OUTPUT"
           echo "${run:-No passed run of this commit: everything runs.}" | tee -a "$GITHUB_STEP_SUMMARY"
   x86_64-prepare:
+    permissions:
+      contents: read
     needs: tested
     if: needs.tested.outputs.prose != 'true'
     name: x86_64 / prepare
@@ -120,6 +122,8 @@ jobs:
           path: ${{ runner.temp }}/tools.tar.zst
           key: x86_64-tools-${{ hashFiles('tools/bootstrap.sh', 'tools/reference.sh', 'tools/get-libc-test.sh', 'tools/lab/Dockerfile') }}
   x86_64-verify:
+    permissions:
+      contents: read
     name: x86_64 / verify
     needs: [tested, x86_64-prepare]
     if: needs.tested.outputs.run == ''
@@ -149,6 +153,8 @@ jobs:
           retention-days: 3
           path: ${{ runner.temp }}/built.tar.zst
   x86_64-mutants:
+    permissions:
+      contents: read
     # The global negative controls also compile their own inputs.
     name: x86_64 / ${{ matrix.label }}
     needs: [tested, x86_64-prepare]
@@ -188,6 +194,8 @@ jobs:
           if-no-files-found: error
           path: result.json
   x86_64-check:
+    permissions:
+      contents: read
     name: x86_64 / test ${{ matrix.shard }}
     needs: x86_64-verify
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
@@ -228,6 +236,8 @@ jobs:
           if-no-files-found: error
           path: result.json
   x86_64-applications:
+    permissions:
+      contents: read
     name: x86_64 / apps
     needs: x86_64-verify
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
@@ -259,6 +269,8 @@ jobs:
           if-no-files-found: error
           path: result-applications.json
   x86_64-fuzz:
+    permissions:
+      contents: read
     # Only the saved inputs, so that a commit has the same result each time. fuzz.yml searches for new ones.
     name: x86_64 / fuzz
     needs: x86_64-verify
@@ -282,6 +294,8 @@ jobs:
       - name: Replay with the instrumented units
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
   aarch64-bounded:
+    permissions:
+      contents: read
     name: aarch64 / bounded
     needs: tested
     if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
@@ -308,6 +322,8 @@ jobs:
           if-no-files-found: error
           path: ${{ env.RUN_DIR }}/log/
   aarch64-prepare:
+    permissions:
+      contents: read
     needs: tested
     if: needs.tested.outputs.prose != 'true'
     name: aarch64 / prepare
@@ -366,6 +382,8 @@ jobs:
           path: ${{ runner.temp }}/tools.tar.zst
           key: aarch64-tools-${{ hashFiles('tools/aarch64/verus.sh', 'tools/aarch64/refs.sh', 'tools/ledger/Cargo.lock') }}
   aarch64-check:
+    permissions:
+      contents: read
     name: aarch64 / ${{ matrix.name }}
     needs: [tested, aarch64-prepare]
     if: needs.tested.outputs.run == ''
@@ -414,6 +432,8 @@ jobs:
           if-no-files-found: error
           path: ${{ env.RUN_DIR }}/log/
   aarch64-mutation:
+    permissions:
+      contents: read
     # Wrong versions, made by rule, of the functions that this push changed. The
     # whole set has a workflow of its own, mutation.yml.
     name: aarch64 / mutation of changed functions
@@ -451,6 +471,8 @@ jobs:
           name: aarch64-mutation
           path: ${{ env.RUN_DIR }}/mutation/
   passed:
+    permissions:
+      contents: read
     # Only prose on check branches and pull requests skips both preparations.
     # On main a full check of the same commit skips the checks alone.
     needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-bounded, aarch64-check, aarch64-mutation]
