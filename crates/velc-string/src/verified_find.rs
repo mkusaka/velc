@@ -1278,6 +1278,23 @@ pub(super) open spec fn payload(raw:Seq<u8>,binary:bool) -> Seq<u8> {
     if binary { raw } else { raw.subrange(0,raw.len()-1) }
 }
 
+/// The first byte was nonzero. Five means the Two-Way search is needed.
+#[inline(always)]
+unsafe fn short_length(needle:*const u8,Tracked(mn):Tracked<&Extent<u8>>,Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
+    requires mn.shows(needle,raw),zview(raw),raw[0]!=0
+    ensures 1<=r<=5, r<=4 ==> r==raw.len()-1, r==5 ==> r<raw.len()
+{
+    let mut i=1usize;
+    while i<=4
+        invariant mn.shows(needle,raw),zview(raw),1<=i<raw.len(),i<=5
+        decreases 5-i
+    {
+        if unsafe { observe(needle,i,Tracked(mn),Ghost(raw)) }==0 { return i; }
+        i+=1;
+    }
+    i
+}
+
 /// The same code handles bounded binary data and NUL-terminated strings.
 /// For strings, the logical haystack includes the first NUL (which cannot
 /// match a pattern byte). The logical needle excludes its terminator.
@@ -1304,22 +1321,8 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
             assert(raw[raw.len()-1]==0);
             assert(super::verified_scan::covers(raw,usize::MAX));
         }
-        let len=if !fold {
-            let mut i=1usize;
-            while i<=4
-                invariant mn.shows(needle,raw),zview(raw),1<=i<raw.len()
-                decreases 5-i
-            {
-                if unsafe { observe(needle,i,Tracked(mn),Ghost(raw)) }==0 {
-                    proof { assert(i==raw.len()-1); }
-                    break;
-                }
-                i+=1;
-            }
-            if i<=4 { i } else {
-                unsafe { super::verified_scan::length::<4,false>(needle,usize::MAX,Tracked(mn),Ghost(raw)) }
-            }
-        } else {
+        let short=if fold { 5usize } else { unsafe { short_length(needle,Tracked(mn),Ghost(raw)) } };
+        let len=if short<=4 { short } else {
             unsafe { super::verified_scan::length::<4,false>(needle,usize::MAX,Tracked(mn), Ghost(raw)) }
         };
         proof {

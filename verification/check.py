@@ -90,7 +90,7 @@ missing.extend("velc::memory::extra::"+name for name in
                if "velc::memory::extra::"+name not in data["func-details"])
 for mod, funcs in {
     "errors": "text_index render",
-    "verified_find": "critical choose_pivot plan_step right_skip left_skip remember grow right left first_start short_string long_string matches find",
+    "verified_find": "critical choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
     "verified_scan": "materialize pointer_first pointer_last pointer_set",
     "verified_copy": "copy_return token_pointers token_slot",
 }.items():
