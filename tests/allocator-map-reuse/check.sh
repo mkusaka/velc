@@ -4,8 +4,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 export VELC_OUT=$(realpath "$1")
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 sdk="$root/tools/velc-cc"
-# Read the exact archive member actually linked, not the profile's directory.
-# The release's rustc/Verus twin is independently checked when available.
+# Inspect the unsplit allocator object. tools/archive_check.py compares the
+# split archive with the objects; the link map below checks member selection.
 cp "$VELC_OUT/velc_alloc.o" "$out/linked-allocator.o"
 if [[ -e "$VELC_OUT/velc_alloc-rustc.o" ]]; then cmp "$out/linked-allocator.o" "$VELC_OUT/velc_alloc-rustc.o"; fi
 nm -S --defined-only "$out/linked-allocator.o" >"$out/allocator.nm"
