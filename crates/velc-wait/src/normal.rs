@@ -38,6 +38,7 @@ mod ghosts {
     pub struct Base;
     pub struct Held;
     pub struct Owner;
+    pub struct Refusal;
     pub struct Seat;
     pub struct Shared;
 }
@@ -533,19 +534,41 @@ pub(super) fn forget(m: &Mutex, Tracked(l): Tracked<&mut Look>)
     robust::forget(m);
 }
 
+/// C11 of assumptions.md: a nonowner cannot have a fresh Look naming itself.
+/// This is a one-use implication on the actual load, not a second ownership right.
+#[cfg(verus_keep_ghost)]
+pub(super) type Refusal = proof_fn<'static>(tracked Look) -> tracked Look;
+pub(super) type Right = Result<Held, Refusal>;
+
+#[verifier::prophetic]
+pub(super) open spec fn rejects(f: Refusal, b: Body, m: &Mutex) -> bool {
+    &&& plain(m) && m.kind & 3 != 0
+    &&& forall|l: Look| owner::about(l, m) && l.me() == b.hand->0.number() && l.found().stage is Looked
+        ==> #[trigger] f.requires((l,))
+    &&& forall|l: Look, after: Look| f.requires((l,)) && #[trigger] f.ensures((l,), after) ==> after == l && !owner::owns(after, m)
+}
+
+#[verifier::prophetic]
+pub(super) open spec fn allowed(right: Right, b: Body, m: &Mutex) -> bool {
+    match right {
+        Ok(h) => plain(m) ==> holds(h, b.eyes, m),
+        Err(f) => rejects(f, b, m),
+    }
+}
+
 /// The answer for a caller that does not own the mutex, or that still owns it as it
 /// locked it more than once. Otherwise the caller now has to give it back.
 #[inline(always)]
-pub(super) fn keeps(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> Option<i32>
-    requires plain(m), able(*old(body)),
-    ensures able(*final(body)), final(body).eyes == old(body).eyes,
+pub(super) fn keeps(m: &Mutex, Tracked(no): Tracked<Option<Refusal>>, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32>)
+    requires plain(m), able(*old(body)), no is Some ==> rejects(no->0, *old(body), m),
+    ensures able(*final(body)), final(body).eyes == old(body).eyes, no is Some ==> r == Some(1i32),
 {
     let k = m.kind;
     let kind = k & !128u32;
     assert((k & !140u32) <= 2 && k & 12 == 0 ==> (k & !128u32) == k & 3) by (bit_vector);
     if kind != 0 {
         let (old, Tracked(l)) = owner::look(m, Relaxed, Tracked(body.hand.tracked_take()));
-        let tracked mut l = l;
+        let tracked mut l = match no { Some(f) => f(l), None => l };
         if !owned(old, owner::me(Tracked(&l))) {
             proof { body.hand = Some(l.rest(m)); }
             return Some(1);
@@ -581,7 +604,7 @@ pub(super) fn unlock(m: &Mutex, Tracked(held): Tracked<Held>, Tracked(body): Tra
 
 /// Only the address, never a reference to a mutex already released, goes to the wake.
 pub(super) enum Slow<'a> {
-    Other(&'a Mutex, Tracked<Held>),
+    Other(&'a Mutex, Tracked<Right>),
     Wake(usize, Tracked<&'static Shared>, Tracked<Share>),
 }
 
@@ -591,11 +614,12 @@ pub(super) fn finish(action: Slow, Tracked(body): Tracked<&mut Body>) -> (r: (i3
     requires
         able(*old(body)),
         match action {
-            Slow::Other(m, held) => plain(m) ==> holds(held@, old(body).eyes, m),
+            Slow::Other(m, right) => allowed(right@, *old(body), m),
             Slow::Wake(at, inv, share) => word_at(at) == inv@.constant().held && inv@.constant().flag == 128 && has(share@, inv@, owing(1)),
         },
     ensures
         able(*final(body)), wider(old(body).eyes, final(body).eyes),
+        action matches Slow::Other(_, right) ==> (right@ is Err ==> r.0 == 1),
         action matches Slow::Wake(_, inv, share) ==> r.0 == 0 && r.1@ is Some && r.1@->0.id() == share@.id() && has(r.1@->0, inv@, nothing()),
 {
     match action {
@@ -608,16 +632,16 @@ pub(super) fn finish(action: Slow, Tracked(body): Tracked<&mut Body>) -> (r: (i3
 }
 
 #[inline(always)]
-pub(super) fn unlock_entry(m: &Mutex, Tracked(held): Tracked<Held>, Tracked(body): Tracked<&mut Body>) -> (r: i32)
-    requires plain(m) ==> holds(held, old(body).eyes, m), able(*old(body)),
-    ensures m.kind == 0 ==> r == 0, able(*final(body)), wider(old(body).eyes, final(body).eyes),
+pub(super) fn unlock_entry(m: &Mutex, Tracked(right): Tracked<Right>, Tracked(body): Tracked<&mut Body>) -> (r: i32)
+    requires allowed(right, *old(body), m), able(*old(body)),
+    ensures m.kind == 0 ==> r == 0, right is Err ==> r == 1, able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     if m.kind != 0 {
-        return finish(Slow::Other(m, Tracked(held)), Tracked(body)).0;
+        return finish(Slow::Other(m, Tracked(right)), Tracked(body)).0;
     }
-    let tracked Held { inv, own } = held;
-    let ghost me = own.share.id();
     proof { private_normal(m); }
+    let tracked Held { inv, own } = right.tracked_unwrap();
+    let ghost me = own.share.id();
     let (wake, Tracked(share)) = give_back(m, Ghost(false), Tracked(inv), Tracked(own), Tracked(&mut body.eyes));
     let (code, Tracked(_rest)) = if let Some(at) = wake {
         finish(Slow::Wake(at, Tracked(inv), Tracked(share)), Tracked(body))

@@ -73,7 +73,8 @@ extern "C" fn mtx_unlock(m: &Mutex, held: Tracked<super::normal::Held>, comer: T
     requires super::came(comer@), super::normal::plain(m) ==> super::normal::holds(held@, comer@.body.eyes, m),
     ensures r == 0 || r == 2,
 {
-    result(super::__pthread_mutex_unlock(m, held, comer), false, false)
+    let Tracked(h) = held;
+    result(super::__pthread_mutex_unlock(m, Tracked(Ok(h)), comer), false, false)
 }
 }
 #[unsafe(no_mangle)]
