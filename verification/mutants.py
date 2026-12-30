@@ -3201,6 +3201,7 @@ ROWS += [
 X86_64_ROWS = [
     ("core", STRING + "verified_scan.rs", "scan_set", "bits.record(0);", "bits.record(1);"),
     ("core", STRING + "verified_find.rs", "first_start", "if binary { n } else { usize::MAX }", "if binary { usize::MAX } else { n }"),
+    ("core", STRING + "verified_find.rs", "matches", "if fold || (cfg!(target_arch=\"aarch64\") && binary)", "if cfg!(target_arch=\"aarch64\") && binary"),
     ("core", STRING + "verified_find.rs", "matches", "if binary && pos>n-m", "if binary && pos>=n-m"),
     ("core", STRING + "wide.rs", "wcslen", "forward::<4>(s,0,Tracked(ma)", "forward::<4>(s,1,Tracked(ma)"),
     ("core", STRING + "wide.rs", "find", "forward::<3>(p,key,Tracked(ma)", "forward::<3>(p,0,Tracked(ma)"),
