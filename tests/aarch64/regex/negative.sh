@@ -33,4 +33,4 @@ check capture finish 'Some(Span{so:start.so,eo:o as isize})' 'Some(Span{so:start
 check bounds window 'Some(p + k)' 'Some(p)'
 check capture at_boundary '!(128..=191).contains(&b)' '(128..=191).contains(&b)'
 check capture slot 'Some(&s)=>s,None=>ABSENT' 'Some(&s)=>s,None=>Span{so:0,eo:0}'
-echo '8 wrong helpers refused'
+echo '7 wrong helpers refused'

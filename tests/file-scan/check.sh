@@ -21,6 +21,14 @@ timeout 15 "$out/mvelc" >"$out/mvelc.stdout"
 cmp "$out/mref.stdout" "$out/mvelc.stdout"
 [[ $(wc -l < "$out/mvelc.stdout") == 7986 ]]
 echo "PASS native file scan: 7986 exact integer cursor records"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fno-pie -c ../aarch64/scan/windows.c -o "$out/windows.o"
+"$cc" -static -no-pie "$out/windows.o" -o "$out/wref"
+ld -static -z noexecstack "$core/crt1.o" "$out/windows.o" "${obj[@]}" "$core/libvelc.a" -o "$out/wvelc"
+timeout 15 "$out/wref" >"$out/wref.stdout"
+timeout 15 "$out/wvelc" >"$out/wvelc.stdout"
+diff -u "$out/wref.stdout" "$out/wvelc.stdout"
+[[ $(wc -l < "$out/wvelc.stdout") == 448 ]]
+echo "PASS native file scan: 448 cookie scan windows"
 if (( $# == 2 ));then
  "$cc" -std=c11 -D_GNU_SOURCE -DOWNER -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c fixture.c -o "$out/c.pic.o"
  "$cc" -pie "-Wl,--dynamic-linker,$out/provider" "$out/c.pic.o" -o "$out/pair"

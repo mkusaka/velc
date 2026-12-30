@@ -274,10 +274,9 @@ crates/velc-resolver/src/name.rs:expand	common	7ce7870317fc	resolver/expanded_na
 crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_query	
 crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
 crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
-crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	
 crates/velc-scan/src/lib.rs:Args::next	common	288eeaa98755	scan/scan_arguments	
+crates/velc-scan/src/lib.rs:Reader::refill	common	8243fcf3f94c	scan/scan_stream	
 crates/velc-scan/src/lib.rs:errno	common	973229154d64	scan/scan_errno	
 crates/velc-scan/src/lib.rs:promised	common	660eb440abb4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-scan/src/real.rs:Paper::room	common	cfe275bab052	scan/scanned_reals	

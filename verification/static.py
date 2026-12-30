@@ -115,9 +115,10 @@ units = {
     "lgammar": (1, {"":"lgammar_quadrant"}),
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
-    "wctype": (34, {"": "route advance mid btow wtob bit shifted direction find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+    "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (57, {
+        "": "regfree",
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
         "bounds": "window char_advance regex_range accum take_result_len gap child wins",
         "capture": "begin finish extent at_boundary checked slot publish",
@@ -161,7 +162,7 @@ units = {
         "shared": "open_shop on_take on_miss on_post on_mark on_list on_unlist on_sleep on_return on_wake"}),
     "process": (8, {"": "error pid_arg fork_result","atfork": "register_count expected step selector inverse_positions"}),
     "msg": (11, {"": "step cap_batch raw_error clear send_all clear_all"}),
-    "scan": (110, {"scanner": "at store write_fp worth integer number directive Args::numbered scan number_read converted space decode accum Sum::new Sum::push Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
+    "scan": (110, {"scanner": "Reader::advance Reader::retreat Reader::read Reader::back at store write_fp worth integer number directive Args::numbered scan number_read converted space decode accum Sum::new Sum::push Sum::decimal Sum::signed listed modifier radix fail observed width_digit admits decode_outcome alloc_initial alloc_extend alloc_extent", "scanner::text": "Set::contains Set::full Set::put Set::drop_blanks Set::name Set::all Set::parse keep put_one Store::resize Store::write Store::push Store::publish Store::drop field", "scanner::real": "keep_digit exponent_step scale scale_text Token::push Token::stored spell digit exponent Ring::push long refuse zeros lex convert_text convert value",
         "scanner::item": "Item::new Item::open Item::taken Item::get Item::unget Item::solid Item::skip Chars::new Chars::read Chars::back"}),
     "mb": (61, {"multibyte::uchar": "receive16 send16 pending_low split16 save_high join_low", "multibyte::locale_ext": "handle_kind may_release source masked route key kind info_slot", "multibyte::locale_map": "name_ok builtin part_length path_fits", "multibyte": "decode receive encode emit send narrow narrow_part widen widen_part start continuation push scalar utf_width unit ascii_back feed utf_bytes tag length_tag pack unpack initial mode_width category_valid"}),
     "execpath": (17, {"variadic":"lane plan assemble", "": "linux_errno legacy file_name_length prefix_budget candidate step last_errno before walk"}),
@@ -250,7 +251,7 @@ units = {
         "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write"),
         "stdio::arguments": "Args::distant fits_pointer fits_wide fits_byte units message save_count",
         "length": "length probe within skip_quiet",
-        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::unread Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
+        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::unread Stream::scan_refill Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest hexadecimal",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -436,7 +437,7 @@ trust = {
     # a slice as rights and rights as a slice.
     ("base", "caller"): {"lend", "lend_valued", "show", "prefix", "own_string", "cells_of", "slice_of", "over", "slice", "first", "filled", "copy", "array"},
     # errno, the argument list, the objects it names, and the stream.
-    ("scan", "lib"): {"errno", "Args", "next", "again", "promised", "Stream", "read", "back"},
+    ("scan", "lib"): {"errno", "Args", "next", "again", "promised", "Stream", "refill"},
     # The storage of an item, the array of the C caller, and mbrtowc.
     ("scan", "text"): {"Block", "enlarge", "give_back", "Array", "array", "claim", "feed", "complete"},
     ("scan", "real"): {"room", "joined", "long_double", "narrower"},  # storage without a value, and velc-strtod
@@ -947,6 +948,7 @@ def check_file(owner, path, prefix):
                        "stdlib": "getsubopt rand_r", "math": "nan nanf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
+            "regex": {"standalone": "regfree"}.get(path.stem, ""),
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",

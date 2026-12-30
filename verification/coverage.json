@@ -4776,10 +4776,11 @@
     "anchors": [
       "base::heap::give_back",
       "regex::object::Owned::free",
-      "regex::object::Owned::take"
+      "regex::object::Owned::take",
+      "regex::regfree"
     ],
-    "property": "The block of the compiled expression is freed once and the regex_t is left with a null pointer. The arrays of the engine use only memory that they own and free it once.",
-    "trust": "That the regex_t is as regcomp left it, the promise of free, and that Rust drops each array of the expression.",
+    "property": "The block of the compiled expression is freed at most once and the regex_t is left with a null pointer. The engine arrays use only memory they own and free it at most once.",
+    "trust": "The regex_t is as the last regcomp or regfree left it, and free keeps its promise. The proof may discard a permission. Leak freedom relies on Rust dropping owned values and is tested by tests/aarch64/regex/memory.c.",
     "remaining": "A contract for the whole function."
   },
   {

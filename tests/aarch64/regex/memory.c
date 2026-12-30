@@ -73,8 +73,10 @@ static void check(int ok, const char *what, size_t i, long at)
     if (bad++ < 20) printf("case %zu, allocation %ld: %s (live %ld, faults %ld)\n", i, at, what, live, faults);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    int velc = argc == 2 && !strcmp(argv[1], "velc");
+    long after_failure = 0, after_success = 0;
     setlocale(LC_ALL, "C.UTF-8");
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         regex_t re;
@@ -91,6 +93,16 @@ int main(void)
             check(status == wanted || (at >= 0 && status == REG_ESPACE), "status of regcomp", i, at);
             if (!status) regfree(&re);
             check(!live && !faults, "blocks of regcomp", i, at);
+            /* Only velc allows cleanup after failure or a second free of the same object. */
+            if (velc) {
+                check(!re.__opaque, "null before extra regfree", i, at);
+                if (!re.__opaque) {
+                    regfree(&re);
+                    if (status) after_failure++;
+                    else after_success++;
+                    check(!re.__opaque && !live && !faults, "extra regfree", i, at);
+                }
+            }
             if (!hit) break;
         }
         used = 0; live = faults = 0;
@@ -115,6 +127,7 @@ int main(void)
         regfree(&re);
         check(!live && !faults, "blocks of regfree", i, -1);
     }
+    if (after_failure > 0 && after_success > 0) puts("extra regfree after failure and success");
     printf("%ld calls, %ld bad\n", runs, bad);
     return bad != 0;
 }
