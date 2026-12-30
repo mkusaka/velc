@@ -20,7 +20,7 @@ fn quarters() {
     let leading = 1u128 << (to.bits - 1);
     let word = leading | (u128::from(kani::any::<u64>()) & (leading - 1));
     let tail = u128::from(kani::any::<u8>() & 3);
-    let p = parts(4 * word + tail, 0, false, negative, to, mode).unwrap();
+    let p = parts(4 * word + tail, 0, 0, false, negative, to, mode).unwrap();
     let add = match mode {
         0 => tail == 3 || tail == 2 && word % 2 == 1,
         1 => negative && tail != 0,

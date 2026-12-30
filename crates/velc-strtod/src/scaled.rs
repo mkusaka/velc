@@ -23,12 +23,12 @@ const COARSE: usize = (HIGH - LOW + 1) as usize;
 const EXACT_STEPS: i32 = 2;
 const FIVE27: u64 = 7_450_580_596_923_828_125;
 
-/// `5^i` shifted left until bit 127 is set, and the shift.
-static FINE: [(u128, u32); STEP as usize] = {
-    let mut table = [(0, 0); STEP as usize];
+/// Exact powers `5^i`. A shift beside each entry would double the table.
+static FINE: [u128; STEP as usize] = {
+    let mut table = [0; STEP as usize];
     let (mut p, mut i) = (1u128, 0);
     while i < STEP as usize {
-        table[i] = (p << p.leading_zeros(), p.leading_zeros());
+        table[i] = p;
         p *= 5;
         i += 1;
     }
@@ -211,20 +211,29 @@ struct Parts {
     inexact: bool,
 }
 
-/// `w * 10^q`, or a little more than it if `more` (38 digits required).
+/// `w * 2^shift * 10^q`, or a little more if `more` (w >= 10^37).
 /// No exception on an uncertain result or a range exit: the fallback owns it.
 #[inline(always)]
-fn parts(w: u128, q: i64, more: bool, negative: bool, to: Format, mode: u32) -> Option<Parts> {
+fn parts(
+    w: u128,
+    q: i64,
+    shift: u32,
+    more: bool,
+    negative: bool,
+    to: Format,
+    mode: u32,
+) -> Option<Parts> {
     if w == 0 || q < i64::from(LOW * STEP) || q >= i64::from((HIGH + 1) * STEP) {
         return None;
     }
     let q = q as i32;
     let j = q.div_euclid(STEP);
-    let (fine, up) = FINE.get(q.rem_euclid(STEP) as usize)?;
+    let fine = *FINE.get(q.rem_euclid(STEP) as usize)?;
     // w * 5^i
+    let up = fine.leading_zeros();
     let zeros = w.leading_zeros();
-    let product = wide(w << (zeros & 127), *fine);
-    let mut scale = q - zeros as i32 - *up as i32;
+    let product = wide(w << (zeros & 127), fine << (up & 127));
+    let mut scale = q + shift as i32 - zeros as i32 - up as i32;
     let (mut low, mut high, mut sticky) = (product.0, product.1, false);
     if j != 0 {
         let factor = FACTORS.get((j - LOW) as usize)?;
@@ -315,7 +324,7 @@ pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) ->
         bits,
         carried,
         inexact,
-    } = parts(w, q, more, negative, to, rounding())?;
+    } = parts(w, q, 0, more, negative, to, rounding())?;
     let least = to.emin + to.bits - 1;
     if inexact {
         raise(INEXACT);
@@ -339,13 +348,13 @@ pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) ->
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 pub(super) fn normal(
-    w: u128,
+    (w, shift, more): (u128, u32, bool),
     q: i64,
     negative: bool,
     to: Format,
     mode: u32,
 ) -> Option<(u64, bool)> {
-    let p = parts(w, q, false, negative, to, mode)?;
+    let p = parts(w, q, shift, more, negative, to, mode)?;
     // Leave even a carry from the subnormal binade to the x87 range policy.
     if p.bits != to.bits {
         return None;
@@ -361,9 +370,9 @@ mod bounded;
 /// Whether `x * 2^k` is `w / 10^q` for some k.
 #[inline(never)]
 fn is_ratio(x: u128, w: u128, q: i32) -> bool {
-    let Some((fine, up)) = FINE.get(q as usize) else {
+    let Some(fine) = FINE.get(q as usize) else {
         return false;
     };
     let odd = |v: u128| v >> (v.trailing_zeros() & 127);
-    wide(odd(x), *fine >> (up & 127)) == (odd(w), 0)
+    wide(odd(x), *fine) == (odd(w), 0)
 }
