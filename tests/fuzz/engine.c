@@ -83,12 +83,15 @@ static void start(int w)
 	execle(program[w], program[w], w == VELC ? "0" : "1", (char *)0, environment);
 	_exit(1);
 }
-static void stop(int w)
+/* The result is the status of the end, or 0 without a worker. */
+static int stop(int w)
 {
-	if (!child[w]) return;
+	int status = 0;
+	if (!child[w]) return 0;
 	kill(-child[w], SIGKILL), kill(child[w], SIGKILL);
-	waitpid(child[w], 0, 0);
+	if (waitpid(child[w], &status, 0) != child[w]) fail("waitpid");
 	child[w] = 0;
+	return status;
 }
 
 /* Run what is in S->in[0..count]. */
@@ -111,7 +114,7 @@ static void run_batch(unsigned count, unsigned limit)
 		state = state_of(w);
 		if (state == ASLEEP) continue;
 		unsigned i = __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST);
-		int status, gone = waitpid(child[w], &status, WNOHANG) == child[w];
+		int status, late = 0, gone = waitpid(child[w], &status, WNOHANG) == child[w];
 		double now = seconds();
 		if (state == DEAD || gone) {
 			/* Also a worker that ends without its handler, for example by exit(). */
@@ -123,12 +126,18 @@ static void run_batch(unsigned count, unsigned limit)
 			}
 		} else if (at[w] != i) { at[w] = i, since[w] = now, used[w] = used_by(child[w]); continue; }
 		else if (used_by(child[w]) - used[w] < (w == MUSL && S->result[w][i].flags & ENDLESS ? limit / 1e4 : limit / 1e3) && now - since[w] < limit / 1e3 * 30) continue; /* the second is for a call that sleeps */
-		else S->result[w][i].flags |= LATE;
+		else late = 1;
 		if (gone) child[w] = 0;
-		stop(w);
+		status = stop(w);
+		if (late) {
+			/* Only now nobody else writes the flags. The worker may have ended, or gone on, before the signal came. */
+			S->result[w][i].flags |= LATE;
+			late = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL && state_of(w) == WORK
+				&& __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST) == i;
+		}
 		start(w);
 		/* Expected is only a timeout inside the marked call of a documented endless input. */
-		if (w == MUSL && (S->result[w][i].flags & DIED || !(S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS))) musl_interruptions++;
+		if (w == MUSL && !(late && S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS)) musl_interruptions++;
 		at[w] = -1u;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
