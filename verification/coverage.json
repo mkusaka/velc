@@ -5788,7 +5788,7 @@
       "wctype::__wctrans_l"
     ],
     "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "trust": "The caller shares a terminated name.",
     "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
@@ -5806,7 +5806,7 @@
       "wctype::__wctype_l"
     ],
     "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "trust": "The caller shares a terminated name.",
     "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {

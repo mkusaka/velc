@@ -767,6 +767,7 @@ ROWS = [
     ("velc-base", "caller.rs", "pass", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "again", "at: self.at,", "at: self.at.with_addr(0),"),
     ("velc-base", "caller.rs", "length", "while i < most", "while i <= most"),
+    ("velc-base", "caller.rs", "byte_len", "self.char_at(i) != 0", "self.char_at(i) == 0"),
     # A line of fgets: past the array, without a zero, not all that was read, or on
     # past a newline.
     ("stdio", "output_bounds.rs", "cached_line", "let to=at(dst,i);", "let to=dst;"),

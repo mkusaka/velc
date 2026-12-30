@@ -1,4 +1,5 @@
 //! Exact ASCII C descriptor dictionary, independent of the active locale.
+use velc_base::caller::Text;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
@@ -51,52 +52,54 @@ pub open spec fn answer(t: Seq<(&[u8], usize)>, name: Seq<u8>, r: usize) -> bool
     &&& forall|j:int| 0 <= j < t.len() && ((#[trigger] t[j]).0@ =~= name)
         && (forall|k:int| 0 <= k < j ==> !((#[trigger] t[k]).0@ =~= name)) ==> r == t[j].1
 }
-fn same(a:&[u8],b:&[u8])->(ok:bool)
-    ensures ok==(a@ =~= b@),
+fn same(a:&[u8],b:&Text<'_,u8>,n:usize)->(ok:bool)
+    requires n == b.rest().len(),
+    ensures ok==(a@ =~= b.rest()),
 {
-    let n=a.len();
-    if n!=b.len(){return false;}
+    if a.len()!=n{return false;}
     let mut i=0;
     while i<n
-        invariant a.len()==b.len(),n==a.len(),i<=n,forall|j:int|0<=j<i ==> a@[j]==#[trigger] b@[j],
+        invariant n==b.rest().len(),n==a.len(),i<=n,forall|j:int|0<=j<i ==> a@[j]==#[trigger] b.rest()[j],
         decreases n-i
     {
-        let (Some(x),Some(y))=(a.get(i),b.get(i))else{proof{assert(false);}return false;};
-        if *x!=*y{return false;}
+        let Some(x)=a.get(i)else{proof{assert(false);}return false;};
+        if *x!=b.char_at(i){return false;}
         i+=1;
     }
-    proof{assert(a@ =~= b@);}
+    proof{assert(a@ =~= b.rest());}
     true
 }
-pub fn first(t:&[(&[u8],usize)],name:&[u8])->(r:Option<usize>)
+pub fn first(t:&[(&[u8],usize)],name:&Text<'_,u8>)->(r:Option<usize>)
     ensures match r {
-       Some(i)=>i<t.len() && (t@[i as int].0@ =~= name@)
-          && forall|j:int|0<=j<i ==> !((#[trigger] t@[j]).0@ =~= name@),
-       None=>forall|j:int|0<=j<t.len() ==> !((#[trigger] t@[j]).0@ =~= name@),
+       Some(i)=>i<t.len() && (t@[i as int].0@ =~= name.rest())
+          && forall|j:int|0<=j<i ==> !((#[trigger] t@[j]).0@ =~= name.rest()),
+       None=>forall|j:int|0<=j<t.len() ==> !((#[trigger] t@[j]).0@ =~= name.rest()),
     },
 {
+    let n=name.byte_len();
     let mut i=0;
     while i<t.len()
-        invariant i<=t.len(),forall|j:int|0<=j<i ==> !((#[trigger] t@[j]).0@ =~= name@),
+        invariant n==name.rest().len(),i<=t.len(),forall|j:int|0<=j<i ==> !((#[trigger] t@[j]).0@ =~= name.rest()),
         decreases t.len()-i
     {
         let Some(row)=t.get(i)else{proof{assert(false);}return None;};
-        if same(row.0,name){return Some(i);}
+        if same(row.0,name,n){return Some(i);}
         i+=1;
     }
     None
 }
-pub fn value(t:&[(&[u8],usize)],name:&[u8])->(r:usize)
-    ensures answer(t@, name@, r),
+pub fn value(t:&[(&[u8],usize)],text:&Text<'_,u8>)->(r:usize)
+    ensures answer(t@, text.rest(), r),
 {
-    if let Some(i)=first(t,name){
+    let ghost name = text.rest();
+    if let Some(i)=first(t,text){
         let Some(row)=t.get(i)else{proof{assert(false);}return 0;};
         proof {
-            assert forall|j:int|0<=j<t.len() && ((#[trigger] t@[j]).0@ =~= name@)
-              && (forall|k:int|0<=k<j ==> !((#[trigger] t@[k]).0@ =~= name@))
+            assert forall|j:int|0<=j<t.len() && ((#[trigger] t@[j]).0@ =~= name)
+              && (forall|k:int|0<=k<j ==> !((#[trigger] t@[k]).0@ =~= name))
               implies row.1==t@[j].1 by {
-                if j<i {assert(!(t@[j].0@ =~= name@));}
-                if i<j {assert(!(t@[i as int].0@ =~= name@));}
+                if j<i {assert(!(t@[j].0@ =~= name));}
+                if i<j {assert(!(t@[i as int].0@ =~= name));}
                 assert(j==i);
             }
         }

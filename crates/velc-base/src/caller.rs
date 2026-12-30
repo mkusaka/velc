@@ -539,6 +539,27 @@ impl<'a> Text<'a, u8> {
     }
 }
 impl<'a> Text<'a, u8> {
+    /// Measure through the terminating byte without constructing a Rust slice.
+    #[inline(always)]
+    pub fn byte_len(&self) -> (n: usize)
+        ensures n == self.rest().len(),
+    {
+        let mut i = 0usize;
+        while self.char_at(i) != 0
+            invariant i <= self.rest().len(),
+            decreases self.rest().len() - i,
+        {
+            proof {
+                broadcast use vstd::layout::layout_of_primitives;
+                use_type_invariant(self);
+                assert(width::<u8>() == 1);
+                assert(self.rest().len() < usize::MAX);
+            }
+            i += 1;
+        }
+        i
+    }
+
     /// The characters that are left, measured.
     #[verifier::external_body]
     #[inline(always)]
