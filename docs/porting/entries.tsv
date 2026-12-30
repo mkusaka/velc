@@ -329,8 +329,8 @@ __ptsname_r	aarch64	termios	code	ptsname_r	!system-call memcpy
 __ptsname_r	x86_64	termios	code	ptsname_r	!system-call memcpy
 __qsort_r	aarch64	core	code	qsort_r	!pointer-call
 __qsort_r	x86_64	core	code	qsort_r	!pointer-call
-__res_mkquery	aarch64	net	code	res_mkquery	clock_gettime dn_comp memcpy
-__res_mkquery	x86_64	net	code	res_mkquery	clock_gettime dn_comp memcpy memset
+__res_mkquery	aarch64	net	code	res_mkquery	clock_gettime memcpy
+__res_mkquery	x86_64	net	code	res_mkquery	clock_gettime memcpy memset
 __res_send	aarch64	resolver	code	res_send	!pointer-call !system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
 __res_send	x86_64	resolver	code	res_send	!pointer-call !system-call __errno_location memcpy memset velc_resolver::conf::load velc_resolver::transport::exchange
 __res_state	aarch64	netdb	code	-	velc_netdb::res_state::RES_STATE
@@ -3026,8 +3026,8 @@ renameat2	aarch64	posix	code	-	!system-call __errno_location
 renameat2	x86_64	posix	code	-	!system-call __errno_location
 res_init	aarch64	netdb	code	-	-
 res_init	x86_64	netdb	code	-	-
-res_mkquery	aarch64	net	code	__res_mkquery	clock_gettime dn_comp memcpy
-res_mkquery	x86_64	net	code	__res_mkquery	clock_gettime dn_comp memcpy memset
+res_mkquery	aarch64	net	code	__res_mkquery	clock_gettime memcpy
+res_mkquery	x86_64	net	code	__res_mkquery	clock_gettime memcpy memset
 res_query	aarch64	resolver	code	res_search	!pointer-call !system-call res_mkquery velc_resolver::query::ask
 res_query	x86_64	resolver	code	res_search	!pointer-call !system-call memset res_mkquery velc_resolver::query::ask
 res_querydomain	aarch64	resolver	code	-	!pointer-call !system-call memcpy res_mkquery strlen velc_resolver::query::ask
