@@ -1240,6 +1240,26 @@ fn quotient_take<const N:usize>(a:&mut [u64;N],n:usize,b:&[u64;N],bn:usize)->(r:
     let ghost original=a@;
     let ghost av=original.take(n as int);
     let ghost bv=b@.take(bn as int);
+    // Once both prefixes fit in a word, avoid two limb walks per quotient bit.
+    if n==1 && bn==1 {
+        let x=a[0];
+        let y=b[0];
+        proof {
+            assert(word_place(0)==1) by(compute);
+            assert(av.take(0)=~=Seq::<u64>::empty() && av.last()==x);
+            assert(bv.take(0)=~=Seq::<u64>::empty() && bv.last()==y);
+            assert(words_value(av)==x && words_value(bv)==y) by {reveal_with_fuel(words_value,2);}
+        }
+        if x<y {return (1,false);}
+        let rest=x-y;
+        a[0]=rest;
+        proof {
+            let out=a@.take(1);
+            assert(out.take(0)=~=Seq::<u64>::empty() && out.last()==rest);
+            assert(words_value(out)==rest) by {reveal_with_fuel(words_value,2);}
+        }
+        return (if rest==0 {0}else{1},true);
+    }
     if compare_words(a,n,b,bn)<0 {
         return (n,false);
     }
