@@ -929,8 +929,8 @@ atan2f	aarch64	velc_c	code	-	atanf
 atan2f	x86_64	velc_c	code	-	atanf
 atan2l	aarch64	quad	code	-	velc_quad::inverse::atan2
 atan2l	x86_64	x87round	code	-	-
-atanf	aarch64	velc_c	code	-	velc_c::math::atanf::ANGLES
-atanf	x86_64	velc_c	code	-	velc_c::math::atanf::ANGLES
+atanf	aarch64	velc_c	code	-	-
+atanf	x86_64	velc_c	code	-	-
 atanh	aarch64	velc_c	code	-	log1p
 atanh	x86_64	velc_c	code	-	log1p
 atanhf	aarch64	velc_c	code	-	log1pf

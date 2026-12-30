@@ -15,8 +15,8 @@ pub extern "C" fn atan2(y: f64, x: f64) -> f64 {
 #[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn atanf(x: f32) -> f32 {
-    // Keep both indexed tables out of the x86 scalar literal pools.
-    static ANGLES: ([f32; 4], [f32; 4]) = (velc_math::atan32::HI, velc_math::atan32::LO);
+    // Promote one anonymous record for Arm, wider than the x86 scalar pools.
+    const ANGLES: ([f32; 4], [f32; 4]) = (velc_math::atan32::HI, velc_math::atan32::LO);
     velc_math::atan32::atanf(x, &ANGLES)
 }
 #[inline(never)]
