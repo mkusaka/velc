@@ -263,6 +263,16 @@ LITMUS = [
     ("coherence of two loads", ([W("x")], [R("x"), R("x")]), {1: 0, 2: START}, (0, 0, 0)),
     ("coherence, own write", ([W("x"), R("x")],), {1: START}, (0, 0, 0)),
 ]
+# Two successive owners both write data; the third reads the second owner's
+# unlock. This checks event identity, not just an unlock value: both unlocks
+# would put the same value in the real lock word. The payload is modeled by
+# relaxed atomics so stale observations are defined even in the wrong versions.
+def lock_handoff(release, acquire):
+    return Program([W("data"), X("lock", "rel")],
+                   [X("lock", "acq"), W("data"), X("lock", release)],
+                   [X("lock", acquire), R("data")])
+
+
 # Name, threads, and whether each model allows an execution without one order.
 ORDER = [
     ("the pair of word.rs", ([X("x"), X("y")], [X("y"), X("x")]), (1, 0, 1)),
@@ -370,6 +380,17 @@ def main():
         got = tuple(int(outcome(Program(*threads), m, wanted)) for m in models)
         failed += got != right
         print("ok  " if got == right else "FAIL", name, dict(zip(models, got)))
+    for release, acquire, stale in (("rel", "acq", False), ("rlx", "acq", True), ("rel", "rlx", True)):
+        program = lock_handoff(release, acquire)
+        handoff = {1: START, 2: 1, 4: 2, 5: 4}
+        # Positive observation keeps the stale-value check from passing if the
+        # model accidentally refuses the lock's entire reads-from pattern.
+        for m in models:
+            latest = outcome(program, m, {**handoff, 6: 3})
+            older = outcome(program, m, {**handoff, 6: 0})
+            good = latest and older == stale
+            failed += not good
+            print("ok  " if good else "FAIL", f"last owner ({release}/{acquire}, {m}): latest={latest}, stale={older}")
     for name, threads, right in ORDER:
         got = tuple(int(broken(Program(*threads), m) is not None) for m in models)
         failed += got != right
