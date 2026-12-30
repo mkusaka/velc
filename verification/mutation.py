@@ -976,14 +976,14 @@ def test(args):
 
 
 def relink(args):
-    """A loader that forgets what to protect: only a test that loads libc.so sees it, and its command does not say that it does."""
+    """Exercise both the shared loader and an inlined function in a static archive member."""
     args.jobs, args.problems = 1, []
     return (relink_one(args, "ldso", "load.rs", b"d.relro = survey.relro;", "", "crafted.py")
             or relink_one(args, "velc-math", "csqrt.rs", b"let mut a = z.real;", "let mut a = z.imag;", "tests/math-edges/run.py"))
 
 
 def relink_one(args, name, file, line, replacement, runner):
-    where = f"crates/{name if name.startswith('velc-') else 'velc-' + name}/src/{file}"
+    where = f"crates/velc-{name.removeprefix('velc-')}/src/{file}"
     text = (ROOT / where).read_bytes()
     commands = [(k, c) for k, c in tests(name) if runner in c]
     if len(commands) != 1 or text.count(line) != 1:
@@ -1001,10 +1001,21 @@ def relink_one(args, name, file, line, replacement, runner):
         if name == "velc-math" and unit.objects(unit.original)["velc_c"] == unit.objects(blob)["velc_c"]:
             print("wrong: csqrt did not change velc_c")
             return 1
+        if name == "velc-math":
+            commands = [(k, c + " --show 0 csqrt") for k, c in commands]
         bench = Bench(unit, commands)
         right, found = bench.run(unit.original, None), bench.run(blob, None)
         print(*args.problems, f"the right {name}: {right}, the wrong one: {found}", sep="\n")
-        return bool(args.problems or right or found not in bench.names.values())
+        if args.problems or right or found not in bench.names.values():
+            return 1
+        if name == "velc-math":
+            # A compiler or linker failure in the runner also gives a nonzero exit.
+            command, = bench.commands
+            code, text = bench.quiet(command, bench.limit[command])
+            print(text)
+            if code != 1 or not re.search(r"^csqrt: [1-9]\d* of \d+ blocks differ$", text, re.M):
+                return 1
+        return 0
     finally:
         unit.close()
 
