@@ -483,6 +483,14 @@ fn get(m: &Mutex, kind: u32, shared: bool, try_only: bool,
 /// robust nor inherits priorities.
 pub(super) open spec fn plain(m: &Mutex) -> bool { (m.kind & !140u32) <= 2 && m.kind & 12 == 0 }
 
+pub(super) proof fn private_normal(m: &Mutex)
+    requires m.kind == 0,
+    ensures plain(m), m.kind & 128 == 0,
+{
+    let k = m.kind;
+    assert(k == 0 ==> (k & !140u32) <= 2 && k & 12 == 0 && k & 128 == 0) by (bit_vector);
+}
+
 /// `inv` holds the ghost state of this mutex, whose kind says who shares it.
 spec fn of_mutex(m: &Mutex, inv: &Shared) -> bool { of(&m.held, &m.waiters, inv, m.kind & 128 != 0) }
 
@@ -607,7 +615,7 @@ pub(super) fn unlock_entry(m: &Mutex, Tracked(held): Tracked<Held>, Tracked(body
     }
     let tracked Held { inv, own } = held;
     let ghost me = own.share.id();
-    assert(m.kind == 0);
+    proof { private_normal(m); }
     let (wake, Tracked(share)) = give_back(m, Ghost(false), Tracked(inv), Tracked(own), Tracked(&mut body.eyes));
     let (code, Tracked(_rest)) = if let Some(at) = wake {
         finish(Slow::Wake(at, Tracked(inv), Tracked(share)), Tracked(body))

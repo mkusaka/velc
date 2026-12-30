@@ -459,13 +459,24 @@ fn acquire_private(m: &Mutex, try_only: bool, comer: Tracked<Comer>) -> (r: Resu
     ensures r is Ok <==> m.kind == 0, r is Err ==> r->Err_0@ == comer@,
 {
     if m.kind == 0 {
+        proof { normal::private_normal(m); }
         Ok(normal::lock(m, try_only, ptr::null(), comer))
     } else {
         Err(comer)
     }
 }
 
-enum Acquisition { Invalid(i32), Plain(i32), Robust, Inheriting, Both }
+enum Acquisition { Invalid(i32), Plain(i32), Named(i32), Robust, Inheriting, Both }
+
+/// Exactly the plain kinds whose word names the thread, private or shared.
+#[inline(always)]
+fn checked_kind(k: u32) -> (r: bool)
+    ensures r == ((k & !140u32) <= 2 && k & 12 == 0 && k & 3 != 0),
+{
+    assert(((k & !128u32) == 1 || (k & !128u32) == 2) ==
+        ((k & !140u32) <= 2 && k & 12 == 0 && k & 3 != 0)) by (bit_vector);
+    (k & !128) == 1 || (k & !128) == 2
+}
 
 /// Check the kind before entering the proven core. The special acquisitions
 /// and recording a nonrobust owner still have no contracts.
@@ -475,17 +486,24 @@ fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<
     ensures
         r is Invalid <==> (m.kind & !140u32) > 2,
         r is Invalid ==> r->Invalid_0 == if m.kind & 12 != 0 { 95i32 } else { 22i32 },
-        r is Plain <==> normal::plain(m),
+        (r is Plain || r is Named) <==> normal::plain(m),
+        r is Named <==> normal::plain(m) && m.kind & 3 != 0,
+        r is Plain ==> m.kind & 11 == 0,
         r is Robust ==> m.kind & 12 == 4,
         r is Inheriting ==> m.kind & 12 == 8,
         r is Both ==> m.kind & 12 == 12,
 {
     let kind = m.kind;
+    if checked_kind(kind) {
+        return Acquisition::Named(normal::lock(m, try_only, ts, comer));
+    }
     let status = mutex_kind(kind);
     if status != 0 {
         return Acquisition::Invalid(status);
     }
-    assert(kind & 12 == 0 || kind & 12 == 4 || kind & 12 == 8 || kind & 12 == 12) by (bit_vector);
+    assert(kind & 12 == if kind & 4 != 0 { if kind & 8 != 0 { 12u32 } else { 4 } }
+        else if kind & 8 != 0 { 8u32 } else { 0 }) by (bit_vector);
+    assert(kind & 12 == 0 && kind & 3 == 0 ==> kind & 11 == 0) by (bit_vector);
     if kind & 4 != 0 {
         if kind & 8 != 0 { Acquisition::Both } else { Acquisition::Robust }
     } else if kind & 8 != 0 {
@@ -507,14 +525,14 @@ fn lock_entry(m: &Mutex, try_only: bool, comer: Tracked<Comer>) -> i32 {
 #[cold]
 #[inline(never)]
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 {
-    let kind = m.kind;
     let e = match acquire_plain(m, try_only, ts, comer) {
         Acquisition::Invalid(status) => return status,
         Acquisition::Both | Acquisition::Robust => return robust::lock(m, try_only, ts),
         Acquisition::Inheriting => pi::lock(m, try_only, ts),
-        Acquisition::Plain(code) => code,
+        Acquisition::Plain(code) => return code,
+        Acquisition::Named(code) => code,
     };
-    if kind & 11 != 0 && e == 0 && m.recurse.load(Relaxed) == 0 {
+    if e == 0 && m.recurse.load(Relaxed) == 0 {
         robust::note(m);
     }
     e
@@ -527,11 +545,11 @@ fn unlock_special(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
     let kind = m.kind;
-    assert(kind & 12 != 0 && kind & 12 != 12 ==> kind & 12 == if kind & 8 != 0 { 8u32 } else { 4 }) by (bit_vector);
-    if kind & 12 == 12 {
-        robust::unlock_inheriting(m, Tracked(body))
-    } else if kind & 8 != 0 {
+    assert(kind & 12 != 0 ==> kind & 12 == if kind & 4 == 0 { 8u32 } else if kind & 8 != 0 { 12u32 } else { 4 }) by (bit_vector);
+    if kind & 4 == 0 {
         pi::unlock(m, Tracked(body))
+    } else if kind & 8 != 0 {
+        robust::unlock_inheriting(m, Tracked(body))
     } else {
         robust::unlock(m, Tracked(body))
     }
@@ -543,11 +561,17 @@ fn unlock_answer(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> (r: Option<i32
     requires able(*old(body)),
     ensures r is None ==> normal::plain(m), able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
+    if checked_kind(m.kind) {
+        return normal::keeps(m, Tracked(body));
+    }
     let status = mutex_kind(m.kind);
     if status != 0 {
         return Some(status);
     }
-    if m.kind & 12 != 0 { Some(unlock_special(m, Tracked(body))) } else { normal::keeps(m, Tracked(body)) }
+    if m.kind & 12 != 0 { Some(unlock_special(m, Tracked(body))) } else {
+        assert(m.kind & 3 == 0);
+        None
+    }
 }
 
 /// The caller owns the mutex if it is a normal one. For the other kinds the word names the

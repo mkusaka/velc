@@ -496,7 +496,9 @@ ROWS = [
     ("wait", "normal.rs", "unlock", "let (wake, Tracked(share)) = give_back(m, Ghost(shared), Tracked(inv), Tracked(own), Tracked(&mut body.eyes));",
      "let (wake, Tracked(share)): (Option<usize>, Tracked<Share>) = (None, Tracked(own.share));"),
     ("wait", "standalone.rs", "acquire_private", "if m.kind == 0 {", "if m.kind <= 2 {"),
-    ("wait", "standalone.rs", "acquire_private", "if m.kind == 0 {", "if m.kind <= 2 {"),
+    ("wait", "standalone.rs", "checked_kind", "(k & !128) == 2", "k == 2"),
+    ("wait", "standalone.rs", "acquire_plain", "return Acquisition::Named", "return Acquisition::Plain"),
+    ("wait", "standalone.rs", "unlock_answer", "if checked_kind(m.kind) {", "if m.kind == 1 {"),
     ("wait", "standalone.rs", "acquire_plain", "else { Acquisition::Robust }", "else { Acquisition::Inheriting }"),
     ("wait", "standalone.rs", "acquire_plain", "if status != 0 {", "if status == 95 {"),
     # A caller gives the mutex back twice, or one that it does not own.
@@ -508,8 +510,8 @@ ROWS = [
     ("wait", "standalone.rs", "pthread_mutex_destroy", "ensures r == 0,", "ensures r != 0,"),
     ("wait", "c11.rs", "mtx_unlock", "requires super::came(comer@),", "requires true,"),
     ("wait", "standalone.rs", "unlock_answer", "if m.kind & 12 != 0 {", "if m.kind & 8 != 0 {"),
-    ("wait", "standalone.rs", "unlock_special", "kind & 12 == 12", "kind & 12 == 4"),
-    ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        pi", "kind & 4 != 0 {\n        pi"),
+    ("wait", "standalone.rs", "unlock_special", "kind & 8 != 0 {\n        robust", "kind & 8 == 0 {\n        robust"),
+    ("wait", "standalone.rs", "unlock_special", "kind & 4 == 0 {\n        pi", "kind & 4 != 0 {\n        pi"),
     ("wait", "standalone.rs", "unlock_answer", "if status != 0 {", "if status == 95 {"),
     # A thread that is not the owner, or that has one more lock of a recursive mutex.
     ("wait", "robust.rs", "release_listed", "if !owned(old, me) {", "if old == 0 {"),
