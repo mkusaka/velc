@@ -3,17 +3,26 @@ use quote::quote;
 use std::{env, fs, process::ExitCode};
 use verus_syn::{Attribute, File, Item, ItemFn, ReturnType};
 
-fn leaf_attrs(attrs: &[Attribute]) -> bool {
+fn leaf_attrs(attrs: &[Attribute], prusti: bool) -> bool {
     attrs.iter().all(|a| {
+        let path = a.path();
         ["doc", "inline", "allow"]
             .iter()
-            .any(|name| a.path().is_ident(name))
+            .any(|name| path.is_ident(name))
+            || (prusti
+                && path.leading_colon.is_none()
+                && path.segments.len() == 2
+                && path.segments[0].ident == "prusti_contracts"
+                && matches!(
+                    path.segments[1].ident.to_string().as_str(),
+                    "requires" | "ensures"
+                ))
     })
 }
 
-fn render(source: &str, mut fun: ItemFn) -> Result<String, String> {
+fn render(source: &str, mut fun: ItemFn, prusti: bool) -> Result<String, String> {
     let name = fun.sig.ident.to_string();
-    if !leaf_attrs(&fun.attrs)
+    if !leaf_attrs(&fun.attrs, prusti)
         || fun.sig.unsafety.is_some()
         || fun.sig.abi.is_some()
         || fun.sig.spec.with.is_some()
@@ -39,10 +48,11 @@ fn render(source: &str, mut fun: ItemFn) -> Result<String, String> {
 }
 
 fn run() -> Result<(), String> {
-    let mut args = env::args().skip(1);
+    let mut args = env::args().skip(1).peekable();
+    let prusti = args.next_if(|arg| arg == "--prusti").is_some();
     let path = args
         .next()
-        .ok_or("usage: velc-second-source FILE FUNCTION...")?;
+        .ok_or("usage: velc-second-source [--prusti] FILE FUNCTION...")?;
     let names: Vec<_> = args.collect();
     if names.is_empty() {
         return Err("no functions named".into());
@@ -76,7 +86,7 @@ fn run() -> Result<(), String> {
             .iter()
             .position(|fun| fun.sig.ident == name)
             .unwrap();
-        output.push_str(&render(&source, functions.swap_remove(slot))?);
+        output.push_str(&render(&source, functions.swap_remove(slot), prusti)?);
     }
     print!("{output}");
     Ok(())

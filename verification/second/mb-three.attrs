@@ -1,0 +1,8 @@
+// musl 1.2.6 multibyte/internal.c: E uses a four-bit lead payload.
+// Translate its E0 and ED restrictions into minimum length and scalar validity.
+#[prusti_contracts::requires(a / 16 == 14)]
+#[prusti_contracts::ensures(match result {
+    None => b / 64 != 2 || c / 64 != 2 || (a == 0xe0 && b / 32 == 4) || (a == 0xed && b / 32 == 5),
+    Some(ch) => b / 64 == 2 && c / 64 == 2 && ch >= 0x800 && (ch < 0xd800 || ch >= 0xe000)
+        && ch == 4096 * (a % 16) as u32 + 64 * (b % 64) as u32 + (c % 64) as u32,
+})]

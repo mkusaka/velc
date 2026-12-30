@@ -1,7 +1,7 @@
 name: second-proof
 on:
   push:
-    branches: ['work/pv-second-trial']
+    branches: ['work/pv-second-trial', 'work/pv-second-proof']
     paths: ['verification/second/**', '.github/workflows/second-proof.yml']
 permissions:
   contents: read
@@ -14,12 +14,16 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: [flux, prusti, aeneas, hax, creusot, refinedrust, gillian-rust]
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["mb"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify multibyte leaves independently
+        if: matrix.tool == 'mb'
+        run: time bash verification/second/prove-mb.sh
       - name: Try installed tool and subset
+        if: matrix.tool != 'mb'
         env:
           TOOL: ${{ matrix.tool }}
         run: bash verification/second/trial.sh "$TOOL"
