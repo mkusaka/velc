@@ -240,6 +240,55 @@ fn class_name(p: &[u8]) -> (name: [u8; 16])
     }
     name
 }
+
+spec fn range_letter(b: u8) -> bool {
+    b'A' <= b <= b'Z' || b'a' <= b <= b'z'
+}
+
+#[inline(always)]
+fn ascii_range_letter(b: u8) -> (r: bool)
+    ensures r == range_letter(b),
+{
+    let lower = b | 32;
+    assert((b'a' <= (b | 32) && (b | 32) <= b'z')
+        == (b'A' <= b && b <= b'Z' || b'a' <= b && b <= b'z')) by(bit_vector);
+    let bottom = b'a' <= lower;
+    let top = lower <= b'z';
+    bottom && top
+}
+
+spec fn range_start(p: Seq<u8>) -> int {
+    if p.len() == 6 { 2 } else { 1 }
+}
+
+spec fn simple_range_pattern(p: Seq<u8>) -> bool {
+    let i = range_start(p);
+    &&& (p.len() == 5 || (p.len() == 6 && (p[1] == b'!' || p[1] == b'^')))
+    &&& p[0] == b'[' && p[i + 1] == b'-' && p[i + 3] == b']'
+    &&& range_letter(p[i]) && range_letter(p[i + 2]) && p[i] <= p[i + 2]
+}
+
+#[inline(always)]
+fn simple_range(p: &[u8], c: i32, f: i32) -> (r: Option<bool>)
+    ensures r == if simple_range_pattern(p@) {
+        let i = range_start(p@);
+        let lo = p@[i] as i32;
+        let hi = p@[i + 2] as i32;
+        Some(((lo <= c <= hi) || (lo <= f <= hi)) != (p.len() == 6))
+    } else { None },
+{
+    let invert = p.len() == 6;
+    if !(p.len() == 5 || (invert && matches!(at(p, 1), b'!' | b'^'))) { return None; }
+    let i = if invert { 2 } else { 1 };
+    let lo = at(p, i);
+    let hi = at(p, i + 2);
+    if at(p, 0) != b'[' || at(p, i + 1) != b'-' || at(p, i + 3) != b']'
+        || !ascii_range_letter(lo) || !ascii_range_letter(hi) || lo > hi
+    { return None; }
+    // For an ascending range the separate endpoint tests add no matches.
+    let hit = in_codepoint_range(c, lo as i32, hi as i32) || in_codepoint_range(f, lo as i32, hi as i32);
+    Some(hit != invert)
+}
 }
 fn class(p: &[u8], c: i32, f: i32) -> bool {
     if p.len() > 15 {
@@ -254,6 +303,9 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
 fn set(p: &[u8], c: i32, f: i32, named: bool) -> bool {
     if named {
         return class(p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]), c, f);
+    }
+    if let Some(hit) = simple_range(p, c, f) {
+        return hit;
     }
     let invert = matches!(at(p, 1), b'!' | b'^');
     let mut i = 1 + usize::from(invert);

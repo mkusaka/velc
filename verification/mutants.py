@@ -1819,6 +1819,8 @@ ROWS = [
     ("wctype", "fnlocale.rs", "class_name", "*caller::at(p, 4), at(p, 5)", "*caller::at(p, 3), at(p, 5)"),
     ("wctype", "fnlocale.rs", "plain_tokens", "|| b == stop ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "suffix_run", "width + (end - start)", "width + end"),
+    ("wctype", "fnlocale.rs", "simple_range", "Some(hit != invert)", "Some(hit)"),
+    ("wctype", "fnlocale.rs", "ascii_range_letter", "let lower = b | 32;", "let lower = b | 16;"),
     ("wctype", "fnlocale.rs", "literal_prefix", "|| b == b'*' ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "literal_prefix", "c != 0 && c < 128", "c != 0 && c <= 128"),
     ("wctype", "fnlocale.rs", "literal_prefix", "!folding && c != 0", "folding && c != 0"),
