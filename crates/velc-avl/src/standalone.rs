@@ -428,7 +428,6 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8], Tracked(tree): Tracked<&
 }
 
 /// Replay a miss and repair the same ancestors as recursive comparator-driven insertion.
-#[cold]
 fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
     Ghost(route): Ghost<(Order, int, Seq<Tree>)>,
     Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
