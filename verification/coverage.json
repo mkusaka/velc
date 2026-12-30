@@ -8474,11 +8474,12 @@
       "net_unit::wire::decode32",
       "net_unit::wire_records::parse",
       "net_unit::wire_records::layout",
+      "net_unit::wire_records::publish_sections",
       "net_unit::wire_records::tail"
     ],
-    "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
-    "trust": "The C caller's message, handle and record; plain Rust stores the results field by field.",
-    "remaining": "Prove the stores into the C structures."
+    "property": "Exact section/index admission, field extraction and record cursor limits. Section publication terminates, writes the known section pointers or null for empty sections, and preserves the untouched suffix.",
+    "trust": "The C caller's message, handle and record; ordinary Rust borrows the section fields and stores the other results.",
+    "remaining": "Verify the entry pointer loans and the other stores into the C structures."
   },
   {
     "symbols": [
