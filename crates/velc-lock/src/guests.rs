@@ -9,11 +9,13 @@ use super::super::{
     proof::{
         End, Share,
         futex::*,
+        history::{History, history},
         ledger::*,
         word::{Permission, log},
     },
     seen::{Present, calls, everywhere},
 };
+use super::vm_steps::{self, Vm};
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
     prelude::*,
@@ -45,6 +47,14 @@ pub tracked struct State {
     pub bodies: Map<int, Present>,
     /// What the threads in the kernel left here: any one is as good as another.
     pub resting: Map<int, Visitor>,
+    pub progress: History<Vm>,
+    pub ghost zero_reads: nat,
+}
+
+#[inline(always)]
+pub open spec fn snapshot(s: State) -> Vm {
+    Vm { inside: s.inside.value() as nat, waiting: s.waiting.value() as nat,
+        asleep: s.queue@.asleep, debt: totals(s.book).all, zero_reads: s.zero_reads }
 }
 
 #[inline(always)]
@@ -68,6 +78,7 @@ impl InvariantPredicate<Names, State> for Rule {
             s.resting[i].id() == k.visitors && s.resting[i].key() == i && s.visitors@.dom().contains(i)
         &&& s.resting.dom().len() == s.queue@.asleep + s.queue@.woken
         &&& s.queue@.asleep > 0 ==> s.inside.value() > 0 || totals(s.book).all > 0
+        &&& history(s.progress.all()) && s.progress.now() == snapshot(s)
         // A kernel without private futexes puts nobody to sleep.
         &&& !understood(128) ==> s.queue@.asleep == 0
     }
@@ -92,8 +103,20 @@ pub proof fn open_count(tracked inside: Permission, tracked waiting: Permission,
     let tracked (guests, _) = GhostMapAuth::new(Map::<int, ()>::empty());
     let tracked (visitors, _) = GhostMapAuth::new(Map::<int, ()>::empty());
     let k = Names { inside: inside.id(), waiting: waiting.id(), guests: guests.id(), visitors: visitors.id(), book: book.loc() };
-    let tracked s = State { inside, waiting, queue, book, guests, visitors, bodies: Map::tracked_empty(), resting: Map::tracked_empty() };
+    let tracked progress = History::begin(vm_steps::empty());
+    let tracked s = State { inside, waiting, queue, book, guests, visitors, progress, zero_reads: 0,
+        bodies: Map::tracked_empty(), resting: Map::tracked_empty() };
     AtomicInvariant::new(k, s, 0)
+}
+
+proof fn follow(tracked s: &mut State, before: State)
+    requires history(before.progress.all()), before.progress.now() == snapshot(before),
+        old(s).progress == before.progress, vm_steps::step(snapshot(before), snapshot(*old(s))),
+    ensures *final(s) == (State { progress: final(s).progress, ..*old(s) }),
+        history(final(s).progress.all()), final(s).progress.now() == snapshot(*final(s)),
+{
+    let after = snapshot(*s);
+    s.progress.follow(after);
 }
 
 /// Every thread that is counted is another one, so there is room for one more.
@@ -131,6 +154,7 @@ pub proof fn on_enter(tracked s: &mut State, tracked who: Present, k: Names, bef
         if i != id { assert(body(before, i)); }
     }
     assert forall|i: int| #[trigger] s.visitors@.dom().contains(i) implies body(*s, i) by { assert(body(before, i)); }
+    follow(s, before);
     guest
 }
 
@@ -157,6 +181,7 @@ pub proof fn on_leave(tracked s: &mut State, tracked guest: Guest, k: Names, bef
     let id = guest.key();
     guest.agree(&s.guests);
     assert(s.guests@.dom().contains(id) && body(before, id));
+    vstd::set::lemma_set_contains_len(s.guests@.dom(), id);
     s.guests.delete_points_to(guest);
     let tracked who = s.bodies.tracked_remove(id);
     assert forall|i: int| #[trigger] s.guests@.dom().contains(i) implies body(*s, i) && !s.visitors@.dom().contains(i) by {
@@ -168,6 +193,7 @@ pub proof fn on_leave(tracked s: &mut State, tracked guest: Guest, k: Names, bef
     let tracked mine = if before.inside.value() == 1 {
         settle(&mut s.book, mine, k.book, nothing(), Counts { all: t.all + 1, ..t }, owing_all())
     } else { mine };
+    follow(s, before);
     (who, mine)
 }
 
@@ -184,8 +210,11 @@ pub proof fn on_nobody(tracked s: &mut State, tracked share: Share, k: Names, be
         assert(s.resting.dom().contains(i));
         vstd::set::lemma_set_contains_len(s.visitors@.dom(), i);
     }
+    assert(s.queue@.asleep == 0);
     let t = totals(s.book);
-    settle(&mut s.book, share, k.book, owing_all(), Counts { all: (t.all - 1) as nat, ..t }, nothing())
+    let tracked out = settle(&mut s.book, share, k.book, owing_all(), Counts { all: (t.all - 1) as nat, ..t }, nothing());
+    follow(s, before);
+    out
 }
 
 /// The kernel did the wakeup that the thread owes.
@@ -198,7 +227,10 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
     ensures Rule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
 {
     let t = totals(s.book);
-    settle(&mut s.book, share, k.book, owing_all(), Counts { all: (t.all - 1) as nat, ..t }, nothing())
+    let tracked out = settle(&mut s.book, share, k.book, owing_all(), Counts { all: (t.all - 1) as nat, ..t }, nothing());
+    assert(s.queue@.asleep == 0);
+    follow(s, before);
+    out
 }
 
 /// The thread says that it waits.
@@ -219,6 +251,7 @@ pub proof fn on_count(tracked s: &mut State, tracked who: Present, k: Names, bef
     assert forall|i: int| #[trigger] s.visitors@.dom().contains(i) implies body(*s, i) by {
         if i != id { assert(body(before, i)); }
     }
+    follow(s, before);
     visitor
 }
 
@@ -245,6 +278,7 @@ pub proof fn on_go(tracked s: &mut State, tracked visitor: Visitor, k: Names, be
     visitor.agree(&s.visitors);
     if s.resting.dom().contains(id) { visitor.disjoint(s.resting.tracked_borrow(id)); }
     assert(s.visitors@.dom().contains(id) && body(before, id));
+    vstd::set::lemma_set_contains_len(s.visitors@.dom(), id);
     s.visitors.delete_points_to(visitor);
     let tracked who = s.bodies.tracked_remove(id);
     assert forall|i: int| #[trigger] s.guests@.dom().contains(i) implies body(*s, i) && !s.visitors@.dom().contains(i) by {
@@ -253,6 +287,7 @@ pub proof fn on_go(tracked s: &mut State, tracked visitor: Visitor, k: Names, be
     assert forall|i: int| #[trigger] s.visitors@.dom().contains(i) implies body(*s, i) by {
         assert(before.visitors@.dom().contains(i) && body(before, i));
     }
+    follow(s, before);
     who
 }
 
@@ -270,6 +305,7 @@ pub proof fn on_rest(tracked s: &mut State, tracked visitor: Visitor, k: Names, 
     visitor.agree(&s.visitors);
     if s.resting.dom().contains(id) { visitor.disjoint(s.resting.tracked_borrow(id)); }
     s.resting.tracked_insert(id, visitor);
+    follow(s, before);
 }
 
 /// It is not in the line any more.
@@ -282,7 +318,9 @@ pub proof fn on_rise(tracked s: &mut State, k: Names, before: State, end: End) -
 {
     let i = s.resting.dom().choose();
     assert(s.resting.dom().contains(i));
-    s.resting.tracked_remove(i)
+    let tracked out = s.resting.tracked_remove(i);
+    follow(s, before);
+    out
 }
 
 /// Evidence that nobody was inside after a write to the count. The write is not older than
@@ -295,10 +333,13 @@ impl Empty {
 }
 
 #[inline(always)]
-pub proof fn on_empty(tracked s: &State, k: Names, place: int) -> (tracked out: Empty)
-    requires Rule::inv(k, *s), 0 <= place < log(s.inside).len(), log(s.inside)[place] == 0,
-    ensures out.place() == place,
+pub proof fn on_empty(tracked s: &mut State, k: Names, place: int) -> (tracked out: Empty)
+    requires Rule::inv(k, *old(s)), 0 <= place < log(old(s).inside).len(), log(old(s).inside)[place] == 0,
+    ensures Rule::inv(k, *final(s)), out.place() == place,
 {
+    let ghost before = *s;
+    s.zero_reads = s.zero_reads + 1;
+    follow(s, before);
     Empty { place }
 }
 
