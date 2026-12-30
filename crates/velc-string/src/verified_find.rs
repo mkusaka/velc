@@ -1075,7 +1075,8 @@ proof fn window_eq(x:u32,y:u32,mask:u32,a:Seq<u8>,b:Seq<u8>,p:int)
     }
 }
 
-#[inline(always)]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     Tracked(mh):Tracked<&Extent<u8>>,Ghost(a):Ghost<Seq<u8>>,
     Tracked(mn):Tracked<&Extent<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
