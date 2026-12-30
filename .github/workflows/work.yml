@@ -56,7 +56,7 @@ jobs:
               raise SystemExit('text before the target')
           tasks = {'verify', 'mutants', 'suites'}
           if arch == 'aarch64':
-              tasks.update(('bounded', 'orders', 'contracts'))
+              tasks.update(('bounded', 'orders', 'contracts', 'herd'))
           elif arch == 'x86_64':
               tasks.add('herd')
           else:
@@ -71,8 +71,8 @@ jobs:
   herd:
     needs: request
     if: needs.request.outputs.task == 'herd'
-    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    runs-on: ${{ needs.request.outputs.arch == 'aarch64' && (vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm') || vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -83,13 +83,22 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy ocaml ocaml-dune menhir libmenhir-ocaml-dev libzarith-ocaml-dev liblogs-ocaml-dev
+      - name: Build native AArch64 units for disassembly
+        if: needs.request.outputs.arch == 'aarch64'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          verus=$(tools/aarch64/verus.sh "$RUNNER_TEMP/verus")
+          /usr/bin/time -p python3 tools/aarch64/build.py --verus "$verus" --out "$RUNNER_TEMP/herd-objs" --jobs 4 sem thread_sync_extra
       - name: Check Arm litmus tests
-        run: bash verification/weak/herd.sh "$RUNNER_TEMP/herd"
+        run: |
+          args=()
+          if [[ -d "$RUNNER_TEMP/herd-objs" ]]; then args=(--objects "$RUNNER_TEMP/herd-objs"); fi
+          bash verification/weak/herd.sh "$RUNNER_TEMP/herd" "${args[@]}"
   aarch64:
     permissions:
       contents: read
     needs: request
-    if: ${{ !cancelled() && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
+    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
     name: aarch64 ${{ matrix.part }}
     # As for x86-64. Compare speed only between runs of one kind of machine.
     runs-on: ${{ vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm' }}

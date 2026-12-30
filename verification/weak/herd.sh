@@ -22,4 +22,6 @@ fi
 cd source
 sh ./version-gen.sh "$work" # make builds the same target along with the other binaries
 /usr/bin/time -p dune build --profile release -j 4 herd/herd.exe
-exec /usr/bin/time -p python3 "$root/herd.py" --herd "$PWD/_build/default/herd/herd.exe" --models "$PWD/herd/libdir" "$@"
+cd "$root/../.." # use the repository's pinned rustc for the lowering probe
+exec /usr/bin/time -p env PYTHONDONTWRITEBYTECODE=1 python3 "$root/herd.py" \
+    --herd "$work/source/_build/default/herd/herd.exe" --models "$work/source/herd/libdir" "$@"

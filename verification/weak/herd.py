@@ -65,10 +65,15 @@ class A64:
         return " \\/\n".join("(" + " /\\ ".join(rf) + ")" for rf in sorted(set(choices)))
 
     def text(self, name, want):
-        columns = [f"P{i}" for i in range(len(self.code))]
-        instructions = [" | ".join(row) + ";" for row in itertools.zip_longest(*self.code, fillvalue="")]
-        filter_ = "filter (" + " /\\ ".join(self.success) + ")\n" if self.success else ""
-        return f"AArch64 {name}\n{{\n" + ";\n".join(self.init) + ";\n}\n" + " | ".join(columns) + ";\n" + "\n".join(instructions) + f"\n{filter_}exists ({want})\n"
+        return render(name, self.init, self.code, want, self.success)
+
+
+def render(name, init, code, want, success=()):
+    columns = [f"P{i}" for i in range(len(code))]
+    rows = [" | ".join(row) + ";" for row in itertools.zip_longest(*code, fillvalue="")]
+    pre = "\n".join((f"AArch64 {name}", "{", ";\n".join(init) + ";", "}", " | ".join(columns) + ";", *rows))
+    filter_ = "filter (" + " /\\ ".join(success) + ")\n" if success else ""
+    return f"{pre}\n{filter_}exists ({want})\n"
 
 
 def not_ordered(program):
@@ -93,10 +98,76 @@ def cases():
         yield f"futex compare after x {first}, y {second}", Program([X("x", first), X("y", second)], [R("y", "acq"), K("x")]), [{2: 1, 4: START}], old
 
 
+def instructions(objdump, path):
+    text = subprocess.check_output([objdump, "-d", "--no-show-raw-insn", path], text=True)
+    current, found = "", {}
+    for line in text.splitlines():
+        if m := re.fullmatch(r"[0-9a-f]+ <(.+)>:", line):
+            current = m[1]
+        elif m := re.match(r"^\s*[0-9a-f]+:\s+(\w+)\s+(.*)", line):
+            found.setdefault(current, []).append((m[1].upper(), m[2].split("//")[0].strip()))
+    return found
+
+
+def family(body, wanted):
+    for op, operands in body:
+        if op == wanted and (wanted != "SWPA" or not re.search(r"^\w+,\s*wzr\s*,", operands)):
+            print(f"emitted {op} {operands}")
+            return op
+    raise SystemExit(f"did not find {wanted} in {body}")
+
+
+def build_cases(args, directory):
+    sem = instructions(args.objdump, args.objects / "sem.o")["sem_post"]
+    once = instructions(args.objdump, args.objects / "thread_sync_extra.o")["__pthread_once"]
+    # Both halves must name the same word in the actual function. Only the
+    # successful path is replayed, not the compare, retries or syscall.
+    for i, (op, operands) in enumerate(sem):
+        if op != "LDAXR":
+            continue
+        matching = [(p, a) for p, a in sem[i + 1:i + 12] if p == "STLXR" and a[a.index("["):] == operands[operands.index("["):]]
+        if matching:
+            acquire = family(sem[i:i + 1], "LDAXR")
+            release = family(matching, "STLXR")
+            break
+    else:
+        raise SystemExit("sem_post does not emit an LDAXR/STLXR pair on one address")
+    rcsc = family(once, "LDAR")
+    # These features are deliberately not enabled in the production target.
+    out = directory / "arm-lowering.o"
+    subprocess.run(["rustc", "--edition=2024", "--crate-type=lib", "--emit=obj", "-Copt-level=3", "-Cpanic=abort",
+                    "-Ctarget-feature=-outline-atomics,+lse,+rcpc", "-o", out,
+                    pathlib.Path(__file__).with_name("arm-lowering.rs")], check=True)
+    extra = instructions(args.objdump, out)
+    cas = family(extra["cas"], "CAS")
+    casl = family(extra["cas_release"], "CASL")
+    swpa = family(extra["swap_acquire"], "SWPA")
+    rcpc = family(extra["load_acquire"], "LDAPR")
+
+    # Message passing in orders: a payload written before release must be
+    # visible after acquiring the published word. Use unique values.
+    init = ["d=0", "f=0", "0:X1=d", "0:X2=f", "1:X1=d", "1:X2=f", "0:W0=1", "0:W3=0", "1:W3=2"]
+    read = [f"{rcsc} W4,[X2]", "LDR W5,[X1]"]
+    for tag, r, allowed in (("sem_post", release, False), ("sem_post_no_release", "STXR", True)):
+        write = ["STR W0,[X1]", f"{acquire} W3,[X2]", f"{r} W4,W0,[X2]"]
+        yield tag, render(tag, init, [write, read], "1:W4=1 /\\ 1:W5=0", ["0:W4=0"]), allowed
+    for tag, op, allowed in (("cas_release", casl, False), ("cas_relaxed", cas, True)):
+        write = ["STR W0,[X1]", f"{op} W3,W0,[X2]"]
+        yield tag, render(tag, init, [write, read], "1:W4=1 /\\ 1:W5=0", ["0:W3=0"]), allowed
+    write = ["STR W0,[X1]", "STLR W0,[X2]"]
+    for tag, op, allowed in (("swpa_acquires", swpa, False), ("swp_drops_acquire", "SWP", True)):
+        read_swap = [f"{op} W3,W4,[X2]", "LDR W5,[X1]"]
+        yield tag, render(tag, init, [write, read_swap], "1:W4=1 /\\ 1:W5=0"), allowed
+    for tag, load, allowed in (("ldar_keeps_release", rcsc, False), ("ldapr_reorders_release", rcpc, True)):
+        init = ["x=0", "y=0", "0:X1=x", "0:X2=y", "1:X1=y", "1:X2=x", "0:W0=1", "1:W0=1"]
+        code = [["STLR W0,[X1]", f"{load} W3,[X2]"]] * 2
+        yield tag, render(tag, init, code, "0:W3=0 /\\ 1:W3=0"), allowed
+
+
 def run(herd, files):
-    result = subprocess.run([*herd, *(str(file) for file in files)], capture_output=True, text=True, check=True)
-    if result.stderr:
-        raise SystemExit(result.stderr)
+    result = subprocess.run([*herd, *(str(file) for file in files)], capture_output=True, text=True)
+    if result.returncode or result.stderr:
+        raise SystemExit(f"herd exit {result.returncode}: {result.stderr}\n{result.stdout[-2000:]}")
     observations = {}
     for m in re.finditer(r"^Observation (\S+) (Never|Sometimes|Always) (\d+) (\d+)$", result.stdout, re.M):
         name, verdict, yes, no = m.groups()
@@ -110,6 +181,8 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--herd", default="herd7")
     cli.add_argument("--models", type=pathlib.Path, help="matching herdtools7 herd/libdir")
+    cli.add_argument("--objects", type=pathlib.Path, help="native AArch64 release build's unit objects directory")
+    cli.add_argument("--objdump", default="objdump")
     args = cli.parse_args()
     command = [args.herd, "-model", "aarch64.cat"]
     if args.models:
@@ -123,6 +196,12 @@ def main():
             file.write_text(asm.text(tag, asm.outcomes(reads)))
             files.append(file)
             expected[tag] = name, bool(allowed)
+        if args.objects:
+            for tag, test, allowed in build_cases(args, pathlib.Path(directory)):
+                file = pathlib.Path(directory) / f"{tag}.litmus"
+                file.write_text(test)
+                files.append(file)
+                expected[tag] = tag, allowed
         observations = run(command, files)
     if observations.keys() != expected.keys():
         raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ expected.keys()}")
@@ -132,7 +211,7 @@ def main():
         match = bool(yes) == allowed
         good &= match
         print(f"{'ok' if match else 'FAIL'} {name}: {yes} positive, {no} negative; expected {'allowed' if allowed else 'forbidden'}")
-    print(f"{len(expected)} named Arm litmus tests")
+    print(f"{len(expected)} Arm litmus tests")
     return not good
 
 
