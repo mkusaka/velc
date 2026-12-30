@@ -320,6 +320,35 @@ spec fn filled(now:Seq<MemContents<i32>>,old:Seq<MemContents<i32>>,at:int,n:int)
     now.len()==old.len() && forall|i:int| 0<=i<now.len() ==>
         if at<=i<at+n {(#[trigger] now[i]).is_init()} else {now[i]==old[i]}
 }
+/// Four ASCII bytes, with no write if a byte is zero or not ASCII.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn ascii4<const COUNTING:bool>(to:&mut Room<'_,i32>,at:usize,src:&Span<'_,u8>,i:usize,bytes:usize,a:u8)->(ok:bool)
+    requires reaches(*src,bytes),i+4<=bytes,i<src.rest().len(),a==src.rest()[i as int],0<a<128,
+        !COUNTING ==> at+4<=old(to).all().len(),
+    ensures ok ==> i+4<=src.rest().len() && forall|k:int| i<=k<i+4 ==> 0<(#[trigger] src.rest()[k])<128,
+        (!ok || COUNTING) ==> final(to).all()==old(to).all(),
+        ok && !COUNTING ==> final(to).all().len()==old(to).all().len(),
+        ok && !COUNTING ==> forall|k:int| 0<=k<old(to).all().len() ==> #[trigger] final(to).all()[k]==
+            if at<=k<at+4 {MemContents::Init(src.rest()[i+k-at] as i32)} else {old(to).all()[k]},
+{
+    let b=src.item(i+1);
+    if b==0||b>=128 {return false;}
+    let c=src.item(i+2);
+    if c==0||c>=128 {return false;}
+    let d=src.item(i+3);
+    if d==0||d>=128 {return false;}
+    assert forall|k:int| i<=k<i+4 implies 0<(#[trigger] src.rest()[k])<128 by {
+        assert(k==i || k==i+1 || k==i+2 || k==i+3);
+    }
+    if !COUNTING {
+        to.set(at,a as i32);
+        to.set(at+1,b as i32);
+        to.set(at+2,c as i32);
+        to.set(at+3,d as i32);
+    }
+    true
+}
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
 /// The run ends before a zero byte, before anything that is not a complete and
@@ -346,6 +375,13 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             break;
         }
         if c<128||!utf {
+            #[cfg(target_arch = "x86_64")]
+            if utf&&bytes-used>=4&&room-made>=4
+                && ascii4::<COUNTING>(to,if COUNTING {0} else {from+made},src,used,bytes,c) {
+                used+=4;
+                made+=4;
+                continue;
+            }
             #[cfg(target_arch = "x86_64")]
             let plain=1;
             #[cfg(target_arch = "aarch64")]
