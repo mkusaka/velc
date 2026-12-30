@@ -3,18 +3,37 @@
 
 mod wire;
 use wire::{decode16, decode32};
-use prusti_contracts::{ensures, extern_spec, pure};
+use core::slice::SliceIndex;
+use prusti_contracts::{extern_spec, pure, trusted};
 
-// Model only the documented Rust slice.get(usize) result. The slice is an
-// immutable, already valid Rust borrow; the C pointer adapter is not here.
+// The generic wrapper delegates to the index's get operation, just like
+// core. Only the usize implementation has a functional contract here.
 #[extern_spec]
-impl [u8] {
+impl<T> [T] {
+    #[trusted]
+    #[pure]
+    #[ensures(result === SliceIndex::get(index, self))]
+    fn get<I>(&self, index: I) -> Option<&I::Output> where I: SliceIndex<[T]>;
+}
+
+#[extern_spec]
+unsafe trait SliceIndex<T: ?Sized> {
+    #[trusted]
+    #[pure]
+    fn get(self, slice: &T) -> Option<&Self::Output> where Self: Sized;
+}
+
+// State Rust's documented slice.get(usize) result. This is an immutable,
+// already valid Rust borrow; it says nothing about the C pointer adapter.
+#[extern_spec]
+unsafe impl<T> SliceIndex<[T]> for usize {
+    #[trusted]
     #[pure]
     #[ensures(match result {
-        Some(byte) => index < self.len() && *byte == self[index],
-        None => index >= self.len(),
+        Some(value) => self < slice.len() && *value === slice[self],
+        None => self >= slice.len(),
     })]
-    fn get(&self, index: usize) -> Option<&u8>;
+    fn get(self, slice: &[T]) -> Option<&T>;
 }
 
 // musl 1.2.6 ns_parse.c: a 16-bit field consumes two octets, high first.
