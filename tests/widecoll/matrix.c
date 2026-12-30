@@ -89,6 +89,13 @@ static int matrix(void) {
     for(size_t q=0;q<cap;q++)printf("%02x",(unsigned char)d[q]);
     puts("");
    }
+   const size_t bulk=257;
+   wchar_t *key=xend-bulk-1,*fit=destend-bulk-1;
+   for(size_t k=0;k<bulk;k++)key[k]=(wchar_t)(k+1);
+   key[bulk]=0;
+   if(wcsxfrm(fit,key,bulk+2)!=bulk||wmemcmp(fit,key,bulk+1))return 9;
+   fit[bulk]=L'Z';
+   if(wcsxfrm_l(fit,key,bulk+2,u)!=bulk||wmemcmp(fit,key,bulk+1))return 10;
    wchar_t *x=xend-3,*y=yend-3;
    x[0]=L'A';x[1]=(wchar_t)0x10400;x[2]=L'Z';y[0]=L'a';y[1]=(wchar_t)0x10428;y[2]=L'z';
    if(wcsncasecmp(x,y,3)||wcsncasecmp_l(x,y,3,u)||wcsncasecmp(xend,yend,0))return 8;

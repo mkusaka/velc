@@ -6,7 +6,7 @@ use super::verified_scan::length;
 #[cfg(verus_keep_ghost)]
 use super::verified_scan::terminated;
 use super::{extended::strtok_r, strchr, strcmp, strrchr};
-use crate::extent::Extent;
+use crate::extent::{copy_prefix, Extent};
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicPtr, Ordering};
@@ -92,7 +92,11 @@ unsafe extern "C" fn strxfrm(d: *mut u8, s: *const u8, n: usize,
         return len;
     }
     let tracked dest = md.tracked_borrow_mut();
-    unsafe { place_known(d, s, 0, len, Tracked(dest), Tracked(ms), Ghost(src)) };
+    if len < 16 {
+        unsafe { place_known(d, s, 0, len, Tracked(dest), Tracked(ms), Ghost(src)) };
+    } else {
+        copy_prefix(d, s, len + 1, Tracked(dest), Tracked(ms), Ghost(src));
+    }
     len
 }
 

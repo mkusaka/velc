@@ -106,7 +106,7 @@ x86_items = {
 }
 for module, items in {
     **({} if arm else x86_items),
-    "extent": "store Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
