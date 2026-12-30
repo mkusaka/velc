@@ -117,5 +117,8 @@ fn numbers() {
             assert!(velc_lock::threads::MODE.begin_threads());
         }
         assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == state);
+        // On either path the draw before has stored its state.
+        let state = ANSWER;
+        assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == state);
     }
 }

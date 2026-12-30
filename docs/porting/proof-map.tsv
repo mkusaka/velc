@@ -2363,8 +2363,8 @@ quotactl	aarch64	sysadmin	partly: the entry is ordinary Rust; ordinary Rust: <*c
 quotactl	x86_64	sysadmin	partly: the entry is ordinary Rust; ordinary Rust: publish, raw, set_errno; trusted without a named assumption: errno_pointer	partly: Kani compares it with musl for AArch64 only	partly: a system call returns: raw	A9 I3
 raise	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Mo::word and 11 more; trusted without a named assumption: errno_pointer	partly: Prove exact C word/frame and kernel effect composition.	partly: a system call returns: native_syscall	A9 I3 M9
 raise	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: mask_error, posix_result, sys; trusted without a named assumption: errno_pointer	partly: Prove exact C word/frame and kernel effect composition.	partly: a system call returns: sys	A9 I3
-rand	aarch64	velc_c	partly: the entry is ordinary Rust	checked completely by Kani	partly: a loop without a measure: rand	-
-rand	x86_64	velc_c	partly: the entry is ordinary Rust	partly: Kani compares it with musl for AArch64 only	partly: a loop without a measure: rand	-
+rand	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: Mode::threaded	checked completely by Kani	partly: a loop without a measure: rand	-
+rand	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: Mode::threaded	partly: Kani compares it with musl for AArch64 only	partly: a loop without a measure: rand	-
 rand_r	aarch64	velc_c	proven by Verus	checked completely by Kani	proven by Verus	-
 rand_r	x86_64	velc_c	proven by Verus	partly: Kani compares it with musl for AArch64 only	proven by Verus	-
 random	aarch64	random	partly: ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Live::leave and 1 more; trusted without a named assumption: pause	partly: Refine the exact lifetime, mutation and fork protocol. Non-cryptographic only.	partly: may run for ever: queue; calls that may go round: Locked::new, word!::$module::swap	A9 C1 I1 M2 M4 M8 M10
