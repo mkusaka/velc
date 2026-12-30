@@ -152,7 +152,7 @@ units = {
     "spawn": (63, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result " + SPAWN_ENTRIES,
                     "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
-    "thread_unit": (46, {"": "reclaim_range owned_stack_base", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
+    "thread_unit": (47, {"": "reclaim_range owned_stack_base __velc_equal", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
     "wait": (192, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry destroy", "mutex_steps": "step_is_sound", "mutex_state": "open_mutex on_take record_end retire on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_destroy mtx_unlock"}),
     "thread_sync_extra": (79, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "pthread_spin_unlock spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver pthread_barrier_init barrier_limit barrier_route barrier_wake"}),
     "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
@@ -195,8 +195,8 @@ units = {
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset unchanged answer rule_year summer_east")}),
-    "civil": (28, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
-                        "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
+    "civil": (29, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
+                        "two_digits in_tm_year normalized_secs write_year publish_time epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month __month_to_secs __year_to_secs")}),
     "fsmeta": (26, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),
@@ -222,7 +222,7 @@ units = {
                    "ipv6 zero_len compression append_at hex_ascii octet_dec text_put dotted_text "
                    "serialize4 serialize6 output_plan"),
         "wire_comp": "ascii_label text_marks pointer wire_marks label_equal matching extent wire_ref wire_image append_hint remember improved compress",
-        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot parse",
+        "wire_records": "flags choose_index advance header_len record_start next_record following_index get16 get32 skip header layout kind tail spot publish_sections parse",
     }),
     "dirfd": (58, {
         "io": "break_query",
@@ -917,8 +917,8 @@ def check_file(owner, path, prefix):
             if owner == "intparse":
                 plain = [name for name in funcs if name == "a64l"]
             funcs = [name for _, _, name in pairs] + plain
-        if owner == "thread_sync_extra":
-            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*extern "C" fn (pthread_spin_unlock)\b', source)
+        if owner in ("thread_sync_extra", "thread_unit"):
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*extern "C" fn (pthread_spin_unlock|__velc_equal)\b', source)
         if owner == "spawn":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
@@ -968,6 +968,7 @@ def check_file(owner, path, prefix):
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
+            "thread_unit": "__velc_equal",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
