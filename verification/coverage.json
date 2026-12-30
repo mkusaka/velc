@@ -9695,7 +9695,7 @@
       "intparse::a64_join"
     ],
     "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit.",
-    "trust": "The caller lends the digit prefix and its first terminator. Signed C long transport is trusted.",
+    "trust": "The caller lends six digits, or a shorter digit prefix and its first non-digit. Signed C long transport is trusted.",
     "remaining": "Mechanize the C input boundary and the signed long transport."
   },
   {
