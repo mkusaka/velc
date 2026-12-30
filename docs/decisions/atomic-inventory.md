@@ -4,14 +4,15 @@
 source path is relative to `crates/`. The site number distinguishes repeated
 operations on the same receiver in one function; it is not a line number.
 A wrapper body records its primitive and a `via` row records the concrete
-caller, not another atomic event. `$order` denotes a runtime parameter.
+caller, not another atomic event. Known wrappers include the mutex depth,
+owner word, waiter-mark and Arm pause helpers. `$order` denotes a runtime parameter.
 For CAS the orders are success/failure; `try_update` uses the same convention.
 
 **Context and trial.** The proofs, liveness models and search harnesses record
 evidence at different granularities. We tried a Python source scan next to the
 existing `writes.py` checks, instead of adding a compiler or regenerating the
-proof tables. The inventory has 468 lexical sites, with 89 initial musl notes
-and 62 links to Loom scenarios. A scenario link means the site belongs to the
+proof tables. The inventory has 491 lexical sites, with 107 initial musl notes
+and 60 rows linked to Loom scenarios. A scenario link means the site belongs to the
 code exercised by the named scenario, not that every branch was observed.
 A dash means no annotation yet, not a finding or an absence of coverage.
 
@@ -29,8 +30,10 @@ claim of a C11 total order. Different implementations are marked as such.
 **Decision and evidence.** Use `python3 verification/atomics.py --wrong`.
 The initial run took 10.28 s wall time, 3.99 s user time locally. It refused
 a missing row, an invented row and a changed order; a synthetic source
-change from Release to Relaxed also changed the expected row. No CI job or
-shipped input was changed in this stage. Reference source: official musl
+change from Release to Relaxed also changed the expected row. Review controls
+also retarget mutex words and remove the Arm pause calls. The existing AArch64
+`maps` group runs the checker beside `writes.py`. No shipped input changed.
+Reference source: official musl
 1.2.6 tarball, SHA-256
 `d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a`.
 The commit adding this note contains the checker, controls and table.

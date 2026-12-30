@@ -33,8 +33,21 @@ WORD = {"exchange": ("compare_exchange", 0, 3, "Relaxed"),
 SEEN = {k: WORD[k] for k in ("exchange", "exchange_weak", "swap")}
 SEEN.update(read=("load", 0, 1), write=("store", 0, 2), add_one=("fetch_add", 0, "SeqCst"),
             subtract_one=("fetch_sub", 0, 1), latest=("fetch_add", 0, "SeqCst"))
+QUALIFIED = {"signed": WORD, "unsigned": WORD, "seen": SEEN,
+             "owner": {"look": ("load", (0, ".held"), 1), "depth": ("load", (0, ".recurse"), 1),
+                       "keep": ("store", (0, ".recurse"), 2), "waiting": ("load", (0, ".waiters"), "SeqCst"),
+                       "give": ("swap", (0, ".held"), "SeqCst"), "settle": ("store", 0, "SeqCst"),
+                       "leave_free": ("compare_exchange", (0, ".held"), "SeqCst", "SeqCst"),
+                       "leave_plain": ("compare_exchange", (0, ".held"), "Release", "Relaxed"),
+                       "spoil": ("store", (0, ".waiters"), "SeqCst")},
+             "arch": {"pause": ("dmb ish (AArch64)", None, "full barrier")}}
 LOCAL = {"velc-wait/src/cond.rs": {"store_at": ("store", 0, 2), "subtract_at": ("fetch_sub", 0, 1)},
-         "velc-wait/src/normal.rs": {"swap_at": ("swap", 0, 1)}}
+         "velc-wait/src/normal.rs": {"swap_at": ("swap", 0, 1), "set_depth": ("store", 0, "Relaxed"),
+                                    "pause": ("dmb ish (AArch64)", None, "full barrier"),
+                                    "relax": ("dmb ish (AArch64)", None, "full barrier")},
+         "velc-wait/src/robust.rs": {"mark_and_wait": ("compare_exchange", 0, "Release", "Relaxed")},
+         "velc-wait/src/standalone.rs": {"pause": ("dmb ish (AArch64)", None, "full barrier")},
+         "velc-sem/src/standalone.rs": {"pause": ("dmb ish (AArch64)", None, "full barrier")}}
 # Preserve offsets (including lines) when hiding comments and quoted strings.
 NONCODE = re.compile(r'//[^\n]*|/\*.*?\*/|r(\#*)".*?"\1|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])\'', re.S)
 
@@ -110,8 +123,8 @@ def operations(path, text):
     for m in re.finditer(r"\buse\b[^;]*?\bseen::\{([^{}]*)\}", text):
         imports.update(x.strip() for x in m[1].split(","))
     bare = {**{n: SEEN[n] for n in imports & SEEN.keys()}, **LOCAL.get(path, {})}
-    wrap = re.compile(rf"(?<![\w.:])(?:(signed|unsigned|seen)::({'|'.join(WORD.keys() | SEEN.keys())})|"
-                      rf"({'|'.join(bare) or '(?!)'}))\s*\(")
+    qualified = "|".join(f"{ns}::{name}" for ns, ops in QUALIFIED.items() for name in ops)
+    wrap = re.compile(rf"(?<![\w.:])({qualified}|{'|'.join(bare) or '(?!)'})\s*\(")
     candidates = [(m, "direct") for m in DIRECT.finditer(text)]
     candidates += [(m, "wrapper") for m in wrap.finditer(text)]
     candidates += [(m, "fence") for m in FENCE.finditer(text)
@@ -125,13 +138,16 @@ def operations(path, text):
         before = text[head.start() if head else 0:m.start()]
         args = arguments(text, m.end())
         if kind == "wrapper":
-            spec = (SEEN if m[1] == "seen" else WORD).get(m[2]) if m[1] else bare[m[3]]
-            if spec is None:
-                raise ValueError(f"{path}:{function}: unknown wrapper {m[0]}")
-            op, word_arg, *order_args = spec
-            word = args[word_arg].lstrip("&")
+            ns, sep, name = m[1].partition("::")
+            op, word_arg, *order_args = QUALIFIED[ns][name] if sep else bare[ns]
+            if word_arg is None:
+                word = "-"
+            elif isinstance(word_arg, tuple):
+                word = args[word_arg[0]].lstrip("&") + word_arg[1]
+            else:
+                word = args[word_arg].lstrip("&")
             order = [ordered(args[i], before) if isinstance(i, int) else i for i in order_args]
-            op = f"{op} via {m[1] + '::' if m[1] else ''}{m[2] or m[3]}"
+            op = f"{op} via {m[1]}"
         elif kind == "fence":
             op, word, order = m[1], "-", [ordered(args[0], before)]
         else:
@@ -220,8 +236,24 @@ def main():
         sample = "fn publish(flag: &AtomicU32) { flag.store(1, Ordering::Release); }\n"
         good = list(operations("sample.rs", sample))
         weakened = list(operations("sample.rs", sample.replace("Release", "Relaxed")))
-        if good != [("sample.rs", "publish", "flag", "store", "1", "Release")] or not list(differences(weakened, [(*good[0], *row[6:])])):
+        if (good != [("sample.rs", "publish", "flag", "store", "1", "Release")]
+                or list(differences(weakened, [(*good[0], *row[6:])])) != [
+                    "wrong order: sample.rs: publish: flag: store: 1: listed Release, source Relaxed"]):
             raise SystemExit("the source control did not detect a weakened release")
+        for path, call, control, op in (
+            ("velc-wait/src/normal.rs", "set_depth(&m.recurse, n)", "set_depth(&m.waiters, n)", "store via set_depth"),
+            ("velc-wait/src/robust.rs", "mark_and_wait(&m.held, old, ts, 0, shared)",
+             "mark_and_wait(&m.waiters, old, ts, 0, shared)", "compare_exchange via mark_and_wait"),
+            ("velc-wait/src/standalone.rs", "arch::pause();", "", "dmb ish (AArch64) via arch::pause"),
+            ("velc-sem/src/standalone.rs", "arch::pause();", "", "dmb ish (AArch64) via arch::pause"),
+        ):
+            text = (ROOT / "crates" / path).read_text()
+            if text.count(call) != 1:
+                raise SystemExit(f"outdated wrapper control: {path}: {call}")
+            changed = set(operations(path, text)) - set(operations(path, text.replace(call, control)))
+            if len(changed) != 1 or next(iter(changed))[3] != op:
+                raise SystemExit(f"wrapper control did not detect the changed site: {path}: {call}")
+            print(f"refused: changed {op} in {path}")
         for wrong, why in ((table[1:], "missing"), ([row[:2] + ["no_such_word"] + row[3:], *table], "stale"),
                            ([row[:5] + ["wrong order"] + row[6:], *table[1:]], "wrong order")):
             errors = list(differences(source, wrong))
