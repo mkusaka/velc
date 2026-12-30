@@ -898,7 +898,7 @@ fn convert80_compact(
             }
         }
     }
-    let parsed = parse::<16, 100, true>(bytes, strict);
+    let parsed = parse::<16, 100>(bytes, strict, None);
     if let Parsed::Num(ref n) = parsed
         && !compact_ok(n.hex, n.scale)
     {
@@ -910,15 +910,11 @@ fn convert80_compact(
 #[inline(never)]
 #[cold]
 fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
-    // Keep all 300 hex digits in one pass. Decimal needs only the span:
-    // its digits are read from the original input by the workspace.
-    let parsed = if MUSL_COMPAT {
-        parse::<24, COMPAT_DEC, false>(bytes, strict)
-    } else {
-        parse::<24, DEC80, false>(bytes, strict)
-    };
+    // Share the binary32/64 reader without imposing its decimal digit limit.
+    let limit = if MUSL_COMPAT { COMPAT_DEC } else { DEC80 };
+    let parsed = parse::<{ super::LIMBS }, { super::DEC }>(bytes, strict, Some(limit));
     let a = match parsed {
-        Parsed::Num(n) if !n.hex => n,
+        Parsed::Num(ref n) if !n.hex => n,
         other => return interpret(other),
     };
     let k = a.end;
@@ -930,7 +926,7 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
 }
 
 #[inline(never)]
-fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Result80, i32, i32) {
+fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num, mode: u32) -> (Result80, i32, i32) {
     let dpos = a.scale.saturating_add(a.digits as i64);
     let neg = a.negative;
     let low = if MUSL_COMPAT { -16573 } else { -4952 };

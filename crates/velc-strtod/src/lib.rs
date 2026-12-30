@@ -3378,9 +3378,12 @@ struct Num<const N: usize = LIMBS> {
     first: usize,
     last: usize,
 }
-fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
+// The binary80 workspace reads decimal digits from the original span.
+#[inline(never)]
+fn parse<const N: usize, const DEC_LIMIT: usize>(
     s: &(impl Units + ?Sized),
     strict: bool,
+    span_limit: Option<usize>,
 ) -> Parsed<N> {
     let mut p = 0;
     while space(at(s, p)) {
@@ -3415,7 +3418,12 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     let hex = at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
     let start = p;
     let base = if hex { 16 } else { 10 };
-    let max = if hex { HEX } else { DEC_LIMIT };
+    let max = if hex {
+        HEX
+    } else {
+        span_limit.unwrap_or(DEC_LIMIT)
+    };
+    let build = hex || span_limit.is_none();
     if hex {
         p += 2;
     }
@@ -3457,7 +3465,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                         first = lexer_first_nonzero(p, kept, d);
                     }
                     last = p + 1;
-                    if hex || BUILD_DECIMAL {
+                    if build {
                         // Keep the first word in the digit loop; share the longer limb walk.
                         if n.n <= 1 {
                             n.n = append_words(&mut n.d, n.n, u64::from(base), d as u64).0;
@@ -3522,7 +3530,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         hex,
         scan: strict,
         #[cfg(not(velc_fp_exact_ieee))]
-        hex_early: (N == 16 || N == 24)
+        hex_early: (N == 16 || span_limit.is_some())
             && hex
             && hex_early_underflow(e, kept, removed, fraction, p, complete, sticky),
         digits: kept,
@@ -3898,7 +3906,7 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     )
 }
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
-    let (bits, err, used, flags) = match parse::<LIMBS, DEC, true>(bytes, strict) {
+    let (bits, err, used, flags) = match parse::<LIMBS, DEC>(bytes, strict, None) {
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
         Parsed::Nan(k) => (f.inf() | (1u64 << (f.frac - 1)), 0, k, 0),

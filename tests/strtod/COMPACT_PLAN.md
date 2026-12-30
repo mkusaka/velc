@@ -20,8 +20,10 @@ The composition theorem refers directly to
 the accepted source window's decimal digit value and signed exponent.
 No projected read can take a machine bounds panic. Inf, NaN and hex
 use the bounded reader at every length under the compatibility policy.
-Its 24 words cover the 300 retained hexadecimal digits. Decimal input
-outside the plan still uses the original digit span and workspace. This theorem does not cover raw C pointer validity, the bounded
+It shares the binary32/64 reader and its 72 words for the 300 retained
+hexadecimal digits. Decimal input outside the plan still uses the original
+digit span and workspace, not the binary32/64 limit of 1200 digits.
+This theorem does not cover raw C pointer validity, the bounded
 large-decimal workspace, or the floating instruction/flag semantics.
 
 The paired fixture covers signed, incomplete and oversized
