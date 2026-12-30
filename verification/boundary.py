@@ -334,6 +334,7 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for directory in ("tests/wcsstr-single","tests/usershell","benches/wcsstr-single","benches/first-set-bit") for p in (ROOT/directory).iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/fgets-batch").iterdir() if p.is_file())
     selected.add("verification/stage_sources.sh")
+    selected.update(["tests/aarch64/threads/run.py", "tests/aarch64/threads/cookie_lock.c"])
     selected.update(p.relative_to(ROOT).as_posix() for d in ("bounded", "liveness", "orders", "real-math")
                     for p in (ROOT / "verification" / d).rglob("*")
                     if p.is_file() and not {"target", "__pycache__"} & set(p.parts))
