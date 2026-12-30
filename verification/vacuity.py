@@ -53,7 +53,8 @@ def checked(verus, text, table=None):
         )
     try:
         report = json.loads(run.stdout)
-        assert report["verus"]["commit"] == PIN
+        if report["verus"]["commit"] != PIN:
+            raise RuntimeError("the verifier is not the pinned release")
         errors = [d for line in run.stderr.splitlines() if line.startswith("{")
                   if (d := json.loads(line)).get("level") == "error" and d.get("spans")]
         result = report["verification-results"]
@@ -63,7 +64,7 @@ def checked(verus, text, table=None):
             kinds = {d["message"] for d in errors}
             if kinds in ({"precondition not satisfied"}, {"postcondition not satisfied"}):
                 return kinds.pop()
-    except (ValueError, KeyError, AssertionError):
+    except (ValueError, KeyError):
         pass
     raise RuntimeError(f"no usable proof result:\n{run.stdout}\n{run.stderr}")
 
