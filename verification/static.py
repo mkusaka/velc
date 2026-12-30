@@ -947,6 +947,7 @@ def check_file(owner, path, prefix):
                        "stdlib": "getsubopt rand_r", "math": "nan nanf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
+            "regex": {"standalone": "regfree"}.get(path.stem, ""),
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",

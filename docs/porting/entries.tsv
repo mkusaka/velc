@@ -2932,8 +2932,8 @@ regerror	aarch64	regex	code	-	__velc_lctrans strlen
 regerror	x86_64	regex	code	-	__velc_lctrans strlen
 regexec	aarch64	regex	code	-	!pointer-call __ctype_get_mb_cur_max free velc_regex::search
 regexec	x86_64	regex	code	-	!pointer-call __ctype_get_mb_cur_max free velc_regex::search
-regfree	aarch64	regex	code	-	core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free
-regfree	x86_64	regex	code	-	core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free
+regfree	aarch64	regex	code	-	core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free memcpy
+regfree	x86_64	regex	code	-	core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free memcpy
 remainder	aarch64	velc_c	code	drem	-
 remainder	x86_64	velc_c	code	drem	-
 remainderf	aarch64	velc_c	code	dremf	-
