@@ -1,5 +1,8 @@
 //! Streams over functions of the program, which may use other streams but not
-//! the one they serve.
+//! the one they serve. Hold the lock through the backend's result updates,
+//! even if the callback starts the first peer. Waiting for a peer that needs
+//! this lock can deadlock. A callback that exits its thread or never returns
+//! does not run the guard's release, just as in an already threaded process.
 use super::*;
 use crate::buffer::Reader;
 const ENOTSUP: i32 = 95;
@@ -28,6 +31,7 @@ fn state(f: &File) -> &Cookie {
 fn cookie_read(f: &File, dst: *mut u8, n: usize) -> usize {
     let c = state(f);
     let read = Reader::new(c.io.read, c.data);
+    let _guard = f.lock.callback();
     // SAFETY: `dst` has room for `n` bytes, and `n` is not zero. The function
     // of the program may not use the stream that it serves.
     let (state, got, _) = unsafe { f.buffer().receive_from(&read, dst, n, wanted(dst, n)) };
@@ -39,6 +43,8 @@ fn cookie_write(f: &File, p: *const u8, n: usize) -> usize {
     let Some(write) = c.io.write else {
         return n;
     };
+    // Pending output may itself invoke the callback before this write.
+    let _guard = f.lock.callback();
     if !f.send_pending() {
         return 0;
     }
@@ -58,12 +64,16 @@ fn cookie_seek(f: &File, mut off: i64, whence: i32) -> i64 {
     let Some(seek) = c.io.seek else {
         return fail(ENOTSUP, -1);
     };
+    let _guard = f.lock.callback();
     let r = unsafe { seek(c.data, &raw mut off, whence) };
     if r < 0 { i64::from(r) } else { off }
 }
 fn cookie_close(f: &File) -> i32 {
     let c = state(f);
-    c.io.close.map_or(0, |close| unsafe { close(c.data) })
+    c.io.close.map_or(0, |close| {
+        let _guard = f.lock.callback();
+        unsafe { close(c.data) }
+    })
 }
 /// # Safety
 /// The functions follow their C contracts, and `data` suits them until close.

@@ -303,6 +303,15 @@ impl Lock {
             thread_bound: PhantomData,
         }
     }
+    /// A cookie callback can start the first peer. Cover the case `hold` elided;
+    /// `enter` leaves an existing recursive owner and its depth alone.
+    pub(super) fn callback(&self) -> Guard<'_> {
+        Guard {
+            lock: self,
+            acquired: alone() && self.enter(),
+            thread_bound: PhantomData,
+        }
+    }
     #[inline(never)]
     #[unsafe(export_name = "__velc_stream_enter")]
     fn enter(&self) -> bool {
