@@ -325,8 +325,7 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
     }
 
     // Join the working directory and the result, and cancel leading "..".
-    let mut cwd = rest.buf;
-    let mut room = Room::over(&mut cwd);
+    let mut room = Room::over(&mut rest.buf);
     let mut base = match directory(&mut room) {
         Some(n) => n - 1,
         None => return Err(0),
@@ -336,13 +335,13 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
         invariant 1 <= base < ROOM, cut <= len < PATH_MAX,
         decreases above,
     {
-        base = checks::parent_len(part(&cwd, 0, base), 1);
+        base = checks::parent_len(part(&rest.buf, 0, base), 1);
         cut = if len - cut < 3 { len } else { cut + 3 };
         above -= 1;
     }
-    if cut != len && part(&cwd, base - 1, base)[0] != b'/' {
+    if cut != len && part(&rest.buf, base - 1, base)[0] != b'/' {
         // The directory had a terminator in the buffer.
-        put(&mut cwd, base, b'/');
+        put(&mut rest.buf, base, b'/');
         base += 1;
     }
     let total = match checks::extent(base, len - cut + 1) {
@@ -350,7 +349,7 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
         None => return Err(checks::ENAMETOOLONG),
     };
     shift(out, cut, base, len - cut);
-    place(out, 0, part(&cwd, 0, base));
+    place(out, 0, part(&rest.buf, 0, base));
     put(out, total - 1, 0);
     Ok(total)
 }

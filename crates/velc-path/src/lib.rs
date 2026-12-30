@@ -88,13 +88,16 @@ fn dir_nonempty(s:*mut u8,n:usize,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked
     let p=s as *const u8;
     let last=scans::reverse::<true>(p,n-1,Ghost(a),Tracked(&cells));
     if last==0 && scans::read(p,0,Ghost(a),Tracked(&cells))==b'/'{assert(run(a,0,n as int,true));proof{scans::unchanged(cells,s,a);}return PathResult{p:literal(true),image:Ghost(scans::present(a)),cells:Tracked(cells)};}
-    let slash=scans::reverse::<false>(p,last,Ghost(a),Tracked(&cells));
+    // Each scan already classified the byte where it stopped.
+    let slash=if last==0 {0}else{scans::reverse::<false>(p,last-1,Ghost(a),Tracked(&cells))};
+    assert(forall |j:int| slash<j<=last ==> #[trigger] a[j]!=47);
     if scans::read(p,slash,Ghost(a),Tracked(&cells))!=b'/'{
         assert(slash==0);assert(run(a,0,last+1,false));assert(dir_dot(a,n as int));
         proof{scans::unchanged(cells,s,a);}
         return PathResult{p:literal(false),image:Ghost(scans::present(a)),cells:Tracked(cells)};
     }
-    let prefix=scans::reverse::<true>(p,slash,Ghost(a),Tracked(&cells));
+    let prefix=if slash==0 {0}else{scans::reverse::<true>(p,slash-1,Ghost(a),Tracked(&cells))};
+    assert(forall |j:int| prefix<j<=slash ==> #[trigger] a[j]==47);
     if prefix==0 && scans::read(p,0,Ghost(a),Tracked(&cells))==b'/'{assert(run(a,0,slash+1,true));assert(run(a,slash+1,last+1,false));assert(dir_root(a,n as int));proof{scans::unchanged(cells,s,a);}return PathResult{p:literal(true),image:Ghost(scans::present(a)),cells:Tracked(cells)};}
     assert(slash<last);
     proof {
