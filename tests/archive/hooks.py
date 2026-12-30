@@ -33,6 +33,10 @@ import wrong  # noqa: E402
 # They reach only state of another unit that a hook uses too, but that it does not serve: the clock of the
 # kernel for aio_suspend, the features of the processor for the two others.
 APART = {"aio_suspend", "nl_langinfo_l", "__nl_langinfo_l"}
+# What decides whether a link of a host or query function is right.
+HOST_PROBES = ("__velc_lookup_name", "__velc_reverse_name", "gethostbyname2")
+QUERY_PROBES = ("res_mkquery", "dn_comp")
+PROBES = {*HOST_PROBES, *QUERY_PROBES}
 
 
 class Library:
@@ -93,6 +97,12 @@ def query_links(queries):
                   if name not in roots or name not in queries or queries[name] & roots != {name})
 
 
+def names(shown):
+    """The defined and the undefined names in the output of nm."""
+    rows = [line.split() for line in shown.splitlines()]
+    return {r[-1] for r in rows if len(r) > 2}, {r[-1] for r in rows if len(r) == 2}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("objects", type=pathlib.Path)
@@ -130,14 +140,21 @@ def main():
             return any(re.search(rf"\({re.escape(library.hooks[hook][0])}[-.][^)]*\): definition of {hook}\b", line) for line in (run.stdout + run.stderr).splitlines())
 
         if not a.wrong:
+            if names("0000000000401000 T one\n                 w two\n                 U three\n") != ({"one"}, {"two", "three"}):
+                bad.append("undefined names were NOT found in the output of nm")
+
             def linked(name):
                 exe = work / name
                 subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
                                 a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
+                shown = subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
+                defined, undefined = names(shown)
                 # -u alone can leave the requested symbol undefined.
-                shown = subprocess.run([*NM, "--defined-only", "-j", exe], check=True, capture_output=True, text=True).stdout
-                if name not in shown.splitlines():
+                if name not in defined:
                     bad.append(f"no definition of {name} in its link")
+                # A reference is a dependency too, even if it is weak and nothing defines it.
+                for symbol in sorted(undefined & PROBES):
+                    bad.append(f"{symbol} is undefined in the link of {name}")
                 return shown
 
             # The mutex may have been initialized in another process. Only dispatchers
@@ -153,8 +170,8 @@ def main():
                 "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")}
             queries = {name: set(linked(name).split()) for name in ("res_mkquery", "dn_comp")}
             for links, wrong_links, probes in (
-                (hosts, host_links, ("__velc_lookup_name", "__velc_reverse_name", "gethostbyname2")),
-                (queries, query_links, ("res_mkquery", "dn_comp")),
+                (hosts, host_links, HOST_PROBES),
+                (queries, query_links, QUERY_PROBES),
             ):
                 bad += [f"wrong linkage for {name}" for name in wrong_links(links)]
                 # Refuse exactly the missing link or the link with one symbol too many or too few.

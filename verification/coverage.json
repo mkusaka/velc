@@ -3572,9 +3572,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::wcslen",
-      "strings::wide::forward",
-      "strings::wide::width",
-      "strings::wide::length"
+      "strings::wide::forward"
     ],
     "property": "Index of the first NUL in wide words.",
     "trust": "Caller-owned word view and raw reads.",
@@ -3632,7 +3630,6 @@
     "anchors": [
       "strings::wide::wcschr",
       "strings::wide::forward",
-      "strings::wide::search",
       "strings::wide::find",
       "strings::wide::ptr"
     ],
