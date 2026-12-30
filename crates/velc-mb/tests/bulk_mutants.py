@@ -10,7 +10,8 @@ if __name__ == "__main__":
     mutants.ROWS = [
         ("mb", "lib.rs", "target", "if d.addr()==0 {0} else {n}", "if d.addr()==0 {0} else {n.saturating_sub(1)}"),
         ("mb", "lib.rs", "decode", "*word=pack(p);", "*word=0;"),
-        ("mb", "lib.rs", "decode", "            *word=0;\n            return (err(),0);", "            *word=1;\n            return (err(),0);"),
+        ("mb", "lib.rs", "decode", "        if p.left==0 {\n            *word=0;\n            return (err(),0);",
+         "        if p.left==0 {\n            *word=1;\n            return (err(),0);"),
         ("mb", "lib.rs", "run", "    (used,made)", "    (used,if COUNTING {0} else {made})"),
         ("mb", "lib.rs", "widen", "if !COUNTING&&i==n {\n                *next=p.address(0);",
          "if !COUNTING&&i==n {\n                *next=null();"),
