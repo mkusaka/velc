@@ -3,10 +3,12 @@
 **2026-12-31 · Adopted**
 
 Execute the shipped bodies for the observable value and frame clauses in
-`buffer.rs` and `sink.rs`, and the returned address in `arguments::error_text`.
+`buffer.rs` and `sink.rs`, and one property of the address that
+`arguments::error_text` returns: it is not null and the byte there does not
+wrap the address space. That it is the string for the number is not checked.
 Only errno storage and the foreign `strerror` result are modeled.
 
-The byte operations use four initialized bytes per object, every byte
+The five byte operations use four initialized bytes per object, every byte
 symbolic, all fitting offsets and lengths 0–4, and every target byte.
 `copy` uses disjoint objects. `copy_within` checks all fitting windows in one
 object, including overlap, against a before-image. `lent` checks content and
@@ -20,5 +22,8 @@ rights, kernel actions and the real errno and strerror are not checked.
 
 Run 52855176627 passed these six bodies and their controls on both CPUs.
 Its separate `reads::Stream::refuse` check failed in the tool's stub
-resolver; that check is not part of this suite. Run this bounded sweep by
-hand with `--suite stdio` or on a work ref ending in `-stdio`.
+resolver; that check is not part of this suite. Run this bounded sweep from the
+[workflow](../../.github/workflows/trusted.yml) by hand with the choice `stdio`,
+or by a push to a branch that begins with `work/pv-kani-` and ends in `-stdio`;
+every other branch runs the core suite. Locally: `check.py --suite stdio` with
+`--kani`, `--vstd` and `--out`.

@@ -45,7 +45,6 @@ are historical evidence, not a repository herd7 runner.
 | Aeneas and Lean | Can a larger kernel than Prusti takes be extracted and proved? An extraction alone proves nothing. |
 | cvc5 | Can a second solver discharge the same obligations? This does not independently validate their encoding. |
 
-
 ## Order of work
 
 1. **Specify the C behavior first.** Read the relevant C and POSIX clauses and

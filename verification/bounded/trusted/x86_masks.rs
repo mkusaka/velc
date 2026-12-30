@@ -1,5 +1,5 @@
 //! Value and memory models of the comparison masks in velc-mem/src/raw.rs.
-//! Only the two unaligned loads, byte comparisons and mask extraction matter
+//! Only the unaligned loads, byte comparisons and mask extraction matter
 //! for these return values. This does not model register clobbers or CPU state.
 
 unsafe fn equal_bits<const N: usize>(a: *const u8, b: *const u8) -> u32 {

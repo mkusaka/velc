@@ -26,7 +26,7 @@ and named intermediate values.
 | `cosh`, small-branch combination | `expm1` result in [0, 1] | ≤ 2⁻⁴⁷ |
 | `tgamma`, direct Lanczos rational only | absolute input in [1, 2] | ≤ 2⁻²¹ |
 | `exp`, correction polynomial without the table tail | reduced `r` in [−2⁻⁸, 2⁻⁸] | ≤ 2⁻⁵⁴ |
-| `sincos`, direct sine and zero-tail cosine | each reduced argument in [−½, ½] | ≤ 2⁻⁴⁶ each |
+| `sincos`, direct sine and zero-tail cosine | each direct argument in [−½, ½] | ≤ 2⁻⁴⁶ each |
 
 On AArch64 the supported command took 2.196 seconds including the tool fetch,
 verification and extraction (run 52859215538); the earlier preinstalled run
