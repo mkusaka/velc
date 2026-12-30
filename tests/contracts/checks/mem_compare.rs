@@ -94,7 +94,6 @@ check!(group128, 20000, |d| {
     ensure!(r == (p..p + 128).all(|i| same(&c, i)));
 });
 
-#[cfg(target_arch = "aarch64")]
 check!(aligned_key, 20000, |d| {
     d.fill(0);
     // The bytes before and after the range exist, or are in a page that nobody can read.
@@ -107,7 +106,8 @@ check!(aligned_key, 20000, |d| {
     let mask = key_marks(&c, p, left, byte);
     for j in 0..16 {
         let i = (p + j).wrapping_sub(left);
-        ensure!(i >= n || (mask >> (4 * j) & 0xf != 0) == (*src.add(i) == byte));
+        let marked = if cfg!(target_arch = "aarch64") { mask >> (4 * j) & 0xf != 0 } else { mask >> j & 1 != 0 };
+        ensure!(i >= n || marked == (*src.add(i) == byte));
     }
 });
 

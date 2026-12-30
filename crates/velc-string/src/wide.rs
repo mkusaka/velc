@@ -38,7 +38,7 @@ fn ptr(p:*const i32,i:usize)->(r:*mut i32)
     }}
     (p as *mut i32).with_addr(at)
 }
-// See skip_quiet in length.rs: a skip claims nothing about its result.
+// Only the skipped prefix is known to be nonzero, not the word at the result.
 #[cfg(not(target_arch="aarch64"))]
 #[inline(always)]
 unsafe fn skip_words(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
     "extent": {"element"},
-    "length": {"observe"},
+    "length": {"observe", "quiet_marks"},
+    "verified_scan": {"stop_marks"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
@@ -22,16 +23,15 @@ TRUST = {
     "mem": {"Memory"},  # the right to the memory of a call
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
-    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group"},
+    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group", "key_marks"},
 }
 # Bodies that only the AArch64 build compiles.
 AARCH64 = {
     "mem": {"unlikely"},
-    "compare": {"odd16", "read_mask64", "key_marks", "group_absent"},
+    "compare": {"odd16", "read_mask64", "group_absent"},
     "verified_copy": {"put_windows"},
     "verified_find": {"both_marks"},
-    "length": {"quiet_marks"},
-    "verified_scan": {"stop_marks", "group_lacks"},
+    "verified_scan": {"group_lacks"},
     "wide": {"zero_marks", "move4"},
 }
 # The same for x86-64.
@@ -100,7 +100,10 @@ for module, items in {
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul",
     "strings::compatibility": "index strcoll strcoll_l",
     "memory::extra": "memchr",
-    "strings::length": "length probe within skip_quiet",
+    "strings::length": "length probe within skip_quiet quiet16 quiet_in_block quiet_marked block_in_page",
+    "lanes": "first_byte first_byte_from",
+    "memory::compare": "skip_absent absent16 absent_in_block absent_marks",
+    "strings::verified_scan": "skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
     "strings::wide": "width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",

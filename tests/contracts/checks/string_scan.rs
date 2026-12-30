@@ -10,12 +10,19 @@ check!(loaded_byte, 20000, |d| {
     ensure!(scan::observe(p, i, tracked(), ghost()) == *p.add(i));
 });
 
-/// `loadable`: where 16 bytes that hold byte 0 <= `first` + j < n of the array at p start, in one page.
-#[cfg(target_arch = "aarch64")]
+fn allowed(address: usize) -> bool {
+    address % 4096 <= 4080 && (cfg!(target_arch = "aarch64") || address % 16 == 0)
+}
+
+fn marked(mask: u64, j: isize) -> bool {
+    if cfg!(target_arch = "aarch64") { mask >> (4 * j) & 0xf != 0 } else { mask >> j & 1 != 0 }
+}
+
+/// `loadable`: a block containing a byte of the view, aligned on x86-64.
 fn block(d: &mut Draw, p: *const u8, n: usize) -> isize {
     loop {
         let first = d.size(0, n + 14) as isize - 15;
-        if (p as usize).wrapping_add_signed(first) % 4096 <= 4080 {
+        if allowed((p as usize).wrapping_add_signed(first)) {
             return first;
         }
         // The aligned block of byte 0 always fits.
@@ -25,7 +32,6 @@ fn block(d: &mut Draw, p: *const u8, n: usize) -> isize {
     }
 }
 
-#[cfg(target_arch = "aarch64")]
 check!(zero_or_key, 20000, |d| {
     d.fill(0);
     let n = d.size(1, 40);
@@ -41,12 +47,11 @@ check!(zero_or_key, 20000, |d| {
     let plain = scan::quiet_marks::<false>(at, left, c, ghost(), ghost(), tracked(), ghost());
     for j in 0..16 {
         let k = (first + j) as usize;
-        ensure!(k >= n || (keyed >> (4 * j) & 0xf != 0) == (*p.add(k) == 0 || *p.add(k) == c));
-        ensure!(k >= n || (plain >> (4 * j) & 0xf != 0) == (*p.add(k) == 0));
+        ensure!(k >= n || marked(keyed, j) == (*p.add(k) == 0 || *p.add(k) == c));
+        ensure!(k >= n || marked(plain, j) == (*p.add(k) == 0));
     }
 });
 
-#[cfg(target_arch = "aarch64")]
 check!(stop, 20000, |d| {
     d.fill(0);
     d.fill(1);
@@ -59,11 +64,11 @@ check!(stop, 20000, |d| {
     }
     let i = block(d, a, n);
     let q = b.wrapping_offset(i);
-    given!(i < m as isize && q as usize % 4096 <= 4080);
+    given!(i < m as isize && allowed(q as usize));
     let mask = stop_marks(a.wrapping_offset(i), q, ghost(), ghost(), ghost(), tracked(), ghost(), tracked(), ghost());
     for j in 0..16 {
         let k = (i + j) as usize;
-        ensure!(k >= n.min(m) || (mask >> (4 * j) & 0xf != 0) == (*a.add(k) != *b.add(k) || *a.add(k) == 0));
+        ensure!(k >= n.min(m) || marked(mask, j) == (*a.add(k) != *b.add(k) || *a.add(k) == 0));
     }
 });
 
