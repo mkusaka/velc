@@ -21,8 +21,10 @@ The pinned validator is built from the checked archive in a fresh directory.
 The check extracts the functions, requires distinct IR, and verifies the three
 refinements as before. It changes the optimized `isdigit` predicate in the wrong
 file and requires a value mismatch at 57, not an unsupported instruction or a
-solver timeout. Production run 52852993777 passed. No input sample or loop bound
-is involved, and no discrepancy in the unchanged library was found.
+solver timeout. Production run 52852993777 passed: 100 seconds for tool setup
+with four build workers, 58 seconds for sealed imports and IR capture, and less
+than one second for validation. No input sample or loop bound is involved, and
+no discrepancy in the unchanged library was found.
 
 Keep the trial on demand (`bash verification/alive2-arm.sh VERUS_DIR SCRATCH`).
 This checks LLVM refinement of the three selected bodies, not MIR optimization,
