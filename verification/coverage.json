@@ -3552,12 +3552,7 @@
   {
     "symbols": [
       "mbrtowc",
-      "mbrlen",
-      "mbtowc",
-      "mblen",
-      "mbsrtowcs",
-      "mbstowcs",
-      "mbsnrtowcs"
+      "mbrlen"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -3569,17 +3564,75 @@
       "mb::multibyte::pack",
       "mb::multibyte::unpack"
     ],
-    "property": "Lead/continuation decisions, code point accumulation, packed pending-state arithmetic and C high-byte translation.",
-    "trust": "Mode, caller-supplied C storage, external state, loads, stores and error publication.",
-    "remaining": "Prove end-to-end maximal consumption and bulk pointer update including incomplete sequences."
+    "property": "Lead and continuation decisions, code point accumulation, packed pending state and C high-byte translation.",
+    "trust": "Mode, caller-supplied C storage, external state and error publication.",
+    "remaining": "Connect the decoder and state transitions to the C entries."
+  },
+  {
+    "symbols": [
+      "mbtowc",
+      "mblen"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::start",
+      "mb::multibyte::continuation",
+      "mb::multibyte::feed",
+      "mb::multibyte::push",
+      "mb::multibyte::unit",
+      "mb::multibyte::pack"
+    ],
+    "property": "Decode a character from the initial state, including C high-byte translation and the local representation of a partial character.",
+    "trust": "Mode, caller-supplied C storage and error publication.",
+    "remaining": "Connect result selection and decoder writes to the C entries."
+  },
+  {
+    "symbols": [
+      "mbsrtowcs",
+      "mbstowcs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::start",
+      "mb::multibyte::continuation",
+      "mb::multibyte::feed",
+      "mb::multibyte::push",
+      "mb::multibyte::unit",
+      "mb::multibyte::decode",
+      "mb::multibyte::target",
+      "mb::multibyte::run",
+      "mb::multibyte::widen"
+    ],
+    "property": "Decode complete characters within the destination bounds, check the whole-string cursor range and stop conditions, and count an initial C-locale string exactly without a destination.",
+    "trust": "Mode, C array loans, error publication and the AArch64 vector operations.",
+    "remaining": "Prove maximal consumption and exact aggregate output through the C entries."
+  },
+  {
+    "symbols": [
+      "mbsnrtowcs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::start",
+      "mb::multibyte::continuation",
+      "mb::multibyte::feed",
+      "mb::multibyte::push",
+      "mb::multibyte::unit",
+      "mb::multibyte::pack",
+      "mb::multibyte::unpack",
+      "mb::multibyte::decode",
+      "mb::multibyte::target",
+      "mb::multibyte::run",
+      "mb::multibyte::widen_part"
+    ],
+    "property": "Decode within input and output bounds, leave an incomplete prefix pending at the byte bound, and check the returned cursor range.",
+    "trust": "Mode, C array loans, external state, error publication and the AArch64 vector operations.",
+    "remaining": "Prove exact aggregate output and connect the pending state across C calls."
   },
   {
     "symbols": [
       "wcrtomb",
-      "wctomb",
-      "wcsrtombs",
-      "wcstombs",
-      "wcsnrtombs"
+      "wctomb"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -3590,7 +3643,42 @@
     ],
     "property": "UTF-8 code unit count and emitted byte equations plus C-mode inverse mapping.",
     "trust": "Mode, C objects, output bytes and errno publication.",
-    "remaining": "Prove aggregate truncation and streaming behavior."
+    "remaining": "Connect byte equations and error handling to the C entries."
+  },
+  {
+    "symbols": [
+      "wcsrtombs",
+      "wcstombs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::utf_bytes",
+      "mb::multibyte::scalar",
+      "mb::multibyte::utf_width",
+      "mb::multibyte::ascii_back",
+      "mb::multibyte::target",
+      "mb::multibyte::narrow"
+    ],
+    "property": "UTF-8 and C-mode encoding, destination bounds, and the exact count or encoding error with an unchanged cursor in counting mode.",
+    "trust": "Mode, C objects and errno publication.",
+    "remaining": "Prove exact aggregate output, truncation and cursor publication through the C entries."
+  },
+  {
+    "symbols": [
+      "wcsnrtombs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::utf_bytes",
+      "mb::multibyte::scalar",
+      "mb::multibyte::utf_width",
+      "mb::multibyte::ascii_back",
+      "mb::multibyte::target",
+      "mb::multibyte::narrow_part"
+    ],
+    "property": "UTF-8 and C-mode encoding within input and destination bounds, and the exact count or encoding error with an unchanged cursor in counting mode.",
+    "trust": "Mode, C objects and errno publication.",
+    "remaining": "Prove exact aggregate output and cursor selection through the C entry."
   },
   {
     "symbols": [

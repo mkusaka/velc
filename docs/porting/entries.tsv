@@ -2350,7 +2350,7 @@ mbsinit	aarch64	mb	code	-	-
 mbsinit	x86_64	mb	code	-	-
 mbsnrtowcs	aarch64	mb	code	-	velc_mb::multibyte::mbsnrtowcs::OWN velc_mb::multibyte::mbsnrtowcs::{closure#0}
 mbsnrtowcs	x86_64	mb	code	-	velc_mb::multibyte::mbsnrtowcs::OWN velc_mb::multibyte::mbsnrtowcs::{closure#0}
-mbsrtowcs	aarch64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
+mbsrtowcs	aarch64	mb	code	-	__errno_location strlen velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
 mbsrtowcs	x86_64	mb	code	-	__errno_location strlen velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::run::<false:bool> velc_mb::multibyte::run::<true:bool>
 mbstowcs	aarch64	mb	code	-	mbsrtowcs
 mbstowcs	x86_64	mb	code	-	mbsrtowcs
