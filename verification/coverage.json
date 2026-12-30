@@ -3571,6 +3571,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcslen",
+      "strings::wide::forward",
       "strings::wide::width",
       "strings::wide::length"
     ],
@@ -3585,6 +3587,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcscmp",
       "strings::wide::cmp",
       "strings::wide::order",
       "strings::wide::compare",
@@ -3601,6 +3604,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcschr",
+      "strings::wide::forward",
       "strings::wide::search",
       "strings::wide::find",
       "strings::wide::ptr"
