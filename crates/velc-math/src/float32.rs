@@ -186,8 +186,9 @@ fn widen(x: f32) -> f64 {
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
     let out;
+    // SAFETY: SSE2 is baseline; CVTSD2SS may share the input and output register, as in musl.
     unsafe {
-        asm!("cvtsd2ss {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
+        asm!("cvtsd2ss {a}, {b}",a=lateout(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
     }
     out
 }

@@ -6682,13 +6682,23 @@
   },
   {
     "symbols": [
-      "expf",
-      "logf"
+      "expf"
     ],
     "classification": "checked-logic",
     "anchors": [
       "velc_math::float32::exp_scale",
-      "velc_math::float32::exp_route",
+      "velc_math::float32::exp_route"
+    ],
+    "property": "Native binary32 executable classification and bounded integer table/scaling routes.",
+    "trust": "Pinned permissive reference and constants; native floating operations, ABI and numerical reducer refinement.",
+    "remaining": "Prove approximation error and hardware exception/refinement semantics."
+  },
+  {
+    "symbols": [
+      "logf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "velc_math::float32::log_route",
       "velc_math::float32::log_split"
     ],
