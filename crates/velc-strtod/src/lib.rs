@@ -1613,7 +1613,7 @@ fn scale_coefficient(d:&[u64],used:usize)->(r:(u128,u32,bool))
     })
 {
     if d.len()<3 || used>d.len() {return (0,0,false);}
-    let i=if used>3 {used-3}else{0};
+    let i=used.saturating_sub(3);
     let low=d[i] as u128 | ((d[i+1] as u128)<<64);
     let (head,shift,more)=scale_window(low,d[i+2]);
     let skipped=64*i;
