@@ -98,7 +98,8 @@ def full_name(raw):
 
 
 # Verified entries whose name in the ABI is not that of the function; the plain name is a weak alias.
-EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::strings::wide::wcscoll_l": "__wcscoll_l"}
+EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::strings::wide::wcscoll_l": "__wcscoll_l",
+            "velc::strings::wide::wcsxfrm_l": "__wcsxfrm_l"}
 
 
 def validate(known):
