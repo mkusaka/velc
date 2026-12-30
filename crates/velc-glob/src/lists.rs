@@ -223,7 +223,6 @@ impl Matches {
 #[cfg_attr(target_arch = "x86_64", inline(never))]
 #[cfg_attr(target_arch = "aarch64", inline(always))]
 pub(super) fn discard_matches(found:Matches)
-    requires found.wf()
 {
     found.discard();
 }
