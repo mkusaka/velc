@@ -44,7 +44,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/width.rs": "wcwidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy",
     "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
-    "crates/velc-string/src/extended.rs": "strstr",
+    "crates/velc-string/src/extended.rs": "memmem strstr",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
