@@ -11,14 +11,18 @@
 
 static FILE *stream;
 static pthread_t peer;
-static int armed, stage, acquired;
+static int armed, stage, acquired, hold_through_return;
 
 static void *probe(void *arg)
 {
 	acquired = !ftrylockfile(stream);
+	// Wide and line operations may lock again before returning.
+	if (acquired && !hold_through_return) funlockfile(stream);
 	__atomic_store_n(&stage, 1, __ATOMIC_RELEASE);
-	while (__atomic_load_n(&stage, __ATOMIC_ACQUIRE) != 2) {}
-	if (acquired) funlockfile(stream);
+	if (acquired && hold_through_return) {
+		while (__atomic_load_n(&stage, __ATOMIC_ACQUIRE) != 2) {}
+		funlockfile(stream);
+	}
 	return arg;
 }
 
@@ -50,6 +54,7 @@ static int check(int mode)
 	else stream = fmemopen(text, sizeof text, "r");
 	if (!stream) return 11;
 	if (!mode) for (int i = 0; i < 1024; i++) if (fputc('x', stream) != 'x') return 12;
+	hold_through_return = mode == 0;
 	armed = 1;
 	int ok;
 	switch (mode) {

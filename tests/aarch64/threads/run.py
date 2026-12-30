@@ -47,6 +47,8 @@ def main():
         (musl, mc), (velc, vc) = texts["musl"], texts["velc"]
         if name in ("aio_reuse", "timer_async", "alloc_lock"):  # musl has a race here.
             print(f"{name}: musl {musl}, velc {velc}")
+            if name == "alloc_lock":
+                bad += mc not in (0, 1) or len(musl) != 6 or not musl[-1].startswith("wrong ")
             bad += velc[-1:] != ["wrong 0"] or vc != 0
             continue
         for i in range(max(len(musl), len(velc))):
