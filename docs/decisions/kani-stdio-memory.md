@@ -28,4 +28,6 @@ kernel and the real errno and strerror implementations are not checked.
 
 Start this as the `stdio` manual suite in the existing trusted-leaf job.
 Keep the default job within five minutes; include more checks there only
-with timings. Local clause comparison passed. Native costs are pending.
+with timings. Run 52855176627 passed six bodies and their controls on both
+CPUs, but Kani's resolver rejected the relative errno stub path in `refuse`.
+Use the absolute crate path and rerun; no body failure was found.

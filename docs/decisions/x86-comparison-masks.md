@@ -44,3 +44,6 @@ Run 52853736647 at `9a4cdad4` passed on both targets in 4m 38s wall time.
 The x86-64 job passed both modeled Kani checks, refused both wrong wrappers,
 and compared the models with the native SSE2 and AVX2 paths. It also refused
 the wrong model for each path. No shipped source was changed.
+Run 52856010958 at `9a5daadc` passed with the capability gate in place;
+its x86-64 runner had usable AVX2, so both native pairs ran. The absence
+path was read from the gate and was not exercised on hardware.

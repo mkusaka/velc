@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import bits
 import owners
 
 # Each row binds the complete clauses to the generated Rust assertion. An
@@ -143,6 +144,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **bits.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -166,12 +168,18 @@ SPEC_HELPERS = {
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     **owners.HELPERS,
+    **bits.HELPERS,
 }
 SUITES = {
     "core": ("velc-base", "velc-mem"),
     "stdio": ("velc-stdio",),
     "owners": ("velc-search", "velc-avl", "velc-alloc", "velc-lock"),
+    "bits": (),
+    "callback-probes": (),
 }
+# Kani 0.69 cannot check initialization across these indirect calls. Keep
+# the original probes and controls reproducible, but do not claim coverage.
+CALLBACK_PROBES = (("velc-search", "array", "matches"), ("velc-avl", "order", "compare"))
 LEGACY = {
     "velc-stdio": ("velc-base", "velc-lock"),
     "velc-search": ("velc-base",),
@@ -183,10 +191,13 @@ def source(root, unit, module):
     return root / "crates" / unit / "src" / f"{module}.rs"
 
 
-def declaration(text, leaf, x86):
-    cfg = '#[cfg(target_arch = "x86_64")]\n' if x86 else ""
-    pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
-               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1\{{")
+def declaration(text, row):
+    unit, _, leaf = row
+    cfg = '#[cfg(target_arch = "x86_64")]\n' if unit == "velc-mem" else ""
+    attribute = r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*" if row not in bits.ROWS else ""
+    qualifier = r'(?:pub(?:\([^()]+\))?|const|unsafe|extern "C")'
+    pattern = (rf"(?ms)^{re.escape(cfg)}( *){attribute} *(?:{qualifier} +)*fn {leaf}\b[^{{]+?"
+               r"\b((?:requires|ensures)\b.*?)\n\1\{")
     matches = list(re.finditer(pattern, text))
     return matches[0] if len(matches) == 1 else None
 
@@ -242,13 +253,13 @@ def compare():
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
-        x86 = unit == "velc-mem"
-        original = declaration(text, leaf, x86)
+        row = unit, module, leaf
+        original = declaration(text, row)
         if not original or original[2] != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus clauses or control changed")
         # Refuse a changed postcondition even when the body still matches.
         changed = text.replace(expected, expected.replace("ensures", "ensures false,", 1))
-        found = declaration(changed, leaf, x86)
+        found = declaration(changed, row)
         if found is not None and found[2] == expected:
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
@@ -277,7 +288,7 @@ def run(row, control, kani, vstd, out):
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
     if control in ("wrong", "uninit"):
-        start = declaration(data, leaf, unit == "velc-mem").end() - 1
+        start = declaration(data, row).end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
@@ -298,6 +309,12 @@ def run(row, control, kani, vstd, out):
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
+    elif row in bits.ROWS:
+        root = place / "bits.rs"
+        root.write_text(f'#![no_std]\n#[path = "{file.relative_to(place).as_posix()}"]\nmod bits;\n' +
+                        ('#[path = "crates/velc-alloc/src/plan.rs"]\nmod plan;\n' if unit == "velc-alloc" else ""))
+        bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
+        scope = "bits"
     elif unit in LEGACY:
         below = {name.replace("-", "_"): out / "below" / name for name in LEGACY[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
@@ -374,14 +391,21 @@ def main():
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
-    if args.suite != "core":
+    if args.suite in ("stdio", "owners", "callback-probes"):
         base, lock = out / "below/velc-base", out / "below/velc-lock"
         bounded.package(base, "velc_base", source(bounded.ROOT, "velc-base", "lib"), {}, vstd)
         if args.suite == "stdio":
             bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
-                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        if args.suite == "bits":
+            selected = bits.ROWS
+        elif args.suite == "callback-probes":
+            selected = CALLBACK_PROBES
+        else:
+            selected = (r for r in ROWS if r[0] in SUITES[args.suite] and r not in bits.ROWS and r not in CALLBACK_PROBES)
+        rows = [row for row in selected if row != CSTR
+                and (row[0] != "velc-mem" and row[1] != "lanes_x86_64" or platform.machine() == "x86_64")
+                and (row[1] != "lanes" or platform.machine() == "aarch64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))

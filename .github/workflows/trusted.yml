@@ -8,10 +8,10 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, owners]
+        options: [core, stdio, owners, bits]
         default: core
 # Work pushes can request one of the manual suites with the corresponding
-# -stdio or -owners suffix, without running the default suite as well.
+# -stdio, -owners or -bits suffix, without running the default suite as well.
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
     runs-on: ${{ matrix.arch == 'aarch64' && (github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm') || (github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04') }}
     timeout-minutes: 5
     env:
-      SUITE: ${{ inputs.suite || (startsWith(github.ref_name, 'work/pv-kani-') && ((endsWith(github.ref_name, '-stdio') && 'stdio') || (endsWith(github.ref_name, '-owners') && 'owners'))) || 'core' }}
+      SUITE: ${{ inputs.suite || (startsWith(github.ref_name, 'work/pv-kani-') && ((endsWith(github.ref_name, '-stdio') && 'stdio') || (endsWith(github.ref_name, '-owners') && 'owners') || (endsWith(github.ref_name, '-bits') && 'bits'))) || 'core' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

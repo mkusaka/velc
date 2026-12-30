@@ -7,7 +7,7 @@ unsafe extern "C" fn slot() -> *mut i32 {
 }
 
 #[kani::proof]
-#[kani::stub(streams::__errno_location, slot)]
+#[kani::stub(crate::streams::__errno_location, slot)]
 fn check_refuse() {
     let fd: i32 = kani::any();
     let e: i32 = kani::any();
