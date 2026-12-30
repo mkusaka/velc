@@ -198,6 +198,8 @@ spec fn converted(rest:Seq<u8>,n:usize,r:usize)->bool {
 fn decode(src:&Span<'_,u8>,n:usize,word:&mut u32,utf:bool)->(r:(usize,u32))
     requires reaches(*src,n),
     ensures converted(src.rest(),n,r.0),
+        r.0==ERR ==> *final(word)==0,
+        r.0==MORE && n>0 ==> n<4 && *final(word)>=0x80000000,
         n==0 ==> r==(MORE,0u32) && *final(word)==*old(word),
         n>0 && *old(word)==0 && src.rest().len()==0 ==> r==(0usize,0u32) && *final(word)==0,
         n>0 && *old(word)==0 && src.rest().len()>0 && src.rest()[0]<128 ==>
@@ -391,7 +393,7 @@ fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
 #[cfg_attr(target_arch = "x86_64", inline(never))]
 fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize,utf:bool)->(r:(usize,usize))
     requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
-    ensures r.0<=bytes,r.0<=src.rest().len(),r.1<=room,r.1<=r.0,
+    ensures r.0<=bytes,r.0<=src.rest().len(),r.1<=room,r.1<=r.0<=4*r.1,
         filled(final(to).all(),old(to).all(),from as int,if COUNTING {0} else {r.1 as int}),
 {
     #[cfg(target_arch = "x86_64")]
@@ -423,7 +425,7 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
     #[cfg(target_arch = "aarch64")]
     let mut made=0;
     while used<bytes&&made<room
-        invariant reaches(*src,bytes),src.rest().len()<=src.left(),used<=bytes,used<=src.rest().len(),made<=room,made<=used,first==old(to).all(),
+        invariant reaches(*src,bytes),src.rest().len()<=src.left(),used<=bytes,used<=src.rest().len(),made<=room,made<=used<=4*made,first==old(to).all(),
             !COUNTING ==> from+room<=to.all().len()<=usize::MAX,filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
         decreases bytes-used,
     {
@@ -497,7 +499,7 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
         let mut at=1;
         while q.left!=0
             invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
-                made<=room,made<=used,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
+                made<=room,made<=used<=4*made,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
             decreases q.left,
         {
             match feed(q,src.item(used+at)) {
@@ -677,9 +679,15 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,src:Span<'_,i32>,wide:usize,byte
 /// was if the characters are only counted.
 #[inline(always)]
 fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
-    requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,
+    requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,src.start()>0,
     ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=n,
+        !COUNTING && r==ERR ==> *final(state)==0,
+        !COUNTING ==> if (*final(next))@.addr==0 {r<n} else {
+            &&& src.start()<=(*final(next))@.addr<=src.start()+src.rest().len()
+            &&& r!=ERR ==> r==n && r<=(*final(next))@.addr-src.start()<=4*r
+        },
 {
+    broadcast use vstd::layout::layout_of_primitives;
     // As in musl, a count in the initial C locale is just the byte length.
     #[cfg(target_arch = "x86_64")]
     if COUNTING&&!utf&&*state==0 {
@@ -687,10 +695,12 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
     }
     let mut p=src.span();
     let ghost most=p.rest().len();
+    let ghost start=src.start();
     let mut i=0;
     while COUNTING||i<n
         invariant !COUNTING ==> to.all().len()==n && i<=n && written(to.all(),i as int),
-            i<=most-p.rest().len(),most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
+            p.start()==start+most-p.rest().len(),start>0,most==src.rest().len(),start==src.start(),
+            i<=most-p.rest().len()<=4*i,most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
         decreases p.rest().len(),
     {
         if *state==0 {
@@ -698,7 +708,8 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
             p.advance(used);
             i+=made;
             if !COUNTING&&i==n {
-                break;
+                *next=p.address(0);
+                return i;
             }
             // The run stopped inside the string. The state is initial.
             if p.item(0)==0 {
@@ -738,18 +749,30 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
 }
 /// Bytes up to a zero or the bound as characters. `next` as in narrow.
 #[inline(always)]
-fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usize,wide:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
-    requires !COUNTING ==> to.all().len()==wide,src.left()==bytes,
+fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,limit:usize,wide:usize,state:&mut u32,utf:bool,next:&mut *const u8)->(r:usize)
+    requires !COUNTING ==> to.all().len()==wide,src.left()==limit,src.start()>0,src.rest().len()<usize::MAX,
     ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=wide,
+        r==ERR ==> *final(state)==0,
+        !COUNTING && (*final(next))@.addr==0 ==> r<wide,
+        !COUNTING && (*final(next))@.addr!=0 ==> src.start()<=(*final(next))@.addr<=src.start()+src.rest().len(),
+        !COUNTING && (*final(next))@.addr!=0 && r!=ERR ==> ((*final(next))@.addr==src.start()+limit || r==wide),
+        !COUNTING && (*final(next))@.addr!=0 && r!=ERR ==> r<=(*final(next))@.addr-src.start()<=4*r+3,
+        !COUNTING && (*final(next))@.addr>src.start()+4*r && r!=ERR ==>
+            (*final(next))@.addr==src.start()+limit && *final(state)>=0x80000000,
 {
+    broadcast use vstd::layout::layout_of_primitives;
     let mut p=src;
-    let mut bytes=bytes;
-    let ghost most=bytes;
+    let mut bytes=limit;
+    let ghost most=limit;
+    let ghost start=src.start();
+    let ghost len=src.rest().len();
+    assert(super::caller::width::<u8>()==1);
     let mut i=0;
     while bytes!=0&&(COUNTING||i<wide)
-        invariant_except_break p.left()==bytes,
         invariant !COUNTING ==> to.all().len()==wide && i<=wide && written(to.all(),i as int),
-            i<=most-bytes,COUNTING ==> *next==*old(next),
+            p.left()==bytes<=most,p.rest().len()==len-(most-bytes),p.start()==start+most-bytes,
+            start==src.start(),start>0,len==src.rest().len()<usize::MAX,most==limit,most==src.left(),
+            super::caller::width::<u8>()==1,i<=most-bytes<=4*i,COUNTING ==> *next==*old(next),
         decreases bytes,
     {
         if *state==0 {
@@ -758,7 +781,10 @@ fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usi
             bytes-=used;
             i+=made;
             if bytes==0||!COUNTING&&i==wide {
-                break;
+                if !COUNTING {
+                    *next=p.address(0);
+                }
+                return i;
             }
         }
         let (k,c)=decode(&p,bytes,state,utf);
@@ -769,8 +795,10 @@ fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usi
             return ERR;
         }
         if k==MORE {
-            p.advance(bytes);
-            break;
+            if !COUNTING {
+                *next=p.address(bytes);
+            }
+            return i;
         }
         if !COUNTING {
             to.set(i,c as i32);
