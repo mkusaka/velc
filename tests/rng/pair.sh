@@ -1,0 +1,48 @@
+set -euo pipefail
+base=4acb9f71aae6f5a1d0691bca95ee22fd7683dc3005b251992b55eea49ea68e5c
+scratch=$(mktemp -d)
+report() {
+ local code=$?
+ trap - EXIT
+ { grep -E '(^NS (rand|random|bsearch) |^CHECKED |text\+data:|\.o$| (s?rand(_r|om)?|[a-z]+48|initstate|setstate|bsearch)$)' "$scratch/output" || true; if ((code)); then tail -c 2600 "$scratch/output"; fi; } | split -b 3200 - "$scratch/result"
+ for f in "$scratch"/result*; do
+  echo "::notice title=pair ${f##*/}::$(awk '{gsub(/%/,"%25");printf "%s%%0A",$0}' "$f")" >&3
+ done
+ exit "$code"
+}
+exec 3>&1 >"$scratch/output" 2>&1
+trap report EXIT
+mkdir "$scratch/base"
+git fetch --no-tags --depth=1 origin "$base" 051dcd1355d21b6bdd9ae0abc2a4e53aef08777a1943473d1ff383a65ac277e6 ac7869c7e740e1eaa2cb4455dc9478c62393be84fa13cf92d77c03a8277ed77c
+git archive "$base" | tar -xC "$scratch/base"
+git archive 051dcd13 tests/survey-3 | tar -xC "$scratch"
+git archive ac7869c7 tests/slice-survey | tar -xC "$scratch"
+if [[ $(uname -m) == aarch64 ]]; then
+ (cd "$scratch/base"; tools/aarch64/check.sh "$scratch/old" "$REFS" "$VERUS" library)
+ export OLD="$scratch/old/sdk/lib" NEW="$SDK/lib"
+ oldobj=$scratch/old/objs; newobj=$WORK/run/objs
+else
+ (cd "$scratch/base"; bash tools/lab/work.sh command true)
+ export OLD="$scratch/base/target/velc" NEW="$SDK"
+ oldobj=$OLD; newobj=$NEW
+fi
+for d in "$oldobj" "$newobj"; do
+ core=core; if [[ ! -e $d/core.o ]]; then core=velc; fi
+ size "$d"/{velc_c,velc_os,random,"$core"}.o
+ nm -S --size-sort "$d"/{velc_c,velc_os,random,"$core"}.o | grep -E ' (s?rand(_r|om)?|[a-z]+48|initstate|setstate|bsearch)$'
+ objdump -d --disassemble=rand "$d/velc_c.o" | grep -A35 '<rand>:'
+done
+python3 tests/archive/size.py "$MUSL" "$NEW"
+python3 -u - "$scratch/tests/survey-3/run.py" <<'PY'
+import sys
+from pathlib import Path
+__file__=sys.argv[1]
+exec(Path(__file__).read_text().split('    aliases = dict')[0])
+libs=[Path(os.environ[k]) for k in ('NEW','OLD')]
+with tempfile.TemporaryDirectory() as work:
+    os.chdir(work)
+    os.environ.update(TZ='UTC0', LC_ALL='C')
+    Path('main.c').write_text('int main(void) { return 0; }\n')
+    timing()
+PY
+python3 -u "$scratch/tests/slice-survey/run.py"
