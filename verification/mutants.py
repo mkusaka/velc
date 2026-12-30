@@ -192,7 +192,7 @@ ROWS = [
     ("stdio", "stream_lock.rs", "abandon", "a, ENDED,", "a, 0,"),
     ("stdio", "reads.rs", "next_with", "Some(c) => ((c as i32, false), true),", "Some(c) => ((c as i32 ^ 1, false), true),"),
     ("stdio", "reads.rs", "next_with", "call.step = Some(ByteStep", "call.errno = None; call.step = Some(ByteStep"),
-    ("stdio", "reads.rs", "put_with", "after: self@, buffered: true, external: false", "after: before, buffered: true, external: false"),
+    ("stdio", "reads.rs", "put_with", "after: self@, fast_path: true, external: false", "after: before, fast_path: true, external: false"),
     ("stdio", "reads.rs", "put_with", "proof { call.step = Some(ByteStep", "proof { call.errno = None; call.step = Some(ByteStep"),
     ("stdio", "streams.rs", "getc_unlocked", "unsafe { get_byte_with(stream, Tracked(call)) }", "(unsafe { get_byte_with(stream, Tracked(call)) }) + 1"),
     ("stdio", "streams.rs", "fgetc_shared", "let r = unsafe { get_held(f, Ghost(&guard), Tracked(call)) };\n    guard.finish();\n    r", "guard.finish();\n    unsafe { get_held(f, Ghost(&guard), Tracked(call)) }"),
