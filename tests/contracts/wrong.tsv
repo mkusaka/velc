@@ -1,4 +1,7 @@
 check	file	right	wrong	target
+core/aligned_key	crates/velc-mem/src/compare.rs	key_mask::<false>(block, byte)	key_mask::<false>(block, byte ^ 1)	x86_64
+core/zero_or_key	crates/velc-ffi/src/lanes_x86_64.rs	"por {v}, {keys}"	"pand {v}, {keys}"	x86_64
+core/stop	crates/velc-ffi/src/lanes_x86_64.rs	"pand {b}, {a}"	"por {b}, {a}"	x86_64
 core/odd2_4_8	crates/velc-mem/src/compare.rs	raw::odd4(c.dst.add(p), c.src.add(p))	raw::odd4(c.dst.add(p), c.src)	both
 core/one_store	crates/velc-string/src/verified_copy.rs	super::store(d.add(i), b)	super::store(d.add(i), b | 1)	both
 core/swap_window	crates/velc-sort/src/lib.rs	copy_nonoverlapping(b,a,N);	copy_nonoverlapping(b,a,N-1);	both
@@ -55,6 +58,8 @@ velc-base/open_named_file	crates/velc-base/src/plain.rs	let _ = unsafe { syscall
 velc-base/own_errno_word	crates/velc-base/src/raw.rs	unsafe { errno_pointer().write(error) };	unsafe { errno_pointer().write(error | 1) };	both
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
+scan/scan_stream	crates/velc-scan/src/lib.rs	self.used = 0;	if n != 0 { self.used = 0; }	both
+scan/scan_stream	crates/velc-scan/src/lib.rs	self.bytes = unsafe { core::slice::from_raw_parts(p, n) };	self.bytes = unsafe { core::slice::from_raw_parts(p, n.saturating_sub(1)) };	both
 scan/scanned_reals	crates/velc-scan/src/real.rs	text.len,double,assigned,&mut bits	text.len,double,true,&mut bits	both
 aio/list_operations	crates/velc-aio/src/list.rs	aio_error(cb)	(*cb).opcode	both
 aio/list_operations	crates/velc-aio/src/list.rs	_ => true,	_ => false,	both

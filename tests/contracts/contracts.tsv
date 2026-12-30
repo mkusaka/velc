@@ -194,9 +194,9 @@ crates/velc-mb/src/wide16_aarch64.rs:widen8	aarch64	d699fe66dc3c	mb/widen_two_8
 crates/velc-mb/src/wide16_aarch64.rs:zero_marks	aarch64	7268583af9f4	mb/marks_of_zeros	
 crates/velc-mem/src/compare.rs:equal_group	common	ebc9fccc7705	core/group128	
 crates/velc-mem/src/compare.rs:group_absent	aarch64	2ca210edd449	core/group_without	
-crates/velc-mem/src/compare.rs:key_marks	aarch64	f383a1bca62b	core/aligned_key	
+crates/velc-mem/src/compare.rs:key_marks	common	bde690bf6b7a	core/aligned_key	
 crates/velc-mem/src/compare.rs:observed	common	5c2266d0321e	core/one_byte	
-crates/velc-mem/src/compare.rs:odd16	aarch64	3c065886e7b8	core/odd16_marks	
+crates/velc-mem/src/compare.rs:odd16	aarch64	ec4c2d6b1192	core/odd16_marks	
 crates/velc-mem/src/compare.rs:odd16	x86_64	028b7f7334e8	core/odd16_marks	
 crates/velc-mem/src/compare.rs:odd2	common	78e3ff267224	core/odd2_4_8	
 crates/velc-mem/src/compare.rs:odd4	common	d1f280d45ecb	core/odd2_4_8	
@@ -274,10 +274,9 @@ crates/velc-resolver/src/name.rs:expand	common	7ce7870317fc	resolver/expanded_na
 crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_query	
 crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
 crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
-crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	
 crates/velc-scan/src/lib.rs:Args::next	common	288eeaa98755	scan/scan_arguments	
+crates/velc-scan/src/lib.rs:Reader::refill	common	8243fcf3f94c	scan/scan_stream	
 crates/velc-scan/src/lib.rs:errno	common	973229154d64	scan/scan_errno	
 crates/velc-scan/src/lib.rs:promised	common	660eb440abb4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-scan/src/real.rs:Paper::room	common	cfe275bab052	scan/scanned_reals	
@@ -419,14 +418,14 @@ crates/velc-strftime/src/standalone.rs:words	common	5924a6bcafde	strftime/date_w
 crates/velc-strftime/src/wide.rs:parse	common	36ae6928c94e	strftime/wide_width	
 crates/velc-strftime/src/wide.rs:widen	common	42bdde3ce6b7	strftime/wide_words	
 crates/velc-string/src/length.rs:observe	common	4bcf23683e52	core/loaded_byte	
-crates/velc-string/src/length.rs:quiet_marks	aarch64	286f6ef401a2	core/zero_or_key	
+crates/velc-string/src/length.rs:quiet_marks	common	5b8f3900331b	core/zero_or_key	
 crates/velc-string/src/verified_copy.rs:put	common	702464e41f93	core/one_store	
 crates/velc-string/src/verified_copy.rs:put_windows	aarch64	009c8340e7a7	core/copy_windows	
 crates/velc-string/src/verified_copy.rs:put_zeros	common	7c79ccbca242	core/zero_tail	
-crates/velc-string/src/verified_find.rs:both_marks	aarch64	d9eacc137819	core/first_and_last	
+crates/velc-string/src/verified_find.rs:both_marks	aarch64	e004eddf7868	core/first_and_last	
 crates/velc-string/src/verified_find.rs:observe	common	a0a101b5e743	core/sampled_byte	
 crates/velc-string/src/verified_scan.rs:group_lacks	aarch64	f6f3eb04981d	core/lacks	
-crates/velc-string/src/verified_scan.rs:stop_marks	aarch64	e7d87fd0390a	core/stop	
+crates/velc-string/src/verified_scan.rs:stop_marks	common	189763dc16db	core/stop	
 crates/velc-string/src/wide.rs:move4	aarch64	84417e5b690f	core/four_words	
 crates/velc-string/src/wide.rs:zero_marks	aarch64	e34720fcfd94	core/zero_words	
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	

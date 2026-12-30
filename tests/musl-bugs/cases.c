@@ -268,6 +268,25 @@ static int M106_double(void)
 	return stays(strtod("0x1p-1074", 0) == 0x1p-1074) && stays(strtod("0x0.fffffffffffff8p-1022", 0) == DBL_MIN)
 		&& range(strtod("0x1.8p-1076", 0) == 0) && range(strtod("0x0.fffffffffffff4p-1022", 0) == 0x0.fffffffffffffp-1022);
 }
+static int M106_flags(void)
+{
+	fesetround(FE_UPWARD);
+	feclearexcept(FE_ALL_EXCEPT);
+	double x = strtod("0x1.fffffffffffffp-1076", 0);
+	int flags = fetestexcept(FE_ALL_EXCEPT);
+	fesetround(FE_TONEAREST);
+	return x == 0x1p-1074 && flags == (FE_UNDERFLOW | FE_INEXACT);
+}
+static int M106_scan_flags(void)
+{
+	double x = -1;
+	fesetround(FE_UPWARD);
+	feclearexcept(FE_ALL_EXCEPT);
+	int n = sscanf("0x1.fffffffffffffp-1076", "%lf", &x);
+	int flags = fetestexcept(FE_ALL_EXCEPT);
+	fesetround(FE_TONEAREST);
+	return n == 1 && x == 0x1p-1074 && flags == (FE_UNDERFLOW | FE_INEXACT);
+}
 static int M106_long(void)
 {
 	char s[40];
@@ -701,7 +720,7 @@ static const struct { const char *name; int (*f)(void); } all[] = {
 	{"M27", M27_quad},
 #endif
 	C(M105), {"M105", M105_double}, {"M105", M105_long}, {"M105", M105_wide},
-	C(M106), {"M106", M106_double}, {"M106", M106_long}, {"M106", M106_wide}, C(M107), {"M107", M107_others},
+	C(M106), {"M106", M106_double}, {"M106", M106_flags}, {"M106", M106_scan_flags}, {"M106", M106_long}, {"M106", M106_wide}, C(M107), {"M107", M107_others},
 	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
 	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104), C(M108), {"M108", M108_behind},

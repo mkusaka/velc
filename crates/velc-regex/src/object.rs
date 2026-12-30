@@ -166,14 +166,7 @@ impl<T> Owned<T> {
         (Some(Self { at, one: Tracked(one.tracked_unwrap()) }), Tracked(left))
     }
 
-    /// Where the value is.
-    #[inline(always)]
-    pub fn at(&self) -> *mut T {
-        self.at
-    }
-
-    /// What `drop_in_place` asks for: an aligned address that is not null, with a
-    /// value that nobody else can use.
+    /// The address is aligned, non-null and holds a value that nobody else can use.
     proof fn is_a_value(tracked &self)
         ensures
             self.at@.addr != 0, self.at@.addr as int % vstd::layout::align_of::<T>() as int == 0,
@@ -183,15 +176,15 @@ impl<T> Owned<T> {
         self.one.borrow().value.is_aligned();
     }
 
-    /// Frees the block and does not look at the value.
+    /// Drop the value before releasing its block.
     #[inline(always)]
     pub fn free(self) {
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
-        proof { use_type_invariant(&self); }
+        proof { use_type_invariant(&self); self.is_a_value(); }
         let at = self.at;
         let Tracked(one) = self.one;
         let tracked One { mut value, right } = one;
-        proof { value.leak_contents(); }
+        let _ = ptr_mut_read(at, Tracked(&mut value));
         let tracked bytes = value.into_raw();
         // SAFETY: this is the whole block, and the right to free it.
         unsafe { release(at, Ghost(width::<T>()), Tracked(bytes), Tracked(right)) };

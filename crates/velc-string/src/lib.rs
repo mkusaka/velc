@@ -36,11 +36,6 @@ unsafe fn store(p: *mut u8, b: u8) {
 }
 
 verus! {
-// The largest multiple of four exceeds every terminated view and needs no scalar tail.
-#[cfg(not(target_arch = "aarch64"))]
-const LENGTH_LIMIT: usize = usize::MAX - 3;
-#[cfg(target_arch = "aarch64")]
-const LENGTH_LIMIT: usize = usize::MAX;
 const PROBE_FIRST: bool = cfg!(target_arch = "aarch64");
 
 // The C caller lends the view and the right to read it together. Both are erased (U3).
@@ -55,7 +50,7 @@ unsafe extern "C" fn strlen(s: *const c_char, Tracked(m): Tracked<&Extent<u8>>, 
     requires m.shows(s as *const u8, v), verified_scan::terminated(v),
     ensures r < v.len(), verified_scan::nonnul_prefix(v, r as int), v[r as int] == 0,
 {
-    unsafe { verified_scan::length::<4, false>(s as *const u8, LENGTH_LIMIT, Tracked(m), Ghost(v)) }
+    unsafe { verified_scan::length::<4, false>(s as *const u8, usize::MAX, Tracked(m), Ghost(v)) }
 }
 
 /// # Safety

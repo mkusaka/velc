@@ -60,6 +60,7 @@ unsafe extern "C" fn strcoll_l(a: *const c_char, b: *const c_char, _loc: *mut c_
 /// # Safety
 /// Source is nul-terminated and readable. Destination writable for n bytes
 /// except for n == 0. The accessed source and destination are disjoint.
+#[cfg_attr(target_arch = "x86_64", inline(never))] // Do not duplicate the scanner in strxfrm_l.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strxfrm(d: *mut c_char, s: *const c_char, n: usize) -> usize {
     use vstd::prelude::{Ghost, Tracked};

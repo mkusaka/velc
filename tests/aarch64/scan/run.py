@@ -75,6 +75,11 @@ def main():
         raise SystemExit("native aarch64 required")
     with tempfile.TemporaryDirectory(prefix="velc-scan-") as work:
         work = pathlib.Path(work)
+        link(work, a, "windows", "windows-", [])
+        windows = [subprocess.check_output([work / f"windows-{side}"], timeout=15) for side in MODE]
+        if windows[0] != windows[1] or len(windows[0].splitlines()) != 448:
+            raise SystemExit("different or incomplete cookie scan windows")
+        print("448 cookie scan windows agree")
         link(work, a)
         size = -(-a.count // a.jobs)
         codes = {}
