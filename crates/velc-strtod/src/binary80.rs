@@ -672,6 +672,7 @@ fn scale_five<const W: usize>(a: &mut Big<W>, mut power: i64) {
     }
 }
 
+#[inline(always)]
 fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
     let negative = a.negative;
     if a.n.n == 0 {
@@ -849,8 +850,8 @@ fn convert80_compact(
             compact_binary80_plan::<false>(bytes.compact_source(), strict)
         };
         match plan {
-            Compact80Plan::Other => {}
-            Compact80Plan::Fallback => return None,
+            // Non-decimals use the same hex and special-value reader at every length.
+            Compact80Plan::Other | Compact80Plan::Fallback => return None,
             Compact80Plan::Invalid(err) => {
                 return Some((Result80::from_parts(0, 0, false), err, 0, 0));
             }
@@ -890,7 +891,7 @@ fn convert80_compact(
             }
         }
     }
-    let parsed = parse::<16, 100>(bytes, strict);
+    let parsed = parse::<16, 100, true>(bytes, strict);
     if let Parsed::Num(ref n) = parsed
         && !compact_ok(n.hex, n.scale)
     {
@@ -901,16 +902,16 @@ fn convert80_compact(
 
 #[inline(never)]
 fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
-    let limit = if MUSL_COMPAT { COMPAT_DEC } else { DEC80 };
-    let meta = if limit == COMPAT_DEC {
-        parse::<0, COMPAT_DEC>(bytes, strict)
+    // Keep all 300 hex digits in one pass. Decimal needs only the span:
+    // its digits are read from the original input by the workspace.
+    let parsed = if MUSL_COMPAT {
+        parse::<24, COMPAT_DEC, false>(bytes, strict)
     } else {
-        parse::<0, DEC80>(bytes, strict)
+        parse::<24, DEC80, false>(bytes, strict)
     };
-    let a = match meta {
-        Parsed::Num(n) if n.hex => return convert80_hex(bytes, strict),
-        Parsed::Num(n) => n,
-        x => return interpret(x),
+    let a = match parsed {
+        Parsed::Num(n) if !n.hex => n,
+        other => return interpret(other),
     };
     let k = a.end;
     if a.digits == 0 {
@@ -921,12 +922,7 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
 }
 
 #[inline(never)]
-fn convert80_hex(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
-    interpret(parse::<24, 100>(bytes, strict))
-}
-
-#[inline(never)]
-fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<0>, mode: u32) -> (Result80, i32, i32) {
+fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Result80, i32, i32) {
     let dpos = a.scale.saturating_add(a.digits as i64);
     let neg = a.negative;
     let low = if MUSL_COMPAT { -16573 } else { -4952 };
@@ -1152,6 +1148,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
     (Result80::from_parts(q, exp, neg), err, flags)
 }
 
+#[inline(always)]
 fn interpret<const W: usize>(parsed: Parsed<W>) -> (Result80, i32, usize, i32) {
     match parsed {
         Parsed::Invalid(e) => (Result80::from_parts(0, 0, false), e, 0, 0),

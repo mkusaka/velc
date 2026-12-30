@@ -3325,7 +3325,7 @@ struct Num<const N: usize = LIMBS> {
     first: usize,
     last: usize,
 }
-fn parse<const N: usize, const DEC_LIMIT: usize>(
+fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     s: &(impl Units + ?Sized),
     strict: bool,
 ) -> Parsed<N> {
@@ -3404,7 +3404,9 @@ fn parse<const N: usize, const DEC_LIMIT: usize>(
                         first = lexer_first_nonzero(p, kept, d);
                     }
                     last = p + 1;
-                    n.append(base, d as u64);
+                    if hex || BUILD_DECIMAL {
+                        n.append(base, d as u64);
+                    }
                     kept = lexer_generic_keep(kept, max, removed);
                 } else {
                     (removed, sticky) = lexer_drop_digit(removed, sticky, d, kept, max, p);
@@ -3833,7 +3835,7 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     )
 }
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
-    let (bits, err, used, flags) = match parse::<LIMBS, DEC>(bytes, strict) {
+    let (bits, err, used, flags) = match parse::<LIMBS, DEC, true>(bytes, strict) {
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
         Parsed::Nan(k) => (f.inf() | (1u64 << (f.frac - 1)), 0, k, 0),
