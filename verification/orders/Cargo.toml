@@ -4,8 +4,12 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[features]
+default = ["loom"]
+
 [dependencies]
-loom = "=0.7.3"
+loom = { version = "=0.7.3", optional = true }
+shuttle = { version = "=0.9.12", optional = true }
 
 [workspace]
 

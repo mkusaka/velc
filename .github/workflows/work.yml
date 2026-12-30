@@ -19,7 +19,7 @@ on:
       task:
         description: What to do
         type: choice
-        options: [verify, mutants, bounded, orders, contracts, suites, script, command]
+        options: [verify, mutants, bounded, orders, shuttle, contracts, suites, script, command]
         default: verify
       names:
         description: Units, harnesses, tests, groups or the command; nothing means all
@@ -56,7 +56,7 @@ jobs:
               raise SystemExit('text before the target')
           tasks = {'verify', 'mutants', 'suites'}
           if arch == 'aarch64':
-              tasks.update(('bounded', 'orders', 'contracts', 'herd'))
+              tasks.update(('bounded', 'orders', 'shuttle', 'contracts', 'herd'))
           elif arch == 'x86_64':
               tasks.add('herd')
           else:
