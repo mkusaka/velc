@@ -4675,10 +4675,10 @@
     "sha256": "e38ff33036d3f1e82ea3243a1b23b37d6244ae02b0be86f0df5950d9de6595b1"
   },
   "tests/allocator-map-reuse/fixture.c": {
-    "sha256": "0128ec98c91168301e8f20b82b4b84c1cda03ba8f7f0b29d4769941c2be2114d"
+    "sha256": "5862886dcdce41986b83517fd1d68f23f64a765e6916712d0112d8d57dd41a1d"
   },
   "tests/allocator-map-reuse/negative.sh": {
-    "sha256": "54d9c8840d10be9317c1b757879d67724b20b23a9e97d564c103dd0efeac078d"
+    "sha256": "ed16106af24ee1b9778a4c63bdb2f9d44208ef64d5f232b3cca0598fac052dac"
   },
   "tests/allocator-map-reuse/policy-negative.sh": {
     "sha256": "3cc3166d648285e4667cbc9c2c5fd5ef85e21fa15ecc9dae138b7fe663fd7f2d"
@@ -6949,7 +6949,7 @@
     "sha256": "4f1a7b3d0788a16864c1fecd76ecc941468abcf1f086d4d902ab34faa7064cb6"
   },
   "tests/pi-mutex/README.md": {
-    "sha256": "1111be56d433c587e4dd252cbd0ec631008c829e18d3c301376d58976fbd92f2"
+    "sha256": "678dc4119ad141e66aa7daf73c13943296eb6cbbf05f652b89ad487db7bdd8b3"
   },
   "tests/pi-mutex/check.sh": {
     "sha256": "571bbfb78e027e286d3889ec4669d46fc8a9e69919735557a3221056ea9fc8bd"
@@ -9334,7 +9334,7 @@
     "sha256": "ca3d3b21cc2b836af98cebb80626a1185e2c81f0de1bb27493649304709fb3f5"
   },
   "verification/entries.py": {
-    "sha256": "11907dd360b02b24580a0db7fd9f2e2708288ae4660b9718202d5f53b771cee3"
+    "sha256": "a5b4a66ab7f0d016568e8565f34bcffb8ab577181752cd8ed08acd58debf9770"
   },
   "verification/liveness.py": {
     "sha256": "dbc61de562a1f2d6f3aa3cc43ef71a97e299b8cd67e33f808cbeccfcd633d75b"
@@ -9385,7 +9385,7 @@
     "sha256": "8547653322427007045661e0050ebd568216fd0f5f9cc45f098796c26c47c102"
   },
   "verification/proof_map.py": {
-    "sha256": "5dc5a1eab9ad6852e061fa85a66fb8c74df44a4ebe722c65113f8af79c7e1c66"
+    "sha256": "ef2847324614ec7e266bf80326a480ebdd750f4535036ee4d17a043f606c20de"
   },
   "verification/real-math/README.md": {
     "sha256": "d7029c4f144b5ad2f22dd28052f8930b6d884c4161e82c3a56ae06def3896eb6"
