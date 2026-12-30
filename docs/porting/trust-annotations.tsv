@@ -129,7 +129,6 @@ crates/velc-stdio/src/streams.rs:File::unread:unsafe-block:cd4384b26e	a9f483a79e
 crates/velc-stdio/src/streams.rs:File::pending:unsafe-block:cd4384b26e	7e056515d9	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
 crates/velc-stdio/src/streams.rs:File::capacity:unsafe-block:cd4384b26e	fb5929fa36	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
 crates/velc-stdio/src/streams.rs:File::front:unsafe-block:cd4384b26e	a22c49a36f	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
-crates/velc-stdio/src/streams.rs:File::next_byte:unsafe-block:cd4384b26e	58614f8c5a	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
 crates/velc-stdio/src/streams.rs:File::skip:unsafe-block:cd4384b26e	8b6442a239	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
 crates/velc-stdio/src/streams.rs:File::start_reading:unsafe-block:cd4384b26e	3f24e3cf9c	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
 crates/velc-stdio/src/streams.rs:File::start_writing:unsafe-block:cd4384b26e	cad8eaa95d	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow for one call, which ends at the return
@@ -2534,9 +2533,9 @@ crates/velc-stdio/src/streams.rs:__velc_raw_fputc:unsafe-block:efd4324dbc	e013ff
 crates/velc-stdio/src/streams.rs:putchar:unsafe-block:3c2e18df5b	5eae92f81b	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_putc:unsafe-block:ca1c9e0da2	5ca9516478	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:putc:unsafe-block:9b30c07de8	267c6750f0	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:__velc_raw_fgetc:unsafe-block:ec43320a66	b348ce9db9	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/streams.rs:__velc_raw_fgetc:unsafe-block:bffedf0f88	d0b0ddd052	D	boundary: C caller; B8 of docs/assumptions.md	C caller		high	reading	the caller keeps the FILE live and serializes access through this call
 crates/velc-stdio/src/streams.rs:getchar:unsafe-block:586f8f7640	0e0104ccf3	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:__velc_raw_getc:unsafe-block:0c14ff4423	9fe864fe16	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:__velc_raw_getc:unsafe-block:19ac0f0f59	f7882d71f5	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:getc:unsafe-block:4b67cb1b68	3908df541f	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_fgets:unsafe-block:ec43320a66	d80f2cd038	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:create:unsafe-block:587c863317	73eef3b1c4	D	boundary: malloc	none		high	reading	a new block of the size of the type; its arrays lie behind the FILE
@@ -2571,7 +2570,7 @@ crates/velc-stdio/src/streams.rs:fsetpos:unsafe-block:8f7ac35770	058f64e3e8	D	bo
 crates/velc-stdio/src/streams.rs:flockfile:unsafe-block:6c5b7153c1	7aaf5f8fdd	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:ftrylockfile:unsafe-block:6c5b7153c1	94335ffaca	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:funlockfile:unsafe-block:6c5b7153c1	fa8fc9b774	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/streams.rs:getc_unlocked:unsafe-block:ec43320a66	5c85150d8b	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/streams.rs:getc_unlocked:unsafe-block:bffedf0f88	96e2b9bfc0	D	boundary: C caller; B8 of docs/assumptions.md	C caller		high	reading	the caller keeps the FILE live and serializes access through this call
 crates/velc-stdio/src/streams.rs:getw:unsafe-block:860145d5ed	9fe11a363c	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:putw:unsafe-block:efe5406ed7	d4be430f58	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__uflow:unsafe-block:ec43320a66	e207dbc69a	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call

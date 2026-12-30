@@ -256,11 +256,6 @@ impl File {
         unsafe { self.buffer() }.front()
     }
     #[inline(always)]
-    fn next_byte(&self) -> Option<u8> {
-        // SAFETY: the reference is gone at the return.
-        unsafe { self.buffer() }.next()
-    }
-    #[inline(always)]
     fn skip(&self, n: usize) {
         // SAFETY: the reference is gone at the return.
         unsafe { self.buffer() }.skip(n);
@@ -448,13 +443,14 @@ pub(super) fn overflow(mut f: Stream<'_>, c: u8) -> (r: i32)
 {
     f.send_byte(c)
 }
-}
+
+/// The caller serializes this FILE, including through a refill.
 #[inline(always)]
-fn get_byte(f: &File) -> i32 {
-    match f.next_byte() {
-        Some(c) => i32::from(c),
-        None => underflow(f),
-    }
+unsafe fn get_byte(f: &File) -> (r: i32)
+    ensures -1 <= r <= 255,
+{
+    unsafe { Stream::new(f) }.next().0
+}
 }
 #[inline(always)]
 fn put_byte(f: &File, c: u8) -> i32 {
@@ -1049,17 +1045,23 @@ pub unsafe extern "C" fn putc(c: c_int, stream: *const c_void) -> c_int {
     unsafe { fputc(c, stream) }
 }
 
+verus! {
+/// The caller serializes access to this live FILE until the call returns.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fgetc(stream: *const c_void) -> c_int {
-    get_byte(unsafe { file(stream) })
+unsafe extern "C" fn __velc_raw_fgetc(stream: &File) -> (r: c_int)
+    ensures -1 <= r <= 255,
+{
+    unsafe { get_byte(stream) }
+}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fgetc(stream: *const c_void) -> c_int {
-    with_lock!(stream, __velc_raw_fgetc(stream: *const c_void) -> c_int)
+    with_output!(stream, __velc_raw_fgetc() -> c_int)
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_getchar() -> c_int {
-    get_byte(&INPUT)
+    unsafe { get_byte(&INPUT) }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getchar() -> c_int {
@@ -1067,7 +1069,7 @@ pub extern "C" fn getchar() -> c_int {
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_raw_getc(stream: *const c_void) -> c_int {
-    unsafe { __velc_raw_fgetc(stream) }
+    unsafe { __velc_raw_fgetc(file(stream)) }
 }
 // Apart from fgetc for the same reason as putc.
 #[unsafe(no_mangle)]
@@ -1376,11 +1378,17 @@ core::arch::global_asm!(
     ".weak fgetc_unlocked",
     ".set fgetc_unlocked, getc_unlocked"
 );
+verus! {
 // Apart from the function that the scanners use, for the same reason.
+/// The caller serializes access to this live FILE until the call returns.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc_unlocked")]
-unsafe extern "C" fn getc_unlocked(stream: *const c_void) -> c_int {
-    get_byte(unsafe { file(stream) })
+unsafe extern "C" fn getc_unlocked(stream: &File) -> (r: c_int)
+    ensures -1 <= r <= 255,
+{
+    unsafe { get_byte(stream) }
+}
 }
 
 core::arch::global_asm!(

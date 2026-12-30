@@ -222,7 +222,14 @@ impl Stream<'_> {
     /// The next byte, or a negative number and whether that is the end of the file.
     #[inline(always)]
     pub(super) fn next(&mut self) -> (r: (i32, bool))
-        ensures -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+        ensures
+            -1 <= r.0 <= 255,
+            r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+            old(self)@.unread.len() > 0 ==> {
+                &&& r == (old(self)@.unread[0] as i32, false)
+                &&& final(self)@ == (Contents {
+                    unread: old(self)@.unread.skip(1), spare: old(self)@.spare + 1, ..old(self)@ })
+            },
     {
         match self.buffer().next() {
             Some(c) => (c as i32, false),
