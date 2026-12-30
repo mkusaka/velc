@@ -4903,7 +4903,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strtod::float_parse::exponent_digits",
-      "strtod::float_parse::cut_words",
+      "strtod::float_parse::low_bit",
       "strtod::float_parse::limb",
       "strtod::float_parse::append_split",
       "strtod::float_parse::append_words",
@@ -4936,7 +4936,7 @@
     ],
     "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. The scaled path proves the three-word input cut and sticky bit, the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
-    "remaining": "The shared mantissa cut proves exact retained bit and sticky disjunction. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
+    "remaining": "The low-bit walk identifies the least set bit of a nonzero coefficient. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },
   {
     "symbols": [
@@ -7249,6 +7249,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strtod::float_parse::cut_words",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::sign_exp",
       "strtod::float_parse::binary80::hex_shape",
@@ -7285,7 +7286,7 @@
       "strtod::float_parse::binary80::floor_dec80_image",
       "strtod::float_parse::lexer_first_nonzero"
     ],
-    "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
+    "property": "Checked binary80 significand/exponent/sign, hexadecimal mantissa cut and sticky bit, staged input selection, radix-cell multiplication and bounded search arithmetic. The compact_ok, round_carry and exponent80 anchors apply to the separate exact IEEE build. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
     "trust": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
     "remaining": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior."
   },
@@ -7924,7 +7925,23 @@
   {
     "symbols": [
       "wcstod",
-      "wcstof",
+      "wcstof"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strtod::float_parse::wide_source::project",
+      "strtod::float_parse::wide_source::unit",
+      "strtod::float_parse::wide_source::wide_prefix",
+      "strtod::float_parse::wide_source::wide_exp",
+      "strtod::float_parse::wide_source::project_end",
+      "strtod::float_parse::up"
+    ],
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision.",
+    "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
+    "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
+  },
+  {
+    "symbols": [
       "wcstold"
     ],
     "classification": "checked-logic",
@@ -7935,6 +7952,7 @@
       "strtod::float_parse::wide_source::wide_exp",
       "strtod::float_parse::wide_source::project_end",
       "strtod::float_parse::up",
+      "strtod::float_parse::cut_words",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::workspace::midpoint",
       "strtod::float_parse::compact_prefix",
@@ -7960,7 +7978,7 @@
       "strtod::float_parse::binary80::floor_dec80_admitted",
       "strtod::float_parse::binary80::floor_dec80_image"
     ],
-    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset; uses existing 32/64/80 rounding and binary80 workspace. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset, binary80 workspace midpoint and hexadecimal mantissa cut. The up and round_carry anchors apply to the separate exact IEEE build. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
