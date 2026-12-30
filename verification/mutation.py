@@ -111,12 +111,12 @@ def sources(item):
     return sorted(f for c in folders for f in c.glob("*.rs"))
 
 
-def users(crate):
+def users(crate, built):
     """The units that can use a crate, as (item, text): a file in their folders, or in a folder that they include,
     names it or a crate that rests on it, or the unit still includes files of its own folder. No mutant is in another
     folder that the crate shares with units."""
-    graph, own = crates.graph(ROOT), {crate} & set(crates.built(ROOT)[crate]["shared"].split())
-    names = "|".join(c.replace("-", "_") for c, uses in graph.items() if c == crate or crate in uses)
+    graph, own = built.uses, {crate} & set(built.shared[crate])
+    names = "|".join(built.name(c) for c in graph if c == crate or crate in built.below(c))
     found = []
     for item in units().values():
         todo, seen, text = [pathlib.Path(item[1]).parts[1]], set(), ""
@@ -566,7 +566,7 @@ class Crate(Unit):
 
     def __init__(self, name, args):
         super().__init__(name, args)
-        self.users = users(name)
+        self.users = users(name, args.crates)
 
     def imports(self, chain):
         return self.args.crates.imports(chain, self.name)
@@ -726,14 +726,15 @@ class Bench:
 
     def install(self, blob):
         new = {name: data for name, data in self.unit.objects(blob).items() if self.installed.get(name) != data}
+        # A failed shared link or archive update can leave any changed object behind.
+        for name in new:
+            self.installed.pop(name, None)
         if self.shared:
             for name, data in new.items():
                 (self.every / f"{name}.o").unlink()
                 (self.every / f"{name}.o").write_bytes(data)
             self.shared()
         for name, data in new.items():
-            # If it is refused, nobody knows what the archive has.
-            self.installed.pop(name, None)
             if name != "ldso":
                 self.replace(name, data)
             self.installed[name] = data
