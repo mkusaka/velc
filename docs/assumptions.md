@@ -139,6 +139,33 @@ a proof possible.
 | C7 | A condition may end when all its waiters were signaled, and not before. So a thread may use it from its call until then (`Right`): a signal until it returns, a waiter until it is signaled. The proof takes the right of a waiter away when the mutex is unlocked, and only a waiter that gave up before a signal came has another one | cond (`live`, `let_go`) | `threads/signals.c` (a condition whose page goes away after the broadcast), orders `quit2`, `quit3` |
 | C8 | The memory on the stack of `signal` and `private_cond_wait` has the values that the lines above gave it, and nobody else uses it before the call. The deadline and its clock (`Until`) stay there during the call | cond (three `assume_new` for `notify` and one for `wait_in_list` in `standalone.rs`, `kernel_wait`). That the calls give all of it back is proved | read from the source |
 
+### Lifetime at mutex release (open)
+
+The exchange that frees a mutex, not the return from unlock, is the last
+instant at which the old owner may use the object. The next owner can acquire,
+release, destroy and free it before the first owner returns. F6 permits a late
+wake by address, not a late load or a Rust reference kept across the exchange.
+`retire2` in orders models reuse by overwriting the waiter count. It checks a
+wrong version that reads the count after release. It cannot check the lifetime
+of a reference that makes no further load.
+
+`__pthread_mutex_unlock` and `mtx_unlock` still take `&Mutex`. Passing only the
+address to `unpark` does not end that argument's lifetime. `Slow::Other` also
+carries a reference, `normal::let_go` passes a field reference to `seen::swap`,
+and `owner::give`, `leave_free`, `leave_plain` and the PI calls take references
+through the handoff. C1 and the proofs about the word and wake debt do not
+justify a borrow through return. Keeping the mapping in `vm` is not enough:
+it need not keep the object allocated.
+
+A raw handoff needs a right to the last atomic operation, tied to the same
+word as `Held` or `Look`, consumed on success and available on a failed PI
+compare-exchange. The condition door's `store_at` has a `PointsTo` for that
+word; here the invariant has `Permission` for the atomic history, not the
+storage. A second, independent `PointsTo` for a field of a borrowed mutex
+would not prove this. The entries, the condition wait's release and reacquire,
+PI kernel handoff and thread exit all need to agree on this lifetime. It is
+not assumed that a caller defers destruction until unlock returns.
+
 ## The buffer of a stream
 
 `Buffer` takes nothing for granted about the order of the calls. What it cannot
