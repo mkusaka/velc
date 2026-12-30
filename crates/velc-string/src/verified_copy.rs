@@ -293,7 +293,8 @@ pub(super) open spec fn through_nul(src: Seq<u8>, old: Image, new: Image, end: u
     is_length(src, end) && end < old.len() && new.len() == old.len() && copied(src, old, new, end + 1)
 }
 
-#[inline(always)]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[allow(clippy::manual_is_multiple_of)] // Verus reasons about the remainder directly.
 pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<&mut Extent<u8>>,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (end: usize)
@@ -313,7 +314,12 @@ pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<
     {
         let ghost original = md.image();
         let ghost stop = choose |k: int| 0 <= k < src.len() && k < original.len() && #[trigger] src[k] == 0;
-        let mut i = 0usize;
+        // A fixed first group lets short strings finish without alignment tests.
+        let first = 8usize;
+        proof { assert(accessible(src, original, first)); }
+        let mut i = unsafe { copy(d, s, first, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
+        proof { if stop < i { assert(src[stop] != 0); } }
+        if i < first { return i; }
         loop
             invariant ms.shows(s, src), md.start() == d, md.image().len() == original.len(),
                 original == old(md).image(), i <= stop < src.len() <= isize::MAX,

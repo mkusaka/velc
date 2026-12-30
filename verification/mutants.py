@@ -3036,6 +3036,7 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "verified_copy.rs", "copy_string", "if i < first { return i; }", "if i <= first { return i; }"),
     ("core", STRING + "verified_copy.rs", "copy_string", "if r == 16 {", "if r >= 15 {"),
     ("core", STRING + "verified_copy.rs", "copy_string", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),
     ("core", STRING + "verified_copy.rs", "copy_block", "store(d, i + j, bytes[j]", "store(d, i + j, bytes[0]"),
