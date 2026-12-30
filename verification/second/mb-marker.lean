@@ -10,7 +10,7 @@ theorem packed_marker (p : Pending) :
     ∃ w, pack p = .ok w ∧ w.bv.getLsbD 31 = true := by
   simp only [pack, tag, length_tag]
   repeat' split
-  all_goals simp [lift] <;> rfl
+  all_goals simp [lift]
 
 -- Numeric form used by the decoder, which compares the word against 2^31.
 theorem packed_value (p : Pending) :
