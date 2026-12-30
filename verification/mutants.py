@@ -1830,6 +1830,7 @@ ROWS = [
     ("wctype", "fnlocale.rs", "plain_path", "|| b == b'/' ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "literal_prefix", "|| b == b'*' ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "literal_prefix", "c != 0 && c < 128", "c != 0 && c <= 128"),
+    ("wctype", "fnlocale.rs", "literal_prefix", "!folding && c != 0", "folding && c != 0"),
     ("wctype", "fnlocale.rs", "direct_literal", "if w == c { return Some(true); }", "if w != c { return Some(true); }"),
     ("wctype", "fnlocale.rs", "fold_row", "if up == c", "if up != c"),
     ("wctype", "fnlocale.rs", "input_views", "caller::pointing(s as *mut u8),", ""),

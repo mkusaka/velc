@@ -306,11 +306,11 @@ spec fn matching_byte(p: Seq<u8>, s: Seq<u8>, i: int) -> bool {
 
 // Stop before a token or character that must take the locale-aware path.
 #[inline(always)]
-fn literal_prefix(p: &[u8], s: &[u8]) -> (r: (usize, bool))
+fn literal_prefix(p: &[u8], s: &[u8], folding: bool) -> (r: (usize, bool))
     ensures r.0 <= p.len() && r.0 <= s.len(),
         forall|i: int| 0 <= i < r.0 ==> #[trigger] matching_byte(p@, s@, i),
         !matching_byte(p@, s@, r.0 as int),
-        r.1 == (r.0 < p.len() && r.0 < s.len()
+        r.1 == (!folding && r.0 < p.len() && r.0 < s.len()
             && ascii_literal(p@[r.0 as int]) && 0 < s@[r.0 as int] < 128
             && p@[r.0 as int] != s@[r.0 as int]),
 {
@@ -326,7 +326,7 @@ fn literal_prefix(p: &[u8], s: &[u8]) -> (r: (usize, bool))
         }
         let c = *caller::at(s, i);
         if b != c {
-            return (i, c != 0 && c < 128);
+            return (i, !folding && c != 0 && c < 128);
         }
         assert(matching_byte(p@, s@, i as int));
         i += 1;
@@ -335,14 +335,12 @@ fn literal_prefix(p: &[u8], s: &[u8]) -> (r: (usize, bool))
 }
 }
 fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
-    if flags & FOLD == 0 {
-        let (n, miss) = literal_prefix(p, s);
-        if miss {
-            return false;
-        }
-        p = p.get(n..).unwrap_or(&[]);
-        s = s.get(n..).unwrap_or(&[]);
+    let (n, miss) = literal_prefix(p, s, flags & FOLD != 0);
+    if miss {
+        return false;
     }
+    p = p.get(n..).unwrap_or(&[]);
+    s = s.get(n..).unwrap_or(&[]);
     loop {
         let (k, j) = token(p, flags);
         if k == Key::Bad {
@@ -362,15 +360,11 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
 /// The length of the match of a piece at the start of `s`. An error is the end of `s`: no later
 /// start has more characters, so the piece fits nowhere.
 fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
-    let mut pos = 0;
-    if flags & FOLD == 0 {
-        let (n, miss) = literal_prefix(p, s);
-        if miss {
-            return Ok(None);
-        }
-        pos = n;
-        p = p.get(n..).unwrap_or(&[]);
+    let (mut pos, miss) = literal_prefix(p, s, flags & FOLD != 0);
+    if miss {
+        return Ok(None);
     }
+    p = p.get(pos..).unwrap_or(&[]);
     while !p.is_empty() {
         let (k, j) = token(p, flags);
         let (c, n) = decode(s.get(pos..).unwrap_or(&[]));
@@ -389,14 +383,12 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     if flags & PERIOD != 0 && s.first() == Some(&b'.') && p.first() != Some(&b'.') {
         return false;
     }
-    if flags & FOLD == 0 {
-        let (n, miss) = literal_prefix(p, s);
-        if miss {
-            return false;
-        }
-        p = p.get(n..).unwrap_or(&[]);
-        s = s.get(n..).unwrap_or(&[]);
+    let (n, miss) = literal_prefix(p, s, flags & FOLD != 0);
+    if miss {
+        return false;
     }
+    p = p.get(n..).unwrap_or(&[]);
+    s = s.get(n..).unwrap_or(&[]);
     loop {
         let (k, j) = token(p, flags);
         if k == Key::Star {
