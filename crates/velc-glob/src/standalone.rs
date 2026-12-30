@@ -86,13 +86,25 @@ fn descend(rem:bool,kind:u8)->(ok:bool) ensures ok==(!rem || kind==0 || kind==4 
 {!rem || kind==0 || kind==4 || kind==10}
 }
 verus! {
-/// The first `n` slots become null.
+/// The first `n` slots become null; the remaining slots keep their values.
 #[inline(always)]
 fn clear(slots:&mut Room<'_,*mut u8>,n:usize)
- requires n<=old(slots).all().len(),
- ensures final(slots).all().len()==old(slots).all().len(),
-{let mut i=0;while i<n invariant i<=n<=slots.all().len(),slots.all().len()==old(slots).all().len(), decreases n-i,
- {slots.set(i,ptr::null_mut());i+=1;}}
+    requires n<=old(slots).all().len(),
+    ensures final(slots).all().len()==old(slots).all().len(),
+        forall|j:int| 0<=j<final(slots).all().len() ==> #[trigger] final(slots).all()[j]
+            == if j<n { vstd::raw_ptr::MemContents::Init(ptr::null_mut::<u8>()) } else { old(slots).all()[j] },
+{
+    let mut i=0;
+    while i<n
+        invariant i<=n<=slots.all().len(),slots.all().len()==old(slots).all().len(),
+            forall|j:int| 0<=j<slots.all().len() ==> #[trigger] slots.all()[j]
+                == if j<i { vstd::raw_ptr::MemContents::Init(ptr::null_mut::<u8>()) } else { old(slots).all()[j] },
+        decreases n-i,
+    {
+        slots.set(i,ptr::null_mut());
+        i+=1;
+    }
+}
 #[inline(always)]
 fn slot(off:usize,i:usize,n:usize)->(r:Option<usize>)
  ensures match r{Some(k)=>i<n && k as int==off as int+i as int,None=>i>=n || off as int+i as int>usize::MAX},

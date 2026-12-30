@@ -186,21 +186,31 @@ impl Matches {
             proof {i=i+1;}
         }
     }
-    /// Give all names away, in slots of the array from `base` on.
+    pub(super) closed spec fn published_name(self,i:int)->*mut u8 {name_of(self.node(i))}
+
+    /// Give all names away, in order, leaving the other slots untouched.
     pub(super) fn publish(self,to:&mut Room<'_,*mut u8>,base:usize)
         requires self.wf(),base+self.len()<=old(to).all().len()
-        ensures final(to).all().len()==old(to).all().len()
+        ensures final(to).all().len()==old(to).all().len(),
+            forall|j:int| 0<=j<final(to).all().len() ==> #[trigger] final(to).all()[j]
+                == if base<=j<base+self.len() { vstd::raw_ptr::MemContents::Init(self.published_name(j-base)) }
+                    else { old(to).all()[j] },
     {
         let mut p=self.head;
         let mut i=0usize;
         proof {to.fits();}
         while i<self.count
             invariant i<=self.count,p==self.node(i as int),self.wf(),base+self.count<=to.all().len()<=usize::MAX,
-                to.all().len()==old(to).all().len()
+                to.all().len()==old(to).all().len(),
+                forall|j:int| 0<=j<to.all().len() ==> #[trigger] to.all()[j]
+                    == if base<=j<base+i { vstd::raw_ptr::MemContents::Init(self.published_name(j-base)) }
+                        else { old(to).all()[j] },
             decreases self.count-i
         {
             assert(self.held@[i as int].wf());
-            to.set(base+i,p.with_addr(p.addr()+NODE) as *mut u8);
+            let address=p.with_addr(p.addr()+NODE) as *mut u8;
+            assert(address==self.published_name(i as int));
+            to.set(base+i,address);
             p=ptr_ref(p,Tracked(&self.held.borrow().tracked_borrow(i as int).cell)).next;
             i+=1;
         }
