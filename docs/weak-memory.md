@@ -253,14 +253,18 @@ to find the record as its parent wrote it.
 The existing atomic contracts now attach a resource to the specific release
 write and record the modification read by a successful acquire. `sleeping.rs`
 uses this to put the storage slot back on unlock and to take it on both the
-fast and the contended acquisition. No fresh per-thread view or order across
-words is assumed. The slot is not yet a proof about the actual state behind
+fast and the contended acquisition. The first acquisition can read the
+initialized word instead; the live-lock boundary supplies the initial slot.
+No fresh per-thread view or order across words is assumed. The slot is not yet a proof about the actual state behind
 `Locked` or a class of the allocator.
 
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
-executions of one program (three threads, two words, seven operations). In the
-reduced C11 and Arm models only the current payload may be read when both
-orders hold; weakening either admits an old payload. The Verus controls
+executions of one program (three threads, two words, seven operations) with
+its specified reads-from chain. The first release reads initialization, the
+second owner acquires from that release and releases again, and the final
+owner acquires from the second release. The reduced C11 and Arm models forbid
+an old payload along that chain with both orders intact; weakening either
+admits it. The Verus controls
 weaken the fast or contended acquire or the release, skip depositing the slot,
 try an older release's right, and try to share a thread's receipt.
 

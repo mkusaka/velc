@@ -41,20 +41,20 @@ access to plain memory. Reconsider upstream when a compatible released API
 supports these atomics and its concurrency model covers the shipped targets.
 
 The first check extends `verification/weak/litmus.py`: three threads, two
-locations, seven operations. Two owners modify the payload; the third acquires
-from the second release. Enumerating all reads-from and modification orders for
-this program in the reduced C11, RC11 and Arm models allows the latest value in
-all cases. An older value is forbidden with release/acquire and allowed if
-just one of those orders is weakened. Relaxed atomics model the payload so the
-wrong versions have defined executions. This is not a proof about C data races,
-compiler lowering, or arbitrary programs. The check runs in the existing Arm
-memory suite and makes no changes to executable code or trusted bodies.
+locations, seven operations. The test fixes the reads-from chain from lock
+initialization to the first release, from there to the second owner's acquire,
+and from the second release to the last acquire. Along that chain the reduced
+C11, RC11 and Arm models allow the latest payload value. They forbid an older
+value with release/acquire; weakening either order admits one. Relaxed payload
+atomics keep the wrong versions defined. This does not prove C race freedom,
+compiler lowering or arbitrary executions. It runs in the Arm memory suite.
 [Arm run 52848532387](https://github.com/mkusaka/velc/actions/runs/52848532387)
 checked commit `0cab331171d7754c44b8b5689a9f34e808e1b71b48e216682ca0fb2e4ba15adf`:
 12.43 s for default litmus and 46.68 s for the trial with ten controls (four CPUs).
 
 The signed lock now proves the handoff of a linear storage slot. The same
-trusted RMW bodies supply the effects of the executed orders. A successful
-acquire must name the write at which release deposited the slot. The waiter
-mark and futex steps still use the existing lock history. The slot does not
-by itself give a proof of the bytes behind `Locked` or `Guarded`.
+trusted RMW bodies supply the effects of the executed orders. An acquire after
+release must name the write that deposited the slot. A first acquirer can read
+initialization instead; the live-lock boundary supplies that slot. The waiter
+mark and futex still use the existing history. The slot alone does not prove
+the bytes behind `Locked` or `Guarded`.

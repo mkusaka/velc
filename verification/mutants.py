@@ -165,7 +165,8 @@ ROWS = [
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
-    ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("wait", "gate_state.rs", "on_return", "shared::on_return(&mut s.lock, share, k.lock, before.lock, end)",
+     "if end is Left { share } else { shared::on_return(&mut s.lock, share, k.lock, before.lock, end) }"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("sem", "standalone.rs", "wait_once", "if leaves(before.queue@, c.queue@) {", "if false {"),
     # No thread sleeps any more, says a thread that gets the lock.

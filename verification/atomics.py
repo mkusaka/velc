@@ -10,7 +10,7 @@ import pathlib
 import re
 import sys
 
-from writes import assembly_of, around, close
+from writes import TYPE_ARGS, assembly_of, around, close
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TABLE = ROOT / "verification/atomics.tsv"
@@ -125,7 +125,7 @@ def operations(path, text):
         imports.update(x.strip() for x in m[1].split(","))
     bare = {**{n: SEEN[n] for n in imports & SEEN.keys()}, **LOCAL.get(path, {})}
     qualified = "|".join(f"{ns}::{name}" for ns, ops in QUALIFIED.items() for name in ops)
-    wrap = re.compile(rf"(?<![\w.:])({qualified}|{'|'.join(bare) or '(?!)'})\s*\(")
+    wrap = re.compile(rf"(?<![\w.:])({qualified}|{'|'.join(bare) or '(?!)'}){TYPE_ARGS}\s*\(")
     candidates = [(m, "direct") for m in DIRECT.finditer(text)]
     candidates += [(m, "wrapper") for m in wrap.finditer(text)]
     candidates += [(m, "fence") for m in FENCE.finditer(text)
@@ -242,6 +242,8 @@ def main():
                     "wrong order: sample.rs: publish: flag: store: 1: listed Release, source Relaxed"]):
             raise SystemExit("the source control did not detect a weakened release")
         for path, call, control, op in (
+            ("velc-lock/src/sleeping.rs", "signed::swap::<Storage>(a, FREE, Ordering::Release,",
+             "signed::swap::<Storage>(a, FREE, Ordering::Relaxed,", "swap via signed::swap"),
             ("velc-wait/src/normal.rs", "set_depth(&m.recurse, n)", "set_depth(&m.waiters, n)", "store via set_depth"),
             ("velc-wait/src/robust.rs", "mark_and_wait(&m.held, old, ts, 0, shared)",
              "mark_and_wait(&m.waiters, old, ts, 0, shared)", "compare_exchange via mark_and_wait"),
