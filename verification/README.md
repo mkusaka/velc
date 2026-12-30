@@ -281,6 +281,28 @@ rounding and their integer steps are proved with Verus in
 `crates/velc-quad/src/exact.rs`,
 and `tests/aarch64/quad` compares samples.
 
+## Interpreted memory checks
+
+`bash verification/miri/run.sh` runs the same regex and wctype Rust sources
+used to build the library, on Linux x86-64 and AArch64 targets. The driver uses
+Tree Borrows, strict provenance and symbolic alignment checks, with Miri seeds
+0 through 3 on each target. This tests M11 in
+[the assumptions](../docs/assumptions.md#memory), not the native object or every
+interleaving. It covers a shared compiled regex with two simultaneous callers
+(each with its own match array), a basic backreference, an invalid pattern,
+truncated `regerror`, and at most the first 32 rows of each regex corpus file
+and regression file. Corpus rows are limited to patterns of 24 bytes and
+subjects of 12 bytes, with braces and numeric backreferences skipped. The
+negative run supplies one match slot where it advertises two and must fail
+with an out-of-bounds store from the regex room code.
+
+Miri tests actual Rust accesses on the exercised paths for aliasing, provenance,
+initialization, alignment and races. It does not execute the native assembly,
+model permitted page over-reads, or run the library's raw system calls. The
+regex harness uses Miri's allocation shims and supplies the C/UTF-8 locale and
+untranslated-message hooks. It does not test locale publication, allocator
+failure injection, or the assembly translation fallback.
+
 ## Wrong versions made by rule
 
 `mutants.py` has chosen wrong versions, each of which the verifier must refuse.

@@ -1,0 +1,15 @@
+[package]
+name = "velc-wctype"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "../../../crates/velc-wctype/src/standalone.rs"
+
+[dependencies]
+velc-base = { path = "../base" }
+vstd = { version = "=0.0.0-2026-12-27-0304", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(verus_keep_ghost)", "cfg(verus_keep_ghost_body)"] }

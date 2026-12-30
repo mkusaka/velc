@@ -1,0 +1,19 @@
+[package]
+name = "velc-miri"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "velc_regex"
+path = "../../crates/velc-regex/src/standalone.rs"
+test = false
+doctest = false
+
+[dependencies]
+velc-base = { path = "base" }
+velc-wctype = { path = "wctype" }
+vstd = { version = "=0.0.0-2026-12-27-0304", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(verus_keep_ghost)", "cfg(verus_keep_ghost_body)"] }
