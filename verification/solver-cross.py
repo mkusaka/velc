@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""On-demand replay through Verus's pinned cvc5 backend, without emitting objects.
+"""Count raw primary SMT replies in Verus's Z3 and cvc5 encodings.
 
-Compare function results in the default Linux build configuration on this CPU.
-Imported .vir files are sealed by the normal release verifier for both passes.
-Count verifier functions, not C exports, aliases, or individual solver queries.
+The verifier invocations under comparison don't emit objects. Setup seals the
+imported .vir files and compiles their scratch objects with the normal verifier.
+The backends use different encodings; this is not same-obligation replay.
 """
 import argparse
 import concurrent.futures
+from collections import Counter, defaultdict
 import json
 import os
 import re
-import shutil
 from pathlib import Path
 import platform
 import subprocess
@@ -27,68 +27,88 @@ import crates  # noqa: E402
 PIN = "fb5279106582f89d3b3124a4650f55c31780443c"
 
 
-FUNCTION_DEF = re.compile(r'^;; Function-Def (.+)$')
+PRIMARY = {"Function-Def", "Spec-Termination", "Check-Api-Safety"}
+HEADER = re.compile(r"^;; ((?:Function|Spec|Check)-[\w-]+|Broadcast|Trait-Impl-Axiom)(?: (.+))?$")
 
 
 def query_results(path):
-    """Read recorded solver replies, not Verus's interpretation of unknown."""
-    pending = None
+    """One slot per submitted check, including a check without a reply."""
+    results = []
+    frame = None
+    request = None
     with path.open() as log:
         for line in map(str.strip, log):
-            if line == "(check-sat)":
-                if pending:
-                    yield pending
-                pending = None
-            elif line in {"sat", "unsat"}:
-                yield line
-            elif line == "unknown":
-                pending = "unknown"
-            elif line == "cvc5 interrupted by timeout.":
-                pending = "timeout"
-            elif line.startswith("(:reason-unknown ") and pending:
+            if line == ";;;>>> QUERY":
+                frame, request = "query", None
+            elif line == ";;;>>> RESPONSE":
+                frame = "response"
+            elif line == ";;;<<<":
+                frame = None
+            elif frame == "query" and line in {"(check-sat)", "(get-info :reason-unknown)"}:
+                request = line
+                if line == "(check-sat)":
+                    results.append("no reply")
+            elif frame == "response" and request == "(check-sat)" and results[-1] == "no reply":
+                if line in {"sat", "unsat", "unknown"}:
+                    results[-1] = line
+                elif line == "cvc5 interrupted by timeout.":
+                    results[-1] = "timeout"
+            elif (frame == "response" and request == "(get-info :reason-unknown)"
+                  and results and results[-1] == "unknown" and line.startswith("(:reason-unknown ")):
                 if any(x in line for x in ("resourceout", "canceled", "timeout", "resource limit")):
-                    pending = "timeout"
+                    results[-1] = "timeout"
                 elif "incomplete" in line:
-                    pending = "unsupported/incomplete"
-        if pending:
-            yield pending
+                    results[-1] = "unsupported/incomplete"
+    return results
 
 
-def query_reasons(directory):
-    reasons = {}
-    for smt in directory.glob("*.smt2"):
+def primary_queries(directory):
+    queries = defaultdict(list)
+    errors = []
+    for smt in sorted(directory.glob("*.smt2")):
         transcript = smt.with_suffix(".smt_transcript")
-        if not transcript.exists():
-            continue
-        names = []
-        name = None
+        tags = []
+        kind, name = None, None
+        first, depth = True, 0
         with smt.open() as log:
-            for line in log:
-                if match := FUNCTION_DEF.match(line.rstrip()):
-                    name = match[1]
-                elif line.strip() == "(check-sat)":
-                    names.append(name)
-        results = list(query_results(transcript))
-        # Finished transcripts must align exactly. A wall timeout may leave a
-        # truncated suffix; don't guess which function has that missing reply.
-        if len(names) != len(results):
-            continue
-        for name, result in zip(names, results):
-            if name is not None and result != "unsat":
-                reasons.setdefault(name, set()).add(result)
-    return {k: sorted(v) for k, v in reasons.items()}
+            for line in map(str.strip, log):
+                if match := HEADER.fullmatch(line):
+                    kind, name = match.groups()
+                    first = True
+                elif line == "(push)":
+                    depth += 1
+                elif line == "(pop)":
+                    depth -= 1
+                    if depth == 0:
+                        first = True
+                elif line == "(check-sat)":
+                    tags.append((kind, name, first))
+                    first = False
+        results = query_results(transcript) if transcript.exists() else []
+        if len(results) > len(tags):
+            errors.append(f"{smt.name}: more submitted checks than SMT log tags")
+        for i, (kind, name, first) in enumerate(tags):
+            result = results[i] if i < len(results) else "not submitted"
+            if kind in PRIMARY and name and first:
+                queries[name].append(result)
+            elif kind is None:
+                errors.append(f"{smt.name}: check without a Verus header ({result})")
+    for transcript in directory.glob("*.smt_transcript"):
+        if not transcript.with_suffix(".smt2").exists() and query_results(transcript):
+            errors.append(f"{transcript.name}: submitted checks without SMT log")
+    return dict(queries), errors
 
 
-def trial(verus, cvc5, options, seconds, logs=None):
+def trial(verus, cvc5, options, seconds, logs):
     smt = ["-V", "cvc5"] if cvc5 else []
     env = {**os.environ, "VERUS_Z3_PATH": str(verus / "z3")}
     if cvc5:
         env["VERUS_CVC5_PATH"] = str(cvc5)
-    if logs is not None:
-        smt += ["--log", "smt", "--log", "smt-transcript", "--log-dir", str(logs)]
+    smt += ["--log", "smt", "--log", "smt-transcript", "--log-dir", str(logs)]
     run = subprocess.run(
         ["timeout", "--kill-after=5s", str(seconds), str(verus / "verus"), *smt,
-         "--num-threads", "1", "--output-json", "--time-expanded", *options],
+         "--num-threads", "1", "--multiple-errors", "0", "--no-auto-recommends-check",
+         "--output-json", "--time-expanded", *options],
         cwd=ROOT, env=env, capture_output=True, text=True,
     )
     try:
@@ -114,21 +134,25 @@ def trial(verus, cvc5, options, seconds, logs=None):
 def controls(verus, cvc5):
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp, "solver_control.rs")
-        for body, expected in (("x", True), ("x ^ 1", False)):
+        for expr, expected in (("x", "unsat"), ("x ^ 1u8", "sat")):
+            # An isolated bit-vector query omits the quantified AIR prelude,
+            # in which the ordinary bit-flip example gives cvc5 unknown.
             source.write_text(f'''use vstd::prelude::*;
-verus! {{ fn copy(x: u8) -> (r: u8) ensures r == x {{ {body} }} }}
+verus! {{ proof fn copy(x: u8) by(bit_vector) ensures ({expr}) == x {{}} }}
 ''')
             for backend in (None, cvc5):
-                logs = Path(tmp, "smt")
-                accepted, rows, error, _ = trial(verus, backend, ["--crate-type=lib", str(source)], 30, logs)
-                reasons = query_reasons(logs)
-                shutil.rmtree(logs)
-                if bool(reasons) == expected or (not expected and set(reasons) != {"solver_control::copy"}):
-                    raise SystemExit(f"solver trace control: {expected=}, {reasons=}")
-                if (accepted != expected or list(rows.values()) != [expected]
-                        or (not expected and "postcondition not satisfied" not in error)):
-                    raise SystemExit(f"solver control: {accepted=}, {rows=}, {error=}")
-    print("controls: both solvers prove the copy and reject the bit flip at its postcondition", flush=True)
+                with tempfile.TemporaryDirectory(dir=tmp) as traces:
+                    logs = Path(traces)
+                    accepted, _, error, _ = trial(verus, backend, ["--crate-type=lib", str(source)], 30, logs)
+                    queries, errors = primary_queries(logs)
+                if errors or queries != {"solver_control::copy": [expected]}:
+                    raise SystemExit(f"solver trace control: {expected=}, {queries=}, {errors=}")
+                if accepted != (expected == "unsat") or (expected == "sat" and not (
+                    "error: `bit_vector` assertion not satisfied" in error and f"ensures ({expr}) == x" in error
+                )):
+                    raise SystemExit(f"solver control: {accepted=}, {error=}")
+    print("controls: raw UNSAT for the copy; raw SAT and bit_vector diagnostic for the flipped postcondition",
+          flush=True)
 
 
 def main():
@@ -175,50 +199,73 @@ def sweep(args, verus, cvc5, out, start):
         before = time.monotonic()
         attempts = {}
         for solver, executable in (("z3", None), ("cvc5", cvc5)):
-            logs = out / f"{name}-{solver}-smt"
-            ok, rows, text, status = trial(verus, executable, options[name], 120, logs)
-            why = query_reasons(logs)
-            if logs.exists():
-                shutil.rmtree(logs)
-            attempts[solver] = ok, rows, text, status, why
-        z3_ok, z3, z3_log, _, _ = attempts["z3"]
-        cvc_ok, cvc, cvc_log, _, _ = attempts["cvc5"]
-        functions, gaps = [], []
-        for key in sorted(z3.keys() | cvc.keys()):
+            with tempfile.TemporaryDirectory(prefix=f"{name}-{solver}-", dir=out) as traces:
+                logs = Path(traces)
+                ok, rows, text, status = trial(verus, executable, options[name], 120, logs)
+                queries, errors = primary_queries(logs)
+            attempts[solver] = ok, rows, text, status, queries, errors
+        z3_ok, z3, z3_log, _, z3_queries, z3_errors = attempts["z3"]
+        cvc_ok, cvc, cvc_log, status, cvc_queries, cvc_errors = attempts["cvc5"]
+        z3_names = Counter(k[0] for k in z3)
+        cvc_names = Counter(k[0] for k in cvc)
+        gaps = []
+        supported = 0
+        for key in sorted(z3):
             f, p, m = key
-            entry = {"function": f, "def-path": p, "mode": m, "z3": z3.get(key), "cvc5": cvc.get(key)}
-            functions.append(entry)
-            if (entry["z3"] is True) == (entry["cvc5"] is True):
-                continue
-            missing = "cvc5" if entry["z3"] is True else "z3"
-            _, _, text, status, why = attempts[missing]
-            reasons = why.get(f, [])
-            if status in {124, 137}:
-                reasons = [*reasons, "unit timeout"]
-            elif not reasons and re.search(r"(?:unsupported|not supported)", text, re.I):
-                reasons = ["unit unsupported"]
-            reason = ",".join(reasons or ["no conclusive receipt"])
-            gaps.append((reason, missing, name, f, p, m))
-        result = {"z3": z3_ok, "cvc5": cvc_ok, "functions": functions, "gaps": gaps,
-                  "seconds": round(time.monotonic() - before, 2)}
+            outcomes = cvc_queries.get(f, [])
+            reasons = sorted(set(outcomes) - {"unsat"})
+            if z3_names[f] != 1 or cvc_names[f] > 1:
+                reasons.append("ambiguous trace name")
+            if z3.get(key) is not True or set(z3_queries.get(f, [])) != {"unsat"}:
+                reasons.append("no Z3 UNSAT evidence")
+            if cvc.get(key) is not True:
+                reasons.append({124: "unit timeout", 137: "unit killed"}.get(status, "no passing cvc5 receipt"))
+            if not outcomes:
+                reasons.append("no primary cvc5 query")
+            if reasons:
+                gaps.append((",".join(reasons), name, f, p, m))
+            else:
+                supported += 1
+        cvc_counts = Counter(r for replies in cvc_queries.values() for r in replies)
+        sats = [(solver, name, f) for solver, attempt in attempts.items()
+                for f, replies in attempt[4].items() if "sat" in replies]
+        errors = [f"{solver}: {e}" for solver, attempt in attempts.items() for e in attempt[5]]
+        result = {"z3": z3_ok, "cvc5": cvc_ok, "z3_functions": len(z3), "supported": supported,
+                  "z3_primary": z3_queries, "cvc5_primary": cvc_queries, "cvc5_counts": cvc_counts,
+                  "sat": sats, "trace_errors": errors, "seconds": round(time.monotonic() - before, 2)}
         (out / f"{name}.json").write_text(json.dumps(result, indent=1) + "\n")
         (out / f"{name}.log").write_text(f"Z3:\n{z3_log}\ncvc5:\n{cvc_log}")
-        confirmed = sum(f["z3"] and f["cvc5"] is True for f in functions)
-        print(f"{name}: {confirmed}/{len(z3)} functions, Z3={z3_ok}, cvc5={cvc_ok}, "
+        print(f"{name}: {supported}/{len(z3)} functions with raw evidence in both encodings, "
+              f"cvc5 replies={dict(sorted(cvc_counts.items()))}, Z3={z3_ok}, cvc5={cvc_ok}, "
               f"{result['seconds']:.2f}s", flush=True)
-        return z3_ok, len(z3), confirmed, gaps
+        return result, gaps
 
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         rows = list(pool.map(compare, chosen))
     below.imports("verus")
-    missing = sum(not ok for ok, _, _, _ in rows)
-    print(f"cvc5 confirmed {sum(n for _, _, n, _ in rows)}/{sum(t for _, t, _, _ in rows)} functions "
+    missing = sum(not r["z3"] for r, _ in rows)
+    supported = sum(r["supported"] for r, _ in rows)
+    inventory = sum(r["z3_functions"] for r, _ in rows)
+    counts = Counter()
+    for r, _ in rows:
+        counts.update(r["cvc5_counts"])
+    submitted = counts.total() - counts["not submitted"]
+    print(f"cvc5 answered UNSAT to {counts['unsat']}/{submitted} submitted primary checks of its own encoding; "
+          f"{dict(sorted(counts.items()))}")
+    print(f"{supported}/{inventory} verifier functions have raw evidence in both encodings (not matched obligations) "
           f"in {len(rows)} units; {missing} incomplete Z3 scopes; {time.monotonic() - start:.1f}s total")
-    header = "reason\tunconfirmed by\tunit\tfunction\tdef-path\tmode"
-    gaps = "\n".join([header, *("\t".join(g) for g in sorted(g for *_, gaps in rows for g in gaps))])
+    header = "reason\tunit\tfunction\tdef-path\tmode"
+    gaps = "\n".join([header, *("\t".join(g) for g in sorted(g for _, gaps in rows for g in gaps))])
     (out / "differences.tsv").write_text(gaps + "\n")
     print(gaps)
-    return bool(missing)
+    for r, _ in rows:
+        for solver, unit, fun in r["sat"]:
+            print(f"project SAT: {solver} {unit} {fun}", file=sys.stderr)
+        for e in r["trace_errors"]:
+            print(f"trace mismatch: {e}", file=sys.stderr)
+    if not supported:
+        print("no project functions with raw evidence from both encodings", file=sys.stderr)
+    return bool(missing or not supported or any(r["sat"] or r["trace_errors"] for r, _ in rows))
 
 
 if __name__ == "__main__":
