@@ -359,6 +359,7 @@ fn wait_with(
         u32::MAX as usize,
     ))
 }
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 fn wake_at(address: usize, count: u32, shared: bool) {
     let _ = raw(202, address, futex_op(129, shared), count as usize, 0, 0, 0);
 }

@@ -23,7 +23,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
-TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "robust2": None, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "berth2": None, "berth3": None,
@@ -34,6 +34,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
 # File, right, wrong, tests that must fail.
 SYNC, EXTRA = "velc-thread/src/rwlock.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
+ROBUST = "velc-wait/src/robust.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/sleeping.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
 WORD, VM = "velc-lock/src/word.rs", "velc-lock/src/vm.rs"
@@ -46,6 +47,8 @@ ROWS = [
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
     (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
+    (ROBUST, "if kind == 1 {\n        m.recurse.store(0, SeqCst);", "if kind == 2 {\n        m.recurse.store(0, SeqCst);", ["robust2"]),
+    (ROBUST, "compare_exchange(old, new, SeqCst, SeqCst)", "compare_exchange(old, new, Relaxed, Relaxed)", ["robust2"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
     (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
     (EXTRA, "seen::exchange(a, 0, TAKEN, Acquire", "seen::exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
@@ -181,6 +184,10 @@ pub fn with(a: &Lock, id: u32, inside: &dyn Fn()) {
 }
 """)
     unit = read(WAIT)
+    robust = read(ROBUST)
+    # The handoff uses the shipped owner exchange, claim and depth reset, not the list or the kernel.
+    give = re.search(r"m\.held\.swap\(DIED, \w+\)", robust)[0]
+    take = re.search(r"m\.held\.compare_exchange\(old, new, \w+, \w+\)", robust)[0]
     normal = replace(read(NORMAL), ("held.as_ptr().expose_provenance()", "core::ptr::from_ref(held).addr()"))
     (tree / "normal.rs").write_text(normal)
     (tree / "seen.rs").write_text(read("velc-lock/src/seen.rs"))
@@ -259,6 +266,27 @@ fn pause() { loom::thread::yield_now(); }
 fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }
 fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }
 pub fn new() -> Mutex { new_mutex() }
+""" + functions(robust, "claim reset_depth") + """
+pub fn listed(kind: u32) -> Mutex {
+    Mutex { kind: kind | 4, held: AtomicU32::new(1), ..new_mutex() }
+}
+pub fn owner_death(m: &Mutex, id: u32, inside: &dyn Fn()) {
+    const DIED: u32 = 0x40000000;
+    let kind = m.kind & 3;
+    if id == 1 {
+        inside();
+        if kind == 1 { m.recurse.store(2, SeqCst); }
+        assert_eq!(""" + give + """, 1);
+    } else {
+        let old = DIED;
+        let new = claim(old, id, false);
+        if """ + take + """.is_ok() {
+            reset_depth(m, kind);
+            assert_eq!(m.recurse.load(SeqCst), 0);
+            inside();
+        }
+    }
+}
 /// The second thread tries before it waits.
 pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
     if id != 2 || mutex_lock(m, true, ptr::null(), unsafe { seen::comer() }) != 0 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }

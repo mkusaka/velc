@@ -64,7 +64,18 @@ fn claim(v:u32,me:u32,waiting:bool)->(r:u32)
          (r&0x80000000u32!=0) == waiting
 {let r=me|(v&0x40000000)|if waiting{0x80000000u32}else{0u32};
  assert((r&0x3fffffffu32)==me && (r&0x40000000u32)==(v&0x40000000u32) && ((r&0x80000000u32!=0)==waiting)) by(bit_vector)
- requires 0<me<0x3fffffffu32,r==me|(v&0x40000000u32)|if waiting{0x80000000u32}else{0u32};r}
+ requires 0<me<0x3fffffffu32,r==me|(v&0x40000000u32)|if waiting{0x80000000u32}else{0u32};
+ r
+}
+/// A dead recursive owner can leave a depth. The other kinds never set one.
+#[inline(always)]
+fn reset_depth(m: &Mutex, kind: u32)
+    requires kind == m.kind & 3,
+{
+    if kind == 1 {
+        m.recurse.store(0, SeqCst);
+    }
+}
 #[inline(always)]
 fn release_word(v:u32)->(r:u32)
  ensures r==if (v&0x40000000u32)!=0 {0x7fffffffu32}else{0u32}
@@ -184,8 +195,8 @@ pub(super) fn forget(m: &Mutex) {
     // SAFETY: as above.
     unlink(unsafe { &*head() }, m);
 }
-#[cold]
-#[inline(never)]
+#[cfg_attr(target_arch = "aarch64", cold, inline(never))]
+#[cfg_attr(target_arch = "x86_64", inline(always))]
 pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
     let (kind, shared) = mutex_type(m.kind);
     let inherits = m.kind & 8 != 0;
@@ -252,7 +263,7 @@ pub(super) fn lock(m: &Mutex, try_only: bool, ts: *const Timespec) -> i32 {
         h.pending.store(0, SeqCst);
         return 131;
     }
-    m.recurse.store(0, SeqCst);
+    reset_depth(m, kind);
     link(h, m, node);
     if acquired & DIED != 0 { 130 } else { 0 }
 }
