@@ -3,9 +3,8 @@
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
 #[cfg(verus_keep_ghost)]
 use crate::caller::place;
-#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+#[cfg(verus_keep_ghost)]
 use crate::lanes::byte_mark;
-#[cfg(target_arch = "aarch64")]
 use crate::lanes::{first_byte, first_byte_from};
 use vstd::prelude::*;
 
@@ -56,27 +55,12 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Right
 
 // A skip passes over the leading bytes that a verified loop would pass over
 // one at a time. It claims nothing about the byte at its result: the loop
-// observes that byte itself and decides. Skipping nothing is always correct, and
-// is what the targets without an implementation do.
-
-#[cfg(not(target_arch = "aarch64"))]
-#[inline(always)]
-pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
-    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires scan_right(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
-        nonnul_prefix(view, from as int), no_match(view, c, from as int)
-    ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
-{
-    let _ = (s, n, c);
-    from
-}
+// observes that byte itself and decides.
 
 /// Bytes of a 16-byte aligned block from an address to the end of the block.
-#[cfg(target_arch = "aarch64")]
 pub(super) open spec fn room(address: int) -> int { 16 - address % 16 }
 
 /// The bytes from one index up to another are neither zero nor c.
-#[cfg(target_arch = "aarch64")]
 pub(super) open spec fn quiet(view: Seq<u8>, c: u8, from: int, to: int) -> bool {
     forall |k: int| from <= k < to ==> #[trigger] view[k] != 0 && view[k] != c
 }
@@ -84,7 +68,6 @@ pub(super) open spec fn quiet(view: Seq<u8>, c: u8, from: int, to: int) -> bool 
 /// The machine loads 16 bytes at `at`, which is `first` bytes behind the start of the
 /// view or before it. One of them is in the view, which is not empty, and they are in one
 /// page, so all can be loaded. An aligned block is always in one page.
-#[cfg(target_arch = "aarch64")]
 pub(super) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8>) -> bool {
     0 < view.len() && -16 < first < view.len() && at == s@.addr + first && 0 <= at <= usize::MAX && in_page(at as usize)
 }
@@ -94,7 +77,6 @@ pub(super) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8
 ///
 /// Trusted: the mask of the machine. The group may reach over both ends of the view.
 /// Nothing is said of the bytes outside, which may belong to anybody.
-#[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
 pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
@@ -108,13 +90,15 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     // before the object.
     unsafe {
         let block = at.wrapping_sub(left);
+        #[cfg(target_arch = "aarch64")]
         if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
+        #[cfg(target_arch = "x86_64")]
+        if KEYED { crate::lanes::key_mask::<true>(block, c) } else { crate::lanes::key_mask::<false>(block, 0) }
     }
 }
 
 /// Marks of bytes outside the view do not matter: if the view does not reach to the
 /// bound, a zero comes first.
-#[cfg(target_arch = "aarch64")]
 proof fn quiet_marked<const KEYED: bool>(view: Seq<u8>, n: usize, c: u8, mask: u64, first: int, from: int, to: int)
     requires covers(view, n), KEYED || c == 0, 0 <= from < view.len(), nonnul_prefix(view, from),
         first <= from <= to <= first + 16, to <= n,
@@ -136,7 +120,6 @@ proof fn quiet_marked<const KEYED: bool>(view: Seq<u8>, n: usize, c: u8, mask: u
 }
 
 /// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
@@ -159,7 +142,6 @@ pub(super) unsafe fn quiet_in_block<const KEYED: bool>(s: *const u8, i: usize, n
 }
 
 /// As quiet_in_block for a whole aligned block before the bound.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
@@ -178,7 +160,6 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usiz
     r
 }
 
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
@@ -223,11 +204,11 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     i
 }
 
-/// A load of 16 bytes at the address stays in the page of its first byte.
-#[cfg(target_arch = "aarch64")]
-pub(super) open spec fn in_page(address: usize) -> bool { address % 4096 <= 4080 }
+/// A load stays in one page; x86-64 additionally requires MOVDQA alignment.
+pub(super) open spec fn in_page(address: usize) -> bool {
+    address % 4096 <= 4080 && (cfg!(target_arch = "aarch64") || address % 16 == 0)
+}
 
-#[cfg(target_arch = "aarch64")]
 proof fn block_in_page(address: usize)
     requires address % 16 == 0
     ensures in_page(address)
