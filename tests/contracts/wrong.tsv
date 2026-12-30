@@ -1,5 +1,5 @@
 check	file	right	wrong	target
-core/aligned_key	crates/velc-ffi/src/lanes_x86_64.rs	"pcmpeqb {v}, {keys}"	"pxor {v}, {keys}"	x86_64
+core/aligned_key	crates/velc-mem/src/compare.rs	key_mask::<false>(block, byte)	key_mask::<false>(block, byte ^ 1)	x86_64
 core/zero_or_key	crates/velc-ffi/src/lanes_x86_64.rs	"por {v}, {keys}"	"pand {v}, {keys}"	x86_64
 core/stop	crates/velc-ffi/src/lanes_x86_64.rs	"pand {b}, {a}"	"por {b}, {a}"	x86_64
 core/odd2_4_8	crates/velc-mem/src/compare.rs	raw::odd4(c.dst.add(p), c.src.add(p))	raw::odd4(c.dst.add(p), c.src)	both
