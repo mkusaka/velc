@@ -43,12 +43,10 @@ fn start(c:u8)->(r:Pending)
              else if 240<=c<=244 {(c-240) as u32}else{0u32},
         r.class==if c==224 {1u8}else if c==237 {2u8}else if c==240 {3u8}else if c==244 {4u8}else{0u8}
 {
-    let (v,left)=if c>=194&&c<=223{((c-192) as u32,1)}
-        else if c>=224&&c<=239{((c-224) as u32,2)}
-        else if c>=240&&c<=244{((c-240) as u32,3)}
-        else{(0,0)};
-    let class=match c{224=>1,237=>2,240=>3,244=>4,_=>0};
-    Pending{v,left,class}
+    if c<194 || c>244 { Pending{v:0,left:0,class:0} }
+    else if c<224 { Pending{v:(c-192) as u32,left:1,class:0} }
+    else if c<240 { Pending{v:(c-224) as u32,left:2,class:if c==224 {1}else if c==237 {2}else{0}} }
+    else { Pending{v:(c-240) as u32,left:3,class:if c==240 {3}else if c==244 {4}else{0}} }
 }
 #[inline(always)]
 fn continuation(c:u8,class:u8)->(r:bool)
@@ -203,14 +201,18 @@ spec fn converted(rest:Seq<u8>,n:usize,r:usize)->bool {
 fn decode(src:&Span<'_,u8>,n:usize,word:&mut u32,utf:bool)->(r:(usize,u32))
     requires reaches(*src,n),
     ensures converted(src.rest(),n,r.0),
+        n==0 ==> r==(MORE,0u32) && *final(word)==*old(word),
+        n>0 && *old(word)==0 && src.rest().len()==0 ==> r==(0usize,0u32) && *final(word)==0,
+        n>0 && *old(word)==0 && src.rest().len()>0 && src.rest()[0]<128 ==>
+            r==(1usize,src.rest()[0] as u32) && *final(word)==0,
 {
     proof {src.limits();}
     if n==0 {
         return (MORE,0);
     }
     let mut i=0;
-    let mut p=unpack(*word);
-    if p.left==0 {
+    let mut p;
+    if *word<0x80000000 {
         let c=src.item(0);
         if c<128||!utf {
             return (if c!=0 {1} else {0},unit(c));
@@ -221,10 +223,13 @@ fn decode(src:&Span<'_,u8>,n:usize,word:&mut u32,utf:bool)->(r:(usize,u32))
             return (err(),0);
         }
         i=1;
+    } else {
+        p=unpack(*word);
     }
     while i<n&&p.left!=0
         invariant reaches(*src,n),src.rest().len()<=src.left(),i<=n,i<=src.rest().len(),i+p.left<=4,p.left<=3,p.class<=4,
             p.left==0 ==> i>0,
+            *old(word)==0 ==> src.rest().len()>0 && src.rest()[0]>=128,
         decreases n-i,
     {
         let c=src.item(i);
@@ -257,6 +262,27 @@ proof fn layouts()
 {
     broadcast use {vstd::layout::layout_of_primitives,vstd::layout::align_of_u8};
 }
+/// Both locale modes decode an initial ASCII byte identically, including NUL.
+/// # Safety
+/// `d` is null or has room for one character.
+#[inline(always)]
+unsafe fn initial_ascii(d:*mut i32,src:&Span<'_,u8>,word:u32)->(r:Option<usize>)
+    requires src.left()>0,d@.addr!=0 ==> d@.addr%4==0 && d@.addr+4<=usize::MAX
+    ensures r==if word!=0 {None} else if src.rest().len()==0 {Some(0usize)}
+        else if src.rest()[0]<128 {Some(1usize)} else {None}
+{
+    let c=src.item(0);
+    if c>=128 || word!=0 {return None;}
+    if d.addr()!=0 {
+        proof {layouts();}
+        // SAFETY: one output character as in receive.
+        let mut to=unsafe {Room::new(d,1)};
+        to.set(0,c as i32);
+        assert(to.all()[0].value()==c as i32);
+    }
+    Some(if c==0 {0} else {1})
+}
+
 /// # Safety
 /// `d` is null or has room for one character. `s` is null, or the bytes up to the
 /// first zero, but at most `n`, have a value and do not change.
@@ -645,7 +671,17 @@ fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usi
 pub unsafe extern "C" fn mbrtowc(d: *mut i32, s: *const u8, n: usize, st: *mut State) -> usize {
     static OWN: AtomicU32 = AtomicU32::new(0);
     // SAFETY: the contract.
-    unsafe { with_state(st, &OWN, |w| receive(d, s, n, w, mode())) }
+    unsafe {
+        with_state(st, &OWN, |w| {
+            if n != 0
+                && !s.is_null()
+                && let Some(r) = initial_ascii(d, &Span::new(s, n), *w)
+            {
+                return r;
+            }
+            receive(d, s, n, w, mode())
+        })
+    }
 }
 /// # Safety
 /// See mbrtowc.
