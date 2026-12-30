@@ -9189,19 +9189,31 @@
   {
     "symbols": [
       "erf",
+      "erfc"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "erf::regions",
+      "erf::tail_region",
+      "erf::split64"
+    ],
+    "property": "Proved tail and polynomial-region routing and the exact truncated argument grid in binary64.",
+    "trust": "SSE arithmetic, native owned exp, final numerical approximation and flags are tested; original pinned erfc diagnostic remains visible.",
+    "remaining": "Mechanize the full interval/rounding error, including directed-rounding tails."
+  },
+  {
+    "symbols": [
       "erff",
-      "erfc",
       "erfcf"
     ],
     "classification": "checked-logic",
     "anchors": [
       "erf::regions",
       "erf::tail_region",
-      "erf::split32",
-      "erf::split64"
+      "erf::split32"
     ],
-    "property": "Proved tail and polynomial-region routing and exact truncated argument grids in both formats.",
-    "trust": "SSE arithmetic, native owned exp, final numerical approximation and flags are tested; original pinned erfc diagnostic remains visible.",
+    "property": "Proved tail and polynomial-region routing and the exact truncated argument grid in binary32.",
+    "trust": "SSE arithmetic, native owned expf, final numerical approximation and flags are tested.",
     "remaining": "Mechanize the full interval/rounding error, including directed-rounding tails."
   },
   {
