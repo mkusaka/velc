@@ -146,14 +146,13 @@ unsafe extern "C" {
     fn __velc_tls_reset();
     fn __velc_robust_cleanup() -> i32;
     fn __velc_stdio_thread_end();
+    fn __velc_dl_thread_cleanup(allocated: *mut c_void);
     #[cfg_attr(not(test), link_name = "__velc_attr_init")]
     fn pthread_attr_init(attr: *mut Attr) -> i32;
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
-// The text of `dlerror` is the library's own.
-use velc_alloc::private::free as __velc_free;
-// The key table, mutex acquisition and held streams replace these defaults.
+// Key registration, mutex acquisition, held streams and dlerror publication replace these defaults.
 core::arch::global_asm!(
     ".pushsection .text.__velc_robust_cleanup_default,\"ax\",@progbits",
     ".weak __velc_robust_cleanup",
@@ -182,6 +181,14 @@ core::arch::global_asm!(
     "__velc_stdio_thread_end:",
     "ret",
     ".size __velc_stdio_thread_end,.-__velc_stdio_thread_end",
+    ".popsection",
+    ".pushsection .text.__velc_dl_thread_cleanup_default,\"ax\",@progbits",
+    ".weak __velc_dl_thread_cleanup",
+    ".hidden __velc_dl_thread_cleanup",
+    ".type __velc_dl_thread_cleanup,@function",
+    "__velc_dl_thread_cleanup:",
+    "ret",
+    ".size __velc_dl_thread_cleanup,.-__velc_dl_thread_cleanup",
     ".popsection",
 );
 
@@ -221,7 +228,7 @@ fn current() -> *mut Thread {
     }
     p
 }
-#[inline(always)]
+#[inline(never)]
 fn block(old: *mut u64) -> i32 {
     let all = u64::MAX;
     error(raw(
@@ -236,7 +243,7 @@ fn block(old: *mut u64) -> i32 {
         ],
     ))
 }
-#[inline(always)]
+#[inline(never)]
 fn restore(old: u64) {
     if raw(14, [2, (&raw const old).expose_provenance(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
@@ -302,6 +309,7 @@ unsafe fn unmap(base: usize, n: usize) {
 }
 // Requires the thread not to exist yet, or a completed kernel clear-TID
 // handshake with no pending users. User stacks have mapping length zero.
+#[inline(never)]
 unsafe fn release(p: *mut Thread) {
     // SAFETY: a call from C comes here once. This is the one mapping of a thread that is gone.
     let (base, length) = unsafe { mapping(p, seen::comer()) };
@@ -328,18 +336,44 @@ fn reclaim_range(tls: usize, len: usize, stack: usize, comer: Tracked<seen::Come
 {
     (tls - stack, len + stack, vm::wait(comer))
 }
+
+/// An allocated stack ends where its thread record mapping begins.
+#[inline(always)]
+#[allow(clippy::question_mark)]
+fn owned_stack_base(stack: Plan, tls: usize) -> (range: Option<(usize, usize)>)
+    requires stack.valid(), stack.size > 0,
+    ensures range.is_some() ==> {
+        let (base, top) = range.unwrap();
+        &&& base > 0 && top == tls
+        &&& base as int + stack.size as int == top as int
+        &&& (base as int + stack.guard as int) % PAGE as int == 0
+        &&& top as int - (base as int + stack.guard as int) == stack.accessible as int
+        &&& top % 16 == 0
+    },
+{
+    let base = tls.wrapping_sub(stack.size);
+    let Some((_, top)) = placement(stack, base) else { return None; };
+    Some((base, top))
+}
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn __velc_self() -> *mut Thread {
     current()
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
-    i32::from(a == b)
+extern "C" fn __velc_equal(a: *mut u8, b: *mut u8) -> (r: i32)
+    ensures r == if a@.addr == b@.addr { 1i32 } else { 0i32 },
+{
+    (a.addr() == b.addr()) as i32
+}
 }
 
 /// Release a thread that never ran, with the images its creator made.
+#[cold]
+#[inline(never)]
 unsafe fn abandon(p: *mut Thread) {
     unsafe {
         __velc_thread_abandon(p.expose_provenance());
@@ -396,8 +430,8 @@ unsafe fn create_held(
     let top = if stack.size == 0 {
         stack.top
     } else {
-        let base = unsafe { (*p).tls_map } - stack.size;
-        let Some((_, top)) = placement(stack, base) else {
+        let tls = unsafe { (*p).tls_map };
+        let Some((base, top)) = owned_stack_base(stack, tls) else {
             unsafe { abandon(p) };
             return 11;
         };
@@ -582,7 +616,7 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         __velc_stdio_thread_end();
         let previous = (*p).diagnostic[0];
         if previous != 0 {
-            __velc_free(ptr::with_exposed_provenance_mut(previous));
+            __velc_dl_thread_cleanup(ptr::with_exposed_provenance_mut(previous));
         }
         __velc_tls_drop();
         (*p).result = result.expose_provenance();

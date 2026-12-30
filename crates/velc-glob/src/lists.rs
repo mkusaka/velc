@@ -62,12 +62,22 @@ impl Match {
         &&& caller::holds(self.name,name_of(self.at()),self.size)
         &&& heap::frees(self.right,self.at(),NODE+self.size)
     }
+    spec fn spells(self,text:Seq<u8>)->bool {
+        &&& text.len()<self.size
+        &&& forall|i:int| 0<=i<=text.len() ==> (#[trigger] self.name.map[i]).opt_value()
+            == vstd::raw_ptr::MemContents::Init(if i<text.len() {text[i]} else {0})
+    }
 }
 spec fn name_of(p:*mut Node)->*mut u8 {p.with_addr((p@.addr+NODE) as usize) as *mut u8}
 
-/// A new block with this name, if there is memory.
+spec fn marked_name(name:Seq<u8>,mark:bool)->Seq<u8> {
+    if mark && name.len()>0 && name[name.len()-1]!=47 {name.push(47u8)} else {name}
+}
+
+/// A new block with this name and its terminating zero, if there is memory.
 fn block(name:&[u8],mark:bool)->(r:Option<(*mut Node,Tracked<Match>)>)
     ensures r matches Some((p,one)) ==> one@.wf() && one@.at()==p && one@.cell.value().next==null_mut::<Node>()
+        && one@.spells(marked_name(name@,mark))
 {
     broadcast use {vstd::raw_ptr::group_raw_ptr_axioms,vstd::set_lib::range_set_properties};
     let n=name.len();
@@ -88,11 +98,15 @@ fn block(name:&[u8],mark:bool)->(r:Option<(*mut Node,Tracked<Match>)>)
     let tracked mut cells=Cells{map:bytes};
     assert(caller::holds(cells,text,n+2));
     caller::copy(name,text,0,Ghost(n+2),Tracked(&mut cells));
+    let ghost written=marked_name(name@,mark);
     let mut end=n;
     if mark&&n!=0&&name[n-1]!=47 {
         caller::put(text,end,47,Ghost(n+2),Tracked(&mut cells));
         end+=1;
     }
+    assert(end==written.len());
+    assert forall|i:int| 0<=i<end implies (#[trigger] cells.map[i]).opt_value()
+        == vstd::raw_ptr::MemContents::Init(written[i]) by {};
     caller::put(text,end,0,Ghost(n+2),Tracked(&mut cells));
     ptr_mut_write(p,Tracked(&mut cell),Node{next:null_mut()});
     Some((p,Tracked(Match{cell,name:cells,size:n+2,right})))
@@ -123,7 +137,8 @@ impl Matches {
     {self.count}
     /// Append a copy of this name, with a slash if there is none at its end and it is
     /// to be marked. False if there is no memory.
-    pub fn append(&mut self,name:&[u8],mark:bool)->(r:bool)
+    #[inline(always)]
+    fn append(&mut self,name:&[u8],mark:bool)->(r:bool)
         requires old(self).wf()
         ensures final(self).wf(),r ==> final(self).len()==old(self).len()+1,!r ==> final(self).len()==old(self).len()
     {
@@ -161,7 +176,8 @@ impl Matches {
         }
     }
     /// Free them all.
-    pub fn discard(self)
+    #[inline(always)]
+    fn discard(self)
         requires self.wf()
     {
         let ghost all=self;
@@ -186,26 +202,58 @@ impl Matches {
             proof {i=i+1;}
         }
     }
-    /// Give all names away, in slots of the array from `base` on.
+    pub(super) closed spec fn published_name(self,i:int)->*mut u8 {name_of(self.node(i))}
+
+    /// Give all names away, in order, leaving the other slots untouched.
     pub(super) fn publish(self,to:&mut Room<'_,*mut u8>,base:usize)
         requires self.wf(),base+self.len()<=old(to).all().len()
-        ensures final(to).all().len()==old(to).all().len()
+        ensures final(to).all().len()==old(to).all().len(),
+            forall|j:int| 0<=j<final(to).all().len() ==> #[trigger] final(to).all()[j]
+                == if base<=j<base+self.len() { vstd::raw_ptr::MemContents::Init(self.published_name(j-base)) }
+                    else { old(to).all()[j] },
     {
         let mut p=self.head;
         let mut i=0usize;
         proof {to.fits();}
         while i<self.count
             invariant i<=self.count,p==self.node(i as int),self.wf(),base+self.count<=to.all().len()<=usize::MAX,
-                to.all().len()==old(to).all().len()
+                to.all().len()==old(to).all().len(),
+                forall|j:int| 0<=j<to.all().len() ==> #[trigger] to.all()[j]
+                    == if base<=j<base+i { vstd::raw_ptr::MemContents::Init(self.published_name(j-base)) }
+                        else { old(to).all()[j] },
             decreases self.count-i
         {
             assert(self.held@[i as int].wf());
-            to.set(base+i,p.with_addr(p.addr()+NODE) as *mut u8);
+            let address=p.with_addr(p.addr()+NODE) as *mut u8;
+            assert(address==self.published_name(i as int));
+            to.set(base+i,address);
             p=ptr_ref(p,Tracked(&self.held.borrow().tracked_borrow(i as int).cell)).next;
             i+=1;
         }
     }
 }
+
+// Keep x86-64 cleanup out of the entry. A free function also keeps the
+// outlined symbol independent of ghost impl blocks.
+#[cfg_attr(target_arch = "x86_64", cold, inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+pub(super) fn discard_matches(found:Matches)
+    requires found.wf()
+{
+    found.discard();
+}
+
+// On x86-64 share the allocation path between traversal and GLOB_NOCHECK.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+pub(super) fn append_match(found:&mut Matches,name:&[u8],mark:bool)->(r:bool)
+    requires old(found).wf()
+    ensures final(found).wf(),r ==> final(found).len()==old(found).len()+1,
+        !r ==> final(found).len()==old(found).len()
+{
+    found.append(name,mark)
+}
+
 /// Bytes whose values are lost.
 #[cfg(verus_keep_ghost)]
 proof fn plain(tracked cells:Cells<u8>,data:*mut u8,n:int)->(tracked r:PointsToRaw)

@@ -27,7 +27,13 @@ four rounding modes. The shared non-decimal reader is exercised with
 special values, incomplete hex input and a hex tail just above a tie at
 99, 100 and 101 input units. Decimal cases outside the compact scale
 range exercise full and partial nine-digit workspace cells with and
-without a radix point. The gate compares all 232 records against the
+without a radix point. Longer inputs share a quotient estimate but lie
+below, at and above a binary80 midpoint, with both signs. The workspace
+checks each search bound against the full digit streams and falls back to
+bisection in the 72-bit interval. For exact powers, `floor_order` proves
+comparison to an integer cut given the floor and a nonzero-remainder bit;
+it does not prove the digit comparison that supplies them. The gate compares
+all 360 records, including exact and inexact inputs with equal floors, against the
 pinned reference in static links and the same PIE.
 
 The original 128 records, 704 width cases, 5600 decimal and 17280 hex

@@ -1,5 +1,5 @@
 //! Constructs a question in caller memory only. No lookup, configuration or transport.
-use super::caller::{Room, head};
+use super::caller::{Room, at, head, limited};
 use core::arch::global_asm;
 use core::ffi::c_char;
 use vstd::prelude::*;
@@ -43,8 +43,61 @@ fn time_id(n:i64)->(r:Option<u16>)
     Some(((v+v/65536)%65536) as u16)
 }
 
-// The C name encoder only writes into bytes starting at offset 12. This
-// executable helper leaves the entire question name and all spare bytes intact.
+/// The run of non-dot bytes from `at` to the next dot or the end.
+spec fn run(s:Seq<u8>,at:int,n:int,len:u8)->bool {
+    &&& at+len<=n
+    &&& at+len==n || s[at+len]==46
+    &&& forall|j:int| at<=j<at+len ==> #[trigger] s[j]!=46
+}
+
+/// The first name cannot refer to an earlier name. Walk backwards so each
+/// dot can be replaced by the length to its right without a table of labels.
+fn plain(q:&mut [u8;272],s:&[u8])->(r:i32)
+    ensures r==-1 || {
+        let n=if s.len()>0 && s@[s.len()-1]==46 {s.len()-1} else {s.len() as int};
+        &&& 1<=r<=255 && final(q)@[11+r]==0
+        &&& if n==0 {r==1} else {
+            &&& r==n+2 && 1<=final(q)@[12]<=63 && run(s@,0,n,final(q)@[12])
+            &&& forall|j:int| 0<=j<n ==> {
+                let b=#[trigger] final(q)@[13+j];
+                if s@[j]==46 {1<=b<=63 && run(s@,j+1,n,b)} else {b==s@[j]}
+            }
+        }
+    },
+{
+    let mut n=s.len();
+    if n>0 && s[n-1]==46 {n-=1;}
+    if n>253 {return -1;}
+    if n==0 {q[12]=0;return 1;}
+    q[13+n]=0;
+    let mut i=n;
+    let mut len=0u8;
+    while i>0
+        invariant i<=n<=253, n<=s.len(), q@[13+n]==0, len<=63, run(s@,i as int,n as int,len),
+            forall|j:int| i<=j<n ==> {
+                let b=#[trigger] q@[13+j];
+                if s@[j]==46 {1<=b<=63 && run(s@,j+1,n as int,b)} else {b==s@[j]}
+            },
+        decreases i,
+    {
+        i-=1;
+        let b=*at(s,i);
+        if b==46 {
+            if len==0 {return -1;}
+            q[13+i]=len;
+            len=0;
+        }else{
+            if len==63 {return -1;}
+            q[13+i]=b;
+            len+=1;
+        }
+    }
+    if len==0 {return -1;}
+    q[12]=len;
+    (n+2) as i32
+}
+
+// Leave the entire question name and all spare bytes intact.
 fn finish_packet(q:&mut [u8;272],f:Fields,id:u16)
     requires 17<=f.size<=271
     ensures final(q)[0] as int*256+final(q)[1] as int==id as int,
@@ -104,15 +157,8 @@ pub unsafe extern "C" fn __res_mkquery(
     cap: i32,
 ) -> i32 {
     let mut q = [0u8; 272];
-    let wire = unsafe {
-        super::wire_comp::dn_comp(
-            name,
-            q.as_mut_ptr().add(12),
-            255,
-            core::ptr::null_mut(),
-            core::ptr::null_mut(),
-        )
-    };
+    // SAFETY: the caller's C string. Finish reading it before touching dest.
+    let wire = plain(&mut q, unsafe { limited(name.cast(), 255) });
     if cap < 0 {
         return -1;
     }

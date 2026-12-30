@@ -130,14 +130,27 @@ fn sinpi(x: f64) -> f64 {
     }
 }
 fn rational(x: f64) -> f64 {
-    let (mut num, mut den) = (0.0, 0.0);
+    // The Lanczos path supplies a positive normal x, so the first step adds
+    // positive zero to nonnegative coefficients exactly in every mode.
+    let (mut num, mut den);
     if x < 8.0 {
-        for (&a, &b) in NUM.iter().zip(&DEN).rev() {
+        let last = NUM.len() - 1;
+        (num, den) = (NUM[last], DEN[last]);
+        // Peeling the final step makes the Arm link larger.
+        const FIRST: usize = if cfg!(target_arch = "x86_64") { 1 } else { 0 };
+        for (&a, &b) in NUM[FIRST..last].iter().zip(&DEN[FIRST..last]).rev() {
             num = add(mul(num, x), a);
             den = add(mul(den, x), b);
         }
+        #[cfg(target_arch = "x86_64")]
+        {
+            num = add(mul(num, x), NUM[0]);
+            // The final denominator product is positive normal, so adding DEN[0] (+0) is exact.
+            den = mul(den, x);
+        }
     } else {
-        for (&a, &b) in NUM.iter().zip(&DEN) {
+        (num, den) = (NUM[0], DEN[0]);
+        for (&a, &b) in NUM[1..].iter().zip(&DEN[1..]) {
             num = add(div(num, x), a);
             den = add(div(den, x), b);
         }
@@ -185,7 +198,9 @@ pub extern "C" fn tgamma(x: f64) -> f64 {
     let mut dy = sub(sub(y, a), b);
     let mut z = sub(abs, 0.5);
     let mut r = mul(rational(abs), unsafe { exp(neg(y)) });
-    if x < 0.0 {
+    #[cfg(target_arch = "aarch64")]
+    let negative = x < 0.0;
+    if negative {
         r = div(neg(PI), mul(mul(sinpi(abs), abs), r));
         dy = neg(dy);
         z = neg(z);

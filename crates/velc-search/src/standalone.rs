@@ -23,6 +23,8 @@ pub type Nodes = Map<*mut Node, PointsTo<Node>>;
 const _: () = {
     assert!(size_of::<Tracked<&mut Nodes>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<Node>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<*mut Entry>>>() == 0);
+    assert!(align_of::<Tracked<&mut PointsTo<*mut Entry>>>() == 1);
 };
 const _: () = assert!(
     size_of::<Entry>() == 16
@@ -93,34 +95,44 @@ fn probe_step(h:usize,step:usize)->(n:usize)
 fn queue_plan(prev:bool,next:bool)->(r:(bool,bool))
  ensures r.0==prev,r.1==next
 {(prev,next)}
-}
+
 /// # Safety
 /// The object is aligned, not null, and may be written, and nobody else uses it meanwhile.
-unsafe extern "C" fn create_r(request: usize, h: *mut Hdata) -> i32 {
+unsafe extern "C" fn create_r(request: usize, h: *mut Hdata) -> (r: i32)
+    requires table::seated(h),
+    ensures r == 0 || r == 1,
+{
     // SAFETY: the contract.
     unsafe { table::make(request, h) }
 }
 /// # Safety
 /// The object is from `create_r`, nobody else uses it, and nobody uses its entries again.
-unsafe extern "C" fn destroy_r(h: *mut Hdata) {
+unsafe extern "C" fn destroy_r(h: *mut Hdata)
+    requires table::seated(h),
+{
     // SAFETY: the contract.
     unsafe { table::free(h) }
 }
 /// # Safety
 /// The object is from `create_r`, and nobody else uses it meanwhile. The key is a string
 /// that the program keeps as it is as long as the table has it. `out` may be written.
+#[allow(improper_ctypes_definitions)] // The output permission is erased.
 unsafe extern "C" fn search_r(
     item: Entry,
     action: i32,
     out: *mut *mut Entry,
     h: *mut Hdata,
-) -> i32 {
+    Tracked(cell): Tracked<&mut PointsTo<*mut Entry>>,
+) -> (r: i32)
+    requires table::seated(h), table::named(item), old(cell).ptr() == out,
+    ensures final(cell).ptr() == out, final(cell).is_init(),
+        r == if final(cell).value()@.addr == 0 { 0int } else { 1int },
+{
     // SAFETY: the contract.
-    unsafe {
-        let r = table::search(item, action != 0, h);
-        out.write(r);
-        i32::from(!r.is_null())
-    }
+    let entry = unsafe { table::search(item, action != 0, h) };
+    ptr_mut_write(out, Tracked(cell), entry);
+    if entry.addr() == 0 { 0 } else { 1 }
+}
 }
 static mut HTAB: Hdata = Hdata {
     tab: ptr::null_mut(),

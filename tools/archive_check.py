@@ -97,6 +97,8 @@ NEEDS = {
     # A stream that the thread has by flockfile. The list is in the record of the thread.
     "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),
     "__velc_tsd_destructors": ("__pthread_key_create", "pthread_key_create", "tss_create"),
+    # The allocation is stored in the thread record, not in a section of dl.
+    "__velc_dl_thread_cleanup": ("__velc_dl_post",),
     # Condition waits reacquire the mutex. Even a nonrobust recursive mutex can enter the list.
     "__velc_robust_cleanup": ("pthread_mutex_lock", "pthread_mutex_timedlock", "pthread_mutex_trylock",
                               "__pthread_mutex_lock", "__pthread_mutex_timedlock", "__pthread_mutex_trylock",

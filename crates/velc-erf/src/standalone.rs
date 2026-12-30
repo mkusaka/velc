@@ -23,6 +23,10 @@ fn regions(h:u32,sg:bool,short:bool,complement:bool)->(r:u8)
    let (inf,small,tiny,tinyc,quarter,mid,end)=if short
      {(0x7f800000u32,0x3f580000u32,0x31800000u32,0x23800000u32,0x3e800000u32,0x40c00000u32,0x41e00000u32)}
    else {(0x7ff00000u32,0x3feb0000u32,0x3e300000u32,0x3c700000u32,0x3fd00000u32,0x40180000u32,0x403c0000u32)};
+   #[cfg(target_arch = "x86_64")]
+   if complement && !short && h>=end {
+      return if h>=inf {0} else {5};
+   }
    if h>=inf {0}
    else if h<small {
       if h<(if complement{tinyc}else{tiny}) {1}
@@ -86,60 +90,32 @@ fn bits64(x: f64) -> u64 {
 fn near64(x: f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m};
     let z = m(x, x);
-    d(
-        a(
-            f64::from_bits(0x3fc06eba8214db68),
-            m(
-                z,
-                a(
-                    f64::from_bits(0xbfd4cd7d691cb913),
-                    m(
-                        z,
-                        a(
-                            f64::from_bits(0xbf9d2a51dbd7194f),
-                            m(
-                                z,
-                                a(
-                                    f64::from_bits(0xbf77a291236668e4),
-                                    m(z, f64::from_bits(0xbef8ead6120016ac)),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-        a(
-            1.0,
-            m(
-                z,
-                a(
-                    f64::from_bits(0x3fd97779cddadc09),
-                    m(
-                        z,
-                        a(
-                            f64::from_bits(0x3fb0a54c5536ceba),
-                            m(
-                                z,
-                                a(
-                                    f64::from_bits(0x3f74d022c4d36b0f),
-                                    m(
-                                        z,
-                                        a(
-                                            f64::from_bits(0x3f215dc9221c1a10),
-                                            m(z, f64::from_bits(0xbed09c4342a26120)),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    static COEFFICIENTS: [f64; 10] = [
+        f64::from_bits(0x3fc06eba8214db68),
+        f64::from_bits(0xbfd4cd7d691cb913),
+        f64::from_bits(0xbf9d2a51dbd7194f),
+        f64::from_bits(0xbf77a291236668e4),
+        f64::from_bits(0xbef8ead6120016ac),
+        f64::from_bits(0x3fd97779cddadc09),
+        f64::from_bits(0x3fb0a54c5536ceba),
+        f64::from_bits(0x3f74d022c4d36b0f),
+        f64::from_bits(0x3f215dc9221c1a10),
+        f64::from_bits(0xbed09c4342a26120),
+    ];
+    let coefficients = &COEFFICIENTS;
+    #[cfg(target_arch = "aarch64")]
+    let coefficients = velc_base::arch::fp::together(coefficients);
+    let &[p0, p1, p2, p3, p4, q1, q2, q3, q4, q5] = coefficients;
+    let p = a(p0, m(z, a(p1, m(z, a(p2, m(z, a(p3, m(z, p4))))))));
+    let q = a(
+        1.0,
+        m(z, a(q1, m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, q5))))))))),
+    );
+    d(p, q)
 }
-#[inline(always)]
+// Outline the x86-64 tail to save size without adding a call on Arm's faster tails.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 fn tail64(b: u64, h: u32) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let x = f64::from_bits(b & 0x7fffffffffffffff);

@@ -410,7 +410,7 @@ proof fn rejoin(tracked md: &mut Extent<u8>, tracked tail: Extent<u8>)
 }
 
 #[inline(always)]
-unsafe fn place_known(d: *mut u8, s: *const u8, at: usize, take: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+pub(super) unsafe fn place_known(d: *mut u8, s: *const u8, at: usize, take: usize, Tracked(md): Tracked<&mut Extent<u8>>,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>)
     requires old(md).start() == d, ms.shows(s, source),
         take <= source.len(), prefix(source, take as int), at + take < old(md).image().len()
@@ -529,21 +529,15 @@ proof fn cap_fits_terminated(src: Seq<u8>, tail: Image, cap: usize)
 }
 
 #[inline(always)]
-pub(super) unsafe fn copy_fit(d: *mut u8, s: *const u8, size: usize, only_full: bool, Tracked(md): Tracked<&mut Extent<u8>>,
+pub(super) unsafe fn copy_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md): Tracked<&mut Extent<u8>>,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>) -> (len: usize)
     requires old(md).start() == d, ms.shows(s, source), terminated(source), size <= old(md).image().len()
     ensures is_length(source, len), final(md).start() == d,
-        size == 0 || (only_full && len >= size) ==> final(md).image() == old(md).image(),
-        size > 0 && (!only_full || len < size) ==>
-            placed(old(md).image(), final(md).image(), source, 0, clipped(len, size))
+        size == 0 ==> final(md).image() == old(md).image(),
+        size > 0 ==> placed(old(md).image(), final(md).image(), source, 0, clipped(len, size))
 {
-    if size == 0 || only_full {
-        let len = unsafe { length::<4, false>(s, usize::MAX, Tracked(ms), Ghost(source)) };
-        if size == 0 || len >= size {
-            return len;
-        }
-        unsafe { place_known(d, s, 0, len, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
-        return len;
+    if size == 0 {
+        return unsafe { length::<4, false>(s, usize::MAX, Tracked(ms), Ghost(source)) };
     }
     let cap = size-1;
     proof {

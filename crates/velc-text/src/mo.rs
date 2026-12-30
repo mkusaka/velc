@@ -106,7 +106,8 @@ impl<'a> Mo<'a> {
         while lo < hi {
             let mid = search_mid(lo, hi, self.n);
             let k = self.entry(self.src, mid)?.split(|&b| b == 0).next()?;
-            match k.cmp(key) {
+            // Slice comparison pulled memcmp into the tested static scanner links.
+            match k.iter().cmp(key) {
                 core::cmp::Ordering::Less => (lo, hi) = step_search(lo, hi, mid, false),
                 core::cmp::Ordering::Greater => (lo, hi) = step_search(lo, hi, mid, true),
                 core::cmp::Ordering::Equal => return self.entry(self.dst, mid),

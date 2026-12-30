@@ -2,6 +2,7 @@
 //! says which strings and objects it gets.
 use super::{caller::Text, path::Path};
 use core::ffi::{c_char, c_void};
+use core::mem::MaybeUninit;
 use vstd::prelude::*;
 
 pub type ErrFn = unsafe extern "C" fn(*const u8, i32) -> i32;
@@ -18,8 +19,8 @@ unsafe extern "C" {
     fn readdir(d: *mut c_void) -> *mut Entry;
     fn closedir(d: *mut c_void) -> i32;
     fn fnmatch(a: *const u8, b: *const u8, flags: i32) -> i32;
-    fn stat(p: *const u8, s: *mut Status) -> i32;
-    fn lstat(p: *const u8, s: *mut Status) -> i32;
+    fn stat(p: *const u8, s: *mut MaybeUninit<Status>) -> i32;
+    fn lstat(p: *const u8, s: *mut MaybeUninit<Status>) -> i32;
     fn strndup(p: *const c_char, n: usize) -> *mut c_char;
     fn free(p: *mut c_void);
 }
@@ -30,6 +31,7 @@ const STAT_MODE: usize = 4;
 /// struct stat, as words.
 #[repr(C, align(8))]
 struct Status([u32; 36]);
+const _: () = assert!(STAT_MODE < 36);
 
 verus! {
 /// A directory stream that only its owner has.
@@ -101,9 +103,14 @@ impl Pattern {
 pub fn mode(path:&Path)->Option<u32>
     requires path.wf()
 {
-    let mut s=Status([0;36]);
-    // SAFETY: a string, and an object of the size of struct stat.
-    if unsafe {stat(path.start(),&mut s)}==0 {Some(s.0[STAT_MODE])} else {None}
+    let mut s=MaybeUninit::<Status>::uninit();
+    // SAFETY: stat takes a string and writable status storage. As in musl,
+    // only read the mode word after a successful call initialized it.
+    unsafe {
+        if stat(path.start(),&mut s)==0 {
+            Some(s.as_ptr().cast::<u32>().add(STAT_MODE).read())
+        } else {None}
+    }
 }
 /// Whether there is a file or a symbolic link.
 #[verifier::external_body]
@@ -111,8 +118,9 @@ pub fn mode(path:&Path)->Option<u32>
 pub fn there(path:&Path)->bool
     requires path.wf()
 {
-    let mut s=Status([0;36]);
-    // SAFETY: a string, and an object of the size of struct stat.
+    let mut s=MaybeUninit::<Status>::uninit();
+    // SAFETY: lstat takes a string and writable status storage. Like musl,
+    // this existence check never reads the output.
     unsafe {lstat(path.start(),&mut s)==0}
 }
 /// The function of the C caller for errors.

@@ -140,7 +140,7 @@ fn insert_into_any_tree() {
         let known = set >> k & 1 != 0;
         let found = tfind(key, &root, order);
         assert!(found.is_null() != known);
-        let node = tsearch(key, &mut root, order);
+        let node = tsearch(key.cast(), &mut root, Order(order));
         if node.is_null() {
             assert!(!known && check(root, 0, 7, 2).1 == set);
         } else {

@@ -102,10 +102,11 @@ fn decfloat<S: Source>(number: Decimal<S>, bits: i32, emin: i32, sign: i32, pok:
 
     let mut value = u128::from(words[0]);
     if used > WORD_DIGITS {
-        let mut unit = 1u64;
-        for _ in WORD_DIGITS..used {
-            unit *= 10;
-        }
+        let unit = if used == 2 * WORD_DIGITS {
+            10u64.pow(WORD_DIGITS)
+        } else {
+            10u64.pow(used - WORD_DIGITS)
+        };
         value = value * u128::from(unit) + u128::from(words[1]);
     }
     let power = point - i64::from(used);
@@ -158,6 +159,18 @@ fn limbs<S: Source>(
     }
     round(ring, point as i32, bits, emin, sign, pok)
 }
+
+/// Remainder of finite `x` modulo 2^power, for 0 <= power <= MANT_DIG.
+fn power_remainder(x: Q, power: i32) -> Q {
+    let drop = Q::pow2(power).exp() - x.exp() + MANT_DIG - 1;
+    if drop >= MANT_DIG {
+        return x;
+    }
+    // Clearing only fraction bits keeps the exponent, so subtraction is exact.
+    let whole = Q(x.0 & (u128::MAX << drop.max(0)));
+    (x - whole).copysign(x)
+}
+
 /// Round the digits of a ring that is not zero.
 #[inline(never)]
 fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
@@ -191,7 +204,7 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, po
     let mut bias = Q::ZERO;
     if bits < MANT_DIG {
         bias = Q::pow2(2 * MANT_DIG - bits - 1).copysign(y);
-        frac = y.fmod(Q::pow2(MANT_DIG - bits));
+        frac = power_remainder(y, MANT_DIG - bits);
         y = y - frac;
         y = y + bias;
     }
@@ -201,7 +214,7 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, po
         if quarters != 0 {
             frac = frac + signed(sign, u64::from(quarters)) * Q::pow2(-2);
         }
-        if MANT_DIG - bits >= 2 && frac.fmod(Q::ONE).is_zero() {
+        if MANT_DIG - bits >= 2 && power_remainder(frac, 0).is_zero() {
             frac = frac + Q::ONE;
         }
     }
@@ -226,6 +239,7 @@ fn round(mut ring: Ring<'_>, point: i32, mut bits: i32, emin: i32, sign: i32, po
 }
 
 /// The value of a hexadecimal number.
+#[cold]
 fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool) -> Q {
     let emax = -emin - bits + 3;
     let normal = emin + bits - 1;
@@ -238,16 +252,14 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool
         return underflow(sign);
     }
     let mut e2 = e2 as i32;
-    // The digits after the first eight, one by one as in musl.
-    let mut y = Q::ZERO;
-    let mut scale = Q::ONE;
-    for k in (0..number.used).rev() {
-        scale = scale * Q::pow2(-4);
-        y = y + Q::from_u64((number.next >> (4 * k)) as u64 & 15) * scale;
-    }
-    if number.more {
-        y = y + HALF * scale;
-    }
+    // The 22 trailing hex digits and the half-unit for a nonzero rest
+    // take only 89 bits, so both the sum and the scaling are exact in Q.
+    const { assert!(4 * super::numeral::TAIL < MANT_DIG as u32) };
+    let tail = (number.next << 1) | u128::from(number.more);
+    let bits_after = 4 * number.used as i32 + 1;
+    let hi = Q::from_u64((tail >> 64) as u64);
+    let lo = Q::from_u64(tail as u64);
+    let mut y = (hi * Q::pow2(64) + lo) * Q::pow2(-bits_after);
 
     while x < 0x8000_0000 {
         if y >= HALF {

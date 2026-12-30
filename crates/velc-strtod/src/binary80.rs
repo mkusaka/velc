@@ -212,7 +212,7 @@ fn reference_hex<const W: usize>(
     // musl says nothing of overflow here (M105), nor of a subnormal result that is not
     // the number itself (M106).
     let overflow = e > EMAX || r.se & 0x7fff == 0x7fff;
-    let lowest = a.scale + i64::from(a.n.bits()) - i64::from(a.n.significant());
+    let lowest = a.scale + i64::from(super::low_bit(&a.n.d, a.n.n));
     let underflow = r.se & 0x7fff == 0 && (a.sticky || lowest < i64::from(QMIN));
     let err = if zero || !a.scan && (overflow || underflow) {
         34
@@ -560,7 +560,7 @@ fn early_dec80_underflow(dpos:i64,digits:usize,end:usize,sticky:bool,negative:bo
     }
 }
 
-#[inline(always)]
+#[inline(never)]
 fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
     ensures r.0<=18,r.1<1000000000,r.2<1000000000,
        q as int==((r.0 as int)*1000000000+r.1 as int)*1000000000+r.2 as int
@@ -908,6 +908,7 @@ fn convert80_compact(
 }
 
 #[inline(never)]
+#[cold]
 fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
     // Keep all 300 hex digits in one pass. Decimal needs only the span:
     // its digits are read from the original input by the workspace.
@@ -981,12 +982,13 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Res
     let mut p = workspace::Power::new();
     p.generate(scale);
 
-    let mut q = p.quotient(&src, 0);
+    let mut floor = p.quotient(&src, 0);
     let mut plus = 0;
     if MUSL_COMPAT && a.sticky {
         // One decimal cell is the uncertainty when we reach the pinned
         // buffer limit. Choose the next cell at a very deep normalization
         // boundary; otherwise use the retained cell's odd marker.
+        let q = floor.0;
         let upper = q.checked_next_power_of_two().unwrap_or(u128::MAX);
         let next = if upper == q {
             upper.saturating_mul(2)
@@ -1004,11 +1006,12 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Res
             plus = u32::from(low & 1 == 0);
         }
         if plus != 0 {
-            q = p.quotient(&src, plus);
+            floor = p.quotient(&src, plus);
         }
     }
     // origin deliberately starts at least one binary place below a
     // full 64-bit significand; q always has at least 65 bits.
+    let q = floor.0;
     let e = scale + (127 - q.leading_zeros() as i32);
     let staged_overflow = if e > EMAX {
         if MUSL_COMPAT
@@ -1025,9 +1028,9 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Res
     let shift = (if MUSL_COMPAT { e } else { e.max(EMIN) }) - 63 - scale;
     let mant = q.checked_shr(shift as u32).unwrap_or(0) as u64;
     let threshold = (mant as u128).checked_shl(shift as u32).unwrap_or(0);
-    let order = p.cmp(&src, threshold + (1u128 << (shift - 1)), plus);
+    let order = p.compare_cut(&src, plus, floor, threshold + (1u128 << (shift - 1)));
     let sticky = !MUSL_COMPAT && a.sticky;
-    let inexact = p.cmp(&src, threshold, plus) != 0 || sticky;
+    let inexact = p.compare_cut(&src, plus, floor, threshold) != 0 || sticky;
     if MUSL_COMPAT {
         let tail = if !inexact {
             0

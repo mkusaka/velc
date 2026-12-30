@@ -198,12 +198,13 @@
     "anchors": [
       "net_unit::query::query_fields",
       "net_unit::query::time_id",
+      "net_unit::query::plain",
       "net_unit::query::finish_packet",
       "net_unit::query::question"
     ],
-    "property": "Checks the complete admissible header and return-width range, exact clock folding and frame-preserving output fields around the encoded question name.",
+    "property": "Checks the admissible header and return-width range, exact clock folding, label lengths and bytes on successful name encoding, and frame-preserving output fields around the name.",
     "trust": "The C caller's string and output, and the clock.",
-    "remaining": "Join the proof with that of dn_comp."
+    "remaining": "Prove that every valid name is accepted and connect the encoded name to the bytes returned by the C entry."
   },
   {
     "symbols": [
@@ -545,18 +546,29 @@
   },
   {
     "symbols": [
-      "strlcpy",
-      "strxfrm",
-      "strxfrm_l",
-      "__strxfrm_l"
+      "strlcpy"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "strings::verified_copy::copy_fit"
-    ],
-    "property": "Copy or truncation with exact lengths and no write on insufficient transform capacity.",
-    "trust": "Bytewise transform only, valid locale handle and object windows.",
-    "remaining": "Specify locale-dependent transforms before generalizing the result."
+    "anchors": ["strings::verified_copy::copy_fit"],
+    "property": "Copy or truncation with exact source length.",
+    "trust": "Terminated source and C caller capacity; low-level stores.",
+    "remaining": "Prove the ordinary C entry against its caller loans."
+  },
+  {
+    "symbols": ["strxfrm"],
+    "classification": "checked-logic",
+    "anchors": ["strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known"],
+    "property": "Returns the first NUL index. If the key fits, copies the source through NUL and leaves the suffix unchanged; otherwise writes nothing.",
+    "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "remaining": "The key models built-in byte ordering only."
+  },
+  {
+    "symbols": ["strxfrm_l", "__strxfrm_l"],
+    "classification": "checked-logic",
+    "anchors": ["strings::compatibility::strxfrm_l", "strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known"],
+    "property": "Both names share the entry which forwards to strxfrm without reading the locale; the exact result and output frame are the same.",
+    "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "remaining": "The key models built-in byte ordering only."
   },
   {
     "symbols": [
@@ -720,19 +732,28 @@
     "remaining": "Prove slot write frame, static alias call ABI and errno state transition."
   },
   {
-    "symbols": [
-      "atoi",
-      "atol",
-      "atoll"
-    ],
+    "symbols": ["atoi"],
     "classification": "checked-logic",
-    "anchors": [
-      "intparse::scanner::scan",
-      "intparse::simple"
-    ],
-    "property": "Base-ten maximal prefix, full modulo-2^64 recurrence including internal wrapping, and representable result in the valid C domain.",
-    "trust": "Readable input and byte bridge; overflow beyond the C domain is not a portable guarantee.",
-    "remaining": "Verify raw pointer binding and return narrowing against a C model."
+    "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoi"],
+    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed 32-bit result of narrowing the modulo word.",
+    "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+  },
+  {
+    "symbols": ["atol"],
+    "classification": "checked-logic",
+    "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atol"],
+    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed LP64 long result of narrowing the modulo word.",
+    "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+  },
+  {
+    "symbols": ["atoll"],
+    "classification": "checked-logic",
+    "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoll"],
+    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed long long result of narrowing the modulo word.",
+    "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
+    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
   },
   {
     "symbols": [
@@ -743,7 +764,10 @@
     "anchors": [
       "stdio::output_bounds::read_line",
       "stdio::lines_math::line_window",
-      "stdio::lines_math::delimiter_span"
+      "stdio::lines_math::delimiter_span",
+      "stdio::lines_math::spread",
+      "stdio::lines_math::equal_bytes",
+      "stdio::lines_math::first_equal"
     ],
     "property": "Destination and termination bounds, exact earliest newline in each admitted bounded cache window, and return selection based on scalar EOF/error observations.",
     "trust": "C pointer lifetimes, exclusive access to the buffer of the stream, kernel and stream EOF/error observations.",
@@ -2776,11 +2800,12 @@
       "civil::weekday_index",
       "civil::month_index",
       "civil::two_digits",
-      "civil::write_year"
+      "civil::write_year",
+      "civil::publish_time"
     ],
-    "property": "Day and month selection, decimal formatting and year field frame within the fixed record.",
-    "trust": "Raw result buffer validity and date/time field preconditions, including representable text.",
-    "remaining": "Prove the complete string concatenation and C destination publication."
+    "property": "Day and month selection, decimal formatting and year field frame, including the length through the year terminator. Copying that many bytes terminates and preserves the unused suffix.",
+    "trust": "Both calls need readable date/time fields. asctime_r borrows the caller's exclusive output; asctime borrows the static output, which concurrent calls must not share. The raw borrow is ordinary Rust.",
+    "remaining": "Prove the complete string concatenation and entry pointer loans."
   },
   {
     "symbols": [
@@ -3223,13 +3248,25 @@
       "fnmatch::find_closing",
       "fnmatch::matched",
       "fnmatch::retry_star",
+      "wctype::fnlocale::input_views",
+      "wctype::fnlocale::literal_prefix",
+      "wctype::fnlocale::plain_tokens",
+      "wctype::fnlocale::suffix_run",
       "wctype::fnlocale::char_step",
       "wctype::fnlocale::advance_cursor",
       "wctype::fnlocale::in_codepoint_range",
-      "wctype::fnlocale::backward_marker"
+      "wctype::fnlocale::backward_marker",
+      "wctype::fnlocale::direct_literal",
+      "wctype::fnlocale::fold_row",
+      "wctype::fnlocale::special",
+      "wctype::fnlocale::set_end",
+      "wctype::fnlocale::class_name",
+      "wctype::fnlocale::class_word",
+      "wctype::fnlocale::ascii_range_letter",
+      "wctype::fnlocale::simple_range"
     ],
-    "property": "C-byte matching predicates, class-delimiter search and cursor progress for matched and retry steps. Native matching additionally uses bounded character progress and scalar ranges; hosted primitive retains the C/ASCII path.",
-    "trust": "Caller-supplied NUL-terminated input, byte view and unverified orchestration. No global locale support. Native locale decoding/tables, raw input lifetimes, and distinct hosted jump entry.",
+    "property": "The hosted ASCII entry reaches the fnmatch module's matching predicates and cursor checks. The native entry reaches the fnlocale module's checked input views, cursor and token-width bounds, bracket delimiter and class-name checks, and scalar decisions; the full matcher is not proved.",
+    "trust": "Live, unchanged caller-supplied NUL-terminated strings and the trusted raw-pointer-to-slice bridge (caller::measured, Text::slice; I1, I20), the hosted entry jump, native locale decoding and table data, and unverified orchestration.",
     "remaining": "Prove equivalence of wildcard backtracking and bracket parsing to a complete finite-pattern denotation. End-to-end native glob-style matching and locale data equivalence are differential only."
   },
   {
@@ -3541,12 +3578,7 @@
   {
     "symbols": [
       "mbrtowc",
-      "mbrlen",
-      "mbtowc",
-      "mblen",
-      "mbsrtowcs",
-      "mbstowcs",
-      "mbsnrtowcs"
+      "mbrlen"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -3558,17 +3590,75 @@
       "mb::multibyte::pack",
       "mb::multibyte::unpack"
     ],
-    "property": "Lead/continuation decisions, code point accumulation, packed pending-state arithmetic and C high-byte translation.",
-    "trust": "Mode, caller-supplied C storage, external state, loads, stores and error publication.",
-    "remaining": "Prove end-to-end maximal consumption and bulk pointer update including incomplete sequences."
+    "property": "Lead and continuation decisions, code point accumulation, packed pending state and C high-byte translation.",
+    "trust": "Mode, caller-supplied C storage, external state and error publication.",
+    "remaining": "Connect the decoder and state transitions to the C entries."
+  },
+  {
+    "symbols": [
+      "mbtowc",
+      "mblen"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::start",
+      "mb::multibyte::continuation",
+      "mb::multibyte::feed",
+      "mb::multibyte::push",
+      "mb::multibyte::unit",
+      "mb::multibyte::pack"
+    ],
+    "property": "Decode a character from the initial state, including C high-byte translation and the local representation of a partial character.",
+    "trust": "Mode, caller-supplied C storage and error publication.",
+    "remaining": "Connect result selection and decoder writes to the C entries."
+  },
+  {
+    "symbols": [
+      "mbsrtowcs",
+      "mbstowcs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::start",
+      "mb::multibyte::continuation",
+      "mb::multibyte::feed",
+      "mb::multibyte::push",
+      "mb::multibyte::unit",
+      "mb::multibyte::decode",
+      "mb::multibyte::target",
+      "mb::multibyte::run",
+      "mb::multibyte::widen"
+    ],
+    "property": "Decode complete characters within the destination bounds, check the whole-string cursor range and stop conditions, and count an initial C-locale string exactly without a destination.",
+    "trust": "Mode, C array loans, error publication and the AArch64 vector operations.",
+    "remaining": "Prove maximal consumption and exact aggregate output through the C entries."
+  },
+  {
+    "symbols": [
+      "mbsnrtowcs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::start",
+      "mb::multibyte::continuation",
+      "mb::multibyte::feed",
+      "mb::multibyte::push",
+      "mb::multibyte::unit",
+      "mb::multibyte::pack",
+      "mb::multibyte::unpack",
+      "mb::multibyte::decode",
+      "mb::multibyte::target",
+      "mb::multibyte::run",
+      "mb::multibyte::widen_part"
+    ],
+    "property": "Decode within input and output bounds, leave a nonzero pending marker in the state when a character is reported as incomplete, and check the returned cursor range.",
+    "trust": "Mode, C array loans, external state, error publication and the AArch64 vector operations.",
+    "remaining": "Prove exact aggregate output and that the pending state holds the prefix that was read, so that the next C call resumes the same character."
   },
   {
     "symbols": [
       "wcrtomb",
-      "wctomb",
-      "wcsrtombs",
-      "wcstombs",
-      "wcsnrtombs"
+      "wctomb"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -3579,7 +3669,42 @@
     ],
     "property": "UTF-8 code unit count and emitted byte equations plus C-mode inverse mapping.",
     "trust": "Mode, C objects, output bytes and errno publication.",
-    "remaining": "Prove aggregate truncation and streaming behavior."
+    "remaining": "Connect byte equations and error handling to the C entries."
+  },
+  {
+    "symbols": [
+      "wcsrtombs",
+      "wcstombs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::utf_bytes",
+      "mb::multibyte::scalar",
+      "mb::multibyte::utf_width",
+      "mb::multibyte::ascii_back",
+      "mb::multibyte::target",
+      "mb::multibyte::narrow"
+    ],
+    "property": "UTF-8 and C-mode encoding, destination bounds, and the exact count or encoding error with an unchanged cursor in counting mode.",
+    "trust": "Mode, C objects and errno publication.",
+    "remaining": "Prove exact aggregate output, truncation and cursor publication through the C entries."
+  },
+  {
+    "symbols": [
+      "wcsnrtombs"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "mb::multibyte::utf_bytes",
+      "mb::multibyte::scalar",
+      "mb::multibyte::utf_width",
+      "mb::multibyte::ascii_back",
+      "mb::multibyte::target",
+      "mb::multibyte::narrow_part"
+    ],
+    "property": "UTF-8 and C-mode encoding within input and destination bounds, and the exact count or encoding error with an unchanged cursor in counting mode.",
+    "trust": "Mode, C objects and errno publication.",
+    "remaining": "Prove exact aggregate output and cursor selection through the C entry."
   },
   {
     "symbols": [
@@ -3634,9 +3759,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::wcslen",
-      "strings::wide::forward",
-      "strings::wide::width",
-      "strings::wide::length"
+      "strings::wide::forward"
     ],
     "property": "Index of the first NUL in wide words.",
     "trust": "Caller-owned word view and raw reads.",
@@ -3695,7 +3818,6 @@
     "anchors": [
       "strings::wide::wcschr",
       "strings::wide::forward",
-      "strings::wide::search",
       "strings::wide::find",
       "strings::wide::ptr"
     ],
@@ -3994,25 +4116,19 @@
       "cnd_broadcast",
       "cnd_init",
       "cnd_signal",
-      "cnd_timedwait",
-      "cnd_wait",
       "mtx_init",
       "mtx_lock",
       "mtx_timedlock",
       "mtx_trylock",
-      "mtx_unlock",
       "pthread_cond_broadcast",
       "pthread_cond_destroy",
       "pthread_cond_init",
       "pthread_cond_signal",
-      "pthread_cond_timedwait",
-      "pthread_cond_wait",
       "pthread_mutex_destroy",
       "pthread_mutex_init",
       "pthread_mutex_lock",
       "pthread_mutex_timedlock",
-      "pthread_mutex_trylock",
-      "pthread_mutex_unlock"
+      "pthread_mutex_trylock"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -4044,17 +4160,162 @@
       "wait::cond::wait_in_list",
       "wait::cond::notify"
     ],
-    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. The private normal unlock entries return storage in the releasing exchange; a quiescent destroy can recover it before an earlier wake. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the final releasing exchange returns storage; a quiescent destroy can recover it before an earlier wake. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
     "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
     "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. Progress is proved of the model only; the shared sequence is 32-bit."
   },
   {
     "symbols": [
-      "pthread_spin_destroy",
-      "pthread_spin_init",
-      "pthread_spin_lock",
-      "pthread_spin_trylock",
+      "mtx_unlock",
+      "pthread_mutex_unlock"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "wait::mutex_kind",
+      "wait::claim_word",
+      "wait::condition_result",
+      "wait::cond_entry_preflight",
+      "wait::mutex_type",
+      "wait::cond_fields",
+      "wait::waiter_admission",
+      "wait::last_destroy_waiter",
+      "wait::exit_wakes",
+      "wait::futex_op",
+      "wait::robust::decision",
+      "wait::robust::claim",
+      "wait::robust::release_word",
+      "wait::robust::object_from_node",
+      "wait::robust::boundary_offset",
+      "wait::local_owner",
+      "wait::pi::command",
+      "wait::pi::lock_result",
+      "wait::pi::self_action",
+      "wait::pi::abandoned",
+      "wait::normal::lock",
+      "wait::normal::unlock",
+      "wait::normal::unlock_entry",
+      "wait::unlock_any",
+      "wait::normal::let_go",
+      "wait::mutex_state::record_end",
+      "wait::cond::wait_in_list",
+      "wait::cond::notify"
+    ],
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the final releasing exchange returns storage; a quiescent destroy can recover it before an earlier wake. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
+    "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. The checked POSIX nonowner refusal requires both its fresh-load evidence and an arranged loan of the unique Last; the proof does not obtain that loan from a live pointer, including on a freshly initialized unlocked mutex. Progress is proved of the model only; the shared sequence is 32-bit."
+  },
+  {
+    "symbols": [
+      "cnd_timedwait",
+      "cnd_wait"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "wait::mutex_kind",
+      "wait::claim_word",
+      "wait::condition_result",
+      "wait::cond_entry_preflight",
+      "wait::mutex_type",
+      "wait::cond_fields",
+      "wait::exit_wakes",
+      "wait::futex_op",
+      "wait::robust::decision",
+      "wait::robust::claim",
+      "wait::robust::release_word",
+      "wait::robust::object_from_node",
+      "wait::robust::boundary_offset",
+      "wait::local_owner",
+      "wait::pi::command",
+      "wait::pi::lock_result",
+      "wait::pi::self_action",
+      "wait::pi::abandoned",
+      "wait::normal::lock",
+      "wait::normal::unlock",
+      "wait::normal::unlock_entry",
+      "wait::unlock_any",
+      "wait::normal::let_go",
+      "wait::mutex_state::record_end",
+      "wait::cond::wait_in_list",
+      "wait::cond::notify"
+    ],
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the final releasing exchange returns storage; a quiescent destroy can recover it before an earlier wake. The condition adapters pass the original pointer to this release; the proof requires the same mapping and provenance and does not cover reacquisition. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; futex operation selection. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
+    "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. The checked POSIX nonowner refusal requires both its fresh-load evidence and an arranged loan of the unique Last; the proof does not obtain that loan from a live pointer, including on a freshly initialized unlocked mutex. Progress is proved of the model only; the shared sequence is 32-bit."
+  },
+  {
+    "symbols": [
+      "pthread_cond_timedwait",
+      "pthread_cond_wait"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "wait::mutex_kind",
+      "wait::claim_word",
+      "wait::condition_result",
+      "wait::cond_entry_preflight",
+      "wait::mutex_type",
+      "wait::cond_fields",
+      "wait::waiter_admission",
+      "wait::last_destroy_waiter",
+      "wait::exit_wakes",
+      "wait::futex_op",
+      "wait::robust::decision",
+      "wait::robust::claim",
+      "wait::robust::release_word",
+      "wait::robust::object_from_node",
+      "wait::robust::boundary_offset",
+      "wait::local_owner",
+      "wait::pi::command",
+      "wait::pi::lock_result",
+      "wait::pi::self_action",
+      "wait::pi::abandoned",
+      "wait::normal::lock",
+      "wait::normal::unlock",
+      "wait::normal::unlock_entry",
+      "wait::unlock_any",
+      "wait::unlock_and_stay",
+      "wait::normal::let_go",
+      "wait::mutex_state::record_end",
+      "wait::cond::wait_in_list",
+      "wait::cond::notify"
+    ],
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the final releasing exchange returns storage; a quiescent destroy can recover it before an earlier wake. The condition adapters pass the original pointer to this release; the proof requires the same mapping and provenance and does not cover reacquisition. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; shared futex operation selection, checked bounded waiter admission, count/marker final-destruction wake. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
+    "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. The checked POSIX nonowner refusal requires both its fresh-load evidence and an arranged loan of the unique Last; the proof does not obtain that loan from a live pointer, including on a freshly initialized unlocked mutex. Progress is proved of the model only; the shared sequence is 32-bit."
+  },
+  {
+    "symbols": [
       "pthread_spin_unlock"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::spin_give_back",
+      "thread_sync_extra::pthread_spin_unlock"
+    ],
+    "property": "The entry gives back the unique holder of this word with one release store and returns zero.",
+    "trust": "A live initialized lock, that the caller is its owner and has seen the word, the model of one atomic word, and that acquire and release order what the lock protects, which a bounded search under C11 checks.",
+    "remaining": "That the lock and the unlock of a C program hand over the same right is not proved across the two calls, nor is the order of what the lock protects."
+  },
+  {
+    "symbols": ["pthread_spin_init"],
+    "classification": "checked-logic",
+    "anchors": ["thread_sync_extra::pthread_spin_init"],
+    "property": "Initializes exactly one native word to zero and returns zero, independent of pshared.",
+    "trust": "The caller lends a single aligned writable word with no concurrent users; native AtomicU32 layout and erased argument ABI.",
+    "remaining": "Does not connect the lifetime of this word to the invariant of later lock calls."
+  },
+  {
+    "symbols": ["pthread_spin_destroy"],
+    "classification": "checked-logic",
+    "anchors": ["thread_sync_extra::pthread_spin_destroy"],
+    "property": "Returns zero without accessing the argument or acquiring a memory loan.",
+    "trust": "Native C ABI.",
+    "remaining": "Does not check whether a caller satisfies the POSIX destruction rules."
+  },
+  {
+    "symbols": [
+      "pthread_spin_lock",
+      "pthread_spin_trylock"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -4068,9 +4329,21 @@
   },
   {
     "symbols": [
+      "pthread_barrier_init"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::barrier_limit",
+      "thread_sync_extra::pthread_barrier_init"
+    ],
+    "property": "Checked count and attribute: a rejection needs no slot and leaves a supplied one as it is; success writes all eight words, with the shared limit word of musl.",
+    "trust": "For a count and an attribute that are accepted, the C caller lends a writable aligned object that nobody else uses; the attribute is readable or null.",
+    "remaining": "No proof of the lifetime of the object between the calls. The rounds that use it belong to pthread_barrier_wait."
+  },
+  {
+    "symbols": [
       "call_once",
       "pthread_barrier_destroy",
-      "pthread_barrier_init",
       "pthread_barrier_wait",
       "pthread_once"
     ],
@@ -4186,10 +4459,8 @@
     "symbols": [
       "_pthread_cleanup_pop",
       "_pthread_cleanup_push",
-      "pthread_equal",
       "pthread_self",
       "thrd_current",
-      "thrd_equal",
       "thrd_sleep",
       "thrd_yield"
     ],
@@ -4198,6 +4469,14 @@
     "property": "Integration differential fixtures exercise selected public behavior",
     "trust": "No current C entry or execution-path machine claim here",
     "remaining": "Prove adapter or cleanup-chain invariants where possible."
+  },
+  {
+    "symbols": ["pthread_equal", "thrd_equal"],
+    "classification": "checked-logic",
+    "anchors": ["thread_unit::__velc_equal"],
+    "property": "The shared entry returns 1 exactly when the two handle addresses are equal and otherwise returns 0. It reads neither handle.",
+    "trust": "Both public aliases resolve to the same C entry; callers supply thread identities valid for comparison.",
+    "remaining": "The contract compares addresses, not thread lifetimes or handle reuse."
   },
   {
     "symbols": [
@@ -4865,7 +5144,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strtod::float_parse::exponent_digits",
-      "strtod::float_parse::cut_words",
+      "strtod::float_parse::low_bit",
       "strtod::float_parse::limb",
       "strtod::float_parse::append_split",
       "strtod::float_parse::append_words",
@@ -4898,7 +5177,7 @@
     ],
     "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. The scaled path proves the three-word input cut and sticky bit, the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
-    "remaining": "The shared mantissa cut proves exact retained bit and sticky disjunction. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
+    "remaining": "On x86-64 only, the low-bit walk identifies the least set bit of a nonzero coefficient; AArch64 does not compile it. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },
   {
     "symbols": [
@@ -6816,24 +7095,42 @@
   },
   {
     "symbols": [
-      "tsearch",
+      "tsearch"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "avl::tsearch",
+      "avl::search",
+      "avl::trace",
+      "avl::side",
+      "avl::insert",
+      "avl::repair",
+      "avl::balanced",
+      "avl::rotate_plan",
+      "avl::local_rotation"
+    ],
+    "property": "The checked traversal finds an existing node or records the route for insertion. The insertion contract preserves tree validity and specifies the in-order node/key sequence, which is unchanged on a null result.",
+    "trust": "The caller supplies a live slot as required by I23 and a valid comparator. Ordered key semantics require a stable total comparator under which the input tree is already sorted.",
+    "remaining": "The exact no-write frame and unchanged topology on null, the full public tree result, and comparator effects are not proved."
+  },
+  {
+    "symbols": [
       "tdelete"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "avl::rotate_plan",
-      "avl::local_rotation",
-      "avl::balanced",
-      "avl::depth",
-      "avl::repair",
-      "avl::insert",
+      "avl::delete",
       "avl::erase",
-      "avl::search",
-      "avl::delete"
+      "avl::side",
+      "avl::detach_max",
+      "avl::repair",
+      "avl::balanced",
+      "avl::rotate_plan",
+      "avl::local_rotation"
     ],
-    "property": "Memory, key order, balance and heights of every tree, also if memory runs out.",
-    "trust": "The root is null or what these functions left there last, and nobody else uses the tree (I23); that the comparison is an order, for the statements about keys.",
-    "remaining": "None for the tree."
+    "property": "The deletion contract preserves tree validity. A non-null result removes one key from the in-order sequence, equal in rank under a total comparator; a null result preserves the key sequence.",
+    "trust": "The caller supplies a live slot as required by I23 and a valid comparator. Ordered key semantics, including absence on null, require a stable total comparator under which the input tree is already sorted.",
+    "remaining": "The exact no-write frame and unchanged topology on a miss, and the identity of the non-null return node, are not proved."
   },
   {
     "symbols": [
@@ -7211,6 +7508,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strtod::float_parse::cut_words",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::sign_exp",
       "strtod::float_parse::binary80::hex_shape",
@@ -7219,6 +7517,7 @@
       "strtod::float_parse::binary80::exponent80",
       "strtod::float_parse::binary80::workspace::cell_product",
       "strtod::float_parse::binary80::workspace::origin",
+      "strtod::float_parse::binary80::workspace::floor_order",
       "strtod::float_parse::binary80::workspace::midpoint",
       "strtod::float_parse::ratio_floor_words",
       "strtod::float_parse::reference80_cells",
@@ -7247,7 +7546,7 @@
       "strtod::float_parse::binary80::floor_dec80_image",
       "strtod::float_parse::lexer_first_nonzero"
     ],
-    "property": "Checked explicit binary80 significand/exponent/sign, rounding carry and staged input selection, radix-cell multiplication and bounded search arithmetic. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
+    "property": "Checked binary80 significand/exponent/sign, checked sticky-bit reduction at the supplied hexadecimal cut, staged input selection, radix-cell multiplication and bounded search arithmetic. The compact_ok, round_carry and exponent80 anchors apply to the separate exact IEEE build. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
     "trust": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
     "remaining": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior."
   },
@@ -7266,13 +7565,16 @@
       "iconv::pair",
       "iconv::split_pair",
       "iconv::budget",
+      "iconv::direct_source",
+      "iconv::single_byte",
+      "iconv::direct",
       "iconv::substituted",
       "iconv::ucs_scalar",
       "iconv::page_slot",
       "iconv::bom16",
       "iconv::bom32"
     ],
-    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets.",
+    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
     "trust": "Raw C pointers, descriptor lifetime, committed copy operations and table mapping accuracy; locale-independent standalone scalar adapters.",
     "remaining": "Prove end-to-end raw pointer/sequence mutation and descriptor lifecycle, add non-supported encodings only with appropriate proofs."
   },
@@ -7746,22 +8048,54 @@
   },
   {
     "symbols": [
-      "log10",
-      "log10f",
-      "log2",
-      "log2f"
+      "log10"
     ],
     "classification": "checked-logic",
     "anchors": [
       "math::logbase::route64",
+      "math::logbase::reduce_ten64"
+    ],
+    "property": "Verified value classification, negative/NaN profiles and exact binary64 mantissa-exponent bit partitioning.",
+    "trust": "The polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log10f"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "math::logbase::route32",
-      "math::logbase::close2",
-      "math::logbase::reduce64",
-      "math::logbase::reduce32",
-      "math::logbase::reduce_ten64",
       "math::logbase::reduce_ten32"
     ],
-    "property": "Verified value classification and negative/NaN profiles, log2 near-one threshold, bounded tables and exact mantissa-exponent bit partitioning.",
+    "property": "Verified value classification, negative/NaN profiles and exact binary32 mantissa-exponent bit partitioning.",
+    "trust": "The physical SSE narrowing, polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log2"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "math::logbase::route64",
+      "math::logbase::close2",
+      "math::logbase::reduce64"
+    ],
+    "property": "Verified value classification, negative/NaN profiles, near-one threshold, bounded tables and exact binary64 mantissa-exponent bit partitioning.",
+    "trust": "The polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
+    "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
+  },
+  {
+    "symbols": [
+      "log2f"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "math::logbase::route32",
+      "math::logbase::reduce32"
+    ],
+    "property": "Verified value classification, negative/NaN profiles, bounded tables and exact binary32 mantissa-exponent bit partitioning.",
     "trust": "The physical SSE narrowing, polynomial arithmetic and rounding/sticky traps, libm approximation and table generation are not proved here.",
     "remaining": "Connect data and polynomial to a mechanized real-number error and floating status refinement."
   },
@@ -7857,22 +8191,49 @@
   },
   {
     "symbols": [
-      "getpagesize",
+      "getpagesize"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "confquery::getpagesize",
+      "confquery::page_size"
+    ],
+    "property": "The entry proves a positive result only. page_size proves the narrowing and the native default for the value that it is given; that this value is the page size of the startup vector is not proved.",
+    "trust": "Validated auxv.",
+    "remaining": "No kernel/loader proof for the origin of the startup vector."
+  },
+  {
+    "symbols": [
       "getdtablesize"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "confquery::page_size",
       "confquery::table_limit"
     ],
-    "property": "Verified native page default/narrowing and saturated descriptor soft limit.",
-    "trust": "Validated auxv, Linux resource syscall and native preexisting getrlimit.",
+    "property": "Verified saturated descriptor soft limit.",
+    "trust": "Linux resource syscall and native preexisting getrlimit.",
     "remaining": "No kernel/loader proof for resource data origin."
   },
   {
     "symbols": [
       "wcstod",
-      "wcstof",
+      "wcstof"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strtod::float_parse::wide_source::project",
+      "strtod::float_parse::wide_source::unit",
+      "strtod::float_parse::wide_source::wide_prefix",
+      "strtod::float_parse::wide_source::wide_exp",
+      "strtod::float_parse::wide_source::project_end",
+      "strtod::float_parse::up"
+    ],
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision.",
+    "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
+    "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
+  },
+  {
+    "symbols": [
       "wcstold"
     ],
     "classification": "checked-logic",
@@ -7883,7 +8244,9 @@
       "strtod::float_parse::wide_source::wide_exp",
       "strtod::float_parse::wide_source::project_end",
       "strtod::float_parse::up",
+      "strtod::float_parse::cut_words",
       "strtod::float_parse::binary80::round_carry",
+      "strtod::float_parse::binary80::workspace::floor_order",
       "strtod::float_parse::binary80::workspace::midpoint",
       "strtod::float_parse::compact_prefix",
       "strtod::float_parse::compact_scale_numerator",
@@ -7908,7 +8271,7 @@
       "strtod::float_parse::binary80::floor_dec80_admitted",
       "strtod::float_parse::binary80::floor_dec80_image"
     ],
-    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset; uses existing 32/64/80 rounding and binary80 workspace. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset, binary80 workspace midpoint and checked sticky-bit reduction at the supplied hexadecimal cut. The up and round_carry anchors apply to the separate exact IEEE build. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
@@ -8022,37 +8385,48 @@
     "remaining": "No musl robust-list VM lock synchronization, cross-thread relocation safety or actual virtual-address layout proof. Non-FIXED does not read an absent C optional argument."
   },
   {
-    "symbols": [
-      "wcscoll",
-      "wcscoll_l",
-      "__wcscoll_l"
-    ],
+    "symbols": ["wcscoll"],
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::cmp",
       "strings::wide::order",
       "strings::wide::compare",
-      "strings::wide::no_earlier_stop"
+      "strings::wide::no_earlier_stop",
+      "strings::wide::wcscoll"
     ],
-    "property": "The result gives the order at the first unequal pair or NUL on either side. Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Readable wide pairs through the stopping pair and a valid locale handle where supplied. Only pinned C/POSIX/C.UTF-8 ordering.",
-    "remaining": "Full C pointer and arbitrary locale collation are not claimed."
+    "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
+    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive.",
+    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
-    "symbols": [
-      "wcsxfrm",
-      "wcsxfrm_l",
-      "__wcsxfrm_l"
-    ],
+    "symbols": ["wcscoll_l", "__wcscoll_l"],
     "classification": "checked-logic",
     "anchors": [
-      "strings::wide::key_plan",
-      "strings::wide::transform",
-      "strings::wide::width"
+      "strings::wide::cmp",
+      "strings::wide::order",
+      "strings::wide::compare",
+      "strings::wide::no_earlier_stop",
+      "strings::wide::wcscoll_l"
     ],
-    "property": "Checked original length, truncated payload and mandatory NUL when destination capacity is nonzero; actual bounded copy loop.",
-    "trust": "Correct, disjoint live C wchar_t destinations and source, locale handle and raw memory effects.",
-    "remaining": "Prove physical C memory refinement and non-built-in locale keys."
+    "property": "The shared locale entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
+    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. The valid locale handle is not dereferenced. The linker supplies the locale alias.",
+    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
+  },
+  {
+    "symbols": ["wcsxfrm"],
+    "classification": "checked-logic",
+    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm"],
+    "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
+    "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity the disjoint exclusive aligned output covers only min(capacity, source length + 1) words.",
+    "remaining": "No validation of raw C pointer loans. Truncation describes the implementation, not a portable result when the destination is too small."
+  },
+  {
+    "symbols": ["wcsxfrm_l", "__wcsxfrm_l"],
+    "classification": "checked-logic",
+    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l"],
+    "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
+    "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity a disjoint exclusive aligned output covers only min(capacity, source length + 1) words. The aliases share one entry, which does not read the locale.",
+    "remaining": "No validation of raw C pointer loans or proof of non-built-in locale keys; truncation is implementation-specific."
   },
   {
     "symbols": [
@@ -8104,16 +8478,13 @@
   },
   {
     "symbols": [
-      "cosh",
-      "coshf"
+      "cosh"
     ],
     "classification": "checked-logic",
     "anchors": [
       "velc_math::hyper::split64",
-      "velc_math::hyper::split32",
       "velc_math::hyper::cosh_route",
-      "velc_math::hyper::power64",
-      "velc_math::hyper::power32"
+      "velc_math::hyper::power64"
     ],
     "property": "Verified positive magnitude, tiny/expm1/exp/scaled-exp disjoint cutoffs and exact encoded factors.",
     "trust": "SSE arithmetic/rounding, flags and owned underlying exp/expm1 numerical error bounds remain trusted or tested.",
@@ -8121,12 +8492,38 @@
   },
   {
     "symbols": [
-      "tanh",
-      "tanhf"
+      "coshf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "velc_math::hyper::split32",
+      "velc_math::hyper::cosh_route",
+      "velc_math::hyper::power32"
+    ],
+    "property": "Verified positive magnitude, tiny/expm1f/expf/scaled-expf disjoint cutoffs and exact encoded factors.",
+    "trust": "SSE arithmetic/rounding, flags and owned underlying expf/expm1f numerical error bounds remain trusted or tested.",
+    "remaining": "Mechanize combined numeric error bound and exact directed rounding."
+  },
+  {
+    "symbols": [
+      "tanh"
     ],
     "classification": "checked-logic",
     "anchors": [
       "velc_math::hyper::split64",
+      "velc_math::hyper::tanh_route",
+      "velc_math::hyper::twice_normal64"
+    ],
+    "property": "Verified sign/magnitude split, five disjoint zones and exponent-only doubling of a normal magnitude.",
+    "trust": "SSE arithmetic/rounding, flags and owned underlying expm1 numerical error bound remain trusted or tested.",
+    "remaining": "Mechanize combined numeric error bound and exact directed rounding."
+  },
+  {
+    "symbols": [
+      "tanhf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "velc_math::hyper::split32",
       "velc_math::hyper::tanh_route"
     ],
@@ -8419,11 +8816,12 @@
       "strings::wide::column_width::classify",
       "strings::wide::column_width::span",
       "strings::wide::column_width::narrowing",
-      "strings::wide::column_width::columns"
+      "strings::wide::column_width::columns",
+      "strings::wide::column_width::wcswidth"
     ],
     "classification": "checked-logic",
     "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",
-    "trust": "C caller extent/read adapter and wchar representation; observed width table.",
+    "trust": "For positive n the C caller lends the initialized wide prefix through zero or n; zero needs no extent. Native wchar representation and observed width table.",
     "remaining": "Raw pointer ownership and out-of-range C int equivalence not claimed."
   },
   {
@@ -8560,15 +8958,21 @@
     "remaining": "Refine physical raw pointer range; no network semantics."
   },
   {
-    "symbols": [
-      "ns_initparse",
-      "ns_parserr",
-      "ns_skiprr",
-      "_ns_flagdata"
-    ],
+    "symbols": ["ns_initparse"],
     "classification": "checked-logic",
     "anchors": [
-      "net_unit::wire_records::flags",
+      "net_unit::wire_records::header",
+      "net_unit::wire_records::layout",
+      "net_unit::wire_records::publish_sections"
+    ],
+    "property": "Header fields and section layout are checked; bounded publication writes the known section pointers or null for empty sections and preserves the untouched suffix.",
+    "trust": "The C caller supplies the initialized message and disjoint writable handle. Ordinary Rust borrows the section fields and stores the other results.",
+    "remaining": "Verify the entry pointer loans and the other stores into the C handle."
+  },
+  {
+    "symbols": ["ns_parserr"],
+    "classification": "checked-logic",
+    "anchors": [
       "net_unit::wire_records::choose_index",
       "net_unit::wire_records::record_start",
       "net_unit::wire_records::next_record",
@@ -8577,12 +8981,27 @@
       "net_unit::wire::decode16",
       "net_unit::wire::decode32",
       "net_unit::wire_records::parse",
-      "net_unit::wire_records::layout",
       "net_unit::wire_records::tail"
     ],
-    "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
-    "trust": "The C caller's message, handle and record; plain Rust stores the results field by field.",
-    "remaining": "Prove the stores into the C structures."
+    "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits and bounded repeated skip progress.",
+    "trust": "The C caller's message, handle and record; ordinary Rust stores the results field by field.",
+    "remaining": "Verify the entry pointer loans and the record stores into the C structures."
+  },
+  {
+    "symbols": ["ns_skiprr"],
+    "classification": "checked-logic",
+    "anchors": ["net_unit::wire_records::skip", "net_unit::wire_records::record_start", "net_unit::wire_records::next_record", "net_unit::wire::decode16"],
+    "property": "Bounds each header and payload skip, with progress on each successful record and the exact 16-bit payload length.",
+    "trust": "The C caller supplies a readable record extent.",
+    "remaining": "Verify the entry pointer loan and errno on failure."
+  },
+  {
+    "symbols": ["_ns_flagdata"],
+    "classification": "checked-logic",
+    "anchors": ["net_unit::wire_records::flags"],
+    "property": "Constant flag projections.",
+    "trust": "The native layout and linker placement of the constant array.",
+    "remaining": "No claim about interposition of the data symbol."
   },
   {
     "symbols": [
@@ -8963,19 +9382,31 @@
   {
     "symbols": [
       "erf",
+      "erfc"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "erf::regions",
+      "erf::tail_region",
+      "erf::split64"
+    ],
+    "property": "Proved tail and polynomial-region routing and the exact truncated argument grid in binary64.",
+    "trust": "SSE arithmetic, native owned exp, final numerical approximation and flags are tested; original pinned erfc diagnostic remains visible.",
+    "remaining": "Mechanize the full interval/rounding error, including directed-rounding tails."
+  },
+  {
+    "symbols": [
       "erff",
-      "erfc",
       "erfcf"
     ],
     "classification": "checked-logic",
     "anchors": [
       "erf::regions",
       "erf::tail_region",
-      "erf::split32",
-      "erf::split64"
+      "erf::split32"
     ],
-    "property": "Proved tail and polynomial-region routing and exact truncated argument grids in both formats.",
-    "trust": "SSE arithmetic, native owned exp, final numerical approximation and flags are tested; original pinned erfc diagnostic remains visible.",
+    "property": "Proved tail and polynomial-region routing and the exact truncated argument grid in binary32.",
+    "trust": "SSE arithmetic, native owned expf, final numerical approximation and flags are tested.",
     "remaining": "Mechanize the full interval/rounding error, including directed-rounding tails."
   },
   {
@@ -9468,9 +9899,9 @@
       "wait::normal::destroy",
       "wait::mutex_state::record_end"
     ],
-    "property": "With the private plain lifetime token, the caller recovers storage exactly when the current history has no owner or counted thread, independently of outstanding wakes. No executable operation.",
+    "property": "With the lifetime token for a private plain or recursive mutex, the caller recovers storage exactly when the current history has no owner or counted thread, independently of outstanding wakes. No executable operation.",
     "trust": "C supplies the matching initialized lifetime and excludes other users. The kernel accepts a late wake by address.",
-    "remaining": "No connection between separate C calls, no recursive mutex reclamation proof."
+    "remaining": "No connection between separate C calls or proof of the lifetime token's creation by mtx_init."
   },
   {
     "symbols": [
@@ -9500,21 +9931,36 @@
   },
   {
     "symbols": [
-      "pthread_getattr_default_np",
-      "pthread_setattr_default_np"
+      "pthread_getattr_default_np"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread::attributes::init_thread",
+      "thread::attributes::live_defaults",
+      "thread::attributes::default_parts",
+      "thread::attributes::stack_default",
+      "thread::attributes::initialized_image",
+      "c::pthread::write_defaults",
+      "c::pthread::pthread_getattr_default_np"
+    ],
+    "property": "For every atomic snapshot of the defaults the entry writes a complete typed pthread_attr_t, including all reserved words, and returns zero.",
+    "trust": "The caller supplies an exclusive writable destination; mapped ELF program headers and auxiliary vector (E7).",
+    "remaining": "Prove atomic history and OS stack mapping composition; startup DSO-specific defaults are not added."
+  },
+  {
+    "symbols": [
+      "pthread_setattr_default_np"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "thread::attributes::normal_default",
       "thread::attributes::default_parts",
-      "thread::attributes::default_word",
       "thread::attributes::merge_defaults",
-      "thread::attributes::initialized_image"
+      "thread::attributes::default_word"
     ],
-    "property": "Verified exact default-attribute checks, default construction, packed size pair round-trip, and capped monotone maximum merge. Shared constructor proves resulting complete native field image.",
-    "trust": "Caller-owned native attribute objects and x86_64 AtomicU64 linearization; process-creation runtime and good ELF program-header mapping.",
-    "remaining": "Prove atomic history and OS stack mapping composition; startup DSO-specific defaults are not added."
+    "property": "Verified exact check of the attribute, packed size pair round-trip, and capped monotone maximum merge; the entry stores the merged word with a compare and exchange.",
+    "trust": "The caller supplies a complete readable native attribute object that nobody changes meanwhile; the atomic update of the packed word.",
+    "remaining": "Prove the atomic history of the packed defaults."
   },
   {
     "symbols": [
@@ -9644,10 +10090,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "thread_meta::pthread_getcpuclockid",
       "thread_meta::thread_cpu_clock"
     ],
-    "property": "Exact native per-thread CPU clock numeric packing modulo 32 bits.",
-    "trust": "Valid unjoined pthread TCB lifetime and tid snapshot, C output store and task clock owned by kernel.",
+    "property": "thread_cpu_clock proves exact native numeric packing modulo 32 bits. The entry proves a zero return and an initialized output with the thread-clock tag; the native smoke test checks the exact self and other thread IDs.",
+    "trust": "Valid unjoined pthread TCB lifetime, tid snapshot and writable output permissions; task clock owned by kernel.",
     "remaining": "Clock IDs can become stale after thread exit; no lifetime pinning or cross-process clock access claim."
   },
   {
@@ -10191,23 +10638,36 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread_meta::reference_disposition::concurrency_result"
+      "thread_meta::reference_disposition::concurrency_result",
+      "thread_meta::reference_disposition::pthread_setconcurrency"
     ],
     "property": "Exact signed i32 partition: EINVAL below zero, success for zero, and EAGAIN above zero.",
     "trust": "Linux x86_64 errno constants and native C ABI.",
     "remaining": "No scheduler or thread-concurrency change; only the pinned reference return disposition."
   },
   {
-    "symbols": [
-      "pthread_getconcurrency",
-      "pthread_mutex_getprioceiling",
-      "pthread_mutex_setprioceiling"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Pinned constant returns, with no priority, mutex, output or errno changes.",
-    "trust": "Native static and same-PIE behavior and C ABI compared with pinned musl.",
-    "remaining": "These functions do not support priority-ceiling protocols or concurrency controls."
+    "symbols": ["pthread_getconcurrency"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::reference_disposition::pthread_getconcurrency"],
+    "property": "Returns zero, the pinned implementation's concurrency level.",
+    "trust": "Native C ABI and pinned reference behavior.",
+    "remaining": "No scheduler or concurrency-control claim."
+  },
+  {
+    "symbols": ["pthread_mutex_getprioceiling"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::reference_disposition::pthread_mutex_getprioceiling"],
+    "property": "Returns EINVAL unconditionally; the implementation does not dereference either argument.",
+    "trust": "Native C ABI and Linux EINVAL value.",
+    "remaining": "This is refusal as in the pinned reference, not support for the priority-ceiling protocol."
+  },
+  {
+    "symbols": ["pthread_mutex_setprioceiling"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::reference_disposition::pthread_mutex_setprioceiling"],
+    "property": "Returns EINVAL unconditionally; the implementation does not dereference either pointer or act on the ceiling.",
+    "trust": "Native C ABI and Linux EINVAL value.",
+    "remaining": "This is refusal as in the pinned reference, not support for the priority-ceiling protocol."
   },
   {
     "symbols": [
@@ -10853,12 +11313,10 @@
       "ferror_unlocked",
       "fflush",
       "fflush_unlocked",
-      "fgetc",
       "fgetc_unlocked",
       "fgetwc",
       "fgetwc_unlocked",
       "fprintf",
-      "fputc",
       "fputc_unlocked",
       "fputs",
       "fputs_unlocked",
@@ -10867,8 +11325,6 @@
       "fwide",
       "fwrite",
       "fwrite_unlocked",
-      "getc",
-      "getc_unlocked",
       "getchar",
       "getchar_unlocked",
       "getwc",
@@ -10878,7 +11334,6 @@
       "open_memstream",
       "open_wmemstream",
       "printf",
-      "putc",
       "putc_unlocked",
       "putchar",
       "putchar_unlocked",
@@ -11048,6 +11503,188 @@
   },
   {
     "symbols": [
+      "fgetc"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::receive",
+      "stdio::buffer::Buffer::start_reading",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::reads::Stream::next_with",
+      "stdio::stream_lock::Guard::finish",
+      "stdio::stream_lock::Lock::acquire",
+      "stdio::stream_lock::Lock::enter",
+      "stdio::stream_lock::Lock::hold_for",
+      "stdio::stream_lock::Lock::leave",
+      "stdio::stream_lock::Lock::lower_depth",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::elision",
+      "stdio::stream_lock::give_back",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::note_threads",
+      "stdio::stream_lock::owner_id",
+      "stdio::stream_lock::remaining_depth",
+      "stdio::stream_lock::tid_for",
+      "stdio::stream_lock::wake_needed",
+      "stdio::streams::__velc_raw_fgetc",
+      "stdio::streams::byte_guard",
+      "stdio::streams::fgetc",
+      "stdio::streams::fgetc_shared",
+      "stdio::streams::get_byte_with",
+      "stdio::streams::get_held"
+    ],
+    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one and takes exactly that one, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is a byte or -1 from the trusted slow path, which may call the read function of the FILE once, or not at all at the end of the file or where the FILE is not for reading. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
+    "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
+    "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
+  },
+  {
+    "symbols": [
+      "getc"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::receive",
+      "stdio::buffer::Buffer::start_reading",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::reads::Stream::next_with",
+      "stdio::stream_lock::Guard::finish",
+      "stdio::stream_lock::Lock::acquire",
+      "stdio::stream_lock::Lock::enter",
+      "stdio::stream_lock::Lock::hold_for",
+      "stdio::stream_lock::Lock::leave",
+      "stdio::stream_lock::Lock::lower_depth",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::elision",
+      "stdio::stream_lock::give_back",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::note_threads",
+      "stdio::stream_lock::owner_id",
+      "stdio::stream_lock::remaining_depth",
+      "stdio::stream_lock::tid_for",
+      "stdio::stream_lock::wake_needed",
+      "stdio::streams::__velc_raw_fgetc",
+      "stdio::streams::byte_guard",
+      "stdio::streams::fgetc",
+      "stdio::streams::fgetc_shared",
+      "stdio::streams::get_byte_with",
+      "stdio::streams::get_held",
+      "stdio::streams::getc"
+    ],
+    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one and takes exactly that one, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is a byte or -1 from the trusted slow path, which may call the read function of the FILE once, or not at all at the end of the file or where the FILE is not for reading. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
+    "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
+    "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
+  },
+  {
+    "symbols": [
+      "getc_unlocked"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::receive",
+      "stdio::buffer::Buffer::start_reading",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::reads::Stream::next_with",
+      "stdio::streams::get_byte_with",
+      "stdio::streams::getc_unlocked"
+    ],
+    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one and takes exactly that one, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is a byte or -1 from the trusted slow path, which may call the read function of the FILE once, or not at all at the end of the file or where the FILE is not for reading. The caller serializes it.",
+    "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13).",
+    "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
+  },
+  {
+    "symbols": [
+      "fputc"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::put",
+      "stdio::buffer::Buffer::room",
+      "stdio::buffer::Buffer::send",
+      "stdio::buffer::Buffer::start_writing",
+      "stdio::buffer::Buffer::writing",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::reads::Stream::byte_result",
+      "stdio::reads::Stream::put_buffered",
+      "stdio::reads::Stream::put_with",
+      "stdio::reads::Stream::send_byte",
+      "stdio::stream_lock::Guard::finish",
+      "stdio::stream_lock::Lock::acquire",
+      "stdio::stream_lock::Lock::enter",
+      "stdio::stream_lock::Lock::hold_for",
+      "stdio::stream_lock::Lock::leave",
+      "stdio::stream_lock::Lock::lower_depth",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::elision",
+      "stdio::stream_lock::give_back",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::note_threads",
+      "stdio::stream_lock::owner_id",
+      "stdio::stream_lock::remaining_depth",
+      "stdio::stream_lock::tid_for",
+      "stdio::stream_lock::wake_needed",
+      "stdio::streams::__velc_raw_fputc",
+      "stdio::streams::byte_guard",
+      "stdio::streams::fputc",
+      "stdio::streams::fputc::shared",
+      "stdio::streams::overflow",
+      "stdio::streams::put_held"
+    ],
+    "property": "The entry writes one byte: with room in the buffer of a FILE that is already writing, and not at a line boundary, it adds exactly that byte to the pending ones and returns it, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is the byte or -1 after the slow path. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
+    "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
+    "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
+  },
+  {
+    "symbols": [
+      "putc"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::put",
+      "stdio::buffer::Buffer::room",
+      "stdio::buffer::Buffer::send",
+      "stdio::buffer::Buffer::start_writing",
+      "stdio::buffer::Buffer::writing",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::reads::Stream::byte_result",
+      "stdio::reads::Stream::put_buffered",
+      "stdio::reads::Stream::put_with",
+      "stdio::reads::Stream::send_byte",
+      "stdio::stream_lock::Guard::finish",
+      "stdio::stream_lock::Lock::acquire",
+      "stdio::stream_lock::Lock::enter",
+      "stdio::stream_lock::Lock::hold_for",
+      "stdio::stream_lock::Lock::leave",
+      "stdio::stream_lock::Lock::lower_depth",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::elision",
+      "stdio::stream_lock::give_back",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::note_threads",
+      "stdio::stream_lock::owner_id",
+      "stdio::stream_lock::remaining_depth",
+      "stdio::stream_lock::tid_for",
+      "stdio::stream_lock::wake_needed",
+      "stdio::streams::__velc_raw_fputc",
+      "stdio::streams::byte_guard",
+      "stdio::streams::fputc",
+      "stdio::streams::fputc::shared",
+      "stdio::streams::overflow",
+      "stdio::streams::put_held",
+      "stdio::streams::putc"
+    ],
+    "property": "The entry writes one byte: with room in the buffer of a FILE that is already writing, and not at a line boundary, it adds exactly that byte to the pending ones and returns it, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is the byte or -1 after the slow path. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
+    "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
+    "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
+  },
+  {
+    "symbols": [
       "__overflow",
       "__uflow",
       "aio_error",
@@ -11066,7 +11703,6 @@
       "if_indextoname",
       "ioperm",
       "iopl",
-      "issetugid",
       "mq_notify",
       "setegid",
       "seteuid",
@@ -11080,6 +11716,14 @@
     "property": "No machine-checked logic is claimed.",
     "trust": "The whole function; it is only tested.",
     "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["issetugid"],
+    "classification": "checked-logic",
+    "anchors": ["sysadmin::issetugid"],
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "trust": "The startup auxiliary vector and its kernel and loader origin.",
+    "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
   {
     "symbols": [
@@ -12225,9 +12869,44 @@
   {
     "symbols": [
       "__getdelim",
-      "fgetln",
       "getdelim",
       "getline"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::peek",
+      "stdio::buffer::Buffer::push_back",
+      "stdio::buffer::Buffer::push_one",
+      "stdio::buffer::Buffer::receive",
+      "stdio::buffer::Buffer::receive_from",
+      "stdio::buffer::Buffer::start_reading",
+      "stdio::buffer::Buffer::take",
+      "stdio::buffer::Buffer::window",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::lines_math::delimiter_span",
+      "stdio::lines_math::spread",
+      "stdio::lines_math::equal_bytes",
+      "stdio::lines_math::first_equal",
+      "stdio::lines_math::fresh_equal",
+      "stdio::lines_math::line_admits",
+      "stdio::lines_math::line_growth",
+      "stdio::reads::enlarge",
+      "stdio::reads::read_delimited",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::owner_id",
+      "stdio::streams::memstream::available",
+      "stdio::streams::memstream::storage"
+    ],
+    "property": "The shared growing-line path bounds and extends the destination, finds the first delimiter in each admitted window, and handles refill, pushback and termination conditional on backend return. The anchors include local checks reached during locking, read admission, fixed-memory refill and pending memory-stream flush.",
+    "trust": "Caller storage and stream ownership, the allocator and memcpy, and backend refill and EOF/error observations.",
+    "remaining": "A contract for each public entry and a proof of the accumulated stream image across refills."
+  },
+  {
+    "symbols": [
+      "fgetln"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -12242,125 +12921,25 @@
       "stdio::buffer::Buffer::take",
       "stdio::buffer::Buffer::window",
       "stdio::buffer_math::byte_orientation",
-      "stdio::buffer_math::choose_orientation",
-      "stdio::compat_cvt::digit_pos",
-      "stdio::compat_cvt::is_digit",
-      "stdio::float80_decimal::decimal_carry",
-      "stdio::float80_decimal::decimal_cut",
-      "stdio::float80_decimal::decimal_notation",
-      "stdio::float80_decimal::decimal_shift",
-      "stdio::float80_decimal::decimal_shift64",
-      "stdio::float80_decimal::halved_limb",
-      "stdio::float80_decimal::has_seed_tail",
-      "stdio::float80_decimal::kept_limbs",
-      "stdio::float80_decimal::limb_text",
-      "stdio::float80_decimal::residue",
-      "stdio::float80_decimal::round_place",
-      "stdio::float80_decimal::seed_limb",
-      "stdio::float80_decimal::seed_split",
-      "stdio::float80_decimal::shifted_limb",
-      "stdio::float_fmt::exponent80",
-      "stdio::float_fmt::hex_discard80",
-      "stdio::float_fmt::hex_shift",
-      "stdio::float_fmt::round_hex",
-      "stdio::float_fmt::round_up",
-      "stdio::float_fmt::rounded80",
-      "stdio::float_fmt::signaling64",
-      "stdio::fmtmsg::boundary",
-      "stdio::fmtmsg::merge",
-      "stdio::fmtmsg::route",
-      "stdio::fmtmsg::select",
-      "stdio::fmtmsg::severity_index",
-      "stdio::fmtmsg::token",
-      "stdio::format_grammar::conversion",
-      "stdio::format_grammar::scan_flags",
-      "stdio::format_grammar::scan_length",
-      "stdio::format_grammar::scan_literal",
-      "stdio::fragments::aligned_rest",
-      "stdio::fragments::leading_group",
-      "stdio::fragments::next_group",
-      "stdio::fragments::zero_groups",
       "stdio::lines_math::delimiter_span",
+      "stdio::lines_math::spread",
       "stdio::lines_math::equal_bytes",
       "stdio::lines_math::first_equal",
       "stdio::lines_math::fresh_equal",
       "stdio::lines_math::line_admits",
       "stdio::lines_math::line_growth",
-      "stdio::lines_math::spread",
-      "stdio::lines_math::whole_lines",
-      "stdio::output_bounds::append",
-      "stdio::output_bounds::decimal_scan",
-      "stdio::output_bounds::decimal_step",
-      "stdio::output_bounds::digit_byte",
-      "stdio::output_bounds::digit_step",
-      "stdio::output_bounds::digits_in",
-      "stdio::output_bounds::effective_precision",
-      "stdio::output_bounds::int_padding",
-      "stdio::output_bounds::io_count",
-      "stdio::output_bounds::nul_at",
-      "stdio::output_bounds::render_digits",
-      "stdio::output_bounds::signed_magnitude",
-      "stdio::output_bounds::star_width",
-      "stdio::output_bounds::str_len",
-      "stdio::output_bounds::width_padding",
       "stdio::reads::enlarge",
       "stdio::reads::read_delimited",
-      "stdio::stdio::monetary::fill",
-      "stdio::stdio::monetary::mon_width",
-      "stdio::stdio::narrow_wide::ascii_byte",
-      "stdio::stdio::narrow_wide::can_read",
-      "stdio::stdio::narrow_wide::fits",
-      "stdio::stdio::narrow_wide::length",
-      "stdio::stdio::narrow_wide::project",
-      "stdio::stdio::narrow_wide::route",
-      "stdio::stdio::pos_printf::complete",
-      "stdio::stdio::pos_printf::digit_pos",
-      "stdio::stdio::pos_printf::exact_prefix",
-      "stdio::stdio::pos_printf::format_kind",
-      "stdio::stdio::pos_printf::kind_match",
-      "stdio::stdio::pos_printf::lane",
-      "stdio::stdio::pos_printf::mask_slot",
-      "stdio::stdio::pos_printf::register",
-      "stdio::stdio::pos_printf::stores_count",
-      "stdio::stdio::pos_printf::takes_errno",
-      "stdio::stdio::pos_printf::width_fits",
-      "stdio::stdio::wide_print::extended_form",
-      "stdio::stdio::wide_print::takes_wchar",
-      "stdio::stdio::wide_print::wide_byte",
-      "stdio::stdio::wide_print::wide_flag",
-      "stdio::stdio::wide_print::wide_positional::position_mode",
-      "stdio::stdio::wide_print::wide_positional::position_slot",
-      "stdio::stdio::wide_print::wide_positional::position_type_admits",
-      "stdio::stdio::wide_scan::count_length",
-      "stdio::stdio::wide_scan::set_contains",
-      "stdio::stdio::wide_scan::text_extent",
-      "stdio::stdio::wide_scan::text_growth",
-      "stdio::stdio::wide_scan::text_low",
-      "stdio::stdio::wide_scan::text_room",
-      "stdio::stdio::wide_scan::width_digit",
       "stdio::stream_lock::attempt",
       "stdio::stream_lock::contend",
       "stdio::stream_lock::mark_waiter",
       "stdio::stream_lock::owner_id",
-      "stdio::streams::err::next_action",
       "stdio::streams::memstream::available",
-      "stdio::streams::memstream::storage",
-      "stdio::streams::perror::first",
-      "stdio::streams::perror::sep",
-      "stdio::streams::popen::reset_mask",
-      "stdio::streams::popen::retry_wait",
-      "stdio::streams::wide_streams::decoder_width",
-      "stdio::streams::wide_streams::encode_count",
-      "stdio::syslog::body_end",
-      "stdio::syslog::header_window",
-      "stdio::syslog::lost_connection",
-      "stdio::syslog::priority_word",
-      "stdio::syslog::stderr_window",
-      "stdio::vararg_verified::narrow"
+      "stdio::streams::memstream::storage"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The buffer of a stream keeps its invariant for every order of calls: no access outside its memory, no read of a byte without a value, and the bytes come out in the order in which they went in.",
-    "trust": "Pointers and memory of the C caller, C functions of the program, memcpy and the allocator, system calls, locks, that only one operation at a time uses the buffer, and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "On a contiguous newline hit, the bounded scan finds the first newline and the cursor skips the admitted span. Otherwise the spill path uses the shared growing-line routine and its local checks.",
+    "trust": "Caller storage and stream ownership, the lifetime of the returned stream storage, the allocator and memcpy, and backend refill and EOF/error observations.",
+    "remaining": "Prove the public entry, including the returned pointer lifetime and accumulated stream image across refills."
   },
   {
     "symbols": [
@@ -12612,6 +13191,7 @@
       "regex::bounds::char_advance",
       "base::block::grown",
       "regex::bounds::regex_range",
+      "regex::bounds::scratch",
       "regex::bounds::wins",
       "regex::capture::at_boundary",
       "regex::capture::begin",

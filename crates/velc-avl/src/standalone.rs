@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! Native x86-64 musl-compatible tsearch family; see LICENSE-MIT and README.
 use core::{ffi::c_void, ptr::null_mut};
-use velc_base::heap;
+use velc_base::{caller, heap};
 use vstd::prelude::*;
 mod order;
 mod tree;
@@ -11,6 +11,10 @@ use tree::{Cell, N, Slot, Tree};
 #[cfg(verus_keep_ghost)]
 use tree::{higher, near};
 use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
+const _: () = {
+    assert!(size_of::<Order>() == size_of::<Cmp>());
+    assert!(align_of::<Order>() == align_of::<Cmp>());
+};
 verus! {
 #[inline(always)]
 fn side(c:i32)->(r:usize) ensures r==if c>0{1int}else{0int}
@@ -336,19 +340,110 @@ fn repair(slot: Slot, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): T
     rotate(slot, x, d, prior, Tracked(cell), Tracked(tree))
 }
 
-/// Finds the key, or puts a new node with it into the tree. Returns the node, whether the
-/// tree got higher, and the place of the node. Null means that there is no memory; the
-/// tree is as before then.
-fn insert(key: Key, slot: Slot, by: Order, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
+// The bound comes from tree::shallow, not from the comparator or the insertion order.
+const ROUTE: usize = 91;
+
+spec fn step(by: Order, key: Key, t: Tree, k: int, next: Tree) -> bool {
+    &&& t is Fork && 0 <= k <= 1
+    &&& t->Fork_below.dom().contains(k) && next == t.below(k)
+    &&& by.total() ==> {
+        let rank = by.rank(t.cell().key.value());
+        by.rank(key) != rank && (k == 1 <==> by.rank(key) > rank)
+    }
+}
+
+spec fn traced(by: Order, key: Key, path: Seq<u8>, trail: Seq<Tree>, n: int) -> bool {
+    &&& 0 <= n <= path.len() && trail.len() == n + 1
+    &&& forall|i: int| 0 <= i < n ==> step(by, key, #[trigger] trail[i], path[i] as int, trail[i + 1])
+}
+
+/// Follow the comparator once. A miss records the choices for insertion without calling it again.
+#[inline(always)]
+fn trace(key: Key, root: N, by: Order, path: &mut [u8], Tracked(tree): Tracked<&Tree>)
+    -> (r: (N, Ghost<(int, Seq<Tree>)>))
+    requires tree.wf(root), 0 <= tree.height() <= ROUTE, old(path).len() == ROUTE,
+        by.takes(key), by.takes_all(tree.items()),
+    ensures
+        r.0@.addr != 0 ==> exists|i: int| inserted(by, key, tree.items(), tree.items(), r.0, i),
+        r.0@.addr == 0 ==> {
+            let (n, trail) = r.1@;
+            traced(by, key, final(path)@, trail, n) && trail[0] == *tree && trail[n] is Leaf
+        },
+{
+    let mut x = root;
+    let mut depth = 0;
+    let ghost mut trail = seq![*tree];
+    let ghost mut lo = 0int;
+    let tracked mut here = tree;
+    while x.addr() != 0
+        invariant
+            here.wf(x), 0 <= here.height(), depth + here.height() <= ROUTE, path.len() == ROUTE,
+            traced(by, key, path@, trail, depth as int), trail[0] == *tree, trail[depth as int] == *here,
+            0 <= lo && lo + here.items().len() <= tree.items().len(),
+            here.items() == tree.items().subrange(lo, lo + here.items().len()),
+            by.takes(key), by.takes_all(tree.items()),
+        decreases here.height(),
+    {
+        let tracked cell = here.cell_ref();
+        let ghost l = here.below(0).items().len();
+        let ghost m = lo + l;
+        proof { here.spread(); }
+        assert(tree.items()[m] == (x, cell.key.value()));
+        let c = by.compare(key, tree::key(x, Tracked(cell)), Ghost(x), Tracked(cell));
+        if c == 0 {
+            assert(inserted(by, key, tree.items(), tree.items(), x, m));
+            return (x, Ghost((depth as int, trail)));
+        }
+        let k = side(c);
+        let ghost prior = *here;
+        let ghost before = path@;
+        let ghost seen = trail;
+        proof {
+            here.below(0).natural();
+            here.below(1).natural();
+        }
+        x = tree::child(x, k, Tracked(cell));
+        *caller::at_mut(path, depth) = k as u8;
+        proof {
+            here = here.below_ref(k as int);
+            if k == 1 { lo = m + 1; }
+            assert(here.items() =~= tree.items().subrange(lo, lo + here.items().len())) by {
+                let from = if k == 1 { l + 1 } else { 0 };
+                assert forall|j: int| 0 <= j < here.items().len() implies
+                    here.items()[j] == prior.items()[from + j] by {}
+            }
+            assert(step(by, key, prior, k as int, *here));
+            trail = trail.push(*here);
+            assert forall|j: int| 0 <= j <= depth implies
+                step(by, key, #[trigger] trail[j], path@[j] as int, trail[j + 1]) by {
+                if j < depth {
+                    assert(path@[j] == before[j] && trail[j] == seen[j] && trail[j + 1] == seen[j + 1]);
+                    assert(step(by, key, seen[j], before[j] as int, seen[j + 1]));
+                }
+            }
+        }
+        depth += 1;
+    }
+    (x, Ghost((depth as int, trail)))
+}
+
+/// Replay a miss and repair the same ancestors as recursive comparator-driven insertion.
+#[cold]
+fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
+    Ghost(route): Ghost<(Order, int, Seq<Tree>)>,
+    Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
     -> (r: (N, bool, Ghost<int>))
-    requires placed(*old(cell), slot, *old(tree)), by.takes(key), by.takes_all(old(tree).items()),
+    requires placed(*old(cell), slot, *old(tree)),
+        traced(route.0, key, path@, route.2, route.1), at <= route.1,
+        route.2[at as int] == *old(tree), route.2[route.1] is Leaf,
     ensures
         placed(*final(cell), slot, *final(tree)),
         r.1 == (final(tree).height() != old(tree).height()),
         old(tree).height() <= final(tree).height() <= old(tree).height() + 1,
-        inserted(by, key, old(tree).items(), final(tree).items(), r.0, r.2@),
+        inserted(route.0, key, old(tree).items(), final(tree).items(), r.0, r.2@),
     decreases old(tree).height(),
 {
+    let ghost (by, n, trail) = route;
     let ghost before = *tree;
     let x = *ptr_ref(slot, Tracked(&*cell));
     if x.addr() == 0 {
@@ -372,16 +467,10 @@ fn insert(key: Key, slot: Slot, by: Order, Tracked(cell): Tracked<&mut PointsTo<
     proof { tree::shallow(tree, x); }
     let tracked (mut xc, mut xb) = Tree::take(tree).open();
     proof { before.spread(); }
-    let c = by.compare(key, tree::key(x, Tracked(&xc)), Ghost(x), Tracked(&xc));
     let ghost here = before.below(0).items().len() as int;
-    if c == 0 {
-        proof {
-            *tree = Tree::Fork { cell: xc, below: xb };
-            assert(before.items()[here] == (x, xc.key.value()));
-        }
-        return (x, false, Ghost(here));
-    }
-    let k = side(c);
+    assert(at < n);
+    let k = *caller::at(path, at) as usize;
+    assert(step(by, key, trail[at as int], k as int, trail[at + 1]));
     let ghost kk = k as int;
     let tracked mut under = xb.tracked_remove(kk);
     let tracked mut link = xc.links.tracked_remove(kk);
@@ -389,7 +478,8 @@ fn insert(key: Key, slot: Slot, by: Order, Tracked(cell): Tracked<&mut PointsTo<
         before.below(0).natural();
         before.below(1).natural();
     }
-    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), by, Tracked(&mut link), Tracked(&mut under));
+    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), path, at + 1, Ghost(route),
+        Tracked(&mut link), Tracked(&mut under));
     proof {
         xc.links.tracked_insert(kk, link);
         xb.tracked_insert(kk, under);
@@ -778,14 +868,22 @@ fn destroy(x: N, heir: Heir, Tracked(tree): Tracked<Tree>)
 /// # Safety
 /// As for `tree::kept`; `slot` may be null.
 #[inline(always)]
-unsafe fn search(key: Key, slot: Slot, by: Order) -> N
+unsafe fn search(key: Key, slot: Slot, by: Order) -> (r: N)
     requires slot@.addr == 0 || tree::seated(slot, 8), by.takes(key),
+    ensures slot@.addr == 0 ==> r@.addr == 0,
 {
     if slot.addr() == 0 {
         return null_mut();
     }
     let (Tracked(mut cell), Tracked(mut tree)) = unsafe { tree::kept(slot, Ghost(by)) };
-    insert(key, slot, by, Tracked(&mut cell), Tracked(&mut tree)).0
+    let root = *ptr_ref(slot, Tracked(&cell));
+    proof { tree::shallow(&mut tree, root); }
+    let mut path = [0u8; ROUTE];
+    let (hit, Ghost(route)) = trace(key, root, by, &mut path, Tracked(&tree));
+    if hit.addr() != 0 {
+        return hit;
+    }
+    insert(key, slot, &path, 0, Ghost((by, route.0, route.1)), Tracked(&mut cell), Tracked(&mut tree)).0
 }
 
 /// # Safety
@@ -833,16 +931,19 @@ unsafe fn release(root: N, heir: Heir)
     destroy(root, heir, unsafe { tree::given(root, Ghost(heir)) })
 }
 
-}
-
 /// # Safety
 /// `slot` is null, or aligned and has null or the root that this family left there, and
 /// nobody else uses the tree during the call. `comp` takes this key and each of the tree, and
 /// does not unwind.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Cmp) -> N {
+unsafe extern "C" fn tsearch(key: Key, slot: Slot, comp: Order) -> (r: N)
+    requires slot@.addr == 0 || tree::seated(slot, 8), comp.takes(key),
+    ensures slot@.addr == 0 ==> r@.addr == 0,
+{
     // SAFETY: the contract.
-    unsafe { search(key.cast(), slot, Order(comp)) }
+    unsafe { search(key, slot, comp) }
+}
 }
 
 /// # Safety

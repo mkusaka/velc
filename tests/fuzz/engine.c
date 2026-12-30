@@ -34,7 +34,7 @@ static struct shared *S;
 static const char *program[2], *out_dir;
 static pid_t child[2];
 static int shared_fd;
-static unsigned limit_ms, restarts;
+static unsigned limit_ms, velc_starts, musl_interruptions;
 
 static void fail(const char *what) { fprintf(stderr, "engine: %s: %s\n", what, strerror(errno)); exit(2); }
 static double seconds(void)
@@ -66,6 +66,8 @@ static void set_state(int w, unsigned v)
 }
 static void start(int w)
 {
+	/* Diagnostic reruns also discard all counters of the previous worker. */
+	if (w == VELC) velc_starts++;
 	S->state[w] = ASLEEP;
 	pid_t parent = getpid();
 	if ((child[w] = fork()) < 0) fail("fork");
@@ -81,12 +83,15 @@ static void start(int w)
 	execle(program[w], program[w], w == VELC ? "0" : "1", (char *)0, environment);
 	_exit(1);
 }
-static void stop(int w)
+/* The result is the status of the end, or 0 without a worker. */
+static int stop(int w)
 {
-	if (!child[w]) return;
+	int status = 0;
+	if (!child[w]) return 0;
 	kill(-child[w], SIGKILL), kill(child[w], SIGKILL);
-	waitpid(child[w], 0, 0);
+	if (waitpid(child[w], &status, 0) != child[w]) fail("waitpid");
 	child[w] = 0;
+	return status;
 }
 
 /* Run what is in S->in[0..count]. */
@@ -109,7 +114,7 @@ static void run_batch(unsigned count, unsigned limit)
 		state = state_of(w);
 		if (state == ASLEEP) continue;
 		unsigned i = __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST);
-		int status, gone = waitpid(child[w], &status, WNOHANG) == child[w];
+		int status, late = 0, gone = waitpid(child[w], &status, WNOHANG) == child[w];
 		double now = seconds();
 		if (state == DEAD || gone) {
 			/* Also a worker that ends without its handler, for example by exit(). */
@@ -121,11 +126,19 @@ static void run_batch(unsigned count, unsigned limit)
 			}
 		} else if (at[w] != i) { at[w] = i, since[w] = now, used[w] = used_by(child[w]); continue; }
 		else if (used_by(child[w]) - used[w] < (w == MUSL && S->result[w][i].flags & ENDLESS ? limit / 1e4 : limit / 1e3) && now - since[w] < limit / 1e3 * 30) continue; /* the second is for a call that sleeps */
-		else S->result[w][i].flags |= LATE;
+		else late = 1;
 		if (gone) child[w] = 0;
-		stop(w);
+		status = stop(w);
+		if (late) {
+			/* Only now nobody else writes the flags. The worker may have ended, or gone on, before the signal came. */
+			S->result[w][i].flags |= LATE;
+			late = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL && state_of(w) == WORK
+				&& __atomic_load_n(&S->at[w], __ATOMIC_SEQ_CST) == i;
+		}
 		start(w);
-		at[w] = -1u, restarts++;
+		/* Expected is only a timeout inside the marked call of a documented endless input. */
+		if (w == MUSL && !(late && S->result[VELC][i].flags & S->result[w][i].flags & ENDLESS)) musl_interruptions++;
+		at[w] = -1u;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
 	}
@@ -157,7 +170,7 @@ static int verdict(unsigned i, char key[128])
 	else if (v->flags & LATE && (!(m->flags & LATE) || v->flags & ENDLESS)) snprintf(key, 128, "velc does not end");
 	else if (v->flags & UNCOMPARED) return 0;
 	else if (m->flags & DIED) snprintf(key, 128, "musl dies (signal %u)", m->signal);
-	else if (m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS) return 0;
+	else if (m->flags & LATE && !(v->flags & LATE) && v->flags & m->flags & ENDLESS) return 0;
 	else if (m->flags & LATE && !(v->flags & LATE)) snprintf(key, 128, "musl does not end");
 	else if (v->flags & LATE) return 0;
 	else if (v->size != m->size || v->rest != m->rest || memcmp(S->out[VELC][i], S->out[MUSL][i], v->size < OUTPUT_MAX ? v->size : OUTPUT_MAX)) {
@@ -376,7 +389,7 @@ static void look(struct input *batch, unsigned count, unsigned char *fresh)
 		const struct result *v = &S->result[VELC][i], *m = &S->result[MUSL][i];
 		bad += verdict(i, wrong[i]);
 		/* An input that takes musl the whole limit is not kept either. */
-		int waited = m->flags & LATE && !(v->flags & LATE) && v->flags & ENDLESS;
+		int waited = m->flags & LATE && !(v->flags & LATE) && v->flags & m->flags & ENDLESS;
 		if (v->flags & UNCOMPARED || waited) excluded[v->name]++;
 		died += !!(v->flags & DIED), late += !!(v->flags & m->flags & LATE);
 		if (fresh) fresh[i] = v->flags & FRESH && !(v->flags & (DIED | LATE)) && !waited && !*wrong[i];
@@ -574,7 +587,15 @@ int main(int argc, char **argv)
 		if (fclose(f)) fail("corpus.txt");
 	}
 	/* Let the workers end by themselves, so that one with counters writes them. */
-	for (int w = 0; w < 2; w++) if (child[w]) set_state(w, QUIT), waitpid(child[w], 0, 0), child[w] = 0;
+	for (int w = 0; w < 2; w++) if (child[w]) {
+		int status;
+		set_state(w, QUIT);
+		if (waitpid(child[w], &status, 0) < 0) fail("waitpid");
+		if (!WIFEXITED(status) || WEXITSTATUS(status)) {
+			fprintf(stderr, "engine: %s did not exit cleanly\n", program[w]);
+			return 2;
+		}
+	}
 	FILE *f = open_out("slowest.txt");
 	fprintf(f, "# velc takes %.1f times as long as musl: %.2f ms\n", slowest, slowest_time / 1e6);
 	save_bytes(f, slowest_input, slowest_size), putc('\n', f);
@@ -587,7 +608,8 @@ int main(int argc, char **argv)
 	if (fclose(f)) fail("counters");
 	fclose(findings);
 	printf("{\"executions\": %lu, \"seconds\": %.1f, \"edges\": %u, \"reached\": %u, \"reached_at_start\": %u, \"given\": %zu, \"grown\": %zu, \"corpus\": %zu, "
-		"\"velc_died\": %lu, \"late\": %lu, \"restarts\": %u, \"excluded\": {", executions, spent, S->edges, reached(), at_start, given, grown, corpus.count, died, late, restarts);
+		"\"velc_died\": %lu, \"late\": %lu, \"restarts\": %u, \"musl_interruptions\": %u, \"excluded\": {",
+		executions, spent, S->edges, reached(), at_start, given, grown, corpus.count, died, late, velc_starts - 1, musl_interruptions);
 	for (int i = 0; i < NAMES && S->names[i][0]; i++) printf("%s\"%s\": %lu", i ? ", " : "", S->names[i], excluded[i]);
 	printf("}, \"findings\": {");
 	for (unsigned i = 0; i < key_count; i++) printf("%s\"%s\": %lu", i ? ", " : "", keys[i].key, keys[i].count);

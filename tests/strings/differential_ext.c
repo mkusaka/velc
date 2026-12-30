@@ -28,6 +28,15 @@ static void str_exercise(struct extapi cand,struct extapi base) {
   char *a=page(),*b=page(),*l=page(),*r=page();
   locale_t loc=newlocale(LC_ALL_MASK,"C",NULL);
   if(!loc) fail("C locale");
+  // Overlapping suffixes share the terminator at the guard page. The first
+  // match can precede the needle itself, as in find(s,s+2).
+  char *s=at(a,6,1);
+  memcpy(s,"ababa",6);
+  static const signed char first[6][6]={
+      {0,1,0,1,0,0},{-1,1,2,1,2,1},{-1,-1,2,3,2,2},
+      {-1,-1,-1,3,4,3},{-1,-1,-1,-1,4,4},{-1,-1,-1,-1,-1,5}};
+  for(size_t i=0;i<=5;i++) for(size_t j=0;j<=5;j++)
+    CHECK(cand.find(s+i,s+j)==(first[i][j]<0?NULL:s+first[i][j]),5-i,5-j);
   size_t before=checks;
   for(size_t m=1;m<=33;m++) {
     char *s=at(a,97,1),*t=at(b,m,1);

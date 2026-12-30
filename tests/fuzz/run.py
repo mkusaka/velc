@@ -409,7 +409,9 @@ def main():
         report = reports[target] = build.start("fuzz" if args.command == "fuzz" else "replay", target, pair, out, args.seconds, saved(target))
         if args.command == "table":
             if report["restarts"]:
-                raise SystemExit(f"{target}: a worker ended early and its counters are lost; use a larger --limit")
+                raise SystemExit(f"{target}: velc restarted and its counters are lost")
+            if report["musl_interruptions"]:
+                raise SystemExit(f"{target}: unexpected musl interruption")
             names = {}
             for unit in TARGETS[target][0]:
                 names.update(functions(objects[unit]))
