@@ -66,7 +66,7 @@ jobs:
     if: ${{ !cancelled() && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
     name: aarch64 ${{ matrix.part }}
     # As for x86-64. Compare speed only between runs of one kind of machine.
-    runs-on: ${{ vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     strategy:
       fail-fast: false
