@@ -152,13 +152,13 @@ def main():
         errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
     # Exactly these rows are of units that have no checks and only forward to checked code.
-    rows = TESTS.read_text()
+    rows = TESTS.read_text().splitlines(keepends=True)
     for unit, checks in FORWARDS.items():
         row = f"{unit}\ttest\tpython3 tests/contracts/run.py --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200 {checks}\n"
-        if row not in rows or not set(checks.split()) <= exists.keys():
-            errors.append(f"{TESTS.name}: {unit}: does not run {checks}")
-        rows = rows.replace(row, "", 1)
-    with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run.py ", rows, re.M))
+        if rows.count(row) != 1 or not set(checks.split()) <= exists.keys():
+            errors.append(f"{TESTS.name}: {unit}: does not run {checks} once")
+        rows = [r for r in rows if r != row]
+    with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run.py ", "".join(rows), re.M))
     errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
     errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
     # A row whose places name no program would compare nothing.
