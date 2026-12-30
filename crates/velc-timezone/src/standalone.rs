@@ -806,12 +806,29 @@ fn unchanged(key:&[u8],value:Text<'_,u8>)->(same:bool)
         decreases key.len()-i
     {
         let new=*value.peek();
+        let byte=key[i];
         proof {
             assert(value.rest().len()==text.len()-i);
-            if i<text.len() {assert(new==text[i as int]);}
-            else {assert(new==0);}
+            if i<text.len() {assert(new!=0 && new==text[i as int]);}
+            else {assert(i==text.len() && new==0);}
         }
-        if new!=key[i] {return false;}
+        if new!=byte {
+            proof {
+                if i<text.len() {
+                    assert(key@[i as int]!=text[i as int]);
+                    assert(!(forall|k:int| 0<=k<text.len() ==> #[trigger] key@[k]==text[k]));
+                } else {
+                    assert(key@[text.len() as int]!=0);
+                }
+            }
+            return false;
+        }
+        proof {
+            if new==0 {
+                assert(i==text.len() && key@[text.len() as int]==0);
+                assert forall|k:int| 0<=k<text.len() implies #[trigger] key@[k]==text[k] by {};
+            }
+        }
         if new==0 {return i>0;}
         value.skip();
         proof { assert(value.rest() =~= text.skip(i as int+1)); }
