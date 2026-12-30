@@ -171,16 +171,16 @@ pub(super) struct Lock {
 pub(super) tracked struct Fresh<'a> {
     inv: &'a Shared,
     share: Share,
+    ghost tid: u32,
 }
 
 impl Fresh<'_> {
+    pub(super) closed spec fn number(self) -> u32 { self.tid }
+
     pub(super) closed spec fn opens(self, lock: &Lock) -> bool {
         of_unsigned(&lock.owner, self.inv, marked(), 128) && has(self.share, self.inv, owner())
     }
 }
-
-#[inline(always)]
-fn no_share<'a>() -> Tracked<Option<Fresh<'a>>> { Tracked(None) }
 
 impl Lock {
     /// Gets the free lock. The word had the value `seen` a moment ago.
@@ -202,7 +202,7 @@ impl Lock {
     #[inline(always)]
     fn own(&self, id: u32, seen: u32) -> (r: Tracked<Fresh<'_>>)
         requires 0 < id < 0x8000_0000,
-        ensures r@.opens(self),
+        ensures r@.opens(self), r@.number() == id,
     {
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
@@ -211,15 +211,48 @@ impl Lock {
             if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share)) } else { (false, Tracked(share)) };
         let Tracked(share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
         assert(share.id() == me && has(share, inv, owner()));
-        Tracked(Fresh { inv, share })
+        Tracked(Fresh { inv, share, tid: id })
     }
 
+    #[verifier::assume_unsupported_attributes]
+    #[unsafe(export_name = "__velc_stream_contended")]
+    fn contended(&self, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, nothing()),
+        ensures r@.id() == share.id(), has(r@, inv, owner()),
+    {
+        contend(&self.owner, id, Tracked(inv), Tracked(share))
+    }
+
+    /// The owner gives the lock back.
+    #[inline(always)]
+    fn free(&self, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, owner()),
+    {
+        let Tracked(_share) = give_back(&self.owner, Tracked(inv), Tracked(share));
+        assert(_share.id() == share.id() && has(_share, inv, nothing()));
+    }
+}
+}
+use velc_lock::threads::{MODE, ModeSample};
+
+use velc_lock::seen::Hand;
+
+verus! {
+#[inline(always)]
+fn no_share<'a>() -> Tracked<Option<Fresh<'a>>> { Tracked(None) }
+
+#[inline(always)]
+fn no_hand<'a>() -> Tracked<Option<&'a Hand>> { Tracked(None) }
+
+impl Lock {
     // The recursive path only recognizes a prior acquisition, so it returns no share.
     #[inline(always)]
-    fn acquire(&self) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
-        ensures r.0 == r.1@.is_some(), r.1@ matches Some(key) ==> key.opens(self),
+    fn acquire(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
+        ensures
+            r.0 == r.1@.is_some(),
+            r.1@ matches Some(key) ==> key.opens(self) && (hand matches Some(h) ==> key.number() == h.number()),
     {
-        let id = tid();
+        let id = tid_for(Tracked(hand));
         let previous = self.owner.load(Ordering::Relaxed);
         if owner_id(previous) == id {
             return (false, Tracked(None));
@@ -232,11 +265,13 @@ impl Lock {
     #[inline(never)]
     #[verifier::assume_unsupported_attributes]
     #[unsafe(export_name = "__velc_stream_enter")]
-    fn enter(&self) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
-        ensures r.0 == r.1@.is_some(), r.1@ matches Some(key) ==> key.opens(self),
+    fn enter(&self, Tracked(hand): Tracked<Option<&Hand>>) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
+        ensures
+            r.0 == r.1@.is_some(),
+            r.1@ matches Some(key) ==> key.opens(self) && (hand matches Some(h) ==> key.number() == h.number()),
     {
         note_threads();
-        self.acquire()
+        self.acquire(Tracked(hand))
     }
 
     /// Drop one level, reporting whether this was the last observed level.
@@ -267,29 +302,8 @@ impl Lock {
             self.free(Tracked(k.inv), Tracked(k.share));
         }
     }
-
-    #[verifier::assume_unsupported_attributes]
-    #[unsafe(export_name = "__velc_stream_contended")]
-    fn contended(&self, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, nothing()),
-        ensures r@.id() == share.id(), has(r@, inv, owner()),
-    {
-        contend(&self.owner, id, Tracked(inv), Tracked(share))
-    }
-
-    /// The owner gives the lock back.
-    #[inline(always)]
-    fn free(&self, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, owner()),
-    {
-        let Tracked(_share) = give_back(&self.owner, Tracked(inv), Tracked(share));
-        assert(_share.id() == share.id() && has(_share, inv, nothing()));
-    }
 }
-}
-use velc_lock::threads::{MODE, ModeSample};
 
-verus! {
 /// Sticky across close and fork: the child must also respect inherited locks.
 exec static SHARED: AtomicBool = AtomicBool::new(false);
 /// Before publishing a cookie, whose callbacks may start the first thread.
@@ -369,7 +383,7 @@ impl Lock {
     #[inline(always)]
     pub(super) fn manual(&self) -> bool {
         note_threads();
-        let new = self.acquire().0;
+        let new = self.acquire(no_hand()).0;
         if !new {
             while !self.increment() {
                 core::hint::spin_loop();
@@ -392,7 +406,7 @@ impl Lock {
         let (acquired, key) = if alone() {
             (false, no_share())
         } else {
-            self.enter()
+            self.enter(no_hand())
         };
         Guard {
             lock: self,
@@ -444,17 +458,26 @@ verus! {
 fn tid() -> (r: u32)
     ensures 0 < r <= ID_MASK,
 {
-    let cached = cached_tid();
+    tid_for(Tracked(None))
+}
+
+#[inline(always)]
+fn tid_for(Tracked(hand): Tracked<Option<&Hand>>) -> (r: u32)
+    ensures 0 < r <= ID_MASK, hand matches Some(h) ==> r == h.number(),
+{
+    let cached = cached_tid(Tracked(hand));
     if cached != 0 && cached <= ID_MASK {
         cached
     } else {
-        kernel_tid()
+        kernel_tid(Tracked(hand))
     }
 }
 
 #[verifier::external_body]
 #[inline(always)]
-fn cached_tid() -> u32 {
+fn cached_tid(Tracked(hand): Tracked<Option<&Hand>>) -> (r: u32)
+    ensures hand matches Some(h) ==> (0 < r <= ID_MASK ==> r == h.number()),
+{
     let cached: u32;
     // Same x86-64 TCB as velc runtime/thread: offset 48 is installed before
     // managed startup, CLONE_PARENT_SETTID, and refreshed on fork. My slot
@@ -477,8 +500,8 @@ fn cached_tid() -> u32 {
 #[verifier::external_body]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(export_name = "__velc_stream_kernel_tid")]
-fn kernel_tid() -> (r: u32)
-    ensures 0 < r < 0x4000_0000,
+fn kernel_tid(Tracked(hand): Tracked<Option<&Hand>>) -> (r: u32)
+    ensures 0 < r < 0x4000_0000, hand matches Some(h) ==> r == h.number(),
 {
     // Last-thread pthread_exit clears its cached slot before ordinary exit
     // invokes stdio, while the Linux task is still alive.
