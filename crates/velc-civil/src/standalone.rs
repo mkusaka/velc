@@ -1,6 +1,7 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::ffi::{c_char, c_int, c_long};
+use core::mem::MaybeUninit;
 use core::ptr::{addr_of_mut, null_mut};
 use vstd::{
     prelude::*,
@@ -682,6 +683,33 @@ fn format_time(tm: &DisplayTime) -> Option<[u8; 26]> {
     Some(b)
 }
 
+verus! {
+#[inline(always)]
+fn publish_time(s: [u8; 26], out: &mut [MaybeUninit<c_char>; 26]) -> (used: usize)
+    ensures
+        0 < used <= 26,
+        used < 26 ==> s[used as int - 1] == 0,
+        forall|j: int| 0 <= j < used - 1 ==> #[trigger] s[j] != 0,
+        forall|j: int| 0 <= j < 26 ==> (#[trigger] final(out)[j]).as_option() ==
+            if j < used { Some(s[j] as c_char) } else { old(out)[j].as_option() },
+{
+    let mut i = 0;
+    while i < 26
+        invariant i <= 26,
+            forall|j: int| 0 <= j < i ==> #[trigger] s[j] != 0,
+            forall|j: int| 0 <= j < 26 ==> (#[trigger] out[j]).as_option() ==
+                if j < i { Some(s[j] as c_char) } else { old(out)[j].as_option() },
+        decreases 26 - i,
+    {
+        let byte = s[i];
+        out[i] = MaybeUninit::new(byte as c_char);
+        i += 1;
+        if byte == 0 { return i; }
+    }
+    i
+}
+}
+
 /// # Safety
 /// tm is readable and buffer is writable for 26 nonoverlapping bytes.
 #[unsafe(no_mangle)]
@@ -702,13 +730,9 @@ pub unsafe extern "C" fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_
         overflow();
         return null_mut();
     };
-    // Copy exactly through the first terminator; leave the rest of a caller's short-year buffer alone.
-    for (i, byte) in s.into_iter().enumerate() {
-        unsafe { buf.add(i).write(byte as c_char) };
-        if byte == 0 {
-            break;
-        }
-    }
+    // SAFETY: the caller gives exclusive storage for 26 bytes, not necessarily initialized.
+    let out = unsafe { &mut *buf.cast::<[MaybeUninit<c_char>; 26]>() };
+    publish_time(s, out);
     buf
 }
 

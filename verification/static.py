@@ -195,8 +195,8 @@ units = {
                                   "validate_events upper_bound historical_wall_band"), "": ("wall_to_utc peek digit low32 next_digit number skip off alpha designation parse_rule parse rule_text "
                           "floor_pair month_start leap month_length compat_weekday target_month_day "
                           "rule_local selected year_of transition_year same_tz add_offset unchanged answer rule_year summer_east")}),
-    "civil": (28, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
-                        "two_digits in_tm_year normalized_secs write_year epoch_day month_of_ordinal "
+    "civil": (29, {"": ("floor_pair split_day clock_fields weekday month_parts weekday_index month_index "
+                        "two_digits in_tm_year normalized_secs write_year publish_time epoch_day month_of_ordinal "
                         "date_at decompose encode_fields fits_int32 legacy_year legacy_month __month_to_secs __year_to_secs")}),
     "fsmeta": (26, {"checks": ("raw_errno chown_number owner_arg needs_probe probe_success digit same_decimal "
                                "proc_fd fd_exec_retry fd_exec_errno nano timeval_pair timeval_unchecked utime_pair time_plan flush_number")}),

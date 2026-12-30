@@ -1838,6 +1838,7 @@ ROWS = [
     ("velc-os", "rng.rs", "rand_r", "*seed = next;", ""),
     ("dirfd", "directory.rs", "dirfd", "state::descriptor(d)", "d.pos"),
     ("dirfd", "directory.rs", "telldir", "state::position(d)", "d.end as i64"),
+    ("civil", "standalone.rs", "publish_time", "if byte == 0 { return i; }", "if byte == 1 { return i; }"),
     ("civil", "standalone.rs", "__year_to_secs", "if is_leap.addr() != 0", "if is_leap.addr() == 0"),
     ("civil", "standalone.rs", "__year_to_secs", "Tracked(slot.tracked_borrow_mut()), leap", "Tracked(slot.tracked_borrow_mut()), 0"),
     ("civil", "standalone.rs", "__year_to_secs", "None => 0,", "None => 1,"),
