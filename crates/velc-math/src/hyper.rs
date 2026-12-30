@@ -50,6 +50,10 @@ fn cosh_route(h:u32,f:bool)->(r:u8)
 {
     let (t,n,l)=if f {(0x39800000u32,0x3f317217u32,0x42b17217u32)}
                 else {(0x3e500000,0x3fe62e42,0x40862e42)};
+    #[cfg(target_arch = "x86_64")]
+    if !f {
+        return if h<n { if h<t {0} else {1} } else if h<l {2} else {3};
+    }
     if h>=l {3} else if h>=n {2} else if h>=t {1} else {0}
 }
 #[inline(always)]
@@ -148,6 +152,13 @@ pub fn cosh(x: f64, exp: impl FnOnce(f64) -> f64, expm1: impl FnOnce(f64) -> f64
         }
         1 => {
             let y = expm1(x);
+            #[cfg(target_arch = "x86_64")]
+            {
+                let square = m(y, y);
+                let sum = a(1.0, y);
+                a(1.0, d(square, a(sum, sum)))
+            }
+            #[cfg(target_arch = "aarch64")]
             a(1.0, d(m(y, y), m(2.0, a(1.0, y))))
         }
         2 => {
