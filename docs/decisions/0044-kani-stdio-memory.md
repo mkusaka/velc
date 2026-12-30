@@ -22,7 +22,8 @@ rights, kernel actions and the real errno and strerror are not checked.
 
 Run 52855176627 passed these six bodies and their controls on both CPUs.
 Its separate `reads::Stream::refuse` check failed in the tool's stub
-resolver; that check is not part of this suite. Run this bounded sweep from the
+resolver and was not adopted here; [0051](0051-kani-stream-refuse.md) repaired it
+and added it to the suite. Run this bounded sweep from the
 [workflow](../../.github/workflows/trusted.yml) by hand with the choice `stdio`,
 or by a push to a branch that begins with `work/pv-kani-` and ends in `-stdio`;
 a run that starts otherwise takes the core suite unless `stdio` is chosen.

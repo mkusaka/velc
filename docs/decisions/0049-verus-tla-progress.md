@@ -1,4 +1,6 @@
-# Temporal proofs over shipped synchronization steps
+# 0049: Temporal proofs over shipped synchronization steps
+
+**2026-12-31 · Adopted**
 
 The Verus invariants restrict individual atomic and futex operations. They
 do not by themselves imply that a pending operation makes progress. Keep

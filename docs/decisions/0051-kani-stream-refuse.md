@@ -1,4 +1,6 @@
-# Check the return from Stream::refuse
+# 0051: Check the return from Stream::refuse
+
+**2026-12-31 · Adopted**
 
 Run the shipped `Stream::refuse` and `streams::refuse` Rust bodies with
 Kani's default memory checks and `uninit-checks`. Construct one fresh
