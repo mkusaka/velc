@@ -17,7 +17,10 @@ static const char *marked[] = {
     "-infinity|!", "nan(payload)|!", "0|x.p2", "0x1|p-",
     /* Force the workspace and vary the radix point around a nine-digit cell. */
     "12.34567891e-241|!", "12.345678912e-241|!", "12.3456789123e-241|!",
-    "12345678e241|!", "123456789e241|!", "1234567891e241|!"
+    "12345678e241|!", "123456789e241|!", "1234567891e241|!",
+    /* A shared 17-digit quotient estimate, with opposite discarded tails. */
+    "1.00000000000000000000e-300|!", "1.00000000000000009999e-300|!",
+    "-9.99999999999999990000e300|!", "-9.99999999999999999999e300|!"
 };
 static const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 
