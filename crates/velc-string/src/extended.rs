@@ -145,41 +145,33 @@ pub unsafe extern "C" fn strtok_r(
     }
 }
 
+verus! {
+spec fn substring(hay: *const u8, h: Seq<u8>, n: Seq<u8>, binary: bool, r: *mut u8) -> bool {
+    exists |hit: Option<usize>| #[trigger] verified_find::answer(verified_find::text(h, false),
+        verified_find::text(verified_find::payload(n, binary), false), hit) &&
+        verified_scan::selected(hay as *mut u8, verified_scan::ByPointer { ptr: r, found: Ghost(hit) })
+}
+
 /// # Safety
 /// hay and needle are readable object representations of the specified sizes.
 /// The binary mode of the Two-Way scan treats embedded zero as ordinary data.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn memmem(
-    hay: *const c_void,
-    n: usize,
-    needle: *const c_void,
-    m: usize,
-) -> *mut c_void {
-    // SAFETY: the C precondition supplies bounded bytes or exact views
-    // extending up to and including the first nul of each string.
-    unsafe {
-        super::verified_find::find(
-            hay.cast(),
-            needle.cast(),
-            n,
-            m,
-            false,
-            true,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .ptr
-        .cast()
+unsafe extern "C" fn memmem(hay: *const c_void, n: usize, needle: *const c_void, m: usize,
+    Tracked(mh): Tracked<&Extent<u8>>, Ghost(h): Ghost<Seq<u8>>,
+    Tracked(mn): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_void)
+    requires mh.shows(hay as *const u8, h), mn.shows(needle as *const u8, v), h.len() == n, v.len() == m,
+    ensures substring(hay as *const u8, h, v, true, r as *mut u8),
+{
+    let found = unsafe { verified_find::find(hay as *const u8, needle as *const u8, n, m,
+        false, true, Tracked(mh), Ghost(h), Tracked(mn), Ghost(v)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(found.ptr as *mut c_void as *mut u8 == found.ptr);
+        assert(substring(hay as *const u8, h, v, true, found.ptr));
     }
-}
-
-verus! {
-spec fn substring(hay: *const c_char, h: Seq<u8>, n: Seq<u8>, r: *mut c_char) -> bool {
-    exists |hit: Option<usize>| #[trigger] verified_find::answer(verified_find::text(h, false),
-        verified_find::text(verified_find::payload(n, false), false), hit) &&
-        verified_scan::selected(hay as *mut u8, verified_scan::ByPointer { ptr: r as *mut u8, found: Ghost(hit) })
+    found.ptr as *mut c_void
 }
 
 /// # Safety
@@ -193,14 +185,14 @@ unsafe extern "C" fn strstr(hay: *const c_char, needle: *const c_char,
     Tracked(mn): Tracked<&Extent<u8>>, Ghost(n): Ghost<Seq<u8>>) -> (r: *mut c_char)
     requires mh.shows(hay as *const u8, h), mn.shows(needle as *const u8, n),
         verified_find::zview(h), verified_find::zview(n), h.len() <= usize::MAX, n.len() <= usize::MAX,
-    ensures substring(hay, h, n, r),
+    ensures substring(hay as *const u8, h, n, false, r as *mut u8),
 {
     let found = unsafe { verified_find::find(hay as *const u8, needle as *const u8, 0, 0,
         false, false, Tracked(mh), Ghost(h), Tracked(mn), Ghost(n)) };
     proof {
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
         assert(found.ptr as *mut c_char as *mut u8 == found.ptr);
-        assert(substring(hay, h, n, found.ptr as *mut c_char));
+        assert(substring(hay as *const u8, h, n, false, found.ptr));
     }
     found.ptr as *mut c_char
 }

@@ -5,13 +5,14 @@ use crate::pbt::*;
 check!(mutex_word, 5000, |d| {
     let held = AtomicU32::new(d.number() as u32);
     ensure!(address(&held) == core::ptr::from_ref(&held).addr());
-    let mut m = crate::robust::wait_robust::mutex(0);
+    let kind = [0, 1, 2, 128, 129, 130][d.size(0, 5)];
+    let mut m = crate::robust::wait_robust::mutex(kind);
     let old = d.number() as u32;
     let count = d.number() as u32;
     m.held.store(old, Relaxed);
     m.waiters.store(count, Relaxed);
     ensure!(swap_at(&raw mut m, Release, tracked(), tracked(), tracked()) == old);
-    ensure!(m.held.load(Relaxed) == 0 && m.waiters.load(Relaxed) == count);
+    ensure!(m.kind == kind && m.held.load(Relaxed) == 0 && m.waiters.load(Relaxed) == count);
     let me = thread();
     const GETTID: i64 = if cfg!(target_arch = "aarch64") { 178 } else { 186 };
     ensure!(0 < me && me < 0x4000_0000 && me as i64 == c::syscall(GETTID));

@@ -43,6 +43,19 @@ int main(int argc, char **argv)
 			if (*p) (void)!symlink(p, name);
 		}
 	}
+	/* Cross the short result boundary both in the walk and on adding cwd. */
+	for (size_t n = 126; n <= 129; n++) {
+		memcpy(p, "a/", 2);
+		memset(p + 2, 'x', n - 2);
+		p[n] = 0;
+		if (mkdir(p, 0755) || !realpath(p, out) || strncmp(out, root, skip)
+		    || out[skip] != '/' || strcmp(out + skip + 1, p)) return 3;
+		if (symlink(p, "long-link")) return 4;
+		char *r = realpath("long-link/..", 0);
+		if (!r || strncmp(r, root, skip) || strcmp(r + skip, "/a")) return 5;
+		free(r);
+		if (unlink("long-link") || rmdir(p)) return 6;
+	}
 	unsigned good = 0;
 	for (unsigned long i = 0; i < strtoul(argv[2], 0, 10); i++) {
 		if (chdir(root) || chdir(dirs[next(7)])) return 2;

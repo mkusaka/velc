@@ -23,6 +23,10 @@ fn regions(h:u32,sg:bool,short:bool,complement:bool)->(r:u8)
    let (inf,small,tiny,tinyc,quarter,mid,end)=if short
      {(0x7f800000u32,0x3f580000u32,0x31800000u32,0x23800000u32,0x3e800000u32,0x40c00000u32,0x41e00000u32)}
    else {(0x7ff00000u32,0x3feb0000u32,0x3e300000u32,0x3c700000u32,0x3fd00000u32,0x40180000u32,0x403c0000u32)};
+   #[cfg(target_arch = "x86_64")]
+   if complement && !short && h>=end {
+      return if h>=inf {0} else {5};
+   }
    if h>=inf {0}
    else if h<small {
       if h<(if complement{tinyc}else{tiny}) {1}
@@ -139,7 +143,9 @@ fn near64(x: f64) -> f64 {
         ),
     )
 }
-#[inline(always)]
+// Outline the x86-64 tail to save size without adding a call on Arm's faster tails.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 fn tail64(b: u64, h: u32) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
     let x = f64::from_bits(b & 0x7fffffffffffffff);
