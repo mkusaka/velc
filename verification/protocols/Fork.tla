@@ -15,6 +15,7 @@ VARIABLE
               prepare: Seq(Int), after: Seq(Int)}; *)
     s
 
+\* @type: Seq(Str);
 Gates == <<"ldso", "registry", "keys", "exit", "gettext", "random", "namedsem",
            "stdio", "syslog", "timezone", "mntent", "locale", "allocator">>
 N == Len(Gates)
