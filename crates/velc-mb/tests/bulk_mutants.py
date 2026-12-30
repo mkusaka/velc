@@ -12,7 +12,8 @@ if __name__ == "__main__":
     ]
     if platform.machine() == "x86_64":
         mutants.ROWS += [
-            ("mb", "lib.rs", "run_bytes", "if c==0 {break;}", "if c==0 && i!=0 {break;}"),
+            ("mb", "lib.rs", "run_bytes", "if c==0 {return i;}", "if c==0 || c==255 {return i;}"),
+            ("mb", "lib.rs", "run_bytes", "to.set(from+i,unit(c) as i32);", "to.set(from+i,c as i32);"),
             ("mb", "lib.rs", "ascii4", "if d==0||d>=128", "if d==0"),
             ("mb", "lib.rs", "ascii4", "to.set(at+1,b as i32);", "to.set(at+1,a as i32);"),
         ]

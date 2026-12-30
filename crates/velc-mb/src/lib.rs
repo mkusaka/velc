@@ -71,11 +71,10 @@ fn utf_width(c:u32)->(r:usize)
     if c<128{1}else if c<2048{2}else if !scalar(c){0}else if c<=0xffff{3}else{4}
 }
 /// The character of a byte in the C locale.
-#[cfg(target_arch = "aarch64")]
 pub(super) open spec fn unit_of(c:u8)->i32 {if c<128 {c as i32} else {(0xdf00+c) as i32}}
 #[inline(always)]
 fn unit(c:u8)->(r:u32)
-    ensures r==if c<128 {c as int}else {0xdf00int+c as int}
+    ensures r==if c<128 {c as int}else {0xdf00int+c as int},r as i32==unit_of(c),
 {if c<128{c as u32}else{0xdf00+c as u32}}
 #[inline(always)]
 fn ascii_back(c:u32)->(r:Option<u8>)
@@ -356,21 +355,26 @@ fn ascii4<const COUNTING:bool>(to:&mut Room<'_,i32>,at:usize,src:&Span<'_,u8>,i:
 fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize)->(used:usize)
     requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
     ensures used<=bytes,used<=src.rest().len(),used<=room,
+        used==bytes || used==room || used==src.rest().len(),
         filled(final(to).all(),old(to).all(),from as int,if COUNTING {0} else {used as int}),
+        !COUNTING ==> forall|k:int| 0<=k<used ==> #[trigger] final(to).all()[from+k]==
+            MemContents::Init(unit_of(src.rest()[k])),
 {
     proof {src.limits();to.fits();}
     let cap=if bytes<room {bytes} else {room};
     let ghost first=to.all();
     let mut i=0;
     while i<cap
-        invariant reaches(*src,bytes),src.rest().len()<=src.left(),cap<=bytes,cap<=room,
+        invariant reaches(*src,bytes),src.rest().len()<=src.left(),cap==bytes || cap==room,cap<=bytes,cap<=room,
             i<=cap,i<=src.rest().len(),first==old(to).all(),
             !COUNTING ==> from+room<=to.all().len()<=usize::MAX,
             filled(to.all(),first,from as int,if COUNTING {0} else {i as int}),
+            !COUNTING ==> forall|k:int| 0<=k<i ==> #[trigger] to.all()[from+k]==
+                MemContents::Init(unit_of(src.rest()[k])),
         decreases cap-i,
     {
         let c=src.item(i);
-        if c==0 {break;}
+        if c==0 {return i;}
         if !COUNTING {
             to.set(from+i,unit(c) as i32);
         }
@@ -411,7 +415,7 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
         if c<128||!utf {
             // Do not retry blocks at every ASCII separator in mixed input.
             #[cfg(target_arch = "x86_64")]
-            if used==made&&bytes-used>=4&&room-made>=4
+            if utf&&used==made&&bytes-used>=4&&room-made>=4
                 && ascii4::<COUNTING>(to,if COUNTING {0} else {from+made},src,used,Ghost(bytes),c) {
                 used+=4;
                 made+=4;
