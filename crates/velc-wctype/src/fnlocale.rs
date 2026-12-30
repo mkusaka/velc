@@ -281,7 +281,18 @@ fn simple_range(p: &[u8], c: i32, f: i32) -> (r: Option<bool>)
     let hit = in_codepoint_range(c, lo as i32, hi as i32) || in_codepoint_range(f, lo as i32, hi as i32);
     Some(hit != invert)
 }
+
+#[inline(always)]
+fn named_input(p: &[u8], j: usize) -> (name: &[u8])
+    ensures name@ == if 6 <= j <= p.len() { p@.subrange(3, j as int - 3) } else { Seq::<u8>::empty() },
+{
+    if j < 6 || j > p.len() { return &[]; }
+    let name = caller::tail(caller::head(p, j - 3), 3);
+    assert(name@ =~= p@.subrange(3, j as int - 3));
+    name
 }
+}
+#[inline(never)]
 fn class(p: &[u8], c: i32, f: i32) -> bool {
     if p.len() > 15 {
         return false;
@@ -292,10 +303,7 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
 #[inline(never)]
-fn set(p: &[u8], c: i32, f: i32, named: bool) -> bool {
-    if named {
-        return class(p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]), c, f);
-    }
+fn set(p: &[u8], c: i32, f: i32) -> bool {
     if let Some(hit) = simple_range(p, c, f) {
         return hit;
     }
@@ -354,14 +362,15 @@ fn direct_literal(w: i32, c: i32, folding: bool) -> (r: Option<bool>)
 }
 }
 #[inline(always)]
-fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
+fn accepts(k: Key, p: &[u8], j: usize, c: i32, flags: i32) -> bool {
     match k {
         Key::One => true,
         Key::Literal(w) => match direct_literal(w, c, flags & FOLD != 0) {
             Some(r) => r,
             None => w == fold(c, flags),
         },
-        Key::Set | Key::NamedClass => set(p, c, fold(c, flags), k == Key::NamedClass),
+        Key::Set => set(p.get(..j).unwrap_or(&[]), c, fold(c, flags)),
+        Key::NamedClass => class(named_input(p, j), c, fold(c, flags)),
         _ => false,
     }
 }
@@ -421,7 +430,7 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if c <= 0 {
             return k == Key::Stop;
         }
-        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
+        if !accepts(k, p, j, c, flags) {
             return false;
         }
         p = p.get(j..).unwrap_or(&[]);
@@ -442,7 +451,7 @@ fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
         if c == 0 {
             return Err(());
         }
-        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
+        if !accepts(k, p, j, c, flags) {
             return Ok(None);
         }
         pos += n;
@@ -473,7 +482,7 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if c <= 0 {
             return k == Key::Stop;
         }
-        if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
+        if !accepts(k, p, j, c, flags) {
             return false;
         }
         p = p.get(j..).unwrap_or(&[]);

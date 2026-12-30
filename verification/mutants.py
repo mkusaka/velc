@@ -1826,6 +1826,7 @@ ROWS = [
     ("wctype", "fnlocale.rs", "direct_literal", "if w == c { return Some(true); }", "if w != c { return Some(true); }"),
     ("wctype", "fnlocale.rs", "fold_row", "if up == c", "if up != c"),
     ("wctype", "fnlocale.rs", "input_views", "caller::pointing(s as *mut u8),", ""),
+    ("wctype", "fnlocale.rs", "named_input", "caller::head(p, j - 3)", "caller::head(p, j - 2)"),
     ("wctype", "fnlocale.rs", "special", "== b']' { return Some((k, j)); }", "== b'[' { return Some((k, j)); }"),
     ("wctype", "fnlocale.rs", "set_end", "i == 1 && kind == b':'", "i == 1 && kind == b'.'"),
     ("wctype", "fnlocale.rs", "set_end", "} else {\n            i += 1;\n        }", "} else {\n            i += 0;\n        }"),
