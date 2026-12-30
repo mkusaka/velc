@@ -107,6 +107,12 @@ def sizes():
         names = {r['function'] for r in csv.DictReader(f, delimiter='\t') if r['arch'] == arch}
     static = set((root/'abi/musl/static.txt').read_text().split())
     assert static <= names
+    for lib in libs:
+        archive = next(lib / a for a in ('libc.a', 'libvelc.a') if (lib / a).exists())
+        exports = {line.split()[-1] for line in run('nm', '-g', '--defined-only', archive).splitlines()
+                   if len(line.split()) >= 3}
+        print('ABSENT', archive.name, *sorted(names-exports))
+        static &= exports
     print('NOT_STATIC', *sorted(names-static))
     ranking = []
     for name in [''] + sorted(static):
