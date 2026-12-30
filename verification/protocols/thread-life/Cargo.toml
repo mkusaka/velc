@@ -1,0 +1,8 @@
+[package]
+name = "velc-thread-life-model"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+stateright = "=0.31.0"

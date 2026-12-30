@@ -1,0 +1,167 @@
+# Proving a change in velc
+
+Start with the executing function and the property you need. A second check of
+that same function is useful when it tests a different assumption. Neither a
+passing test nor membership in a verified object proves a C entry. See the
+[decision](decisions/0001-use-several-proof-tools.md), the [assurance inventory](../verification/README.md)
+and the [assumptions](assumptions.md).
+
+## Which tool answers which question?
+
+| Tool | Ask it | Limit in this tree |
+|---|---|---|
+| Verus | Does this body meet its contract for every permitted input? Are accesses, writes and termination justified? Does an atomic step preserve the invariant? | Only participating code; caller rights, external bodies, the machine and kernel model remain premises. |
+| verus-tla | Does a modeled protocol make progress under stated fairness? | The five models reuse shipped transition definitions; progress of the model is not termination of the C call. |
+| Kani | Do the shipped Rust and an independent oracle agree over the harness domain, including paths outside Verus? | The larger harnesses run on AArch64 in the full workflow; [trusted leaves](../.github/workflows/trusted.yml) run on both CPUs ([0043](decisions/0043-kani-trusted-leaves.md), [0045](decisions/0045-x86-comparison-masks.md)), those of stdio on demand ([0044](decisions/0044-kani-stdio-memory.md)). State input sizes, unwind bounds, stubs and target; do not generalize a bounded result. |
+| loom | Can the modeled threads violate an ordering or handoff property? | Two or three threads, often with preemption bounds; it treats `SeqCst` as `AcqRel` here. No claim that every shipped order is necessary. |
+| Python litmus search | Does a small memory-model program contradict an ordering assumption? | Enumerates the documented programs and executions, not arbitrary programs or the Linux implementation. |
+
+These checks are in the tree too, each with a narrow scope. The records give
+their controls and costs.
+
+| Tool | Ask it | Entry point and scope | When it runs |
+|---|---|---|---|
+| TLC (TLA+) | Can a composition over several objects and the kernel break a protocol invariant? | [`check.py`](../verification/protocols/check.py): fork across the gates of the library, and the life of a condition across a broadcast; hand-written models, not refinements ([0037](decisions/0037-protocol-model-checkers.md)). The [replay of fork](../tests/protocol/replay.py) and the [replay of the condition](../tests/protocol/condition-trace.py) run selected witnesses, not the whole search, against the built library | Models: pushes to `main`, `check/**` and work branches of the models, and pull requests ([workflow](../.github/workflows/protocols.yml)). Replays: in the test jobs of both CPUs |
+| Stateright | Can a protocol with typed phases and payloads reach a bad state? | [`thread-life/`](../verification/protocols/thread-life/README.md): creator, worker, disposer and kernel exit over two generations; one schedule is [replayed](../tests/protocol/replay.py); same limits ([0042](decisions/0042-thread-lifetime-state-search.md)) | As TLC |
+| Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)) | Pushes to `main` and a work branch, and pull requests to `main`, that touch the paths listed in the [workflow](../.github/workflows/second-proof.yml) (the crate, the proof, the toolchain) |
+| Alive2 | Does LLVM's optimized IR refine its input? | [`verification/alive2-arm.sh`](../verification/alive2-arm.sh): three loop-free ctype functions on AArch64; not MIR, not the assembly ([0040](decisions/0040-alive2-ctype.md)) | On demand |
+| Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): the two `rt_sigreturn` restorers and `strlen` on x86-64 ([0036](decisions/0036-assembly-byte-model.md)) | On demand |
+| Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)) | On demand |
+
+The following are still trial questions, not checks of this tree. When a trial
+lands, move its row up with a checked-in entry point, scope, negative control
+and cost. Prefer an upstream release pinned with a checked digest; read
+that version's documentation and check its license. A proof tool or harness
+must not add code to a shipped object. The [herd7 spot checks](weak-memory.md#how-far-the-test-goes)
+are historical evidence, not a repository herd7 runner.
+
+| Candidate | Ask it |
+|---|---|
+| Shuttle | Can longer or larger sampled schedules break protocol logic under sequential consistency? |
+| GenMC | Does bounded exploration under the selected weak-memory model find an execution missed by loom? |
+| herd7 | Does the chosen architecture model allow this litmus outcome for the emitted instruction sequence? |
+| Miri | Does executed unsafe Rust violate the interpreter's aliasing, provenance, initialization or race rules? |
+| Aeneas and Lean | Can a larger kernel than Prusti takes be extracted and proved? An extraction alone proves nothing. |
+| cvc5 | Can a second solver discharge the same obligations? This does not independently validate their encoding. |
+| Gappa | Does a numeric kernel meet a stated rounding-error bound under the chosen domains and rounding model? |
+
+## Order of work
+
+1. **Specify the C behavior first.** Read the relevant C and POSIX clauses and
+   the musl 1.2.6 implementation. Separate guarantees, unspecified behavior,
+   caller obligations and any [recorded difference](porting/musl-differences.tsv).
+   Include error paths and target-specific behavior. Write an oracle independent
+   of the implementation where possible.
+2. **Start at the raw entry.** Put the entry in `verus!` where supported. Require
+   only storage and rights the C interface promises, only on the branches that
+   need them. A NUL-terminated string is not a readable maximum-size buffer;
+   a zero-length operation must not borrow bytes it does not access. Keep any
+   extra condition at the internal helper and prove it from the entry, or
+   explicitly narrow the checked claim without narrowing the C API. For
+   cross-unit calls check `linked!` and `defined!` against the same contract.
+3. **Prove the loop and its end.** Track the processed prefix, the remaining
+   readable or writable range, the result so far and the untouched frame.
+   Supply a decreasing measure for loops whose termination you claim. Name
+   approved open-ended loops and why they can continue (for example, the
+   resolver's receive loop under [I5](assumptions.md#what-comes-from-c-callers-files-and-the-network)).
+   For a blocking protocol, distinguish safety and wakeup debt from progress
+   under fairness. Do not prove a call ends by assuming the kernel lets it.
+4. **Make a wrong version fail.** Check the original passes, then change one
+   behavior or claim. Require the intended diagnostic, including a specific
+   ownership or lifetime error if compilation is meant to reject it. An unrelated
+   parse, type, resource or precondition failure does not count. Check that
+   the disputed path is reachable; a contradictory precondition can make a
+   theorem vacuous. Record the bound and failure reason.
+5. **Claim precisely what is checked.** The x86-64 build checks every anchor
+   in [coverage.json](../verification/coverage.json) against its own Verus
+   reports. Use live x86-64 anchors there; for AArch64-only proofs use the native
+   reports and [per-target proof map](porting/proof-map.tsv), not an anchor
+   missing from x86-64. Check the [entry table](porting/entries.tsv) against
+   emitted objects. Claim the established property, not the entire function;
+   bounded and sampled results are separate evidence.
+6. **Expose and review trust.** Identify the leaf, exact contract and reason
+   in the hand-reviewed [trust annotations](porting/trust-annotations.tsv);
+   see the [annotation keys and digests](../tools/ledger/README.md#annotations).
+   The ledger and its summaries are generated from inputs including those
+   annotations. Inspect `--changes`; pins change only after review of the
+   source and candidate manifest. Do not hand-edit derived tables or refresh
+   pins to silence a gate.
+
+## Patterns to copy
+
+- [Wide memory entries](../crates/velc-c/src/wchar.rs) and [their implementation](../crates/velc-bytes/src/wmem.rs):
+  check the extent before borrowing a `Cells` view. `first` relates the cursor
+  to the already-searched prefix and decreases `n-i`; `cmp` distinguishes the
+  targets' ordering. The C storage association still needs caller trust.
+- [Two-Way matching](../crates/velc-string/src/verified_find.rs): prove the
+  eliminated candidates and safe forward jumps before claiming the first match;
+  byte windows and NUL-terminated views are not interchangeable.
+- [Linked contracts](../crates/velc-base/src/contracts.rs): share type, ABI and
+  contract across objects; use erased `Tracked` rights, not a second executable
+  wrapper. The build checks the edges the individual compilers cannot see.
+- [Semaphore steps](../crates/velc-sem/src) and [progress](../verification/liveness/sem.rs):
+  check atomic transitions with the invariant and reuse the transitions in the
+  model. [History](../crates/velc-lock/src/history.rs) is the corresponding pattern
+  for locks. Name the futex and scheduler premises separately.
+
+## Review traps
+
+| Trap | Check before requesting review |
+|---|---|
+| The contract asks for more memory than C grants. | Check empty, short, early-stop and failure paths against the C extent, not the helper's convenient extent. |
+| One CPU's proof gets credit on both. | Trace target selection and `cfg` through the *native* entry; name the architectures separately. |
+| An anchor exists but the entry cannot reach it. | Trace the real call path, including aliases and alternate branches; a name in a verified object is not enough. |
+| The wrong version is rejected for another reason. | Read the verifier location and diagnostic and independently check that the positive variant passes. |
+| An index guard leaves a panic path in the object. | Check the emitted dependencies too; a proven range or source guard alone does not remove a compiler-emitted panic edge. |
+| A step is credited as an aggregate output proof. | Relate all steps to the final result and track the frame, or claim only that step. |
+
+## Commands and cost
+
+From the repository root, the Python litmus check needs no verifier. The
+boundary commands inspect trust (the second writes a **candidate**, not pins).
+Check expected source changes even if the pin check rejects an unreviewed edit.
+
+```sh
+python3 verification/weak/litmus.py
+python3 verification/boundary.py --changes
+python3 verification/boundary.py --preview > review-candidate.json
+```
+
+On native Linux x86-64, after [bootstrap and references](../README.md#build-and-check):
+
+```sh
+source tools/env.sh
+python3 verification/mutants.py core
+make check
+make evidence
+```
+
+On native Linux AArch64, use the work, references and verifier directories from
+[the AArch64 setup](aarch64.md#build-and-check), which assigns `WORK`, `REFS`
+and `VERUS`. `verify` runs the maps and proofs, including
+liveness, loom and the litmus and view checks. `bounded` is Kani and needs the
+bounded references. Build first for the object-based checks.
+
+```sh
+tools/aarch64/check.sh "$WORK" "$REFS" "$VERUS" build verify bounded
+```
+
+For a focused Actions run from a pushed `work/*` branch:
+
+```sh
+bash tools/lab/run.sh x86_64 mutants core
+bash tools/lab/run.sh aarch64 bounded wait::queue_keeps_the_order
+bash tools/lab/run.sh aarch64 orders mutex2
+```
+
+The named loom test runs only the positive case; omit `mutex2` to run the
+orders suite with its wrong versions. These are work checks, not release evidence. The [full workflow](../.github/workflows/ci.yml)
+runs separate verify, mutant and test jobs and the AArch64 bounded job. In
+[run 52839832776](https://github.com/mkusaka/velc/actions/runs/52839832776),
+x86-64 verify took about 7½ minutes, AArch64 verify about 12 minutes, and
+AArch64 bounded about 18 minutes (job elapsed times, not per-function budgets).
+The default Python litmus search takes seconds; its `--long` sweep is documented
+as about half an hour. Some [long Kani harnesses](../verification/README.md#bounded-checks)
+can take up to an hour each. Measure new checks on four cores: keep added
+push-time work under five minutes, move longer sweeps off the push path, and
+report scope, controls and measured cost with the result.

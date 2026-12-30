@@ -116,6 +116,8 @@ static void raw(const void *bytes, size_t n)
 	struct result *r = &S->result[side][now];
 	const unsigned char *b = bytes;
 	size_t kept = r->size < OUTPUT_MAX ? OUTPUT_MAX - r->size : 0;
+	/* The result of the marked call is here, so musl has no excuse from now on. */
+	if (side == MUSL) r->flags &= ~ENDLESS;
 	if (kept > n) kept = n;
 	if (kept) memcpy(S->out[side][now] + r->size, b, kept);
 	for (size_t i = kept; i < n; i++) r->rest = (r->rest ^ b[i]) * 1099511628211u;
