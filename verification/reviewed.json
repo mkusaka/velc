@@ -3160,7 +3160,7 @@
       "basename",
       "dirname"
     ],
-    "sha256": "b48b37855b4f382777aa3a706d10a6bd7486b209cccf5d35616546feb1877fc3"
+    "sha256": "cd9d76e5bc1545fe09ce89a1316eb73d99fa5c076a92f0770be2c3fcd52819fb"
   },
   "crates/velc-pleval/src/grammar.rs": {
     "sha256": "9376a433bce966cdafa54cd74d96a6d0f4d7579bde47b431308006f9a7f882e9"
@@ -3874,7 +3874,7 @@
       "vsnprintf",
       "vsprintf"
     ],
-    "sha256": "d06df0776e0d869ae1493c68d59055c9d928d4850f408152d804cde2cd093f66"
+    "sha256": "404b677727d3592a5649b94e6fc411a084a1b159b538edbff8cb6f0fc417b201"
   },
   "crates/velc-stdio/src/stdio_ext.rs": {
     "sha256": "fac30d1c9cc1694a8adb9138d44e4bdd5bb077b102de80909a6a948eeef9d1a1"
@@ -4028,7 +4028,7 @@
       "observe",
       "quiet_marks"
     ],
-    "sha256": "76d2411e6bdc790c2539206ecee153b2ee917ed0e9192c5f03922adde5f575fa"
+    "sha256": "6e1cd3773f4888ad4a750bc73701e67886d67b46a8a3668618c4dd7dde6235ae"
   },
   "crates/velc-string/src/lib.rs": {
     "erased_view_construction_sites": 22,
@@ -7508,7 +7508,7 @@
     "sha256": "19ced4b0a21612fd46c45d5f0ffcd84f0d8d45dfef8035ebfeec240ac75c11dd"
   },
   "tests/s92r-cookie/boundary.c": {
-    "sha256": "d04a9582c827056285414f5955b0afaaa4d338bd49a4647601a0729d85714765"
+    "sha256": "16db061adb1d751bff4f6ac2cb9e3a99a5e85083bb81fbec3465c4f73d1c69e3"
   },
   "tests/s92r-cookie/check.sh": {
     "sha256": "08b7d40600bcbd32471eb15cfb5d099b02506ec1f3e21388424c947e02d62d22"
@@ -8166,6 +8166,9 @@
   },
   "tests/strftime/smoke.c": {
     "sha256": "8b7262c950416c40008390f4b2a000e77ba7186fed0fcd23b1b96e04b97f11bf"
+  },
+  "tests/strings/differential_ext.c": {
+    "sha256": "ca302e3dc6cba652cf66c6c35a4f9467e4f5a80eeb49367dd63c5763caf2df6e"
   },
   "tests/strptime/abi.py": {
     "sha256": "cbeb8456da403cde9c3946451a47e6628314ba66086488cd130c7d28bb8b6845"
@@ -9206,7 +9209,7 @@
     "sha256": "059e39dbaf3b3a26f169a9cea873530da542e459c398abce25a2e7990e8c06d6"
   },
   "verification/boundary.py": {
-    "sha256": "798bba4d9083c5e539c0b9ac2048624fe5d5eb110254119f44785abd239c8997"
+    "sha256": "8e099ca7ba0f56542515eec86d9893ee3c8216694f2197528aa344b5a970b403"
   },
   "verification/bounded.py": {
     "sha256": "0c7bd4f99a13d7713f0020378bd685bc68a179a6809d0e62016e170bfdce7cfa"
@@ -9371,7 +9374,7 @@
     "sha256": "974bc105f162f54917c0ef034ab7015e5302e88317718f0ee76ff86a0a4be4d9"
   },
   "verification/coverage.py": {
-    "sha256": "b0915a37e2a8b1c92f3f316a177268b9195b47c3fc0a2d75526458367ddb471f"
+    "sha256": "b9f2571b4a96c3d2cc32cfae142fd33f23e84d37193e61e4dac6ed443d34e0fe"
   },
   "verification/entries.py": {
     "sha256": "aa8eb3bafcae4baa36464abf513f9573a5df28e81114496a87f1b68b0866adf1"
@@ -9398,7 +9401,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "50f94f60331c8a07e4ea231d5126d87c89576bb7b8583399f21ac3527d887c19"
+    "sha256": "9a3e645dc0428f9e3fa1c2cb8cd850358b34940c00500d86ca02ff536f46a3db"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
