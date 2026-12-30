@@ -1635,10 +1635,11 @@ ROWS = [
     ("search", "table.rs", "grow", "Table { entries: to, len: new, used }", "Table { entries: to, len, used }"),
     ("search", "table.rs", "grow", "locate(to, new, k, hashed,", "locate(to, new, k, 0,"),
     ("search", "table.rs", "hash", "let mut h = 0;", "let mut h = 1;"),
+    ("search", "table.rs", "same", "let y = b.char_at(i);", "let y = b.char_at(0);"),
     ("search", "table.rs", "find", "key(item.key, Tracked(&lent))", "key(item.data as Key, Tracked(&lent))"),
     # The bytes of a key are used longer than the program lends them, or taken for those of a
     # later key at the same place, or the table keeps a key that nobody gave it.
-    ("search", "table.rs", None, "", """fn forever(p: Key, Tracked(lent): Tracked<&Lent>) -> (r: &'static [u8])
+    ("search", "table.rs", None, "", """fn forever(p: Key, Tracked(lent): Tracked<&Lent>) -> (r: Text<'static, u8>)
     requires lent.at() == p,
 {
     key(p, Tracked(lent))
@@ -1646,8 +1647,8 @@ ROWS = [
     ("search", "table.rs", None, "", """fn changed(p: Key, Tracked(first): Tracked<&Lent>, Tracked(next): Tracked<&Lent>)
     requires first.at() == p, next.at() == p,
 {
-    let a = hash(key(p, Tracked(first)));
-    let b = hash(key(p, Tracked(next)));
+    let a = hash(&key(p, Tracked(first)));
+    let b = hash(&key(p, Tracked(next)));
     assert(a == b);
 }"""),
     ("search", "table.rs", "find", "            added(a, a, i, x);\n            own.keys.enter(lent, x);\n", "            added(a, a, i, x);\n"),

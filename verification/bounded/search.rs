@@ -1,6 +1,5 @@
 //! The queues and the hash table of `<search.h>`.
 use super::*;
-use core::ffi::c_char;
 use vstd::prelude::Tracked;
 
 const ITEMS: usize = 3;
@@ -69,18 +68,6 @@ fn queue_links() {
 
 fn no_error(_: i32) {}
 
-/// `table::key` without the `strlen` of the C library, which Kani does not have.
-fn bytes_of<'a>(p: *mut c_char, _lent: Tracked<&'a table::Lent>) -> &'a [u8] {
-    let mut n = 0;
-    // SAFETY: a string of the harness.
-    unsafe {
-        while *p.add(n) != 0 {
-            n += 1;
-        }
-        core::slice::from_raw_parts(p.cast(), n)
-    }
-}
-
 /// `heap::at` without a sum of numbers, which the solver needs far more time for.
 fn slot<T>(data: *mut T, i: usize) -> *mut T {
     data.wrapping_add(i)
@@ -96,7 +83,6 @@ fn made(h: &mut Hdata) -> bool {
 /// The first key is fixed, so that the others may meet it, follow it or not.
 #[kani::proof]
 #[kani::stub(velc_base::errno::set_errno, no_error)]
-#[kani::stub(table::key, bytes_of)]
 #[kani::stub(heap::at, slot)]
 #[kani::unwind(10)]
 fn table_of_any_keys() {
@@ -135,7 +121,6 @@ fn table_of_any_keys() {
 /// fail at each step.
 #[kani::proof]
 #[kani::stub(velc_base::errno::set_errno, no_error)]
-#[kani::stub(table::key, bytes_of)]
 #[kani::stub(heap::at, slot)]
 #[kani::unwind(18)]
 fn table_grows() {

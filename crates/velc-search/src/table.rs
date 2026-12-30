@@ -1,10 +1,11 @@
 //! The table of `hsearch`: its memory, and that a search meets the entry of a key.
 use super::{checked_span, errno::set_errno, hash_step, heap, index, probe_step, slots, threshold};
 use core::{
-    ffi::{CStr, c_char, c_void},
+    ffi::{c_char, c_void},
     ptr::null_mut,
 };
 use heap::Block;
+use velc_base::caller::Text;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::Dealloc;
 use vstd::{
@@ -321,12 +322,12 @@ unsafe fn lend(p: Key) -> (r: Tracked<Lent>)
 /// The bytes of a key.
 #[verifier::external_body]
 #[inline(always)]
-pub(crate) fn key(p: Key, Tracked(_lent): Tracked<&Lent>) -> (r: &[u8])
+fn key<'a>(p: Key, Tracked(_lent): Tracked<&'a Lent>) -> (r: Text<'a, u8>)
     requires _lent.at() == p,
-    ensures r@ == _lent.text(),
+    ensures r.rest() == _lent.text(), r.rest().len() < usize::MAX,
 {
-    // SAFETY: this is a string that nobody changes while it is lent.
-    unsafe { CStr::from_ptr(p).to_bytes() }
+    // SAFETY: as with musl's hash and strcmp, the caller lends the key through its zero.
+    unsafe { Text::bytes(p.cast()) }
 }
 
 /// C `calloc` for `n` free slots. A word of zeros is a null pointer.
@@ -355,29 +356,53 @@ fn discard(data: *mut Entry, Ghost(len): Ghost<usize>, Tracked(slots): Tracked<S
     unsafe { heap::release(data, Ghost(len * 16), Tracked(bytes), Tracked(right.tracked_unwrap())) }
 }
 
-fn same(a: &[u8], b: &[u8]) -> (r: bool)
-    ensures r == (a@ == b@),
+#[inline(always)]
+fn same(a: &Text<u8>, b: &Text<u8>) -> (r: bool)
+    requires a.rest().len() < usize::MAX,
+    ensures r == (a.rest() == b.rest()),
 {
-    let r = *a == *b;
-    assert(r ==> a@ =~= b@);
-    r
+    let mut i = 0;
+    loop
+        invariant i <= a.rest().len(), i <= b.rest().len(), a.rest().len() < usize::MAX,
+            a.rest().take(i as int) == b.rest().take(i as int),
+        decreases a.rest().len() - i,
+    {
+        let x = a.char_at(i);
+        let y = b.char_at(i);
+        if x != y {
+            assert(a.rest() == b.rest() ==> x == y);
+            return false;
+        }
+        if x == 0 {
+            assert(a.rest() =~= b.rest());
+            return true;
+        }
+        assert(a.rest().take(i + 1) =~= b.rest().take(i + 1));
+        i += 1;
+    }
 }
 
-fn hash(s: &[u8]) -> (h: usize)
-    ensures h == hash_of(s@),
+#[inline(always)]
+fn hash(s: &Text<u8>) -> (h: usize)
+    requires s.rest().len() < usize::MAX,
+    ensures h == hash_of(s.rest()),
 {
     let mut h = 0;
     let mut i = 0;
-    while i < s.len()
-        invariant i <= s.len(), h == hash_of(s@.subrange(0, i as int)),
-        decreases s.len() - i,
+    loop
+        invariant i <= s.rest().len(), s.rest().len() < usize::MAX,
+            h == hash_of(s.rest().take(i as int)),
+        decreases s.rest().len() - i,
     {
-        h = hash_step(h, s[i]);
+        let byte = s.char_at(i);
+        if byte == 0 {
+            assert(s.rest().take(i as int) =~= s.rest());
+            return h;
+        }
+        h = hash_step(h, byte);
         i += 1;
-        assert(s@.subrange(0, i as int).drop_last() =~= s@.subrange(0, i - 1));
+        assert(s.rest().take(i as int).drop_last() =~= s.rest().take(i - 1));
     }
-    assert(s@.subrange(0, i as int) =~= s@);
-    h
 }
 
 /// The slots for so many entries.
@@ -391,16 +416,17 @@ fn capacity(request: usize) -> (r: Option<usize>)
 
 /// Finds the slot of a key, or the free one for it. Null means that the search passed other
 /// keys only.
-fn locate(data: *mut Entry, len: usize, k: &[u8], hashed: usize, Tracked(slots): Tracked<&Slots>, Tracked(keys): Tracked<&Keys>)
+fn locate(data: *mut Entry, len: usize, k: &Text<u8>, hashed: usize, Tracked(slots): Tracked<&Slots>, Tracked(keys): Tracked<&Keys>)
     -> (r: (*mut Entry, Ghost<(int, int)>))
-    requires whole(data, len, *slots), keys.cover(entries(*slots, len)), hashed == hash_of(k@),
+    requires whole(data, len, *slots), keys.cover(entries(*slots, len)),
+        k.rest().len() < usize::MAX, hashed == hash_of(k.rest()),
     ensures
-        r.0@.addr == 0 ==> passes(entries(*slots, len), k@, len as int),
+        r.0@.addr == 0 ==> passes(entries(*slots, len), k.rest(), len as int),
         r.0@.addr != 0 ==> {
             let s = entries(*slots, len);
             let (n, i) = r.1@;
-            &&& 0 <= i < len && r.0 == heap::place(data, i) && meets(s, k@, n, i)
-            &&& full(s[i]) ==> s[i].text == k@
+            &&& 0 <= i < len && r.0 == heap::place(data, i) && meets(s, k.rest(), n, i)
+            &&& full(s[i]) ==> s[i].text == k.rest()
         },
 {
     let ghost s = entries(*slots, len);
@@ -409,17 +435,18 @@ fn locate(data: *mut Entry, len: usize, k: &[u8], hashed: usize, Tracked(slots):
     while step <= len
         invariant
             whole(data, len, *slots), s == entries(*slots, len), keys.cover(s), 1 <= step <= len + 1,
-            h == probe(hash_of(k@), step - 1), passes(s, k@, step - 1),
+            k.rest().len() < usize::MAX,
+            h == probe(hash_of(k.rest()), step - 1), passes(s, k.rest(), step - 1),
         decreases len + 1 - step,
     {
         let i = index(h, len - 1);
-        assert(i == spot(k@, step - 1, len as int));
+        assert(i == spot(k.rest(), step - 1, len as int));
         proof { there(data, len, *slots, i as int); }
         let at = heap::at(data, i);
         let tracked cell = slots.block.items.tracked_borrow(i as int);
         assert(s[i as int].e == cell.value());
         let p = ptr_ref(at, Tracked(cell)).key;
-        if p.addr() == 0 || same(key(p, Tracked(keys.one(s[i as int]))), k) {
+        if p.addr() == 0 || same(&key(p, Tracked(keys.one(s[i as int]))), k) {
             return (at, Ghost((step - 1, i as int)));
         }
         h = probe_step(h, step);
@@ -488,7 +515,7 @@ fn refill(from: *mut Entry, len: usize, to: *mut Entry, new: usize, Tracked(have
                 }
             }
             let k = key(e.key, Tracked(keys.one(x)));
-            let (at, Ghost(place)) = locate(to, new, k, hash(k), Tracked(&*slots), Tracked(keys));
+            let (at, Ghost(place)) = locate(to, new, &k, hash(&k), Tracked(&*slots), Tracked(keys));
             let ghost (n, i) = place;
             if at.addr() == 0 {
                 return false;
@@ -615,13 +642,13 @@ fn find(item: Entry, Tracked(lent): Tracked<Lent>, new: bool, t: *mut Table, Tra
     let ghost a = own.entries();
     let ghost x = Item { e: item, text: lent.text() };
     let k = key(item.key, Tracked(&lent));
-    let hashed = hash(k);
+    let hashed = hash(&k);
     let v = ptr_ref(t, Tracked(&own.table));
     let (data, len, used) = (v.entries, v.len, v.used);
-    let (at, Ghost(place)) = locate(data, len, k, hashed, Tracked(&own.slots), Tracked(&own.keys));
+    let (at, Ghost(place)) = locate(data, len, &k, hashed, Tracked(&own.slots), Tracked(&own.keys));
     let ghost (n, i) = place;
     if at.addr() == 0 {
-        proof { absent(a, k@, len as int); }
+        proof { absent(a, k.rest(), len as int); }
         set_errno(12);
         return (at, Ghost(0));
     }
@@ -631,7 +658,7 @@ fn find(item: Entry, Tracked(lent): Tracked<Lent>, new: bool, t: *mut Table, Tra
     if taken {
         return (at, Ghost(i));
     }
-    proof { absent(a, k@, n); }
+    proof { absent(a, k.rest(), n); }
     if !new {
         return (null_mut(), Ghost(0));
     }
@@ -646,7 +673,7 @@ fn find(item: Entry, Tracked(lent): Tracked<Lent>, new: bool, t: *mut Table, Tra
         }
         return (at, Ghost(i));
     }
-    let r = grow(item, k, hashed, used, t, Tracked(own));
+    let r = grow(item, &k, hashed, used, t, Tracked(own));
     proof {
         if r.0@.addr != 0 {
             let b = own.entries();
@@ -664,16 +691,17 @@ fn find(item: Entry, Tracked(lent): Tracked<Lent>, new: bool, t: *mut Table, Tra
 
 /// Enters the item in a bigger table. The caller then has to give the table the key.
 #[cold]
-fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracked(own): Tracked<&mut Own>)
+fn grow(item: Entry, k: &Text<u8>, hashed: usize, used: usize, t: *mut Table, Tracked(own): Tracked<&mut Own>)
     -> (r: (*mut Entry, Ghost<int>))
     requires
-        old(own).valid(t), named(item), hashed == hash_of(k@), !known(old(own).entries(), k@), 2 * used <= usize::MAX,
+        old(own).valid(t), named(item), k.rest().len() < usize::MAX,
+        hashed == hash_of(k.rest()), !known(old(own).entries(), k.rest()), 2 * used <= usize::MAX,
     ensures
         final(own).shaped(t), final(own).keys == old(own).keys,
         r.0@.addr == 0 ==> final(own).entries() == old(own).entries(),
         r.0@.addr != 0 ==> {
             let (b, i) = (final(own).entries(), r.1@);
-            let x = Item { e: item, text: k@ };
+            let x = Item { e: item, text: k.rest() };
             &&& 0 <= i < b.len() && r.0 == final(own).slot(i) && b[i] == x
             &&& joined(old(own).entries(), x, b)
         },
@@ -715,14 +743,14 @@ fn grow(item: Entry, k: &[u8], hashed: usize, used: usize, t: *mut Table, Tracke
     }
     let ghost (n, i) = place;
     let ghost b = entries(slots, new);
-    let ghost x = Item { e: item, text: k@ };
+    let ghost x = Item { e: item, text: k.rest() };
     proof {
         if full(b[i]) {
             let j = choose|j: int| 0 <= j < a.len() && #[trigger] a[j] == b[i];
-            assert(full(a[j]) && a[j].text == k@);
+            assert(full(a[j]) && a[j].text == k.rest());
         }
     }
-    enter(Ghost(to), Ghost(new), at, item, Ghost(k@), Ghost(n), Ghost(i), Tracked(&mut slots));
+    enter(Ghost(to), Ghost(new), at, item, Ghost(k.rest()), Ghost(n), Ghost(i), Tracked(&mut slots));
     ptr_mut_write(t, Tracked(&mut own.table), Table { entries: to, len: new, used });
     proof {
         vstd::modes::tracked_swap(&mut own.slots, &mut slots);
