@@ -143,6 +143,9 @@ jobs:
           rm "$RUNNER_TEMP/tools.tar.zst"
       - name: Verify every profile and compare the objects
         run: VELC_VERIFY_JOBS=4 tools/lab/ci-x86.sh ./tools/build.sh matrix
+      - name: Check emitted machine code
+        timeout-minutes: 5
+        run: tools/lab/ci-x86.sh bash verification/asm/check.sh x86_64 target .toolchain/verus-x86-linux/z3
       - name: Pack
         run: tar -c --zstd -f "$RUNNER_TEMP/built.tar.zst" .toolchain .refs target
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -425,6 +428,10 @@ jobs:
           tar -x -C "$run" -f "$RUNNER_TEMP/library.tar.zst"
       - name: Prove or compare with musl
         run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
+      - name: Check emitted machine code
+        if: matrix.name == 'verify'
+        timeout-minutes: 5
+        run: bash verification/asm/check.sh aarch64 "$RUN_DIR/sdk/lib" "$(cat "$WORK/verus.path")/z3"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && env.RUN_DIR != ''
         with:
