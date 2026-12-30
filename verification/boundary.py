@@ -407,9 +407,9 @@ def inspect(path, data):
             if first.strip() not in {
                 "#[unsafe(no_mangle)]", "#[cfg_attr(not(test), unsafe(no_mangle))]",
                 '#[unsafe(export_name = "__velc_stream_contended")]',
-                '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]',
+                '#[unsafe(export_name = "__velc_malloc")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_free"))]',
-                '#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]',
+                '#[unsafe(export_name = "__velc_realloc")]',
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")

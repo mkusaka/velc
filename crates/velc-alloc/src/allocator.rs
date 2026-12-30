@@ -202,7 +202,7 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
 
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]
+#[unsafe(export_name = "__velc_malloc")]
 pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (at: *mut u8)
     ensures at@.addr != 0 ==> owns(final(given).own, at, size as int) && at@.addr % 16 == 0,
 {
@@ -289,18 +289,23 @@ pub unsafe extern "C" fn free(at: *mut u8, Tracked(own): Tracked<Option<Own>>)
 
 // Every public name is an alias, and a member of its own in the archive. So a program may supply its own
 // allocator, or a part of one, although only `malloc` is weak. As in musl the derived entries then go through the public names again.
-#[cfg(not(test))]
 mod public {
     use super::c_void;
+    // Tests omit the assembly aliases. Still call through the C ABI, which
+    // does not have the erased ownership arguments of the Rust definitions.
+    #[cfg(test)]
+    pub(super) use super::{aligned_alloc, memalign};
     unsafe extern "C" {
+        #[cfg_attr(test, link_name = "__velc_malloc")]
         pub fn malloc(size: usize) -> *mut c_void;
+        #[cfg_attr(test, link_name = "__velc_realloc")]
         pub fn realloc(p: *mut c_void, size: usize) -> *mut c_void;
+        #[cfg(not(test))]
         pub fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
+        #[cfg(not(test))]
         pub fn memalign(align: usize, size: usize) -> *mut c_void;
     }
 }
-#[cfg(test)]
-use self as public;
 /// Whether another definition of `malloc` won over the weak alias. It must stay weak: only then the archive
 /// keeps both of its names on one function.
 #[inline(always)]
@@ -385,7 +390,7 @@ verus! {
 /// On failure the caller still owns the original block, including its contents.
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
+#[unsafe(export_name = "__velc_realloc")]
 pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(live): Tracked<&mut Live>) -> (r: *mut u8)
     requires super::block::returned(p, old(live).block),
     ensures

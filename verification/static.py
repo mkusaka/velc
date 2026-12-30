@@ -590,7 +590,7 @@ crate_words = {
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
     # malloc and its relatives: ten names, and the drawers of whole mappings that wait for the next call
     "velc-alloc/src/allocator.rs": {"unsafe": 28, "extern": 12, "verifier::external_body": 4, "uninterp": 1, "assume_new": 1,
-                                    "verifier::assume_unsupported_attributes": 4, "export_name": 10, "link_section": 1},
+                                    "verifier::assume_unsupported_attributes": 4, "export_name": 10, "link_section": 1, "link_name": 2},  # test ABI names
     "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
     "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock
     "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1, "link_name": 2},  # public aliases and private calls

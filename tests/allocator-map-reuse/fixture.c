@@ -1,5 +1,7 @@
 #define _GNU_SOURCE 1
 #include <stdlib.h>
+#include <fcntl.h>
+#include <malloc.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -40,6 +42,35 @@ static void *rotate(void *arg){
  }
  return NULL;
 }
+// Run before any five-page mapping can be cached. Leave exactly enough
+// address space for the original request, not its preferred extent.
+static int fallback(void){
+ long page=sysconf(_SC_PAGESIZE);
+ if(page<=0)return 40;
+ long pages=(12288+page-1)/page;
+ if(pages*page>=20480)return 0; // Both extents use one large kernel page.
+ int fd=open("/proc/self/statm",O_RDONLY);
+ char buf[80];
+ if(fd<0)return 41;
+ ssize_t n=read(fd,buf,sizeof buf-1);
+ if(close(fd)||n<=0)return 42;
+ buf[n]=0;
+ char *end;
+ unsigned long current=strtoul(buf,&end,10);
+ if(!current||*end!=' ')return 43;
+ struct rlimit r;
+ if(getrlimit(RLIMIT_AS,&r))return 44;
+ r.rlim_cur=(current+pages)*page;
+ if(setrlimit(RLIMIT_AS,&r))return 45;
+ if(mmap(NULL,20480,PROT_NONE,MAP_ANONYMOUS|MAP_PRIVATE,-1,0)!=MAP_FAILED||errno!=ENOMEM)return 46;
+ errno=EDOM;
+ unsigned char *p=malloc(8192);
+ if(!p||errno!=EDOM||malloc_usable_size(p)!=8192)return 47;
+ p[0]=31;p[8191]=87;
+ if(malloc(8192)||errno!=ENOMEM||p[0]!=31||p[8191]!=87)return 48;
+ free(p);
+ return 0;
+}
 static int pressure(void){
  unsigned char *p=malloc(65536);
  if(!p)return 30;
@@ -55,6 +86,12 @@ static int pressure(void){
 int main(int argc,char **argv){
  if(argc!=2||(strcmp(argv[1],"pool")&&strcmp(argv[1],"direct")))return 19;
  int reuse=!strcmp(argv[1],"pool");
+ pid_t child=fork();
+ if(child<0)return 49;
+ if(!child)_exit(fallback());
+ int status;
+ if(waitpid(child,&status,0)!=child||!WIFEXITED(status))return 50;
+ if(WEXITSTATUS(status))return WEXITSTATUS(status);
  const size_t sizes[]={4376,16384,65536};
  for(unsigned i=0;i<3;i++){
   size_t n=sizes[i];unsigned char *a=malloc(n),*b=malloc(n);
@@ -97,14 +134,13 @@ int main(int argc,char **argv){
  uintptr_t known=(uintptr_t)p;
  free(p);
  if(mapped(known)!=reuse)return 20;
- pid_t child=fork();
+ child=fork();
  if(child<0)return 9;
  if(child==0){
     unsigned char *q=malloc(4376);
     if(!q||(reuse&&(uintptr_t)q!=known))_exit(10);
     q[0]=34;free(q);_exit(0);
  }
- int status;
  if(waitpid(child,&status,0)!=child||!WIFEXITED(status)||WEXITSTATUS(status))return 11;
  p=malloc(4376);
  if(!p||(reuse&&(uintptr_t)p!=known))return 12;
