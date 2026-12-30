@@ -34,7 +34,8 @@ int main(void){
   for(unsigned j=0;j<sizeof(t);++j)push(((unsigned char *)&t)[j]);
  }
  int m=posix_openpt(O_RDWR|O_NOCTTY|O_CLOEXEC),s;
- C(m>=0 && grantpt(m)==0 && unlockpt(m)==0,103);
+ errno=179;
+ C(m>=0 && grantpt(m)==0 && errno==179 && unlockpt(m)==0,103);
  char name[32],tiny[4]="abc";
  errno=178;
  C(ptsname_r(m,tiny,sizeof(tiny))==ERANGE && !strcmp(tiny,"/de") && errno==178,104);

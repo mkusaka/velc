@@ -6476,11 +6476,11 @@
     "symbols": [
       "grantpt"
     ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Linux devpts owns permission initialization; no userspace reassignment.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "classification": "checked-logic",
+    "anchors": ["termios::grantpt"],
+    "property": "Returns zero without checking the descriptor, making a system call, or touching errno.",
+    "trust": "Native C ABI; Linux devpts owns PTY permission initialization outside this entry.",
+    "remaining": "Does not validate a PTY or establish permissions; the entry itself performs no policy action."
   },
   {
     "symbols": [
