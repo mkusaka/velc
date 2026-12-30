@@ -852,8 +852,8 @@ crates/velc-mem/src/fill.rs:set_bytes:unsafe-block:70dba0b2fa	9432f5743c	A	verus
 crates/velc-mem/src/fill.rs:set_bytes:unsafe-block:a81264d7a8	9432f5743c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-mem/src/fill.rs:set_bytes:unsafe-block:eff493d335	9432f5743c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-mem/src/fill.rs:set_bytes:unsafe-fn:8126d3943d	9432f5743c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-mem/src/fill.rs:small:unsafe-block:2be1e2fbcc	820de4dd3b	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-mem/src/fill.rs:small:unsafe-fn:7a1159638e	820de4dd3b	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-mem/src/fill.rs:small:unsafe-block:d4e39a6106	b7a7d1f0cb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-mem/src/fill.rs:small:unsafe-fn:7a1159638e	b7a7d1f0cb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-mem/src/lib.rs:CVoidSpec:external-spec:682474d20f	-	D	boundary: the language			high	reading	names the opaque type c_void and says nothing about values
 crates/velc-mem/src/lib.rs:Memory:external-body:ad16603a82	-	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-mem/src/lib.rs:comparing:unsafe-block:f1df3c3ea2	a209253d2e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -903,7 +903,7 @@ crates/velc-mem/src/raw_aarch64.rs:equal_mask16:unsafe-fn:7f0857651e	ef7c8880eb	
 crates/velc-mem/src/raw_aarch64.rs:odd!::$name:unsafe-fn:e1ca59c830	d941d8de64	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-mem/src/raw_aarch64.rs:odd16:unsafe-fn:20d471ae66	94b3a4111c	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-mem/src/raw_aarch64.rs:odd64:unsafe-fn:ed4666a2d5	2daa589d39	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
-crates/velc-mem/src/raw_aarch64.rs:set_pair:unsafe-fn:6cfa23dbf7	a12261d1d2	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
+crates/velc-mem/src/raw_aarch64.rs:set_pair:unsafe-fn:6cfa23dbf7	f2492c2841	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-mem/src/raw_aarch64.rs:set_rep:unsafe-block:c61c7d9ac1	9501f1a54e	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-mem/src/raw_aarch64.rs:set_rep:unsafe-fn:021180a601	9501f1a54e	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-mem/src/raw_aarch64.rs:zero_lines:unsafe-fn:034f164624	2eb7ce4163	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
@@ -929,8 +929,8 @@ crates/velc-mem/src/transfer.rs:move_bytes:unsafe-fn:51b497d5e0	86c2f7d93e	A	ver
 crates/velc-mem/src/transfer.rs:pair:external-body:36f46d23c1	36f46d23c1	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-mem/src/transfer.rs:pair:unsafe-block:ec582bf6dd	36f46d23c1	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-mem/src/transfer.rs:pair:unsafe-fn:3549377cde	36f46d23c1	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
-crates/velc-mem/src/transfer.rs:small:unsafe-block:3d1605ee5f	49ae9b57fe	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-mem/src/transfer.rs:small:unsafe-fn:fe0e79f10e	49ae9b57fe	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-mem/src/transfer.rs:small:unsafe-block:59186a8903	4668def5e5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-mem/src/transfer.rs:small:unsafe-fn:fe0e79f10e	4668def5e5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/block_aarch64.rs:both_mask:unsafe-fn:7323f14b76	8b94d1dfca	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-string/src/block_aarch64.rs:copy_windows:unsafe-fn:309a16f119	1fe4e2af07	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-string/src/block_aarch64.rs:copy_words:unsafe-fn:d44aa7805b	6ff237df9a	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
