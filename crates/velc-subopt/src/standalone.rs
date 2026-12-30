@@ -15,15 +15,16 @@ const _: () = {
     assert!(size_of::<Tracked<&Map<int, &Cells<u8>>>>() == 0);
 };
 verus! {
-fn first(b:&[u8])->(p:usize)
- ensures p<=b.len(),p<b.len() ==> b[p as int]==44,
- forall|i:int| 0<=i<p ==> #[trigger] b[i]!=44
+fn first(b:&Text<'_,u8>,n:usize)->(p:usize)
+ requires n==b.rest().len(),
+ ensures p<=n,p<n ==> b.rest()[p as int]==44,
+ forall|i:int| 0<=i<p ==> #[trigger] b.rest()[i]!=44
 {
  let mut i=0usize;
- while i<b.len()
- invariant i<=b.len(),forall|j:int| 0<=j<i ==> #[trigger] b[j]!=44
- decreases b.len()-i
- {if b.get(i).copied()==Some(44){return i;}i+=1;}
+ while i<n
+ invariant i<=n==b.rest().len(),forall|j:int| 0<=j<i ==> #[trigger] b.rest()[j]!=44
+ decreases n-i
+ {if b.char_at(i)==44{return i;}i+=1;}
  i
 }
 fn cursor(p:usize,n:usize)->(r:(usize,bool))
@@ -31,17 +32,18 @@ fn cursor(p:usize,n:usize)->(r:(usize,bool))
  ensures r.0<=n,r.1==(p<n),
  r.0 as int==if p<n{p as int+1}else{n as int}
 {if p<n{(p+1,true)}else{(p,false)}}
-fn prefix(b:&[u8],k:&[u8])->(r:bool)
- ensures r == (k.len()<=b.len() && forall|i:int| 0<=i<k.len() ==> #[trigger] k[i]==b[i])
+fn prefix(b:&Text<'_,u8>,k:&Text<'_,u8>,n:usize,m:usize)->(r:bool)
+ requires n==b.rest().len(), m==k.rest().len(),
+ ensures r == (m<=n && forall|i:int| 0<=i<m ==> #[trigger] k.rest()[i]==b.rest()[i])
 {
- if k.len()>b.len(){return false;}
+ if m>n{return false;}
  let mut i=0usize;
- while i<k.len()
- invariant i<=k.len(),k.len()<=b.len(),forall|j:int| 0<=j<i ==> #[trigger] k[j]==b[j]
- decreases k.len()-i
+ while i<m
+ invariant i<=m<=n,n==b.rest().len(),m==k.rest().len(),forall|j:int| 0<=j<i ==> #[trigger] k.rest()[j]==b.rest()[j]
+ decreases m-i
  {
-  if k.get(i)!=b.get(i){
-   assert(k[i as int]!=b[i as int]);
+  if k.char_at(i)!=b.char_at(i){
+   assert(k.rest()[i as int]!=b.rest()[i as int]);
    return false;
   }
   i+=1;
@@ -54,14 +56,16 @@ pub open spec fn matches_key(b: Seq<u8>, k: Seq<u8>) -> bool {
     &&& forall|i:int| 0 <= i < k.len() ==> #[trigger] k[i] == b[i]
     &&& k.len() == b.len() || b[k.len() as int] == 61
 }
-fn match_key(b:&[u8],k:&[u8])->(r:(bool,Option<usize>))
- ensures r.0==matches_key(b@, k@),
-         r.1.is_some() ==> r.0 && r.1.unwrap() as int==k.len() as int+1 && r.1.unwrap()<=b.len(),
-         r.0 && k.len()<b.len() ==> r.1.is_some()
+fn match_key(b:&Text<'_,u8>,k:&Text<'_,u8>,n:usize)->(r:(bool,Option<usize>))
+ requires n==b.rest().len(),
+ ensures r.0==matches_key(b.rest(), k.rest()),
+         r.1.is_some() ==> r.0 && r.1.unwrap() as int==k.rest().len()+1 && r.1.unwrap()<=n,
+         r.0 && k.rest().len()<n ==> r.1.is_some()
 {
- if !prefix(b,k){return(false,None);}
- if k.len()==b.len(){return(true,None);}
- if b.get(k.len()).copied()==Some(61){(true,Some(k.len()+1))}else{(false,None)}
+ let m=k.byte_len();
+ if !prefix(b,k,n,m){return(false,None);}
+ if m==n{return(true,None);}
+ if b.char_at(m)==61{(true,Some(m+1))}else{(false,None)}
 }
 
 #[inline(always)]
@@ -133,8 +137,8 @@ pub unsafe extern "C" fn getsubopt(
     ptr_mut_write(value, Tracked(out), ptr::null_mut());
     let (len, at) = {
         let input = Text::known(p as *const u8, Ghost(n), Tracked(&*bytes));
-        let b = input.slice();
-        (b.len(), first(b))
+        let len = input.byte_len();
+        (len, first(&input, len))
     };
     let (next, split) = cursor(at, len);
     proof {
@@ -154,20 +158,19 @@ pub unsafe extern "C" fn getsubopt(
     assert(caller::holds(*bytes, p, at + 1));
     assert(caller::ends(*bytes, at as int));
     let token = Text::known(p as *const u8, Ghost(at as int), Tracked(&*bytes));
-    let b = token.first(at);
-    assert(b@ =~= caller::content(*old(bytes), at as int));
+    assert(token.rest() =~= caller::content(*old(bytes), at as int));
     let mut i = 0usize;
     while i <= i32::MAX as usize
         invariant i <= lengths.len(), dictionary(keys, *table, lengths, *names),
             out.ptr() == value, out.is_init(), out.value() == ptr::null_mut::<u8>(),
-            b.len() == at <= n, p@.addr + n <= usize::MAX,
+            token.rest().len() == at <= n, p@.addr + n <= usize::MAX,
             p == *old(opt), *opt == p.with_addr((p@.addr + next) as usize),
             next == if at < n { at + 1 } else { n },
             caller::holds(*bytes, p, n + 1), caller::ends(*bytes, at as int),
             at == cut(caller::content(*old(bytes), n)), separator(caller::content(*old(bytes), n), at as int),
-            b@ == caller::content(*old(bytes), at as int),
+            token.rest() == caller::content(*old(bytes), at as int),
             forall|j: int| 0 <= j <= n && j != at ==> #[trigger] bytes.map[j] == old(bytes).map[j],
-            forall|j: int| 0 <= j < i ==> !#[trigger] hit(b@, *names, lengths, j),
+            forall|j: int| 0 <= j < i ==> !#[trigger] hit(token.rest(), *names, lengths, j),
         decreases lengths.len() - i,
     {
         let k = *caller::look(keys, i, Ghost(lengths.len() as int + 1), Tracked(table));
@@ -175,8 +178,8 @@ pub unsafe extern "C" fn getsubopt(
         assert(i < lengths.len());
         assert(names.dom().contains(i as int));
         let key = Text::known(k as *const u8, Ghost(lengths[i as int]), Tracked(*names.tracked_borrow(i as int)));
-        let (found, v) = match_key(b, key.slice());
-        assert(found == hit(b@, *names, lengths, i as int));
+        let (found, v) = match_key(&token, &key, at);
+        assert(found == hit(token.rest(), *names, lengths, i as int));
         if found {
             if let Some(v) = v {
                 ptr_mut_write(value, Tracked(out), p.with_addr(p.addr() + v));
