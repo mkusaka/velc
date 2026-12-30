@@ -1,65 +1,54 @@
 # Check executable Verus assumptions with Kani
 
-## Context
+Verus assumes trusted bodies' contracts. Use Kani 0.69.0 and the pinned
+vstd to check the executable projections on native Linux AArch64 and
+x86-64. Kani is dual-licensed Apache-2.0 or MIT. Check the archive SHA-256
+before extraction; neither tool is shipped.
 
-Verus assumes the contracts of trusted bodies. A second tool should execute
-those bodies on concrete memory and check each observable postcondition.
+Mount each harness in a private copy of the exact crate as a child module.
+This reaches private leaves without changing any reviewed declaration.
+Bind the Verus clauses and named spec helpers to the Rust projection.
+A wrong version must fail only the named property, not compilation,
+unwinding or an unrelated property. Kani checks pointer safety and enables
+experimental uninitialized-memory checks. It cannot check erased rights.
 
-## Trial and choice
+## Bounds
 
-Use the repository's Kani 0.69.0 and pinned vstd, on native Linux AArch64
-and x86-64. Kani is dual-licensed under Apache-2.0 or MIT; neither tool is
-shipped. Check the release SHA-256 for each architecture.
+- `slice_of`: arbitrary initialized bytes at concrete lengths 0–4, unwind 6.
+- `read_byte`: lengths 1–4 through the first zero, symbolic nonzero bytes
+  before it and a symbolic index including the zero, unwind 5.
+- `record`: 1–4 slots at a symbolic index, final slot null. Each other slot
+  selects one of two live arrays `[symbolic byte, 0]`. Kani checks address
+  and nullness, not Verus provenance, which is read from the source. Unwind 5.
+- `present`: 1–4 slots at a symbolic index, non-null then null; each non-null
+  pointer names a distinct live one-character array. Unwind 5.
+- `read_pair`: 1–4 pairs at a symbolic index, symbolic nonzero tags then
+  zero and arbitrary payloads except uninitialized AT_NULL. Unwind 5.
+- `copy`: initialized four-byte target, disjoint arbitrary source of each
+  length 0–4, all fitting offsets and every target byte. Unwind 6.
+- `Room::array`: initialized `u8` arrays of length 1–4, unwind 6.
+  `Room::over` checks just the length from 0–4, with no loop.
+- `Text::first`: lengths 1–4 through zero, every suffix and prefix length
+  not including that zero, unwind 6. `cells_of`: initialized bytes at
+  lengths 0–4, checks the non-null address and values, unwind 6.
 
-Compile a private copy of the exact crate sources with the harness mounted as
-a child module. This reaches private leaves without reaching into shipped
-objects or changing a reviewed declaration. Compare the full Verus requires
-and ensures with the text used for each executable projection, and reject
-changed postconditions and deliberately wrong implementations independently.
-Ghost permission creation itself is not checked by Kani.
+## Alternatives and evidence
 
-The first five checks use these domains, with a symbolic read index:
+Function contracts help when a verified stub replaces a slow callee. Here
+we want to execute each leaf; input fixture sizes dominate the unwind bounds.
+Revisit loop contracts if longer loops make that check expensive.
 
-- `slice_of`: arbitrary initialized bytes at each concrete length 0–4.
-  Unwind limit 6.
-- `read_byte`: lengths 1–4 through the first zero; all preceding bytes
-  are symbolic and nonzero. Unwind limit 5.
-- `record`: 1–4 slots including a final null. Every preceding pointer
-  selects one of two live backing arrays `[symbolic byte, 0]`. Kani checks
-  address equality and nullness, not the provenance in the Verus pointer
-  equality. The load's provenance is read from the source. Unwind limit 5.
-- `present`: 1–4 slots, non-null then null, each non-null pointer into a
-  distinct live one-character array. Unwind limit 5.
-- `read_pair`: 1–4 pairs, symbolic nonzero tags then zero, arbitrary
-  payload words except an uninitialized AT_NULL payload. Unwind limit 5.
+Run 52848763493 at `5b9d2795` passed five harnesses and rejected five wrong
+bodies at their named postconditions (96 s AArch64, 64 s x86-64). Kani turns
+ordinary Rust assertion messages into placeholders, so use `kani::assert`.
 
-Kani checks pointer safety and enables experimental uninitialized-memory
-checks. A wrong version must fail only the named property or, for the
-AT_NULL load control, only the expected uninitialized reads. The clause
-comparison binds the named spec helpers as well as the function clauses.
+Kani rejected the foreign `strlen` of `CStr::from_ptr` in run 52849752986.
+A Rust callee model in run 52851157464 still reached an unsupported
+unsized `CStr` initialization check. Keep the checks on and test
+`Text::slice` natively for every 1–4-byte string and every suffix. It must
+reject a truncated result; this gives no Kani or memory-safety credit.
 
-## What would change the choice
-
-Function contracts are useful when a verified stub replaces a slow call;
-these leaves do not need one, and stubbing the target would not check it.
-Loop contracts can remove an unwind bound, not make a four-element test
-cover unallocated objects. Revisit them for leaves whose loops dominate.
-
-## Evidence
-
-Run 52848763493 at commit `5b9d2795` passed five harnesses and rejected five
-wrong bodies at their named postconditions on both targets. The four-worker
-check took 96 seconds on AArch64 and 64 seconds on x86-64. Fetch and setup
-added 15 seconds per target. The clause check rejected five changed ensures.
-
-The initial run showed that standard Rust assertion messages become a generic
-placeholder in Kani. Use `kani::assert` so an unrelated failure cannot satisfy
-a control. No shipped source changed.
-
-Run 52849752986 found that Kani does not implement the foreign `strlen`
-called by `CStr::from_ptr`. Run 52851157464 tried a Rust model of that callee,
-but Kani's initialization checker does not support unsized `CStr` even then.
-Keep memory checks on and test the shipped `Text::slice` natively instead:
-every 1–4-byte string through its first zero, and every start within it.
-The same projected postcondition must reject a truncated result. This test
-uses native `strlen` and does not give Kani or memory-safety credit.
+Run 52851893322 at `d86c1ecb` passed ten Kani checks plus the native test,
+all body controls and the extra uninitialized AT_NULL load control (180 s
+AArch64, 100 s x86-64, four workers). Run 52851959022 passed the separate
+object-verification jobs; these changes do not edit shipped sources.

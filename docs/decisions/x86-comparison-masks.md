@@ -1,0 +1,39 @@
+# Model the x86-64 comparison masks at the assembly boundary
+
+## Context
+
+The trusted `odd16` and `ymm_masks` bodies in `velc-mem` call explicit SSE2
+and AVX2 assembly, not a Rust intrinsic that Kani can lower. Do not ignore
+reachable assembly to get a passing harness.
+
+## Trial
+
+Execute the exact Verus-annotated Rust wrappers in Kani 0.69.0. Stub only
+`raw::odd16` and `raw::ymm_same64`. The stubs model two unaligned loads,
+byte equality and mask extraction. Bind each model to the full assembly
+routine (including operand constraints) with a checked digest. Bind the
+contract and its executable projection separately from the model.
+
+The 16- and 64-byte reads use respectively 18- and 66-byte arrays and all
+three legal offsets, 0–2. Every byte is symbolic. The ranges are from
+separate arrays or the same array at the same address; no other overlap
+is covered. Every bit is checked. Unwind limits: 17 and 33. A flipped SSE2
+bit and swapped AVX2 halves must fail their named contract assertions.
+
+Also compare each model with the original instructions on a native x86-64
+runner for every pair of bytes in each single lane, with other lanes equal.
+A wrong model flips bit zero and must fail on both instruction sets. The
+AVX2 native test requires the CPU and OS to enable that feature.
+
+## What this can establish
+
+The symbolic run checks Rust wrapper offsets and all bits under the
+specified memory model. The independent native test can catch mistakes in
+the model or assembly, but does not enumerate joint vectors, all pointer
+relationships, CPUs or register states. Code generation and the CPU feature
+probe are not checked by the stubs. AVX-512 and other assembly leaves are
+not included in this trial.
+
+## Evidence
+
+The local clause and source checks pass. Native run and timing pending.

@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -77,6 +78,25 @@ ROWS = {
         "requires pairs.at()==base, i<pairs.words().len(), (i+1)*16<=isize::MAX\n"
         "    ensures r.0==pairs.words()[i as int].0, r.0!=0 ==> r.1==pairs.words()[i as int].1",
         "r.0 == tags[i] && (r.0 == 0 || r.1 == values[i])", "(key,val)", "(key,val^1)"),
+    ("velc-mem", "compare", "odd16"): (
+        "requires c.compares(), p + 16 <= c.n\n"
+        "    ensures forall |j: u16| j < 16 ==> (#[trigger] eq(c, p + j) == ((x >> j) & 1 == 0))",
+        "(x >> j & 1 == 0) == (a[p + j] == unsafe { src.add(p + j).read() })",
+        "unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) }", "unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) ^ 1 }"),
+    ("velc-mem", "compare", "ymm_masks"): (
+        "requires c.compares(), p + 64 <= c.n, supported(1)\n"
+        "    ensures forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + j) == ((r.0 >> j) & 1 == 1)),\n"
+        "        forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + 32 + j) == ((r.1 >> j) & 1 == 1)),",
+        "(r.0 >> j & 1 == 1) == (a[p + j] == unsafe { src.add(p + j).read() }) && "
+        "(r.1 >> j & 1 == 1) == (a[p + 32 + j] == unsafe { src.add(p + 32 + j).read() })",
+        "unsafe { raw::ymm_same64(c.dst.add(p), c.src.add(p)) }",
+        "unsafe { let (lo, hi) = raw::ymm_same64(c.dst.add(p), c.src.add(p)); (hi, lo) }"),
+}
+# Only the ISA-specific assembly callees are modeled. A change to a whole
+# routine (including operand constraints) requires review of its model.
+X86_MASKS = {
+    "odd16": "43f132157dba57333d561e26ad8502ec431812725e7ce448eac9a343e3346cf0",
+    "ymm_same64": "ad30aba477ae539fa57c2cee3486d6aeb6c31dc02085b7972bd48a75f2a2e953",
 }
 # A memory control independent of the value assertion for read_pair.
 AT_NULL = ("velc-base", "auxv", "read_pair")
@@ -84,10 +104,13 @@ AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
 SPEC_HELPERS = {
-    "caller": ("width place holds valued aligned within ends all rest",
-               "a8266a088d1647170027cf854b2072cc47e4c7c98d37e2d37dc80381a6ea7d24"),
-    "environment": ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
-    "auxv": ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
+    ("velc-base", "caller"): ("width place holds valued aligned within ends all rest",
+                              "a8266a088d1647170027cf854b2072cc47e4c7c98d37e2d37dc80381a6ea7d24"),
+    ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
+    ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
+    ("velc-mem", "compare"): ("eq", "77291847ed0b359213dc55fd3ede6db17f3aa6bb347893665726ae4cac83efb6"),
+    ("velc-mem", "lib"): ("compares reads image d s supported avx2 processor",
+                          "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
 }
 
 
@@ -95,11 +118,12 @@ def source(root, unit, module):
     return root / "crates" / unit / "src" / f"{module}.rs"
 
 
-def clauses(text, leaf):
-    pattern = (r"(?ms)^( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
-               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1\{{")
-    matches = re.findall(pattern, text)
-    return matches[0][1] if len(matches) == 1 else None
+def declaration(text, leaf, x86):
+    cfg = '#[cfg(target_arch = "x86_64")]\n' if x86 else ""
+    pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1(\{{.*?^\1\}})")
+    matches = list(re.finditer(pattern, text))
+    return matches[0] if len(matches) == 1 else None
 
 
 def fixture(unit, module):
@@ -136,18 +160,26 @@ def spec_digest(text, names):
 
 
 def compare():
-    for module, (names, expected) in SPEC_HELPERS.items():
-        text = source(bounded.ROOT, "velc-base", module).read_text()
+    for (unit, module), (names, expected) in SPEC_HELPERS.items():
+        text = source(bounded.ROOT, unit, module).read_text()
         if spec_digest(text, names) != expected:
-            raise SystemExit(f"velc-base/{module}: projected spec helpers changed")
+            raise SystemExit(f"{unit}/{module}: projected spec helpers changed")
+    raw = source(bounded.ROOT, "velc-mem", "raw").read_text()
+    for leaf, digest in X86_MASKS.items():
+        bodies = re.findall(rf"(?ms)^pub\(super\) unsafe fn {leaf}\(.*?^\}}", raw)
+        if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"x86-64 {leaf}: assembly model needs review")
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
-        if clauses(text, leaf) != expected or text.count(old) != 1:
+        x86 = unit == "velc-mem"
+        original = declaration(text, leaf, x86)
+        if not original or original[2] != expected or original[3].count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus clauses or control changed")
         # Refuse a changed postcondition even when the body still matches.
         changed = text.replace(expected, expected.replace("ensures", "ensures false,", 1))
-        if clauses(changed, leaf) == expected:
+        found = declaration(changed, leaf, x86)
+        if found is not None and found[2] == expected:
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
         raise SystemExit("read_pair: the uninitialized-load control changed")
@@ -175,12 +207,22 @@ def run(row, control, kani, vstd, out):
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
     if control in ("wrong", "uninit"):
-        data = data.replace(old, bad)
+        body = declaration(data, leaf, unit == "velc-mem")
+        start, end = body.span(3)
+        data = data[:start] + body[3].replace(old, bad) + data[end:]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
-    bounded.crate(place, place / "crates", unit, vstd)
+    scope = module
+    if unit == "velc-mem":
+        root = place / "mem.rs"
+        root.write_text('#![no_std]\n#[path = "crates/velc-ffi/src/lanes_x86_64.rs"]\nmod lanes;\n'
+                        '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
+        bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
+        scope = f"memory::{module}"
+    else:
+        bounded.crate(place, place / "crates", unit, vstd)
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(out / "target")}
     cmd = [f"{kani}/bin/cargo-kani", "kani", "-Z", "unstable-options", "-Z", "uninit-checks", "-Z", "stubbing",
-           "--ignore-global-asm", "--exact", "--harness", f"{module}::trusted::check_{leaf}"]
+           "--ignore-global-asm", "--exact", "--harness", f"{scope}::trusted::check_{leaf}"]
     start = time.monotonic()
     result = subprocess.run(cmd, cwd=place, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log = result.stdout
@@ -247,8 +289,8 @@ def main():
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
     with ThreadPoolExecutor(args.jobs) as pool:
-        checks = [pool.submit(run, row, control, kani, vstd, out)
-                  for control in ("", "wrong") for row in ROWS if row != CSTR]
+        rows = [row for row in ROWS if row != CSTR and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
     ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]

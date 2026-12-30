@@ -26,6 +26,19 @@ jobs:
           refs=$RUNNER_TEMP/trusted-refs
           time python3 verification/bounded/trusted/check.py --kani "$refs/kani" \
             --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/trusted" --jobs 4
+      - name: Compare the mask model with the native instructions
+        if: matrix.arch == 'x86_64'
+        run: |
+          rustc=$RUNNER_TEMP/trusted-refs/kani/toolchain/bin/rustc
+          fixture=verification/bounded/trusted/native_x86_masks.rs
+          "$rustc" --edition 2024 --test -O "$fixture" -o "$RUNNER_TEMP/native-masks"
+          time "$RUNNER_TEMP/native-masks"
+          "$rustc" --edition 2024 --test -O --cfg wrong_mask "$fixture" -o "$RUNNER_TEMP/wrong-masks"
+          for check in sse2 avx2; do
+            log=$RUNNER_TEMP/trusted/native-$check-wrong.log
+            if "$RUNNER_TEMP/wrong-masks" --exact "$check" > "$log" 2>&1; then exit 1; fi
+            grep -F 'model mask differs from native instructions' "$log"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
