@@ -13,8 +13,9 @@ secondary unwinding panics are not evidence for the intended assertion.
 **Good.** A named failing obligation makes a proof, model or test falsifiable;
 survivors show where an added assertion or independent test may matter.
 
-**Bad.** Parse failures, unrelated preconditions and timeouts do not count.
-A survivor may be equivalent, or a deleted clause irrelevant to the caller.
+**Bad.** An unrelated compile error, precondition or timeout does not count.
+Some ownership controls intentionally fail compilation; require the specified
+error. A survivor may be equivalent, or a deleted clause irrelevant to the caller.
 Finite mutants cannot show completeness.
 
 **Decision.** Require an intended negative control and a passing original.

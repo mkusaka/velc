@@ -20,8 +20,10 @@ reference behavior is defective or undefined. Reference-equivalent trust
 still needs review and cannot be extended to unrelated paths.
 
 **Decision.** Aim for behavior, speed and linked-size parity on both targets.
-Trust extra premises only where musl relies on the same one and the behavior
-is equal. Record justified differences; keep glibc a speed reference only.
+Do not add stronger observable caller obligations or behavior-changing trust
+than musl uses. Justify Rust-specific premises separately; U3, for example,
+concerns erasing ghost arguments. Record justified differences. Glibc is a
+secondary speed reference and an independent control, not the parity oracle.
 
 **Revisit if** a reference upgrade or a documented C/POSIX requirement changes
 the contract. Requalify both targets rather than silently changing the oracle.
@@ -29,4 +31,5 @@ the contract. Requalify both targets rather than silently changing the oracle.
 **Evidence.** [Handoff](../handoff-20261229.md#design-and-remaining-work),
 [assumptions](../assumptions.md#elf-files-and-the-start-of-a-process),
 [differences](../porting/musl-differences.tsv), [pinned reference](../../tools/reference.sh),
+[glibc differential control](../../tests/diff/run.sh),
 [full run 52839832776](https://github.com/mkusaka/velc/actions/runs/52839832776).

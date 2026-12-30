@@ -6,7 +6,8 @@
 ordinary memory from a previous owner, and a barrier's progress is not proved.
 
 **Tried and found.** Run shipped lock paths with modeled atomics and futexes
-under loom. Some two-thread cases enumerate all schedules in their models;
+under loom; the regular full-workflow job runs it on AArch64. Some two-thread
+cases enumerate all schedules in their models;
 other cases have preemption bounds. Weaker-order controls catch broken
 handoffs, but loom has not distinguished every weaker mutex order from
 what ships. It does not see a condition waiter's non-atomic list links.

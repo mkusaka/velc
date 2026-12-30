@@ -8,8 +8,8 @@
   tools is welcome. Do not weaken a check to get a pass.
 - Follow the [crate structure](docs/structure.md). Compare Verus and rustc
   objects and check the affected ABI, behavior, speed and size on both targets
-  as applicable. A proof-only or verification-tool change must not change the
-  shipped bytes. Keep generated tables and trust-pin updates under review.
+  as applicable. Proof-only and verification-tool changes leave runtime
+  objects, ELFs and ABI unchanged. Keep evidence and trust pins under review.
 - A trial or a choice between tools ends with a [decision record](docs/decisions/README.md)
   in the same change, including failures and refusals.
 - Follow the [test policy](docs/test-policy.md): focused checks first, then

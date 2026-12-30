@@ -51,25 +51,31 @@ are historical evidence, not a repository herd7 runner.
    cross-unit calls check `linked!` and `defined!` against the same contract.
 3. **Prove the loop and its end.** Track the processed prefix, the remaining
    readable or writable range, the result so far and the untouched frame.
-   Supply a decreasing measure for each iteration. For a blocking protocol,
-   distinguish invariant preservation and wakeup debt from progress under
-   fairness. Do not prove a call ends by assuming the kernel lets it.
+   Supply a decreasing measure for loops whose termination you claim. Name
+   approved open-ended loops and why they can continue (for example, the
+   resolver's receive loop under [I5](assumptions.md#what-comes-from-c-callers-files-and-the-network)).
+   For a blocking protocol, distinguish safety and wakeup debt from progress
+   under fairness. Do not prove a call ends by assuming the kernel lets it.
 4. **Make a wrong version fail.** Check the original passes, then change one
-   behavior or claim. Confirm the mutant reaches the intended obligation and
-   fails there, not at parsing, type checking, resource exhaustion or an
-   unrelated precondition. For a harness also check the disputed path is
-   reachable; a contradictory precondition can make a theorem vacuous. Record
-   the bound and failure reason.
-5. **Claim precisely what is checked.** In [coverage.json](../verification/coverage.json)
-   name participating anchors reachable from the exported entry on the stated
-   target. Claim the property actually established along that path, not that
-   an entire function is proved. Check the per-target [entry table](porting/entries.tsv)
-   against emitted objects. Bounded and sampled results are separate evidence.
-6. **Expose and review trust.** Record the leaf, exact contract and reason in
-   [trust annotations](porting/trust-annotations.tsv) and refer to an assumption
-   where applicable. Inspect `--changes`; pins change only after review of the
+   behavior or claim. Require the intended diagnostic, including a specific
+   ownership or lifetime error if compilation is meant to reject it. An unrelated
+   parse, type, resource or precondition failure does not count. Check that
+   the disputed path is reachable; a contradictory precondition can make a
+   theorem vacuous. Record the bound and failure reason.
+5. **Claim precisely what is checked.** The x86-64 build checks every anchor
+   in [coverage.json](../verification/coverage.json) against its own Verus
+   reports. Use live x86-64 anchors there; for AArch64-only proofs use the native
+   reports and [per-target proof map](porting/proof-map.tsv), not an anchor
+   missing from x86-64. Check the [entry table](porting/entries.tsv) against
+   emitted objects. Claim the established property, not the entire function;
+   bounded and sampled results are separate evidence.
+6. **Expose and review trust.** Identify the leaf, exact contract and reason
+   in the hand-reviewed [trust annotations](porting/trust-annotations.tsv);
+   see the [annotation keys and digests](../tools/ledger/README.md#annotations).
+   The ledger and its summaries are generated from inputs including those
+   annotations. Inspect `--changes`; pins change only after review of the
    source and candidate manifest. Do not hand-edit derived tables or refresh
-   pins to silence a gate. Run the independent checks on both affected targets.
+   pins to silence a gate.
 
 ## Patterns to copy
 
@@ -115,13 +121,14 @@ On native Linux x86-64, after [bootstrap and references](../README.md#build-and-
 
 ```sh
 source tools/env.sh
-python3 verification/mutants.py string
+python3 verification/mutants.py core
 make check
 make evidence
 ```
 
 On native Linux AArch64, use the work, references and verifier directories from
-[the AArch64 setup](aarch64.md). `verify` runs the maps and proofs, including
+[the AArch64 setup](aarch64.md#build-and-check), which assigns `WORK`, `REFS`
+and `VERUS`. `verify` runs the maps and proofs, including
 liveness, loom and the litmus and view checks. `bounded` is Kani and needs the
 bounded references. Build first for the object-based checks.
 
@@ -132,7 +139,7 @@ tools/aarch64/check.sh "$WORK" "$REFS" "$VERUS" build verify bounded
 For a focused Actions run from a pushed `work/*` branch:
 
 ```sh
-bash tools/lab/run.sh x86_64 mutants string
+bash tools/lab/run.sh x86_64 mutants core
 bash tools/lab/run.sh aarch64 bounded wait::queue_keeps_the_order
 bash tools/lab/run.sh aarch64 orders mutex2
 ```

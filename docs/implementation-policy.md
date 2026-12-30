@@ -2,9 +2,12 @@
 
 Aim for parity with musl 1.2.6 in behavior, speed and linked size on native
 Linux x86-64 and AArch64. This is a goal, not a current compatibility claim.
-Use glibc only as another speed reference. Add trust only where musl depends
-on the same premise and the behavior is equal; name the premise, its scope
-and its evidence. Document exceptions in [the difference table](porting/musl-differences.tsv).
+Use musl as the compatibility oracle; glibc is a secondary speed reference
+and can serve as an independent test control. Do not strengthen observable
+caller obligations or add behavior-changing trust beyond what musl relies
+on. Separately justify Rust and toolchain assumptions that musl does not
+need, such as erasure of ghost arguments. Name the premise, scope and evidence;
+document behavior exceptions in [the difference table](porting/musl-differences.tsv).
 
 ## What to implement
 
@@ -35,8 +38,9 @@ and its evidence. Document exceptions in [the difference table](porting/musl-dif
    before changing it.
 2. Implement against the reference, prove the path and exercise a wrong
    version. Keep moves, proof-only changes, behavior fixes and optimizations
-   distinct in commits so each can be reviewed and measured. Proof-only
-   changes must leave emitted library bytes unchanged on both targets.
+   distinct in commits so each can be reviewed and measured. Proof-only and
+   verification-tool changes keep the runtime objects, ELFs and ABI unchanged
+   on both targets; reviewed inputs and packaged evidence may change.
 3. Compare before, after and pinned musl on both native CPUs. Use matched
    inputs and link modes, verify the provider, and read linked size as well as
    object/section size. Repeat with alternate link layouts and identical-binary

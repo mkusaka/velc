@@ -10,7 +10,8 @@ critical path.
 its audits. The replacement builds one SDK, separates test inputs from
 build tools, starts Kani and wrong versions independently, and balances
 mutants in four shards on each target. The x86-64 verify job emits all test
-profiles once; suite jobs take those objects.
+profiles once; suite jobs take those objects. The separate rule-based mutation
+survey does not gate on every survivor.
 
 **Good.** Each suite exercises the same fresh library. Independent reports
 make omissions and failures visible. Prior-run caches remain for work jobs,

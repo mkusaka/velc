@@ -6,6 +6,12 @@ what was found, the benefit and drawback, the decision and what would change
 it. Cite repository evidence. Mark refusals and failed trials; do not invent
 missing reasons or numbers. Link replacements to superseded records and back.
 
+If the integrator has not assigned a number, add the record as
+`pending-short-title.md` in the same change and list it in the report for
+integration. The integrator assigns `NNNN`, renames the file, updates links,
+and adds its single index row. Keep the index in ascending number order,
+one row per assigned record; do not reserve numbers or index pending files.
+
 | Date | Decision | State | Summary |
 |---|---|---|---|
 | 2026-12-31 | [0001 Use several proof tools](0001-use-several-proof-tools.md) | Adopted | Keep independent, overlapping checks and name exactly what each establishes. |

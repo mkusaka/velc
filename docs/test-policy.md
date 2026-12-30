@@ -29,16 +29,17 @@ These are development checks, not substitutes for the landing gate.
 | Thread, atomic order or lifetime | Native synchronization regression, relevant bounded schedules or litmus tests, and proof/model controls for the actual transition. |
 | Allocation, startup or I/O | Differential and applicable failure injection, upstream or application workload; size and timing for hot paths. |
 | Speed, size or code generation | All applicable behavior/proof controls, matched A/A and before/after timing, linked sizes and provider checks on both CPUs. |
-| Proof-only or harness change | Positive case, wrong version and evidence checks; verify that the shipping inputs/outputs are unchanged by proof or harness edits. |
+| Proof-only or harness change | Positive case, wrong version and evidence checks; compare runtime objects, ELFs and ABI. Proof inputs and packaged evidence may change. |
 
 ## Controls and exclusions
 
 Change one relevant condition, run the same harness and verify the precise
 assertion or proof diagnostic. For example, a wrong-provider test must reach
 provider validation and fail there, not fail because the executable cannot
-start. Preserve the passing control and inspect both outcomes; do not count a
-timeout, compiler failure or a skipped branch as rejection. Keep the reason
-and reproducing command with the test.
+start. Preserve the passing control and inspect both outcomes. An expected
+ownership or lifetime compile error can be the control; an unrelated compiler
+failure, timeout or skipped branch does not count. Keep the reason and
+reproducing command with the test.
 
 [Fuzzing](../tests/fuzz/README.md) separates shrinking coverage corpus from
 fixed regressions. Push CI replays saved cases; the [fuzz workflow](../.github/workflows/fuzz.yml)
@@ -56,11 +57,12 @@ On native Linux x86-64 after [bootstrap and references](../README.md#build-and-c
 make quick-check
 make differential audit contracts negatives
 make check applications
-python3 tests/fuzz/run.py check
+python3 tests/fuzz/run.py check  # validate the lists, not a replay
+bash tests/fuzz/x86.sh replay strtod --shipped --velc target/velc
 ```
 
-On native Linux AArch64 use [the setup and suites](aarch64.md), with the native
-work, reference and verifier directories. For proof commands and measured CI
+On native Linux AArch64 follow [the setup](aarch64.md#build-and-check) in the
+same Bash shell to assign `WORK`, `REFS` and `VERUS`. For proof commands and measured CI
 costs see the [proof guide](proof-guide.md#commands-and-cost).
 
 ```sh
@@ -68,8 +70,9 @@ tools/aarch64/check.sh "$WORK" "$REFS" "$VERUS" build abi base threads
 ```
 
 Use [work tasks](../tools/lab/work.sh) in the [work workflow](../.github/workflows/work.yml)
-for targeted CI. Before main, require independent review and green
-[full CI](../.github/workflows/ci.yml) for the exact candidate SHA on both CPUs,
+for targeted CI. The integrator uses a `check/*` branch for
+[full CI](../.github/workflows/ci.yml) on the exact candidate SHA. Before main,
+require independent review and green full CI on both CPUs,
 including its expected verify, native test, ABI, contract, bounded, application
 and wrong-version jobs. A green work run, an unchecked prose run or a pass on
 another SHA does not qualify as full evidence. A release adds the separate
