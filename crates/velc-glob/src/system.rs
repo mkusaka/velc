@@ -30,6 +30,7 @@ const STAT_MODE: usize = 4;
 /// struct stat, as words.
 #[repr(C, align(8))]
 struct Status([u32; 36]);
+const _: () = assert!(STAT_MODE < 36);
 
 verus! {
 /// A directory stream that only its owner has.
@@ -101,9 +102,14 @@ impl Pattern {
 pub fn mode(path:&Path)->Option<u32>
     requires path.wf()
 {
-    let mut s=Status([0;36]);
-    // SAFETY: a string, and an object of the size of struct stat.
-    if unsafe {stat(path.start(),&mut s)}==0 {Some(s.0[STAT_MODE])} else {None}
+    let mut s=core::mem::MaybeUninit::<Status>::uninit();
+    // SAFETY: stat takes a string and writable status storage. As in musl,
+    // only read the mode word after a successful call initialized it.
+    unsafe {
+        if stat(path.start(),s.as_mut_ptr())==0 {
+            Some(s.as_ptr().cast::<u32>().add(STAT_MODE).read())
+        } else {None}
+    }
 }
 /// Whether there is a file or a symbolic link.
 #[verifier::external_body]
@@ -111,9 +117,10 @@ pub fn mode(path:&Path)->Option<u32>
 pub fn there(path:&Path)->bool
     requires path.wf()
 {
-    let mut s=Status([0;36]);
-    // SAFETY: a string, and an object of the size of struct stat.
-    unsafe {lstat(path.start(),&mut s)==0}
+    let mut s=core::mem::MaybeUninit::<Status>::uninit();
+    // SAFETY: lstat takes a string and writable status storage. Like musl,
+    // this existence check never reads the output.
+    unsafe {lstat(path.start(),s.as_mut_ptr())==0}
 }
 /// The function of the C caller for errors.
 #[repr(transparent)]
