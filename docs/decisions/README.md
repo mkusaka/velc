@@ -29,3 +29,14 @@ missing reasons or numbers. Link replacements to superseded records and back.
 | 2026-12-26 | [0019 Search memory orders with loom](0019-search-memory-orders-with-loom.md) | Adopted | Search the shipped paths in small modeled schedules, not every execution. |
 | 2026-12-30 | [0020 Do not switch to size flags](0020-do-not-switch-to-size-flags.md) | Trial not adopted | Keep release flags until a smaller profile also qualifies on speed and proof. |
 | 2026-12-30 | [0021 Use explicit CPU dispatch](0021-use-explicit-cpu-dispatch.md) | Adopted | Keep runtime capability checks and the current non-IFUNC scope. |
+| 2026-12-27 | [0022 Keep shipped code panic-free](0022-keep-shipped-code-panic-free.md) | Adopted | Prove the bound and check that no panic dependency survives compilation. |
+| 2026-12-30 | [0023 Drop scan variants that cost time](0023-drop-scan-variants-that-cost-time.md) | Adopted with refusals | Keep the x86-64 size reduction; revert the slower combined Arm trial. |
+| 2026-12-29 | [0024 Reject the incomplete regex prefilter](0024-reject-regex-prefilter.md) | Refused | The speculative search shortcut grew code and had incomplete semantics. |
+| 2026-12-31 | [0025 Share printf conversion work](0025-share-printf-conversion-work.md) | Adopted with refusals | Keep shared work and the measured layout, not every inlining variant. |
+| 2026-12-30 | [0026 Bound allocator mapping reuse](0026-bound-allocator-mapping-reuse.md) | Adopted with refusals | Keep bounded reuse and separate probe starts, not the colliding trial. |
+| 2026-12-30 | [0027 Put allocator tables in BSS](0027-put-allocator-tables-in-bss.md) | Adopted | Keep the integrated layout; earlier size trials lost allocation speed. |
+| By 2026-12-19 | [0028 Bound startup name probes](0028-bound-startup-name-probes.md) | Scoped trial | Skip only proven nonmatches in the measured startup scope. |
+| 2026-12-28 | [0029 Check the M8 side condition](0029-check-the-m8-side-condition.md) | Adopted | Prove each thread's obligations without assuming RC11 or proving the hardware. |
+| 2026-12-26 | [0030 Reject Vest for DNS](0030-reject-vest-for-dns.md) | Refused | The library did not cover message references or qualify for shipped objects. |
+| 2026-12-28 | [0031 Defer PCell lock state](0031-defer-pcell-lock-state.md) | Deferred | A successful proof trial lacked a valid two-compiler object comparison. |
+| 2026-12-30 | [0032 Keep proof-map attribution conservative](0032-keep-proof-map-conservative.md) | Adopted with refusal | Do not drop ambiguous possible callees to improve a verdict. |

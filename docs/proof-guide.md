@@ -18,8 +18,10 @@ and the [assumptions](assumptions.md).
 
 The following are trial questions, not additional CI guarantees. Update this
 table with a checked-in entry point, scope, negative control and cost when a
-trial lands. The [herd7 spot checks](weak-memory.md#how-far-the-test-goes) are
-historical evidence, not a repository herd7 runner.
+trial lands. Prefer an upstream release pinned with a checked digest; read
+that version's documentation and check its license. A proof tool or harness
+must not add code to a shipped object. The [herd7 spot checks](weak-memory.md#how-far-the-test-goes)
+are historical evidence, not a repository herd7 runner.
 
 | Candidate | Ask it |
 |---|---|
@@ -131,10 +133,12 @@ For a focused Actions run from a pushed `work/*` branch:
 
 ```sh
 bash tools/lab/run.sh x86_64 mutants string
+bash tools/lab/run.sh aarch64 bounded wait::queue_keeps_the_order
 bash tools/lab/run.sh aarch64 orders mutex2
 ```
 
-These are work checks, not release evidence. The [full workflow](../.github/workflows/ci.yml)
+The named loom test runs only the positive case; omit `mutex2` to run the
+orders suite with its wrong versions. These are work checks, not release evidence. The [full workflow](../.github/workflows/ci.yml)
 runs separate verify, mutant and test jobs and the AArch64 bounded job. In
 [run 52839832776](https://github.com/mkusaka/velc/actions/runs/52839832776),
 x86-64 verify took about 7½ minutes, AArch64 verify about 12 minutes, and
