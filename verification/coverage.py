@@ -146,6 +146,9 @@ def main():
     stage = Path(sys.argv[1])
     known, records = reports(stage)
     symbols = validate(known)
+    # An entry of a module that the list of adapters does not name would show none.
+    for module, symbol in (("strings", "strrchr"), ("strings::compatibility", "rindex"), ("strings::extended", "strstr")):
+        check(symbols[symbol]["named_adapter_in_verus"] == [f"velc::{module}::{symbol}"], f"no verified adapter named for {symbol}")
     audit_origins(stage, symbols, records)
     # Loss of one anchor must not be hidden by constant summary counts.
     probe = "velc::strings::verified_find::right_skip"
