@@ -4092,7 +4092,43 @@
   {
     "symbols": [
       "cnd_timedwait",
-      "cnd_wait",
+      "cnd_wait"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "wait::mutex_kind",
+      "wait::claim_word",
+      "wait::condition_result",
+      "wait::cond_entry_preflight",
+      "wait::mutex_type",
+      "wait::cond_fields",
+      "wait::exit_wakes",
+      "wait::futex_op",
+      "wait::robust::decision",
+      "wait::robust::claim",
+      "wait::robust::release_word",
+      "wait::robust::object_from_node",
+      "wait::robust::boundary_offset",
+      "wait::local_owner",
+      "wait::pi::command",
+      "wait::pi::lock_result",
+      "wait::pi::self_action",
+      "wait::pi::abandoned",
+      "wait::normal::lock",
+      "wait::normal::unlock",
+      "wait::normal::unlock_entry",
+      "wait::unlock_any",
+      "wait::normal::let_go",
+      "wait::mutex_state::record_end",
+      "wait::cond::wait_in_list",
+      "wait::cond::notify"
+    ],
+    "property": "Normal, recursive and error-checking mutexes: lock and unlock make only the steps of the model, with one owner and no dropped wakeup. For these mutexes, the final releasing exchange returns storage; a quiescent destroy can recover it before an earlier wake. The condition adapters pass the original pointer to this release; the proof requires the same mapping and provenance and does not cover reacquisition. Private conditions: who has the memory of each waiter at every moment, that only a thread with a right enters the gate, that a signal lets every waiter go that it chose, and that a waiter sleeps only while somebody still has to wake it. Validated mutex type/owner/recursion, condition entry owner/deadline precedence, condition clock and results; futex operation selection. These are sub-properties on the paths that use them. Non-PI robust paths: claim ownership preserving OWNER_DIED, recursive/invalidated routing, consistent-or-permanent release, and exact checked node-to-futex geometry. PI: kernel opcode and key, acquisition/error/abandoned routes and recursive or self-error decisions.",
+    "trust": "C initialization, identity and rights between calls, raw atomic exchange, kernel deadline/atomic wait semantics, callback and C caller, hardware atomics and concurrent ordering.",
+    "remaining": "The kind check and dispatch, the depth of a recursive mutex, robust and PI mutexes, conditions apart from their gate, and cancellation have no concurrent proof. The checked POSIX nonowner refusal requires both its fresh-load evidence and an arranged loan of the unique Last; the proof does not obtain that loan from a live pointer, including on a freshly initialized unlocked mutex. Progress is proved of the model only; the shared sequence is 32-bit."
+  },
+  {
+    "symbols": [
       "pthread_cond_timedwait",
       "pthread_cond_wait"
     ],
@@ -8177,7 +8213,7 @@
       "strings::wide::no_earlier_stop",
       "strings::wide::wcscoll"
     ],
-    "property": "The entry proves signed wchar_t lexical order at the first unequal character or zero, using the two initialized prefixes lent by the C caller.",
+    "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
     "trust": "Both wide pointer regions remain readable and unchanged through their zeros.",
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
@@ -8191,7 +8227,7 @@
       "strings::wide::no_earlier_stop",
       "strings::wide::wcscoll_l"
     ],
-    "property": "The shared locale entry proves signed wchar_t lexical order at the first unequal character or zero, using the two initialized prefixes lent by the C caller.",
+    "property": "The shared locale entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
     "trust": "Both wide pointer regions remain readable and unchanged through their zeros; the locale handle is not dereferenced. The linker supplies the locale alias.",
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
@@ -11282,7 +11318,7 @@
       "stdio::streams::get_byte_with",
       "stdio::streams::get_held"
     ],
-    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one, takes exactly that one and leaves errno alone; otherwise the result is a byte or -1 after one refill. Without threads it takes no lock; otherwise it holds the lock of this FILE over the operation and gives back the share which it got.",
+    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one and takes exactly that one, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is a byte or -1 from the trusted slow path, which may call the read function of the FILE once, or not at all at the end of the file or where the FILE is not for reading. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
     "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
     "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
   },
@@ -11321,7 +11357,7 @@
       "stdio::streams::get_held",
       "stdio::streams::getc"
     ],
-    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one, takes exactly that one and leaves errno alone; otherwise the result is a byte or -1 after one refill. Without threads it takes no lock; otherwise it holds the lock of this FILE over the operation and gives back the share which it got.",
+    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one and takes exactly that one, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is a byte or -1 from the trusted slow path, which may call the read function of the FILE once, or not at all at the end of the file or where the FILE is not for reading. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
     "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
     "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
   },
@@ -11339,7 +11375,7 @@
       "stdio::streams::get_byte_with",
       "stdio::streams::getc_unlocked"
     ],
-    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one, takes exactly that one and leaves errno alone; otherwise the result is a byte or -1 after one refill. The caller serializes it.",
+    "property": "The entry reads one byte: with an unread byte in the buffer it returns the first one and takes exactly that one, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is a byte or -1 from the trusted slow path, which may call the read function of the FILE once, or not at all at the end of the file or where the FILE is not for reading. The caller serializes it.",
     "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13).",
     "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
   },
@@ -11382,7 +11418,7 @@
       "stdio::streams::overflow",
       "stdio::streams::put_held"
     ],
-    "property": "The entry writes one byte: with room, and not at a line boundary, it adds exactly that byte to the pending ones, returns it and leaves errno alone; otherwise the result is the byte or -1 after the slow path. Without threads it takes no lock; otherwise it holds the lock of this FILE over the operation and gives back the share which it got.",
+    "property": "The entry writes one byte: with room in the buffer of a FILE that is already writing, and not at a line boundary, it adds exactly that byte to the pending ones and returns it, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is the byte or -1 after the slow path. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
     "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
     "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
   },
@@ -11426,7 +11462,7 @@
       "stdio::streams::put_held",
       "stdio::streams::putc"
     ],
-    "property": "The entry writes one byte: with room, and not at a line boundary, it adds exactly that byte to the pending ones, returns it and leaves errno alone; otherwise the result is the byte or -1 after the slow path. Without threads it takes no lock; otherwise it holds the lock of this FILE over the operation and gives back the share which it got.",
+    "property": "The entry writes one byte: with room in the buffer of a FILE that is already writing, and not at a line boundary, it adds exactly that byte to the pending ones and returns it, and errno stays as it was if the caller lends the right to its cell, which an ordinary C caller does not do; otherwise the result is the byte or -1 after the slow path. It leaves out the lock only if the thread mode that it reads says one thread and the mark SHARED is clear; a FILE with functions of the program sets this mark, and it stays set. Otherwise it uses the lock of this FILE: a share that it acquired itself is held over the operation and given back, and a thread that already has the lock gets no new share.",
     "trust": "A live FILE of the C caller and the reference to its buffer; the calls of the backend and what they do to errno; that no other operation uses the buffer meanwhile (B8, B13); the id of the thread (F8); hardware atomics and the futex calls.",
     "remaining": "What the slow path reads or writes, the status flags and the position of the file; that the right to the FILE lasts from one C call to the next."
   },
