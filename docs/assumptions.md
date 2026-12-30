@@ -14,6 +14,7 @@ The proofs, by the names used below:
 | sem | the shipped semaphore, and the model of its progress | `crates/velc-sem/src`, `verification/liveness/sem.rs` |
 | lock | the lock inside 14 units, the lock of a `FILE`, the gate of a barrier | `crates/velc-lock/src`, `crates/velc-stdio/src/stream_lock.rs`, `verification/liveness/lock.rs` |
 | crowd | reader-writer locks and `pthread_once` | `crates/velc-lock/src/crowd.rs`, `crowd_steps.rs`, `crates/velc-thread_sync_extra/src`, `crates/velc-thread/src/rwlock.rs`, `verification/liveness/crowd.rs` |
+| once | continued demand after cancellation, completion and the kernel wait queue | `verification/liveness/once.rs`; `CrowdRule` restricts the history to meanings of the once control |
 | mutex | normal, recursive and error-checking mutexes | `crates/velc-wait/src/normal.rs`, `mutex_state.rs`, `mutex_steps.rs`, `verification/liveness/mutex.rs` |
 | cond | private conditions: their gate, the list of waiters, and the two kinds of words at which a thread waits for another one (a waiter for its signal, a signal for waiters that leave). Each of these words is a `Door` | `gate.rs`, `gate_state.rs`, `cond.rs`, `cond_state.rs`, `cond_steps.rs` and `queue.rs` in `crates/velc-wait/src`, `verification/liveness/door.rs`; for the gate the model of lock |
 | stream | the buffer of a `FILE` and the memory behind fmemopen, open_memstream and open_wmemstream | `crates/velc-stdio/src/buffer.rs`, `memstream.rs` |
@@ -93,6 +94,7 @@ These are used for progress only, never for the claims about counts and owners.
 | P2 | Some woken thread gets to look at the word again (weak fairness of `look`, `claim`, `take`). This includes that the loop of a weak exchange ends: it may fail for no reason or because others are faster, but not for ever | sem, lock, mutex | the same |
 | P3 | An owner releases the lock at some time | lock, mutex | none; it is a condition on the caller |
 | P5 | A thread that has a part of a door gives it back at some time (weak fairness of `part`) | the model `door`. In the code these threads first have to get the gate, or have it | `threads/signals.c` |
+| P6 | For `pthread_once`, demand persists: some caller can retry while the control is idle. If the control stays running, the initializer eventually finishes (weak fairness of `start` and `end(true)`). The completion theorem starts after the last cancellation; it does not assume that the next initializer has returned already. Infinitely cancelled attempts can prevent completion in velc and musl 1.2.6. No per-thread observation or C return follows just from emptying the kernel queue | once | `tests/thread/once.c`, orders `once2`, `once3`; the fairness premises themselves are not tested |
 | P4 | Nothing is assumed about which thread runs or gets the token. No proof promises one to a particular thread, and a writer may wait for ever | all | none |
 
 That the shipped code reaches the moments of P1 and P2 without waiting for

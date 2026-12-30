@@ -21,6 +21,12 @@ pub ghost struct Meaning {
     pub done: bool,
 }
 
+/// The once control is 0 (idle), 1 (running), 3 (running with waiters), or 2 (done).
+#[inline(always)]
+pub open spec fn once_meaning() -> spec_fn(int) -> Meaning {
+    |v: int| Meaning { held: 0, sole: if v == 1 || v == 3 { 1 } else { 0 }, mark: v == 3, done: v == 2 }
+}
+
 #[inline(always)]
 pub open spec fn has_owner(m: Meaning) -> bool { m.held > 0 || m.sole > 0 }
 
@@ -30,6 +36,17 @@ pub ghost struct Crowd {
     pub asleep: nat,
     /// Wakeups of all threads that are still owed.
     pub all: nat,
+}
+
+#[inline(always)]
+pub open spec fn word_state(view: spec_fn(int) -> Meaning, m: Meaning) -> bool {
+    exists|v: int| #[trigger] view(v) == m
+}
+
+/// A history of this client uses only meanings of that client's word.
+#[inline(always)]
+pub open spec fn word_history(view: spec_fn(int) -> Meaning, h: Seq<Crowd>) -> bool {
+    forall|i: int| 0 <= i < h.len() ==> word_state(view, (#[trigger] h[i]).now)
 }
 
 #[inline(always)]

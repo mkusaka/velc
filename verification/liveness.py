@@ -26,7 +26,7 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -64,6 +64,10 @@ ROWS = [
      "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
     # A thread that owes a wakeup may never run.
     ("crowd", f"{HERE}/crowd.rs", ".and(wake().weak_fairness(()))", ""),
+    # Demand may stay unserved, a callback may never finish, or its wake is lost.
+    ("once", f"{HERE}/once.rs", ".and(start().weak_fairness(()))", ""),
+    ("once", f"{HERE}/once.rs", ".and(end(true).weak_fairness(()))", ""),
+    ("once", f"{HERE}/once.rs", ".and(wake().weak_fairness(()))", ""),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
@@ -86,6 +90,14 @@ ROWS = [
     ("door", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
      "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
 ]
+
+
+# The once mutants must reach and fail the affected WF1 obligation.
+ONCE_FAILURES = {
+    ".and(start().weak_fairness(()))": "start().wf1((), spec, next_once(), idle(), running());",
+    ".and(end(true).weak_fairness(()))": "end(true).wf1((), spec, next, running(), done());",
+    ".and(wake().weak_fairness(()))": "wake().wf1((), spec, next, due, drained());",
+}
 
 
 def verify(verus, source, *options, cwd=ROOT):
@@ -154,7 +166,14 @@ def main():
                 return row, "stale row"
             (tree / file).write_text(text.replace(right, bad_text))
             good, _, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library, cwd=tree)
-            return row, None if errors and not good else "accepted or not compiled: " + log[-1000:]
+            if good or not errors:
+                return row, "accepted or not compiled: " + log[-1000:]
+            if name == "once":
+                expected = ONCE_FAILURES[right]
+                if "precondition not satisfied" not in log or expected not in log:
+                    return row, "expected WF1 to fail at " + expected + "\n" + log[-2000:]
+                print(f"once: omission of {right} refused at {expected}")
+            return row, None
 
     rows = [r for r in ROWS if r[0] in models]
     with futures.ThreadPoolExecutor(args.jobs) as pool:
