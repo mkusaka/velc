@@ -46,6 +46,53 @@ the guard allows 4081. Table and SMT outputs are not a search over sample
 addresses; the three positive queries ask for counterexamples over the entire
 bit-vector domain and must be UNSAT.
 
+## Emitted x86-64 `strlen`
+
+```sh
+python3 verification/asm/pages.py --z3 "$VERUS_DIR/z3"
+python3 verification/asm/strlen_x86.py target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+```
+
+This checks the emitted entry against the first-NUL result of
+`crates/velc-string/src/lib.rs:strlen` using a separate byte-at-a-time model.
+The premise is a stable C string readable through the first NUL with a
+representable extent, ordinary memory and I16. It does not establish I16.
+
+The decoder checks all 99 bytes (29 instructions), including the forward
+branch to the one return and the one loop back edge. The proof queries cover:
+
+- **Prefix:** every input pointer and every 16-byte memory image, including
+  arbitrary bytes before the pointer. The MOVDQA address is the address
+  rounded down to 16. The shifted comparison mask selects the first zero in
+  the suffix, or the loop starts just after this block.
+- **Loop address:** arbitrary incoming index at the loop cutpoint, with its
+  abstract previous block aligned and a representable next address. The
+  initial index points to the first block, the load address is the next
+  aligned block, and updating the index gives that same next block as the
+  previous one for the next iteration. The page-geometry check then applies
+  to both MOVDQA sites.
+- **Loop result:** every 16-byte memory image. If all bytes are nonzero the
+  loop continues; otherwise it adds the first zero's lane to the block index.
+  It executes TZCNT only on nonzero input; the BSF decoding on CPUs without
+  BMI1 agrees for that input. No following instruction uses those flags.
+
+These are universal prefix and loop-step queries, not a finite unrolling of
+arbitrary-length strings. The composition argument is by successive blocks:
+under the C-string premise a next block is reached only if all its preceding
+bytes in the string are nonzero, so its first byte is readable and its
+address is representable. The block containing the first zero returns its
+index, independently of any later lane. I16 justifies extra same-page reads.
+There are no user-data stores or stack writes; RET reads the caller's return
+slot and advances RSP by eight, no other instruction changes RSP. All
+callee-saved registers and DF remain unchanged; arithmetic condition flags
+are caller-clobbered. The check assumes the declared x86-64 ABI and SSE2.
+
+Negative controls change the prefix mask to seven, the pointer stride to
+eight, and the loop mask to exclude lane 15. Each must produce SAT in the
+named query; the prefix-mask mutant also invalidates loop initialization.
+A same-size artifact mutation must independently fail SHA-256. This is not
+an independent check of the decoder/ISA model or of the compiler in general.
+
 ## `rt_sigreturn` on x86-64 and AArch64
 
 ```sh
