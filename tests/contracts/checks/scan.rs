@@ -51,6 +51,8 @@ check!(scan_stream, 3000, |d| {
     d.fill(0);
     let n = d.size(1, 50);
     let p = d.place(0, n, 1);
+    let mut expected = [0u8; 50];
+    core::ptr::copy_nonoverlapping(p, expected.as_mut_ptr(), n);
     let f = fmemopen(p, n, c"r".as_ptr().cast());
     ensure!(!f.is_null());
     let stream = Stream(f);
@@ -58,7 +60,7 @@ check!(scan_stream, 3000, |d| {
     let mut i = 0;
     for _ in 0..d.size(1, 60) {
         let got = s.read();
-        ensure!(got == if i < n { *p.add(i) as i32 } else { -1 });
+        ensure!(got == if i < n { expected[i] as i32 } else { -1 });
         if i < n {
             if d.bool() {
                 s.back(got as u8);
