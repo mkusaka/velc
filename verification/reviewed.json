@@ -3680,7 +3680,7 @@
       "posix_spawnattr_setsigdefault",
       "posix_spawnattr_setsigmask"
     ],
-    "sha256": "8db8b5fbe2640637e17c18990a1d15ed279645814988e675a42093c01dcc1563"
+    "sha256": "a798e0c916bbfbdadb7889458cc4b8c26ef682bc0156f3627ed0772abd9d2ea3"
   },
   "crates/velc-stdio/src/arguments.rs": {
     "external_bodies": [
@@ -6784,7 +6784,7 @@
     "sha256": "f06f522185dc07eabcf69eb87edea02dc3d17630ba6a09688333839892859c7f"
   },
   "tests/nan/negative.sh": {
-    "sha256": "49fcdd55f09a6087f4dedb53ef6587c01c275202cb59eaeede4329c0ef3ddc96"
+    "sha256": "d1ceb1e346581f2230b1fc1d7ae3053779c85fdfbbb11b0adc1eb61a22095f82"
   },
   "tests/nearby-daz/README.md": {
     "sha256": "6a885757322710cc3aaf576c96051923230d806458709c09b6db71a1199ad51b"
@@ -7051,7 +7051,7 @@
     "sha256": "6bc70809b3fa35b2d57e3f13841457815104cb05b31aed5adfc21710176c7ba6"
   },
   "tests/printable-long/negative.sh": {
-    "sha256": "9f5d1da315cd492eced5bcd43787c634057b4a809f8653b935c2bc0eef54beb4"
+    "sha256": "df8dfefab2416cdc38da9a24e607950f5df031b5f4db71ed6bcbbab282443143"
   },
   "tests/printf-errno/README.md": {
     "sha256": "308eb6718161f4bbe2493cf269d0f0edff0ab2c72fcf0227a8f3c554944a318e"
@@ -9251,9 +9251,9 @@
     "sha256": "1e6cf6576f87a4695b2bba9b6f41cbf558a17dafbbc968449d13984b27bf6971"
   },
   "verification/bounded/spawn.rs": {
-    "erased_view_construction_sites": 5,
+    "erased_view_construction_sites": 7,
     "harness_conditions": 2,
-    "sha256": "78d28ae6bd74eb7bcfb6f6af64b7292d2d9fe32b612a51a9982b4a3e2a738973"
+    "sha256": "bcf198dad3a09df0799a57e73349517c68be64b83001092b195e7c589f1367e2"
   },
   "verification/bounded/sysadmin.rs": {
     "sha256": "aca4841e9f283e39b869b37493dd002888661471367c498fdedbacdac2d7c42f"
@@ -9301,7 +9301,7 @@
     "sha256": "00390e5c5df237c9d0301b9f0d7d5187f62cd6b743c27659d249fe90da7b11d7"
   },
   "verification/coverage.json": {
-    "sha256": "c27f1824252ba843b7993259a80ba2248fcd97d189e405349a3b6a607a56a215"
+    "sha256": "730c15999ad20a0749a588232c569d055f152014e13c8724782086e2d371f7b3"
   },
   "verification/coverage.py": {
     "sha256": "ca3d3b21cc2b836af98cebb80626a1185e2c81f0de1bb27493649304709fb3f5"
