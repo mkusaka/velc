@@ -1062,18 +1062,6 @@ unsafe fn put_held(c: c_int, f: &File, Ghost(guard): Ghost<&Guard<'_>>, Tracked(
     unsafe { __velc_raw_fputc(c, f, Tracked(call)) }
 }
 
-#[inline(never)]
-#[allow(improper_ctypes_definitions)] // Erased trace (U3).
-unsafe extern "C" fn fputc_shared(c: c_int, f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
-    requires old(call).legal(),
-    ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
-{
-    let mut guard = unsafe { byte_guard(f) };
-    let r = unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) };
-    guard.finish();
-    r
-}
-
 /// # Safety
 /// The caller keeps this FILE live; B8 and B13 apply through backend operations.
 #[allow(improper_ctypes_definitions)] // Erased trace (U3).
@@ -1083,12 +1071,24 @@ pub(super) unsafe extern "C" fn fputc(c: c_int, stream: &File, Tracked(call): Tr
     requires old(call).legal(),
     ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
 {
+    // Preserve the locked helper's placement in section-split links.
+    #[inline(never)]
+    #[allow(improper_ctypes_definitions)] // Erased trace (U3).
+    unsafe extern "C" fn shared(c: c_int, f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+        requires old(call).legal(),
+        ensures r == (c as u8) as i32 || r == -1, final(call).write_step(*old(call), c as u8, r),
+    {
+        let mut guard = unsafe { byte_guard(f) };
+        let r = unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) };
+        guard.finish();
+        r
+    }
     let (solo, Tracked(sample)) = elision();
     if solo {
         assert(sample matches Some(e) && e.permits());
         unsafe { __velc_raw_fputc(c, stream, Tracked(call)) }
     } else {
-        unsafe { fputc_shared(c, stream, Tracked(call)) }
+        unsafe { shared(c, stream, Tracked(call)) }
     }
 }
 

@@ -196,7 +196,7 @@ ROWS = [
     ("stdio", "reads.rs", "put_with", "proof { call.step = Some(ByteStep", "proof { call.errno = None; call.step = Some(ByteStep"),
     ("stdio", "streams.rs", "getc_unlocked", "unsafe { get_byte_with(stream, Tracked(call)) }", "(unsafe { get_byte_with(stream, Tracked(call)) }) + 1"),
     ("stdio", "streams.rs", "fgetc_shared", "let r = unsafe { get_held(f, Ghost(&guard), Tracked(call)) };\n    guard.finish();\n    r", "guard.finish();\n    unsafe { get_held(f, Ghost(&guard), Tracked(call)) }"),
-    ("stdio", "streams.rs", "fputc_shared", "let r = unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) };\n    guard.finish();\n    r", "guard.finish();\n    unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) }"),
+    ("stdio", "streams.rs", "fputc", "let r = unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) };\n        guard.finish();\n        r", "guard.finish();\n        unsafe { put_held(c, f, Ghost(&guard), Tracked(call)) }"),
     ("stdio", "streams.rs", "fputc", "if solo {", "if !solo {"),
     ("stdio", "streams.rs", "fgetc", "if solo {", "if !solo {"),
     ("stdio", "streams.rs", "putc", "unsafe { fputc(c, stream, Tracked(call)) }", "unsafe { fputc(c ^ 1, stream, Tracked(call)) }"),

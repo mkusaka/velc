@@ -261,7 +261,7 @@ units = {
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
                                                "Access::long_double_bits Access::pointer"),
-        "streams": "items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc get_byte get_byte_with __velc_raw_fgetc getc_unlocked byte_guard put_held get_held fputc_shared fgetc_shared fputc putc fgetc getc __overflow",
+        "streams": "items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc get_byte get_byte_with __velc_raw_fgetc getc_unlocked byte_guard put_held get_held fputc::shared fgetc_shared fputc putc fgetc getc __overflow",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep write_piece "

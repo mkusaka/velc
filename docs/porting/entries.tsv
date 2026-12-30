@@ -11,8 +11,8 @@ _IO_getc	aarch64	stdio	code	getc	!pointer-call velc_lock::threads::MODE velc_std
 _IO_getc	x86_64	stdio	code	getc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fgetc_shared velc_stdio::streams::underflow
 _IO_getc_unlocked	aarch64	stdio	code	fgetc_unlocked getc_unlocked	!pointer-call velc_stdio::streams::underflow
 _IO_getc_unlocked	x86_64	stdio	code	fgetc_unlocked getc_unlocked	!pointer-call velc_stdio::streams::underflow
-_IO_putc	aarch64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
-_IO_putc	x86_64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
+_IO_putc	aarch64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
+_IO_putc	x86_64	stdio	code	putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 _IO_putc_unlocked	aarch64	stdio	code	__velc_raw_fputc __velc_raw_putc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
 _IO_putc_unlocked	x86_64	stdio	code	__velc_raw_fputc __velc_raw_putc fputc_unlocked putc_unlocked	!pointer-call velc_stdio::streams::overflow
 ___environ	aarch64	velc_base	data	__environ _environ environ	-
@@ -1658,8 +1658,8 @@ fprintf	aarch64	stdio	code	-	vfprintf
 fprintf	x86_64	stdio	code	-	vfprintf
 fpurge	aarch64	stdio	code	__fpurge	-
 fpurge	x86_64	stdio	code	__fpurge	-
-fputc	aarch64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
-fputc	x86_64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
+fputc	aarch64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
+fputc	x86_64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 fputc_unlocked	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc putc_unlocked	!pointer-call velc_stdio::streams::overflow
 fputc_unlocked	x86_64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc putc_unlocked	!pointer-call velc_stdio::streams::overflow
 fputs	aarch64	stdio	code	fputs_unlocked	__velc_raw_fputs velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputs::shared
@@ -2906,12 +2906,12 @@ ptsname	aarch64	termios	code	-	!system-call __errno_location memcpy velc_termios
 ptsname	x86_64	termios	code	-	!system-call __errno_location memcpy velc_termios::PTY_NAME
 ptsname_r	aarch64	termios	code	__ptsname_r	!system-call memcpy
 ptsname_r	x86_64	termios	code	__ptsname_r	!system-call memcpy
-putc	aarch64	stdio	code	_IO_putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
-putc	x86_64	stdio	code	_IO_putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
+putc	aarch64	stdio	code	_IO_putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
+putc	x86_64	stdio	code	_IO_putc	!pointer-call velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 putc_unlocked	aarch64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc fputc_unlocked	!pointer-call velc_stdio::streams::overflow
 putc_unlocked	x86_64	stdio	code	_IO_putc_unlocked __velc_raw_fputc __velc_raw_putc fputc_unlocked	!pointer-call velc_stdio::streams::overflow
-putchar	aarch64	stdio	code	-	!pointer-call __velc_stdout_data velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
-putchar	x86_64	stdio	code	-	!pointer-call __velc_stdout_data velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc_shared velc_stdio::streams::overflow
+putchar	aarch64	stdio	code	-	!pointer-call __velc_stdout_data velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
+putchar	x86_64	stdio	code	-	!pointer-call __velc_stdout_data velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::fputc::shared velc_stdio::streams::overflow
 putchar_unlocked	aarch64	stdio	code	__velc_raw_putchar	!pointer-call __velc_stdout_data velc_stdio::streams::overflow
 putchar_unlocked	x86_64	stdio	code	__velc_raw_putchar	!pointer-call __velc_stdout_data velc_stdio::streams::overflow
 putenv	aarch64	env	code	-	__environ __errno_location velc_env::install velc_env::remove
