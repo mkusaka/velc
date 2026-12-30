@@ -1,4 +1,6 @@
-# Keep the FILE futex word first
+# 0041: Keep the FILE futex word first
+
+**2026-12-31 · Adopted**
 
 Widening the private FILE recursion count let the compiler reorder the
 fields: the 64-bit count moved to offset zero and the owner futex to
