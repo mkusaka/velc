@@ -1816,6 +1816,7 @@ ROWS = [
     ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
     ("wctype", "fnlocale.rs", "class_word", "at(p, base + 2), 0]", "at(p, base + 1), 0]"),
+    ("wctype", "fnlocale.rs", "class_name", "k, l, m, n, o, z]", "k, l, m, n, o, z ^ 1]"),
     ("wctype", "fnlocale.rs", "plain_tokens", "|| b == stop ||", "|| b == b':' ||"),
     ("wctype", "fnlocale.rs", "suffix_run", "width + (end - start)", "width + end"),
     ("wctype", "fnlocale.rs", "simple_range", "Some(hit != invert)", "Some(hit)"),

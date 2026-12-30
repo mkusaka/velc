@@ -3178,7 +3178,7 @@
       "wctype::fnlocale::simple_range"
     ],
     "property": "The hosted ASCII entry reaches the fnmatch module's matching predicates and cursor checks. The native entry reaches the fnlocale module's checked input views, cursor and token-width bounds, bracket delimiter and class-name checks, and scalar decisions; the full matcher is not proved.",
-    "trust": "Caller-supplied readable NUL-terminated inputs, the hosted entry jump, native locale decoding and table data, and unverified orchestration.",
+    "trust": "Live, unchanged caller-supplied NUL-terminated strings and the trusted raw-pointer-to-slice bridge (caller::measured, slice_of; I1, I20), the hosted entry jump, native locale decoding and table data, and unverified orchestration.",
     "remaining": "Prove equivalence of wildcard backtracking and bracket parsing to a complete finite-pattern denotation. End-to-end native glob-style matching and locale data equivalence are differential only."
   },
   {
