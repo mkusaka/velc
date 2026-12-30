@@ -96,8 +96,8 @@ fn ask_directory(room: &mut Room<'_, u8>) -> (r: usize)
 /// readlink(2) for the path in `path`. The answer is an error or the length.
 #[verifier::external_body]
 #[inline(always)]
-fn read_link(path: &[u8; PATH_MAX], Ghost(end): Ghost<int>, to: &mut [u8; ROOM], room: usize) -> (r: usize)
-    requires 0 <= end < PATH_MAX, path@[end] == 0, room <= ROOM,
+fn read_link(path: &[u8], Ghost(end): Ghost<int>, to: &mut [u8; ROOM], room: usize) -> (r: usize)
+    requires 0 <= end < path.len() <= PATH_MAX, path@[end] == 0, room <= ROOM,
     ensures r <= room || r >= checks::ERR_START, forall|i: int| room <= i < ROOM ==> final(to)@[i] == old(to)@[i],
 {
     call(89, path.as_ptr().expose_provenance(), to.as_mut_ptr().expose_provenance(), room)
@@ -197,14 +197,79 @@ impl Pending {
     }
 }
 
+// A short walk needs no full-size result buffer. Promote in place, without
+// repeating any lookup, if a component or the working directory needs more.
+const SHORT: usize = 128;
+#[allow(clippy::large_enum_variant)]
+enum Canonical {
+    Short([u8; SHORT]),
+    Full([u8; PATH_MAX]),
+}
+
+impl Canonical {
+    spec fn bytes(self) -> Seq<u8> {
+        match self { Self::Short(a) => a@, Self::Full(a) => a@ }
+    }
+
+    #[inline(always)]
+    fn prefix(&self, n: usize) -> (r: &[u8])
+        requires n <= self.bytes().len(),
+        ensures r@ == self.bytes().subrange(0, n as int),
+    {
+        match self { Self::Short(a) => part(a, 0, n), Self::Full(a) => part(a, 0, n) }
+    }
+
+    #[inline(always)]
+    fn reserve(&mut self, n: usize)
+        requires n <= PATH_MAX,
+        ensures n <= final(self).bytes().len(), old(self).bytes().len() <= final(self).bytes().len(),
+            forall|i:int| 0 <= i < old(self).bytes().len() ==> #[trigger] final(self).bytes()[i] == old(self).bytes()[i],
+    {
+        if n <= SHORT { return; }
+        if let Self::Short(a) = self {
+            let prefix = *a;
+            *self = Self::Full([0; PATH_MAX]);
+            if let Self::Full(buf) = self { place(buf, 0, prefix.as_slice()); }
+        }
+    }
+
+    #[inline(always)]
+    fn set(&mut self, i: usize, b: u8)
+        requires i < old(self).bytes().len(),
+        ensures final(self).bytes() == old(self).bytes().update(i as int, b),
+    {
+        match self { Self::Short(a) => put(a, i, b), Self::Full(a) => put(a, i, b) }
+    }
+
+    #[inline(always)]
+    fn append(&mut self, at: usize, from: &[u8])
+        requires at + from.len() <= old(self).bytes().len(),
+        ensures final(self).bytes().len() == old(self).bytes().len(),
+            forall|i:int| 0 <= i < old(self).bytes().len() ==> #[trigger] final(self).bytes()[i]
+                == if at <= i < at + from.len() { from@[i - at] } else { old(self).bytes()[i] },
+    {
+        match self { Self::Short(a) => place(a, at, from), Self::Full(a) => place(a, at, from) }
+    }
+
+    #[inline(always)]
+    fn slide(&mut self, from: usize, to: usize, n: usize)
+        requires from + n <= old(self).bytes().len(), to + n <= old(self).bytes().len(),
+        ensures final(self).bytes().len() == old(self).bytes().len(),
+            forall|i:int| 0 <= i < old(self).bytes().len() ==> #[trigger] final(self).bytes()[i]
+                == if to <= i < to + n { old(self).bytes()[i - to + from] } else { old(self).bytes()[i] },
+    {
+        match self { Self::Short(a) => shift(a, from, to, n), Self::Full(a) => shift(a, from, to, n) }
+    }
+}
+
 /// Follow `filename` as musl does: the result grows by one component at a time
 /// and stays relative until the end, so nothing above the working directory
 /// matters before that. A component that must be a directory is checked by the
 /// next lookup below it. Returns the length with the terminator, or 0 as the
 /// error if `errno` has it already.
-fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
+fn resolve(filename: &[u8], out: &mut Canonical) -> (r: Result<usize, i32>)
     requires filename.len() <= PATH_MAX,
-    ensures r matches Ok(n) ==> 0 < n <= PATH_MAX && final(out)@[n - 1] == 0,
+    ensures r matches Ok(n) ==> 0 < n <= PATH_MAX && n <= final(out).bytes().len() && final(out).bytes()[n - 1] == 0,
         filename.len() == 0 ==> r == Err::<usize, i32>(checks::ENOENT),
         filename.len() == PATH_MAX ==> r == Err::<usize, i32>(checks::ENAMETOOLONG),
 {
@@ -228,6 +293,7 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
             links < checks::LOOP_MAX,
         invariant
             0 < filename.len() < PATH_MAX, len < PATH_MAX, rest.at <= PATH_MAX,
+            len < out.bytes().len(), SHORT <= out.bytes().len(),
             // Each of them took two bytes, and each link gave back less than a buffer.
             2 * above <= rest.at + links * PATH_MAX, links < checks::LOOP_MAX,
         decreases checks::LOOP_MAX - links, PATH_MAX - rest.at, (if unchecked { 1int } else { 0 }),
@@ -238,9 +304,9 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
             unchecked = false;
             above = 0;
             len = root;
-            put(out, 0, b'/');
+            out.set(0, b'/');
             if root == 2 {
-                put(out, 1, b'/');
+                out.set(1, b'/');
             }
             rest.skip_slashes();
             continue;
@@ -259,19 +325,20 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
         let up = n == 2 && name[0] == b'.' && name[1] == b'.';
         // Without a name this is the final slash.
         let mut end = len;
-        if len != 0 && part(out, 0, len)[len - 1] != b'/' {
+        if len != 0 && out.prefix(len)[len - 1] != b'/' {
             end = match checks::extent(len, 1) {
                 Some(end) => end,
                 None => return Err(checks::ENAMETOOLONG),
             };
-            put(out, len, b'/');
+            out.set(len, b'/');
         }
         let next = match checks::extent(end, n) {
             Some(next) => next,
             None => return Err(checks::ENAMETOOLONG),
         };
-        place(out, end, name);
-        put(out, next, 0);
+        out.reserve(next + 1);
+        out.append(end, name);
+        out.set(next, 0);
         if up && len <= 3 * above {
             above += 1;
             len = next;
@@ -281,7 +348,7 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
         // The parent of a directory needs no lookup.
         if !up || unchecked {
             let room = rest.at;
-            let r = read_link(out, Ghost(next as int), &mut rest.buf, room);
+            let r = read_link(out.prefix(next + 1), Ghost(next as int), &mut rest.buf, room);
             let e = checks::error(r);
             if e == 0 {
                 let start = match checks::splice(r, room) {
@@ -308,7 +375,7 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
             }
         }
         if up {
-            let done = part(out, 0, len);
+            let done = out.prefix(len);
             len = checks::parent_len(done, checks::leading_root(done));
             unchecked = false;
         } else {
@@ -319,8 +386,8 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
         }
         rest.skip_slashes();
     }
-    if len != 0 && part(out, 0, len)[0] == b'/' {
-        put(out, len, 0);
+    if len != 0 && out.prefix(len)[0] == b'/' {
+        out.set(len, 0);
         return Ok(len + 1);
     }
 
@@ -349,9 +416,10 @@ fn resolve(filename: &[u8], out: &mut [u8; PATH_MAX]) -> (r: Result<usize, i32>)
         Some(total) => total,
         None => return Err(checks::ENAMETOOLONG),
     };
-    shift(out, cut, base, len - cut);
-    place(out, 0, part(&cwd, 0, base));
-    put(out, total - 1, 0);
+    out.reserve(total);
+    out.slide(cut, base, len - cut);
+    out.append(0, part(&cwd, 0, base));
+    out.set(total - 1, 0);
     Ok(total)
 }
 
@@ -368,10 +436,10 @@ pub unsafe extern "C" fn realpath(filename: *const c_char, out: *mut c_char) -> 
         set_errno(checks::EINVAL);
         return ptr::null_mut();
     }
-    let mut canonical = [0u8; PATH_MAX];
+    let mut canonical = Canonical::Short([0; SHORT]);
     match resolve(unsafe { named(filename) }, &mut canonical) {
         Ok(n) => {
-            let path = part(&canonical, 0, n);
+            let path = canonical.prefix(n);
             if out.addr() == 0 {
                 return saved(path);
             }
