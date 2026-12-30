@@ -432,7 +432,7 @@ pub(super) struct Guard<'a> {
 }
 
 impl Guard<'_> {
-    closed spec fn valid(self) -> bool { self.fits(self.lock) }
+    pub(super) closed spec fn valid(self) -> bool { self.fits(self.lock) }
 
     pub(super) closed spec fn admission(self, name: int) -> bool {
         self.valid() && self.active@ && self.lock.name() == name
