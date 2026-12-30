@@ -712,7 +712,7 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
     # function it forwards to. Check both the forwarding body and ELF visibility.
     bridges = {
         "__velc_tsd_destructors": ("keys", "", "keys::destructors()"),
-        "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults()) };\n    0"),
+        "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults(headers)) };\n    0"),
         "__pthread_key_atfork": ("keys", "", "keys::atfork(who)"),
     }
     bridges.update({
