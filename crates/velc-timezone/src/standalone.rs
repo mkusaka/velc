@@ -671,17 +671,34 @@ struct ZoneChoice {
     opposite: i64,
 }
 
+verus! {
+/// Assemble a pathname while leaving the next zero untouched.
+#[inline(always)]
+fn file_name(buf:&mut[u8],prefix:&[u8],path:&[u8])->(fits:bool)
+    requires forall|i:int| 0<=i<old(buf).len() ==> #[trigger] old(buf)@[i]==0,
+    ensures final(buf).len()==old(buf).len(),
+        fits==(prefix.len() as int+path.len()<old(buf).len()),
+        fits ==> final(buf)@.take(prefix.len() as int+path.len() as int)==prefix@+path@
+            && final(buf)@[prefix.len() as int+path.len() as int]==0,
+{
+    let start=prefix.len();
+    if start>=buf.len() || path.len()>=buf.len()-start {return false;}
+    let end=start+path.len();
+    let Some(head)=buf.get_mut(..start) else {return false;};
+    head.copy_from_slice(prefix);
+    let Some(tail)=buf.get_mut(start..end) else {return false;};
+    tail.copy_from_slice(path);
+    assert(buf@.take(end as int)==prefix@+path@);
+    true
+}
+}
+
 /// Map a whole file. Failures leave their errno, as in the reference.
-fn map_file(path: &[&[u8]]) -> Option<&'static [u8]> {
+#[inline(never)]
+fn map_file(prefix: &[u8], path: &[u8]) -> Option<&'static [u8]> {
     const FLAGS: c_int = 0x80000 | 0x800; // O_CLOEXEC | O_NONBLOCK | O_RDONLY
     let mut name = [0u8; TEXT + 32];
-    let mut used = 0;
-    for part in path {
-        let end = used + part.len();
-        name.get_mut(used..end)?.copy_from_slice(part);
-        used = end;
-    }
-    if used >= name.len() {
+    if !file_name(&mut name, prefix, path) {
         return None;
     }
     let fd = open_file(&name, FLAGS)?;
@@ -730,7 +747,7 @@ fn find_file(name: &[u8]) -> Option<&'static [u8]> {
             if auxv::value(23) != 0 && name != b"/etc/localtime" {
                 return None;
             }
-            map_file(&[name])
+            map_file(b"", name)
         }
         // `contains` would need the memchr of core, which is not linked.
         #[allow(clippy::manual_contains)]
@@ -741,7 +758,7 @@ fn find_file(name: &[u8]) -> Option<&'static [u8]> {
             b"/etc/zoneinfo/",
         ]
         .into_iter()
-        .find_map(|directory| map_file(&[directory, name])),
+        .find_map(|directory| map_file(directory, name)),
     }
 }
 
