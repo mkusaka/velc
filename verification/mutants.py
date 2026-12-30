@@ -2172,6 +2172,7 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
     ("core", STRING + "compatibility.rs", "strxfrm", "place_known(d, s, 0, len,", "place_known(d, s, 1, len,"),
+    ("core", STRING + "compatibility.rs", "strxfrm", "copy_prefix(d, s, len + 1,", "copy_prefix(d, s, len,"),
     ("core", STRING + "compatibility.rs", "strxfrm_l", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src))", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
@@ -2292,6 +2293,7 @@ spec"""),
 }
 """ + PUT),
     ("core", STRING + "wide.rs", "copying", "write(d,i,0,", "write(d,i,1,"),
+    ("core", STRING + "wide.rs", "transform", "copy_prefix(d,s,payload,", "copy_prefix(d,s,payload.saturating_sub(1),"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,", "write(d,cap,0,"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),

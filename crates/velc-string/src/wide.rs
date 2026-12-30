@@ -4,7 +4,7 @@
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
 #[cfg(verus_keep_ghost)]
 use crate::extent::width_of;
-use crate::extent::{load as read, store as write, Extent};
+use crate::extent::{copy_prefix, load as read, store as write, Extent};
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use crate::lanes::word_mark;
 #[cfg(target_arch = "aarch64")]
@@ -743,17 +743,7 @@ unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut O
     assert(first_nul(a,len as int));
     if let Some(payload)=key_plan(len,cap) {
         let tracked dest = md.tracked_borrow_mut();
-        let ghost before = dest.image();
-        let mut i=0;
-        while i<payload
-            invariant i<=payload<=len<=a.len(),payload<dest.image().len(),ma.shows(s,a),dest.start()==d,
-                moved(a,before,dest.image(),i as int)
-            decreases payload-i,
-        {
-            let v=read(s,i,Tracked(ma),Ghost(a));
-            write(d,i,v,Tracked(&mut *dest));
-            i+=1;
-        }
+        copy_prefix(d,s,payload,Tracked(&mut *dest),Tracked(ma),Ghost(a));
         write(d,payload,0,Tracked(&mut *dest));
     }
     len

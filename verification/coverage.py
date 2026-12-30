@@ -53,6 +53,8 @@ def reports(stage):
 
 def file_for(name):
     crate, *path = name.split("::")
+    if crate == "velc" and path[0] == "extent":
+        return "crates/velc-ffi/src/extent.rs"
     if crate == "velc":
         project = {"memory": "mem", "strings": "string", "ctype": "ctype", "sort": "sort", "integer": "integer", "path": "path", "math": "math", "fnmatch": "fnmatch"}[path.pop(0)]
     else:
@@ -94,7 +96,7 @@ def full_name(raw):
     # The shared math module still belongs to core; use the full crate name for its new neighbour.
     if raw.startswith("velc_math::"):
         return raw
-    return ("velc::" if raw.startswith(("memory::", "strings::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
+    return ("velc::" if raw.startswith(("memory::", "strings::", "extent::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
 
 
 # Verified entries whose name in the ABI is not that of the function; the plain name is a weak alias.

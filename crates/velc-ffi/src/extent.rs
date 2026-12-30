@@ -242,6 +242,29 @@ pub(crate) fn store<T>(p: *mut T, i: usize, v: T, Tracked(mem): Tracked<&mut Ext
     proof { assert(mem.image() =~= old(mem).image().update(i as int, Some(v))); }
 }
 
+/// Copy a measured prefix without rescanning it for a terminator.
+#[inline(always)]
+pub(crate) fn copy_prefix<T: Copy>(d: *mut T, s: *const T, n: usize,
+    Tracked(dst): Tracked<&mut Extent<T>>, Tracked(src): Tracked<&Extent<T>>, Ghost(view): Ghost<Seq<T>>)
+    requires src.shows(s, view), old(dst).start() == d, n <= view.len(), n <= old(dst).image().len(),
+    ensures final(dst).start() == d, final(dst).image().len() == old(dst).image().len(),
+        forall |k: int| 0 <= k < final(dst).image().len() ==> #[trigger] final(dst).image()[k] ==
+            if k < n { Some(view[k]) } else { old(dst).image()[k] },
+{
+    let mut i = 0;
+    while i < n
+        invariant src.shows(s, view), dst.start() == d, i <= n <= view.len(),
+            n <= dst.image().len() == old(dst).image().len(),
+            forall |k: int| 0 <= k < dst.image().len() ==> #[trigger] dst.image()[k] ==
+                if k < i { Some(view[k]) } else { old(dst).image()[k] },
+        decreases n - i,
+    {
+        let value = load(s, i, Tracked(src), Ghost(view));
+        store(d, i, value, Tracked(&mut *dst));
+        i += 1;
+    }
+}
+
 #[inline(always)]
 fn put<T>(at: *mut T, Ghost(i): Ghost<int>, v: T, Tracked(cells): Tracked<&mut Map<int, PointsTo<T>>>)
     requires old(cells).dom().contains(i), old(cells)[i].ptr() == at,

@@ -37,6 +37,15 @@ int main(int argc,char **argv) {
   CHECK(a.lxfrm(x,"A",3,loc)==1 && b.lxfrm(y,"A",3,loc)==1 && !memcmp(x,y,2),1,3);
   CHECK(a.xfrm(NULL,"A",1)==1 && b.xfrm(NULL,"A",1)==1,1,1);
   CHECK(a.lxfrm(NULL,"A",1,loc)==1 && b.lxfrm(NULL,"A",1,loc)==1,1,1);
+  const size_t bulk=1024;
+  char *key=at(p,bulk+1,1);
+  fill(key,bulk); key[bulk]=0;
+  x=at(l,bulk+1,1); y=at(r,bulk+1,1);
+  CHECK(a.xfrm(x,key,bulk+2)==bulk && b.xfrm(y,key,bulk+2)==bulk,bulk,bulk+2);
+  CHECK(!memcmp(x,key,bulk+1) && !memcmp(x,y,bulk+1),bulk,bulk+2);
+  memset(x,0xa5,bulk+1);
+  CHECK(a.lxfrm(x,key,bulk+2,loc)==bulk && b.lxfrm(y,key,bulk+2,loc)==bulk,bulk,bulk+2);
+  CHECK(!memcmp(x,key,bulk+1) && !memcmp(x,y,bulk+1),bulk,bulk+2);
   const char digits[]="0000001112223344455.::::;6aA\x80\xff";
   const char *seq[]={"","0","00","000","01","1","2","9","10","99","104","a","1111","x9.019","x9.0009","x10.9","x04","\x80","9\x01"};
   for(size_t i=0;i<sizeof(seq)/sizeof(*seq);i++) for(size_t j=0;j<sizeof(seq)/sizeof(*seq);j++)

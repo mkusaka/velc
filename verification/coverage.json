@@ -557,7 +557,7 @@
   {
     "symbols": ["strxfrm"],
     "classification": "checked-logic",
-    "anchors": ["strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known"],
+    "anchors": ["strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known", "extent::copy_prefix"],
     "property": "Returns the first NUL index. If the key fits, copies the source through NUL and leaves the suffix unchanged; otherwise writes nothing.",
     "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
     "remaining": "The key models built-in byte ordering only."
@@ -565,7 +565,7 @@
   {
     "symbols": ["strxfrm_l", "__strxfrm_l"],
     "classification": "checked-logic",
-    "anchors": ["strings::compatibility::strxfrm_l", "strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known"],
+    "anchors": ["strings::compatibility::strxfrm_l", "strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known", "extent::copy_prefix"],
     "property": "Both names share the entry which forwards to strxfrm without reading the locale; the exact result and output frame are the same.",
     "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
     "remaining": "The key models built-in byte ordering only."
@@ -8382,7 +8382,7 @@
   {
     "symbols": ["wcsxfrm"],
     "classification": "checked-logic",
-    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm"],
+    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm", "extent::copy_prefix"],
     "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
     "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity the disjoint exclusive aligned output covers only min(capacity, source length + 1) words.",
     "remaining": "No validation of raw C pointer loans. Truncation describes the implementation, not a portable result when the destination is too small."
@@ -8390,7 +8390,7 @@
   {
     "symbols": ["wcsxfrm_l", "__wcsxfrm_l"],
     "classification": "checked-logic",
-    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l"],
+    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l", "extent::copy_prefix"],
     "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
     "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity a disjoint exclusive aligned output covers only min(capacity, source length + 1) words. The aliases share one entry, which does not read the locale.",
     "remaining": "No validation of raw C pointer loans or proof of non-built-in locale keys; truncation is implementation-specific."
