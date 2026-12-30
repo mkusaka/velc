@@ -6,12 +6,16 @@ if it reaches a leaf on both CPUs. The primary count uses names with at least
 one Verus-proven verdict on the reaching target; the second includes partial
 Verus coverage. Name-based reachability is a triage signal, not a dependency
 proof. In particular, zero is not evidence of independence: indirect calls,
-ghost-only dependencies and macro expansions can be missing.
+ghost-only dependencies and macro expansions can be missing. Evidence labels
+read trust-annotations.tsv, checks/pbt.tsv and checks/fuzz.tsv, not external
+CI logs or mutation results. Passing tests attach to a function name; they
+do not check every clause or unsafe site in that function.
 """
 import collections
 import csv
 import json
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -55,6 +59,20 @@ def rank(rows, pins, hits):
     return sorted(ranked, key=lambda r: (-r[0], -r[1], r[3]))
 
 
+def evidence(annotation, tests):
+    # shortcut: read existing evidence phrases; use structured fields if their wording varies.
+    basis = annotation.get("basis", "")
+    if re.search(r"\bKani check_\w+\b", basis) or "Kani model checks" in basis:
+        if re.search(r"\bmodel(?:s|ed)?\b|\blocal errno slot\b", basis):
+            return "Kani with model"
+        return "Kani"
+    if tests or re.search(r"\bnative \w+ test\b", basis):
+        return "test"
+    if annotation.get("decided by") == "reading":
+        return "reading (annotation)"
+    return "unlisted in annotations/pbt/fuzz"
+
+
 def main():
     everything = graph.Everything(graph.entries())
     rows = tsv("trust-ledger.tsv")
@@ -83,9 +101,18 @@ def main():
                         hits[contract_file, by_kind[linked[callee]], arch][not proven].add(symbol)
     pins = json.loads((ROOT / "verification/reviewed.json").read_text())
     annotations = {r["key"]: r for r in tsv("trust-annotations.tsv")}
-    print("proven name count\twith partly checked\treviewed body\tkey\tevidence")
+    checked = collections.defaultdict(set)
+    for source in ("checks/pbt.tsv", "checks/fuzz.tsv"):
+        for receipt in tsv(source):
+            if receipt["result"] == "ok":
+                checked[receipt["place"]].add(receipt["check"])
+    places = {r["key"]: f"{r['location'].rsplit(':', 1)[0]}:{r['function']}" for r in rows}
+    print("proven name count\twith partly checked\treviewed body\tkey\tevidence in annotations/pbt/fuzz\tchecks\tannotation basis")
     for proven, partial, pin, key in rank(rows, pins, hits):
-        print(proven, partial, pin, key, annotations.get(key, {}).get("basis", "-"), sep="\t")
+        annotation = annotations.get(key, {})
+        tests = sorted(checked.get(places.get(key), ()))
+        print(proven, partial, pin, key, evidence(annotation, tests), "; ".join(tests) or "-",
+              annotation.get("basis", "-"), sep="\t")
 
 
 if __name__ == "__main__":
