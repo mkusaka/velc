@@ -448,6 +448,14 @@ pub extern "C" fn erf(x: f64) -> f64 {
         }
     }
 }
+// Keep the sign adjustment in the tail so the central entry stays a leaf.
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+fn erfc_tail64(b: u64, h: u32) -> f64 {
+    let y = tail64(b, h);
+    if b >> 63 != 0 { sub64(2.0, y) } else { y }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn erfc(x: f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
@@ -460,6 +468,9 @@ pub extern "C" fn erfc(x: f64) -> f64 {
         1 => s(1.0, x),
         2 => s(1.0, a(x, m(x, near64(x)))),
         3 => s(0.5, a(s(x, 0.5), m(x, near64(x)))),
+        #[cfg(target_arch = "aarch64")]
+        4 => erfc_tail64(b, h),
+        #[cfg(target_arch = "x86_64")]
         4 => {
             let y = tail64(b, h);
             if n { s(2.0, y) } else { y }
