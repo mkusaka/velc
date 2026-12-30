@@ -31,16 +31,27 @@ static unsigned length(void)
 	static const unsigned some[] = {0, 1, 2, 7, 8, 9, 1015, 1016, 1023, 1024, 1025, 1032, 2047, 2048, 2049, 3000, 5000};
 	return rnd(3) ? rnd(40) : some[rnd(sizeof some / sizeof *some)];
 }
-static unsigned long hash(const void *p, size_t n)
-{
-	const unsigned char *s = p;
-	unsigned long h = 5381;
-	while (n--) h = h * 33 + *s++;
-	return h & 0xffffffff;
-}
 static char out[1 << 20];
 static size_t used;
-#define SAY(...) (used += snprintf(out + used, sizeof out - used, __VA_ARGS__))
+#define SAY(...) do { \
+	int count = snprintf(out + used, sizeof out - used, __VA_ARGS__); \
+	if (count < 0 || (size_t)count >= sizeof out - used) _exit(99); \
+	used += count; \
+} while (0)
+
+static const char *hex(const void *p, size_t n)
+{
+	static const char digits[] = "0123456789abcdef";
+	static char text[sizeof out];
+	const unsigned char *s = p;
+	if (n >= sizeof text / 2) _exit(99);
+	for (size_t i = 0; i < n; i++) {
+		text[2*i] = digits[s[i] >> 4];
+		text[2*i+1] = digits[s[i] & 15];
+	}
+	text[2*n] = 0;
+	return text;
+}
 static void flush(void)
 {
 	for (size_t i = 0; i < used;) {
@@ -57,7 +68,7 @@ static void fill(char *p, size_t n)
 static void nothing(int s) { }
 static size_t least(size_t a, size_t b) { return a < b ? a : b; }
 
-static char data[16384], mine[2][8192];
+static char data[16384], mine[2][8192], backing[8192];
 static wchar_t wide[4096];
 
 /* A cookie over a fixed array whose callbacks also stop short and fail. */
@@ -121,7 +132,8 @@ static void set_buffer(FILE *f)
  * the regular file below the stream or -1. */
 static FILE *step(FILE *f, int kind, int fd, const char *other)
 {
-	long long r = 0, v = 0;
+	long long r = 0;
+	const char *v = "";
 	unsigned n = length(), op = rnd(60);
 	const char *name = "", *mode = "";
 	size_t l = 0;
@@ -131,14 +143,19 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 	switch (op) {
 	case 0: case 1: OP("getc", getc(f));
 	case 2: case 3: fill(data, 1); OP("putc", putc(data[0], f));
-	case 4: case 5: case 6: memset(data, 0, sizeof data); r = fread(data, 1, n, f); v = hash(data, r); name = "fread"; break;
+	case 4: case 5: case 6: memset(data, 0, sizeof data); r = fread(data, 1, n, f); v = hex(data, r); name = "fread"; break;
 	case 7: case 8: case 9: fill(data, n); OP("fwrite", fwrite(data, 1, n, f));
-	case 10: n = n > 2000 ? 9 : n; r = fread(data, 7, n, f); v = hash(data, 7 * r); name = "fread7"; break;
+	case 10: n = n > 2000 ? 9 : n; r = fread(data, 7, n, f); v = hex(data, 7 * r); name = "fread7"; break;
 	case 11: fill(data, sizeof data); OP("fwrite5", fwrite(data, 5, n > 1600 ? 3 : n, f));
 	case 12: case 13: fill(data, n); data[n] = 0; OP("fputs", fputs(data, f));
-	case 14: case 15: r = !!fgets(data, n + 1, f); v = r ? hash(data, strlen(data)) : 0; name = "fgets"; break;
-	case 16: r = getline(&line, &room, f); v = r > 0 ? hash(line, r) : 0; name = "getline"; break;
-	case 17: r = getdelim(&line, &room, 'e', f); v = r > 0 ? hash(line, r) : 0; name = "getdelim"; break;
+	case 14: case 15:
+		memset(data, 0xa5, n + 1);
+		r = !!fgets(data, n + 1, f);
+		if (r) v = hex(data, n + 1);
+		name = "fgets";
+		break;
+	case 16: r = getline(&line, &room, f); if (r > 0) v = hex(line, r); name = "getline"; break;
+	case 17: r = getdelim(&line, &room, 'e', f); if (r > 0) v = hex(line, r); name = "getdelim"; break;
 	case 18: OP("ungetc", ungetc('A' + rnd(26), f));
 	case 19: OP("ungetc eof", ungetc(EOF, f));
 	case 20: case 21: OP("fseek set", fseek(f, (long)n - 2, SEEK_SET));
@@ -154,10 +171,29 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		/* musl calls the null write function of an unbuffered stdin. */
 		if (f == stdin && !__fbufsize(f)) { OP("fgetc", fgetc(f)); }
 		OP("fprintf", fprintf(f, "%s %d %*c\n", "text", (int)n, rnd(1200), 'x'));
-	case 33: { char w[64] = ""; int d = -1; r = fscanf(f, rnd(2) ? "%60s" : " %*[a-m]%d", w, &d); if (r == 1 && d == -1) v = hash(w, strlen(w)); name = "fscanf"; break; }
+	case 33: {
+		char w[61] = {0};
+		int d = -1;
+		if (rnd(2)) {
+			r = fscanf(f, "%60s", w);
+			if (r == 1) v = hex(w, sizeof w);
+		} else {
+			r = fscanf(f, " %*[a-m]%d", &d);
+			if (r == 1) v = hex(&d, sizeof d);
+		}
+		name = "fscanf";
+		break;
+	}
 	case 34: if (rnd(4)) { OP("fileno", fileno(f) == fd); } OP("fputwc", fputwc(rnd(2) ? 0xe9 : 0x3042, f));
 	case 35: if (rnd(4)) { fpos_t p; r = fgetpos(f, &p); if (!r) r = fsetpos(f, &p); name = "fpos"; break; } OP("fgetwc", fgetwc(f));
-	case 36: if (rnd(3)) { __fpurge(f); name = "fpurge"; break; } r = !!fgetws(wide, 1 + n % 100, f); v = r ? hash(wide, wcslen(wide) * 4) : 0; name = "fgetws"; break;
+	case 36:
+		if (rnd(3)) { __fpurge(f); name = "fpurge"; break; }
+		l = 1 + n % 100;
+		memset(wide, 0xa5, l * sizeof *wide);
+		r = !!fgetws(wide, l, f);
+		if (r) v = hex(wide, l * sizeof *wide);
+		name = "fgetws";
+		break;
 	case 37: if (rnd(3) || (fd < 0 && kind != COOKIE)) { OP("fgetc", fgetc(f)); }
 		mode = modes[rnd(6)];
 		f = freopen(rnd(3) ? other : 0, mode, f);
@@ -174,7 +210,18 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		 * The byte before it is then whatever the heap held if the character
 		 * never was in the buffer: without a buffer and with fmemopen. */
 		if (!__fbufsize(f) || kind == MEMORY) { OP("getwc", getwc(f)); }
-		{ int d = -1; wide[0] = 0; r = fwscanf(f, rnd(2) ? L"%60ls" : L" %*[a-m]%d", wide, &d); if (r == 1 && d == -1) v = hash(wide, wcslen(wide) * 4); name = "fwscanf"; break; }
+		if (rnd(2)) {
+			wchar_t w[61];
+			memset(w, 0xa5, sizeof w);
+			r = fwscanf(f, L"%60ls", w);
+			if (r == 1) v = hex(w, sizeof w);
+		} else {
+			int d = -1;
+			r = fwscanf(f, L" %*[a-m]%d", &d);
+			if (r == 1) v = hex(&d, sizeof d);
+		}
+		name = "fwscanf";
+		break;
 	case 42: OP("getw", getw(f));
 	case 43: OP("putw", putw(n, f));
 	case 44: case 45:
@@ -188,19 +235,24 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		case 2: setlinebuf(f); name = "setlinebuf"; break;
 		}
 		break;
-	case 46: case 47: p = fgetln(f, &l); r = p ? l : -1; v = p ? hash(p, l) : 0; name = "fgetln"; break;
+	case 46: case 47: p = fgetln(f, &l); r = p ? l : -1; if (p) v = hex(p, l); name = "fgetln"; break;
 	case 48: OP("fsetlocking", __fsetlocking(f, (int[]){FSETLOCKING_QUERY, FSETLOCKING_INTERNAL, FSETLOCKING_BYCALLER}[rnd(3)]));
 	case 49: if (rnd(3)) { OP("ftello", ftello(f)); } __fseterr(f); name = "fseterr"; break;
 	case 50: case 51:
 		p = (char *)__freadptr(f, &l);
-		if (p) { r = l; v = hash(p, l); __freadptrinc(f, rnd(2) ? l : l / 2); }
+		if (p) { r = l; v = hex(p, l); __freadptrinc(f, rnd(2) ? l : l / 2); }
+		else v = "null";
 		name = "freadptr";
 		break;
 	case 52: OP("getc_unlocked", rnd(2) ? getc_unlocked(f) : fgetc_unlocked(f));
 	case 53: OP("putc_unlocked", rnd(2) ? putc_unlocked('\n', f) : fputc_unlocked('u', f));
 	case 54: fill(data, n); data[n] = 0; OP("fputs_unlocked", rnd(2) ? fputs_unlocked(data, f) : fwrite_unlocked(data, 3, n / 3, f));
-	case 55: if (rnd(2)) { r = !!fgets_unlocked(data, n + 1, f); v = r ? hash(data, strlen(data)) : 0; }
-		else r = fread_unlocked(data, 1, n, f), v = hash(data, r);
+	case 55:
+		if (rnd(2)) {
+			memset(data, 0xa5, n + 1);
+			r = !!fgets_unlocked(data, n + 1, f);
+			if (r) v = hex(data, n + 1);
+		} else r = fread_unlocked(data, 1, n, f), v = hex(data, r);
 		name = "fgets_unlocked";
 		break;
 	case 56: r = fflush_unlocked(f); if (!rnd(3)) clearerr_unlocked(f); name = "fflush_unlocked"; break;
@@ -213,7 +265,10 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 		case 4: r = fscanf(f, "%3s%3s%n", w, w + 8, &c); break;
 		case 5: r = fscanf(f, "a%n%*[b-z]%n %1d", &c, &d, &e); break;
 		}
-		v = hash(w, sizeof w) ^ c ^ d << 8 ^ e << 16 ^ (long long)x;
+		int saved = errno;
+		SAY("  scan %d %d %d %s\n", c, d, e, hex(&x, sizeof x));
+		errno = saved;
+		v = hex(w, sizeof w);
 		name = "fscanf more";
 		break;
 	}
@@ -222,7 +277,7 @@ static FILE *step(FILE *f, int kind, int fd, const char *other)
 	}
 	int e = errno;
 	if (!f) { SAY("%s %s null %d\n", name, mode, e); return 0; }
-	SAY("%s %u = %lld %llx errno %d eof %d err %d at %lld", name, n, r, v, r <= 0 ? e : 0, !!feof(f), !!ferror(f),
+	SAY("%s %u = %lld %s errno %d eof %d err %d at %lld", name, n, r, v, r <= 0 ? e : 0, !!feof(f), !!ferror(f),
 	    fd >= 0 ? (long long)lseek(fd, 0, SEEK_CUR) : 0);
 	SAY(" pending %zu ahead %zu reading %d writing %d wide %d size %zu line %d can %d%d\n", __fpending(f), __freadahead(f),
 	    !!__freading(f), !!__fwriting(f), fwide(f, 0), __fbufsize(f), !!__flbf(f), !!__freadable(f), !!__fwritable(f));
@@ -300,7 +355,7 @@ static void sequence(unsigned seed, const char *dir)
 	case MEMORY:
 		/* Not size zero: musl then stores a byte outside of the object. */
 		extent = 1 + length();
-		area = rnd(4) ? data + 8192 : 0;
+		area = rnd(4) ? backing : 0;
 		if (area) {
 			fill(area, extent);
 			if (rnd(2)) area[rnd(extent)] = 0;
@@ -325,10 +380,10 @@ static void sequence(unsigned seed, const char *dir)
 		int r = fclose(f);
 		SAY("fclose = %d errno %d\n", r, r ? errno : 0);
 	}
-	if (kind == COOKIE) SAY("store %zu %lx\n", store_at, hash(store, sizeof store));
-	if (area) SAY("area %lx\n", hash(area, extent));
-	if (bytes) SAY("bytes %zu %lx end %d\n", bytes_size, hash(bytes, bytes_size), bytes[bytes_size]);
-	if (words) SAY("words %zu %lx end %d\n", words_size, hash(words, 4 * words_size), (int)words[words_size]);
+	if (kind == COOKIE) SAY("store %zu %s\n", store_at, hex(store, sizeof store));
+	if (area) SAY("area %s\n", hex(area, extent));
+	if (bytes) SAY("bytes %zu %s end %d\n", bytes_size, hex(bytes, bytes_size), bytes[bytes_size]);
+	if (words) SAY("words %zu %s end %d\n", words_size, hex(words, sizeof *words * words_size), (int)words[words_size]);
 	free(bytes);
 	free(words);
 	if (kind == INTERRUPTED) {
@@ -340,7 +395,7 @@ static void sequence(unsigned seed, const char *dir)
 		for (;;) {
 			ssize_t n = read(pair[i], data, sizeof data);
 			if (n <= 0) break;
-			if (kind != INTERRUPTED) SAY("other end %zd %lx\n", n, hash(data, n));
+			if (kind != INTERRUPTED) SAY("other end %zd %s\n", n, hex(data, n));
 		}
 		close(pair[i]);
 	}
@@ -348,7 +403,7 @@ static void sequence(unsigned seed, const char *dir)
 		int g = open(i ? other : path, O_RDONLY);
 		static char all[1 << 17];
 		ssize_t n = read(g, all, sizeof all);
-		SAY("contents %zd %lx\n", n, hash(all, n));
+		SAY("contents %zd %s\n", n, hex(all, n));
 		close(g);
 	}
 	free(line);
@@ -382,9 +437,11 @@ static void standard(unsigned seed, const char *dir)
 	SAY("== %u kind %d input %d output %d\n", seed, STANDARD, input, output);
 	flush();
 	pid_t child = fork();
+	if (child < 0) _exit(98);
 	if (!child) {
 		FILE *streams[4] = {stdin, stdout, stderr, 0};
 		int below[4] = {input ? -1 : 0, output ? -1 : 1, 2, -1}, end = rnd(5);
+		if (signal(SIGALRM, SIG_DFL) == SIG_ERR) _exit(98);
 		alarm(5);
 		dup2(input ? in[0] : fd[0], 0);
 		dup2(output ? pair[1] : fd[1], 1);
@@ -408,7 +465,7 @@ static void standard(unsigned seed, const char *dir)
 			}
 			/* Standard names stay usable only while their stream is open. */
 			if (!streams[0] || !streams[1] || !streams[2]) k = 1;
-			if (output == 1) ioctl(1, FIONREAD, &waiting), SAY("  in the pipe %d\n", waiting);
+			if (output == 1) { ioctl(1, FIONREAD, &waiting); SAY("  in the pipe %d\n", waiting); }
 			SAY("  offsets %lld %lld\n", (long long)lseek(0, 0, SEEK_CUR), output ? 0ll : (long long)lseek(1, 0, SEEK_CUR));
 		}
 		flush();
@@ -425,18 +482,20 @@ static void standard(unsigned seed, const char *dir)
 		} else {
 			ssize_t r;
 			close(pair[1]);
-			waitpid(child, &status, 0);
+			if (waitpid(child, &status, 0) != child) _exit(98);
 			while ((r = read(pair[0], all + got, sizeof all - got)) > 0) got += r;
 		}
 		close(pair[0]);
-		SAY("output %zu %lx\n", got, hash(all, got));
-	} else waitpid(child, &status, 0);
+		SAY("output %zu %s\n", got, hex(all, got));
+	} else if (waitpid(child, &status, 0) != child) _exit(98);
+	if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) _exit(98);
+	if (WIFEXITED(status) && WEXITSTATUS(status) >= 98) _exit(98);
 	SAY("status %x\n", status);
 	for (int i = 0; i < 3; i++) {
 		static char all[1 << 17];
 		off_t at = lseek(fd[i], 0, SEEK_CUR);
 		ssize_t r = pread(fd[i], all, sizeof all, 0);
-		SAY("std%d at %lld contents %zd %lx\n", i, (long long)at, r, hash(all, r));
+		SAY("std%d at %lld contents %zd %s\n", i, (long long)at, r, hex(all, r));
 		close(fd[i]);
 	}
 }
