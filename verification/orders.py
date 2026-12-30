@@ -26,7 +26,7 @@ HERE = ROOT / "verification/orders"
 TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
-         "berth2": None, "berth3": None,
+         "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
          # The same with signals after which the kernel begins a wait again.
          "again_lock2": None, "again_lock3": 2, "again_stream2": None, "again_mutex2": None, "again_mutex3": 2,
          "again_shared2": None, "again_shared3": 2, "again_once2": None, "again_cond2": None, "again_cond3": 2,
@@ -64,8 +64,8 @@ ROWS = [
     # All three stores of the last thread release, so this test needs all three wrong. Verus refuses each alone.
     (EXTRA, ("&b.leaving, leaving, Release", "&b.entering, leaving, Release", "&b.phase, turned, Release"),
             ("&b.leaving, leaving, Relaxed", "&b.entering, leaving, Relaxed", "&b.phase, turned, Relaxed"), ["barrier2"]),
-    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2"]),
-    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2"]),
+    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2", "burst2"]),
+    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2", "burst2"]),
     (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"]),
     (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
     # The last thread ends the barrier although others still use it.

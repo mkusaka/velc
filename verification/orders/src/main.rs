@@ -213,19 +213,22 @@ fn gone(s: &Guarded<sync::RwLock>, id: u32) {
 
 /// Each thread puts away a mapping that it wrote to, and takes one. Loom
 /// reports it if two have the same one, or if one may miss what was written.
-fn reuse(d: &alloc::Drawer, _: u32) {
+fn reuse(row: &[alloc::Drawer]) {
     let add = |p: *mut u8| {
         // SAFETY: never freed, and loom reports a second thread.
         unsafe { (*p.cast::<UnsafeCell<u32>>()).with_mut(|n| *n += 1) };
     };
     let mine = Box::into_raw(Box::new(UnsafeCell::new(0u32))).cast();
     add(mine);
-    if !alloc::put(d, mine) {
+    if !row.iter().any(|d| alloc::put(d, mine)) {
         add(mine);
     }
-    let found = alloc::take(d);
-    if !found.is_null() {
-        add(found);
+    for d in row {
+        let found = alloc::take(d);
+        if !found.is_null() {
+            add(found);
+            break;
+        }
     }
 }
 /// Who finds a class sees it as it was written.
@@ -281,7 +284,8 @@ fn main() {
             },
             |s, _| assert!(s.get() == 1 || s.get() == 2),
         ),
-        "drawer" => check(threads, alloc::new_drawer, reuse, no_end),
+        "drawer" => check(threads, alloc::new_drawer, |d, _| reuse(std::slice::from_ref(d)), no_end),
+        "burst" => check(threads, || [alloc::new_drawer(), alloc::new_drawer()], |row, _| reuse(row), no_end),
         "berth" => check(threads, alloc::new_berth, publish, no_end),
         "cond" => check(threads, || Guarded::new(wait::Pair::new()), broadcast, no_end),
         "quit" => check(threads, || Guarded::new(wait::Pair::new()), broadcast_timed, no_end),

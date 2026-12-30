@@ -25,7 +25,8 @@ static int meet(void){
 static void *rotate(void *arg){
  const unsigned char tag=*(unsigned char *)arg;
  for(unsigned i=0;i<1200;i++){
-   size_t n=i%3==0?4376:i%3==1?16384:65536;
+   const size_t sizes[]={4376,16384,32768,65536,131072};
+   size_t n=sizes[i%5];
    unsigned char *p=malloc(n+(i&31));
    if(!p)return (void *)1;
    if(i<3){
@@ -92,13 +93,26 @@ int main(int argc,char **argv){
  int status;
  if(waitpid(child,&status,0)!=child||!WIFEXITED(status))return 50;
  if(WEXITSTATUS(status))return WEXITSTATUS(status);
- const size_t sizes[]={4376,16384,65536};
- for(unsigned i=0;i<3;i++){
+ const size_t sizes[]={4376,16384,32768,65536,131072};
+ const unsigned depths[]={64,64,32,8,4};
+ for(unsigned i=0;i<5;i++){
   size_t n=sizes[i];unsigned char *a=malloc(n),*b=malloc(n);
   if(!a||!b||a==b||((uintptr_t)a&15))return 1;
   memset(a,0xba,n);memset(b,0xcb,n);
   uintptr_t old=(uintptr_t)a,other=(uintptr_t)b;
-  free(a);free(b);
+  // Fill the row, then check that one more mapping really leaves it.
+  unsigned char *extra[63];
+  for(unsigned j=1;j<depths[i];j++){
+   extra[j-1]=malloc(n);
+   if(!extra[j-1])return 51;
+  }
+  free(a);
+  for(unsigned j=1;j<depths[i];j++){
+   uintptr_t addr=(uintptr_t)extra[j-1];
+   free(extra[j-1]);
+   if(mapped(addr)!=reuse)return 52;
+  }
+  free(b);
   if(mapped(old)!=reuse||mapped(other)!=0)return 2;
   a=calloc(1,n);
   if(!a||(reuse&&(uintptr_t)a==old))return 3;

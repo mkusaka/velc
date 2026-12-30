@@ -69,11 +69,28 @@ impl Drawer {
     }
 }
 
-// Up to one detached mapping per exact extent, totaling at most 96 KiB.
-exec static RECYCLED: [Drawer; 3]
-    ensures forall|i: int| 0 <= i < 3 ==> (#[trigger] RECYCLED[i]).len() == recycle_extent(i),
+// Construct distinct atomic words without assuming a contract for the array.
+const fn eight(Ghost(n): Ghost<int>) -> (r: [Drawer; 8])
+    ensures forall|j: int| 0 <= j < 8 ==> (#[trigger] r[j]).len() == n,
 {
-    [Drawer::empty(Ghost(recycle_extent(0))), Drawer::empty(Ghost(recycle_extent(1))), Drawer::empty(Ghost(recycle_extent(2)))]
+    [Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)),
+     Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n))]
+}
+
+const fn row(Ghost(n): Ghost<int>) -> (r: [[Drawer; 8]; 8])
+    ensures forall|j: int, k: int| 0 <= j < 8 && 0 <= k < 8 ==> (#[trigger] r[j][k]).len() == n,
+{
+    [eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)),
+     eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n))]
+}
+
+// Only the prefix given by recycle_depth is used. Larger extents retain fewer pages.
+exec static RECYCLED: [[[Drawer; 8]; 8]; 5]
+    ensures forall|i: int, j: int, k: int| 0 <= i < 5 && 0 <= j < 8 && 0 <= k < 8 ==>
+        (#[trigger] RECYCLED[i][j][k]).len() == recycle_extent(i),
+{
+    [row(Ghost(recycle_extent(0))), row(Ghost(recycle_extent(1))), row(Ghost(recycle_extent(2))),
+     row(Ghost(recycle_extent(3))), row(Ghost(recycle_extent(4)))]
 }
 
 /// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
@@ -85,8 +102,16 @@ fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_
 {
     if reuse && !cfg!(velc_mmap_only) {
         if let Some(i) = super::pool_logic::recycle_slot(len) {
-            let (base, Tracked(mapping)) = RECYCLED[i].take();
-            if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
+            let depth = super::pool_logic::recycle_depth(i);
+            let mut j = 0usize;
+            while j < depth
+                invariant reuse, i < 5, depth <= 64, recycle_extent(i as int) == len,
+                decreases depth - j,
+            {
+                let (base, Tracked(mapping)) = RECYCLED[i][j / 8][j % 8].take();
+                if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
+                j += 1;
+            }
         }
     }
     map(len)
@@ -191,9 +216,21 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     let tracked mut mapping = block.whole();
     if !cfg!(velc_mmap_only) {
         if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
-            match RECYCLED[i].put(h.base, Tracked(mapping)) {
-                Ok(()) => return,
-                Err(_rest) => { proof { mapping = _rest.get(); } },
+            let depth = super::pool_logic::recycle_depth(i);
+            let mut j = 0usize;
+            while j < depth
+                invariant
+                    i < 5, depth <= 64, depth == super::pool_logic::recycle_limit(i as int),
+                    recycle_extent(i as int) == h.mapped_len,
+                    mapping.whole(h.base, h.mapped_len as int),
+                decreases depth - j,
+            {
+                assert(j < super::pool_logic::recycle_limit(i as int));
+                match RECYCLED[i][j / 8][j % 8].put(h.base, Tracked(mapping)) {
+                    Ok(()) => return,
+                    Err(_rest) => { proof { mapping = _rest.get(); } },
+                }
+                j += 1;
             }
         }
     }

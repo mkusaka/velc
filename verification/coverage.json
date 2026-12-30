@@ -517,6 +517,8 @@
       "alloc::pool_logic::recycle_slot",
       "alloc::pool_logic::recycle_publish",
       "alloc::pool_logic::recycle_idle_extent",
+      "alloc::pool_logic::recycle_depth",
+      "alloc::pool_logic::burst_idle_extent",
       "alloc::pool_logic::SlotStack::take_offset",
       "alloc::plan::place",
       "alloc::pool_logic::bank_count",

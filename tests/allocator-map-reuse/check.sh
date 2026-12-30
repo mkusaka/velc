@@ -10,7 +10,7 @@ cp "$VELC_OUT/velc_alloc.o" "$out/linked-allocator.o"
 if [[ -e "$VELC_OUT/velc_alloc-rustc.o" ]]; then cmp "$out/linked-allocator.o" "$VELC_OUT/velc_alloc-rustc.o"; fi
 nm -S --defined-only "$out/linked-allocator.o" >"$out/allocator.nm"
 grep -Eq ' [Tt] __velc_malloc$' "$out/allocator.nm"
-if grep -Eq ' 0*18 b _R[^ ]*allocator8RECYCLED$' "$out/allocator.nm"; then
+if grep -Eq ' 0*a00 b _R[^ ]*allocator8RECYCLED$' "$out/allocator.nm"; then
     grep -Eq ' d _R[^ ]*pool7CLASSES$' "$out/allocator.nm"
     policy=pool
 else
