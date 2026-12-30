@@ -11,7 +11,6 @@ mod floatscan;
 mod limbs;
 #[cfg(target_arch = "aarch64")]
 mod numeral;
-#[cfg(target_arch = "aarch64")]
 mod scaled;
 #[cfg(target_arch = "aarch64")]
 #[allow(dead_code)]

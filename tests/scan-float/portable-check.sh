@@ -32,7 +32,20 @@ readelf -sW strtod.o | grep -E 'GLOBAL +HIDDEN.*__velc_scan_float$' >/dev/null
 objs=(scan.o strtod.o)
 if [[ ${VELC_SCAN_IN_ARCHIVE:-0} == 1 ]]; then objs=(); fi
 cc=$musl/bin/musl-gcc
-"$cc" -O2 -fno-pie -ffreestanding -fno-builtin -Werror -Wall -c "$case_dir/differential.c" -o diff.o
+# Exact decimal x87 guard boundaries: -(h/2 + k/2^69) * 2^-1074.
+python3 - <<'PY' > guards.h
+for h,k in [(1,32),(1,48),(3,32)]:
+    digits=((h << 68)+k)*5**1143
+    print(f'"-0.{digits:01143d}",')
+PY
+# Check the emitted thresholds independently in units of 2^-1139.
+python3 - <<'PY'
+from fractions import Fraction
+with open('guards.h') as rows:
+    units = [-Fraction(row.split('"')[1]) * 2**1139 for row in rows]
+assert units == [2**64 + 2, 2**64 + 3, 3 * 2**64 + 2], 'wrong x87 guard thresholds'
+PY
+"$cc" -O2 -fno-pie -ffreestanding -fno-builtin -Werror -Wall -I. -c "$case_dir/differential.c" -o diff.o
 "$cc" -static diff.o -o musl
 ld -static -z noexecstack -Map=velc.map -o velc "$elf/crt1.o" diff.o "${objs[@]}" "$elf/libvelc.a"
 test -z "$(nm -u velc)"

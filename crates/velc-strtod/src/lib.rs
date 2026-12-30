@@ -1511,6 +1511,42 @@ fn word_width(x:u64)->(width:u32)
     64-zeros
 }
 
+// Keep the leading 128 bits and whether anything was cut. With a third
+// word the leading bit is set, so the scaled reader's tail bound applies.
+#[inline(always)]
+fn scale_window(low:u128,high:u64)->(r:(u128,u32,bool))
+    ensures r.1<=64, r.1==0 <==> high==0,
+        high==0 ==> r==(low,0u32,false),
+        high!=0 ==> r.0>=0x80000000000000000000000000000000u128,
+        (r.0<<r.1) as u128 == ((low>>r.1)<<r.1) as u128,
+        high!=0 ==> (r.0>>(128-r.1))==high as u128,
+        r.2 == (low!=((low>>r.1)<<r.1) as u128)
+{
+    if high==0 {
+        assert(low>>0==low && low<<0==low) by(bit_vector);
+        return (low,0,false);
+    }
+    let zeros=high.leading_zeros();
+    proof {vstd::std_specs::bits::axiom_u64_leading_zeros(high);}
+    let shift=64-zeros;
+    let left=128-shift;
+    let w=((high as u128)<<left) | (low>>shift);
+    let more=(low as u64)<<zeros!=0;
+    proof {
+        let top=(shift-1) as u32;
+        assert((high>>top)&1!=0);
+        assert(high>>shift==0);
+        assert(w>=0x80000000000000000000000000000000u128 &&
+               (w<<shift) as u128==((low>>shift)<<shift) as u128 &&
+               (w>>left)==high as u128 && more==(low!=((low>>shift)<<shift) as u128)) by(bit_vector)
+            requires 1<=shift<=64,top==shift.wrapping_sub(1),
+                (high>>top)&1!=0,high>>shift==0,
+                left==128u32.wrapping_sub(shift),zeros==64u32.wrapping_sub(shift),
+                w==((high as u128)<<left) | (low>>shift),more==((low as u64)<<zeros!=0);
+    }
+    (w,shift,more)
+}
+
 #[inline(always)]
 fn width_words<const N:usize>(words:&[u64;N],used:usize)->(width:i32)
     requires used<=N,N<=i32::MAX as int/64
@@ -2954,6 +2990,8 @@ impl<const N: usize> Big<N> {
             *d = x;
         }
     }
+    // Share repeated limb loops in the fallback instead of duplicating them at each cut.
+    #[inline(never)]
     fn append(&mut self, base: u32, d: u64) {
         self.n = append_words(&mut self.d, self.n, u64::from(base), d).0;
     }
@@ -2970,6 +3008,7 @@ impl<const N: usize> Big<N> {
         }
         0
     }
+    #[inline(never)]
     fn divide_five(&mut self) -> u64 {
         let (n, rem) = divide_and_trim_five(&mut self.d, self.n);
         self.n = n;
@@ -2987,9 +3026,11 @@ impl<const N: usize> Big<N> {
     fn ratio_floor(&self, b: &Self) -> i32 {
         ratio_floor_words(&self.d, self.n, &b.d, b.n)
     }
+    #[inline(never)]
     fn cmp(&self, b: &Self) -> i32 {
         compare_words(&self.d, self.n, &b.d, b.n)
     }
+    #[inline(never)]
     fn shift(&self, s: i32) -> Self {
         let mut z = Self::zero();
         if self.n != 0 && s >= 0 {
@@ -2997,6 +3038,7 @@ impl<const N: usize> Big<N> {
         }
         z
     }
+    #[inline(never)]
     fn sub(&mut self, b: &Self) {
         self.n = subtract_and_trim(&mut self.d, &b.d, self.n).0;
     }
@@ -3478,6 +3520,7 @@ fn out_of_range(f: F, mode: u32, neg: bool, overflow: bool) -> u64 {
 // Overflow of the destination does not itself make the intermediate
 // x87 rounding inexact. Remove decimal factors of five, and ignore
 // powers of two when counting significant bits.
+#[inline(never)]
 fn exact_overflow(a: &Num, precision: u32) -> bool {
     if a.sticky {
         return false;
@@ -3585,6 +3628,19 @@ fn numeric(mut a: Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         return (sign, 0, 0);
     }
     let min_sub = (f.emin - f.frac as i32) as i64;
+    // Suppressed conversions have their own policy for exact integers and flags.
+    if narrow && !a.hex && a.n.n <= 3 && !a.sticky {
+        let low = u128::from(a.n.d[0]) | (u128::from(a.n.d[1]) << 64);
+        let w = scale_window(low, a.n.d[2]);
+        let to = super::scaled::Format {
+            bits: f.frac as i32 + 1,
+            emin: min_sub as i32,
+        };
+        if let Some((magnitude, inexact)) = super::scaled::normal(w, a.scale, a.negative, to, mode)
+        {
+            return (sign | magnitude, 0, exception_policy(inexact, false, false));
+        }
+    }
     let dpos = a.scale.saturating_add(a.digits as i64);
     let hscale = a
         .scale

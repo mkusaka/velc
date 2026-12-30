@@ -65,7 +65,7 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
     for arch in ('x86_64', 'aarch64'):
         active = [line for line in table.splitlines() if arch == 'aarch64' or 'M27_quad' not in line]
         ids = re.findall(r'C\((M\d+(?:_\w+)?)\)', '\n'.join(active))
-        assert len(ids) == (64 if arch == 'aarch64' else 63)
+        assert len(ids) == len(set(ids)) == (66 if arch == 'aarch64' else 65)
         velc = ''.join(f'{i} right\n' for i in ids)
         musl = ''.join(f'{i} wrong signal 11\n' for i in ids)
         def check(v, m):

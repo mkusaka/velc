@@ -19,7 +19,7 @@ mkdir a b
 paste velc.txt musl.txt
 cases=(M02 M05 M06 M19 M22 M23 M25 M26 M31 M32 M33 M34 M27 M27_users M27_double M27_long)
 if [[ $(uname -m) == aarch64 ]]; then cases+=(M27_quad); fi
-cases+=(M105 M105_double M105_long M105_wide M106 M106_double M106_long M106_wide M107 M107_others
+cases+=(M105 M105_double M105_long M105_wide M106 M106_double M106_flags M106_scan_flags M106_long M106_wide M107 M107_others
         M36 M38 M41 M41_outside M43 M47 M47_line M49 M51 M52 M54 M55 M56
         M57 M64 M65 M67 M72 M75 M77 M79 M80 M93 M99 M99_valid M101 M104 M108 M108_behind
         M100_repeat M100_end M98_0 M98_1 M98_2 M98_3 M98_4 M98_5)

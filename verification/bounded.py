@@ -54,6 +54,7 @@ HARNESSES = {
     "rt": "all closing second_descriptor write_at",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
+    "strtod": "scaled::quarters",
     "sysadmin": "all secure",
     "tmpfile": "file_or_directory",
     "termios": "all attributes speeds",
@@ -217,6 +218,7 @@ ROWS = [
     ("net_unit", "sockets.rs", "if !checks::only_flags(flags) {\n        return errno(checks::EINVAL) as c_int;\n    }", "", "accept_with_flags"),
     ("tmpfile", "standalone.rs", "raw(84, p as usize, 0, 0)", "raw(87, p as usize, 0, 0)", "file_or_directory"),
     ("procfd", "standalone.rs", "if r < 0 { r } else { priority(r) }", "priority(r)", "priority_from_kernel"),
+    ("strtod", "scaled.rs", "let carried = kept >> bits;", "let carried = 0u128;", "scaled::quarters"),
     ("vector", "vector.rs", "Dispatch::Position => ret(positional(296, fd, iov, count, offset, 0))",
      "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags"),
 ]
