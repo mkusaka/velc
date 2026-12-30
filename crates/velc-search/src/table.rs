@@ -374,7 +374,10 @@ fn same(a: &Text<u8>, b: &Text<u8>) -> (r: bool)
             return false;
         }
         if x == 0 {
-            assert(a.rest() =~= b.rest());
+            assert(y == 0);
+            assert(a.rest().len() == i && b.rest().len() == i);
+            assert(a.rest().take(i as int) =~= a.rest());
+            assert(b.rest().take(i as int) =~= b.rest());
             return true;
         }
         assert(a.rest().take(i + 1) =~= b.rest().take(i + 1));
