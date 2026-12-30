@@ -917,6 +917,9 @@ def check_file(owner, path, prefix):
             if owner == "intparse":
                 plain = [name for name in funcs if name == "a64l"]
             funcs = [name for _, _, name in pairs] + plain
+        if (owner, path.stem) == ("avl", "standalone"):
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
+                                r'unsafe extern "C" fn (tsearch)\b', source)
         if owner == "spawn":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
