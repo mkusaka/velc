@@ -172,52 +172,62 @@ impl Power {
     // The estimate is only a performance hint. Both ends are checked
     // against the full digit streams before the bounds are used.
     fn estimate(&self, src: &Source<'_, impl Units + ?Sized>) -> Option<u128> {
-        let mut input = 0u64;
-        let mut seen = 0;
-        for i in 0..src.raw.len_units() {
-            let ch = src.raw.get_byte(i);
-            if ch == b'.' {
-                continue;
-            }
-            input = 10 * input + u64::from(ch - b'0');
-            seen += 1;
-            if seen == 17 {
-                break;
-            }
-        }
+        // Keep 26 digits of the power and enough input for two base-10^10 divisions.
         let mut p = 0u128;
-        let start = self.len.saturating_sub(3);
+        let start = self.len.saturating_sub(4);
         for j in (start..self.len).rev() {
             p = p * BASE + u128::from(self.word(j));
         }
+        if p == 0 {
+            return None;
+        }
         let mut exp = self.exp + self.omitted + 9 * (start as i32);
-        while p >= 100_000_000_000_000_000 {
+        while p >= 10u128.pow(26) {
             p /= 10;
             exp += 1;
         }
-        let mut a = u128::from(input);
-        let mut b = p as u64;
-        let delta = src.scale + (src.count - seen) as i32 - exp;
-        if b == 0 || !(-19..=38).contains(&delta) {
+        while p < 10u128.pow(25) {
+            p *= 10;
+            exp -= 1;
+        }
+        let mut digits = src.scale + src.count as i32 - exp - 10;
+        if !(1..=36).contains(&digits) {
             return None;
         }
-        if delta > 0 {
-            for _ in 0..delta {
-                a = a.checked_mul(10)?;
-            }
-        } else {
-            for _ in 0..-delta {
-                b = b.checked_mul(10)?;
+        let mut a = 0u128;
+        for i in 0..src.raw.len_units() {
+            let ch = src.raw.get_byte(i);
+            if ch != b'.' {
+                a = 10 * a + u128::from(ch - b'0');
+                digits -= 1;
+                if digits == 0 {
+                    break;
+                }
             }
         }
-        Some(div_word(a, core::num::NonZeroU64::new(b)?))
+        for _ in 0..digits {
+            a *= 10;
+        }
+        // p >> 23 fits one word and exceeds 10^18. Each quotient is below
+        // 10^11, so dividing the shifted operands overestimates by at most one.
+        let divisor = core::num::NonZeroU64::new((p >> 23) as u64)?;
+        let mut q = 0;
+        for _ in 0..2 {
+            let mut part = div_word(a >> 23, divisor);
+            if part * p > a {
+                part -= 1;
+            }
+            q = q * 10_000_000_000 + part;
+            a = (a - part * p) * 10_000_000_000;
+        }
+        Some(q)
     }
     pub(super) fn quotient(&self, src: &Source<'_, impl Units + ?Sized>, plus: u32) -> u128 {
         // Bisecting the full interval tests the same 72 bits, highest first.
         let (mut lo, mut hi) = (0, 1u128 << 72);
         if let Some(approx) = self.estimate(src) {
-            let lower = approx.saturating_sub(1 << 17);
-            let upper = approx.saturating_add(1 << 17);
+            let lower = approx.saturating_sub(1);
+            let upper = approx.saturating_add(2);
             if upper < hi && self.cmp(src, lower, plus) >= 0 && self.cmp(src, upper, plus) < 0 {
                 (lo, hi) = (lower, upper);
             }
