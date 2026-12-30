@@ -4149,7 +4149,7 @@
     "sha256": "33cd8a87802bf47bb704a72f1042e26aa1c519e1ee64b5fcd67c4e83fdbb9197"
   },
   "crates/velc-strtod/src/lib.rs": {
-    "sha256": "e488d9e5d1e9bfefe6d7e44c72f6cf4ce91c2013a86af38c820efb02514ff837"
+    "sha256": "9fd119e4f4bf634f2ea39b31d418e9fea000215465de4a5631ae54a137132b87"
   },
   "crates/velc-strtod/src/limbs.rs": {
     "sha256": "b5c28653119d285a5d82137b412e5e5faad47ac1a19d1e213cbb8d21cb683ba4"
@@ -8357,7 +8357,7 @@
     "sha256": "1b30da62ad8e98b006466de85efacc987973848c0066869d7e035b2204034bcb"
   },
   "tests/strtod/cut-matrix.c": {
-    "sha256": "80093cab5d2afe75794850c1aae80ca432f58a1a7e7c3895218a5a61f6204d1d"
+    "sha256": "293448a10e5e1b2f72244762e91a0d182e6bfa56a7a8df7a147d6d4dcd1b51b8"
   },
   "tests/strtod/cut-negative.sh": {
     "sha256": "8f0cf595b6dee7dac8ed6c87c262d3e4cdb2221ba5e00fd8697d7643b3ab0130"
@@ -8429,7 +8429,7 @@
     "sha256": "2bf228860885496883ebb262e8f221b8d35cf78d4947bf70c16a9551ff8da09e"
   },
   "tests/strtod/edges.py": {
-    "sha256": "e7d7ccc34f6a53b2a1a109b31617a5f5c6f523d3331fac1d97e6732a860c6a39"
+    "sha256": "c02c7a122dd67c3f3a587ef605b6ff3e540ca130a4e1fb20e46ed844a3b3cb81"
   },
   "tests/strtod/exhaustive.c": {
     "sha256": "961115cb1f9e3e46c7782c00c779685bbce4e49d223e0aa55834abc44cc46e8c"
@@ -8930,7 +8930,7 @@
     "sha256": "206444ee0f1e75aa33557d123fc148955f66bb8083cc654fedab1bc20d4aaaad"
   },
   "tests/wcstof/gate.sh": {
-    "sha256": "03f9c96b97f58a5bbe6eabfa0ab207cc1ba5e0d7bc71ae061866f4771ea44550"
+    "sha256": "dea12dd198283a272e91323559add4b37858440264906693501864f663252339"
   },
   "tests/wcstof/matrix.c": {
     "sha256": "2544f360304065587c61ff78c0533fcd128b39beb99f392ed8d88305055df7d6"
@@ -9439,7 +9439,7 @@
     "sha256": "00390e5c5df237c9d0301b9f0d7d5187f62cd6b743c27659d249fe90da7b11d7"
   },
   "verification/coverage.json": {
-    "sha256": "3b8ec858131a23cea30a0126ea8493aa6e5c0b6e91932a9c616c9a6dffcd348d"
+    "sha256": "bb388cfb96e955df7fbb744a766b2bf0d86a7cf5716b037b58b88546a399e109"
   },
   "verification/coverage.py": {
     "sha256": "0f2221947994bf7b376cf14de260e4599804d274ba6d9af6bf5a8d67333c6299"
@@ -9469,7 +9469,7 @@
     "sha256": "c0e13703530777ad4a11354fb7ff10576f28b26a898ddeabc80535ce303fa561"
   },
   "verification/mutants.py": {
-    "sha256": "9afd7ffbdd38b3575acdedfed5440bd76c6cfabe2f4103e8f96d356117428dfd"
+    "sha256": "dfc772f847a4960920cb680a0891c23ff45ee7dabdf45ae41886190cf49ac224"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
@@ -9523,7 +9523,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "705848e94fca2630398702f9920b99902f4280d088588f4c7b171adbc0df37bf"
+    "sha256": "bb359093b4d3e00b26753fd38e3277732370b3280ea254326283cc4f2612387e"
   },
   "verification/symbol_origins.py": {
     "sha256": "8eb8495b76ba2498552f37fcdc230fe68684c5a5b6f371b5fcd3ace120b729dc"
