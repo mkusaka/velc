@@ -5,7 +5,8 @@
 #   verify UNIT...     prove and lint the units, and compare the objects of Verus and rustc
 #   mutants UNIT...    the wrong versions of the units; MUTANTS=K/N for a part
 #   bounded HARNESS... Kani (AArch64)
-#   orders TEST...     the weak memory litmus tests (AArch64)
+#   orders TEST...     the weak memory search with Loom (AArch64)
+#   shuttle TEST...    longer sequentially consistent schedules (AArch64)
 #   contracts NAME...  the trusted functions against their contracts (AArch64)
 #   suites GROUP...    AArch64: groups of tools/aarch64/check.sh
 #                      x86-64: the commands of make check that match one of these patterns
@@ -51,7 +52,10 @@ P
     bounded)
         python3 verification/bounded.py --kani "$REFS/kani" --vstd "$REFS/verus/source/vstd" --out "$out/bounded" \
             --jobs $((jobs / 2 + 1)) "$@" ;;
-    orders) python3 verification/orders.py --verus "$verus" --out "$out/orders" --jobs $((jobs / 2 + 1)) "$@" ;;
+    orders|shuttle)
+        model=()
+        if [[ $task == shuttle ]]; then model=(--shuttle); fi
+        python3 verification/orders.py --verus "$verus" --out "$out/$task" --jobs $((jobs / 2 + 1)) "${model[@]}" "$@" ;;
     contracts)
         build
         python3 tests/contracts/run.py --verus "$verus" --lib "$SDK/lib" --out "$out/contracts" --jobs "$jobs" "$@" ;;
