@@ -317,8 +317,7 @@ crates/velc-resolver/src/name.rs:expand	pbt	resolver/expanded_name	ok	no ensures
 crates/velc-resolver/src/query.rs:encode	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
 crates/velc-resolver/src/query.rs:set_h_errno	pbt	resolver/encoded_query	ok	no ensures; the check follows the words beside the function
 crates/velc-resolver/src/transport.rs:guarded	pbt		not-executable	it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-scan/src/lib.rs:<&Stream as Source>::back	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
-crates/velc-scan/src/lib.rs:<&Stream as Source>::read	pbt	scan/scan_stream	ok	no ensures; the check follows the words beside the function
+crates/velc-scan/src/lib.rs:Reader::refill	pbt	scan/scan_stream	ok	The first read refills an empty window; reopening checks the committed cursor.
 crates/velc-scan/src/lib.rs:Args	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-scan/src/lib.rs:Args::again	pbt	scan/scan_arguments	ok	no ensures; the check follows the words beside the function
 crates/velc-scan/src/lib.rs:Args::next	pbt	scan/scan_arguments	ok	no ensures; the check follows the words beside the function
