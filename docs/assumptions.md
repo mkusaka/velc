@@ -205,6 +205,14 @@ see is who else uses the memory.
 | B12 | The pointer of `getdelim` is null or a block of the allocator, of at least the size beside it and at most `isize::MAX`, which nobody else uses. The two variables are not in it, in the buffer, or in each other. The right to change the block is made once for each call and knows how many of its bytes have a right: nobody has one to a byte behind the size beside the pointer, and `resize` takes all of them. The array of `fread` has room for what is asked. The read function of a stream without a buffer of this unit stores no more than it is asked for, and neither it nor the write function uses the stream itself: after a byte from it there is room to put one back | stream (`block`, `resize`, `pull`, `underflow` and `send` in `reads.rs`, `__velc_raw_getdelim`, `__velc_raw_fread`) | `stdio/ops.c`, `tests/stdio` |
 | B13 | A library function the program replaces, including the allocator, does what its specification says and nothing else to a stream. In particular it starts no first thread that uses the stream or random state of the operation in progress. Like musl 1.2.6, the random family relies on this for compiler-generated copies, with no application callbacks inside the loan. Defining other reserved names is undefined in C (7.1.3) | random (`enter`), stream (`alone` before any `fopencookie`: buffer copies and searches, memory streams, `getdelim`/`getline`, `fgetln`, byte and wide scanning, `freopen`, formatting and diagnostics, the registry and `popen`, `system`) | neither velc nor musl 1.2.6 excludes such a peer in a replacement `realloc`, `memcpy` or `memmove` |
 
+For the byte input entries, the before-buffer snapshot is taken after admission,
+not before a possibly blocking lock acquisition. A buffered read returns its
+first unread byte, removes just that byte from the unread window and preserves
+the calling thread's errno. If a refill is needed, its backend may change the
+buffer and the value of errno; it cannot replace the live errno cell. The proof
+tracks that cell when the C caller supplies its right as an erased argument
+(U3); it does not read errno for instrumentation.
+
 ## Regular expressions
 
 The memory inside the engine is proved from the promises of the allocator (R5). The

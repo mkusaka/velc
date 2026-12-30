@@ -7,7 +7,7 @@ use super::buffer_math::{UNGET, buffer_plan, byte_orientation, choose_orientatio
 use super::caller::Text;
 use super::files::__velc_open_plain;
 use super::output_bounds::{O_APPEND, RD, WR, io_count, mode_scan, read_line, str_len};
-use super::reads::{Stream, read_block, read_delimited};
+use super::reads::{ByteCall, Stream, read_block, read_delimited};
 use super::seek_math::{logical_position, relative, reopen_status, seek_origin, tell_origin};
 use super::stream_lock::{Guard, Lock, alone, elision};
 #[path = "cookie.rs"]
@@ -450,6 +450,14 @@ unsafe fn get_byte(f: &File) -> (r: i32)
     ensures -1 <= r <= 255,
 {
     unsafe { Stream::new(f) }.next().0
+}
+
+#[inline(always)]
+unsafe fn get_byte_with(f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: i32)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
+{
+    unsafe { Stream::new(f) }.next_with(Tracked(call)).0
 }
 }
 #[inline(always)]
@@ -1104,26 +1112,28 @@ pub unsafe extern "C" fn putc(c: c_int, stream: &File) -> (r: c_int)
 /// The caller serializes access to this live FILE until the call returns.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fgetc(stream: &File) -> (r: c_int)
-    ensures -1 <= r <= 255,
+unsafe extern "C" fn __velc_raw_fgetc(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
 {
-    unsafe { get_byte(stream) }
+    unsafe { get_byte_with(stream, Tracked(call)) }
 }
 
 #[inline(always)]
-unsafe fn get_held(f: &File, Ghost(guard): Ghost<&Guard<'_>>) -> (r: c_int)
-    requires guard.admission(file_lock_name(f)),
-    ensures -1 <= r <= 255,
+unsafe fn get_held(f: &File, Ghost(guard): Ghost<&Guard<'_>>, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires guard.admission(file_lock_name(f)), old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
 {
-    unsafe { __velc_raw_fgetc(f) }
+    unsafe { __velc_raw_fgetc(f, Tracked(call)) }
 }
 
 #[inline(never)]
-unsafe extern "C" fn fgetc_shared(f: &File) -> (r: c_int)
-    ensures -1 <= r <= 255,
+unsafe extern "C" fn fgetc_shared(f: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
 {
     let mut guard = unsafe { byte_guard(f) };
-    let r = unsafe { get_held(f, Ghost(&guard)) };
+    let r = unsafe { get_held(f, Ghost(&guard), Tracked(call)) };
     guard.finish();
     r
 }
@@ -1132,16 +1142,23 @@ unsafe extern "C" fn fgetc_shared(f: &File) -> (r: c_int)
 /// The caller keeps this FILE live; B8 and B13 apply through backend operations.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fgetc(stream: &File) -> (r: c_int)
-    ensures -1 <= r <= 255,
+pub unsafe extern "C" fn fgetc(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
 {
     let (solo, Tracked(sample)) = elision();
     if solo {
         assert(sample matches Some(e) && e.permits());
-        unsafe { __velc_raw_fgetc(stream) }
+        unsafe { __velc_raw_fgetc(stream, Tracked(call)) }
     } else {
-        unsafe { fgetc_shared(stream) }
+        unsafe { fgetc_shared(stream, Tracked(call)) }
     }
+}
+
+#[inline(always)]
+unsafe fn get_unobserved(f: &File) -> c_int {
+    let tracked mut call = ByteCall::unobserved();
+    unsafe { fgetc(f, Tracked(&mut call)) }
 }
 }
 #[unsafe(no_mangle)]
@@ -1150,17 +1167,18 @@ extern "C" fn __velc_raw_getchar() -> c_int {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getchar() -> c_int {
-    unsafe { fgetc(&INPUT) }
+    unsafe { get_unobserved(&INPUT) }
 }
 verus! {
 // Apart from fgetc for the same reason as putc.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc")]
-pub unsafe extern "C" fn getc(stream: &File) -> (r: c_int)
-    ensures -1 <= r <= 255,
+pub unsafe extern "C" fn getc(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
 {
-    unsafe { fgetc(stream) }
+    unsafe { fgetc(stream, Tracked(call)) }
 }
 }
 
@@ -1472,10 +1490,11 @@ verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc_unlocked")]
-unsafe extern "C" fn getc_unlocked(stream: &File) -> (r: c_int)
-    ensures -1 <= r <= 255,
+unsafe extern "C" fn getc_unlocked(stream: &File, Tracked(call): Tracked<&mut ByteCall>) -> (r: c_int)
+    requires old(call).legal(),
+    ensures -1 <= r <= 255, final(call).read_step(*old(call), r),
 {
-    unsafe { get_byte(stream) }
+    unsafe { get_byte_with(stream, Tracked(call)) }
 }
 }
 

@@ -9,7 +9,14 @@ use super::caller::{content, ends, holds, layouts, lendable, place, pointing, wi
 use super::length;
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
 use super::streams::{self, File};
+#[cfg(verus_keep_ghost)]
+use velc_base::words::own_errno;
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::PointsTo;
+
+#[cfg(not(verus_keep_ghost))]
+pub(super) struct ByteCall;
 
 verus! {
 
@@ -184,6 +191,53 @@ fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Ce
     r
 }
 
+/// Observations at the start and end of one byte operation, after admission.
+#[cfg(verus_keep_ghost)]
+pub(super) ghost struct ByteStep {
+    pub before: Contents,
+    pub after: Contents,
+    pub buffered: bool,
+}
+
+/// A C caller can supply its thread's errno cell. Calls that do not track errno
+/// pass None; the observation of the buffer is still returned.
+#[cfg(verus_keep_ghost)]
+pub(super) tracked struct ByteCall {
+    tracked errno: Option<PointsTo<i32>>,
+    ghost step: Option<ByteStep>,
+}
+
+impl ByteCall {
+    pub(super) closed spec fn legal(self) -> bool {
+        self.errno matches Some(p) ==> p.is_init() && own_errno(p.ptr())
+    }
+
+    closed spec fn same_slot(self, before: Self) -> bool {
+        self.errno.is_some() == before.errno.is_some()
+            && (self.errno matches Some(p) ==> p.ptr() == before.errno->0.ptr())
+    }
+
+    pub(super) closed spec fn read_step(self, before: Self, r: i32) -> bool {
+        &&& -1 <= r <= 255
+        &&& self.legal() && self.same_slot(before)
+        &&& self.step matches Some(step) && {
+            &&& step.buffered == (step.before.unread.len() > 0)
+            &&& step.buffered ==> {
+                &&& r == step.before.unread[0] as i32
+                &&& step.after == (Contents {
+                    unread: step.before.unread.skip(1), spare: step.before.spare + 1, ..step.before })
+                &&& self.errno == before.errno
+            }
+        }
+    }
+
+    pub(super) proof fn unobserved() -> (tracked r: Self)
+        ensures r.legal(),
+    {
+        Self { errno: None, step: None }
+    }
+}
+
 /// A stream that nobody else uses, so that its buffer stays as this call leaves it.
 #[verifier::external_body]
 pub(super) struct Stream<'a>(&'a File);
@@ -214,9 +268,11 @@ impl Stream<'_> {
     /// end of the file. A window that was just filled has room for bytes to be put back.
     #[verifier::external_body]
     #[inline(always)]
-    fn underflow(&mut self) -> (r: (i32, bool))
-        requires old(self)@.unread.len() == 0,
-        ensures -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+    fn underflow(&mut self, Tracked(call): Tracked<&mut ByteCall>) -> (r: (i32, bool))
+        requires old(self)@.unread.len() == 0, old(call).legal(),
+        ensures
+            -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+            final(call).legal(), final(call).same_slot(*old(call)),
     { streams::underflow_and_eof(self.0) }
 
     /// The next byte, or a negative number and whether that is the end of the file.
@@ -231,10 +287,27 @@ impl Stream<'_> {
                     unread: old(self)@.unread.skip(1), spare: old(self)@.spare + 1, ..old(self)@ })
             },
     {
-        match self.buffer().next() {
-            Some(c) => (c as i32, false),
-            None => self.underflow(),
-        }
+        let tracked mut call = ByteCall::unobserved();
+        self.next_with(Tracked(&mut call))
+    }
+
+    #[inline(always)]
+    pub(super) fn next_with(&mut self, Tracked(call): Tracked<&mut ByteCall>) -> (r: (i32, bool))
+        requires old(call).legal(),
+        ensures
+            -1 <= r.0 <= 255,
+            final(call).read_step(*old(call), r.0),
+            final(call).step matches Some(step) && step.before == old(self)@ && step.after == final(self)@,
+            old(self)@.unread.len() > 0 ==> !r.1,
+            r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
+    {
+        let ghost before = self@;
+        let (r, buffered) = match self.buffer().next() {
+            Some(c) => ((c as i32, false), true),
+            None => (self.underflow(Tracked(call)), false),
+        };
+        proof { call.step = Some(ByteStep { before, after: self@, buffered }); }
+        r
     }
 
     /// Puts a byte back. The status stays, as in the reference.
@@ -258,7 +331,8 @@ impl Stream<'_> {
     {
         self.buffer().skip(used);
         if self.buffer().unread() == 0 {
-            let (c, _) = self.underflow();
+            let tracked mut call = ByteCall::unobserved();
+            let (c, _) = self.underflow(Tracked(&mut call));
             if c >= 0 { self.unread(c as u8); }
         }
     }
