@@ -56,9 +56,9 @@ units = {
     "random": (32, {"": "enter load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
-                     "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
+                     "rotate repair trace insert joined find detach_max thinned thinner erase walk destroy search delete look tsearch"),
                 "tree": "lonely apart counted shallow link child set_child key set_key stored set_height ht new discard"}),
-    "search": (52, {"": "index threshold checked_span slots hash_step probe_step queue_plan insque remque",
+    "search": (52, {"": "index threshold checked_span slots hash_step probe_step queue_plan create_r destroy_r search_r insque remque",
                     "table": ("single absent put inside there discard same hash capacity locate enter refill shifted added "
                               "create destroy find grow make free search"),
                     "array": "Array::at first find enter"}),
@@ -936,6 +936,7 @@ def check_file(owner, path, prefix):
             "dirfd": "dirfd telldir",
             "makeshim": "ctermid",
             "search": "insque remque",
+            "avl": "tsearch",
             "wctype": "wctype wctrans __wctype_l __wctrans_l",
             "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
