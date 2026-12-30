@@ -199,8 +199,8 @@ class Elf:
         return found
 
 
-def members(blob):
-    """([(name, bytes)], {(symbol, member)} of the index)"""
+def members(blob, *, with_offsets=False):
+    """([(name, bytes[, file offset])], {(symbol, member)} of the index)"""
     if blob[:8] != b"!<arch>\n":
         raise Wrong("no archive")
     at, long, index, rows, places = 8, b"", None, [], {}
@@ -218,7 +218,8 @@ def members(blob):
                 start = int(name[1:])
                 name = long[start:long.index(b"\n", start)].decode()
             places[at] = name.rstrip("/")
-            rows.append((places[at], data))
+            row = (places[at], data)
+            rows.append((*row, at + 60) if with_offsets else row)
         at += 60 + size + size % 2
     if index is None:
         raise Wrong("the archive has no index")
