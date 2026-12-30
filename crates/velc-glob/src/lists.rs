@@ -161,9 +161,8 @@ impl Matches {
         }
     }
     /// Free them all.
-    // Keep the failure cleanup out of the entry on x86-64; outlining grows AArch64.
-    #[cfg_attr(target_arch = "x86_64", inline(never))]
-    pub fn discard(self)
+    #[inline(always)]
+    fn discard(self)
         requires self.wf()
     {
         let ghost all=self;
@@ -218,6 +217,17 @@ impl Matches {
         }
     }
 }
+
+// Keep x86-64 cleanup out of the entry. A free function also keeps the
+// outlined symbol independent of ghost impl blocks.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+pub(super) fn discard_matches(found:Matches)
+    requires found.wf()
+{
+    found.discard();
+}
+
 /// Bytes whose values are lost.
 #[cfg(verus_keep_ghost)]
 proof fn plain(tracked cells:Cells<u8>,data:*mut u8,n:int)->(tracked r:PointsToRaw)

@@ -16,7 +16,7 @@ mod path;
 mod system;
 mod tree;
 use caller::{Room, Text};
-use lists::Matches;
+use lists::{Matches, discard_matches};
 use path::{MAX, Path};
 use system::{ErrFn, Handler, Report};
 verus! {
@@ -162,7 +162,7 @@ fn home(pattern: &[u8], path: &mut Path) -> Result<(usize, usize), i32> {
 unsafe fn result(g: &mut Glob, off: usize, append: bool, sort: bool, found: Matches) -> bool {
     let count = found.count();
     let Some((base, new, bytes)) = layout(off, g.n, count) else {
-        found.discard();
+        discard_matches(found);
         return false;
     };
     let v = if append {
@@ -174,7 +174,7 @@ unsafe fn result(g: &mut Glob, off: usize, append: bool, sort: bool, found: Matc
     }
     .cast::<*mut u8>();
     if v.is_null() {
-        found.discard();
+        discard_matches(found);
         return false;
     }
     // SAFETY: the array was just allocated with `bytes` bytes.
@@ -234,7 +234,7 @@ pub unsafe extern "C" fn glob(
         };
     }
     if res == NOSPACE {
-        found.discard();
+        discard_matches(found);
         return res;
     }
     if found.count() == 0 {
