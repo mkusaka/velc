@@ -296,6 +296,7 @@ static-tests: build fallback libc-test-source
 	./tests/tzif/check.sh target/sse2
 .PHONY: strtod-parity
 strtod-parity: build
+	bash tests/strtod/paired.sh
 	bash tests/strtod/divfive-check.sh target/velc
 	bash tests/strtod/divfive-negative.sh
 	bash tests/strtod/sub-negative.sh

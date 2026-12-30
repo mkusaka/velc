@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Temporary native conversion measurement; never part of the library build.
+set -euo pipefail
+d=$(mktemp -d)
+finish() {
+    if [[ -s $d/last ]]; then
+        python3 - "$d/last" <<'PY'
+from pathlib import Path
+import sys
+text=Path(sys.argv[1]).read_text(errors='replace')[-3400:]
+print('::notice title=check::'+text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+PY
+    fi
+    rm -rf "$d"
+}
+trap finish EXIT
+if [[ $(uname -m) == x86_64 ]]; then
+    source tools/env.sh
+    export PATH=$PWD/tools/with-crates:$PATH MUSL=$MUSL_PREFIX SDK=$PWD/target/velc
+fi
+case maps in
+proof)
+    verus --crate-type lib --edition 2024 --crate-name velc_strtod --compile -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj -Dwarnings crates/velc-strtod/src/standalone.rs -o "$d/strtod.o" >"$d/proof" 2>&1 || { grep -A14 -E '^(error|thread|failed)' "$d/proof" >"$d/last" || tail -22 "$d/proof" >"$d/last"; exit 1; }
+    grep 'verification results' "$d/proof" >"$d/last"
+    cmp "$SDK/strtod.o" "$d/strtod.o"; size "$d/strtod.o" >>"$d/last"
+    for check in s64-divisor-negative deeper-min-dec80-negative; do bash "tests/strtod/$check.sh" >>"$d/last" 2>&1; done
+    exit 0 ;;
+esac
+base=e12c51e9f865f1e6559ded5865400c02812124eaae4e8679ada1fbbf9e99124b
+survey=ac7869c7e740e1eaa2cb4455dc9478c62393be84fa13cf92d77c03a8277ed77c
+git fetch --no-tags --depth=1 origin "$base" "$survey"
+git archive "$survey":tests/slice-survey bench.c run.py | tar xf - -C "$d"
+cp tests/strtod/pair.py "$d/"
+if [[ maps == maps ]]; then
+    cp tests/strtod/maps.py "$d/"
+    cd "$d"
+    python3 maps.py >maps.out
+    python3 - <<'PY'
+from pathlib import Path
+rows=Path('maps.out').read_text().splitlines()
+for name in ('fscanf','sscanf'):
+    keys=[i for i,r in enumerate(rows) if r.startswith('LINK ') and ' '+name+' v ' in r]
+    lines=rows[keys[0]:rows.index('END '+name+' v')]
+    s='\n'.join(r for r in lines if r.startswith(('SYM','TOP','CHECK','SECTIONS','LINK','RO','EDGE')))
+    for j in range(0,len(s),3600):
+        print(f'::notice title={name} {j:05d}::'+s[j:j+3600].replace('%','%25').replace('\n','%0A'))
+PY
+    exit 0
+fi
+if [[ maps == afactors ]]; then
+    cp -a "$WORK/run/objs" "$d/objs"
+    cp tests/strtod/outer.rs crates/velc-strtod/src/scaled.rs
+    python3 tests/strtod/afactors.py "$d"
+    exit 0
+fi
+mkdir "$d/base"; git archive "$base" | tar xf - -C "$d/base"
+if [[ $(uname -m) == x86_64 ]]; then
+    (cd "$d/base"; python3 tools/lab/quick.py; bash tools/quick-build.sh default)
+    export BASE=$d/base/target/velc
+    size "$BASE"/{strtod,scan}.o "$SDK"/{strtod,scan}.o >"$d/last"
+    python3 verification/entries.py x86_64 --check "$SDK/libvelc-units.a" "$SDK/ldso.o" >>"$d/last" 2>&1
+    python3 tests/archive/size.py "$MUSL" "$SDK"
+    if [[ maps == mocmp ]]; then
+        cc -nostdinc -isystem abi/musl/include -O2 -fno-builtin -std=c11 -c tests/gettext-legacy/mo.c -o "$d/mo.o"
+        printf 'int main(void){return 0;}\n' | cc -x c -c -o "$d/main.o" -
+        for lib in "$BASE" "$SDK"; do
+            ld -static -z noexecstack -o "$d/mo" "$lib/crt1.o" "$d/mo.o" "$lib/libvelc.a"
+            "$d/mo" >>"$d/last"
+            for root in fscanf sscanf; do
+                ld -static -z noexecstack -u "$root" -o "$d/link" "$lib/crt1.o" "$d/main.o" "$lib/libvelc.a"
+                size "$d/link" >>"$d/last"
+                nm -SC "$d/link" | grep -E ' memcmp$|__mo_lookup$|Mo>::translation' >>"$d/last" || true
+            done
+        done
+    fi
+    if [[ maps == xpin ]]; then
+        for phase in after before; do
+            if [[ $phase == before ]]; then cp tests/strtod/pre_stage3.rs crates/velc-strtod/src/scaled.rs; fi
+            rustc --crate-name velc_strtod --edition 2024 --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj -Dwarnings --extern vstd="$VERUS_DIR/libvstd.rlib" -Ldependency="$VERUS_DIR" crates/velc-strtod/src/standalone.rs -o "$d/$phase.o"
+            objdump -drC "$d/$phase.o" | tail -n+4 >"$d/$phase.dump"
+        done
+        sha256sum "$SDK/strtod.o" "$d/after.o" "$d/before.o" "$d/after.dump" "$d/before.dump" >>"$d/last"
+        if cmp -s "$d/after.dump" "$d/before.dump"; then echo 'identical disassembly and relocations' >>"$d/last"; else diff -u "$d/before.dump" "$d/after.dump" | head -16 >>"$d/last" || true; fi
+    fi
+    if [[ maps == xstage ]]; then
+        cp -a "$SDK" "$d/current"
+        SDK=$BASE python3 tests/strtod/xstage.py "$d"
+        exit 0
+    fi
+else
+    (cd "$d/base"; tools/aarch64/check.sh "$d/old" "$REFS" "$VERUS" library)
+    export BASE=$d/old/sdk/lib
+    size "$d/old/objs/strtod.o" "$d/old/objs/scan.o" "$WORK/run/objs/strtod.o" "$WORK/run/objs/scan.o" >"$d/last"
+    if [[ maps == mocmp ]]; then
+        "$MUSL/bin/musl-gcc" -static -O2 -fno-builtin -std=c11 -c tests/gettext-legacy/mo.c -o "$d/mo.o"
+        for lib in "$BASE" "$SDK/lib"; do
+            ld -static -z noexecstack -o "$d/mo" "$lib/crt1.o" "$d/mo.o" "$lib/libc.a"
+            "$d/mo" >>"$d/last"
+            printf 'int main(void){return 0;}\n' | cc -x c -c -o "$d/main.o" -
+            for root in fscanf sscanf; do
+                ld -static -z noexecstack -u "$root" -o "$d/link" "$lib/crt1.o" "$d/main.o" "$lib/libc.a"
+                size "$d/link" >>"$d/last"
+                nm -SC "$d/link" | grep -E ' memcmp$|__mo_lookup$|Mo>::translation' >>"$d/last" || true
+            done
+        done
+    fi
+    if [[ maps == atail || maps == ahex ]]; then
+        cp -a "$WORK/run/objs" "$d/objs"
+        python3 tests/strtod/maps.py "$d"
+        exit 0
+    fi
+fi
+cd "$d"
+python3 pair.py
