@@ -62,9 +62,15 @@ with tempfile.TemporaryDirectory() as work:
     order = 'vmg'
     checks = [run('./' + exe) for exe in order]
     assert checks[0] == checks[1] == checks[2]
-    samples = {row.split()[0]: {e: [] for e in order} for row in checks[0].splitlines()}
-    print('CHECKED', len(samples), os.uname().machine, os.confstr('CS_GNU_LIBC_VERSION'), flush=True)
+    rows = checks[0].splitlines()
+    assert sorted(row[6:] for row in rows if row.startswith('entry ')) == sorted(os.listdir('files') + ['.', '..'])
+    samples = {row.split()[0]: {e: [] for e in order} for row in rows if ' OK ' in row}
+    assert len(samples) == 81
+    print('\n'.join(row for row in rows if not row.startswith('entry ')))
+    print('CHECKED', len(samples), os.uname().machine, os.confstr('CS_GNU_LIBC_VERSION'),
+          'velc = musl = glibc before timing', flush=True)
     for i in range(12):
+        print('ROUND', i + 1, order, flush=True)
         for exe in order:
             for row in run('./' + exe, 'time').splitlines():
                 case, ns, count = row.split()
