@@ -169,7 +169,8 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     if from == n { return n; }
     proof {
         within(view, n, from);
-        assert(mv.dom().contains(0));
+        crate::caller::layouts();
+        assert(mv[0].value() == view[0]);
         mv.tracked_borrow(0).is_nonnull();
         assert(mv[0].ptr()@.addr == s@.addr);
     }

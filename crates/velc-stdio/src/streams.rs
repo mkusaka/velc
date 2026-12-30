@@ -962,6 +962,7 @@ verus! {
 /// string through its first zero, disjoint from the buffer, as for strlen.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "x86_64", inline(never))] // Keep the scanner out of the locking wrapper.
 pub unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: &File) -> (r: c_int)
     requires super::caller::pointing(s as *mut u8),
     ensures r == 0 || r == -1,

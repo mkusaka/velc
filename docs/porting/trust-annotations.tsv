@@ -1257,10 +1257,10 @@ crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:1a635e130c	75e18
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:7cb76b0780	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:a9bab22032	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-fn:263e7cfb49	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-block:8ba2a7fdeb	d1e78a9d04	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-block:dd08ee4c2c	d1e78a9d04	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-block:ff6de210fa	d1e78a9d04	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-fn:4bcb5276be	d1e78a9d04	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-block:8ba2a7fdeb	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-block:dd08ee4c2c	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-block:ff6de210fa	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-fn:4bcb5276be	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_set:unsafe-block:6eeb963d79	d3b277a146	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_set:unsafe-fn:ee4f2a31f3	251130d8b2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_set:unsafe-fn:ee4f2a31f3~2	d3b277a146	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -2491,7 +2491,7 @@ crates/velc-stdio/src/streams.rs:setbuf:unsafe-block:5b5961af7e	5079fd3d5f	D	bou
 crates/velc-stdio/src/streams.rs:__velc_raw_fileno:unsafe-block:ec43320a66	efbac4c914	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fileno:unsafe-block:e459827b11	60e7bf9674	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fileno:unsafe-block:6a52a81afa	60e7bf9674	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:__velc_raw_fputs:unsafe-block:99dbdb0613	ff08e797e4	C1+D	boundary: C caller and exclusive stream access; B2 and B8 of docs/assumptions.md	stream data		high	reading	the live FILE and a readable string outside its buffer
+crates/velc-stdio/src/streams.rs:__velc_raw_fputs:unsafe-block:99dbdb0613	08a5daa7bd	C1+D	boundary: C caller and exclusive stream access; B2 and B8 of docs/assumptions.md	stream data		high	reading	the live FILE and a readable string outside its buffer
 crates/velc-stdio/src/reads.rs:Stream::put_string:unsafe-block:d91f58ce9f	4fd4ec9fbe	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the string is readable through its first zero
 crates/velc-stdio/src/reads.rs:Stream::put_string:unsafe-block:dbe45f3306	4fd4ec9fbe	D	boundary: C caller; B2 of docs/assumptions.md	stream data		high	reading	the measured bytes do not overlap the stream buffer
 crates/velc-stdio/src/streams.rs:put_byte:unsafe-block:9fbb503f8a	dc91a4ddf1	C1	boundary: exclusive stream access; B8 of docs/assumptions.md	stream data		high	reading	the stream is held until the byte has been handled
