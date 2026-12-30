@@ -99,6 +99,15 @@ verify)
     exec bash tools/work-static.sh target/work all "$@" ;;
 mutants) python3 verification/mutants.py --jobs "$jobs" "$@" ;;
 suites)
+    if [[ $* == rng-keys ]]; then
+        mkdir -p target/ledger
+        trap 'tail -c 2500 target/key-errors || true' EXIT
+        parser
+        export CARGO_TARGET_DIR=$PWD/target/ledger
+        python3 tools/ledger/ledger.py --keys random lock 2>target/key-errors | grep -E 'random/src/standalone.rs:|lock/src/locked.rs:' | cut -f1,2 >target/keys
+        echo "::notice title=keys::$(awk '{printf "%s%%0A",$0}' target/keys)"
+        exit 0
+    fi
     build
     pattern=$(IFS='|'; echo "$*")
     python3 tools/lab/commands.py . "target/work.json" 2 "$pattern" ;;
