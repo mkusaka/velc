@@ -9450,6 +9450,9 @@
     "erased_view_construction_sites": 3,
     "sha256": "56743542f43477901d1fffcce0d9c4a4c9cf7fff2a7664827cd074a0da3b5342"
   },
+  "verification/bounded/trusted/base_alone.rs": {
+    "sha256": "b800a9c0f6000803a7b06d37a625146d0b5d7a3e4b53a35914cc6ead86591f29"
+  },
   "verification/bounded/trusted/base_auxv.rs": {
     "erased_view_construction_sites": 2,
     "harness_conditions": 1,
@@ -9468,8 +9471,12 @@
     "harness_conditions": 1,
     "sha256": "3e96bd23e08512db0decd031a13123fcea122b690daa4be97d869648ad1c1839"
   },
+  "verification/bounded/trusted/base_errno.rs": {
+    "erased_view_construction_sites": 2,
+    "sha256": "cdd049e5acfb8a3dbe4e4a54c4afee551a754359f1239ff62278afa3007b4665"
+  },
   "verification/bounded/trusted/check.py": {
-    "sha256": "526888e07066af7f528d8abc1d26efc73ed6b704bfc6ec784f6648180b44686a"
+    "sha256": "824d6c4603a894b801359e8a52fe989d5a8f656aaa95c0afbdb1e042e4afb967"
   },
   "verification/bounded/trusted/lock_locked.rs": {
     "erased_view_construction_sites": 1,
