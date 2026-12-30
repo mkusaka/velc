@@ -546,18 +546,29 @@
   },
   {
     "symbols": [
-      "strlcpy",
-      "strxfrm",
-      "strxfrm_l",
-      "__strxfrm_l"
+      "strlcpy"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "strings::verified_copy::copy_fit"
-    ],
-    "property": "Copy or truncation with exact lengths and no write on insufficient transform capacity.",
-    "trust": "Bytewise transform only, valid locale handle and object windows.",
-    "remaining": "Specify locale-dependent transforms before generalizing the result."
+    "anchors": ["strings::verified_copy::copy_fit"],
+    "property": "Copy or truncation with exact source length.",
+    "trust": "Terminated source and C caller capacity; low-level stores.",
+    "remaining": "Prove the ordinary C entry against its caller loans."
+  },
+  {
+    "symbols": ["strxfrm"],
+    "classification": "checked-logic",
+    "anchors": ["strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known"],
+    "property": "Returns the first NUL index. If the key fits, copies the source through NUL and leaves the suffix unchanged; otherwise writes nothing.",
+    "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "remaining": "The key models built-in byte ordering only."
+  },
+  {
+    "symbols": ["strxfrm_l", "__strxfrm_l"],
+    "classification": "checked-logic",
+    "anchors": ["strings::compatibility::strxfrm_l", "strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known"],
+    "property": "Both names share the entry which forwards to strxfrm without reading the locale; the exact result and output frame are the same.",
+    "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "remaining": "The key models built-in byte ordering only."
   },
   {
     "symbols": [
