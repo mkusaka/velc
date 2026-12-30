@@ -948,7 +948,8 @@ pub(super) unsafe fn pointer_first(s: *const u8, c: u8, use_end: bool,
     materialize(s as *mut u8, first)
 }
 
-#[inline(always)]
+#[cfg_attr(target_arch = "x86_64", inline(never))] // Share the block search without joining the public names.
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 pub(super) unsafe fn pointer_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: ByPointer)
     requires mv.shows(s, view), terminated(view)
     ensures selected(s as *mut u8,r), last_match(view,c,r.found@)

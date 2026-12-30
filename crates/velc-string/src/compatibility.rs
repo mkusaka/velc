@@ -25,6 +25,7 @@ unsafe extern "C" fn index(s: *const c_char, c: c_int, Tracked(m): Tracked<&Exte
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.rindex")]
 unsafe extern "C" fn rindex(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
     requires m.shows(s as *const u8, v), super::verified_scan::terminated(v),
     ensures super::last(s, v, c, r),

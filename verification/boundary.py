@@ -455,7 +455,7 @@ def inspect(path, data):
                 if not decl:
                     raise ValueError(f"missing scan declaration in {path}")
                 name = decl[1]
-                if (section[1] if section else "") != (name if name in ("index", "strcoll") else ""):
+                if (section[1] if section else "") != (name if name in ("index", "rindex", "strcoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
                 attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "stpcpy") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
