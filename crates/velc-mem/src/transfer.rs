@@ -68,13 +68,11 @@ unsafe fn small(c: &mut Span)
     let n = c.n;
     // SAFETY: in each branch two windows of the width cover exactly n bytes.
     unsafe {
-        if n >= 16 {
-            if n > 32 {
-                unlikely();
-                if n <= 64 { pair(c, 0, n, 32) } else { unlikely(); pair(c, 0, n, 64) }
-            } else {
-                pair(c, 0, n, 16)
-            }
+        if n > 32 {
+            unlikely();
+            if n <= 64 { pair(c, 0, n, 32) } else { unlikely(); pair(c, 0, n, 64) }
+        } else if n >= 16 {
+            pair(c, 0, n, 16)
         } else {
             unlikely();
             if n == 0 {

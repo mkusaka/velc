@@ -53,11 +53,6 @@ unsafe fn small(c: &mut Span, b: u8)
         final(c).image() == painted(old(c).image(), old(c).d(), 0, old(c).n as int, b),
 {
     let n = c.n;
-    if n == 0 {
-        unlikely();
-        proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, 0, b)); }
-        return;
-    }
     // SAFETY: in each branch two windows of the width cover exactly n bytes.
     unsafe {
         if n >= 16 {
@@ -65,10 +60,16 @@ unsafe fn small(c: &mut Span, b: u8)
             if n <= 32 { unlikely(); pair(c, 0, n, 16, b) }
             else if n <= 64 { pair(c, 0, n, 32, b) }
             else { unlikely(); pair(c, 0, n, 64, b) }
-        } else if n >= 4 {
-            if n >= 8 { pair(c, 0, n, 8, b) } else { unlikely(); pair(c, 0, n, 4, b) }
-        } else if n >= 2 { pair(c, 0, n, 2, b) }
-        else { pair(c, 0, n, 1, b) }
+        } else if n >= 8 { pair(c, 0, n, 8, b) }
+        else {
+            unlikely();
+            if n >= 4 { pair(c, 0, n, 4, b) }
+            else if n >= 2 { pair(c, 0, n, 2, b) }
+            else if n == 1 { pair(c, 0, n, 1, b) }
+            else {
+                proof { assert(c.image() =~= painted(old(c).image(), c.d(), 0, 0, b)); }
+            }
+        }
     }
 }
 
