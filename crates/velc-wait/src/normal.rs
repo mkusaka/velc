@@ -395,6 +395,34 @@ fn count(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>
     (waiting, Tracked(own))
 }
 
+/// Move the owner's aggregate storage back at the same linearization point as the swap.
+#[allow(dead_code)]
+#[inline(always)]
+fn last_exchange(p: *mut Mutex, Tracked(room): Tracked<vstd::raw_ptr::PointsTo<Mutex>>,
+    Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Tracked(eyes): Tracked<&mut Eyes>, Ghost(sure): Ghost<nat>)
+    -> (r: (u32, Tracked<Share>, Tracked<vstd::raw_ptr::PointsTo<Mutex>>))
+    requires room.ptr() == p, room.is_init(), inv.constant().held == unsigned::id(&room.value().held),
+        sure <= 1, owns(own, *old(eyes), inv.constant(), sure),
+    ensures
+        moored(*final(eyes)), wider(*old(eyes), *final(eyes)), r.2@ == room,
+        r.1@.id() == own.share.id(), has(r.1@, inv, owing(if r.0 >= 0x8000_0000 || sure == 0 { 1 } else { 0 })),
+{
+    hide(counted);
+    hide(super::proof::history::history);
+    let tracked Owner { share, base } = own;
+    let tracked mut share = share;
+    let word = &vstd::raw_ptr::ptr_ref(p, Tracked(&room)).held;
+    let tracked returned;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        proof { returned = room; }
+        old = seen::swap(word, 0, Release, Tracked(&mut c.held), Tracked(eyes));
+        proof { share = on_release(&mut c, share, base, inv.constant(), before, sure); }
+    });
+    (old, Tracked(share), Tracked(returned))
+}
+
 /// The owner makes the mutex free, and gets the value that it had.
 #[inline(always)]
 fn let_go(m: &Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<Owner>, Tracked(eyes): Tracked<&mut Eyes>,
