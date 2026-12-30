@@ -636,20 +636,21 @@ pub unsafe extern "C" fn iconv(
         && !ol.is_null()
     {
         let page = page_slot(mode).and_then(|p| PAGES.get(p));
-        loop {
+        let mut p = unsafe { input.read() };
+        let mut remaining = unsafe { il.read() };
+        let mut dst = unsafe { output.read() }.cast::<u8>();
+        let mut space = unsafe { ol.read() };
+        let error = loop {
             // Read only the byte being committed, including for overlapping buffers.
-            let p = unsafe { input.read() };
             let a = unsafe { p.cast::<u8>().read() };
             let Some(c) = single_byte(a, mode, page) else {
-                return errs(84);
+                break 84;
             };
-            let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
-            else {
-                return errs(7);
+            let Some((b, n, left, room)) = direct(c, remaining, space) else {
+                break 7;
             };
-            let dst = unsafe { output.read() }.cast::<u8>();
             if dst.is_null() {
-                return errs(7);
+                break 7;
             }
             // The complete character fits. Never write a partial sequence on E2BIG.
             unsafe {
@@ -660,15 +661,23 @@ pub unsafe extern "C" fn iconv(
                 if n == 3 {
                     dst.add(2).write(b[2]);
                 }
-                input.write(p.add(1));
-                il.write(left);
-                output.write(dst.add(n).cast());
-                ol.write(room);
+                p = p.add(1);
+                dst = dst.add(n);
             }
-            if left == 0 {
-                return 0;
+            remaining = left;
+            space = room;
+            if remaining == 0 {
+                break 0;
             }
+        };
+        // The four restrict-qualified slots describe the committed prefix, even on error.
+        unsafe {
+            input.write(p);
+            il.write(remaining);
+            output.write(dst.cast());
+            ol.write(space);
         }
+        return if error == 0 { 0 } else { errs(error) };
     }
     unsafe { convert(cd, input, il, output, ol) }
 }
