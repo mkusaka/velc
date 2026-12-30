@@ -2990,6 +2990,8 @@ impl<const N: usize> Big<N> {
             *d = x;
         }
     }
+    // Share repeated limb loops in the fallback instead of duplicating them at each cut.
+    #[inline(never)]
     fn append(&mut self, base: u32, d: u64) {
         self.n = append_words(&mut self.d, self.n, u64::from(base), d).0;
     }
@@ -3006,6 +3008,7 @@ impl<const N: usize> Big<N> {
         }
         0
     }
+    #[inline(never)]
     fn divide_five(&mut self) -> u64 {
         let (n, rem) = divide_and_trim_five(&mut self.d, self.n);
         self.n = n;
@@ -3023,9 +3026,11 @@ impl<const N: usize> Big<N> {
     fn ratio_floor(&self, b: &Self) -> i32 {
         ratio_floor_words(&self.d, self.n, &b.d, b.n)
     }
+    #[inline(never)]
     fn cmp(&self, b: &Self) -> i32 {
         compare_words(&self.d, self.n, &b.d, b.n)
     }
+    #[inline(never)]
     fn shift(&self, s: i32) -> Self {
         let mut z = Self::zero();
         if self.n != 0 && s >= 0 {
@@ -3033,6 +3038,7 @@ impl<const N: usize> Big<N> {
         }
         z
     }
+    #[inline(never)]
     fn sub(&mut self, b: &Self) {
         self.n = subtract_and_trim(&mut self.d, &b.d, self.n).0;
     }
@@ -3514,6 +3520,7 @@ fn out_of_range(f: F, mode: u32, neg: bool, overflow: bool) -> u64 {
 // Overflow of the destination does not itself make the intermediate
 // x87 rounding inexact. Remove decimal factors of five, and ignore
 // powers of two when counting significant bits.
+#[inline(never)]
 fn exact_overflow(a: &Num, precision: u32) -> bool {
     if a.sticky {
         return false;
