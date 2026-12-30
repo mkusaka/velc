@@ -578,16 +578,15 @@ class Everything:
             return rows[0]
         owners = " ".join(sorted({row[0] for row in rows}))
         weakest = [max(column, key=lambda v: VERDICTS.index(kind(v))) for column in list(zip(*rows))[1:4]]
+        if kind(weakest[0]) in (PARTLY, NOT):
+            # One implementation has the weakest class, but the gaps of all count.
+            own, edges, assembly, lost = self.closure(symbol, arch)
+            weakest[0] = f"{kind(weakest[0])}: {'; '.join(self.gaps(own, set(edges), assembly, lost, arch)[0])}"
         used = {n for row in rows for n in row[4].split() if n != "-"}
         return owners, *weakest, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
-    def implementation(self, symbol, arch, entry):
-        if entry["kind"] == "data":
-            return entry["unit"], *[f"{NONE}: an object, no function"] * 3, "-"
-        own, edges, assembly, lost = self.closure(symbol, arch, entry)
-        nodes = set(edges)
-        credit = self.closure(symbol, arch, entry, common=True)[1]
-        helped = any(self.verified(key) for _, key in credit)
+    def gaps(self, own, nodes, assembly, lost, arch):
+        """What safety lacks, and the assumptions."""
         ordinary, bare, used = self.safety(nodes, arch)
         entries = {self.function(key)["path"] for _, key in own}
         lacks = []
@@ -601,6 +600,16 @@ class Everything:
             lacks.append(f"{TRUST}: {named(bare)}")
         if lost:
             lacks.append(f"no source found for {named(lost)}")
+        return lacks, used
+
+    def implementation(self, symbol, arch, entry):
+        if entry["kind"] == "data":
+            return entry["unit"], *[f"{NONE}: an object, no function"] * 3, "-"
+        own, edges, assembly, lost = self.closure(symbol, arch, entry)
+        nodes = set(edges)
+        credit = self.closure(symbol, arch, entry, common=True)[1]
+        helped = any(self.verified(key) for _, key in credit)
+        lacks, used = self.gaps(own, nodes, assembly, lost, arch)
         safety = self.verdict(lacks, helped)
 
         stated = own and all(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in own)
@@ -748,6 +757,9 @@ def wrong():
     for name in ("__gettextdomain", "gai_strerror"):
         if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):
             raise SystemExit(f"--test: {name} lost the assembly of the weak default")
+    for name, arch, want in (("dladdr", "aarch64", (ENTRY, OTHER, TRUST)), ("dladdr", "x86_64", (ENTRY, OTHER, TRUST)), ("__gettextdomain", "x86_64", (CODE, ENTRY))):
+        if not all(gap in right.verdicts(name, arch)[1] for gap in want):
+            raise SystemExit(f"--test: {name} should name the gaps of every implementation on {arch}")
     # `linked!` and a macro whose grammar the scanner does not know hide these two.
     for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):
