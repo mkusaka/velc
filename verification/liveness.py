@@ -26,7 +26,7 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -68,6 +68,13 @@ ROWS = [
     ("once", f"{HERE}/once.rs", ".and(start().weak_fairness(()))", ""),
     ("once", f"{HERE}/once.rs", ".and(end(true).weak_fairness(()))", ""),
     ("once", f"{HERE}/once.rs", ".and(wake().weak_fairness(()))", ""),
+    # An owner keeps its part, or no contender attempts an idle lock.
+    ("rwlock", f"{HERE}/rwlock.rs", ".and(generalized_weak_fairness(busy(), release()))", ""),
+    ("rwlock", f"{HERE}/rwlock.rs", ".and(generalized_weak_fairness(free(), acquire()))", ""),
+    # Without these fairness premises a quiescent VM wait can stall.
+    ("vm", f"{HERE}/vm.rs", ".and(leave().weak_fairness(()))", ""),
+    ("vm", f"{HERE}/vm.rs", ".and(wake().weak_fairness(()))", ""),
+    ("vm", f"{HERE}/vm.rs", ".and(read_zero().weak_fairness(()))", ""),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
@@ -92,11 +99,16 @@ ROWS = [
 ]
 
 
-# The once mutants must reach and fail the affected WF1 obligation.
-ONCE_FAILURES = {
-    ".and(start().weak_fairness(()))": "start().wf1((), spec, next_once(), idle(), running());",
-    ".and(end(true).weak_fairness(()))": "end(true).wf1((), spec, next, running(), done());",
-    ".and(wake().weak_fairness(()))": "wake().wf1((), spec, next, due, drained());",
+# These mutants must reach and fail the affected fairness obligation.
+EXPECTED_FAILURES = {
+    ("once", ".and(start().weak_fairness(()))"): ("precondition not satisfied", "start().wf1((), spec, next_once(), idle(), running());"),
+    ("once", ".and(end(true).weak_fairness(()))"): ("precondition not satisfied", "end(true).wf1((), spec, next, running(), done());"),
+    ("once", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, next, due, drained());"),
+    ("rwlock", ".and(generalized_weak_fairness(busy(), release()))"): ("assertion failed", "assert(always(p).implies(eventually(r)).satisfied_by(t));"),
+    ("rwlock", ".and(generalized_weak_fairness(free(), acquire()))"): ("assertion failed", "assert(always(p).implies(eventually(a)).satisfied_by(t));"),
+    ("vm", ".and(leave().weak_fairness(()))"): ("precondition not satisfied", "leave().wf1((), spec, steady(), held(n, seen), held((n - 1) as nat, seen));"),
+    ("vm", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, steady(), due, ready(seen));"),
+    ("vm", ".and(read_zero().weak_fairness(()))"): ("precondition not satisfied", "read_zero().wf1((), spec, steady(), ready(seen), observed_after(seen));"),
 }
 
 
@@ -168,11 +180,11 @@ def main():
             good, _, errors, log = verify(args.verus, f"{HERE}/{name}.rs", *library, cwd=tree)
             if good or not errors:
                 return row, "accepted or not compiled: " + log[-1000:]
-            if name == "once":
-                expected = ONCE_FAILURES[right]
-                if "precondition not satisfied" not in log or expected not in log:
-                    return row, "expected WF1 to fail at " + expected + "\n" + log[-2000:]
-                print(f"once: omission of {right} refused at {expected}")
+            if (name, right) in EXPECTED_FAILURES:
+                diagnostic, expected = EXPECTED_FAILURES[name, right]
+                if diagnostic not in log or expected not in log:
+                    return row, "expected " + diagnostic + " at " + expected + "\n" + log[-2000:]
+                print(f"{name}: omission of {right} refused at {expected}")
             return row, None
 
     rows = [r for r in ROWS if r[0] in models]

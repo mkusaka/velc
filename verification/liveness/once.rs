@@ -19,43 +19,11 @@ spec fn once_word() -> StatePred<Crowd> {
     |s: Crowd| word_state(once_meaning(), s.now)
 }
 
-spec fn legal_runs() -> TempPred<Crowd> {
-    unfair::<Crowd>().and(always(lift_state(once_word())))
-}
-
-spec fn begins_once(h: Seq<Crowd>) -> bool {
-    h.len() > 0 && exists|e: Execution<Crowd>| #[trigger] legal_runs().satisfied_by(e)
-        && forall|i: int| 0 <= i < h.len() ==> #[trigger] h[i] == (e.nat_to_state)(i as nat)
-}
-
 /// The `CrowdRule` invariant of the shipped code supplies both conjuncts.
 proof fn the_code_is_modelled(h: Seq<Crowd>)
-    ensures history(h) && word_history(once_meaning(), h) <==> begins_once(h),
+    ensures history(h) && word_history(once_meaning(), h) <==> begins_on(h, once_word()),
 {
-    histories_are_beginnings(h);
-    if history(h) && word_history(once_meaning(), h) {
-        let e = Execution { nat_to_state: |i: nat| if i < h.len() { h[i as int] } else { h.last() } };
-        assert(always(lift_state(once_word())).satisfied_by(e)) by {
-            assert forall|i: nat| #[trigger] lift_state(once_word()).satisfied_by(e.suffix(i)) by {
-                let j = if i < h.len() { i as int } else { h.len() - 1 };
-                assert(word_state(once_meaning(), h[j].now));
-            }
-        }
-        assert(unfair::<Crowd>().satisfied_by(e)) by {
-            assert forall|i: nat| #[trigger] lift_action(next()).satisfied_by(e.suffix(i)) by {
-                assert(i + 1 < h.len() ==> h[i as int].step(h[i as int + 1]));
-            }
-        }
-        assert(legal_runs().satisfied_by(e));
-    }
-    if begins_once(h) {
-        let e = choose|e: Execution<Crowd>| #[trigger] legal_runs().satisfied_by(e)
-            && forall|i: int| 0 <= i < h.len() ==> #[trigger] h[i] == (e.nat_to_state)(i as nat);
-        assert(begins(h));
-        assert forall|i: int| 0 <= i < h.len() implies word_state(once_meaning(), (#[trigger] h[i]).now) by {
-            assert(lift_state(once_word()).satisfied_by(e.suffix(i as nat)));
-        }
-    }
+    histories_are_beginnings_on(h, once_word());
 }
 
 pub open spec fn idle() -> StatePred<Crowd> { |s: Crowd| s.now == unused() }
@@ -103,9 +71,9 @@ proof fn only_exclusive(s: Crowd)
 }
 
 proof fn legal_runs_keep_next()
-    ensures legal_runs().entails(always(lift_action(next_once()))),
+    ensures restricted(once_word()).entails(always(lift_action(next_once()))),
 {
-    let spec = legal_runs();
+    let spec = restricted(once_word());
     let inv = |s: Crowd| calm(s);
     init_invariant(spec, starts::<Crowd>(), next(), inv);
     assert forall|e: Execution<Crowd>| #[trigger] spec.satisfied_by(e)
