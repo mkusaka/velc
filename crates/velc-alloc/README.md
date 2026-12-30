@@ -79,8 +79,15 @@ to direct mapping. Additional descriptors are published once and stay mapped;
 two warm slabs per class are normally retained, up to four on a contended class. Other payload mappings are returned
 only when the checked slot-set transition establishes that no slot is live.
 The header points at the actual stable owner even when a different thread
-frees the block. Three sizes of direct mapping are kept for the next call, see
-[the reuse of mappings](../../tests/allocator-map-reuse/README.md).
+frees the block. Alignment behaviour is unchanged.
+
+The five [rows of idle direct mappings](../../tests/allocator-map-reuse/README.md)
+can retain 4016 KiB on 4 KiB pages, 5824 KiB on 16 KiB pages and 12032 KiB on
+64 KiB pages (formerly 96, 128 and 256 KiB respectively). These are separate
+from live blocks and small pools. The allocator does not give these mappings
+back under memory pressure. They count against address-space limits and can
+cause an allocation to fail even after the application has freed the blocks.
+
 Verification does not cover the kernel, the order of atomic publication or
 what the C caller does with a block. A full fork-safety guarantee is not claimed. The bounded number of
 class descriptors trades a small amount of process-lifetime metadata for stable

@@ -91,6 +91,36 @@ fn sequence(class: &'static Class) {
     }
 }
 
+// Independently check the executable routing for every length and offset.
+#[kani::proof]
+fn drawer_limits() {
+    let (base, data, len): (usize, usize, usize) = kani::any();
+    let slot = pool_logic::recycle_slot(len);
+    let published = pool_logic::recycle_publish(data, base, len);
+    assert_eq!(
+        published,
+        if base.checked_add(32) == Some(data) {
+            slot
+        } else {
+            None
+        }
+    );
+    let extents = [8192, 20480, 69632, 36864, 135168];
+    let depths = [64, 64, 8, 32, 4];
+    if let Some(i) = slot {
+        assert_eq!(len, extents[i]);
+        let depth = pool_logic::recycle_depth(i);
+        assert_eq!(depth, depths[i]);
+        let (lane, a, b): (usize, usize, usize) = kani::any();
+        kani::assume(lane < 8 && a < depth && b < depth);
+        let x = pool_logic::recycle_index(lane, depth, a);
+        let y = pool_logic::recycle_index(lane, depth, b);
+        assert!(x < depth && (a == b || x != y));
+    } else {
+        assert!(!matches!(len, 8192 | 20480 | 69632 | 36864 | 135168));
+    }
+}
+
 #[kani::proof]
 #[kani::stub(map, map_or_not)]
 #[kani::stub(unmap, unmap_slab)]
