@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 // At the raw boundary we model the initialized bytes that the caller lends:
-// at least n bytes, or a shorter readable prefix through its terminating NUL.
+// the readable prefix clipped at n, ending with NUL if shorter than n.
 // Distinct Rust borrows model the caller's disjoint input and state loans.
 struct Span<'a, T>(&'a [T]);
 impl Span<'_, u8> {
@@ -18,8 +18,8 @@ fn set_errno(_: i32) {}
 // shipped ERR MORE Pending
 
 // Lead widths follow musl's C/D, E and F tables, by binary prefix.
-#[prusti_contracts::ensures(result.left == if c >= 0xc2 && c / 32 == 6 { 1 }
-    else if c / 16 == 14 { 2 } else if c / 8 == 30 && c <= 0xf4 { 3 } else { 0 })]
+#[prusti_contracts::ensures(result.left == (if c >= 0xc2 && c / 32 == 6 { 1 }
+    else if c / 16 == 14 { 2 } else if c / 8 == 30 && c <= 0xf4 { 3 } else { 0 }))]
 #[prusti_contracts::ensures(result.left != 0 ==> c != 0)]
 // shipped start
 
@@ -37,7 +37,7 @@ fn set_errno(_: i32) {}
 #[prusti_contracts::requires(c / 64 == 2)]
 // shipped push
 
-#[prusti_contracts::ensures(result == if c / 128 == 0 { c as u32 } else { 0xdf80 + (c % 128) as u32 })]
+#[prusti_contracts::ensures(result == (if c / 128 == 0 { c as u32 } else { 0xdf80 + (c % 128) as u32 }))]
 // shipped unit
 
 #[prusti_contracts::requires(p.left != 0)]
@@ -63,10 +63,11 @@ fn set_errno(_: i32) {}
 // C11 7.29.6.3.2 and POSIX mbrtowc distinguish a completed character, a
 // potentially valid prefix and an encoding error. musl clears state on error,
 // preserves it when no input is available, and maps C-locale high bytes singly.
+#[prusti_contracts::requires(src.0.len() <= n)]
 #[prusti_contracts::requires(n <= src.0.len() || (!src.0.is_empty() && src.0[src.0.len()-1] == 0))]
 #[prusti_contracts::ensures(result.0 < MORE ==> result.0 <= n && result.0 <= src.0.len() && result.0 <= 4)]
 #[prusti_contracts::ensures(result.0 == ERR ==> *word == 0 && result.1 == 0)]
-#[prusti_contracts::ensures(result.0 == MORE ==> result.1 == 0 && (n == 0 || (n < 4 && *word >= 0x80000000)))]
+#[prusti_contracts::ensures(result.0 == MORE ==> result.1 == 0 && n <= src.0.len() && (n == 0 || (n < 4 && *word >= 0x80000000)))]
 #[prusti_contracts::ensures(n == 0 ==> *word == old(*word) && result.0 == MORE)]
 #[prusti_contracts::ensures(n > 0 && old(*word) == 0 && (src.0[0] < 128 || !utf) ==>
     *word == 0 && result.0 == (if src.0[0] == 0 { 0 } else { 1 }) && result.1 ==
