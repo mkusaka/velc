@@ -117,10 +117,10 @@ units = {
     "gamma80": (1, {"":"gamma80_degree"}),
     "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
-    "regex": (57, {
+    "regex": (58, {
         "": "regfree",
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
-        "bounds": "window char_advance regex_range accum take_result_len gap child wins",
+        "bounds": "scratch window char_advance regex_range accum take_result_len gap child wins",
         "capture": "begin finish extent at_boundary checked slot publish",
         "chars": "class_named Subject::new Subject::byte Subject::load Subject::len Subject::is_a_slice",
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
