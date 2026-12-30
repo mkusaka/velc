@@ -18,6 +18,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/stdlib.rs": "getsubopt rand_r",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
+    "crates/velc-avl/src/standalone.rs": "tsearch",
     "crates/velc-makeshim/src/standalone.rs": "ctermid",
     "crates/velc-dirfd/src/directory.rs": "dirfd telldir",
     "crates/velc-spawn/src/standalone.rs": (
