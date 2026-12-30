@@ -8301,7 +8301,8 @@
       "strings::wide::column_width::classify",
       "strings::wide::column_width::span",
       "strings::wide::column_width::narrowing",
-      "strings::wide::column_width::columns"
+      "strings::wide::column_width::columns",
+      "strings::wide::column_width::wcswidth"
     ],
     "classification": "checked-logic",
     "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",

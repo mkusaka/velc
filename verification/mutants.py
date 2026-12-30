@@ -2075,6 +2075,7 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
+    ("core", STRING + "width.rs", "wcswidth", "columns(p, n, Tracked(ma), Ghost(a))", "columns(p, n, Tracked(ma), Ghost(a)) ^ 1"),
     ("core", STRING + "lib.rs", "strcpy", "\n    d\n", "\n    s as *mut c_char\n"),
     ("core", STRING + "lib.rs", "stpcpy", "byte_position(d as *mut u8, end)", "byte_position(d as *mut u8, 0)"),
     ("core", STRING + "lib.rs", "strlen", "usize::MAX, Tracked(m)", "0, Tracked(m)"),

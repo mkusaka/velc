@@ -41,7 +41,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/fcntl.rs": "__velc_open_plain",
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-regex/src/standalone.rs": "regfree",
-    "crates/velc-string/src/width.rs": "wcwidth",
+    "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strcpy stpcpy",
     "crates/velc-string/src/compatibility.rs": "index strcoll strcoll_l",
     "crates/velc-mem/src/extra.rs": "memchr",
