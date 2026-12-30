@@ -3221,6 +3221,7 @@ AARCH64_ROWS = [
     ("strtod", "numeral.rs", "exponent", "if y<i64::MAX/100 {", "if y<i64::MAX/9 {"),
     ("strtod", "numeral.rs", "exponent", "let Some(d)=dec(c) else {break;};", "let d=(c&7) as u32;"),
     ("strtod", "numeral.rs", "decimal", "used<2*WORD_DIGITS {", "used<2*WORD_DIGITS+1 {"),
+    ("strtod", "numeral.rs", "decimal", "while dec(c).is_some()", "while c<=57"),
     ("strtod", "numeral.rs", "decimal", "        f.reject();\n        return Number::Invalid;", "        f.unget();\n        f.unget();\n        return Number::Invalid;"),
     ("strtod", "numeral.rs", "hexadecimal", "if gotrad {f.unget();}", "f.unget();f.unget();"),
     ("strtod", "numeral.rs", "hex", "(c-87) as u32", "(c-86) as u32"),
