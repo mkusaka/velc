@@ -3395,7 +3395,7 @@ strcoll_l	x86_64	core	code	__strcoll_l	-
 strcpy	aarch64	core	code	-	-
 strcpy	x86_64	core	code	-	velc::strings::verified_copy::copy_string
 strcspn	aarch64	core	code	-	-
-strcspn	x86_64	core	code	-	-
+strcspn	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strdup	aarch64	velc_c	code	-	malloc memcpy
 strdup	x86_64	velc_c	code	-	malloc memcpy
 strerror	aarch64	core	code	-	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
@@ -3433,17 +3433,17 @@ strndup	x86_64	velc_c	code	-	malloc memcpy
 strnlen	aarch64	core	code	-	-
 strnlen	x86_64	core	code	-	-
 strpbrk	aarch64	core	code	-	-
-strpbrk	x86_64	core	code	-	-
+strpbrk	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strptime	aarch64	strptime	code	-	strlen velc_strptime::run
 strptime	x86_64	strptime	code	-	strlen velc_strptime::run
 strrchr	aarch64	core	code	-	-
 strrchr	x86_64	core	code	-	-
 strsep	aarch64	core	code	-	-
-strsep	x86_64	core	code	-	-
+strsep	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strsignal	aarch64	makeshim	code	-	__velc_lctrans
 strsignal	x86_64	makeshim	code	-	__velc_lctrans
 strspn	aarch64	core	code	-	-
-strspn	x86_64	core	code	-	-
+strspn	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strstr	aarch64	core	code	-	velc::strings::verified_find::long_string
 strstr	x86_64	core	code	-	velc::strings::verified_find::long_string velc::strings::verified_find::short_string
 strtod	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::text
@@ -3457,9 +3457,9 @@ strtof_l	x86_64	strtod	code	__strtof_l	velc_strtod::float_parse::convert
 strtoimax	aarch64	intparse	code	__strtoimax_internal	velc_intparse::convert::<true:bool>
 strtoimax	x86_64	intparse	code	__strtoimax_internal	velc_intparse::convert::<true:bool>
 strtok	aarch64	core	code	-	strtok_r velc::strings::compatibility::TOKEN
-strtok	x86_64	core	code	-	strtok_r velc::strings::compatibility::TOKEN
+strtok	x86_64	core	code	-	velc::strings::compatibility::TOKEN velc::strings::verified_scan::scan_set
 strtok_r	aarch64	core	code	-	-
-strtok_r	x86_64	core	code	-	-
+strtok_r	x86_64	core	code	-	velc::strings::verified_scan::scan_set
 strtol	aarch64	intparse	code	__strtol_internal	velc_intparse::convert::<true:bool>
 strtol	x86_64	intparse	code	__strtol_internal	velc_intparse::convert::<true:bool>
 strtold	aarch64	strtod	code	-	velc_strtod::floatscan::text
