@@ -433,6 +433,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "pthread_spin_lock", "let Tracked(_holder) = spin_wait(a, Tracked(inv), Tracked(&mut eyes));",
      "let Tracked(got) = spin_try(a, Tracked(inv), Tracked(&mut eyes)).1; let tracked _holder = got.tracked_unwrap();"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_trylock", "told_spin(got,", "told_spin(!got,"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_init", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);"),
+    ("thread_sync_extra", "standalone.rs", "pthread_spin_destroy", "{\n    0\n}", "{\n    16\n}"),
     ("thread_sync_extra", "standalone.rs", "pthread_barrier_init", "[0, 0, limit, 0, 0, 0, 0, 0]", "[0, limit, 0, 0, 0, 0, 0, 0]"),
     ("thread_sync_extra", "standalone.rs", "pthread_barrier_init", "return 22;", "return 0;"),
     ("thread_sync_extra", "standalone.rs", "pthread_spin_unlock", "holder, comer);\n    0", "holder, comer);\n    1"),
