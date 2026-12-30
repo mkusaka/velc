@@ -490,13 +490,20 @@ fn narrow(mut to:Room<'_,u8>,counting:bool,src:Text<'_,i32>,n:usize,utf:bool,nex
         decreases src.rest().len(),
     {
         let c=*src.peek();
-        if c==0 {
+        if (c as u32)<128 {
             if !counting {
-                to.set(i,0);
-                *next=null();
-                assert(written(to.all(),i+1));
+                to.set(i,c as u8);
             }
-            return i;
+            if c==0 {
+                if !counting {
+                    *next=null();
+                    assert(written(to.all(),i+1));
+                }
+                return i;
+            }
+            i+=1;
+            src.skip();
+            continue;
         }
         let (out,k)=encode(c as u32,utf);
         if k==0 {
@@ -536,19 +543,30 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,src:Span<'_,i32>,wide:usize,byte
         decreases wide,
     {
         let c=src.item(0);
-        let (out,n)=encode(c as u32,utf);
-        if n==0 {
+        let n=if (c as u32)<128 {
             if !counting {
-                *next=src.address(0);
+                if i==bytes {
+                    break;
+                }
+                to.set(i,c as u8);
             }
-            return err();
-        }
-        if !counting {
-            if n>bytes-i {
-                break;
+            1
+        } else {
+            let (out,n)=encode(c as u32,utf);
+            if n==0 {
+                if !counting {
+                    *next=src.address(0);
+                }
+                return err();
             }
-            emit(&mut to,i,out,n);
-        }
+            if !counting {
+                if n>bytes-i {
+                    break;
+                }
+                emit(&mut to,i,out,n);
+            }
+            n
+        };
         if c==0 {
             if !counting {
                 *next=null();
