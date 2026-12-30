@@ -1403,9 +1403,9 @@ epoll_wait	x86_64	event	code	-	epoll_pwait
 erand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
 erand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
 erf	aarch64	erf	code	-	exp
-erf	x86_64	erf	code	-	exp
+erf	x86_64	erf	code	-	velc_erf::tail64
 erfc	aarch64	erf	code	-	exp
-erfc	x86_64	erf	code	-	exp
+erfc	x86_64	erf	code	-	velc_erf::tail64
 erfcf	aarch64	erf	code	-	expf
 erfcf	x86_64	erf	code	-	expf
 erfcl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow erfc
