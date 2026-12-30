@@ -107,17 +107,31 @@ def main():
             # The default is a definition in the member of its user. The hook is in a member of its unit.
             return any(re.search(rf"\({re.escape(library.hooks[hook][0])}[-.][^)]*\): definition of {hook}\b", line) for line in (run.stdout + run.stderr).splitlines())
 
-        # The mutex may have been initialized in another process. Only dispatchers
-        # that can release it need the special paths, independent of attribute calls.
         if not a.wrong:
-            for name in ("pthread_create", "pthread_mutex_init", "pthread_mutex_lock", "pthread_mutex_destroy",
-                         "pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"):
+            def linked(name):
                 exe = work / name
                 subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
                                 a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
-                shown = subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
-                if ("release_listed" in shown) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
+                return subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
+
+            # The mutex may have been initialized in another process. Only dispatchers
+            # that can release it need the special paths, independent of attribute calls.
+            for name in ("pthread_create", "pthread_mutex_init", "pthread_mutex_lock", "pthread_mutex_destroy",
+                         "pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"):
+                if ("release_listed" in linked(name)) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
                     bad.append(f"wrong special unlock linkage for {name}")
+                count += 1
+
+            # Sharing the host buffer retry loop must not pull in the opposite lookup.
+            forward = {"getaddrinfo", "gethostbyname", "gethostbyname2", "gethostbyname_r", "gethostbyname2_r"}
+            reverse = {"getnameinfo", "gethostbyaddr", "gethostbyaddr_r"}
+            for name in sorted(forward | reverse):
+                shown = linked(name).split()
+                if name == "gethostbyname" and "gethostbyname2" in shown:
+                    bad.append("gethostbyname links the replaceable gethostbyname2 entry")
+                for symbol, users in (("__velc_lookup_name", forward), ("__velc_reverse_name", reverse)):
+                    if (symbol in shown) != (name in users):
+                        bad.append(f"wrong linkage of {symbol} for {name}")
                 count += 1
 
         rows, _ = check.members(archive.read_bytes())

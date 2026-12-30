@@ -1812,14 +1812,14 @@ getgrouplist	aarch64	accounts	code	-	__errno_location bcmp close connect fclose 
 getgrouplist	x86_64	accounts	code	-	__errno_location bcmp close connect fclose fdopen ferror fopen fread free getline malloc memset pthread_setcancelstate sendmsg socket strlen velc_accounts::nscd::query::ADDRESS
 getgroups	aarch64	accounts	code	-	!system-call __errno_location
 getgroups	x86_64	accounts	code	-	!system-call __errno_location
-gethostbyaddr	aarch64	resolver	code	-	velc_resolver::hostent::gethostbyaddr::SHARED velc_resolver::hostent::growing
-gethostbyaddr	x86_64	resolver	code	-	velc_resolver::hostent::gethostbyaddr::SHARED velc_resolver::hostent::growing
+gethostbyaddr	aarch64	resolver	code	-	__h_errno_location free gethostbyaddr_r malloc velc_resolver::hostent::gethostbyaddr::SHARED
+gethostbyaddr	x86_64	resolver	code	-	__h_errno_location free gethostbyaddr_r malloc velc_resolver::hostent::gethostbyaddr::SHARED
 gethostbyaddr_r	aarch64	netdb	code	-	__velc_reverse_name inet_ntop memcpy memmove
 gethostbyaddr_r	x86_64	netdb	code	-	__velc_reverse_name inet_ntop memcpy memmove
-gethostbyname	aarch64	resolver	code	-	velc_resolver::hostent::gethostbyname2::SHARED velc_resolver::hostent::growing
-gethostbyname	x86_64	resolver	code	-	velc_resolver::hostent::gethostbyname2::SHARED velc_resolver::hostent::growing
-gethostbyname2	aarch64	resolver	code	-	velc_resolver::hostent::gethostbyname2::SHARED velc_resolver::hostent::growing
-gethostbyname2	x86_64	resolver	code	-	velc_resolver::hostent::gethostbyname2::SHARED velc_resolver::hostent::growing
+gethostbyname	aarch64	resolver	code	-	velc_resolver::hostent::forward
+gethostbyname	x86_64	resolver	code	-	velc_resolver::hostent::forward
+gethostbyname2	aarch64	resolver	code	-	velc_resolver::hostent::forward
+gethostbyname2	x86_64	resolver	code	-	velc_resolver::hostent::forward
 gethostbyname2_r	aarch64	netdb	code	-	__errno_location __velc_lookup_name memcpy memset strlen
 gethostbyname2_r	x86_64	netdb	code	-	__errno_location __velc_lookup_name memcpy memset strlen
 gethostbyname_r	aarch64	netdb	code	-	gethostbyname2_r
