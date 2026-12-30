@@ -807,6 +807,11 @@ fn unchanged(key:&[u8],value:Text<'_,u8>)->(same:bool)
         decreases key.len()-i
     {
         let new=*value.peek();
+        proof {
+            assert(value.rest().len()==text.len()-i);
+            if i<text.len() {assert(new==text[i as int]);}
+            else {assert(new==0);}
+        }
         if new!=key[i] {return false;}
         if new==0 {return i>0;}
         value.skip();
