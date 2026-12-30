@@ -110,7 +110,7 @@ for module, items in {
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l",
-    "strings::extended": "memmem strstr",
+    "strings::extended": "memmem strcasestr strstr",
     "memory::extra": "memchr",
     "strings::length": "length probe within skip_quiet quiet16 quiet_in_block quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",

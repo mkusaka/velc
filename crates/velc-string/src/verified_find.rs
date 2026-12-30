@@ -1329,7 +1329,8 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
         }
         let short=if fold { 5usize } else { unsafe { short_length(needle,Tracked(mn),Ghost(raw)) } };
         let len=if short<=4 { short } else {
-            unsafe { super::verified_scan::length::<4,false>(needle,usize::MAX,Tracked(mn), Ghost(raw)) }
+            // The block scan reaches the NUL; it needs no scalar tail.
+            unsafe { super::verified_scan::skip_quiet::<false>(needle,0,usize::MAX,0,Tracked(mn), Ghost(raw)) }
         };
         proof {
             if len>=raw.len() {
