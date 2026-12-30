@@ -4,7 +4,7 @@ Run from a velc checkout containing the native binary32 kernels:
 
 ```sh
 python3 /path/to/powf-real.py crates/velc-math/src/float32/powf.rs
-python3 /path/to/tanf-real.py crates/velc-trig32/src/tanf.rs
+python3 /path/to/tanf-real.py crates/velc-math/src/trig32/tanf.rs
 ```
 
 The checkers parse the executable constants and enforce the expected operation grouping. They use only Python's standard library and exact rational interval arithmetic. Printed decimals are explanatory approximations; the admission inequalities are exact.

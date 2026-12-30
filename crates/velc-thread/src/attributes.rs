@@ -7,14 +7,14 @@ use core::{
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
-use velc_base::auxv;
+use velc_base::{auxv, caller, caller::look as header_byte};
 use vstd::prelude::*;
 
 verus! {
 #[repr(C)]
 pub struct ThreadAttr {
     pub stack: usize,
-    pub guard: usize,
+    pub guard_size: usize,
     pub end: usize,
     pub detach: i32,
     pub inherit: i32,
@@ -25,7 +25,7 @@ pub struct ThreadAttr {
 }
 const _: () = assert!(
     offset_of!(ThreadAttr, stack) == 0
-        && offset_of!(ThreadAttr, guard) == 8
+        && offset_of!(ThreadAttr, guard_size) == 8
         && offset_of!(ThreadAttr, inherit) == 28
         && offset_of!(ThreadAttr, policy) == 32
         && size_of::<ThreadAttr>() == 56
@@ -37,11 +37,10 @@ const _: () = assert!(
 );
 
 verus! {
-fn init_thread(stack:usize,guard:usize)->(a:ThreadAttr)
- requires 131072<=stack<=8388608,8192<=guard<=1048576
- ensures a.stack==stack, a.guard==guard, a.end==0, a.detach==0,
+fn init_thread(stack:usize,guard_size:usize)->(a:ThreadAttr)
+ ensures a.stack==stack, a.guard_size==guard_size, a.end==0, a.detach==0,
  a.inherit==0, a.policy==0, a.priority==0, a.reserved@ == seq![0i32,0,0,0]
-{ThreadAttr{stack,guard,end:0,detach:0,inherit:0,policy:0,priority:0,reserved:[0;4]}}
+{ThreadAttr{stack,guard_size,end:0,detach:0,inherit:0,policy:0,priority:0,reserved:[0;4]}}
 
 fn normal_default(a:&ThreadAttr)->(ok:bool)
  ensures ok==(a.end==0 && a.detach==0 && a.inherit==0 && a.policy==0 &&
@@ -50,7 +49,6 @@ fn normal_default(a:&ThreadAttr)->(ok:bool)
     a.reserved[0]==0 && a.reserved[1]==0 && a.reserved[2]==0 && a.reserved[3]==0}
 
 fn default_parts(word:u64)->(p:(usize,usize))
- requires word<17592202821632
  ensures p.0 as int==word as int%16777216,p.1 as int==word as int/16777216
 {((word%16777216) as usize,(word/16777216) as usize)}
 
@@ -107,8 +105,8 @@ pub fn get_stack(a:&ThreadAttr)->(r:(i32,usize,usize))
 
 #[inline]
 pub fn read_guard(a:&ThreadAttr)->(r:(usize,i32))
- ensures r.0==a.guard, r.1==0
-{(a.guard,0)}
+ ensures r.0==a.guard_size, r.1==0
+{(a.guard_size,0)}
 
 #[inline]
 pub fn read_stack(a:&ThreadAttr)->(r:(usize,i32))
@@ -229,7 +227,7 @@ fn kernel_error(r:usize)->(e:i32)
 {if r>=usize::MAX-4094 {(usize::MAX-r+1) as i32}else{0}}
 #[inline(always)]
 pub open spec fn stable_head(a:&ThreadAttr,b:&ThreadAttr)->bool {
-    a.stack==b.stack && a.guard==b.guard && a.end==b.end && a.reserved@==b.reserved@
+    a.stack==b.stack && a.guard_size==b.guard_size && a.end==b.end && a.reserved@==b.reserved@
 }
 #[derive(Clone,Copy)]
 pub enum IntAttr { Detach, Inherit, Policy, Priority }
@@ -275,11 +273,11 @@ pub open spec fn stable_tail(a:&ThreadAttr,b:&ThreadAttr)->bool {
 pub fn set_guard(a:&mut ThreadAttr,n:usize)->(r:i32)
     ensures
       r==if n<=usize::MAX/8 {0i32}else{22i32},
-      final(a).guard==if r==0 {n}else{old(a).guard},
+      final(a).guard_size==if r==0 {n}else{old(a).guard_size},
       final(a).stack==old(a).stack && final(a).end==old(a).end && stable_tail(old(a),final(a))
 {
     if !guard_ok(n) {return 22;}
-    a.guard=n;
+    a.guard_size=n;
     0
 }
 #[inline(always)]
@@ -290,7 +288,7 @@ pub open spec fn wrap_add(a:usize,b:usize)->int {
 pub fn set_stack(a:&mut ThreadAttr,addr:Option<usize>,n:usize)->(r:i32)
     ensures
       r==if 2048<=n && n as int<=2048+(usize::MAX/4) as int{0i32}else{22i32},
-      final(a).guard==old(a).guard && stable_tail(old(a),final(a)),
+      final(a).guard_size==old(a).guard_size && stable_tail(old(a),final(a)),
       final(a).stack==if r==0{n}else{old(a).stack},
       final(a).end as int==if r!=0 {old(a).end as int} else if addr.is_some(){wrap_add(addr.unwrap(),n)}else{0int},
       r==0 && addr.is_some() && final(a).end!=0 ==>
@@ -444,51 +442,60 @@ pub fn update_word(w:&mut u32,k:WordAttr,n:i32,probe:i32)->(r:i32)
 
 #[inline(always)]
 fn initialized_image(s:usize,g:usize,stack_from_elf:usize)->(a:ThreadAttr)
-    requires 131072<=s<=8388608,8192<=g<=1048576,131072<=stack_from_elf<=8388608
+    requires 131072<=stack_from_elf<=8388608
     ensures
-        a.stack==if s>=stack_from_elf{s}else{stack_from_elf},a.guard==g,a.end==0,
+        a.stack==if s>=stack_from_elf{s}else{stack_from_elf},a.guard_size==g,a.end==0,
         a.detach==0,a.inherit==0,a.policy==0,a.priority==0,
         a.reserved@==seq![0i32,0,0,0]
 {init_thread(s.max(stack_from_elf),g)}
 
-}
-
-fn stack_default() -> usize {
-    // Entry establishes a mapped native ELF64 PHDR table on this static target.
-    // Read only p_type (0) and p_memsz (40), stepping by e_phentsize=56.
-    let (address, count, step) = (auxv::find(3).0, auxv::find(5).0, auxv::find(4).0);
-    let mut stack = 131072;
-    if address == 0
-        || step != 56
-        || count > u16::MAX as usize
-        || address.checked_add(table_bytes(count)).is_none()
+fn stack_default(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (stack: usize)
+    ensures 131072 <= stack <= 8388608,
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let (phdr_addr, count, step) = (auxv::find(3).0, auxv::find(5).0, auxv::find(4).0);
+    let mut stack: usize = 131072;
+    if phdr_addr == 0 || step != 56 || count > u16::MAX as usize { return stack; }
+    let n = table_bytes(count);
+    if phdr_addr.checked_add(n).is_none() { return stack; }
+    let data = vstd::raw_ptr::with_exposed_provenance::<u8>(phdr_addr, headers);
+    proof { caller::layouts(); }
+    // SAFETY: AT_PHDR and AT_PHNUM describe the mapped ELF64 table (E7).
+    let cells = unsafe { caller::show(data, n) };
+    let byte = |at: usize| -> u8
+        requires at < n,
+    { *header_byte(data, at, Ghost(n as int), cells) };
+    let mut i: usize = 0;
+    while i < count
+        invariant i <= count <= 65535, n == 56 * count, 131072 <= stack <= 8388608,
+                  forall|at: usize| at < n ==> #[trigger] byte.requires((at,)),
+        decreases count - i,
     {
-        return stack;
-    }
-    let base = ptr_at(address);
-    for i in 0..count {
-        unsafe {
-            let ph = base.add(table_offset(i, count));
-            stack = default_stack(
-                stack,
-                ph.cast::<u32>().read_unaligned(),
-                ph.add(40).cast::<usize>().read_unaligned(),
-            );
-        }
+        // Both targets are little-endian. No alignment is required for the loads.
+        let off = table_offset(i, count);
+        let kind = u32::from_le_bytes([byte(off), byte(off+1), byte(off+2), byte(off+3)]);
+        let j = off + 40;
+        assert(j + 7 < n);
+        let sz = u64::from_le_bytes([byte(j), byte(j+1), byte(j+2), byte(j+3),
+                                    byte(j+4), byte(j+5), byte(j+6), byte(j+7)]);
+        stack = default_stack(stack, kind, sz as usize);
+        i += 1;
     }
     stack
-}
-fn ptr_at(address: usize) -> *const u8 {
-    core::ptr::with_exposed_provenance(address)
 }
 
 // Atomic word avoids half-publication, lock inheritance at fork, and a new
 // external pthread dependency. Its only writers use verified default_word.
-static DEFAULT_OVERRIDE: AtomicU64 = AtomicU64::new(8192 * 16777216 + 131072);
+exec static DEFAULT_OVERRIDE: AtomicU64 = AtomicU64::new(8192 * 16777216 + 131072);
 #[inline(never)]
-pub fn live_defaults() -> ThreadAttr {
+pub fn live_defaults(headers: Tracked<vstd::raw_ptr::IsExposed>) -> (a: ThreadAttr)
+    ensures a.stack >= 131072, a.end == 0, a.detach == 0, a.inherit == 0,
+            a.policy == 0, a.priority == 0, a.reserved@ == seq![0i32,0,0,0],
+{
+    // Safety does not depend on a range invariant for the atomic snapshot.
     let (s, g) = default_parts(DEFAULT_OVERRIDE.load(Ordering::Acquire));
-    initialized_image(s, g, stack_default())
+    initialized_image(s, g, stack_default(headers))
+}
 }
 
 #[inline]
@@ -499,7 +506,7 @@ pub fn set_defaults(a: &ThreadAttr) -> i32 {
     let mut old = DEFAULT_OVERRIDE.load(Ordering::Acquire);
     loop {
         let (s, g) = default_parts(old);
-        let (s, g) = merge_defaults(s, g, a.stack, a.guard);
+        let (s, g) = merge_defaults(s, g, a.stack, a.guard_size);
         let next = default_word(s, g);
         if next == old {
             return 0;
@@ -544,7 +551,12 @@ mod probes {
     pub static PI: AtomicI32 = AtomicI32::new(-1);
     pub static ROBUST: AtomicI32 = AtomicI32::new(-1);
 }
-fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> i32 {
+verus! {
+// The cache can see any word. Only a miss may invoke the kernel callback.
+fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> (r: i32)
+    requires probe.requires(()),
+    ensures r >= 0,
+{
     let p = cell.load(Ordering::Relaxed);
     if p >= 0 {
         return p;
@@ -552,6 +564,7 @@ fn cached(cell: &AtomicI32, probe: impl FnOnce() -> usize) -> i32 {
     let p = kernel_error(probe());
     cell.store(p, Ordering::Relaxed);
     p
+}
 }
 
 #[inline]

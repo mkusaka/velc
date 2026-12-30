@@ -35,4 +35,4 @@ timeout 45 "$d/unnormal"
 "$cc" "${ccflags[@]}" -DORACLE -c tests/math-trig80/strict.c -o "$d/oracle.o"
 ld -static -z noexecstack "$c/crt1.o" "$d/oracle.o" "$c/libvelc.a" -o "$d/oracle"
 timeout 45 "$d/oracle" | python3 tests/math-trig80/oracle.py
-python3 tests/math-trig80/certificate.py crates/velc-trig80/src/standalone.rs
+python3 tests/math-trig80/certificate.py crates/velc-math/src/trig80.rs

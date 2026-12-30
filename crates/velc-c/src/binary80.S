@@ -71,4 +71,5 @@ entry __velc_scale80
 .cfi_adjust_cfa_offset -24
     ret
 done __velc_scale80
+.purgem done
 .section .note.GNU-stack,"",@progbits

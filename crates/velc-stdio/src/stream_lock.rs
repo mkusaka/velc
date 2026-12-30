@@ -219,13 +219,12 @@ impl Lock {
 use velc_lock::threads::MODE;
 /// Sticky across close and fork: the child must also respect inherited locks.
 static SHARED: AtomicBool = AtomicBool::new(false);
-/// Before publishing a backend that can run the program, even via realloc.
+/// Before publishing a cookie, whose callbacks may start the first thread.
 #[inline(always)]
 pub(super) fn end_elision() {
     SHARED.store(true, Ordering::Release);
 }
-/// Elide only for operations that cannot call the program or start a peer.
-/// See the operation list in docs/assumptions.md, B8.
+/// No cookie has been published. For replacement functions see B13.
 #[inline(always)]
 pub(super) fn alone() -> bool {
     !MODE.threaded() && !SHARED.load(Ordering::Relaxed)
@@ -304,15 +303,6 @@ impl Lock {
         Guard {
             lock: self,
             acquired: !alone() && self.enter(),
-            thread_bound: PhantomData,
-        }
-    }
-    /// A replacement allocator may start the first peer during this operation.
-    #[inline(always)]
-    pub(super) fn hold_for_allocation(&self) -> Guard<'_> {
-        Guard {
-            lock: self,
-            acquired: self.enter(),
             thread_bound: PhantomData,
         }
     }

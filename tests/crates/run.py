@@ -24,6 +24,8 @@ import static
 
 out, tools = (pathlib.Path(p).resolve() for p in sys.argv[1:])
 shutil.rmtree(out, ignore_errors=True)
+out.mkdir(parents=True)
+shutil.copy(HERE.parents[1] / "rust-toolchain.toml", out)
 bad = 0
 
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch and build the pinned references of the AArch64 tests, natively.
-# usage: refs.sh DIR
+# usage: refs.sh DIR [bounded|checks]   (default: both)
 # DIR receives musl (source), musl-build, musl-prefix, libc-test, apps and the
 # tools of the proofs: verus-tla, verus (source, for vstd) and kani, whose Rust
 # toolchain rustup installs. The crates of tools/ledger go to the cache of cargo.
@@ -8,8 +8,12 @@
 set -euo pipefail
 test "$(uname -sm)" = 'Linux aarch64'
 mkdir -p "${1:?directory for the references}/apps"
-# The parser of tools/ledger, into the cache of cargo; Cargo.lock has the hashes.
-(cd "$(dirname -- "${BASH_SOURCE[0]}")/../.." && cargo fetch --quiet --locked --manifest-path tools/ledger/Cargo.toml)
+mode=${2:-all}
+[[ $mode == all || $mode == bounded || $mode == checks ]] || exit 2
+if [[ $mode != bounded ]]; then
+    # The parser of tools/ledger, into the cache of cargo; Cargo.lock has the hashes.
+    (cd "$(dirname -- "${BASH_SOURCE[0]}")/../.." && cargo fetch --quiet --locked --manifest-path tools/ledger/Cargo.toml)
+fi
 cd "$1"
 root=$PWD
 pinned() { # DIR URL COMMIT
@@ -29,6 +33,22 @@ archive() { # FILE URL SHA256
     fi
     echo "$3  $1" | sha256sum --check --quiet -
 }
+bounded() {
+    pinned verus https://github.com/verus-lang/verus.git fb5279106582f89d3b3124a4650f55c31780443c
+    archive kani.tgz https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-aarch64-unknown-linux-gnu.tar.gz \
+        dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec
+    if [[ ! -e kani ]]; then
+        mkdir kani.part
+        tar xzf kani.tgz -C kani.part --strip-components=1
+        toolchain=$(cat kani.part/rust-toolchain-version)
+        rustup toolchain install "$toolchain" --profile minimal --no-self-update
+        ln -s "$(rustup run "$toolchain" rustc --print sysroot)" kani.part/toolchain
+        cp kani.part/bin/kani-driver kani.part/bin/cargo-kani
+        mv -T kani.part kani
+    fi
+}
+if [[ $mode == bounded ]]; then bounded; exit; fi
+if [[ $mode == all ]]; then bounded & kani_pid=$!; fi
 pinned musl https://github.com/ifduyue/musl.git 9fa28ece75d8a2191de7c5bb53bed224c5947417 & a=$!
 pinned libc-test https://github.com/bytecodealliance/libc-test.git 18e28496adee3d84fefdda6efcb9c5b8996a2398 & b=$!
 pinned apps/lua-5.4.7 https://github.com/lua/lua.git 1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3 & c=$!
@@ -38,19 +58,8 @@ archive apps/make.tgz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz \
 archive apps/sq.zip https://sqlite.org/2025/sqlite-amalgamation-3500400.zip \
     1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032 & f=$!
 pinned verus-tla https://github.com/anvil-verifier/verus-tla.git ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8 & g=$!
-pinned verus https://github.com/verus-lang/verus.git c2ee7483d80a0141c54b29955b53c1b4f8774bf6 & h=$!
-archive kani.tgz https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-aarch64-unknown-linux-gnu.tar.gz \
-    dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec & i=$!
-wait $g; wait $h; wait $i; wait $a; wait $b; wait $c; wait $d; wait $e; wait $f
-if [[ ! -e kani ]]; then
-    mkdir kani.part
-    tar xzf kani.tgz -C kani.part --strip-components=1
-    toolchain=$(cat kani.part/rust-toolchain-version)
-    rustup toolchain install "$toolchain" --profile minimal --no-self-update
-    ln -s "$(rustup run "$toolchain" rustc --print sysroot)" kani.part/toolchain
-    cp kani.part/bin/kani-driver kani.part/bin/cargo-kani
-    mv -T kani.part kani
-fi
+wait $g; wait $a; wait $b; wait $c; wait $d; wait $e; wait $f
+if [[ $mode == all ]]; then wait "$kani_pid"; fi
 if [[ ! -e musl-prefix ]]; then
     # Without tags the checkout would report an empty version; the plain
     # tree has it in a file.

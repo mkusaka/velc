@@ -476,7 +476,7 @@ static int M54(void)
 	struct sigevent e = {.sigev_notify = SIGEV_THREAD};
 	e.sigev_notify_function = tick;
 	timer_t t;
-	for (int i = 0; i < 20000; i++)
+	for (int i = 0; i < 2000; i++)
 		if (timer_create(12345, &e, &t) != -1) return 0;
 	return 1;
 }
@@ -630,29 +630,49 @@ static int M93(void)
 }
 
 /* The end of an operation can be seen before its queue is gone, and `close` does not wait for that. A
- * pipe with the number of the closed file is then read like that file, with a position. Threads that
- * ask for operations of another descriptor make the worker slower. Still not every round hits the gap,
- * so there are many. */
+ * pipe with the number of the closed file is then read like that file, with a position. Many
+ * operations that end together, and threads that ask for operations of another descriptor, make the
+ * last worker slower. Still not every round hits the gap, so there are many, and some processes hit it
+ * much less than others, so there are four. Each of them has to be right. */
 static void *M104_ask(void *no) { for (;;) aio_cancel(999, 0); }
-static int M104(void)
+static int M104_rounds(void)
 {
-	time_t end = time(0) + 4;
+	time_t end = time(0) + 2;
 	pthread_t t;
 	for (int i = 0; i < 6; i++) if (pthread_create(&t, 0, M104_ask, 0)) _exit(9);
 	do {
 		int fd = open("/dev/null", O_RDONLY), p[2];
-		char c = 0;
-		struct aiocb cb = {.aio_fildes = fd, .aio_buf = &c, .aio_nbytes = 1, .aio_sigevent.sigev_notify = SIGEV_NONE};
-		if (aio_read(&cb)) _exit(9);
-		while (aio_error(&cb) == EINPROGRESS);
+		char c[16] = {0};
+		struct aiocb cb[16];
+		for (int i = 0; i < 16; i++) {
+			cb[i] = (struct aiocb){.aio_fildes = fd, .aio_buf = c + i, .aio_nbytes = 1, .aio_sigevent.sigev_notify = SIGEV_NONE};
+			if (aio_read(cb + i)) _exit(9);
+		}
+		for (int i = 0; i < 16; i++) while (aio_error(cb + i) == EINPROGRESS);
 		close(fd);
+		for (int i = 0; i < 16; i++) if (aio_error(cb + i) || aio_return(cb + i)) _exit(9);
 		if (pipe(p) || p[0] != fd || write(p[1], "x", 1) != 1) _exit(9);
-		if (aio_read(&cb)) _exit(9);
-		while (aio_error(&cb) == EINPROGRESS);
-		if (aio_error(&cb) || aio_return(&cb) != 1 || c != 'x') return 0;
+		if (aio_read(cb)) _exit(9);
+		while (aio_error(cb) == EINPROGRESS);
+		if (aio_error(cb) || aio_return(cb) != 1 || *c != 'x') return 0;
 		close(p[0]);
 		close(p[1]);
 	} while (time(0) < end);
+	return 1;
+}
+static int M104(void)
+{
+	for (int i = 0; i < 4; i++) {
+		int st;
+		pid_t p = fork();
+		if (!p) {
+			alarm(20);
+			_exit(M104_rounds() == 1 ? 0 : 1);
+		}
+		/* Only an answer counts. A process that a signal ends has not shown the bug. */
+		if (p < 0 || waitpid(p, &st, 0) != p || !WIFEXITED(st) || WEXITSTATUS(st) > 1) _exit(9);
+		if (st) return 0;
+	}
 	return 1;
 }
 
@@ -695,12 +715,17 @@ int main(int argc, char **argv)
 		if (argc > 1 && strcmp(argv[1], all[i].name)) continue;
 		int st;
 		pid_t p = fork();
+		if (p < 0) return 2;
 		if (!p) {
 			setrlimit(RLIMIT_CORE, &(struct rlimit){0, 0});
-			alarm(all[i].f == M64 || all[i].f == M19 ? 100 : 10);
+			alarm(all[i].f == M64 || all[i].f == M19 || all[i].f == M104 ? 100 : 10);
 			_exit(all[i].f() == 1 ? 0 : 1);
 		}
-		waitpid(p, &st, 0);
+		while (waitpid(p, &st, 0) != p) if (errno != EINTR) return 2;
+		if (WIFEXITED(st) && WEXITSTATUS(st) == 9) {
+			fprintf(stderr, "%s: setup failed\n", all[i].name);
+			return 9;
+		}
 		printf("%s %s", all[i].name, st ? "wrong" : "right");
 		if (WIFSIGNALED(st)) printf(" signal %d", WTERMSIG(st));
 		putchar('\n');

@@ -66,24 +66,24 @@ crates/velc-execpath/src/variadic.rs:__velc_exec_list	exec const+1	0 -> 1	2	0a2d
 crates/velc-execpath/src/variadic.rs:__velc_exec_list	exec const+1	0 -> 1	3	15d0b646acd8ea0e	the kernel does not read this argument of the call
 crates/velc-thread/src/jump.rs:kernel_mask	exec const+1	0 -> 1	1	e5e134ca91c0381a	the kernel does not read this argument of the call
 crates/velc-thread/src/jump.rs:kernel_mask	exec const+1	0 -> 1	2	0a072dec03f53947	the kernel does not read this argument of the call
-crates/velc-sync/src/standalone.rs:futex	exec const+1	0usize -> 1usize	1	e062259da7b67b03	neither a wait nor a wake reads the second address
-crates/velc-sync/src/standalone.rs:futex	exec limit	u32::MAX -> (u32::MAX - 1)	1	586a59ca35cc2fb7	waits and wakes have the same set, so each wake finds each wait
-crates/velc-sync/src/standalone.rs:count_waiter	exec negate	more -> !(more)	1	8dc1e8dbe6e41b37	the count goes down and up again instead: it is 0 without a waiter and not 0 with some, which is all that is read
-crates/velc-sync/src/standalone.rs:pause	exec statement	core::hint::spin_loop(); ->	1	bdbb3e70deef0d87	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec const+1	0u32 -> 1u32	1	1a5607bc49a20308	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec guard	if spins < 32 && unsigned::glance(waiters) == 0 { spins += 1; pause(); continue; } ->	1	17202f6c4818c86d	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec half	spins < 32 && unsigned::glance(waiters) == 0 -> (spins < 32)	1	0641d5ac131b6986	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec const-1	32 -> 31	1	2c7f0e83a141ef25	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec compare	== -> !=	1	4a132d18e4956ffb	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec const+1	0 -> 1	2	99f45d95445eb8c9	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:enter	exec statement	pause(); ->	1	552049f1e27705ba	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
-crates/velc-sync/src/standalone.rs:leave	exec and-or	&& -> ||	1	98a55b6a1b1a1951	only more wakes than needed: whoever waits looks at the word again
-crates/velc-sync/src/standalone.rs:leave	exec half	rw.shared != 0 && unsigned::glance(waiters) != 0 -> (rw.shared != 0)	1	f6b97cfef5e60188	only more wakes than needed: whoever waits looks at the word again
-crates/velc-sync/src/standalone.rs:leave	exec half	rw.shared != 0 && unsigned::glance(waiters) != 0 -> (unsigned::glance(waiters) != 0)	1	0f2618e2165c817f	only more wakes than needed: whoever waits looks at the word again
-crates/velc-sync/src/standalone.rs:leave	exec const+1	0 -> 1	1	d3967e170e1f7ae8	only more wakes than needed: whoever waits looks at the word again
-crates/velc-sync/src/state.rs:leave	exec compare	>= -> >	1	5cdc00ae1e54bfcd	the count is 1 or the largest there, so the word is never exactly the mark
-crates/velc-sync/src/state.rs:waited	exec compare	< -> <=	1	b23cc8c9ea026011	0 was taken before
-crates/velc-sync/src/state.rs:waited	exec const+1	0 -> 1	3	80185baf5fe383cf	0 was taken before
+crates/velc-thread/src/rwlock.rs:futex	exec const+1	0usize -> 1usize	1	ad94e85cf4441ada	neither a wait nor a wake reads the second address
+crates/velc-thread/src/rwlock.rs:futex	exec limit	u32::MAX -> (u32::MAX - 1)	1	ac61291a4fe0f681	waits and wakes have the same set, so each wake finds each wait
+crates/velc-thread/src/rwlock.rs:count_waiter	exec negate	more -> !(more)	1	72f3fc67900024ce	the count goes down and up again instead: it is 0 without a waiter and not 0 with some, which is all that is read
+crates/velc-thread/src/rwlock.rs:pause	exec statement	core::hint::spin_loop(); ->	1	e3ccf2c64e92b967	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec const+1	0u32 -> 1u32	1	8e00e3bee0951d14	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec guard	if spins < 32 && unsigned::glance(waiters) == 0 { spins += 1; pause(); continue; } ->	1	86ea625de0a0f9e4	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec half	spins < 32 && unsigned::glance(waiters) == 0 -> (spins < 32)	1	ad67052f26c96569	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec const-1	32 -> 31	1	d96299081390f910	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec compare	== -> !=	1	4160d4c759c11424	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec const+1	0 -> 1	2	d968315d323b3d3b	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:enter	exec statement	pause(); ->	1	73c907d88406bbe0	only how long a thread looks before it sleeps: the word is tested again after each round, and the kernel tests it before a sleep
+crates/velc-thread/src/rwlock.rs:leave	exec and-or	&& -> ||	1	208882aa81604f8b	only more wakes than needed: whoever waits looks at the word again
+crates/velc-thread/src/rwlock.rs:leave	exec half	rw.shared != 0 && unsigned::glance(waiters) != 0 -> (rw.shared != 0)	1	ffc0043b4e39ea1a	only more wakes than needed: whoever waits looks at the word again
+crates/velc-thread/src/rwlock.rs:leave	exec half	rw.shared != 0 && unsigned::glance(waiters) != 0 -> (unsigned::glance(waiters) != 0)	1	5fac523fe2505555	only more wakes than needed: whoever waits looks at the word again
+crates/velc-thread/src/rwlock.rs:leave	exec const+1	0 -> 1	1	6195ca08e67dcb7c	only more wakes than needed: whoever waits looks at the word again
+crates/velc-thread/src/rwlock/state.rs:leave	exec compare	>= -> >	1	19ab4d504bccc99c	the count is 1 or the largest there, so the word is never exactly the mark
+crates/velc-thread/src/rwlock/state.rs:waited	exec compare	< -> <=	1	d93396df9b84b5c5	0 was taken before
+crates/velc-thread/src/rwlock/state.rs:waited	exec const+1	0 -> 1	3	63713abf8d6eb415	0 was taken before
 crates/velc-sem/src/standalone.rs:hold_cancellation	exec half	mode == 1 || mode == 2 -> (mode == 1)	1	c8e945c143c39e35	with mode 2 the state is already 2, for `cancel_state(2)` came before
 crates/velc-sem/src/standalone.rs:hold_cancellation	exec const-1	2 -> 1	2	2410fffbffa9fab8	with mode 2 the state is already 2, for `cancel_state(2)` came before
 crates/velc-thread_sync_extra/src/standalone.rs:__pthread_once	exec guard	if once_state(s).0 { assert(done(inv, _past)); return 0; } ->	1	14b158716d49c0c2	only a call more: `begin_once` looks at the word in the same way

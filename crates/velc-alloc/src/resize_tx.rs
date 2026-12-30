@@ -2,8 +2,8 @@
 //! that moves has its bytes before the old one goes.
 #[cfg(verus_keep_ghost)]
 use super::allocator::allocated;
-use super::allocator::{BASE_ALIGN, ENOMEM, allocate, retire};
-use super::block::{Block, describe, hand_out, header_of, owner, remap};
+use super::allocator::{BASE_ALIGN, ENOMEM, Live, allocate, retire};
+use super::block::{Block, describe, header_of, owner, remap};
 #[cfg(verus_keep_ghost)]
 use super::block::{Origin, carve};
 use super::errno::set_errno;
@@ -134,12 +134,15 @@ fn execute(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> (r: (*mut
 }
 
 /// realloc of a block. If the result is null the caller keeps the block.
-pub(super) fn reallocate_live(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> *mut u8
-    requires block.valid(), block.at(p),
+pub(super) fn reallocate_live(p: *mut u8, size: usize, Tracked(live): Tracked<&mut Live>) -> (r: *mut u8)
+    requires old(live).block is Some, old(live).block->0.valid(), old(live).block->0.at(p),
+    ensures
+        r@.addr == 0 ==> *final(live) == *old(live),
+        r@.addr != 0 ==> final(live).holds_resized_block(r, size) && kept(old(live).block->0, final(live).block->0, size),
 {
-    let (next, Tracked(block)) = execute(p, size, Tracked(block));
-    if next.addr() == 0 { hand_out(p, Tracked(Some(block))); return next; }
-    hand_out(next, Tracked(Some(block)))
+    let (next, Tracked(new)) = execute(p, size, Tracked(live.block.tracked_take()));
+    proof { live.block = Some(new); }
+    next
 }
 
 }

@@ -85,7 +85,7 @@ unsafe extern "C" fn setbuffer(p: *const c_void, buf: *mut u8, size: usize) {
 /// contiguous there. Either is valid until the next operation.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn fgetln(stream: *const c_void, len: *mut usize) -> *mut u8 {
-    let (f, _guard) = unsafe { locked_for_allocation(stream) };
+    let (f, _guard) = unsafe { locked(stream) };
     unsafe { __velc_raw_ungetc(get_byte(f), stream) };
     let start = f.front();
     // SAFETY: the bytes are not used after this.

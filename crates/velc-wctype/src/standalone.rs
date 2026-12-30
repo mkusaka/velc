@@ -1,13 +1,10 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{
-    arch::global_asm,
-    ffi::{CStr, c_char, c_void},
-    ptr,
-};
+use core::{arch::global_asm, ffi::c_void, ptr};
 mod descriptor;
 mod fnlocale;
 mod table;
+use velc_base::caller::{self, Cells, Text};
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
@@ -209,19 +206,55 @@ classified!(
  iswupper,__iswupper_l,iswupper_l,11;
  iswxdigit,__iswxdigit_l,iswxdigit_l,12;
 );
-#[unsafe(no_mangle)]
-/// # Safety
-/// Name points to a live NUL-terminated byte string.
-pub unsafe extern "C" fn wctype(name: *const c_char) -> usize {
-    let s = unsafe { CStr::from_ptr(name) }.to_bytes();
-    descriptor::value(&descriptor::CLASS, s)
+const _: () = assert!(size_of::<Tracked<&Cells<u8>>>() == 0);
+verus! {
+#[inline(always)]
+pub open spec fn extent(bytes: Cells<u8>) -> int {
+    choose|n: int| caller::ends(bytes, n)
 }
-#[unsafe(no_mangle)]
+#[inline(always)]
+pub open spec fn supplied(name: *const u8, bytes: Cells<u8>) -> bool {
+    &&& caller::holds(bytes, name as *mut u8, extent(bytes) + 1)
+    &&& caller::ends(bytes, extent(bytes))
+}
+#[inline(always)]
+pub open spec fn descriptor_result(bytes: Cells<u8>, class: bool, r: usize) -> bool {
+    exists|t: Seq<(&[u8], usize)>| {
+        &&& if class { descriptor::classes(t) } else { descriptor::transforms(t) }
+        &&& #[trigger] descriptor::answer(t, caller::content(bytes, extent(bytes)), r)
+    }
+}
+
 /// # Safety
-/// Name points to a live NUL-terminated byte string.
-pub unsafe extern "C" fn wctrans(name: *const c_char) -> *const i32 {
-    let s = unsafe { CStr::from_ptr(name) }.to_bytes();
-    ptr::without_provenance(descriptor::value(&descriptor::TRANS, s))
+/// The caller shares the name through its terminating zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wctype(name: *const u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: usize)
+    requires supplied(name, *bytes),
+    ensures descriptor_result(*bytes, true, r),
+{
+    let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
+    let table = &descriptor::CLASS;
+    let r = descriptor::value(table, &text);
+    assert(descriptor::answer(table@, text.rest(), r));
+    r
+}
+/// # Safety
+/// The caller shares the name through its terminating zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wctrans(name: *const u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: *const i32)
+    requires supplied(name, *bytes),
+    ensures descriptor_result(*bytes, false, r@.addr),
+{
+    let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
+    let table = &descriptor::TRANS;
+    let r = descriptor::value(table, &text);
+    assert(descriptor::answer(table@, text.rest(), r));
+    ptr::null::<i32>().with_addr(r)
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn towlower(c: u32) -> u32 {
@@ -243,17 +276,25 @@ pub extern "C" fn towctrans(c: u32, t: *const i32) -> u32 {
 pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut c_void) -> i32 {
     iswctype(c, t)
 }
-#[unsafe(no_mangle)]
+verus! {
 /// # Safety
-/// Name points to a live NUL-terminated byte string.
-pub unsafe extern "C" fn __wctype_l(s: *const c_char, _locale: *mut c_void) -> usize {
-    unsafe { wctype(s) }
-}
+/// As for `wctype`; the locale is unused.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn __wctype_l(s: *const u8, _locale: *mut u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: usize)
+    requires supplied(s, *bytes),
+    ensures descriptor_result(*bytes, true, r),
+{ unsafe { wctype(s, Tracked(bytes)) } }
 /// # Safety
-/// Name points to a live NUL-terminated byte string.
-pub unsafe extern "C" fn __wctrans_l(s: *const c_char, _locale: *mut c_void) -> *const i32 {
-    unsafe { wctrans(s) }
+/// As for `wctrans`; the locale is unused.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __wctrans_l(s: *const u8, _locale: *mut u8, Tracked(bytes): Tracked<&Cells<u8>>) -> (r: *const i32)
+    requires supplied(s, *bytes),
+    ensures descriptor_result(*bytes, false, r@.addr),
+{ unsafe { wctrans(s, Tracked(bytes)) } }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn __towctrans_l(c: u32, t: *const i32, _locale: *mut c_void) -> u32 {

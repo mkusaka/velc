@@ -9,15 +9,6 @@ use velc_base::arch;
 use vstd::prelude::*;
 unsafe extern "C" {
     fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
     fn __velc_after_fork();
     fn __velc_abort_fork_gate(before: bool);
     fn __velc_syslog_fork_gate(before: bool);
@@ -39,7 +30,7 @@ unsafe extern "C" {
 #[inline(always)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 // Keep fork-only applications independent of the members that own a gate.
 macro_rules! default_gates {

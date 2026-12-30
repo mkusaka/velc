@@ -196,10 +196,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::query::query_fields",
-      "net::query::time_id",
-      "net::query::finish_packet",
-      "net::query::question"
+      "net_unit::query::query_fields",
+      "net_unit::query::time_id",
+      "net_unit::query::finish_packet",
+      "net_unit::query::question"
     ],
     "property": "Checks the complete admissible header and return-width range, exact clock folding and frame-preserving output fields around the encoded question name.",
     "trust": "The C caller's string and output, and the clock.",
@@ -240,7 +240,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::startup_checks::host_error_offset"
+      "base::raw_checks::host_error_offset"
     ],
     "property": "Original-thread strong object and aligned worker TCB word routing.",
     "trust": "Kernel FS base, thread creation/storage identity, ELF data preemption and externally synchronized main data.",
@@ -586,7 +586,8 @@
       "alloc::resize_tx::grow",
       "alloc::resize_tx::grown_extent",
       "alloc::resize_tx::execute",
-      "alloc::resize_tx::reallocate_live"
+      "alloc::resize_tx::reallocate_live",
+      "alloc::allocator::realloc"
     ],
     "property": "A failure gives the caller the same block back, with its header and bytes. Otherwise the result is a valid block of the new length with the bytes of the old one up to the shorter length, in place, after a move of its mapping or after a copy, and the old block is given back after the copy. Exact page extent and guards for eligible growth. Product overflow for reallocarray.",
     "trust": "The C caller has the block; mremap keeps the bytes and changes nothing after an error; copy_nonoverlapping; as for malloc and free.",
@@ -598,6 +599,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "alloc::allocator::malloc_usable_size",
       "alloc::usable::lookup",
       "alloc::block::describe"
     ],
@@ -692,8 +694,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::startup_checks::errno_from_raw",
-      "runtime::startup_checks::wrap_result"
+      "base::raw_checks::errno_from_raw",
+      "base::raw_checks::wrap_result"
     ],
     "property": "Mapping raw syscall return to errno decision for wrappers using that helper; no syscall correctness theorem.",
     "trust": "Linux syscall ABI, assembly, kernel, pointer lifetime, cancellation behavior and TLS writes.",
@@ -706,9 +708,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::startup_checks::open_args",
-      "runtime::startup_checks::errno_from_raw",
-      "runtime::startup_checks::wrap_result"
+      "base::raw_checks::open_args",
+      "base::raw_checks::errno_from_raw",
+      "base::raw_checks::wrap_result"
     ],
     "property": "Actual open/openat wrappers consume an exact Linux syscall selector and argument plan for path, fd, O_LARGEFILE, and supplied mode; checked errno conversion.",
     "trust": "C variadic entry assembly, raw path validity, Linux kernel effects, cancellation, and TLS writes.",
@@ -737,15 +739,37 @@
   {
     "symbols": [
       "_Exit",
-      "_exit",
-      "__cxa_finalize",
+      "_exit"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "runtime::exit_plan::exit_requests"
+    ],
+    "property": "Raw exit_group and exit request numbers and status word, including the signed and low-byte projections.",
+    "trust": "Call order, system call machinery and kernel termination.",
+    "remaining": "Model the terminal effect and the retry loop if the kernel returns."
+  },
+  {
+    "symbols": [
+      "__cxa_finalize"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "runtime::runtime::__cxa_finalize"
+    ],
+    "property": "The no-op entry returns without unwinding or opening any invariant.",
+    "trust": "C ABI; callbacks drain separately at process exit.",
+    "remaining": "Relate the no-op to the lifetime of registered callbacks across DSO operations."
+  },
+  {
+    "symbols": [
       "__stack_chk_fail"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Raw exit, C++ finalize no-op and stack-failure paths are not mechanically checked.",
-    "trust": "Kernel exit and callback behavior, atomicity, destructor and registration state.",
-    "remaining": "Specify terminal effects and DSO lifecycle before extending beyond the static runtime."
+    "property": "The stack-failure trap is not mechanically checked.",
+    "trust": "Processor fault and kernel signal delivery.",
+    "remaining": "Specify the terminal effect of the trap."
   },
   {
     "symbols": [
@@ -1248,8 +1272,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::fresh_attribute",
-      "sync::state::shared_value"
+      "thread::rwlock::state::fresh_attribute",
+      "thread::rwlock::state::shared_value"
     ],
     "property": "Exact initial field values and signed process-sharing projection.",
     "trust": "Valid C lifetimes; lock is unused at destruction. The raw initialization and getter result stores are trusted.",
@@ -1262,8 +1286,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::sharing",
-      "sync::state::configure"
+      "thread::rwlock::state::sharing",
+      "thread::rwlock::state::configure"
     ],
     "property": "Sharing attribute domain and isolation flag conversion. The attribute transition preserves its reserved field, and an invalid mode leaves both fields unchanged.",
     "trust": "Valid lock and attribute storage, actual constructors and access synchronization.",
@@ -1278,10 +1302,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::attempt",
-      "sync::state::choose",
-      "sync::state::announce",
-      "sync::enter"
+      "thread::rwlock::state::attempt",
+      "thread::rwlock::state::choose",
+      "thread::rwlock::state::announce",
+      "thread::rwlock::enter"
     ],
     "property": "The entry calls make only the steps of the model in verification/liveness: a success stands for a reader or the one writer, and no wakeup is dropped. Reader bound, overflow and conflict decisions.",
     "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only.",
@@ -1294,11 +1318,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::choose",
-      "sync::state::deadline",
-      "sync::state::command",
-      "sync::state::waited",
-      "sync::enter"
+      "thread::rwlock::state::choose",
+      "thread::rwlock::state::deadline",
+      "thread::rwlock::state::command",
+      "thread::rwlock::state::waited",
+      "thread::rwlock::enter"
     ],
     "property": "The same steps as the calls without a deadline; an error leaves the caller without a part of the lock. Conflict, deadline and command selection; wake, EINTR, EAGAIN and timeout decisions.",
     "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only. The C time pointer and the clock.",
@@ -1310,9 +1334,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "sync::state::leave",
-      "sync::state::command",
-      "sync::leave"
+      "thread::rwlock::state::leave",
+      "thread::rwlock::state::command",
+      "thread::rwlock::leave"
     ],
     "property": "An unlock gives back exactly the part of its caller, and the last one that finds sleepers marked wakes all of them on the same private or shared line.",
     "trust": "One ghost state for all callers of a live object and the futex contracts, listed in docs/assumptions.md; that acquire and release order the protected data is searched with loom only. Only an owner unlocks.",
@@ -2049,7 +2073,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::sockmark::mark_result"
+      "net_unit::sockmark::mark_result"
     ],
     "property": "Actual negative ioctl status becomes -1; a successful native SIOCATMARK status publishes its signed integer output without normalization.",
     "trust": "Linux descriptor and urgent mark state, writes to the native aligned ioctl word, and errno effects of existing ioctl.",
@@ -2062,8 +2086,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::raw_errno",
-      "net::checks::socket_fallback"
+      "net_unit::checks::raw_errno",
+      "net_unit::checks::socket_fallback"
     ],
     "property": "Error range and unsupported native flags fallback predicate.",
     "trust": "Native kernel ABI and raw socket effects, descriptor state/ownership, pointers and thread cancellation.",
@@ -2075,9 +2099,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::raw_errno",
-      "net::checks::accept_fallback",
-      "net::checks::only_flags"
+      "net_unit::checks::raw_errno",
+      "net_unit::checks::accept_fallback",
+      "net_unit::checks::only_flags"
     ],
     "property": "Error range and legal native fallback flags.",
     "trust": "Native kernel ABI and raw socket effects, descriptor state/ownership, pointers and thread cancellation.",
@@ -2101,7 +2125,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::raw_errno"
+      "net_unit::checks::raw_errno"
     ],
     "property": "Negative Linux result range for native socket wrappers; data effects are tested.",
     "trust": "Native kernel ABI and raw socket effects, descriptor state/ownership, pointers and thread cancellation.",
@@ -2114,7 +2138,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::swap16"
+      "net_unit::checks::swap16",
+      "net_unit::ip::htons",
+      "net_unit::ip::ntohs"
     ],
     "property": "Exact byte lane at each position of the native 16-bit reversal; reversing again reconstructs all input values.",
     "trust": "Little-endian C value and wrapper ABI.",
@@ -2127,7 +2153,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::swap32"
+      "net_unit::checks::swap32",
+      "net_unit::ip::htonl",
+      "net_unit::ip::ntohl"
     ],
     "property": "Exact byte lane at each position of the native 32-bit reversal; reversing again reconstructs all input values.",
     "trust": "Little-endian C value and wrapper ABI.",
@@ -2139,16 +2167,16 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::decimal",
-      "net::checks::ipv4",
-      "net::checks::hex_number",
-      "net::checks::group_slot",
-      "net::checks::expand_plan",
-      "net::checks::expand_slot",
-      "net::checks::expand_groups",
-      "net::checks::overlay_ipv4",
-      "net::checks::ipv6",
-      "net::ip::read_address"
+      "net_unit::checks::decimal",
+      "net_unit::checks::ipv4",
+      "net_unit::checks::hex_number",
+      "net_unit::checks::group_slot",
+      "net_unit::checks::expand_plan",
+      "net_unit::checks::expand_slot",
+      "net_unit::checks::expand_groups",
+      "net_unit::checks::overlay_ipv4",
+      "net_unit::checks::ipv6",
+      "net_unit::ip::read_address"
     ],
     "property": "Actual IPv4 octet spans, numeric group bounds, IPv6 expansion with a single hole and dotted-tail placement.",
     "trust": "The C caller's string and output of 4 or 16 bytes, as assumption I1 in docs/assumptions.md states it; strnlen.",
@@ -2160,17 +2188,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::checks::zero_len",
-      "net::checks::compression",
-      "net::checks::append_at",
-      "net::checks::hex_ascii",
-      "net::checks::octet_dec",
-      "net::checks::text_put",
-      "net::checks::dotted_text",
-      "net::checks::serialize4",
-      "net::checks::serialize6",
-      "net::checks::output_plan",
-      "net::ip::write_text"
+      "net_unit::checks::zero_len",
+      "net_unit::checks::compression",
+      "net_unit::checks::append_at",
+      "net_unit::checks::hex_ascii",
+      "net_unit::checks::octet_dec",
+      "net_unit::checks::text_put",
+      "net_unit::checks::dotted_text",
+      "net_unit::checks::serialize4",
+      "net_unit::checks::serialize6",
+      "net_unit::checks::output_plan",
+      "net_unit::ip::write_text"
     ],
     "property": "Longest leftmost IPv6 zero run, digit conversion, actual output-capacity checks and bounded formatting.",
     "trust": "The C caller's address and output, as assumption I1 in docs/assumptions.md states it.",
@@ -2290,6 +2318,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::dirfd",
       "dirfd::lifecycle::descriptor"
     ],
     "property": "Return current descriptor from live directory state.",
@@ -2302,6 +2331,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::directory::telldir",
       "dirfd::lifecycle::position"
     ],
     "property": "Current logical position, including seek failures.",
@@ -2638,6 +2668,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "civil::__month_to_secs",
+      "civil::__year_to_secs",
       "civil::legacy_month",
       "civil::legacy_year",
       "civil::fits_int32",
@@ -4149,21 +4181,21 @@
   },
   {
     "symbols": [
-      "posix_spawnattr_getflags",
-      "posix_spawnattr_setflags"
+      "posix_spawn_file_actions_init"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "spawn::flags_valid"
+      "spawn::posix_spawn_file_actions_init",
+      "spawn::actions::init"
     ],
-    "property": "Accepted attribute flag encoding, independent of executable support.",
-    "trust": "Valid opaque LP64 attributes.",
-    "remaining": "Prove attribute physical writes."
+    "property": "The caller's head field is initialized to null and the empty list is well formed.",
+    "trust": "Writable head at the checked native offset.",
+    "remaining": "Compose the list permission with subsequent calls."
   },
   {
     "symbols": [
-      "posix_spawn_file_actions_destroy",
-      "posix_spawn_file_actions_init",
+      "posix_spawnattr_getflags",
+      "posix_spawnattr_setflags",
       "posix_spawnattr_destroy",
       "posix_spawnattr_getpgroup",
       "posix_spawnattr_getschedparam",
@@ -4177,9 +4209,35 @@
       "posix_spawnattr_setsigdefault",
       "posix_spawnattr_setsigmask"
     ],
+    "classification": "checked-logic",
+    "anchors": [
+      "spawn::flags_valid",
+      "spawn::posix_spawnattr_init",
+      "spawn::posix_spawnattr_destroy",
+      "spawn::posix_spawnattr_getflags",
+      "spawn::posix_spawnattr_setflags",
+      "spawn::posix_spawnattr_getpgroup",
+      "spawn::posix_spawnattr_setpgroup",
+      "spawn::posix_spawnattr_getsigdefault",
+      "spawn::posix_spawnattr_setsigdefault",
+      "spawn::posix_spawnattr_getsigmask",
+      "spawn::posix_spawnattr_setsigmask",
+      "spawn::posix_spawnattr_getschedparam",
+      "spawn::posix_spawnattr_setschedparam",
+      "spawn::posix_spawnattr_getschedpolicy",
+      "spawn::posix_spawnattr_setschedpolicy"
+    ],
+    "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
+    "trust": "Native attributes initialized by posix_spawnattr_init and distinct writable outputs. Signal sets have a valued low word and 120 opaque bytes copied without requiring initialized integers.",
+    "remaining": "Composition with the child process."
+  },
+  {
+    "symbols": [
+      "posix_spawn_file_actions_destroy"
+    ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Finite C comparisons on supported attribute/action operations; scheduler accessors mirror pinned ENOSYS.",
+    "property": "Finite C comparisons on destruction of file actions.",
     "trust": "No machine claim on these C entry points.",
     "remaining": "Prove pointer projections and lifecycle of opaque action list."
   },
@@ -4190,9 +4248,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rng::initial",
-      "rng::advance",
-      "rng::output"
+      "os::rng::initial",
+      "os::rng::advance",
+      "os::rng::output"
     ],
     "property": "Exact 32-bit reseed, 64-bit congruence and 31-bit extraction.",
     "trust": "Rust atomic lowering and integrated linearization argument; no whole-function proof or concurrency theorem.",
@@ -4204,12 +4262,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rng::advance_r",
-      "rng::output_r"
+      "c::stdlib::rand_r",
+      "os::rng::rand_r",
+      "os::rng::advance_r",
+      "os::rng::output_r"
     ],
     "property": "Exact 32-bit congruence and unsigned shift/mask tempering.",
-    "trust": "Caller-provided aligned exclusive seed and unsafe load/store.",
-    "remaining": "Refine C allocation model through verified seed observation and writeback."
+    "trust": "Caller lends one initialized exclusive seed.",
+    "remaining": "Nothing beyond the caller's borrow."
   },
   {
     "symbols": [
@@ -4225,13 +4285,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "rng::pack48",
-      "rng::unpack48",
-      "rng::advance48",
-      "rng::positive48",
-      "rng::signed48",
-      "rng::ieee48",
-      "rng::seed_words48"
+      "os::rng::pack48",
+      "os::rng::unpack48",
+      "os::rng::advance48",
+      "os::rng::positive48",
+      "os::rng::signed48",
+      "os::rng::ieee48",
+      "os::rng::seed_words48"
     ],
     "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization.",
     "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, x86-64 SSE2 exact subtraction and rounding-mode fenv effects. No security claim.",
@@ -5138,34 +5198,6 @@
   },
   {
     "symbols": [
-      "__wctrans_l"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
-      "__wctype_l"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
       "btowc"
     ],
     "classification": "checked-logic",
@@ -5768,59 +5800,39 @@
   },
   {
     "symbols": [
-      "wctrans"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
+      "wctrans",
+      "__wctrans_l",
       "wctrans_l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "wctype::descriptor::same",
       "wctype::descriptor::first",
-      "wctype::descriptor::value"
+      "wctype::descriptor::value",
+      "wctype::wctrans",
+      "wctype::__wctrans_l"
     ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
+    "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
+    "trust": "The caller shares a terminated name.",
+    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
     "symbols": [
-      "wctype"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "wctype::descriptor::same",
-      "wctype::descriptor::first",
-      "wctype::descriptor::value"
-    ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
-  },
-  {
-    "symbols": [
+      "wctype",
+      "__wctype_l",
       "wctype_l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "wctype::descriptor::same",
       "wctype::descriptor::first",
-      "wctype::descriptor::value"
+      "wctype::descriptor::value",
+      "wctype::wctype",
+      "wctype::__wctype_l"
     ],
-    "property": "Exact finite descriptor name match, first entry and zero sentinel.",
-    "trust": "Actual static dictionary, C string extent and live locale and ELF identity.",
-    "remaining": "Refine physical raw C lifetime and ABI effects."
+    "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
+    "trust": "The caller shares a terminated name.",
+    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
     "symbols": [
@@ -5829,10 +5841,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "atan::classify_atan",
-      "atan::quadrant",
-      "atan::ratio_regime",
-      "atan::atan2_route"
+      "velc_math::atan::classify_atan",
+      "velc_math::atan::quadrant",
+      "velc_math::atan::ratio_regime",
+      "velc_math::atan::atan2_route"
     ],
     "property": "Binary64 exceptional cases, reduction table selection, quadrant and shifted exponent-gap thresholds.",
     "trust": "Sun reduction polynomial and constants, IEEE/SSE rounding and flags, hardware and compiler, ABI.",
@@ -5845,14 +5857,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::upper",
-      "trig::quadrant",
-      "trig::split_large",
-      "trig::workspace_end",
-      "trig::source_index",
-      "trig::mantissa_scale",
-      "trig::product_end",
-      "trig::compression_count"
+      "velc_math::trig::upper",
+      "velc_math::trig::quadrant",
+      "velc_math::trig::split_large",
+      "velc_math::trig::workspace_end",
+      "velc_math::trig::source_index",
+      "velc_math::trig::mantissa_scale",
+      "velc_math::trig::product_end",
+      "velc_math::trig::compression_count"
     ],
     "property": "Executable magnitude/quadrant routing, initial table indices and recompute workspace bounds, and mantissa representation. Checked unrolled 24-bit coefficient product indexes and exact compression extent.",
     "trust": "Permissive SunPro/SunSoft scalar reference algorithm and data, raw SSE2 under selected fenv, C/Rust ABI and floating representation.",
@@ -5957,6 +5969,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfgetispeed",
       "termios::speed_get"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -5969,6 +5982,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfgetospeed",
       "termios::speed_get"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -5981,6 +5995,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "termios::cfmakeraw",
       "termios::raw_flags"
     ],
     "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
@@ -6064,13 +6079,30 @@
       "setutent",
       "setutxent",
       "updwtmp",
-      "updwtmpx",
+      "updwtmpx"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "accounts::utmp::endutxent",
+      "accounts::utmp::setutxent",
+      "accounts::utmp::getutxent",
+      "accounts::utmp::getutxid",
+      "accounts::utmp::getutxline",
+      "accounts::utmp::pututxline",
+      "accounts::utmp::updwtmpx"
+    ],
+    "property": "The entries accept arbitrary pointers and return null where a record is expected.",
+    "trust": "The C ABI, weak aliases and unchanged errno are checked by native tests.",
+    "remaining": "No record storage or retrieval is implemented."
+  },
+  {
+    "symbols": [
       "utmpname",
       "utmpxname"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Reference ABI dispositions only: no-op, NULL without changing errno, or -1 with ENOTSUP, using the pinned weak aliases.",
+    "property": "The pathname entries return -1 with ENOTSUP, using the pinned weak aliases.",
     "trust": "ELF binding, C ABI layouts, output/errno behavior and absence of record-storage operations are native checks, not Verus claims.",
     "remaining": "No utmp or wtmp record storage, retrieval, update or pathname switching is implemented."
   },
@@ -6494,9 +6526,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig32::route",
-      "trig32::split_large",
-      "trig32::grow"
+      "velc_math::trig32::route",
+      "velc_math::trig32::split_large",
+      "velc_math::trig32::grow"
     ],
     "property": "Native binary32 executable classification and bounded integer table/scaling routes.",
     "trust": "Pinned permissive reference and constants; native floating operations, ABI and numerical reducer refinement.",
@@ -6596,11 +6628,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "search::insque",
       "search::queue_plan"
     ],
-    "property": "Pointer-nullness decisions for queue updates; no raw frame theorem.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Initialize both links and splice into the supplied neighbours, preserving every other link.",
+    "trust": "Writable item and exclusive live neighbours, if any.",
+    "remaining": "Global list order over a sequence of operations."
   },
   {
     "symbols": [
@@ -6635,11 +6668,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "search::remque",
       "search::queue_plan"
     ],
-    "property": "Pointer-nullness decisions for queue updates; no raw frame theorem.",
-    "trust": "Live C buffers, valid comparator, caller-serialized table/list, checked allocator, and raw pointer effects.",
-    "remaining": "Machine-check pointer and callback frame."
+    "property": "Redirect the two neighbouring links if present and preserve every other link.",
+    "trust": "Exclusive live node and live neighbours, if any.",
+    "remaining": "Global list order over a sequence of operations."
   },
   {
     "symbols": [
@@ -6931,10 +6965,10 @@
       "inet_network"
     ],
     "anchors": [
-      "net::legacy::unpack_addr",
-      "net::legacy::octet",
-      "net::legacy::lex_accept",
-      "net::legacy::put_prefix",
+      "net_unit::legacy::unpack_addr",
+      "net_unit::legacy::octet",
+      "net_unit::legacy::lex_accept",
+      "net_unit::legacy::put_prefix",
       "intparse::scanner::scan"
     ],
     "classification": "checked-logic",
@@ -6947,8 +6981,8 @@
       "inet_ntoa"
     ],
     "anchors": [
-      "net::checks::serialize4",
-      "net::checks::dotted_text"
+      "net_unit::checks::serialize4",
+      "net_unit::checks::dotted_text"
     ],
     "classification": "checked-logic",
     "property": "Four octets use the same bounded decimal serializer as inet_ntop.",
@@ -6961,7 +6995,9 @@
       "inet_netof"
     ],
     "anchors": [
-      "net::legacy::class_pair"
+      "net_unit::legacy::class_pair",
+      "net_unit::legacy::inet_lnaof",
+      "net_unit::legacy::inet_netof"
     ],
     "classification": "checked-logic",
     "property": "Exact native classful host and network masks, including the pinned raw by-value representation.",
@@ -6973,7 +7009,8 @@
       "inet_makeaddr"
     ],
     "anchors": [
-      "net::legacy::class_join"
+      "net_unit::legacy::class_join",
+      "net_unit::legacy::inet_makeaddr"
     ],
     "classification": "checked-logic",
     "property": "Native by-value network and host bit union for all u32 inputs.",
@@ -7275,7 +7312,7 @@
       "bytes::scale::quiet80"
     ],
     "property": "Canonical positive quiet binary32, binary64, and binary80 bit patterns; zero payload beyond the quiet and binary80 explicit integer bits.",
-    "trust": "x86-64 ABI return registers, compiler from_bits lowering and exact x87 load of the proved static encoded value.",
+    "trust": "The compiler evaluates binary32 and binary64 zero divided by zero at compile time; a const to_bits assertion compares both results to the verified encodings. Verus does not prove the floating results. ABI return registers and the exact x87 load of the binary80 encoding are trusted.",
     "remaining": "Refine compiler/machine instructions and floating environment semantics; tag ignored exactly as pinned musl."
   },
   {
@@ -7595,13 +7632,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::tan_route",
-      "trig::tan_odd",
-      "trig::tan_high",
-      "trig::tan_complement",
-      "trig::split_large",
-      "trig::workspace_end",
-      "trig::source_index"
+      "velc_math::trig::tan_route",
+      "velc_math::trig::tan_odd",
+      "velc_math::trig::tan_high",
+      "velc_math::trig::tan_complement",
+      "velc_math::trig::split_large",
+      "velc_math::trig::workspace_end",
+      "velc_math::trig::source_index"
     ],
     "property": "Verified tangent dispatch, reciprocal parity, compensation masks, and certified large argument reducer inputs and table budget.",
     "trust": "Actual x86 IEEE arithmetic and polynomial approximation, and native status handling remain trusted.",
@@ -7916,11 +7953,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "hyper::split64",
-      "hyper::split32",
-      "hyper::sinh_route",
-      "hyper::power64",
-      "hyper::power32"
+      "velc_math::hyper::split64",
+      "velc_math::hyper::split32",
+      "velc_math::hyper::sinh_route",
+      "velc_math::hyper::power64",
+      "velc_math::hyper::power32"
     ],
     "property": "Verified sign/magnitude extraction, mutually exclusive exact representation cutoffs and large-argument power-of-two split encoding.",
     "trust": "Epoch-independent x86 SSE status/rounding and floating arithmetic, including called native exp/expm1 implementations, are not modeled by this proof.",
@@ -7933,11 +7970,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "hyper::split64",
-      "hyper::split32",
-      "hyper::cosh_route",
-      "hyper::power64",
-      "hyper::power32"
+      "velc_math::hyper::split64",
+      "velc_math::hyper::split32",
+      "velc_math::hyper::cosh_route",
+      "velc_math::hyper::power64",
+      "velc_math::hyper::power32"
     ],
     "property": "Verified positive magnitude, tiny/expm1/exp/scaled-exp disjoint cutoffs and exact encoded factors.",
     "trust": "SSE arithmetic/rounding, flags and owned underlying exp/expm1 numerical error bounds remain trusted or tested.",
@@ -7950,9 +7987,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "hyper::split64",
-      "hyper::split32",
-      "hyper::tanh_route"
+      "velc_math::hyper::split64",
+      "velc_math::hyper::split32",
+      "velc_math::hyper::tanh_route"
     ],
     "property": "Verified sign/magnitude split and all five disjoint bitwise subnormal, three expm1 and saturation zones.",
     "trust": "SSE arithmetic/rounding, flags and owned underlying expm1 numerical error bound remain trusted or tested.",
@@ -7965,9 +8002,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "invhyper::split64",
-      "invhyper::split32",
-      "invhyper::asinh_route"
+      "velc_math::invhyper::split64",
+      "velc_math::invhyper::split32",
+      "velc_math::invhyper::asinh_route"
     ],
     "property": "Verified signed magnitude and disjoint tiny/log1p/log/large-log routes.",
     "trust": "x86 SSE arithmetic, status and accuracy of owned log, log1p and sqrt implementations are outside this proof.",
@@ -7980,9 +8017,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "invhyper::split64",
-      "invhyper::split32",
-      "invhyper::acosh_route"
+      "velc_math::invhyper::split64",
+      "velc_math::invhyper::split32",
+      "velc_math::invhyper::acosh_route"
     ],
     "property": "Verified precision-specific signed handling (nonmatching negative acosh and acoshf routes) and disjoint normalized/domain routes.",
     "trust": "x86 SSE arithmetic, status and accuracy of owned log, log1p and sqrt implementations are outside this proof.",
@@ -7995,9 +8032,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "invhyper::split64",
-      "invhyper::split32",
-      "invhyper::atanh_route"
+      "velc_math::invhyper::split64",
+      "velc_math::invhyper::split32",
+      "velc_math::invhyper::atanh_route"
     ],
     "property": "Verified signed magnitude and disjoint tiny, rational reconstruction and large/log1p zones.",
     "trust": "x86 SSE arithmetic, status and accuracy of owned log, log1p and sqrt implementations are outside this proof.",
@@ -8162,6 +8199,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "mntent::hasmntopt",
       "mntent::option_delim",
       "mntent::prefix",
       "mntent::locate"
@@ -8276,10 +8314,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "atan::atan32::split32",
-      "atan::atan32::angle_route",
-      "atan::atan32::quadrant",
-      "atan::atan32::flip"
+      "velc_math::atan32::split32",
+      "velc_math::atan32::angle_route",
+      "velc_math::atan32::quadrant",
+      "velc_math::atan32::flip"
     ],
     "property": "Verified raw sign/magnitude and NaN, signed-axis, infinite and quadrant routing, finite ratio cutoffs and exact binary32 range-reduction selection. Proved the compact dispatch sign flip preserves all magnitude bits.",
     "trust": "SSE arithmetic/status and polynomial approximation/refinement are outside this proof; no correct-rounding claim.",
@@ -8307,11 +8345,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig32::route",
-      "trig32::split_large",
-      "trig32::grow",
-      "trig32::tanf::odd_quadrant",
-      "trig32::tanf::shortcut"
+      "velc_math::trig32::route",
+      "velc_math::trig32::split_large",
+      "velc_math::trig32::grow",
+      "velc_math::trig32::tanf::odd_quadrant",
+      "velc_math::trig32::tanf::shortcut"
     ],
     "property": "Verified finite and tiny classification, shared certified binary32 Payne-Hanek workspace routing, direct adjustment index and actual degree parity for reciprocal reconstruction.",
     "trust": "SSE floating-point behavior and kernel approximation are outside this proof; exact interval certificate justifies the reducer budget up to the documented hardware refinement.",
@@ -8322,8 +8360,8 @@
       "ns_get16"
     ],
     "anchors": [
-      "net::wire::decode16",
-      "net::wire::load16"
+      "net_unit::wire::decode16",
+      "net_unit::wire::load16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8335,8 +8373,8 @@
       "ns_get32"
     ],
     "anchors": [
-      "net::wire::decode32",
-      "net::wire::load32"
+      "net_unit::wire::decode32",
+      "net_unit::wire::load32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8348,8 +8386,8 @@
       "ns_put16"
     ],
     "anchors": [
-      "net::wire::encode16",
-      "net::wire::store16"
+      "net_unit::wire::encode16",
+      "net_unit::wire::ns_put16"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8361,8 +8399,8 @@
       "ns_put32"
     ],
     "anchors": [
-      "net::wire::encode32",
-      "net::wire::store32"
+      "net_unit::wire::encode32",
+      "net_unit::wire::ns_put32"
     ],
     "classification": "checked-logic",
     "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
@@ -8374,8 +8412,8 @@
       "dn_skipname"
     ],
     "anchors": [
-      "net::wire_names::octets",
-      "net::wire_names::skip"
+      "net_unit::wire_names::octets",
+      "net_unit::wire_names::skip"
     ],
     "classification": "checked-logic",
     "property": "Bounded wire extent traversal with cursor finishing at a terminating octet or two-octet reference.",
@@ -8391,17 +8429,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::wire_records::flags",
-      "net::wire_records::choose_index",
-      "net::wire_records::record_start",
-      "net::wire_records::next_record",
-      "net::wire_records::following_index",
-      "net::wire_records::skip",
-      "net::wire::decode16",
-      "net::wire::decode32",
-      "net::wire_records::parse",
-      "net::wire_records::layout",
-      "net::wire_records::tail"
+      "net_unit::wire_records::flags",
+      "net_unit::wire_records::choose_index",
+      "net_unit::wire_records::record_start",
+      "net_unit::wire_records::next_record",
+      "net_unit::wire_records::following_index",
+      "net_unit::wire_records::skip",
+      "net_unit::wire::decode16",
+      "net_unit::wire::decode32",
+      "net_unit::wire_records::parse",
+      "net_unit::wire_records::layout",
+      "net_unit::wire_records::tail"
     ],
     "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
     "trust": "The C caller's message, handle and record; plain Rust stores the results field by field.",
@@ -8413,19 +8451,19 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::wire_comp::ascii_label",
-      "net::wire_comp::text_marks",
-      "net::wire_comp::pointer",
-      "net::wire_comp::wire_marks",
-      "net::wire_comp::label_equal",
-      "net::wire_comp::matching",
-      "net::wire_comp::extent",
-      "net::wire_comp::wire_ref",
-      "net::wire_comp::wire_image",
-      "net::wire_comp::append_hint",
-      "net::wire_comp::improved",
-      "net::wire_comp::compress",
-      "net::wire_comp::remember"
+      "net_unit::wire_comp::ascii_label",
+      "net_unit::wire_comp::text_marks",
+      "net_unit::wire_comp::pointer",
+      "net_unit::wire_comp::wire_marks",
+      "net_unit::wire_comp::label_equal",
+      "net_unit::wire_comp::matching",
+      "net_unit::wire_comp::extent",
+      "net_unit::wire_comp::wire_ref",
+      "net_unit::wire_comp::wire_image",
+      "net_unit::wire_comp::append_hint",
+      "net_unit::wire_comp::improved",
+      "net_unit::wire_comp::compress",
+      "net_unit::wire_comp::remember"
     ],
     "property": "Delimited label ranges, bounded traversed prefix, exact byte-equal longest suffix for an observed name, checked output extent and local length/body/wire reference/terminator, and reserve of the hint-table terminator slot.",
     "trust": "The C caller's string, output and table, as assumptions I1 and I6 in docs/assumptions.md state.",
@@ -8437,9 +8475,9 @@
       "ns_name_uncompress"
     ],
     "anchors": [
-      "net::wire_names::target",
-      "net::wire_names::label",
-      "net::wire_names::expand"
+      "net_unit::wire_names::target",
+      "net_unit::wire_names::label",
+      "net_unit::wire_names::expand"
     ],
     "classification": "checked-logic",
     "property": "Exact reference offsets, preserved original wire endpoint, bounded output cursor and label ranges with room for NUL.",
@@ -8504,14 +8542,16 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "subopt::first",
-      "subopt::cursor",
-      "subopt::prefix",
-      "subopt::match_key"
+      "misc::subopt::first",
+      "misc::subopt::cursor",
+      "misc::subopt::prefix",
+      "misc::subopt::match_key",
+      "misc::subopt::getsubopt",
+      "c::stdlib::getsubopt"
     ],
-    "property": "Verified first token separator, exact next cursor, key match and value offset bounds.",
-    "trust": "Raw C pointer and buffer ownership, null-terminated pointer array and exact primitive copies.",
-    "remaining": "No complete C pointer lifetime proof."
+    "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
+    "trust": "The caller lends the string, pointer slots, table and key strings.",
+    "remaining": "Physical lifetime and separation of the caller's writable objects."
   },
   {
     "symbols": [
@@ -8607,11 +8647,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "makeshim::ctermid",
       "makeshim::ctermid_bytes"
     ],
-    "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; null returns read-only static storage.",
-    "trust": "C caller supplies nine exclusive writable bytes for the non-null case; actual raw write and lifetime of the read-only static image.",
-    "remaining": "No actual access to a terminal, discovery, kernel claim, or mechanized raw-pointer proof."
+    "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; for null the proof describes the returned byte image.",
+    "trust": "C caller supplies nine exclusive writable bytes for the non-null case. For null, the identity, static lifetime and read-only storage of the returned string are trusted.",
+    "remaining": "No actual access to a terminal, discovery or kernel claim."
   },
   {
     "symbols": [
@@ -8674,11 +8715,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "complex::project32",
-      "complex::project64",
-      "complex::project80",
-      "complex::flip32",
-      "complex::flip64"
+      "velc_math::complex::project32",
+      "velc_math::complex::project64",
+      "velc_math::complex::project80",
+      "velc_math::complex::flip32",
+      "velc_math::complex::flip64"
     ],
     "property": "Proved canonical infinity detection, real non-projection passthrough, projected imaginary zero sign and only-sign conjugation in SSE widths.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
@@ -8686,16 +8727,30 @@
   },
   {
     "symbols": [
+      "creal",
+      "crealf",
+      "cimag",
+      "cimagf"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "c::complex::creal",
+      "c::complex::crealf",
+      "c::complex::cimag",
+      "c::complex::cimagf"
+    ],
+    "property": "Each entry returns the exact real or imaginary field, including signed zeros and NaN payloads.",
+    "trust": "Native C complex argument and scalar result transport.",
+    "remaining": "Mechanize SysV and AAPCS64 register transport."
+  },
+  {
+    "symbols": [
       "cabs",
       "cabsf",
       "carg",
       "cargf",
-      "cimag",
-      "cimagf",
       "cimagl",
       "conjl",
-      "creal",
-      "crealf",
       "creall"
     ],
     "classification": "unverified",
@@ -8840,12 +8895,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "mo::table_room",
-      "mo::extent",
-      "mo::index_offset",
-      "mo::pin_room",
-      "mo::search_mid",
-      "mo::step_search"
+      "text::mo::table_room",
+      "text::mo::extent",
+      "text::mo::index_offset",
+      "text::mo::pin_room",
+      "text::mo::search_mid",
+      "text::mo::step_search"
     ],
     "property": "Executable GNU MO interval bounds, row indexing and shrinking legacy search branches.",
     "trust": "Coherent immutable C catalog buffer and C key string. Scalar byte comparisons and raw pointer publication remain checked only by Rust bounds and differential tests.",
@@ -8870,9 +8925,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "mo::extent",
-      "mo::table_room",
-      "mo::index_offset",
+      "text::mo::extent",
+      "text::mo::table_room",
+      "text::mo::index_offset",
       "cat::gettext::index_ok",
       "pleval::value::binary",
       "cat::gettext::delivery_category",
@@ -9041,8 +9096,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig::sincos_route",
-      "trig::quadrant"
+      "velc_math::trig::sincos_route",
+      "velc_math::trig::quadrant"
     ],
     "property": "The actual paired binary64 route and quadrant/sign selection reuse a single owned reduction with the respective pinned tiny and finite thresholds.",
     "trust": "SSE arithmetic, output pointer validity, operation and status effects, and numerical rounding are native-tested rather than proved.",
@@ -9054,10 +9109,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig32::route",
-      "trig32::sincosf_div",
-      "trig32::sincosf_quadrant",
-      "trig32::sincosf_phase"
+      "velc_math::trig32::route",
+      "velc_math::trig32::sincosf_div",
+      "velc_math::trig32::sincosf_quadrant",
+      "velc_math::trig32::sincosf_phase"
     ],
     "property": "The paired binary32 path uses the proved threshold, small-multiple phase and result quadrant, with one owned reduction and exact narrowed-sign choreography.",
     "trust": "SSE arithmetic, output pointer validity, operation and status effects, and numerical rounding are native-tested rather than proved.",
@@ -9073,11 +9128,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "protocol::take",
-      "protocol::same",
-      "protocol::find_id",
-      "protocol::find_name",
-      "protocol::plan"
+      "net::protocol::take",
+      "net::protocol::same",
+      "net::protocol::find_id",
+      "net::protocol::find_name",
+      "net::protocol::plan"
     ],
     "property": "Exact cursor saturation, index safety, first-match-or-miss linear search and last-published result plan in executable protocol lookup. Compile-time certificate for ordered ID and complete NUL-terminated entry literals.",
     "trust": "Borrowed C lifetime and serialization, static table data and C-string pointer provenance.",
@@ -9111,7 +9166,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "runtime::runtime::program_name::basename"
+      "base::program_name::basename"
     ],
     "property": "Checks that the basename begins after the last slash, or at offset zero if no slash.",
     "trust": "Kernel argv/auxv pointer termination and lifetime, mutable C globals, ELF aliases and startup publication.",
@@ -9228,10 +9283,14 @@
       "thread::attributes::table_offset",
       "thread::attributes::default_stack",
       "thread::attributes::initialized_image",
-      "thread::attributes::init_thread"
+      "thread::attributes::init_thread",
+      "thread::attributes::stack_default",
+      "thread::attributes::live_defaults",
+      "c::pthread::write_defaults",
+      "c::pthread::pthread_attr_init"
     ],
-    "property": "Capped ELF/default stack selection and the entire initialized typed pthread_attr_t image including all reserved words; native compile-time layout has no unaccounted padding.",
-    "trust": "Mapped ELF ABI, atomic default snapshot range, raw exclusive destination storage and native store.",
+    "property": "The ELF walk stays inside the header table and ends. For every atomic snapshot the entry writes a complete typed pthread_attr_t, including all reserved words, given the matching permission.",
+    "trust": "Mapped ELF ABI and auxiliary vector (E7, I8); the caller supplies an exclusive writable destination. The atomic snapshot range is needed for the default limits, not safety.",
     "remaining": "No proof of raw C pointer provenance, executable/kernel ELF validity or future pthread_create effects."
   },
   {
@@ -9389,8 +9448,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "csqrt::complex_kind",
-      "csqrt::sign64"
+      "velc_math::csqrt::complex_kind",
+      "velc_math::csqrt::sign64"
     ],
     "property": "The actual binary64 path uses checked NaN/infinity priority and exact payload-preserving signs.",
     "trust": "Hardware comparisons, signed-zero detection, ABI and SSE execution, plus owned hypot/sqrt, are native-tested. Exact real overflow bound is separate.",
@@ -9402,10 +9461,10 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "csqrt::complex_kind",
-      "csqrt::sign32",
-      "csqrt::unpack32",
-      "csqrt::pack32"
+      "velc_math::csqrt::complex_kind",
+      "velc_math::csqrt::sign32",
+      "velc_math::csqrt::unpack32",
+      "velc_math::csqrt::pack32"
     ],
     "property": "The actual packed f32 complex lanes, sign/payload bits and exceptional priority are checked.",
     "trust": "x86 ABI, widening, final rounding and hardware arithmetic are natively tested, not proved.",
@@ -9482,9 +9541,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::ether_checked::octet",
-      "net::ether_checked::valid_delim",
-      "net::ether_checked::end_ok"
+      "net_unit::ether_checked::octet",
+      "net_unit::ether_checked::valid_delim",
+      "net_unit::ether_checked::end_ok"
     ],
     "property": "Base-16 parsed value fits exactly in an octet; separator and terminal-NUL gates match the supported syntax.",
     "trust": "Native strtoul contract, C pointer and end-pointer association, raw copy, errno effects and exclusive static-storage lifetime are not proved here.",
@@ -9497,8 +9556,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "net::ether_checked::hex_pair",
-      "net::ether_checked::field_offset"
+      "net_unit::ether_checked::hex_pair",
+      "net_unit::ether_checked::field_offset"
     ],
     "property": "Each uppercase hexadecimal pair reconstructs the original octet; all six three-byte positions and intermediate terminators fit the 18-byte output.",
     "trust": "C input/output buffers, optional overlap order, static-storage exclusion and raw writes are not proved.",
@@ -9510,10 +9569,14 @@
       "ether_line",
       "ether_ntohost"
     ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Reference-empty ABI dispositions: unconditional -1 without reading arguments, changing errno or writing outputs, checked by native and ELF tests.",
-    "trust": "Native C ABI and compiler-emitted constant-return instructions are checked empirically; these entries add no Verus proof or parser.",
+    "classification": "checked-logic",
+    "anchors": [
+      "net_unit::ether::ether_line",
+      "net_unit::ether::ether_ntohost",
+      "net_unit::ether::ether_hostton"
+    ],
+    "property": "All three entries return -1 for arbitrary pointers.",
+    "trust": "Native and ELF tests check the ABI, unchanged errno and untouched output buffers.",
     "remaining": "No parser, host database, networking or lookup support is represented by these three names."
   },
   {
@@ -9576,8 +9639,8 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "complex::clog_pack",
-      "complex::clog_fields"
+      "velc_math::complex::clog_pack",
+      "velc_math::complex::clog_fields"
     ],
     "property": "Exact raw real/phase field transport with binary32 lane packing and signed phase preservation after composing owned norm/argument/log.",
     "trust": "ABI transport and numerical behavior of the constituent operations are native-tested, not formally proved.",
@@ -9628,6 +9691,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "intparse::a64l",
       "intparse::a64_digit",
       "intparse::a64_glyph",
       "intparse::a64_split",
@@ -9635,9 +9699,9 @@
       "intparse::a64_used",
       "intparse::a64_encode"
     ],
-    "property": "Exact historical printable numeral alphabet and inverse digit classification, finite 32-bit magnitude reconstruction with only two useful bits of the sixth digit, minimal encoded prefix and terminating byte of the executable encoded image.",
-    "trust": "Readable C input, signed C long transport, publication and externally synchronized use of the reused buffer. The outer C pointer scan and raw observations are tested, not proved.",
-    "remaining": "Mechanize C pointer lifetime/publication and connect raw observations to the verified numeral image."
+    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit. l64a checks the printable numeral alphabet, minimal encoded prefix and terminating byte of the encoded image.",
+    "trust": "a64l borrows readable input bytes from the caller. Signed C long transport and l64a publication and externally synchronized use of its reused buffer are trusted.",
+    "remaining": "Prove publication and lifetime of the l64a buffer."
   },
   {
     "symbols": [
@@ -9868,9 +9932,9 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "hyper80::sinh_route",
-      "hyper80::tanh_route",
-      "hyper80::cosh_route"
+      "velc_math::hyper80::sinh_route",
+      "velc_math::hyper80::tanh_route",
+      "velc_math::hyper80::cosh_route"
     ],
     "property": "Actual sign/exponent and high-significand cutoffs select the correct pinned normal/near-zero/scale/saturation branches.",
     "trust": "Native x87, owned exp operations, ABI, masked status and approximations are measured; pinned sinhl has explicit known numerical divergences.",
@@ -9932,11 +9996,21 @@
       "setnetent",
       "setservent"
     ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Exact pinned no-entry/no-operation dispositions (link compatibility only); no database lookup or enumeration capability.",
-    "trust": "ABI, toolchain and reference disposition; actual static and dynamic state/pointer identity checked.",
-    "remaining": "No runtime database feature or machine-checked function claim; gethostbyname and DNS are separate, unadmitted APIs."
+    "classification": "checked-logic",
+    "anchors": [
+      "netdb::reference_empty::sethostent",
+      "netdb::reference_empty::endhostent",
+      "netdb::reference_empty::gethostent",
+      "netdb::reference_empty::getnetent",
+      "netdb::reference_empty::getnetbyaddr",
+      "netdb::reference_empty::getnetbyname",
+      "netdb::reference_empty::setservent",
+      "netdb::reference_empty::endservent",
+      "netdb::reference_empty::getservent"
+    ],
+    "property": "The entries accept arbitrary arguments and return null where a record is expected.",
+    "trust": "The C ABI, weak aliases and pointer identities are checked by native tests.",
+    "remaining": "No database lookup or enumeration; gethostbyname and DNS are separate."
   },
   {
     "symbols": [
@@ -10008,13 +10082,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig80::split_exponent",
-      "trig80::source_index",
-      "trig80::product_end",
-      "trig80::grow",
-      "trig80::accepted_chunks",
-      "trig80::refine80",
-      "trig80::quadrant80"
+      "velc_math::trig80::split_exponent",
+      "velc_math::trig80::source_index",
+      "velc_math::trig80::product_end",
+      "velc_math::trig80::grow",
+      "velc_math::trig80::accepted_chunks",
+      "velc_math::trig80::refine80",
+      "velc_math::trig80::quadrant80"
     ],
     "property": "Actual binary80 exponent windows, chunk validation, medium correction thresholds, quadrants and radix convolution indexing; independent exact guard/table certificate.",
     "trust": "x87 ABI/control, SSE2 arithmetic, floating flags and numerical accuracy are tested only; unsupported unnormal encodings not promised.",
@@ -10026,13 +10100,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "trig80::tan_odd80",
-      "trig80::split_exponent",
-      "trig80::source_index",
-      "trig80::product_end",
-      "trig80::grow",
-      "trig80::accepted_chunks",
-      "trig80::refine80"
+      "velc_math::trig80::tan_odd80",
+      "velc_math::trig80::split_exponent",
+      "velc_math::trig80::source_index",
+      "velc_math::trig80::product_end",
+      "velc_math::trig80::grow",
+      "velc_math::trig80::accepted_chunks",
+      "velc_math::trig80::refine80"
     ],
     "property": "Actual reduced quadrant parity selects compensated cotangent with shared checked chunk/correction/table windows.",
     "trust": "The x87 tangent/complement/compensation procedure, instruction status, assembly ABI and rounding accuracy are tested, not proved.",
@@ -10040,12 +10114,23 @@
   },
   {
     "symbols": [
-      "__res_state",
       "res_init"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "netdb::res_state::res_init"
+    ],
+    "property": "The legacy initializer returns zero.",
+    "trust": "Native C ABI.",
+    "remaining": "No claim about shared resolver state."
+  },
+  {
+    "symbols": [
+      "__res_state"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Legacy resolver state is a zero-initialized, process-global, writable 568-byte aligned C object; res_init is an exact reference no-op.",
+    "property": "Legacy resolver state is a zero-initialized, process-global, writable C object of 568 bytes, aligned to 8.",
     "trust": "Linux x86-64 LP64 C ABI and loader/storage semantics, runtime and C/C++ layout comparisons.",
     "remaining": "Caller synchronization for shared state; no resolver consumption, ambient configuration or DNS transport."
   },
@@ -10199,11 +10284,18 @@
       "setspent",
       "ulckpwdf"
     ],
-    "classification": "unverified",
-    "anchors": [],
+    "classification": "checked-logic",
+    "anchors": [
+      "accounts::reference_empty::gethostid",
+      "accounts::reference_empty::lckpwdf",
+      "accounts::reference_empty::ulckpwdf",
+      "accounts::reference_empty::setspent",
+      "accounts::reference_empty::endspent",
+      "accounts::reference_empty::getspent"
+    ],
     "property": "Exact pinned zero/null/no-operation dispositions only; no actual lock, host identity lookup, or password database enumeration.",
     "trust": "Compiled native ABI symbol/type/identity and return/errno observations.",
-    "remaining": "No functionality or proof credit for these constants. No getspnam or ambient access."
+    "remaining": "No claim about getspnam or ambient access."
   },
   {
     "symbols": [

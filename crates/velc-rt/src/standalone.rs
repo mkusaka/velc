@@ -8,8 +8,6 @@ mod exit_plan;
 mod runtime;
 mod startup_checks;
 mod tls_above;
-#[cfg(verus_keep_ghost)]
-use velc_base::words;
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/rt.rs"]

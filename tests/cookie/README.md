@@ -18,13 +18,11 @@ sequences of tests/aarch64/stdio compare the schedule of the callbacks.
 Reentering the same FILE from its callback is not supported. No pinned
 libc-test driver directly exercises fopencookie.
 
-Publishing a cookie or growing memory stream disables lock elision for the
-process. A locked operation keeps the stream across callbacks, subsequent
+Publishing a cookie disables lock elision for the process. A locked
+operation keeps the stream across callbacks, subsequent
 FILE updates and any further callbacks. `tests/aarch64/threads/cookie_lock.c`
 checks first creation, creation after a join, recursive ownership, joining a
 nonblocking peer inside the callback and a write followed by a seek.
-`alloc_lock.c` starts a peer from a replacement `realloc`. Unlike musl 1.2.6,
-velc excludes it even on the first growth of an `open_memstream`.
 
 A callback must not wait for a peer that needs a lock it holds. A blocking
 `flockfile` followed by a join inside the callback timed out on musl 1.2.6

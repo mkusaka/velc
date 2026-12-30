@@ -91,9 +91,12 @@ impl Reserve {
         }
     }
     /// Return the whole mapping. No thread has seen the module yet.
-    fn cancel(&mut self) {
+    /// # Safety
+    /// No thread may still use any part of the reserve.
+    unsafe fn cancel(&mut self) {
         if self.base != 0 {
-            let _ = syscall3(11, self.base, self.stride * self.count, 0);
+            // SAFETY: the caller has kept every slot private to this failed load.
+            let _ = unsafe { syscall3(11, self.base, self.stride * self.count, 0) };
         }
         *self = Self::none();
     }
@@ -147,7 +150,8 @@ impl Slots {
 static BLOCKS: AtomicPtr<Defined> = AtomicPtr::new(ptr::null_mut());
 
 fn anonymous(bytes: usize) -> usize {
-    let map = syscall6(9, 0, bytes, 3, 0x22, usize::MAX, 0);
+    // SAFETY: anonymous mmap requests new pages without replacing existing mappings.
+    let map = unsafe { syscall6(9, 0, bytes, 3, 0x22, usize::MAX, 0) };
     if failed(map) { 0 } else { map }
 }
 
@@ -284,15 +288,18 @@ unsafe fn first_use(index: usize) -> usize {
     };
     let all = u64::MAX;
     let mut old = 0u64;
-    let _ = syscall6(
-        14,
-        0,
-        (&raw const all).expose_provenance(),
-        (&raw mut old).expose_provenance(),
-        8,
-        0,
-        0,
-    );
+    // SAFETY: rt_sigprocmask reads all and writes old, disjoint live eight-byte words.
+    let _ = unsafe {
+        syscall6(
+            14,
+            0,
+            (&raw const all).expose_provenance(),
+            (&raw mut old).expose_provenance(),
+            8,
+            0,
+            0,
+        )
+    };
     let slot = unsafe {
         slot(current_tp(), index, |k| {
             part(&(*entry(INLINE + k * SLOTS, false)).slots, 4096)
@@ -311,7 +318,8 @@ unsafe fn first_use(index: usize) -> usize {
         image = unsafe { initialize(map, e.definition) };
         unsafe { (*slot).store(image, Release) };
     }
-    let _ = syscall6(14, 2, (&raw const old).expose_provenance(), 0, 8, 0, 0);
+    // SAFETY: rt_sigprocmask reads only the saved eight-byte mask.
+    let _ = unsafe { syscall6(14, 2, (&raw const old).expose_provenance(), 0, 8, 0, 0) };
     image
 }
 
@@ -349,27 +357,33 @@ fn enter_gate(next: impl Fn(i32) -> Option<i32>) {
                 }
             }
             None => {
-                let _ = syscall6(
-                    202,
-                    STARTING.as_ptr().expose_provenance(),
-                    128,
-                    now as usize,
-                    0,
-                    0,
-                    0,
-                );
+                // SAFETY: FUTEX_WAIT_PRIVATE reads the static atomic word, with no timeout.
+                let _ = unsafe {
+                    syscall6(
+                        202,
+                        STARTING.as_ptr().expose_provenance(),
+                        128,
+                        now as usize,
+                        0,
+                        0,
+                        0,
+                    )
+                };
             }
         }
     }
 }
 fn leave_gate(open: bool) {
     if open {
-        let _ = syscall3(
-            202,
-            STARTING.as_ptr().expose_provenance(),
-            129,
-            i32::MAX as usize,
-        );
+        // SAFETY: FUTEX_WAKE_PRIVATE names the same live, aligned atomic word.
+        let _ = unsafe {
+            syscall3(
+                202,
+                STARTING.as_ptr().expose_provenance(),
+                129,
+                i32::MAX as usize,
+            )
+        };
     }
 }
 #[unsafe(no_mangle)]
@@ -431,7 +445,8 @@ unsafe extern "C" fn __velc_tls_address(id: usize, offset: usize) -> usize {
 
 /// Copy the startup images into a new, zero-filled record. The result is the
 /// image of the first, or zero without one.
-pub(super) unsafe fn startup_images(record: usize) -> usize {
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_ld_startup_images(record: usize) -> usize {
     let mut first = 0;
     for i in 0..STARTUP.load(Relaxed) {
         let m = unsafe { *TABLE.get().0.add(i) };
@@ -493,7 +508,8 @@ pub(super) unsafe fn drop_images(record: *mut u8) {
     };
     while !at.is_null() {
         let next = unsafe { (*at).next.load(Acquire) };
-        let _ = syscall3(11, at.expose_provenance(), 4096, 0);
+        // SAFETY: this detached page of slots belongs only to the retiring record.
+        let _ = unsafe { syscall3(11, at.expose_provenance(), 4096, 0) };
         at = next;
     }
 }
@@ -600,6 +616,7 @@ unsafe extern "C" fn __velc_ld_static(
         if !enter(&mut alone, template) {
             return false;
         }
+        // SAFETY: enter installed the new record before this old mapping is released.
         let _ = syscall3(11, map, len, 0);
     }
     true
@@ -638,7 +655,8 @@ unsafe extern "C" fn __velc_ld_module(
     };
     let slots = if opens_block(index) {
         let Some(slots) = Reserve::new(4096, threads) else {
-            images.cancel();
+            // SAFETY: the failed allocation left images unpublished.
+            unsafe { images.cancel() };
             return false;
         };
         slots
@@ -662,6 +680,7 @@ unsafe extern "C" fn __velc_ld_abandon(last: usize) {
     for i in DYNAMIC.load(Relaxed)..last.saturating_sub(STARTUP.load(Relaxed)) {
         unsafe {
             let e = entry(i, false);
+            // SAFETY: neither reserve of this abandoned module was published.
             (*e).images.cancel();
             (*e).slots.cancel();
         }

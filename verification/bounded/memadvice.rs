@@ -8,7 +8,7 @@ mod numbers;
 
 point!(crate::arch::syscall);
 
-calls! { all, crate::arch::native_syscall, crate::__errno_location, crate::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
     status __madvise(p,n,a) => madvise [p,n,a];
     status mincore(p,n,v) => mincore [p,n,v];
     status_point msync(p,n,f) => msync [p,n,f];

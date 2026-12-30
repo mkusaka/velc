@@ -80,7 +80,7 @@ pub fn errno_pointer() -> *mut i32 {
 /// The gate of `velc_thread::cancel`, for a thread that nobody cancels.
 macro_rules! point {
     ($syscall:path) => {
-        unsafe extern "C" fn point(
+        unsafe fn point(
             n: usize,
             a: usize,
             b: usize,

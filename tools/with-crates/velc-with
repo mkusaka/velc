@@ -10,6 +10,8 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 : "${VERUS_DIR:?directory of the verifier; source tools/env.sh}"
 # crates.py starts compilers itself.
 export PATH=${PATH//"$root/tools/with-crates:"/}
+# Portable checks invoke the compiler from a scratch directory.
+export RUSTUP_TOOLCHAIN=1.100.1
 chain=rustc
 if [[ ${1##*/} == verus ]]; then chain=verus; fi
 at=$root/target/with-crates

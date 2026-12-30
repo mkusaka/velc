@@ -1,6 +1,45 @@
 //! getenv control for the native, unprivileged process. A C owner may replace
 //! environ, so each lookup binds a fresh stable view of its pointer vector.
+use crate::auxv::SECURE;
+use core::ffi::c_char;
+use core::ptr;
 use vstd::prelude::*;
+
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub static mut __environ: *mut *mut c_char = ptr::null_mut();
+
+#[cfg(not(test))]
+core::arch::global_asm!(
+    ".weak environ",
+    ".set environ, __environ",
+    ".weak ___environ",
+    ".set ___environ, __environ",
+    ".weak _environ",
+    ".set _environ, __environ",
+);
+
+/// # Safety
+/// The name and the live environ vector must contain stable, terminated C
+/// strings. As in C, replacement of environ must be serialized with lookup.
+#[inline]
+pub unsafe fn getenv(name: *const c_char) -> *mut c_char {
+    // SAFETY: the contract.
+    unsafe {
+        let (name, all) = (name.cast(), __environ.cast());
+        search(name, all, string(name), environ(all)).cast()
+    }
+}
+
+/// # Safety
+/// Same C contract as getenv. Startup decides whether the process runs with
+/// AT_SECURE or changed credentials.
+#[inline]
+pub unsafe fn secure_getenv(name: *const c_char) -> *mut c_char {
+    if SECURE.get() {
+        return ptr::null_mut();
+    }
+    unsafe { getenv(name) }
+}
 
 verus! {
 #[cfg(verus_keep_ghost)]

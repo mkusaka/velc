@@ -20,8 +20,10 @@ get() {
 }
 get 'https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init' \
     rustup-init b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
-get 'https://github.com/verus-lang/verus/releases/download/release/0.2026.12.13.c2ee748/verus-0.2026.12.13.c2ee748-x86-linux.zip' \
-    verus.zip 89abcab3d7c28414c3f6b8a438e67a5d1f45d4432e67a6f565130be60d76e865
+version=0.2026.12.27.fb52791
+archive=verus-$version-x86-linux.zip
+get "https://github.com/verus-lang/verus/releases/download/release/$version/$archive" \
+    "$archive" 5ba9497f2f90cf652b3aced4b5cb259cac6345b69f47c4c704c6a8702e78ac75
 get 'https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.154/cargo-nextest-0.9.154-x86_64-unknown-linux-gnu.tar.gz' \
     nextest.tar.gz 4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31
 if ! test -x "$CARGO_HOME/bin/rustup"; then
@@ -31,7 +33,7 @@ fi
 if ! rustup run 1.100.1 rustc -V >/dev/null 2>&1; then
   rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt --no-self-update
 fi
-unzip -oq verus.zip
+unzip -oq "$archive"
 tar -xzf nextest.tar.gz -C "$CARGO_HOME/bin" cargo-nextest
 ./verus-x86-linux/verus --version
 cd "$root"

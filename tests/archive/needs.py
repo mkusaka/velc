@@ -37,7 +37,7 @@ LOCALE = [*({"SET": s, "READ": r} for s in (0, 3) for r in range(3)), *({"SET": 
 GATES = ["__velc_stdio_fork_gate", "__velc_locale_fork_gate", "__velc_gettext_fork_gate", "__velc_gettext_fork_gate", "__velc_timezone_fork_gate",
          "__velc_syslog_fork_gate", "__velc_mntent_fork_gate", "__velc_abort_fork_gate", "__velc_locale_fork_gate", "__velc_stdio_fork_gate", "__velc_alloc_fork_gate"]
 # [(hook, defines)]. No hook: the case only has to be the same.
-CASES = [*(("__velc_lctrans", d) for d in LOCALE), ("__gettextdomain", {"DOMAIN": 1}),
+CASES = [("__velc_run_exit_hooks", {"ATEXIT": 1}), *(("__velc_lctrans", d) for d in LOCALE), ("__gettextdomain", {"DOMAIN": 1}),
          *(("__velc_stdio_exit", {"OPEN": n}) for n in range(14)), *(("__velc_aio_close", {"AIO": n}) for n in range(2)),
          *((hook, {"FORK": n}) for n, hook in enumerate(GATES)), *(("__velc_stdio_thread_end", {"HELD": n}) for n in range(2)), *(("", {"THREAD": n}) for n in range(7))]
 
@@ -83,10 +83,15 @@ def main():
             name = "-".join(f"{k}{v}" for k, v in defines.items())
             run("gcc", "-std=gnu11", "-O1", "-fno-builtin", "-fno-pie", "-w", "-nostdinc", "-isystem", a.musl / "include",
                 *(f"-D{k}={v}" for k, v in defines.items()), "-c", HERE / "needs.c", "-o", work / f"{name}.o")
+            extra = []
+            if "ATEXIT" in defines:
+                # Only the constructor in a separate object refers to the registration APIs.
+                extra = [work / "empty.o"]
+                run("gcc", "-c", HERE / "programs/empty.c", "-o", *extra)
             seen = {}
             for side, (first, libc, last) in sides.items():
                 program = work / f"{name}-{side}"
-                run("gcc", "-static", "-no-pie", "-nostdlib", "-o", program, *first, work / f"{name}.o",
+                run("gcc", "-static", "-no-pie", "-nostdlib", "-o", program, *first, *extra, work / f"{name}.o",
                     "-Wl,--start-group", libc, "-lgcc", "-lgcc_eh", "-Wl,--end-group", *last)
                 with open(work / "mounts", "rb", buffering=0) as given:
                     # One name for all, since getopt prints it.

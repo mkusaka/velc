@@ -1,18 +1,29 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::{arch::global_asm, ffi::c_void, mem::offset_of, ptr};
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref},
+};
 mod array;
 use velc_base::errno;
 use velc_base::heap;
 mod table;
 use array::{Cmp, Test};
 use table::{Entry, Hdata};
+verus! {
 #[repr(C)]
 pub struct Node {
-    next: *mut Node,
-    prev: *mut Node,
+    pub next: *mut Node,
+    pub prev: *mut Node,
 }
+}
+// A circular queue can have a single neighbour in both directions.
+pub type Nodes = Map<*mut Node, PointsTo<Node>>;
+const _: () = {
+    assert!(size_of::<Tracked<&mut Nodes>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<Node>>>() == 0);
+};
 const _: () = assert!(
     size_of::<Entry>() == 16
         && align_of::<Entry>() == 8
@@ -177,40 +188,87 @@ pub unsafe extern "C" fn lsearch(
         at.cast()
     }
 }
-#[unsafe(no_mangle)]
+verus! {
+#[inline(always)]
+pub open spec fn live(nodes: Nodes, p: *mut Node) -> bool {
+    nodes.dom().contains(p) && nodes[p].ptr() == p && nodes[p].is_init()
+}
+
+#[inline(always)]
+pub open spec fn successor(nodes: Nodes, p: *mut Node) -> *mut Node {
+    if p@.addr == 0 { ptr::null_mut() } else { nodes[p].value().next }
+}
+
+/// The only changes are prev.next and next.prev, even when prev == next.
+#[inline(always)]
+pub open spec fn splice(before: Nodes, after: Nodes, prev: *mut Node, next: *mut Node,
+    forward: *mut Node, backward: *mut Node) -> bool {
+    &&& after.dom() == before.dom()
+    &&& prev@.addr != 0 ==> live(after, prev) && after[prev].value().next == forward
+        && (prev != next ==> after[prev].value().prev == before[prev].value().prev)
+    &&& next@.addr != 0 ==> live(after, next) && after[next].value().prev == backward
+        && (next != prev ==> after[next].value().next == before[next].value().next)
+    &&& forall|k: *mut Node| before.dom().contains(k) && (k != prev || prev@.addr == 0)
+        && (k != next || next@.addr == 0) ==> #[trigger] after[k] == before[k]
+}
+
 /// # Safety
-/// Caller provides disjoint live nodes with mutually consistent links, and exclusive access.
-pub unsafe extern "C" fn insque(item: *mut Node, p: *mut Node) {
-    let next = if p.is_null() {
+/// The caller lends a fresh writable item and the live neighbours, if present.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn insque(item: *mut Node, p: *mut Node,
+    Tracked(slot): Tracked<&mut PointsTo<Node>>, Tracked(nodes): Tracked<&mut Nodes>,
+)
+    requires old(slot).ptr() == item, p@.addr != 0 ==> live(*old(nodes), p),
+        successor(*old(nodes), p)@.addr != 0 ==> live(*old(nodes), successor(*old(nodes), p)),
+    ensures final(slot).ptr() == item, final(slot).is_init(), final(slot).value().prev == p,
+        final(slot).value().next == successor(*old(nodes), p),
+        splice(*old(nodes), *final(nodes), p, successor(*old(nodes), p), item, item),
+{
+    let next = if p.addr() == 0 {
         ptr::null_mut()
     } else {
-        unsafe { (*p).next }
+        ptr_ref(p, Tracked(nodes.tracked_borrow(p))).next
     };
-    let (prev_present, next_present) = queue_plan(!p.is_null(), !next.is_null());
-    unsafe {
-        item.write(Node { next, prev: p });
-        if prev_present {
-            (*p).next = item;
-        }
-        if next_present {
-            (*next).prev = item;
-        }
+    let (prev_present, next_present) = queue_plan(p.addr() != 0, next.addr() != 0);
+    ptr_mut_write(item, Tracked(slot), Node { next, prev: p });
+    if prev_present {
+        ptr_mut_ref(p, Tracked(nodes.tracked_borrow_mut(p))).next = item;
     }
+    if next_present {
+        ptr_mut_ref(next, Tracked(nodes.tracked_borrow_mut(next))).prev = item;
+    }
+    assert(nodes.dom() =~= old(nodes).dom());
 }
-#[unsafe(no_mangle)]
+
 /// # Safety
-/// Caller provides a live, consistently linked node and exclusive access to affected nodes.
-pub unsafe extern "C" fn remque(item: *mut Node) {
-    let (prev, next) = unsafe { ((*item).prev, (*item).next) };
-    let (prev_present, next_present) = queue_plan(!prev.is_null(), !next.is_null());
-    unsafe {
-        if next_present {
-            (*next).prev = prev;
-        }
-        if prev_present {
-            (*prev).next = next;
-        }
+/// The caller lends the live item and each non-null neighbour for the splice.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn remque(item: *mut Node, Tracked(nodes): Tracked<&mut Nodes>)
+    requires live(*old(nodes), item), {
+        let n = old(nodes)[item].value();
+        &&& n.prev@.addr != 0 ==> live(*old(nodes), n.prev)
+        &&& n.next@.addr != 0 ==> live(*old(nodes), n.next)
+    },
+    ensures ({
+        let n = old(nodes)[item].value();
+        splice(*old(nodes), *final(nodes), n.prev, n.next, n.next, n.prev)
+    }),
+{
+    let n = ptr_ref(item, Tracked(nodes.tracked_borrow(item)));
+    let (prev, next) = (n.prev, n.next);
+    let (prev_present, next_present) = queue_plan(prev.addr() != 0, next.addr() != 0);
+    if next_present {
+        ptr_mut_ref(next, Tracked(nodes.tracked_borrow_mut(next))).prev = prev;
     }
+    if prev_present {
+        ptr_mut_ref(prev, Tracked(nodes.tracked_borrow_mut(prev))).next = next;
+    }
+    assert(nodes.dom() =~= old(nodes).dom());
+}
 }
 
 #[cfg(kani)]

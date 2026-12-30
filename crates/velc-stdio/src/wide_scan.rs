@@ -721,7 +721,7 @@ unsafe fn run(f:&Input,mut fmt:Source<'_>,args:&mut Args,matches:&mut i32)->Resu
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfwscanf(f: *const c_void, fmt: *const i32, args: *const VaList) -> i32 {
-    let _locked = unsafe { crate::streams::locked_for_allocation(f) };
+    let _locked = unsafe { crate::streams::locked(f) };
     unsafe { fwide(f, 1) };
     let mut matches = 0;
     // SAFETY: the C caller gives a live stream, a format that ends, and the arguments

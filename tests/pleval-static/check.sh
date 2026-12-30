@@ -30,7 +30,7 @@ for filename,sha in pin['files'].items():
 PY
 "$v/verus" --version >verus-version.log
 "$b/rustc" --version >rustc-version.log
-grep -Fq 'Version: 0.2026.12.13.c2ee748' verus-version.log
+grep -Fq 'Version: 0.2026.12.27.fb52791' verus-version.log
 grep -Fq 'rustc 1.100.1 (20ddd0171' rustc-version.log
 f=(--edition 2024 --crate-name velc_pleval_static --crate-type lib -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 --emit=obj)
 vstd=(--extern "vstd=$v/libvstd.rlib" -L"dependency=$v")

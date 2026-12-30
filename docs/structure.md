@@ -244,6 +244,23 @@ The seven long double names that are in `velc-bytes` on x86-64 and in `velc-math
 `copysignl`, ...) are joined after the moves, because that changes code. Until then their entries have a
 `cfg`.
 
+### Vertical slices
+
+Since 30 December 2026 the table above is the order in which a unit moves when it moves, not a list to finish first. Moving
+units alone changed neither speed nor what is proved of a C function. New moves of leaves have stopped; those under way end.
+
+Work now follows one path of a program from the C entry down to the kernel: stream output, allocation, mutex and condition
+variable, process start and exit. A slice
+
+* measures time, instructions and linked size against musl and glibc before the first change, on both targets;
+* moves only the units that this path needs;
+* removes the largest measured cost, and gives the entries of the path a contract as far as no new trust is needed;
+* ends when nothing on the path is slower than musl without a measured reason, or when the next step needs new trust or a
+  decision of the owner. The entries that stay partly proven are listed with the missing contract.
+
+Tools that count proofs may name too many callees, never too few. A finer resolution of names in `proof_map.py` was tried
+and removed: it changed no verdict and could raise one wrongly.
+
 ### A shared folder on its way
 
 A shared folder is included by up to 80 units, too many for one step. So its crate includes it first, and the units

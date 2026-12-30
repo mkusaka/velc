@@ -3,7 +3,9 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"; cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 for u in mo textdomain; do
-    python3 - "crates/velc-$u/src/standalone.rs" "$d/$u.rs" "$u" <<'PY'
+    src="crates/velc-$u/src/standalone.rs"
+    if [[ $u == mo ]]; then src=crates/velc-text/src/mo.rs; fi
+    python3 - "$src" "$d/$u.rs" "$u" <<'PY'
 from pathlib import Path
 import sys
 src,d=map(Path,sys.argv[1:3]);s=src.read_text()
