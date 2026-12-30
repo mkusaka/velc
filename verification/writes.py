@@ -63,6 +63,7 @@ WRITES = {
         "velc-lock/src/seen.rs": {
             "exchange": ["a.compare_exchange order Relaxed"], "exchange_weak": ["a.compare_exchange_weak order Relaxed"], "swap": ["a.swap order"],
             "add_one": ["a.fetch_add SeqCst"], "subtract_one": ["a.fetch_sub order"], "latest": ["a.fetch_add SeqCst"], "write": ["a.store order"]},
+        "velc-wait/src/normal.rs": {"swap_at": ["(*p).held.swap order"]},
         "velc-wait/src/cond.rs": {"store_at": ["(*p).store order"], "subtract_at": ["(*p).fetch_sub order"]},
         "velc-lock/src/word.rs": {"exchange": ["a.compare_exchange order Relaxed"], "exchange_weak": ["a.compare_exchange_weak order Relaxed"], "swap": ["a.swap order"]},
     },
@@ -132,7 +133,7 @@ METHOD = re.compile(r"\.\s*(store|swap|compare_exchange(?:_weak)?|compare_and_sw
 PATH = re.compile(r"\bP?Atomic\w+(?:::<[^>]*>)?\s*::\s*(store|swap|compare_exchange(?:_weak)?|compare_and_swap|fetch_\w+|try_update|update|as_ptr|get_mut|from_ptr|from_mut)\b\s*(\(?)")
 BY_WORD = re.compile(r"\b(unsigned|signed)::(exchange|exchange_weak|swap)\s*\(\s*&?([\w.]+)")
 ORDER = re.compile(r"\b(?:Relaxed|Acquire|Release|AcqRel|SeqCst|order)\b")
-WITH_CONTRACT = "exchange|exchange_weak|swap|add_one|subtract_one|latest|write|store_at|subtract_at"
+WITH_CONTRACT = "exchange|exchange_weak|swap|add_one|subtract_one|latest|write|store_at|subtract_at|swap_at"
 CONTRACT = re.compile(rf"(?<![\w.])((?:\w+::)*)({WITH_CONTRACT})\b(?!\s*:)")
 ATOMIC = re.compile(r"\bP?Atomic(?:[UI](?:8|16|32|64|size)|Bool|Ptr)\b")
 MACHINE = re.compile(r"\b(?:stl?x[rp][bh]?|stll?r[bh]?|stlur[bh]?|swpa?l?[bh]?|swpp\w*|casp?a?l?[bh]?|"
@@ -371,6 +372,7 @@ WRONG = [
     (WAIT, "fn pause() {", "fn pause() {\n    mark_and_wait(&m.held, 0, core::ptr::null(), 0, false);"),
     (EXTRA, DESTROY, '        unsafe { asm!("stlr wzr, [{}]", in(reg) &b.arrived) };\n' + DESTROY),
     (EXTRA, "    entering: AtomicU32,", "    entering: AtomicU32,\n    more: AtomicU32,"),
+    ("velc-wait/src/normal.rs", "(*p).held.swap(0, order)", "(*p).waiters.swap(0, order)"),
     ("velc-wait/src/normal.rs", "    depth.store(n, Relaxed);", "    depth.store(n, Relaxed);\n    depth.store(n, Relaxed);"),
     ("velc-wait/src/owner.rs", "    m.waiters.store(u32::MAX, SeqCst);", "    m.waiters.store(u32::MAX, SeqCst);\n    m.held.store(0, Relaxed);"),
     (WAIT, "struct Waiter {", "struct Other {\n    word: AtomicU32,\n}\nstruct Waiter {"),
