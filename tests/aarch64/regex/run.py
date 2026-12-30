@@ -171,6 +171,9 @@ def main():
                                             "velc": lines[-1].decode() if lines else "",
                                             "musl": reference[1][-1].decode() if reference[1] else "",
                                             "musl_status": reference[0]}
+                if name == "memory" and b"extra regfree after failure and success" not in lines:
+                    report[f"{mode} {name}"]["different"] = 1
+                    print(f"  {mode} velc memory: missing extra regfree marker")
                 if code:
                     print(f"  {name} exit {code}:", *[line.decode() for line in lines[:a.show]], sep="\n  ")
     for name, tally in report.items():
