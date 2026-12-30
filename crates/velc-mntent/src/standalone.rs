@@ -173,40 +173,42 @@ fn separate(line:&mut [u8],f:[usize;8])
 fn option_delim(c:u8)->(r:bool)
  ensures r==(c==0 || c==44 || c==61)
 {c==0 || c==44 || c==61}
-fn prefix(s:&[u8],key:&[u8],i:usize)->(r:bool)
- requires i<=s.len()
- ensures r ==> i as int+key.len() as int<=s.len() as int &&
-   (forall|j:int| 0<=j<key.len() ==> #[trigger] key[j]==s[i as int+j])
+fn prefix(s:&Text<'_,u8>,key:&Text<'_,u8>,i:usize,n:usize,k:usize)->(r:bool)
+ requires i<=n==s.rest().len(), k==key.rest().len(),
+ ensures r ==> i+k<=n &&
+   (forall|j:int| 0<=j<k ==> #[trigger] key.rest()[j]==s.rest()[i as int+j])
 {
- if key.len()>s.len()-i{return false;}
+ if k>n-i{return false;}
  let mut j=0usize;
- while j<key.len()
- invariant j<=key.len(),i as int+key.len() as int<=s.len() as int,
- forall|k:int| 0<=k<j ==> #[trigger] key[k]==s[i as int+k]
- decreases key.len()-j
+ while j<k
+ invariant j<=k==key.rest().len(),i+k<=n==s.rest().len(),
+ forall|a:int| 0<=a<j ==> #[trigger] key.rest()[a]==s.rest()[i as int+a]
+ decreases k-j
  {
-  if key.get(j)!=s.get(i+j){return false;}
+  if key.char_at(j)!=s.char_at(i+j){return false;}
   j+=1;
  }
  true
 }
-fn locate(s:&[u8],key:&[u8])->(r:Option<usize>)
- ensures r.is_some() ==> r.unwrap() as int+key.len() as int<=s.len() as int &&
- (forall|j:int| 0<=j<key.len() ==> #[trigger] key[j]==s[r.unwrap() as int+j]) &&
- (r.unwrap()==0 || s[r.unwrap() as int-1]==44)
+fn locate(s:&Text<'_,u8>,key:&Text<'_,u8>)->(r:Option<usize>)
+ ensures r.is_some() ==> r.unwrap() as int+key.rest().len()<=s.rest().len() &&
+ (forall|j:int| 0<=j<key.rest().len() ==> #[trigger] key.rest()[j]==s.rest()[r.unwrap() as int+j]) &&
+ (r.unwrap()==0 || s.rest()[r.unwrap() as int-1]==44)
 {
+ let n=s.byte_len();
+ let k=key.byte_len();
  let mut i=0usize;
  let mut candidate=true;
  loop
- invariant i<=s.len(),candidate ==> i==0 || s[i as int-1]==44
- decreases s.len()-i
+ invariant i<=n==s.rest().len(),k==key.rest().len(),candidate ==> i==0 || s.rest()[i as int-1]==44
+ decreases n-i
  {
-  if candidate && prefix(s,key,i){
-   let c=s.get(i+key.len()).copied().unwrap_or(0);
+  if candidate && prefix(s,key,i,n,k){
+   let c=if i+k==n {0} else {s.char_at(i+k)};
    if option_delim(c){return Some(i);}
   }
-  if i==s.len(){return None;}
-  candidate=s.get(i).copied()==Some(44);
+  if i==n{return None;}
+  candidate=s.char_at(i)==44;
   i+=1;
  }
 }
@@ -433,9 +435,9 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const u8,
     let p = ptr_ref(m.with_addr(m.addr() + 24) as *const Raw<c_char>, Tracked(field)).0;
     let b = Text::known(p as *const u8, Ghost(n), Tracked(options));
     let key_text = Text::known(key, Ghost(k), Tracked(name));
-    let text = b.slice();
-    let needle = key_text.slice();
-    match locate(text, needle) {
+    let ghost text = b.rest();
+    let ghost needle = key_text.rest();
+    match locate(&b, &key_text) {
         Some(i) => {
             broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
             assert(text.len() == n && needle.len() == k);
