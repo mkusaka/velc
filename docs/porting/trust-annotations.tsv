@@ -1276,10 +1276,10 @@ crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:1a635e130c	75e18
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:7cb76b0780	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:a9bab22032	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-fn:263e7cfb49	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-block:8ba2a7fdeb	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-block:dd08ee4c2c	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-block:ff6de210fa	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:skip_quiet:unsafe-fn:4bcb5276be	31c9e3f6d1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-block:8ba2a7fdeb	fc741de747	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-block:dd08ee4c2c	fc741de747	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-block:ff6de210fa	fc741de747	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:skip_quiet:unsafe-fn:4bcb5276be	fc741de747	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_set:unsafe-block:6eeb963d79	d3b277a146	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_set:unsafe-fn:ee4f2a31f3	251130d8b2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_set:unsafe-fn:ee4f2a31f3~2	d3b277a146	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -2880,7 +2880,7 @@ crates/velc-stdio/src/stdio.rs:VaList::slot:unsafe-block:13129b5d33	c3487ba7f5	D
 crates/velc-stdio/src/stdio.rs:VaList::double_bits:unsafe-block:591a472bdd	22cbc00972	D	boundary: C caller; the arguments are of the kinds that the format names	format string, C caller		high	reading	the register area and the stack of the call, which the ABI describes; the cursors are proven
 crates/velc-stdio/src/stdio.rs:vprintf:unsafe-block:84e0a80a6f	8f4c0e95d2	D	boundary: C caller	format string, C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/stdio.rs:vsprintf:unsafe-block:5eb0d258c0	a4ef14f1e5	D	boundary: C caller	format string, C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/stdio.rs:vasprintf:unsafe-block:8729af6ac9	08f4a659a8	D	boundary: C caller	format string, C caller		high	reading	counts only: without room nothing is stored
+crates/velc-stdio/src/stdio.rs:vasprintf:unsafe-block:8729af6ac9	08f4a659a8	D	boundary: C caller	format string, C caller		high	reading	the counting pass writes no output bytes, but %n still stores through its argument
 crates/velc-stdio/src/stdio.rs:vasprintf:unsafe-block:5cfd7cdf8e	08f4a659a8	B	other: tests of the allocator (tests/aarch64/stdio); no contract crosses a C symbol	format string, C caller		high	reading	a block for the counted length, given back once if the second pass fails
 crates/velc-stdio/src/stdio.rs:vasprintf:unsafe-block:58e1b92f18	08f4a659a8	D	boundary: C caller	format string, C caller		high	reading	the new block has the size that is given
 crates/velc-stdio/src/stdio.rs:vasprintf:unsafe-block:ef5a76837a	08f4a659a8	B	other: tests of the allocator (tests/aarch64/stdio); no contract crosses a C symbol	format string, C caller		high	reading	a block for the counted length, given back once if the second pass fails
