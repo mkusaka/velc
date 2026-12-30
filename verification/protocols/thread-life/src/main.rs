@@ -527,15 +527,15 @@ impl Model for Life {
             ),
         ];
         if !self.early_reap {
-            props.extend::<[Property<Self>; 4]>([
-                Property::sometimes("reap and reuse", |_, s| {
+            props.extend([
+                Property::<Self>::sometimes("reap and reuse", |_, s| {
                     s.joined == 2 && s.canceled_joined == 1 && s.drops == 2 && !s.mapped
                 }),
-                Property::sometimes("detached old exit overlaps reuse", |_, s| {
+                Property::<Self>::sometimes("detached old exit overlaps reuse", |_, s| {
                     s.mapped && s.old_exit
                 }),
-                Property::sometimes("last worker", |_, s| s.process == Process::WorkerExit),
-                Property::sometimes("cancel claimed join", |_, s| s.canceled_claim),
+                Property::<Self>::sometimes("last worker", |_, s| s.process == Process::WorkerExit),
+                Property::<Self>::sometimes("cancel claimed join", |_, s| s.canceled_claim),
             ]);
         }
         props
