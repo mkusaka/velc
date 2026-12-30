@@ -314,12 +314,7 @@ pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<
     {
         let ghost original = md.image();
         let ghost stop = choose |k: int| 0 <= k < src.len() && k < original.len() && #[trigger] src[k] == 0;
-        // A fixed first group lets short strings finish without alignment tests.
-        let first = 8usize;
-        proof { assert(accessible(src, original, first)); }
-        let mut i = unsafe { copy(d, s, first, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
-        proof { if stop < i { assert(src[stop] != 0); } }
-        if i < first { return i; }
+        let mut i = 0usize;
         loop
             invariant ms.shows(s, src), md.start() == d, md.image().len() == original.len(),
                 original == old(md).image(), i <= stop < src.len() <= isize::MAX,
@@ -337,6 +332,15 @@ pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<
                     i += 16;
                     continue;
                 }
+            }
+            if i == 0 {
+                // Keep the short unrolled lead only when the first block cannot be copied.
+                let first = 8usize;
+                proof { assert(accessible(src, original, first)); }
+                i = unsafe { copy(d, s, first, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
+                proof { if stop < i { assert(src[stop] != 0); } }
+                if i < first { return i; }
+                continue;
             }
             // SAFETY: i has not passed the zero in the two extents.
             let b = unsafe { observe(s, i, Tracked(ms), Ghost(src)) };
