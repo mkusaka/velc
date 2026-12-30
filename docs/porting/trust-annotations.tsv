@@ -4118,15 +4118,15 @@ crates/velc-crypt/src/des.rs:__crypt_des:unsafe-fn:0aab39f469	799c6c98a1	D	bound
 crates/velc-crypt/src/des.rs:__crypt_des:unchecked-attribute:799c6c98a1	799c6c98a1	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
 crates/velc-crypt/src/des.rs:__crypt_des:unsafe-block:ddb66fbca9	799c6c98a1	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
 crates/velc-crypt/src/des.rs:__crypt_des:unsafe-block:4e9845a7fd	799c6c98a1	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:setkey:unsafe-fn:d63f4b4bf9	6a2957c3e5	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:setkey:unchecked-attribute:6a2957c3e5	6a2957c3e5	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:setkey:unsafe-block:f5b48e8656	6a2957c3e5	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:setkey:unsafe-block:c1cef33f76	6a2957c3e5	C1+D	boundary: C caller; I26 of docs/assumptions.md	C caller		high	reading	the 64 bytes are the promise; every access is proven
-crates/velc-crypt/src/des.rs:encrypt:unsafe-fn:8365e373bb	f8e9c92cec	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:encrypt:unchecked-attribute:f8e9c92cec	f8e9c92cec	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:encrypt:unsafe-block:608cd5a451	f8e9c92cec	C1+D	boundary: C caller; I26 of docs/assumptions.md	C caller		high	reading	the 64 bytes are the promise; every access is proven
-crates/velc-crypt/src/des.rs:encrypt:unsafe-block:678ce2ce3f	f8e9c92cec	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
-crates/velc-crypt/src/des.rs:encrypt:unsafe-block:db31fc6918	f8e9c92cec	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:setkey:unsafe-fn:d63f4b4bf9	a024c72b62	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:setkey:unchecked-attribute:a024c72b62	a024c72b62	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:setkey:unsafe-block:06229d12a9	a024c72b62	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:setkey:unsafe-block:ad0c4478ba	a024c72b62	C1+D	boundary: C caller; I26 of docs/assumptions.md	C caller		high	reading	the 64 bytes are the promise; every access is proven
+crates/velc-crypt/src/des.rs:encrypt:unsafe-fn:8365e373bb	be68efb40c	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:encrypt:unchecked-attribute:be68efb40c	be68efb40c	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:encrypt:unsafe-block:608cd5a451	be68efb40c	C1+D	boundary: C caller; I26 of docs/assumptions.md	C caller		high	reading	the 64 bytes are the promise; every access is proven
+crates/velc-crypt/src/des.rs:encrypt:unsafe-block:a99f1d1bfe	be68efb40c	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
+crates/velc-crypt/src/des.rs:encrypt:unsafe-block:db31fc6918	be68efb40c	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	hands on the contract of the C entry
 crates/velc-crypt/src/des.rs:stored:unsafe-fn:a625ca5d28	7ed65ffd93	C1	boundary: C caller; I26 of docs/assumptions.md	none		high	reading	trusted: a value of a static mut, which the pinned Verus does not support
 crates/velc-crypt/src/des.rs:stored:external-body:7ed65ffd93	7ed65ffd93	C1	boundary: C caller; I26 of docs/assumptions.md	none		high	reading	trusted: a value of a static mut, which the pinned Verus does not support
 crates/velc-crypt/src/des.rs:stored:unsafe-block:79682d2ddf	7ed65ffd93	C1	boundary: C caller; I26 of docs/assumptions.md	none		high	reading	trusted: a value of a static mut, which the pinned Verus does not support

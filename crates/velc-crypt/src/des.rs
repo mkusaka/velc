@@ -1,8 +1,8 @@
 //! DES password hashes and the block interface. The algorithm follows the
 //! FreeSec implementation; see the notice in `des_tables.rs`.
+use super::caller::{Cells, Room, Text, ended, head, look, show};
 #[cfg(verus_keep_ghost)]
-use super::caller::layouts;
-use super::caller::{Room, Text, bytes, ended, head};
+use super::caller::{holds, layouts, valued};
 use super::common::{Line, encode, failed};
 #[cfg(verus_keep_ghost)]
 use super::common::{digit, letter, result};
@@ -370,14 +370,15 @@ pub unsafe extern "C" fn __crypt_des(key: *const u8, setting: *const u8, output:
 }
 
 /// 32 bytes with one bit each.
-fn gather(bits: &[u8], from: usize) -> u32
-    requires from + 32 <= bits.len(),
+fn gather(bits: *const u8, from: usize, Tracked(cells): Tracked<&Cells<u8>>) -> u32
+    requires from + 32 <= 64, holds(*cells, bits as *mut u8, 64), valued(*cells, 64),
 {
     let mut v = 0;
     for i in 0..32usize
-        invariant from + 32 <= bits.len(),
+        invariant from + 32 <= 64, holds(*cells, bits as *mut u8, 64), valued(*cells, 64),
     {
-        v = (v << 1) | (bits[from + i] & 1) as u32;
+        let byte = *look(bits, from + i, Ghost(64), Tracked(cells));
+        v = (v << 1) | (byte & 1) as u32;
     }
     v
 }
@@ -392,9 +393,9 @@ pub unsafe extern "C" fn setkey(key: *const u8)
 {
     proof { layouts(); }
     // SAFETY: the contract.
-    let bits = unsafe { bytes(key, 64) };
+    let bits = unsafe { show(key, 64) };
     // SAFETY: the callers serialize.
-    unsafe { store(schedule(gather(bits, 0), gather(bits, 32))) }
+    unsafe { store(schedule(gather(key, 0, bits), gather(key, 32, bits))) }
 }
 
 /// # Safety
@@ -412,8 +413,8 @@ pub unsafe extern "C" fn encrypt(block: *mut u8, decrypt: i32)
         key.r.reverse();
     }
     // SAFETY: the contract.
-    let bits = unsafe { bytes(block, 64) };
-    let out = cipher((gather(bits, 0), gather(bits, 32)), 1, 0, &key);
+    let bits = unsafe { show(block, 64) };
+    let out = cipher((gather(block, 0, bits), gather(block, 32, bits)), 1, 0, &key);
     // SAFETY: the contract; the bytes were read.
     let mut room = unsafe { Room::new(block, 64) };
     for i in 0..64usize
