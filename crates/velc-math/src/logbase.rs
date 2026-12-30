@@ -15,6 +15,16 @@ use super::fp::{
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn log2_normal(i:u64)->(r:bool)
+ ensures r==(0x0010_0000_0000_0000<=i<0x7ff0_0000_0000_0000)
+{
+    let high=(i>>48) as u16;
+    assert((high.wrapping_sub(0x10)<0x7fe0)==(0x0010_0000_0000_0000<=i && i<0x7ff0_0000_0000_0000))
+        by(bit_vector) requires high==(i>>48) as u16;
+    high.wrapping_sub(0x10)<0x7fe0
+}
 #[inline(always)]
 fn route64(i:u64, ten:bool)->(r:u8)
  ensures r==if i==0 || i==0x8000000000000000 {1u8}
@@ -227,7 +237,11 @@ pub extern "C" fn log2(x: f64) -> f64 {
         let v1 = a(a(c(6), m(r, c(7))), m(r2, a(c(8), m(r, c(9)))));
         return a(y, a(lo, m(r4, a(v0, m(r4, v1)))));
     }
-    match route64(i, false) {
+    #[cfg(target_arch = "aarch64")]
+    let route = if log2_normal(i) { 0 } else { route64(i, false) };
+    #[cfg(target_arch = "x86_64")]
+    let route = route64(i, false);
+    match route {
         1 => return d(-1., 0.),
         2 => return 0.,
         3 => return x,
