@@ -3733,7 +3733,7 @@
     "sha256": "0276fdddcf32ee252305ff9d96a8b2e0249489b5f4ecc8864bdff1f5545dc9ce"
   },
   "crates/velc-stdio/src/cookie.rs": {
-    "sha256": "133bbdaf84982b9ffff80f9389f5eb31a243c00cded4fbbd7a7dff1fd4836e48"
+    "sha256": "391563e1fa84187e70f73d65bba57661c3b2f206b3ffa5fa53099c39b57ddc21"
   },
   "crates/velc-stdio/src/err.rs": {
     "sha256": "d59c81694ef78fb3452a5216049c315ec9732b3316911485e97ae06c6f6574bd"
@@ -4566,6 +4566,12 @@
   },
   "rust-toolchain.toml": {
     "sha256": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636"
+  },
+  "tests/aarch64/threads/cookie_lock.c": {
+    "sha256": "2bc86ab3f2f2fb09b6e6615bd4a320fbe4bdec3751707b06fa573dead780ea9c"
+  },
+  "tests/aarch64/threads/run.py": {
+    "sha256": "594738f7ca5dd5db1da73f4d1e95dfa5601eed0e0042b5ab4eac921af51da937"
   },
   "tests/account-output/check.sh": {
     "sha256": "ed788e401f94eac314e5696cf14bea52e0493c3fad74a7870892bbe7e0315c0c"
@@ -9161,7 +9167,7 @@
     "sha256": "059e39dbaf3b3a26f169a9cea873530da542e459c398abce25a2e7990e8c06d6"
   },
   "verification/boundary.py": {
-    "sha256": "ef521bb7a273008a2cd41ed1f4e39653bbb2eadae3267311490729176e38f093"
+    "sha256": "d376e9ecf2f91d4d0afe28f32f4f9b6477a4801c1b2ade5b108779044cc246f0"
   },
   "verification/bounded.py": {
     "sha256": "3c506a63dd8aac92adc03cfac6be0e2fc26c79b5130ef71a2f4ab2bca3565105"
