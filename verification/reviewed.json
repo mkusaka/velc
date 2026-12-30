@@ -1,6 +1,6 @@
 {
   ".github/workflows/ci.yml": {
-    "sha256": "7d4ffda6460ad12cdc49e43898f55820a846ac458a2d1905dd0bbc6f81dde8e9"
+    "sha256": "36808db5fc70c3fa650498eecc6e51dffaae282fd458f85384220af38fe3defe"
   },
   "Cargo.lock": {
     "sha256": "112878947f4395dd13cd179599730946effeab2ea16e43dd01acb8c3c4504d04"
