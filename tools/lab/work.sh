@@ -16,6 +16,27 @@
 # AArch64 needs WORK, REFS and VERUS as tools/aarch64/check.sh does. On x86-64 run it with ci-x86.sh.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+if [[ -z ${STRING_DIAG:-} ]]; then
+    log=$(mktemp)
+    rc=0
+    for check in 'verify core' 'mutants core' 'suites target.contracts-wrong'; do
+        code=0
+        STRING_DIAG=1 bash tools/lab/work.sh $check 2>&1 | tee -a "$log" || code=$?
+        echo "core check $check exit $code" | tee -a "$log"
+        if ((code)); then rc=$code; fi
+    done
+    python3 - "$log" <<'PY'
+import re, sys
+from pathlib import Path
+lines = Path(sys.argv[1]).read_text(errors='replace').splitlines()
+selected = [line for line in lines if re.search(r'error|fail|warning|strrchr|rindex|verified_scan|assertion|archive|wcs|wide|\.tsv|out of date|\bcore\b|\.rs:|verified,|^\s*\d*\s*\||^\s*-->|^\s*= |^\s*\^', line, re.I) and not re.search(r'password|access.token|secret|credential|authorization|https?://|bearer|github_|gh[opsu]_', line, re.I)]
+text = '\n'.join(selected)[-31000:]
+for i in range(0, len(text), 3100):
+    print('::notice title=result %02d::' % (i//3100) + text[i:i+3100].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+PY
+    rm -f "$log"
+    exit "$rc"
+fi
 task=${1:?TASK}
 shift
 jobs=${JOBS:-$(nproc)}
