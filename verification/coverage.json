@@ -7158,13 +7158,16 @@
       "iconv::pair",
       "iconv::split_pair",
       "iconv::budget",
+      "iconv::direct_source",
+      "iconv::single_byte",
+      "iconv::direct",
       "iconv::substituted",
       "iconv::ucs_scalar",
       "iconv::page_slot",
       "iconv::bom16",
       "iconv::bom32"
     ],
-    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets.",
+    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
     "trust": "Raw C pointers, descriptor lifetime, committed copy operations and table mapping accuracy; locale-independent standalone scalar adapters.",
     "remaining": "Prove end-to-end raw pointer/sequence mutation and descriptor lifecycle, add non-supported encodings only with appropriate proofs."
   },
