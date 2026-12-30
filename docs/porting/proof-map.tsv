@@ -725,7 +725,7 @@ difftime	aarch64	cpuclock	partly: the entry is ordinary Rust	partly: Not a proof
 difftime	x86_64	cpuclock	partly: the entry is ordinary Rust	partly: Not a proof of OS clock accounting or hardware instruction semantics.	by form, not by Verus	-
 dirfd	aarch64	dirfd	proven by Verus	partly: Compose the checked state decisions with raw descriptor ownership and kernel cursor effects.	proven by Verus	-
 dirfd	x86_64	dirfd	proven by Verus	partly: Compose the checked state decisions with raw descriptor ownership and kernel cursor effects.	proven by Verus	-
-dirname	aarch64	core	partly: trusted without a named assumption: literal	partly: Independently connect the primitive C memory and literal observations to the compiler and hardware memory model.	by form, not by Verus; by Verus only the loops of reverse, width	I1
+dirname	aarch64	core	partly: ordinary Rust: zero_mask, zero_or_key_mask, zero_words; trusted without a named assumption: element, literal	partly: Independently connect the primitive C memory and literal observations to the compiler and hardware memory model.	by form, not by Verus; by Verus only the loops of reverse, skip_quiet, skip_words and 1 more	I1 I16
 dirname	x86_64	core	partly: trusted without a named assumption: literal	partly: Independently connect the primitive C memory and literal observations to the compiler and hardware memory model.	by form, not by Verus; by Verus only the loops of reverse, width	I1
 div	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 div	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
