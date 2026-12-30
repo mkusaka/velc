@@ -1,5 +1,6 @@
 //! The queues and the hash table of `<search.h>`.
 use super::*;
+use velc_base::caller::Text;
 use vstd::prelude::Tracked;
 
 const ITEMS: usize = 3;
@@ -68,6 +69,31 @@ fn queue_links() {
 
 fn no_error(_: i32) {}
 
+/// The one letter of a key, or the zero of an empty one. The harnesses have no longer keys.
+fn letter(s: &Text<u8>) -> u8 {
+    let p = s.place();
+    // SAFETY: a string of the harness.
+    unsafe {
+        let b = p.read();
+        assert!(b == 0 || p.add(1).read() == 0);
+        b
+    }
+}
+
+/// `table::same` for such keys. Verus proves it for every key; its loop and its sums of
+/// addresses take all memory of the machine here.
+fn same_letter(a: &Text<u8>, b: &Text<u8>) -> bool {
+    letter(a) == letter(b)
+}
+
+/// `table::hash`, likewise.
+fn hash_letter(s: &Text<u8>) -> usize {
+    match letter(s) {
+        0 => 0,
+        b => hash_step(0, b),
+    }
+}
+
 /// `heap::at` without a sum of numbers, which the solver needs far more time for.
 fn slot<T>(data: *mut T, i: usize) -> *mut T {
     data.wrapping_add(i)
@@ -84,6 +110,8 @@ fn made(h: &mut Hdata) -> bool {
 #[kani::proof]
 #[kani::stub(velc_base::errno::set_errno, no_error)]
 #[kani::stub(heap::at, slot)]
+#[kani::stub(table::same, same_letter)]
+#[kani::stub(table::hash, hash_letter)]
 #[kani::unwind(10)]
 fn table_of_any_keys() {
     let keys: [[u8; 2]; 3] = [*b"A\0", [kani::any(), 0], [kani::any(), 0]];
@@ -122,6 +150,8 @@ fn table_of_any_keys() {
 #[kani::proof]
 #[kani::stub(velc_base::errno::set_errno, no_error)]
 #[kani::stub(heap::at, slot)]
+#[kani::stub(table::same, same_letter)]
+#[kani::stub(table::hash, hash_letter)]
 #[kani::unwind(18)]
 fn table_grows() {
     let keys = [
