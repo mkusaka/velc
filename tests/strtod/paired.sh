@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Temporary native conversion measurement; never part of the library build.
+set -euo pipefail
+d=$(mktemp -d)
+finish() {
+    if [[ -s $d/last ]]; then
+        python3 - "$d/last" <<'PY'
+from pathlib import Path
+import sys
+text=Path(sys.argv[1]).read_text(errors='replace')[-3400:]
+print('::notice title=check::'+text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+PY
+    fi
+    rm -rf "$d"
+}
+trap finish EXIT
+if [[ $(uname -m) == x86_64 ]]; then
+    source tools/env.sh
+    export PATH=$PWD/tools/with-crates:$PATH MUSL=$MUSL_PREFIX SDK=$PWD/target/velc
+fi
+case proof in
+proof)
+    verus --crate-type lib --edition 2024 --crate-name velc_strtod --compile -Cpanic=abort -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc --emit=obj -Dwarnings crates/velc-strtod/src/standalone.rs -o "$d/strtod.o" >"$d/proof" 2>&1 || { grep -A14 -E '^(error|thread|failed)' "$d/proof" >"$d/last" || tail -22 "$d/proof" >"$d/last"; exit 1; }
+    grep 'verification results' "$d/proof" >"$d/last"
+    cmp "$SDK/strtod.o" "$d/strtod.o"; size "$d/strtod.o" >>"$d/last"; exit 0 ;;
+esac
+base=e12c51e9f865f1e6559ded5865400c02812124eaae4e8679ada1fbbf9e99124b
+survey=ac7869c7e740e1eaa2cb4455dc9478c62393be84fa13cf92d77c03a8277ed77c
+git fetch --no-tags --depth=1 origin "$base" "$survey"
+git archive "$survey":tests/slice-survey bench.c run.py | tar xf - -C "$d"
+cp tests/strtod/pair.py "$d/"
+if [[ proof == afactors ]]; then
+    cp -a "$WORK/run/objs" "$d/objs"
+    cp tests/strtod/outer.rs crates/velc-strtod/src/scaled.rs
+    python3 tests/strtod/afactors.py "$d"
+    exit 0
+fi
+mkdir "$d/base"; git archive "$base" | tar xf - -C "$d/base"
+if [[ $(uname -m) == x86_64 ]]; then
+    (cd "$d/base"; python3 tools/lab/quick.py; bash tools/quick-build.sh default)
+    export BASE=$d/base/target/velc
+    size "$BASE"/{strtod,scan}.o "$SDK"/{strtod,scan}.o >"$d/last"
+    python3 verification/entries.py x86_64 --check "$SDK/libvelc-units.a" "$SDK/ldso.o" >>"$d/last" 2>&1
+    python3 tests/archive/size.py "$MUSL" "$SDK"
+    if [[ proof == xstage ]]; then
+        cp -a "$SDK" "$d/current"
+        SDK=$BASE python3 tests/strtod/xstage.py "$d"
+        exit 0
+    fi
+else
+    (cd "$d/base"; tools/aarch64/check.sh "$d/old" "$REFS" "$VERUS" library)
+    export BASE=$d/old/sdk/lib
+    size "$d/old/objs/strtod.o" "$d/old/objs/scan.o" "$WORK/run/objs/strtod.o" "$WORK/run/objs/scan.o" >"$d/last"
+fi
+cd "$d"
+python3 pair.py
