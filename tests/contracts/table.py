@@ -118,14 +118,13 @@ def owners(text, exists):
     """What is wrong with the units that the rows of the mutation tests name."""
     with_checks, asked, errors = {c.split("/")[0] for c in exists}, set(), []
     for unit, command in re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run\.py (.*)$", text, re.M):
+        # The units that only forward to a moved one name its checks.
+        if unit not in with_checks | {"runtime", "velc-c"}:
+            errors.append(f"{TESTS.name}: {unit}: no such unit with checks")
         for check in re.sub(r"--\S+ \S+", "", command).split():
             if check == "{unit}":
                 asked.add(unit)
-                continue
-            # The units that only forward to a moved one name its checks.
-            if unit not in with_checks | {"runtime", "velc-c"}:
-                errors.append(f"{TESTS.name}: {unit}: no such unit with checks")
-            if check not in exists and not check.startswith("sequences/"):
+            elif check not in exists and not check.startswith("sequences/"):
                 errors.append(f"{TESTS.name}: {unit}: no such check: {check}")
     errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
     return errors + [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
@@ -136,7 +135,9 @@ def test():
     text, exists = TESTS.read_text(), written()
     row = r"(?m)^search(\ttest\t.* sequences/search_refuses)$"
     wrong, count = re.subn(row, r"serach\1", text)
-    return count != 1 or bool(owners(text, exists)) or not owners(wrong, exists)
+    # Without a name, the row asks for all checks.
+    everything = text + "serach\ttest\tpython3 tests/contracts/run.py --most 200\n"
+    return count != 1 or bool(owners(text, exists)) or not owners(wrong, exists) or not owners(everything, exists)
 
 
 def main():
