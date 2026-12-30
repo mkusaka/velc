@@ -59,7 +59,8 @@ pub type Base = (GhostVar<int>, Option<Last>);
 pub open(super) spec fn storage(room: Option<Last>, k: Names) -> bool {
     match room {
         None => k.at is None,
-        Some(r) => k.at == Some(r.ptr()) && r.is_init() && r.value().kind == 0 && k.flag == 128
+        Some(r) => k.at == Some(r.ptr()) && r.is_init() && super::normal::plain(&r.value())
+            && k.flag == (if r.value().kind & 128 != 0 { 0u32 } else { 128 })
             && unsigned::id(&r.value().held) == k.held && unsigned::id(&r.value().waiters) == k.waiters,
     }
 }
@@ -160,7 +161,8 @@ pub open spec fn owing(n: nat) -> Counts { Counts { one: n, ..nothing() } }
 pub(super) proof fn open_mutex(tracked held: Permission, tracked waiters: Permission, tracked queue: Queue, tracked room: Option<Last>)
     -> (tracked out: (Shared, Life))
     requires
-        room is Some ==> room->0.is_init() && room->0.value().kind == 0 && queue@.flag == 128
+        room is Some ==> room->0.is_init() && super::normal::plain(&room->0.value())
+            && queue@.flag == (if room->0.value().kind & 128 != 0 { 0u32 } else { 128 })
             && unsigned::id(&room->0.value().held) == held.id() && unsigned::id(&room->0.value().waiters) == waiters.id(),
         held.value() == 0, waiters.value() == 0,
         queue@ == (Line { at: held.id(), flag: queue@.flag, asleep: 0, woken: 0 }),
