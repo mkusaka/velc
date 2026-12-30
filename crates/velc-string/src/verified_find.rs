@@ -1165,10 +1165,6 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
     }
     let gap=if cfg!(target_arch="x86_64") { m-1 } else { 0 };
     let mut pos=unsafe { first_start(hay,needle,gap,n,fold,binary,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
-    if binary && pos>n-m {
-        proof { exhausted(h,v,pos as int); }
-        return Counted {value:None,pairs:Ghost(0int)};
-    }
     let mut known=if binary { 0 } else { pos };
     #[cfg(target_arch = "aarch64")]
     if !binary && !fold {
