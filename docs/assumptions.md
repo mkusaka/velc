@@ -40,7 +40,11 @@ What "forced" does not cover for the locks:
 - The C caller of `pthread_rwlock_unlock`, `pthread_mutex_unlock`, `pthread_spin_unlock`
   or `funlockfile` does not show that it owns the lock or has evidence of refusal (C3). The code of this library
   does: `release` takes the `Key` that `acquire` gave, and a wait on a condition gives
-  the mutex back that it was called with. Only a fork keeps a lock from one call to
+  the mutex back that it was called with. An automatic FILE guard passes the share
+  that its successful acquisition returned to `leave`. Verus checks that `leave`
+  uses that share at the last observed depth, not one reconstructed from C3. It
+  does not yet prove that the depth load is current or that a recursive owner
+  match gives access to the buffer. Only a fork keeps a lock from one call to
   the next (`close` and `reopen`).
 - The rounds of a barrier: that no count goes below zero, that a round begins when all
   have left the last one, and that nobody leaves before it is full are proved

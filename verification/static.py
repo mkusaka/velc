@@ -274,7 +274,7 @@ units = {
                                "Fixed::new Fixed::seek Fixed::read Fixed::load Fixed::write Fixed::end "
                                "Growing::new Growing::seek Growing::reserve Growing::advance Growing::write Growing::put Growing::byte"),
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
-        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed tid Lock::acquire elision alone end_elision note_threads",
+        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed tid Lock::acquire Lock::enter Lock::lower_depth Lock::leave elision alone end_elision note_threads",
         "float_fmt": ("round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80 "
                       "Repr::empty Repr::emit Repr::bytes_into Repr::bytes Repr::places Repr::name Repr::hex_text Repr::exponent is_upper hex_digit "
                       "raised carried render_hex wide_signaling_load render_into carried80 render80_into"),
@@ -968,7 +968,7 @@ def check_file(owner, path, prefix):
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
-            "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended kernel_tid", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc getc_unlocked __overflow"}.get(path.stem, ""),
+            "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()

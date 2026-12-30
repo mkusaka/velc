@@ -166,6 +166,22 @@ pub(super) struct Lock {
     depth: AtomicU32,
 }
 
+/// The share from the successful exchange, not a new share inferred from a load.
+#[allow(dead_code)] // Read by proofs.
+pub(super) tracked struct Fresh<'a> {
+    inv: &'a Shared,
+    share: Share,
+}
+
+impl Fresh<'_> {
+    pub(super) closed spec fn opens(self, lock: &Lock) -> bool {
+        of_unsigned(&lock.owner, self.inv, marked(), 128) && has(self.share, self.inv, owner())
+    }
+}
+
+#[inline(always)]
+fn no_share<'a>() -> Tracked<Option<Fresh<'a>>> { Tracked(None) }
+
 impl Lock {
     /// Gets the free lock. The word had the value `seen` a moment ago.
     #[inline(always)]
@@ -184,29 +200,72 @@ impl Lock {
 
     /// Returns as the owner.
     #[inline(always)]
-    fn own(&self, id: u32, seen: u32)
+    fn own(&self, id: u32, seen: u32) -> (r: Tracked<Fresh<'_>>)
         requires 0 < id < 0x8000_0000,
+        ensures r@.opens(self),
     {
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
         let ghost me = share.id();
         let (got, Tracked(rest)) =
             if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share)) } else { (false, Tracked(share)) };
-        let Tracked(_share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
-        assert(_share.id() == me && has(_share, inv, owner()));
+        let Tracked(share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
+        assert(share.id() == me && has(share, inv, owner()));
+        Tracked(Fresh { inv, share })
     }
 
-    // True means new ownership; false means the current thread already owns it.
+    // The recursive path only recognizes a prior acquisition, so it returns no share.
     #[inline(always)]
-    fn acquire(&self) -> bool {
+    fn acquire(&self) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
+        ensures r.0 == r.1@.is_some(), r.1@ matches Some(key) ==> key.opens(self),
+    {
         let id = tid();
         let previous = self.owner.load(Ordering::Relaxed);
         if owner_id(previous) == id {
-            return false;
+            return (false, Tracked(None));
         }
-        self.own(id, previous);
+        let Tracked(key) = self.own(id, previous);
         self.depth.store(1, Ordering::Relaxed);
-        true
+        (true, Tracked(Some(key)))
+    }
+
+    #[inline(never)]
+    #[verifier::assume_unsupported_attributes]
+    #[unsafe(export_name = "__velc_stream_enter")]
+    fn enter(&self) -> (r: (bool, Tracked<Option<Fresh<'_>>>))
+        ensures r.0 == r.1@.is_some(), r.1@ matches Some(key) ==> key.opens(self),
+    {
+        note_threads();
+        self.acquire()
+    }
+
+    /// Drop one level, reporting whether this was the last observed level.
+    #[inline(always)]
+    fn lower_depth(&self) -> (r: (bool, Ghost<u32>))
+        ensures r.0 == (r.1@ == 1),
+    {
+        let depth = self.depth.load(Ordering::Relaxed);
+        if depth == 0 {
+            return (false, Ghost(depth));
+        }
+        let left = remaining_depth(depth);
+        self.depth.store(left, Ordering::Relaxed);
+        (left == 0, Ghost(depth))
+    }
+
+    /// An automatic holder gives back the share it got, never a C caller's share.
+    #[inline(never)]
+    #[verifier::assume_unsupported_attributes]
+    #[unsafe(export_name = "__velc_stream_leave")]
+    fn leave(&self, Tracked(key): Tracked<Option<Fresh<'_>>>)
+        requires key matches Some(k) && k.opens(self),
+    {
+        let (last, Ghost(depth)) = self.lower_depth();
+        if last {
+            assert(depth == 1);
+            let tracked k = key.tracked_unwrap();
+            self.free(Tracked(k.inv), Tracked(k.share));
+        }
     }
 
     #[verifier::assume_unsupported_attributes]
@@ -310,7 +369,7 @@ impl Lock {
     #[inline(always)]
     pub(super) fn manual(&self) -> bool {
         note_threads();
-        let new = self.acquire();
+        let new = self.acquire().0;
         if !new {
             while !self.increment() {
                 core::hint::spin_loop();
@@ -330,37 +389,26 @@ impl Lock {
     }
     #[inline(always)]
     pub(super) fn hold(&self) -> Guard<'_> {
+        let (acquired, key) = if alone() {
+            (false, no_share())
+        } else {
+            self.enter()
+        };
         Guard {
             lock: self,
-            acquired: !alone() && self.enter(),
+            acquired,
+            key,
             thread_bound: PhantomData,
         }
     }
-    #[inline(never)]
-    #[unsafe(export_name = "__velc_stream_enter")]
-    fn enter(&self) -> bool {
-        note_threads();
-        self.acquire()
-    }
     #[inline(always)]
     fn release_current(&self) {
-        let depth = self.depth.load(Ordering::Relaxed);
-        if depth == 0 {
-            return;
-        }
-        let left = remaining_depth(depth);
-        self.depth.store(left, Ordering::Relaxed);
-        if left == 0 {
+        if self.lower_depth().0 {
             // Only the thread whose number is in the word gets here, with the last
             // of its uses. What it got in `own` stayed in the word since, because
             // a C caller may keep the lock from one call to the next.
             self.free(live_marked(&self.owner), Tracked::assume_new());
         }
-    }
-    #[inline(never)]
-    #[unsafe(export_name = "__velc_stream_leave")]
-    fn leave(&self) {
-        self.release_current();
     }
     /// Forget owners that exist only in the parent of a fork.
     pub(super) fn reset(&self) {
@@ -377,6 +425,7 @@ impl Lock {
 pub(super) struct Guard<'a> {
     lock: &'a Lock,
     acquired: bool,
+    key: Tracked<Option<Fresh<'a>>>,
     // Like a standard mutex guard, it cannot be moved to another thread.
     thread_bound: PhantomData<*mut ()>,
 }
@@ -384,7 +433,8 @@ impl Drop for Guard<'_> {
     #[inline(always)]
     fn drop(&mut self) {
         if self.acquired {
-            self.lock.leave();
+            self.lock
+                .leave(core::mem::replace(&mut self.key, no_share()));
         }
     }
 }
