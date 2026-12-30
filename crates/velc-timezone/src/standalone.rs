@@ -635,9 +635,8 @@ fn set_errno(e: c_int) {
 }
 
 /// One mapped zone file. The bytes stay valid until TZ changes.
-#[derive(Clone, Copy)]
 struct ZoneFile {
-    bytes: &'static [u8],
+    mapping: Mapping,
     layout: tzif::Layout,
     /// First type without daylight saving time, or the first type.
     standard: usize,
@@ -695,14 +694,14 @@ fn file_name(buf:&mut[u8],prefix:&[u8],path:&[u8])->(fits:bool)
 
 /// Map a whole file. Failures leave their errno, as in the reference.
 #[inline(never)]
-fn map_file(prefix: &[u8], path: &[u8]) -> Option<&'static [u8]> {
+fn map_file(prefix: &[u8], path: &[u8]) -> Option<Mapping> {
     const FLAGS: c_int = 0x80000 | 0x800; // O_CLOEXEC | O_NONBLOCK | O_RDONLY
     let mut name = [0u8; TEXT + 32];
     if !file_name(&mut name, prefix, path) {
         return None;
     }
     let fd = open_file(&name, FLAGS)?;
-    let found = size_of_file(fd).and_then(|size| map(fd, size));
+    let found = size_of_file(fd).and_then(|size| Mapping::map(fd, size));
     // SAFETY: this function opened the descriptor.
     unsafe { close(fd) };
     found
@@ -721,27 +720,46 @@ fn size_of_file(fd: c_int) -> Option<usize> {
     let [_, _, _, _, _, _, size, ..] = stat;
     (r == 0).then_some(size as usize)
 }
-fn map(fd: c_int, size: usize) -> Option<&'static [u8]> {
-    // SAFETY: a new mapping, at a place that the kernel chooses.
-    let at = unsafe { mmap(null_mut(), size, 1, 1, fd, 0) };
-    if at.addr() == usize::MAX {
-        return None;
+mod mapping {
+    use super::{c_int, mmap, munmap, null_mut};
+    use core::ptr::NonNull;
+
+    /// A live mapping. Slice borrows cannot outlive its owner.
+    pub(super) struct Mapping {
+        at: NonNull<u8>,
+        len: usize,
     }
-    // SAFETY: the kernel mapped so many bytes, and only `unmap` takes them away.
-    Some(unsafe { core::slice::from_raw_parts(at.cast_const().cast(), size) })
+
+    impl Mapping {
+        pub(super) fn map(fd: c_int, size: usize) -> Option<Self> {
+            // SAFETY: a new mapping, at a place that the kernel chooses.
+            let at = unsafe { mmap(null_mut(), size, 1, 1, fd, 0) };
+            if at.addr() == usize::MAX {
+                return None;
+            }
+            Some(Self {
+                at: NonNull::new(at.cast())?,
+                len: size,
+            })
+        }
+
+        pub(super) fn bytes(&self) -> &[u8] {
+            // SAFETY: the kernel mapped these bytes, and unmap needs ownership.
+            unsafe { core::slice::from_raw_parts(self.at.as_ptr().cast_const(), self.len) }
+        }
+
+        /// Old tm names can still point here, as in the reference.
+        pub(super) fn unmap(self) {
+            // SAFETY: the whole mapping is owned, and there are no slice borrows.
+            unsafe { munmap(self.at.as_ptr().cast(), self.len) };
+        }
+    }
 }
-/// Give a mapping back. Old names of a tm may point there, as in the reference.
-///
-/// # Safety
-/// `bytes` came from `map`, and no reference to them is used any more.
-unsafe fn unmap(bytes: &'static [u8]) {
-    // SAFETY: the contract.
-    unsafe { munmap(bytes.as_ptr().cast_mut().cast(), bytes.len()) };
-}
+use mapping::Mapping;
 
 /// The file that a TZ value names. Only the standard places are searched for
 /// a relative name, and only they are read by a privileged process.
-fn find_file(name: &[u8]) -> Option<&'static [u8]> {
+fn find_file(name: &[u8]) -> Option<Mapping> {
     match name.first() {
         Some(b'/' | b'.') => {
             if auxv::value(23) != 0 && name != b"/etc/localtime" {
@@ -762,12 +780,12 @@ fn find_file(name: &[u8]) -> Option<&'static [u8]> {
     }
 }
 
-fn abbreviation(bytes: &'static [u8], l: tzif::Layout, at: usize) -> *const c_char {
+fn abbreviation(bytes: &[u8], l: tzif::Layout, at: usize) -> *const c_char {
     bytes.as_ptr().wrapping_add(l.char0 + at).cast()
 }
 
 /// The rule and the two names that a file gives, and its reader state.
-fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])> {
+fn read_file(bytes: &[u8]) -> Option<(tzif::Layout, usize, Tz, [*const c_char; 2])> {
     if bytes.len() > tzif::MAX_BYTES {
         return None;
     }
@@ -784,17 +802,18 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
             *place = Some((i, kind));
         }
     }
-    let file = ZoneFile {
-        bytes,
-        layout: l,
-        standard: standard.map_or(0, |(i, _)| i),
-    };
+    let first_standard = standard.map_or(0, |(i, _)| i);
     if l.width == 8 && bytes.last() == Some(&b'\n') {
         let tail = bytes.get(l.end..bytes.len() - 1)?;
         let start = tail.iter().rposition(|&b| b == b'\n')? + 1;
         let text = tail.get(start..)?;
         let text = text.split(|&b| b == 0).next()?;
-        return Some((file, parse(text.get(..text.len().min(TEXT))?), [null(); 2]));
+        return Some((
+            l,
+            first_standard,
+            parse(text.get(..text.len().min(TEXT))?),
+            [null(); 2],
+        ));
     }
     // Without a rule the reference takes the first type of each kind. It
     // reads the standard offset as an unsigned word; that is kept for files
@@ -818,7 +837,12 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
         start: ABSENT_RULE,
         end: ABSENT_RULE,
     };
-    Some((file, rule, [first, name(summer).unwrap_or(first)]))
+    Some((
+        l,
+        first_standard,
+        rule,
+        [first, name(summer).unwrap_or(first)],
+    ))
 }
 
 verus! {
@@ -927,8 +951,7 @@ fn follow(zone: &mut Zone, raw: *const c_char) {
         text = b"UTC";
     }
     if let Some(old) = zone.file.take() {
-        // SAFETY: the zone had the only reference.
-        unsafe { unmap(old.bytes) };
+        old.mapping.unmap();
     }
     write_cache_key(&mut zone.key, text);
     zone.known = true;
@@ -938,14 +961,17 @@ fn follow(zone: &mut Zone, raw: *const c_char) {
     } else {
         let name = text.strip_prefix(b":").unwrap_or(text);
         zone.rule = parse(b"UTC");
-        if let Some(bytes) = find_file(name) {
-            if let Some((file, rule, labels)) = read_file(bytes) {
-                zone.file = Some(file);
+        if let Some(mapping) = find_file(name) {
+            if let Some((layout, standard, rule, labels)) = read_file(mapping.bytes()) {
+                zone.file = Some(ZoneFile {
+                    mapping,
+                    layout,
+                    standard,
+                });
                 zone.rule = rule;
                 names = labels;
             } else {
-                // SAFETY: nothing of it was kept.
-                unsafe { unmap(bytes) };
+                mapping.unmap();
             }
         }
     }
@@ -996,7 +1022,7 @@ fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
 }
 
 fn from_file(f: &ZoneFile, rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let (b, l) = (f.bytes, f.layout);
+    let (b, l) = (f.mapping.bytes(), f.layout);
     let choose = |i: usize| {
         if i >= l.kinds {
             return Err(22);
@@ -1205,9 +1231,9 @@ extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
     let mut lock = Lock::take();
     let zone = current(&mut lock);
     let names = public_names();
-    let own = zone.file.is_some_and(|f| {
+    let own = zone.file.as_ref().is_some_and(|f| {
         p.addr()
-            .wrapping_sub(abbreviation(f.bytes, f.layout, 0).addr())
+            .wrapping_sub(abbreviation(f.mapping.bytes(), f.layout, 0).addr())
             < f.layout.chars
     });
     if own || names.contains(&p) || p == __velc_civil_utc_name() {
