@@ -1,6 +1,6 @@
 # 0028: Bound startup name probes
 
-**Recorded by 2026-12-19 · Scoped trial**
+**Recorded by 2026-12-19 · Historical; replaced in the shipped loader**
 
 **Context.** Startup can hash or scan many names that cannot bind the
 requested symbol. Changing the search must not change admission, owner
@@ -20,12 +20,15 @@ possible matches to the original resolution path.
 **Bad.** The evidence is startup-only, on specific ELF inputs. The large
 case still lagged musl; the trial does not establish general linker speed.
 
-**Decision.** Keep the bounded negative-probe strategy in scope for startup
-only and fall back on unsupported or over-budget cases. Do not use it to
-change dynamic lookup admission or precedence.
+**Decision at the time.** Use the filter only at startup and fall back when
+it cannot apply. The current loader has no `StartupFilter`: it uses SysV or
+GNU table lookup, including the GNU Bloom check. The reason for replacing the
+old filter was not recorded in these sources.
 
 **Revisit if** another layout or workload passes the same-ELF paired tests,
 owner controls and invalid-name wrong versions without a new assumption.
 
 **Evidence.** [Startup-name probe and its controls](../startup-name-probe.md),
-repository baseline `e6ce8a1c` (record present; original decision date not recorded).
+`e6ce8a1c:crates/velc-loader/src/binding.rs` (first available record;
+original date not recorded), and current [lookup](../../crates/velc-ldso/src/lookup.rs)
+and [tables](../../crates/velc-ldso/src/tables.rs).

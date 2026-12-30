@@ -13,8 +13,9 @@ mutants in four shards on each target. The x86-64 verify job emits all test
 profiles once; suite jobs take those objects. The separate rule-based mutation
 survey does not gate on every survivor.
 
-**Good.** Each suite exercises the same fresh library. Independent reports
-make omissions and failures visible. Prior-run caches remain for work jobs,
+**Good.** Consumers of shipped artifacts test the same fresh bytes for their
+target and profile. Kani and x86-64 proof mutants do not consume those artifacts;
+fuzz tests also build instrumented units. Prior-run caches are for work jobs,
 not a substitute for release verification.
 
 **Bad.** Packaging and transferring artifacts still costs time. Reducing

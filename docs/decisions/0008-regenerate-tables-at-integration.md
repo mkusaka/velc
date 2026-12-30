@@ -6,8 +6,9 @@
 change counts. A clean textual merge can still drop one target's entries.
 
 **Tried and found.** An opt-in keyed merge and regeneration prototype replayed
-historical merges. A placeholder run confirmed the generators reject missing
-outputs and restore their hashes. The handoff records 29 math entry rows lost
+historical merges. One run put `REGENERATE` in five outputs: checks rejected
+those placeholders, and three generators restored the hashes. It did not
+exercise the contract-test generator. The handoff records 29 math entry rows lost
 in an integration and restored alongside thread rows; the four generators do
 not recreate the entry table.
 

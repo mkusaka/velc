@@ -6,10 +6,10 @@
 allocation and matcher work also affect linked size and compile time.
 
 **Tried and found.** A prefilter tried to skip unpromising searches. The
-prototype added 4,119 bytes and compilation took 1.5–2× as long in the
-reported comparison. It was incomplete for an existing backreference
-case. The change was archived, not integrated. A later change kept short
-match tables on the stack instead of adding a prefilter.
+prototype grew the code and slowed compilation in a reported comparison
+that does not name its target. It was incomplete for a backreference case,
+so it was archived. A separate later change used stack storage for short
+match tables.
 
 **Good.** The experiment isolated a possible way to reduce failed-search
 work; the negative outcome identifies a cost and a required correctness test.

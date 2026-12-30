@@ -41,7 +41,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0025 Share printf conversion work](0025-share-printf-conversion-work.md) | Adopted with refusals | Keep shared work and the measured layout, not every inlining variant. |
 | 2026-12-30 | [0026 Bound allocator mapping reuse](0026-bound-allocator-mapping-reuse.md) | Adopted with refusals | Keep bounded reuse and separate probe starts, not the colliding trial. |
 | 2026-12-30 | [0027 Put allocator tables in BSS](0027-put-allocator-tables-in-bss.md) | Adopted | Keep the integrated layout; earlier size trials lost allocation speed. |
-| By 2026-12-19 | [0028 Bound startup name probes](0028-bound-startup-name-probes.md) | Scoped trial | Skip only proven nonmatches in the measured startup scope. |
+| By 2026-12-19 | [0028 Bound startup name probes](0028-bound-startup-name-probes.md) | Historical; replaced | The startup-only filter is absent from the current loader. |
 | 2026-12-28 | [0029 Check the M8 side condition](0029-check-the-m8-side-condition.md) | Adopted | Prove each thread's obligations without assuming RC11 or proving the hardware. |
 | 2026-12-26 | [0030 Reject Vest for DNS](0030-reject-vest-for-dns.md) | Refused | The library did not cover message references or qualify for shipped objects. |
 | 2026-12-28 | [0031 Defer PCell lock state](0031-defer-pcell-lock-state.md) | Deferred | A successful proof trial lacked a valid two-compiler object comparison. |

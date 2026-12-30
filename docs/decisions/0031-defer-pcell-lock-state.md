@@ -15,8 +15,8 @@ proof erasure, so there is no paired object result.
 which acquire and release operations have to carry it.
 
 **Bad.** The generalized exchange cannot transfer the right for an arbitrary
-order. The trial also lacks a production constant initialization path and
-no longer compiles under both front ends as written.
+order. The trial lacked a production constant initializer and did not
+compile with ordinary rustc.
 
 **Decision.** Keep the trial as a possible proof refinement, not a
 production replacement for `Locked`.

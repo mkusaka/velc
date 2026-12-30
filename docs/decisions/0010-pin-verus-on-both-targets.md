@@ -10,8 +10,7 @@ comparable run times.
 assembly declarations before proof. A repaired update passed on both targets
 and matched the old object hashes on each. A new-checks trial changed code
 generation until adjusted; keep feature trials separate from the version
-switch. In the update study elapsed time improved on x86-64 and rose on
-AArch64; neither is a general solver-performance claim.
+switch.
 
 **Good.** Official, digest-checked Linux releases can use one verifier pin;
 its source and documentation define which proof idioms are supported.

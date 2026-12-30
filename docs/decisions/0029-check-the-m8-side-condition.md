@@ -10,9 +10,10 @@ from a stronger language model the machine does not implement.
 contracts it was supposed to justify; it also initially left out kernel
 comparisons. The revised bounded search included these cases and found that
 the weaker rules were insufficient. `Eyes` track adrift words through a call,
-and `ready` constrains writes; `comer` is restricted to C entries. The default
-litmus search has two threads and small programs; it still leaves out failed
-exchanges and other documented behavior.
+and `ready` constrains writes. `comer` promises that nothing is adrift at the
+boundary. It is intended once per C call, at the entry or an approved helper;
+the checker restricts sites and rejects a second use in one function. The
+bounded search still leaves out failed exchanges and other documented behavior.
 
 **Good.** A proof checks each participating thread's side condition rather
 than leaving every site to inspection. Weaker-rule controls show why the
@@ -30,4 +31,5 @@ instruction audit. Keep the named machine assumption and the
 compiler starts emitting weaker instructions on these paths.
 
 **Evidence.** [Weak memory](../weak-memory.md), [M8](../assumptions.md#memory),
-[litmus](../../verification/weak/litmus.py), commits `1674094a`, `06d910aa`.
+[litmus](../../verification/weak/litmus.py), [site checker](../../verification/static.py),
+commits `1674094a`, `06d910aa`.

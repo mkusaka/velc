@@ -8,10 +8,9 @@ AArch64 uses a different long-double representation.
 
 **Tried and found.** A shared binary80 reader and limb operations reduced
 x86-64 linked size. In the same slice, a keyword loop and an early compressed
-power-table variant were tested together; Arm short/long `strtod` took
-1.0348×/1.0759× the baseline median. Reverting that pair restored the Arm
-objects. Later variants were measured separately; the result does not
-identify which dropped change caused how much loss.
+power-table variant were tested together and slowed both Arm `strtod`
+inputs. Reverting that pair restored the Arm objects. The combined trial
+cannot assign the loss to either change alone.
 
 **Good.** Retains the measured x86-64 size reduction without giving Arm
 credit for it. The window scanner remains a distinct earlier improvement.

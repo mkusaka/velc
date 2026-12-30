@@ -5,11 +5,11 @@
 **Context.** Some executing code, including AArch64 long-double cases and
 system-call adapters, is outside Verus or only has a partial contract.
 
-**Tried and found.** Kani checks against CBMC floating-point arithmetic or
-an independent Rust model of musl. For the multi-call syscall group it
-replays the same kernel answers, with at most four calls; the condition
-queue harness runs six arrivals or departures of three threads. Full-domain
-checks and bounded claims are marked separately.
+**Tried and found.** Oracles vary: some float operations use CBMC arithmetic;
+multi-call syscall harnesses compare with a model of musl, replaying at most
+four kernel answers. The wide-classification harness compares locale and
+plain functions using the same stub. The condition queue checks six
+sequential operations on three waiter nodes, not thread interleavings.
 
 **Good.** Checks the implementation over all inputs in a named domain,
 including paths not proved in Verus, and can independently check some that
@@ -27,4 +27,6 @@ bounded checks or unrelated CPU paths as full results.
 or a target-specific harness can check a previously uncovered shipped path.
 
 **Evidence.** [Bounded domains](../../verification/README.md#bounded-checks),
-[runner](../../verification/bounded.py), commits `b35f5780`, `67305d8c`.
+[runner](../../verification/bounded.py),
+[queue](../../verification/bounded/wait.rs), [locale stub](../../verification/bounded/wctype.rs),
+commits `b35f5780`, `67305d8c`.

@@ -12,7 +12,8 @@ raw instruction. In an isolated wide-memory trial a removed alignment
 requirement left rustc's object unchanged and Verus rejected the proof.
 
 **Good.** An unchanged symbol name or binary cannot disguise a changed
-review input. `--changes` points reviewers at the newly trusted lines.
+review input. `--changes` reports file counts and selected metadata changes;
+inspect the source diff for changed code and contracts.
 
 **Bad.** File granularity can require review for harmless edits. A pin is a
 review tripwire, not a signature or a proof of the trusted code.

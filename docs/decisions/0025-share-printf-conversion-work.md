@@ -8,12 +8,15 @@ has to preserve stream callback boundaries, counts and errors.
 
 **Tried and found.** Compare shared piece emission, one integer loop,
 preflight of bare directives, direct emission of decimal limb groups and
-variants of inlining and literal precision handling. A tiny cold split
-variant made sampled integer `fprintf` about 5.8% slower than the x86-64
-baseline in one paired run. It was not retained as tested; the final
-selection rationale for each variant was not recorded. The retained slice
-reduced linked `fprintf` text+data by 12,464 bytes on x86-64 and 10,708 on
-AArch64 in the matched fixture; both links still exceeded musl.
+variants of inlining and literal precision handling. A tiny cold split was
+slower on sampled x86-64 integer `fprintf` and was not retained as tested.
+The selection rationale for each variant was not recorded. Linked `fprintf`
+text+data in the size comparison, in bytes:
+
+| Target | Baseline | Retained slice | musl |
+|---|---:|---:|---:|
+| x86-64 | 58,430 | 45,966 | 19,379 |
+| AArch64 | 50,908 | 40,200 | 29,312 |
 
 **Good.** Reduce duplication without specializing a runtime format into a
 fixture-only path. Compare stream and memory sinks separately.

@@ -27,4 +27,5 @@ longer isolates its failure; replace it rather than accepting another error.
 
 **Evidence.** [Wrong versions](../../verification/README.md#wrong-versions-made-by-rule),
 [chosen mutants](../../verification/mutants.py), [orders runner](../../verification/orders.py),
-[scheduled survey](../../.github/workflows/mutation.yml), commit `57d3bfe0`.
+[scheduled survey](../../.github/workflows/mutation.yml), first-panic change
+`f42338a5` and location-format follow-up `57d3bfe0`.
