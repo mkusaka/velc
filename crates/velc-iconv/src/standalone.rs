@@ -184,7 +184,7 @@ fn direct_source(code:usize)->(r:Option<u8>)
  assert((code as u8==3)==(code&1==1 && ((code>>1)&127)==1)) by(bit_vector);
  if code as u8==3 && (from==LATIN1 || from==ASCII || from>=32) {Some(from)} else {None}
 }
-#[inline(always)]
+#[inline(never)]
 fn single_byte(a:u8,mode:u8,page:Option<&[u16;256]>)->(r:Option<u16>)
  ensures r.is_some() ==> scalar_spec(r.unwrap() as u32),
          match page {
@@ -452,19 +452,11 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
         return decode_utf8(bytes, avail);
     }
     let [a, b, c, d] = bytes;
-    if from == LATIN1 {
-        return Ok((a as u32, 1));
-    }
-    if from == ASCII {
-        return if a < 128 { Ok((a as u32, 1)) } else { Err(84) };
-    }
-    if let Some(p) = page_slot(from) {
-        let c = PAGES.get(p).map_or(0, |page| page[usize::from(a)].into());
-        return if c != 0 || a == 0 {
-            Ok((c, 1))
-        } else {
-            Err(84)
-        };
+    if matches!(from, LATIN1 | ASCII) || from >= 32 {
+        let page = page_slot(from).and_then(|p| PAGES.get(p));
+        return single_byte(a, from, page)
+            .map(|c| (u32::from(c), 1))
+            .ok_or(84);
     }
     if matches!(from, U32LE | U32BE | WCHAR) {
         if avail < 4 {
