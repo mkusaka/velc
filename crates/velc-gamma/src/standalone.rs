@@ -130,14 +130,19 @@ fn sinpi(x: f64) -> f64 {
     }
 }
 fn rational(x: f64) -> f64 {
-    let (mut num, mut den) = (0.0, 0.0);
+    // The Lanczos path supplies a positive normal x, so the first step adds
+    // positive zero to nonnegative coefficients exactly in every mode.
+    let (mut num, mut den);
     if x < 8.0 {
-        for (&a, &b) in NUM.iter().zip(&DEN).rev() {
+        let last = NUM.len() - 1;
+        (num, den) = (NUM[last], DEN[last]);
+        for (&a, &b) in NUM[..last].iter().zip(&DEN[..last]).rev() {
             num = add(mul(num, x), a);
             den = add(mul(den, x), b);
         }
     } else {
-        for (&a, &b) in NUM.iter().zip(&DEN) {
+        (num, den) = (NUM[0], DEN[0]);
+        for (&a, &b) in NUM[1..].iter().zip(&DEN[1..]) {
             num = add(div(num, x), a);
             den = add(div(den, x), b);
         }
