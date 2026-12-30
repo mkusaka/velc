@@ -631,9 +631,9 @@ pub unsafe extern "C" fn iconv(
     if input.is_null() || unsafe { input.read() }.is_null() || unsafe { il.read() } == 0 {
         return 0;
     }
-    if let Some(mode) = direct_source(cd.addr())
-        && !output.is_null()
+    if !output.is_null()
         && !ol.is_null()
+        && let Some(mode) = direct_source(cd.addr())
     {
         let page = page_slot(mode).and_then(|p| PAGES.get(p));
         loop {
@@ -643,14 +643,14 @@ pub unsafe extern "C" fn iconv(
             let Some(c) = single_byte(a, mode, page) else {
                 return errs(84);
             };
-            let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
-            else {
-                return errs(7);
-            };
             let dst = unsafe { output.read() }.cast::<u8>();
             if dst.is_null() {
                 return errs(7);
             }
+            let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
+            else {
+                return errs(7);
+            };
             // The complete character fits. Never write a partial sequence on E2BIG.
             unsafe {
                 dst.write(b[0]);
