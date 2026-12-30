@@ -37,7 +37,7 @@ def cases():
         yield "pthread_attr_get" + name, "thread", (typ,), "&a, p0, Tracked(&mut t0)"
         value = {"stacksize": "131072", "schedparam": "&0"}.get(name, "0")
         yield "pthread_attr_set" + name, "thread", (), f"&mut a, {value}"
-    yield "pthread_attr_getstack", "thread", ("*mut u8", "usize"), "&a, p0, p1, Tracked(&mut t0), Tracked(&mut t1)"
+    yield "pthread_attr_getstack", "thread", ("VacuityStackPtr", "usize"), "&a, p0, p1, Tracked(&mut t0), Tracked(&mut t1)"
     yield "pthread_attr_setstack", "thread", (), "&mut a, core::ptr::null_mut(), 131072"
     yield "pthread_attr_getscope", "", ("i32",), "core::ptr::null(), p0, Tracked(&mut t0)"
     yield "pthread_attr_setscope", "", (), "core::ptr::null_mut(), 0"
@@ -127,7 +127,8 @@ def main():
     global layout ThreadAttr is size == 56, align == 8;
     global layout Attribute is size == 8, align == 4;
     global layout usize is size == 8, align == 8;
-    global layout *mut u8 is size == 8, align == 8;
+    type VacuityStackPtr = *mut u8;
+    global layout VacuityStackPtr is size == 8, align == 8;
 '''
     with tempfile.TemporaryDirectory(prefix="pthread-vacuity-") as d:
         work = Path(d)
