@@ -115,7 +115,7 @@ def main():
         cli.error("--kani, --vstd and --out are required for Kani runs")
     kani, vstd, out = (p.resolve() for p in (args.kani, args.vstd, args.out))
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
-    if not version.endswith(f" {bounded.VERSION}"):
+    if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
     with ThreadPoolExecutor(args.jobs) as pool:
         checks = [pool.submit(run, row, wrong, kani, vstd, out) for wrong in (False, True) for row in ROWS]
