@@ -29,9 +29,19 @@ check!(scan_arguments, 10000, |d| {
         stack.add(i).write(value(saved + i));
     }
     #[cfg(target_arch = "aarch64")]
-    let list: VaList = core::mem::transmute([stack.addr(), registers.addr() + 8 * saved, 0, -(8 * saved as i32) as u32 as usize]);
+    let list: VaList = core::mem::transmute([
+        stack.addr(),
+        registers.addr() + 8 * saved,
+        0,
+        -(8 * saved as i32) as u32 as usize,
+    ]);
     #[cfg(target_arch = "x86_64")]
-    let list = VaList { gp: 48 - 8 * saved as u32, fp: 176, overflow: stack.cast(), saved: registers.cast::<usize>().wrapping_sub(6 - saved) };
+    let list = VaList {
+        gp: 48 - 8 * saved as u32,
+        fp: 176,
+        overflow: stack.cast(),
+        saved: registers.cast::<usize>().wrapping_sub(6 - saved),
+    };
     let mut args = Args(list);
     let k = d.size(0, n);
     for i in 0..k {
@@ -51,26 +61,33 @@ check!(scan_stream, 3000, |d| {
     d.fill(0);
     let n = d.size(1, 50);
     let p = d.place(0, n, 1);
+    let mut expected = [0u8; 50];
+    expected[..n].copy_from_slice(core::slice::from_raw_parts(p, n));
     let f = fmemopen(p, n, c"r".as_ptr().cast());
     ensure!(!f.is_null());
     let mut s = Reader::hold(f).unwrap();
-    // The first read must refill the empty window.
     ensure!(s.bytes.is_empty());
     let mut i = 0;
     for _ in 0..d.size(1, 60) {
         let got = s.read();
-        ensure!(got == if i < n { *p.add(i) as i32 } else { -1 });
+        ensure!(got == if i < n { expected[i] as i32 } else { -1 });
         if i < n {
             if d.bool() {
                 s.back(got as u8);
             } else {
                 i += 1;
+                if i == n {
+                    ensure!(s.used > 0 && s.used == s.bytes.len());
+                    s.refill();
+                    ensure!(s.used == 0);
+                    ensure!(s.bytes.is_empty());
+                }
             }
         }
     }
     drop(s);
     let mut rest = Reader::hold(f).unwrap();
-    ensure!(rest.read() == if i < n { *p.add(i) as i32 } else { -1 });
+    ensure!(rest.read() == if i < n { expected[i] as i32 } else { -1 });
     drop(rest);
     fclose(f);
 });

@@ -55,6 +55,7 @@ velc-base/open_named_file	crates/velc-base/src/plain.rs	let _ = unsafe { syscall
 velc-base/own_errno_word	crates/velc-base/src/raw.rs	unsafe { errno_pointer().write(error) };	unsafe { errno_pointer().write(error | 1) };	both
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
+scan/scan_stream	crates/velc-scan/src/lib.rs	self.used = 0;	if n != 0 { self.used = 0; }	both
 scan/scan_stream	crates/velc-scan/src/lib.rs	self.bytes = unsafe { core::slice::from_raw_parts(p, n) };	self.bytes = unsafe { core::slice::from_raw_parts(p, n.saturating_sub(1)) };	both
 scan/scanned_reals	crates/velc-scan/src/real.rs	text.len,double,assigned,&mut bits	text.len,double,true,&mut bits	both
 aio/list_operations	crates/velc-aio/src/list.rs	aio_error(cb)	(*cb).opcode	both
