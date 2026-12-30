@@ -354,6 +354,10 @@ pub(super) fn normal(
     Some((bits, p.inexact))
 }
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/strtod.rs"]
+mod bounded;
+
 /// Whether `x * 2^k` is `w / 10^q` for some k.
 #[inline(never)]
 fn is_ratio(x: u128, w: u128, q: i32) -> bool {
