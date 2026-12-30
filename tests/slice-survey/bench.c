@@ -20,7 +20,7 @@ static uint64_t now(void) {
 #define RUN(name, count, op, check) do { \
     int n = timed ? (count) : 1; \
     uint64_t start = timed ? now() : 0; \
-    for (int i = 0; i < n; i++) { op; } \
+    for (int i = 0; i < n; i++) { __asm__ volatile("" ::: "memory"); op; } \
     uint64_t elapsed = timed ? now() - start : 0; \
     assert(check); \
     printf("%s%s %lu %d\n", name, suffix, (unsigned long)elapsed, n); \
@@ -31,8 +31,10 @@ static _Alignas(64) char a[100064], b[100064];
 static char input[128];
 
 int main(int argc, char **argv) {
-    int timed = argc > 1, r, value = 0;
+    int timed = argc > 1, value = 0;
+    volatile int r;
     char suffix[32] = "", out[128], *p, *line = NULL;
+    char *volatile result;
     size_t cap = 0;
     for (int i = 0; i < 8; i++) memcpy(input + 16*i, "123456789012345\n", 16);
     FILE *f = fopen("input", "r");
@@ -53,7 +55,7 @@ int main(int argc, char **argv) {
     RUN("str", 32768, r = snprintf(out, sizeof out, "%s", "example"), r == 7 && !strcmp(out, "example"));
     RUN("dbl", 8192, r = snprintf(out, sizeof out, "%.6f", 3.14159265), r == 8 && !strcmp(out, "3.141593"));
     RUN("strtol", 65536, num = strtol("-123456789!", &p, 10), num == -123456789 && *p == '!');
-    double d;
+    volatile double d;
     RUN("strtod", 16384, d = strtod("3.14159265!", &p), d == 3.14159265 && *p == '!');
     int v[256], src[256], key = 179, *found;
     for (int i = 0; i < 256; i++) src[i] = i*73 % 256;
@@ -102,7 +104,7 @@ int main(int argc, char **argv) {
         RUN("memcmp", count, r = memcmp(x, y, len), !r);
         RUN("strlen", count, r = strlen(x), r == len);
         RUN("strcmp", count, r = strcmp(x, y), !r);
-        RUN("strchr", count, p = strchr(x, 'b'), p == x+len-1);
-        RUN("strstr", count, p = strstr(x, "aaab"), p == x+len-4);
+        RUN("strchr", count, result = strchr(x, 'b'), result == x+len-1);
+        RUN("strstr", count, result = strstr(x, "aaab"), result == x+len-4);
     }
 }

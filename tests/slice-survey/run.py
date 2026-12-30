@@ -52,7 +52,8 @@ with tempfile.TemporaryDirectory() as work:
             print('SIZE', group or 'empty', exe, *run('size', exe).splitlines()[1].split()[:3],
                   symbols(exe), flush=True)
     link(source)
-    run(*cc, '-static', '-no-pie', source, '-lm', '-o', 'g')
+    # Avoid inline definitions and fortified builtins in the host headers.
+    run(*cc, '-D__NO_INLINE__', '-U_FORTIFY_SOURCE', '-static', '-no-pie', source, '-lm', '-o', 'g')
     Path('input').write_bytes(b'123456789012345\n' * 65536)
     Path('files').mkdir()
     for i in range(128):
@@ -67,7 +68,9 @@ with tempfile.TemporaryDirectory() as work:
         for exe in order:
             for row in run('./' + exe, 'time').splitlines():
                 case, ns, count = row.split()
-                samples[case][exe].append(int(ns) / int(count))
+                cost = int(ns) / int(count)
+                assert cost > 0.4, (case, exe, 'check for a folded loop')
+                samples[case][exe].append(cost)
         order = order[1:] + order[:1]
     for case, data in samples.items():
         assert all(len(v) == 12 for v in data.values())
