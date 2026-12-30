@@ -26,10 +26,11 @@ static void *rotate(void *arg){
  const unsigned char tag=*(unsigned char *)arg;
  for(unsigned i=0;i<1200;i++){
    const size_t sizes[]={4376,16384,32768,65536,131072};
-   size_t n=sizes[i%5];
+   const size_t count=sizeof sizes/sizeof sizes[0];
+   size_t n=sizes[i%count];
    unsigned char *p=malloc(n+(i&31));
    if(!p)return (void *)1;
-   if(i<3){
+   if(i<count){
       unsigned self=tag-81u;
       live[self]=(uintptr_t)p;
       if(meet())abort();

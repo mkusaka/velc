@@ -77,10 +77,13 @@ checks both sides of that boundary without section garbage collection.
 Static TLS is part of the thread mapping, including in static PIE. Like the startup hooks,
 `__velc_tls_images` has its strong definition only in the interpreter, not in the archive.
 Every shared program gets it, including one which loads its first TLS module after creating
-threads. It covers allocation, partial failure, an abandoned child and normal thread exit. The checker
-asks for it, since it refuses a hook without a line in `NEEDS`.
+threads. It covers allocation, partial failure, an abandoned child and normal thread exit.
+The interpreter supplies it at link time, outside the archive and its `NEEDS` check.
+`tests/aarch64/dynamic/cases.py` exercises TLS in loaded modules and newly created threads.
 
 `NEEDS` in `tools/archive_check.py` has the functions of the third column. The checker
 follows the undefined names from each of them, and from each piece of state of the hook, and
 the hook has to be among what is loaded. The list itself is read from the source: nobody
-proves that a function which is missing there needs no hook.
+proves that a function which is missing there needs no hook. `needs.py --wrong` requires a
+runtime difference for every hook in `NEEDS` except `__velc_robust_cleanup`: Linux can recover
+a robust mutex itself. `wrong.py` checks that the archive checker rejects the missing drain edge.
