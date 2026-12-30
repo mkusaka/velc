@@ -185,12 +185,13 @@ fn widen(x: f32) -> f64 {
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn narrow(x: f64) -> f32 {
-    let out;
-    // SAFETY: SSE2 is baseline; CVTSD2SS may share the input and output register, as in musl.
+    use core::arch::x86_64::{_mm_castpd_ps, _mm_cvtss_f32, _mm_set_sd};
+    // SAFETY: SSE2 is baseline; use the same register for both operands as in musl.
     unsafe {
-        asm!("cvtsd2ss {a}, {b}",a=lateout(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
+        let mut lane = _mm_set_sd(x);
+        asm!("cvtsd2ss {lane}, {lane}", lane=inout(xmm_reg)lane, options(nomem,nostack));
+        _mm_cvtss_f32(_mm_castpd_ps(lane))
     }
-    out
 }
 
 // Prevent LLVM from replacing integer zero classification with ucomiss,
