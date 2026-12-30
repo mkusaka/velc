@@ -1598,6 +1598,7 @@ ROWS = [
     ("avl", "standalone.rs", "repair", "if balanced(l, r) {", "if l == r {"),
     ("avl", "standalone.rs", "rotate", "ptr_mut_write(slot, Tracked(&mut *cell), z);", "ptr_mut_write(slot, Tracked(&mut *cell), y);"),
     ("avl", "standalone.rs", "insert", "let changed = changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree));", ""),
+    ("avl", "standalone.rs", "trace", "let k = side(c);", "let k = 1 - side(c);"),
     ("avl", "standalone.rs", "trace", "*caller::at_mut(path, depth) = k as u8;", "*caller::at_mut(path, depth) = (1 - k) as u8;"),
     ("avl", "standalone.rs", "trace", "if c == 0 {", "if c != 0 {"),
     ("avl", "standalone.rs", "insert", "let k = *caller::at(path, at) as usize;", "let k = *caller::at(path, at / 2) as usize;"),
