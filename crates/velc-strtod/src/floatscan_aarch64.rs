@@ -240,16 +240,14 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool
         return underflow(sign);
     }
     let mut e2 = e2 as i32;
-    // The digits after the first eight, one by one as in musl.
-    let mut y = Q::ZERO;
-    let mut scale = Q::ONE;
-    for k in (0..number.used).rev() {
-        scale = scale * Q::pow2(-4);
-        y = y + Q::from_u64((number.next >> (4 * k)) as u64 & 15) * scale;
-    }
-    if number.more {
-        y = y + HALF * scale;
-    }
+    // The 22 trailing hex digits and the half-unit for a nonzero rest
+    // take only 89 bits, so both the sum and the scaling are exact in Q.
+    const { assert!(4 * super::numeral::TAIL < MANT_DIG as u32) };
+    let tail = (number.next << 1) | u128::from(number.more);
+    let bits_after = 4 * number.used as i32 + 1;
+    let hi = Q::from_u64((tail >> 64) as u64);
+    let lo = Q::from_u64(tail as u64);
+    let mut y = (hi * Q::pow2(64) + lo) * Q::pow2(-bits_after);
 
     while x < 0x8000_0000 {
         if y >= HALF {
