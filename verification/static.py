@@ -276,7 +276,7 @@ units = {
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
         "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed",
         "float_fmt": ("round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80 "
-                      "Repr::empty Repr::emit Repr::bytes_into Repr::bytes Repr::places Repr::name Repr::exponent is_upper hex_digit "
+                      "Repr::empty Repr::emit Repr::bytes_into Repr::bytes Repr::places Repr::name Repr::hex_text Repr::exponent is_upper hex_digit "
                       "raised carried render_hex wide_signaling_load render_into carried80 render80_into"),
         "compat_cvt": "significant fixed_precision general_precision zero_start is_digit finite digit_pos parse leading report give",
         "float80_decimal": "seed_split seed_limb shifted_limb binary_split halved_limb kept_limbs round_place residue decimal_carry limb_text decimal_shift64 decimal_shift decimal_cut has_seed_tail decimal_notation",
