@@ -93,10 +93,22 @@ int main(void){
    if(j==2||room<need){
     C(r==(size_t)-1&&errno==(j==2?EILSEQ:E2BIG),130);
     C(used==1&&written==1&&area[0]=='A'&&area[1]==0x63&&area[2]==0x63,131);
+    if(j!=2){
+     r=one(a,src+1,1,area+1,need-1,&used,&written);
+     C(!r&&used==1&&written==need-1&&!memcmp(area,expected,need)&&area[need]==0x63,134);
+    }
    }else C(!r&&used==2&&written==need&&!memcmp(area,expected,need),132);
   }
   C(iconv_close(a)==0,133);
  }
+ /* A zero table entry denotes NUL for byte zero and an error for an unmapped byte. */
+ a=open_("UTF-8","ISO-8859-3");C(a!=(iconv_t)-1,135);
+ for(size_t room=1;room<=2;room++){
+  memset(area,0x63,sizeof area);
+  r=one(a,"\0\xa5",2,area,room,&used,&written);
+  C(r==(size_t)-1&&errno==EILSEQ&&used==1&&written==1&&!area[0]&&area[1]==0x63,136);
+ }
+ C(iconv_close(a)==0,137);
  C(!strcmp(setlocale(LC_CTYPE,0),"C"),128);
  printf("%016llx\n",(unsigned long long)h);
  return 61;
