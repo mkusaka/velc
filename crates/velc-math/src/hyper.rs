@@ -4,8 +4,8 @@
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{
-    add32, add64, bits32, bits64, div32, div64, force32, force64, hold, mul32, mul64, narrow,
-    sub32, sub64,
+    add32, add64, bits32, bits64, div32, div64, force32, force64, mul32, mul64, narrow, sub32,
+    sub64,
 };
 use vstd::prelude::*;
 
@@ -63,6 +63,10 @@ fn tanh_route(h:u32,f:bool)->(r:u8)
 {
     let (a,b,c,d)=if f {(0x00800000u32,0x3e82c578u32,0x3f0c9f54u32,0x41200000u32)}
                   else {(0x00100000,0x3fd058ae,0x3fe193ea,0x40340000)};
+    #[cfg(target_arch = "aarch64")]
+    if !f {
+        return if h>c { if h>d {4} else {3} } else if h>b {2} else if h>=a {1} else {0};
+    }
     if h>d {4} else if h>c {3} else if h>b {2} else if h>=a {1} else {0}
 }
 #[inline(always)]
@@ -160,11 +164,7 @@ pub fn cosh(x: f64, exp: impl FnOnce(f64) -> f64, expm1: impl FnOnce(f64) -> f64
 #[inline(always)]
 pub fn tanh(x: f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
     use self::{add64 as a, div64 as d, mul64 as m, sub64 as s};
-    let bits = bits64(x);
-    // Keep the sign in an integer register across the expm1 call.
-    #[cfg(target_arch = "aarch64")]
-    let bits = hold(bits);
-    let (b, w, neg) = split64(bits);
+    let (b, w, neg) = split64(bits64(x));
     let x = f64::from_bits(b);
     let y = match tanh_route(w, false) {
         0 => {
