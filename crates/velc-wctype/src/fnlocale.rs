@@ -273,7 +273,7 @@ spec fn matching_byte(p: Seq<u8>, s: Seq<u8>, i: int) -> bool {
 }
 
 // Stop before a token or character that must take the locale-aware path.
-#[inline(never)]
+#[inline(always)]
 fn literal_prefix(p: &[u8], s: &[u8]) -> (r: (usize, bool))
     ensures r.0 <= p.len() && r.0 <= s.len(),
         forall|i: int| 0 <= i < r.0 ==> #[trigger] matching_byte(p@, s@, i),
