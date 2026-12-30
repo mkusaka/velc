@@ -149,7 +149,7 @@ impl Sum {
     #[inline(always)]
     fn decimal(&mut self, d: u64)
         requires old(self).wf(), old(self).base == 10, old(self).value < 1844674407370955161, d < 10,
-        ensures final(self).wf(), final(self).base == 10,
+        ensures final(self).wf(), final(self).base == 10, !final(self).over,
             final(self).digits@ == old(self).digits@.push(d),
     {
         proof {
@@ -379,9 +379,14 @@ fn integer<S:Source>(c:&mut Item<S>,base:u64)->Result<u64,Fail>
     }
     let mut sum=Sum::new(base);
     if base == 10 {
-        while b >= 48 && b <= 57 && sum.value < 1844674407370955161
-            invariant sum.wf(), sum.base == 10, base == 10,
+        loop
+            invariant sum.wf(), sum.base == 10, base == 10, !sum.over,
         {
+            if b < 48 || b > 57 {
+                c.unget();
+                return Ok(sum.signed(negative));
+            }
+            if sum.value >= 1844674407370955161 { break; }
             sum.decimal((b - 48) as u64);
             b = c.get();
         }
@@ -425,15 +430,34 @@ struct Spec {
     size:Size,
     code:u8,
 }
+spec fn plain_integer(code: u8) -> bool { code == 100 || code == 117 || code == 105 }
+
 /// Parse the text after a percent sign up to the position of its conversion.
 /// That may be any character after a length modifier.
 fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
     requires *old(p)<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
-    ensures *old(p)<=*final(p)<=f@.len(),r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len())
+    ensures *old(p)<=*final(p)<=f@.len(),r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len()),
+        ({
+            let i = *old(p) as int;
+            let long = i < f@.len() && f@[i] == 108;
+            let j = if long { i + 1 } else { i };
+            j < f@.len() && plain_integer(f@[j]) ==> r == Some(Spec {
+                position: None, discard: false, width: 0, allocate: false,
+                size: if long { Size::Long } else { Size::Int }, code: f@[j],
+            }) && *final(p) == j
+        }),
 {
-    let discard=at(f,*p)==42;
-    let mut position=None;
     let d=at(f,*p);
+    // Plain integer conversions have no argument number, width or allocation.
+    let long = d == 108;
+    let code = if long { at(f,*p+1) } else { d };
+    if code == 100 || code == 117 || code == 105 {
+        if long { *p += 1; }
+        return Some(Spec { position: None, discard: false, width: 0, allocate: false,
+            size: if long { Size::Long } else { Size::Int }, code });
+    }
+    let discard=d==42;
+    let mut position=None;
     if discard {
         *p+=1;
     } else if d>=48&&d<=57&&at(f,*p+1)==36 {

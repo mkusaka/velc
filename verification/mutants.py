@@ -1233,6 +1233,7 @@ ROWS = [
     ("scan", "lib.rs", "write_fp", "Size::Extended=>unsafe", "Size::Byte=>unsafe"),
     ("scan", "lib.rs", "number", "    requires fits(dest,if code==112{Size::Long}else{size})\n", "    requires fits(dest,size)\n"),
     ("scan", "lib.rs", "converted", "if code==112 {Size::Long} else {size}", "size"),
+    ("scan", "lib.rs", "directive", "if long { *p += 1; }", "if long { *p += 0; }"),
     ("scan", "lib.rs", "directive", "at(f,*p+1)==36", "at(f,*p)!=36"),
     ("scan", "lib.rs", "directive", "if *p<f.len() {at(f,*p+1)} else {0}", "107"),
     ("scan", "lib.rs", "scan", "p=end+1;", "p=end+2;"),
