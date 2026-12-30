@@ -74,15 +74,35 @@ int main(void){
  }
  /* Cross the first creation with a live sequence, then fork after join. */
  uint64_t a,b,c,d;
- srandom(17);draw(&a);draw(&b);long next=random();
+ srandom(17);draw(&a);draw(&b);long next=random(),following=random();
  srandom(17);
  pthread_t peer;C(!pthread_create(&peer,NULL,draw,&c),120);
  draw(&d);C(!pthread_join(peer,NULL),121);
  C(a+b==c+d,122);
  pid_t child=fork();C(child>=0,123);
- if(child==0)_exit(random()!=next);
+ if(child==0){
+  /* A draw alone bypasses the gate. A second fork must close it again. */
+  pid_t grandchild=fork();
+  if(grandchild<0)_exit(1);
+  if(grandchild==0)_exit(random()!=next);
+  int result;
+  if(waitpid(grandchild,&result,0)!=grandchild || result!=0)_exit(2);
+  _exit(random()!=next);
+ }
  int status;C(waitpid(child,&status,0)==child && status==0,124);
  C(random()==next,125);
+ /* Joining does not reset threaded mode. Check release and the next draw
+    on each path, restoring the original ring before the buffers expire. */
+ _Alignas(16) char first[128]={0},second[128]={0};
+ char *original=initstate(41,first,sizeof first);C(original,126);
+ long expected[4];for(unsigned j=0;j<4;j++)expected[j]=random();
+ srandom(41);C(random()==expected[0],127);
+ C(setstate(first)==first,128);C(random()==expected[1],129);
+ errno=177;C(!initstate(99,second,7) && errno==177,130);
+ C(random()==expected[2],131);
+ C(initstate(41,second,sizeof second)==first,132);C(random()==expected[0],133);
+ C(setstate(first)==second,134);C(random()==expected[3],135);
+ C(setstate(original)==first,136);C(random()==following,137);
  printf("%016llx\n",(unsigned long long)hash);
  return 59;
 }

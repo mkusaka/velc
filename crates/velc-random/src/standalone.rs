@@ -189,11 +189,14 @@ exec static LIVE: Locked<State>
     Locked::new(first())
 }
 
+/// # Safety
+/// Start with no outstanding loan on this thread. Exclude reentry and first
+/// peers until the state is good again and call `leave` on every exit.
 #[inline(always)]
-fn enter() -> (r: Held<'static, State>)
+unsafe fn enter() -> (r: Held<'static, State>)
     ensures r.state().good(),
 {
-    // SAFETY: no callbacks while held. B13 covers compiler copies. These
+    // SAFETY: the caller supplies M10. B13 covers compiler copies. These
     // entries are not signal-safe; normal fork still closes the gate.
     unsafe { LIVE.enter_leaf() }
 }
@@ -257,7 +260,8 @@ fn seed(s: &mut State, v: u32)
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn srandom(v: u32) {
-    let mut live = enter();
+    // SAFETY: sole loan, no callbacks; seed restores good before leave.
+    let mut live = unsafe { enter() };
     seed(live.state_mut(), v);
     live.leave();
 }
@@ -275,7 +279,8 @@ pub unsafe extern "C" fn initstate(v: u32, p: *mut c_char, bytes: usize) -> *mut
         set_errno(22);
         return ptr::null_mut();
     }
-    let mut live = enter();
+    // SAFETY: sole loan, no callbacks or exits before seed, save and leave.
+    let mut live = unsafe { enter() };
     let s = live.state_mut();
     let old = s.base.0;
     save(s);
@@ -298,7 +303,9 @@ pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char
         set_errno(22);
         return ptr::null_mut();
     }
-    let mut live = enter();
+    // SAFETY: sole loan, no callbacks; every path leaves the original or
+    // validated state before returning or setting errno.
+    let mut live = unsafe { enter() };
     let s = live.state_mut();
     let old = s.base.0;
     if p.addr() == old.addr() {
@@ -323,7 +330,8 @@ pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn random() -> i64 {
-    let mut live = enter();
+    // SAFETY: sole loan, no callbacks; both updates preserve good and leave.
+    let mut live = unsafe { enter() };
     let s = live.state_mut();
     let words = ring(s);
     let k = if s.n == 0 {

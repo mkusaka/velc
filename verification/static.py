@@ -779,7 +779,7 @@ COMERS = {("thread_unit", "release")}
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
 # trusted functions. The crate has to export them, so every place in the units and crates that names one is recorded.
 # A function of the same name in another file is there too: nobody has to know which one is meant.
-MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "from_word", "recalled", "kernel_calls")
+MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "enter_leaf", "from_word", "recalled", "kernel_calls")
 makers = {
     "velc-alloc/src/guarded.rs": {"reopen": 1},
     "velc-alloc/src/pool.rs": {"reopen": 2},
@@ -796,7 +796,7 @@ makers = {
     "velc-namedsem/src/standalone.rs": {"reopen": 1},
     "velc-process/src/atfork.rs": {"reopen": 1},
     "velc-process/src/standalone.rs": {"reopen": 1},
-    "velc-random/src/standalone.rs": {"reopen": 1},
+    "velc-random/src/standalone.rs": {"reopen": 1, "enter_leaf": 1},
     "velc-rt/src/lib.rs": {"claim": 3},
     "velc-rt/src/loaded.rs": {"claim": 4},
     "velc-scan/src/text.rs": {"claim": 2},
