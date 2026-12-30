@@ -13,7 +13,7 @@ SEGMENT = "<IIQQQQQQ"
 SYMBOL = "<IBBHQQ"
 
 
-def function(image, machine, name, *, labels=()):
+def function(image, machine, name, *, labels=(), span=None):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
@@ -43,6 +43,12 @@ def function(image, machine, name, *, labels=()):
         if not index or text(string) != name:
             continue
         _, typ, flags, base, offset, length, _, _, alignment, _ = sections[index]
+        # A few assembly entry symbols have st_size=0. Only a caller with a
+        # fixed decoded terminal instruction may supply an explicit span.
+        if span is not None:
+            if size not in (0, span):
+                raise ValueError("function symbol size differs from the decoded span")
+            size = span
         end = value + size
         if info & 15 != 2 or typ != 1 or flags & 6 != 6 or not size or not base <= value < end <= base + length:
             raise ValueError("expected a sized function in executable file bytes")
@@ -82,14 +88,14 @@ def function(image, machine, name, *, labels=()):
     return hits
 
 
-def locate(image, arch, symbol):
+def locate(image, arch, symbol, *, span=None):
     name = symbol.encode("ascii")
     if image.startswith(b"!<arch>\n"):
         files, _ = members(image, with_offsets=True)
     else:
         files = [("ELF", image, 0)]
     hits = [(label, origin + at, code) for label, body, origin in files if name + b"\0" in body
-            for at, code, _, _ in function(body, MACHINE[arch], name)]
+            for at, code, _, _ in function(body, MACHINE[arch], name, span=span)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
     return hits[0]
