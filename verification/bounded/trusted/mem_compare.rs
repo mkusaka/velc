@@ -16,6 +16,8 @@ fn check_odd16() {
     let c = span(&mut a, &mut b, same);
     let p = kani::any_where(|p: &usize| *p <= 2);
     let j = kani::any_where(|j: &usize| *j < 16);
+    // Quantify over every frame byte without introducing Kani's memcmp loop.
+    let frame = kani::any_where(|i: &usize| *i < a.len());
     let x = unsafe { odd16(&c, p) };
     ensures!(odd16);
 }
@@ -30,6 +32,7 @@ fn check_ymm_masks() {
     let c = span(&mut a, &mut b, same);
     let p = kani::any_where(|p: &usize| *p <= 2);
     let j = kani::any_where(|j: &usize| *j < 32);
+    let frame = kani::any_where(|i: &usize| *i < a.len());
     let r = unsafe { ymm_masks(&c, p) };
     ensures!(ymm_masks);
 }

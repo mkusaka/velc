@@ -29,7 +29,11 @@ AVX2-unavailable hardware path have no new native coverage.
 
 Trial 52858738091 rejected the byte-load mutant at compilation, not its
 assertion. Trial 52861686981 passed the corrected scalar/cache suite but
-predated snapshots. Replay core for the mask checks; dispatch `mem-scalar`
-for the scalar/cache checks. Local command: `python3
+predated snapshots. Run 52864184375 passed with scalar snapshots and
+clobber controls. Whole-array equality in the SIMD fixture exceeded
+Kani's `memcmp` unwind limit (52864185089). Check an independent symbolic
+index over every frame byte instead; the quantified property and memory
+checks are unchanged. Native comparison and both native controls passed
+in that run. Replay core for masks; dispatch `mem-scalar` for scalar/cache. Local command: `python3
 verification/bounded/trusted/check.py --suite mem-scalar` with the pinned
 inputs from `.github/workflows/trusted.yml`. Both memory checks stay on.

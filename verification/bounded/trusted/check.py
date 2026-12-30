@@ -91,13 +91,15 @@ ROWS = {
     ("velc-mem", "compare", "odd16"): (
         "requires c.compares(), p + 16 <= c.n\n"
         "    ensures forall |j: u16| j < 16 ==> (#[trigger] eq(c, p + j) == ((x >> j) & 1 == 0))",
-        mem_scalar.FRAME + " && (x >> j & 1 == 0) == (same || a_before[p + j] == b_before[p + j])",
+        "a[frame] == a_before[frame] && b[frame] == b_before[frame] && "
+        "(x >> j & 1 == 0) == (same || a_before[p + j] == b_before[p + j])",
         "unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) }", "unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) ^ 1 }"),
     ("velc-mem", "compare", "ymm_masks"): (
         "requires c.compares(), p + 64 <= c.n, supported(1)\n"
         "    ensures forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + j) == ((r.0 >> j) & 1 == 1)),\n"
         "        forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + 32 + j) == ((r.1 >> j) & 1 == 1)),",
-        mem_scalar.FRAME + " && (r.0 >> j & 1 == 1) == (same || a_before[p + j] == b_before[p + j]) && "
+        "a[frame] == a_before[frame] && b[frame] == b_before[frame] && "
+        "(r.0 >> j & 1 == 1) == (same || a_before[p + j] == b_before[p + j]) && "
         "(r.1 >> j & 1 == 1) == (same || a_before[p + 32 + j] == b_before[p + 32 + j])",
         "unsafe { raw::ymm_same64(c.dst.add(p), c.src.add(p)) }",
         "unsafe { let (lo, hi) = raw::ymm_same64(c.dst.add(p), c.src.add(p)); (hi, lo) }"),
