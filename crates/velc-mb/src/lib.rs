@@ -840,8 +840,9 @@ fn ascii_word(s:&[u8],i:usize)->(r:bool)
     requires i+8<=s.len(),
     ensures r==(forall|k:int| i<=k<i+8 ==> #[trigger] s@[k]<128),
 {
-    let a=s[i]; let b=s[i+1]; let c=s[i+2]; let d=s[i+3];
-    let e=s[i+4]; let f=s[i+5]; let g=s[i+6]; let h=s[i+7];
+    use super::caller::at;
+    let a=*at(s,i); let b=*at(s,i+1); let c=*at(s,i+2); let d=*at(s,i+3);
+    let e=*at(s,i+4); let f=*at(s,i+5); let g=*at(s,i+6); let h=*at(s,i+7);
     let w=(a as u64)|((b as u64)<<8)|((c as u64)<<16)|((d as u64)<<24)
         |((e as u64)<<32)|((f as u64)<<40)|((g as u64)<<48)|((h as u64)<<56);
     let r=w&0x8080_8080_8080_8080==0;
@@ -871,7 +872,7 @@ fn ascii_text(s:&[u8])->(r:bool)
         invariant i<=s.len(),forall|k:int| 0<=k<i ==> #[trigger] s@[k]<128,
         decreases s.len()-i,
     {
-        if s[i]>=128 {return false;}
+        if *super::caller::at(s,i)>=128 {return false;}
         i+=1;
     }
     true
