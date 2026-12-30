@@ -8949,7 +8949,7 @@
     "sha256": "e18b8f14b5954f02c52c5e36950a37ff5eba9b2f8e78c6ea3a4595bebe3e8688"
   },
   "tools/aarch64/check.sh": {
-    "sha256": "569c2e609c136375ae878ad51898f7d20361445c881aac0798012968bf2615ab"
+    "sha256": "ea6372f32acc67a9433d1bd82fce5c9d93413f4dab33e19cc22783ed008a3c6d"
   },
   "tools/aarch64/sdk.py": {
     "sha256": "1238d216ebee2bbd2fe035b8c3b821de8beae40520244d1cd438dfcd0380bcdc"
