@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "pty-marker.h"
 
 static void check(int pass,const char *label){
   if(!pass){dprintf(2,"%s: errno=%d\n",label,errno);_Exit(3);}
@@ -104,7 +105,7 @@ static size_t arrive(int fd,unsigned char *to,size_t most) {
   }
   return got;
 }
-static void terminal(void) {
+static void terminal(const char *mode) {
   int root=open("/dev/ptmx",O_RDWR|O_NOCTTY|O_CLOEXEC);
   check(root>=0,"open private PTY");
   int id=-1, unlock=0;
@@ -117,15 +118,18 @@ static void terminal(void) {
   check(fputs("terminal",f)>=0,"terminal fragment");
   dprintf(1,"fdopen terminal fragment %d\n",current(root));
   check(fputs("\n",f)>=0,"terminal newline");
-  unsigned char bytes_[24];
+  unsigned char bytes_[PTY_MARKER], marker[PTY_MARKER];
   size_t n=arrive(root,bytes_,10);
   check(n==10&&memcmp(bytes_,"terminal\r\n",10)==0,"terminal flushed newline");
   puts("fdopen terminal newline 10");
   int keep=dup(slave);
   check(keep>=0,"keep terminal open across fclose");
   check(fclose(f)==0,"close private terminal");
-  check(write(keep,"END",3)==3,"mark terminal output");
-  check(arrive(root,bytes_,3)==3&&!memcmp(bytes_,"END",3),"nothing behind the newline");
+  if(!strcmp(mode,"extra"))check(write(keep,"ENDjunk",7)==7,"inject extra output");
+  if(!strcmp(mode,"split"))check(write(keep,"END",3)==3&&write(keep,"junk",4)==4,"inject split output");
+  pty_marker(marker);
+  check(write(keep,marker,sizeof marker)==sizeof marker,"mark terminal output");
+  check(arrive(root,bytes_,sizeof marker)==sizeof marker&&!memcmp(bytes_,marker,sizeof marker),"nothing behind the newline");
   check(close(keep)==0,"close terminal slave");
   check(close(root)==0,"close other terminal end");
 }
@@ -148,7 +152,8 @@ int main(int argc,char **argv){
     check(fclose(stdout)==0&&unlink(argv[2])==0,"remove reopen fixture");
     return 0;
   }
+  if(argc==2&&(!strcmp(argv[1],"extra")||!strcmp(argv[1],"split"))){terminal(argv[1]);return 0;}
   check(argc==3,"fixture arguments");
-  stdout_pipe();stdin_pipe();stderr_pipe();default_file(argv[2]);default_fdopen();terminal();
+  stdout_pipe();stdin_pipe();stderr_pipe();default_file(argv[2]);default_fdopen();terminal(argv[1]);
   return 0;
 }

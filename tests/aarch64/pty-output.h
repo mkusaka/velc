@@ -1,15 +1,16 @@
+#include "../default-stdio/pty-marker.h"
 #include <poll.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 /* Last close can discard pending terminal output. Keep a slave open and
- * append a delimiter outside the fixtures' alphabet after the child exits. */
+ * append a fresh delimiter after the child exits. */
 static size_t pty_output(int master, int slave, pid_t child, int *status,
                          char *out, size_t capacity)
 {
-	static const char marker[] = "~END-OF-PTY~!";
-	const size_t len = sizeof marker - 1;
+	unsigned char marker[PTY_MARKER];
+	const size_t len = sizeof marker;
 	struct pollfd fds[] = {{master, POLLIN, 0}, {slave, 0, 0}};
 	size_t have = 0;
 	if (child <= 0 || slave < 0) _exit(98);
@@ -24,6 +25,7 @@ static size_t pty_output(int master, int slave, pid_t child, int *status,
 		if (!ready && child) continue;
 		if (ready <= 0) _exit(98);
 		if (fds[1].revents & POLLOUT) {
+			pty_marker(marker);
 			if (write(slave, marker, len) != (ssize_t)len) _exit(98);
 			fds[1].fd = -1;
 		} else if (!(fds[0].revents & POLLIN)) _exit(98);
