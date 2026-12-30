@@ -302,6 +302,7 @@ unsafe fn unmap(base: usize, n: usize) {
 }
 // Requires the thread not to exist yet, or a completed kernel clear-TID
 // handshake with no pending users. User stacks have mapping length zero.
+#[inline(never)]
 unsafe fn release(p: *mut Thread) {
     // SAFETY: a call from C comes here once. This is the one mapping of a thread that is gone.
     let (base, length) = unsafe { mapping(p, seen::comer()) };
@@ -364,6 +365,8 @@ extern "C" fn __velc_equal(a: *mut u8, b: *mut u8) -> (r: i32)
 }
 
 /// Release a thread that never ran, with the images its creator made.
+#[cold]
+#[inline(never)]
 unsafe fn abandon(p: *mut Thread) {
     unsafe {
         __velc_thread_abandon(p.expose_provenance());

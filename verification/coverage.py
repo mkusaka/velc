@@ -97,6 +97,11 @@ def full_name(raw):
     return ("velc::" if raw.startswith(("memory::", "strings::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
 
 
+# Verified entries whose name in the ABI is not that of the function; the plain name is a weak alias.
+EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::strings::wide::wcscoll_l": "__wcscoll_l",
+            "velc::strings::wide::wcsxfrm_l": "__wcsxfrm_l"}
+
+
 def validate(known):
     groups = load(ROOT / "verification/coverage.json")
     missing = sorted({full_name(a) for g in groups for a in g["anchors"]} - known)
@@ -125,14 +130,17 @@ def validate(known):
             surfaces = [s for s, names in expected.items() if symbol in names]
             # Named entry points are not assigned to weak aliases solely by
             # resolving addresses. Alias metadata is a separate ELF property.
-            direct = [k for k in sorted(known) if k.split("::")[-1] == symbol
+            direct = [k for k in sorted(known) if EXPORTED.get(k, k.split("::")[-1]) == symbol
                       and k.removeprefix("velc::").split("::")[:-1] in
                       (["velc_runtime", "runtime"], ["velc_c", "complex"], ["velc_c", "signal"], ["memory"], ["memory", "extra"],
                        ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"],
-                       ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"],
+                       ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"], ["velc_avl"],
                        ["velc_thread_meta", "reference_disposition"])]
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
+            # The byte entries themselves; their other names are aliases in the ELF.
+            if symbol in ("fgetc", "fputc", "getc", "getc_unlocked", "putc") and f"velc_stdio::streams::{symbol}" in known:
+                direct.append(f"velc_stdio::streams::{symbol}")
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
                 "named_adapter_in_verus": direct, "anchors": anchors,
@@ -153,8 +161,14 @@ def main():
                            ("velc::strings::wide", "wcslen"), ("velc::strings::wide::column_width", "wcswidth"),
                            ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
-                           ("velc_thread_meta::reference_disposition", "pthread_setconcurrency")):
+                           ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
+                           ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
+                           ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
+    for name, symbol in EXPORTED.items():
+        alias = name.split("::")[-1]
+        check(symbols[symbol]["named_adapter_in_verus"] == [name] and not symbols[alias]["named_adapter_in_verus"],
+              f"the verified adapter of {symbol} is not named there alone")
     audit_origins(stage, symbols, records)
     # Loss of one anchor must not be hidden by constant summary counts.
     probe = "velc::strings::verified_find::right_skip"

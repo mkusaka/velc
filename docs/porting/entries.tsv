@@ -289,8 +289,8 @@ __pthread_create	aarch64	thread	code	pthread_create	!pointer-call !system-call v
 __pthread_create	x86_64	thread	code	pthread_create	!pointer-call !system-call velc_thread_unit::create
 __pthread_exit	aarch64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
 __pthread_exit	x86_64	thread	code	pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
-__pthread_join	aarch64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__pthread_join	x86_64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__pthread_join	aarch64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+__pthread_join	x86_64	thread	code	pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 __pthread_key_atfork	aarch64	velc_c	code	-	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __pthread_key_atfork	x86_64	velc_c	code	-	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __pthread_key_create	aarch64	velc_c	code	pthread_key_create	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
@@ -492,8 +492,8 @@ __velc_dec80_near_min_split	x86_64	strtod	code	-	-
 __velc_dec80_radix_seed	x86_64	strtod	code	-	-
 __velc_dec80_short	x86_64	strtod	code	-	-
 __velc_dec80_stage	x86_64	strtod	code	-	scalbnl
-__velc_detach	aarch64	thread	code	pthread_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
-__velc_detach	x86_64	thread	code	pthread_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
+__velc_detach	aarch64	thread	code	pthread_detach thrd_detach	!system-call velc_thread_unit::release
+__velc_detach	x86_64	thread	code	pthread_detach thrd_detach	!system-call velc_thread_unit::release
 __velc_dl_debug_state	aarch64	ldso	code	_dl_debug_state	-
 __velc_dl_debug_state	x86_64	ldso	code	_dl_debug_state	-
 __velc_dl_post	aarch64	dl	code	-	__velc_free
@@ -801,8 +801,8 @@ __velc_threads_enter	aarch64	runtime	code	-	!system-call velc_runtime::runtime::
 __velc_threads_enter	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
-__velc_timejoin	aarch64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__velc_timejoin	x86_64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__velc_timejoin	aarch64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+__velc_timejoin	x86_64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 __velc_timezone_fork_gate	aarch64	process	code	-	-
 __velc_timezone_fork_gate	aarch64	timezone	code	-	!system-call __velc_timezone_lock velc_lock::sleeping::wait
 __velc_timezone_fork_gate	x86_64	process	code	-	-
@@ -827,8 +827,8 @@ __velc_tlsdesc_static	aarch64	ldso	code	-	-
 __velc_tlsdesc_static	x86_64	ldso	code	-	-
 __velc_tm_seconds	aarch64	civil	code	-	-
 __velc_tm_seconds	x86_64	civil	code	-	-
-__velc_tryjoin	aarch64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-__velc_tryjoin	x86_64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+__velc_tryjoin	aarch64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+__velc_tryjoin	x86_64	thread	code	pthread_tryjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 __velc_tsd_destructors	aarch64	thread	code	-	-
 __velc_tsd_destructors	aarch64	velc_thread	code	-	!pointer-call !system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 __velc_tsd_destructors	x86_64	thread	code	-	-
@@ -1402,9 +1402,9 @@ epoll_wait	aarch64	event	code	-	!pointer-call !system-call __errno_location __ve
 epoll_wait	x86_64	event	code	-	epoll_pwait
 erand48	aarch64	velc_c	code	-	velc_os::rng::STATE48
 erand48	x86_64	velc_c	code	-	velc_os::rng::STATE48
-erf	aarch64	erf	code	-	exp
+erf	aarch64	erf	code	-	exp velc_erf::near64::COEFFICIENTS
 erf	x86_64	erf	code	-	velc_erf::tail64
-erfc	aarch64	erf	code	-	exp
+erfc	aarch64	erf	code	-	exp velc_erf::near64::COEFFICIENTS
 erfc	x86_64	erf	code	-	velc_erf::tail64
 erfcf	aarch64	erf	code	-	expf
 erfcf	x86_64	erf	code	-	expf
@@ -2350,7 +2350,7 @@ mbsinit	aarch64	mb	code	-	-
 mbsinit	x86_64	mb	code	-	-
 mbsnrtowcs	aarch64	mb	code	-	velc_mb::multibyte::mbsnrtowcs::OWN velc_mb::multibyte::mbsnrtowcs::{closure#0}
 mbsnrtowcs	x86_64	mb	code	-	velc_mb::multibyte::mbsnrtowcs::OWN velc_mb::multibyte::mbsnrtowcs::{closure#0}
-mbsrtowcs	aarch64	mb	code	-	__errno_location velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
+mbsrtowcs	aarch64	mb	code	-	__errno_location strlen velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL
 mbsrtowcs	x86_64	mb	code	-	__errno_location strlen velc_mb::multibyte::decode velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::run::<false:bool> velc_mb::multibyte::run::<true:bool>
 mbstowcs	aarch64	mb	code	-	mbsrtowcs
 mbstowcs	x86_64	mb	code	-	mbsrtowcs
@@ -2766,8 +2766,8 @@ pthread_condattr_setpshared	aarch64	velc_c	code	-	-
 pthread_condattr_setpshared	x86_64	velc_c	code	-	-
 pthread_create	aarch64	thread	code	__pthread_create	!pointer-call !system-call velc_thread_unit::create
 pthread_create	x86_64	thread	code	__pthread_create	!pointer-call !system-call velc_thread_unit::create
-pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
-pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!pointer-call !system-call velc_thread_unit::finish
+pthread_detach	aarch64	thread	code	__velc_detach thrd_detach	!system-call velc_thread_unit::release
+pthread_detach	x86_64	thread	code	__velc_detach thrd_detach	!system-call velc_thread_unit::release
 pthread_equal	aarch64	thread	code	__velc_equal thrd_equal	-
 pthread_equal	x86_64	thread	code	__velc_equal thrd_equal	-
 pthread_exit	aarch64	thread	code	__pthread_exit	!pointer-call !system-call _Exit __velc_cancel_lease_fork_child __velc_free __velc_robust_cleanup __velc_stdio_thread_end __velc_tls_drop __velc_tsd_destructors __velc_unmap_exit exit velc_lock::sleeping::wait velc_lock::threads::LIST velc_lock::threads::LIVE velc_thread_unit::block velc_thread_unit::cancel_lease::DATA velc_thread_unit::cancel_lease::LOCK velc_thread_unit::exit_task velc_thread_unit::mapping velc_thread_unit::restore
@@ -2788,8 +2788,8 @@ pthread_getschedparam	aarch64	thread_meta	code	-	!system-call _Exit __velc_self 
 pthread_getschedparam	x86_64	thread_meta	code	-	!system-call _Exit __velc_self velc_lock::sleeping::wait
 pthread_getspecific	aarch64	velc_c	code	__velc_tsd_get tss_get	-
 pthread_getspecific	x86_64	velc_c	code	__velc_tsd_get tss_get	-
-pthread_join	aarch64	thread	code	__pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_join	x86_64	thread	code	__pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_join	aarch64	thread	code	__pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+pthread_join	x86_64	thread	code	__pthread_join	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 pthread_key_create	aarch64	velc_c	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 pthread_key_create	x86_64	velc_c	code	__pthread_key_create	!system-call velc_lock::sleeping::wait velc_thread::keys::STATE
 pthread_key_delete	aarch64	velc_c	code	__pthread_key_delete	!system-call velc_lock::sleeping::wait velc_lock::threads::LIST velc_thread::keys::STATE
@@ -2896,10 +2896,10 @@ pthread_spin_unlock	aarch64	thread_sync_extra	code	-	-
 pthread_spin_unlock	x86_64	thread_sync_extra	code	-	-
 pthread_testcancel	aarch64	thread	code	__pthread_testcancel	__velc_cancel_checkpoint
 pthread_testcancel	x86_64	thread	code	__pthread_testcancel	__velc_cancel_checkpoint
-pthread_timedjoin_np	aarch64	thread	code	__velc_timejoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_timedjoin_np	x86_64	thread	code	__velc_timejoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_tryjoin_np	aarch64	thread	code	__velc_tryjoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-pthread_tryjoin_np	x86_64	thread	code	__velc_tryjoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+pthread_timedjoin_np	aarch64	thread	code	__velc_timejoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+pthread_timedjoin_np	x86_64	thread	code	__velc_timejoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+pthread_tryjoin_np	aarch64	thread	code	__velc_tryjoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+pthread_tryjoin_np	x86_64	thread	code	__velc_tryjoin	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 ptrace	aarch64	sysadmin	code	-	!system-call __errno_location
 ptrace	x86_64	sysadmin	code	-	!system-call __errno_location
 ptsname	aarch64	termios	code	-	!system-call __errno_location memcpy velc_termios::PTY_NAME
@@ -3568,14 +3568,14 @@ thrd_create	aarch64	thread	code	-	!pointer-call !system-call velc_thread_unit::c
 thrd_create	x86_64	thread	code	-	!pointer-call !system-call velc_thread_unit::create
 thrd_current	aarch64	thread	code	__velc_self pthread_self	-
 thrd_current	x86_64	thread	code	__velc_self pthread_self	-
-thrd_detach	aarch64	thread	code	__velc_detach pthread_detach	!pointer-call !system-call velc_thread_unit::finish
-thrd_detach	x86_64	thread	code	__velc_detach pthread_detach	!pointer-call !system-call velc_thread_unit::finish
+thrd_detach	aarch64	thread	code	__velc_detach pthread_detach	!system-call velc_thread_unit::release
+thrd_detach	x86_64	thread	code	__velc_detach pthread_detach	!system-call velc_thread_unit::release
 thrd_equal	aarch64	thread	code	__velc_equal pthread_equal	-
 thrd_equal	x86_64	thread	code	__velc_equal pthread_equal	-
 thrd_exit	aarch64	thread	code	-	__pthread_exit
 thrd_exit	x86_64	thread	code	-	__pthread_exit
-thrd_join	aarch64	thread	code	-	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
-thrd_join	x86_64	thread	code	-	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::finish
+thrd_join	aarch64	thread	code	-	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
+thrd_join	x86_64	thread	code	-	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 thrd_sleep	aarch64	thread	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 thrd_sleep	x86_64	thread	code	-	!pointer-call !system-call __velc_cancel_exit __velc_cp_gate
 thrd_yield	aarch64	thread	code	-	!system-call

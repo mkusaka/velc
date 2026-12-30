@@ -46,7 +46,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr",
-    "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr wcscoll wcscoll_l",
+    "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/math.rs": "nan nanf",
@@ -62,7 +62,7 @@ EXPECTED_LINKER_ATTRS = {
                                      "pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
     "crates/velc-confquery/src/standalone.rs": "getpagesize",
     "crates/velc-sysadmin/src/standalone.rs": "issetugid",
-    "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_setconcurrency",
+    "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
     "crates/velc-thread_meta/src/standalone.rs": "pthread_getcpuclockid",
     "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_unlock",
     "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy __pthread_mutex_unlock",
@@ -466,7 +466,7 @@ def inspect(path, data):
                 name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll", "wcscoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
-                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "stpcpy", "wcscoll_l") else "no_mangle"
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "stpcpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
                     raise ValueError(f"unexpected scan marking in {path}: {name}")
             elif first.strip() not in {

@@ -34,7 +34,7 @@ static struct shared *S;
 static const char *program[2], *out_dir;
 static pid_t child[2];
 static int shared_fd;
-static unsigned limit_ms, restarts;
+static unsigned limit_ms, velc_starts, musl_interruptions;
 
 static void fail(const char *what) { fprintf(stderr, "engine: %s: %s\n", what, strerror(errno)); exit(2); }
 static double seconds(void)
@@ -66,6 +66,8 @@ static void set_state(int w, unsigned v)
 }
 static void start(int w)
 {
+	/* Diagnostic reruns also discard all counters of the previous worker. */
+	if (w == VELC) velc_starts++;
 	S->state[w] = ASLEEP;
 	pid_t parent = getpid();
 	if ((child[w] = fork()) < 0) fail("fork");
@@ -125,7 +127,9 @@ static void run_batch(unsigned count, unsigned limit)
 		if (gone) child[w] = 0;
 		stop(w);
 		start(w);
-		at[w] = -1u, restarts++;
+		/* A musl-only timeout on a documented endless input is expected. */
+		if (w == MUSL && (S->result[w][i].flags & DIED || !(S->result[VELC][i].flags & ENDLESS))) musl_interruptions++;
+		at[w] = -1u;
 		S->first[w] = i + 1, S->at[w] = i + 1;
 		if (i + 1 >= count) w++; else set_state(w, WORK);
 	}
@@ -574,7 +578,15 @@ int main(int argc, char **argv)
 		if (fclose(f)) fail("corpus.txt");
 	}
 	/* Let the workers end by themselves, so that one with counters writes them. */
-	for (int w = 0; w < 2; w++) if (child[w]) set_state(w, QUIT), waitpid(child[w], 0, 0), child[w] = 0;
+	for (int w = 0; w < 2; w++) if (child[w]) {
+		int status;
+		set_state(w, QUIT);
+		if (waitpid(child[w], &status, 0) < 0) fail("waitpid");
+		if (!WIFEXITED(status) || WEXITSTATUS(status)) {
+			fprintf(stderr, "engine: %s did not exit cleanly\n", program[w]);
+			return 2;
+		}
+	}
 	FILE *f = open_out("slowest.txt");
 	fprintf(f, "# velc takes %.1f times as long as musl: %.2f ms\n", slowest, slowest_time / 1e6);
 	save_bytes(f, slowest_input, slowest_size), putc('\n', f);
@@ -587,7 +599,8 @@ int main(int argc, char **argv)
 	if (fclose(f)) fail("counters");
 	fclose(findings);
 	printf("{\"executions\": %lu, \"seconds\": %.1f, \"edges\": %u, \"reached\": %u, \"reached_at_start\": %u, \"given\": %zu, \"grown\": %zu, \"corpus\": %zu, "
-		"\"velc_died\": %lu, \"late\": %lu, \"restarts\": %u, \"excluded\": {", executions, spent, S->edges, reached(), at_start, given, grown, corpus.count, died, late, restarts);
+		"\"velc_died\": %lu, \"late\": %lu, \"restarts\": %u, \"musl_interruptions\": %u, \"excluded\": {",
+		executions, spent, S->edges, reached(), at_start, given, grown, corpus.count, died, late, velc_starts - 1, musl_interruptions);
 	for (int i = 0; i < NAMES && S->names[i][0]; i++) printf("%s\"%s\": %lu", i ? ", " : "", S->names[i], excluded[i]);
 	printf("}, \"findings\": {");
 	for (unsigned i = 0; i < key_count; i++) printf("%s\"%s\": %lu", i ? ", " : "", keys[i].key, keys[i].count);
