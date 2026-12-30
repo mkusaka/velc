@@ -1,4 +1,5 @@
 #include "gaps.h"
+#include "../pty-output.h"
 #include <pty.h>
 #include <termios.h>
 char *gets(char *);
@@ -12,25 +13,31 @@ static void child_getpass(void)
 {
 	char *p = getpass("Secret: ");
 	struct termios t;
-	tcgetattr(0, &t);
+	if (tcgetattr(0, &t)) _exit(98);
 	fprintf(stderr, "<%s> errno-ok lflag %d %d %d\n", p ? p : "(null)", !!(t.c_lflag & ECHO), !!(t.c_lflag & ISIG), !!(t.c_iflag & ICRNL));
 	_exit(0);
 }
 static void pass(const char *label, const char *input, size_t n)
 {
 	int m;
-	pid_t pid = forkpty(&m, 0, 0, 0);
+	char name[64];
+	pid_t pid = forkpty(&m, name, 0, 0);
+	if (pid < 0) _exit(98);
 	if (!pid) child_getpass();
 	char out[1000]; size_t have = 0; ssize_t r;
 	while (have < 8 && (r = read(m, out + have, sizeof out - 1 - have)) > 0) have += r;
 	/* Echo is off while the prompt is visible. */
-	struct termios t; tcgetattr(m, &t);
+	struct termios t;
+	if (have < 8 || tcgetattr(m, &t)) _exit(98);
 	printf("%s during %d %d %d %d\n", label, !!(t.c_lflag & ECHO), !!(t.c_lflag & ISIG), !!(t.c_lflag & ICANON), !!(t.c_iflag & INLCR));
-	write(m, input, n);
-	while (have < sizeof out - 1 && (r = read(m, out + have, sizeof out - 1 - have)) > 0) have += r;
+	int slave = open(name, O_RDWR | O_NOCTTY), s;
+	if (slave < 0 || write(m, input, n) != (ssize_t)n) _exit(98);
+	have += pty_output(m, slave, pid, &s, out + have, sizeof out - 1 - have);
+	close(slave);
+	if (WIFEXITED(s) && WEXITSTATUS(s) == 98) _exit(98);
 	out[have] = 0;
 	for (size_t i = 0; i < have; i++) if (out[i] == '\r' || out[i] == '\n') out[i] = '|';
-	int s; waitpid(pid, &s, 0); close(m);
+	close(m);
 	printf("%s: %s status %d\n", label, out, s);
 }
 

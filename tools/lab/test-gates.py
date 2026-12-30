@@ -64,8 +64,8 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
     compare = (bugs / 'check.sh').read_text().split('paste velc.txt musl.txt\n')[1]
     for arch in ('x86_64', 'aarch64'):
         active = [line for line in table.splitlines() if arch == 'aarch64' or 'M27_quad' not in line]
-        ids = re.findall(r'(?:C\(|")(M\d+)', '\n'.join(active))
-        assert len(ids) == (64 if arch == 'aarch64' else 63)
+        ids = re.findall(r'C\((M\d+(?:_\w+)?)\)', '\n'.join(active))
+        assert len(ids) == len(set(ids)) == (66 if arch == 'aarch64' else 65)
         velc = ''.join(f'{i} right\n' for i in ids)
         musl = ''.join(f'{i} wrong signal 11\n' for i in ids)
         def check(v, m):
@@ -76,6 +76,8 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
                                   capture_output=True).returncode
 
         assert not check(velc, musl)
+        assert check(velc.replace('M27_users right\nM27_double', 'M27_double right\nM27_users'), musl)
+        assert check(velc, musl.replace('M106_long', 'M106_double'))
         short = musl.replace('M104 wrong signal 11\n', '')
         assert check(velc, short) and check(velc.replace('M104 right\n', ''), short)
         assert check(velc.replace('M02 right\nM05', 'M05 right\nM02'), musl)

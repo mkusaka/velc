@@ -268,6 +268,25 @@ static int M106_double(void)
 	return stays(strtod("0x1p-1074", 0) == 0x1p-1074) && stays(strtod("0x0.fffffffffffff8p-1022", 0) == DBL_MIN)
 		&& range(strtod("0x1.8p-1076", 0) == 0) && range(strtod("0x0.fffffffffffff4p-1022", 0) == 0x0.fffffffffffffp-1022);
 }
+static int M106_flags(void)
+{
+	fesetround(FE_UPWARD);
+	feclearexcept(FE_ALL_EXCEPT);
+	double x = strtod("0x1.fffffffffffffp-1076", 0);
+	int flags = fetestexcept(FE_ALL_EXCEPT);
+	fesetround(FE_TONEAREST);
+	return x == 0x1p-1074 && flags == (FE_UNDERFLOW | FE_INEXACT);
+}
+static int M106_scan_flags(void)
+{
+	double x = -1;
+	fesetround(FE_UPWARD);
+	feclearexcept(FE_ALL_EXCEPT);
+	int n = sscanf("0x1.fffffffffffffp-1076", "%lf", &x);
+	int flags = fetestexcept(FE_ALL_EXCEPT);
+	fesetround(FE_TONEAREST);
+	return n == 1 && x == 0x1p-1074 && flags == (FE_UNDERFLOW | FE_INEXACT);
+}
 static int M106_long(void)
 {
 	char s[40];
@@ -696,23 +715,26 @@ static int M108_behind(void) { return M108_ends("g:x:1:a,,,\0,b\n", 14, 2); }
 static const struct { const char *name; int (*f)(void); } all[] = {
 #define C(n) {#n, n}
 	C(M02), C(M05), C(M06), C(M19), C(M22), C(M23), C(M25), C(M26), C(M31), C(M32), C(M33), C(M34),
-	C(M27), {"M27", M27_users}, {"M27", M27_double}, {"M27", M27_long},
+	C(M27), C(M27_users), C(M27_double), C(M27_long),
 #if LDBL_MANT_DIG == 113
-	{"M27", M27_quad},
+	C(M27_quad),
 #endif
-	C(M105), {"M105", M105_double}, {"M105", M105_long}, {"M105", M105_wide},
-	C(M106), {"M106", M106_double}, {"M106", M106_long}, {"M106", M106_wide}, C(M107), {"M107", M107_others},
-	C(M36), C(M38), C(M41), {"M41", M41_outside}, C(M43), C(M47), {"M47", M47_line}, C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
+	C(M105), C(M105_double), C(M105_long), C(M105_wide),
+	C(M106), C(M106_double), C(M106_flags), C(M106_scan_flags), C(M106_long), C(M106_wide), C(M107), C(M107_others),
+	C(M36), C(M38), C(M41), C(M41_outside), C(M43), C(M47), C(M47_line), C(M49), C(M51), C(M52), C(M54), C(M55), C(M56),
 	C(M57), C(M64), C(M65), C(M67), C(M72), C(M75), C(M77), C(M79),
-	C(M80), C(M93), C(M99), {"M99", M99_valid}, C(M101), C(M104), C(M108), {"M108", M108_behind},
-	{"M100", M100_repeat}, {"M100", M100_end}, {"M98", M98_0}, {"M98", M98_1}, {"M98", M98_2}, {"M98", M98_3}, {"M98", M98_4}, {"M98", M98_5},
+	C(M80), C(M93), C(M99), C(M99_valid), C(M101), C(M104), C(M108), C(M108_behind),
+	C(M100_repeat), C(M100_end), C(M98_0), C(M98_1), C(M98_2), C(M98_3), C(M98_4), C(M98_5),
 };
 
 int main(int argc, char **argv)
 {
 	setlocale(LC_ALL, "C.UTF-8");
 	for (size_t i = 0; i < sizeof all / sizeof *all; i++) {
-		if (argc > 1 && strcmp(argv[1], all[i].name)) continue;
+		if (argc > 1 && strcmp(argv[1], all[i].name)) {
+			size_t n = strcspn(all[i].name, "_");
+			if (strlen(argv[1]) != n || strncmp(argv[1], all[i].name, n)) continue;
+		}
 		int st;
 		pid_t p = fork();
 		if (p < 0) return 2;

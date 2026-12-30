@@ -81,7 +81,9 @@ the value:
   granted: null, or a block with a value and the right to free it. Only that the C
   program brings back the same `regex_t` is a promise (R1 to R3 in
   [the assumptions](../../docs/assumptions.md));
-- `regfree` frees this block once and leaves a null pointer.
+- the `regfree` entry checks that the slot is null after taking its value.
+  `Owned::free` moves the value out with the block's permission, drops it and
+  releases the empty block. Rust runs the destructors of the arrays.
 
 The memory of the C caller (R4):
 
@@ -107,9 +109,6 @@ What the pinned Verus cannot prove here:
 
 - the slices of a buffer, as above, and the one of the subject that was read:
   `Subject::is_a_slice` proves what it needs;
-- `drop_in_place` in `regfree`, for which vstd has no contract. `Owned::is_a_value`
-  proves what it needs. To move the expression out would be proved code, but
-  copies 352 bytes;
 - that nothing is lost. A right may be dropped in a proof, so a missing `free` is
   no error. That each `Buf` of an expression is dropped once, also when `regcomp`
   fails, is what Rust does with owned values, and `memory.c` tests it;

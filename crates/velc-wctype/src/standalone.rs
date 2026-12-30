@@ -10,11 +10,20 @@ unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
 }
 type Row = (u32, u32, u32, i32, i32);
-// Exhaustively discharge the static table precondition in the compiler.
-// This is a certificate for the actual intervals, independent of the
-// pinned behavior digest. It checks adjacency, which implies pairwise
-// ordering by transitivity. There is no run-time copy, branch or fallback.
-const _: () = {
+type Properties = (u32, i32, i32);
+
+// Adjacent rows need only their last code point. The low byte selects the
+// mask and case deltas shared by all intervals with the same properties.
+struct Table {
+    ends: [u32; table::TABLE.len()],
+    properties: [Properties; 256],
+}
+
+// Certify both the original intervals and the lossless encoding at compile time.
+static PACKED: Table = {
+    let mut ends = [0; table::TABLE.len()];
+    let mut properties = [(0, 0, 0); 256];
+    let mut used = 0;
     let rows = table::TABLE;
     assert!(!rows.is_empty() && rows[0].0 == 0);
     let mut i = 0usize;
@@ -25,10 +34,41 @@ const _: () = {
         assert!(mask <= 0x0fff);
         assert!(lo as i64 + lower as i64 >= 0 && hi as i64 + lower as i64 <= 0x10ffff);
         assert!(lo as i64 + upper as i64 >= 0 && hi as i64 + upper as i64 <= 0x10ffff);
+        let mut key = 0;
+        while key < used {
+            let (m, l, u) = properties[key];
+            if m == mask && l == lower && u == upper {
+                break;
+            }
+            key += 1;
+        }
+        if key == used {
+            properties[key] = (mask, lower, upper);
+            used += 1;
+        }
+        ends[i] = (hi << 8) | key as u32;
         next = hi + 1;
         i += 1;
     }
     assert!(next == 0x110000);
+
+    // A later insertion could overwrite a shared slot. Decode only the finished table.
+    let packed = Table { ends, properties };
+    i = 0;
+    while i < rows.len() {
+        let (lo, hi, mask, lower, upper) = rows[i];
+        let start = if i == 0 {
+            0
+        } else {
+            (packed.ends[i - 1] >> 8) + 1
+        };
+        let end = packed.ends[i];
+        let (m, l, u) = packed.properties[(end & 255) as usize];
+        assert!(start == lo && end >> 8 == hi);
+        assert!(m == mask && l == lower && u == upper);
+        i += 1;
+    }
+    packed
 };
 
 verus! {
@@ -124,51 +164,83 @@ spec fn ordered(t:Seq<Row>)->bool {
     &&& forall|i:int| 0<=i<t.len() ==> (#[trigger] t[i]).0 <= t[i].1
     &&& forall|i:int,j:int| 0<=i<j<t.len() ==> (#[trigger] t[i]).1 < (#[trigger] t[j]).0
 }
-#[allow(clippy::question_mark)]
-fn find(t:&[Row],c:u32)->(r:Option<usize>)
- requires certificate(t@)
- ensures (c<=0x10ffff ==> r.is_some()), match r {
-    Some(i)=>i<t.len() && t@[i as int].0<=c<=t@[i as int].1
-        && 0<=c as int+t@[i as int].3 as int<=0x10ffff
-        && 0<=c as int+t@[i as int].4 as int<=0x10ffff,
-    None=>forall|j:int| 0<=j<t.len() ==> !( (#[trigger] t@[j]).0<=c<=t@[j].1),
- }
+spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
+    Seq::new(ends.len(), |i: int| {
+        let lo = if i == 0 { 0u32 } else { ((ends[i-1] >> 8) + 1) as u32 };
+        let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
+        (lo, ends[i] >> 8, mask, lower, upper)
+    })
+}
+
+#[inline(always)]
+fn unpack(ends: &[u32], properties: &[Properties; 256], i: usize) -> (row: Option<Row>)
+    requires i < ends.len(),
+    ensures row == Some(rows(ends@, properties@)[i as int]),
 {
- proof { certificate_order(t@); }
+    let lo = if i == 0 { 0 } else {
+        let prev = *ends.get(i-1)?;
+        assert(prev >> 8 < u32::MAX) by(bit_vector);
+        (prev >> 8) + 1
+    };
+    let end = *ends.get(i)?;
+    assert(end & 255u32 <= 255u32) by(bit_vector);
+    let (mask, lower, upper) = properties[(end & 255) as usize];
+    Some((lo, end >> 8, mask, lower, upper))
+}
+
+spec fn found(t: Seq<Row>, c: u32, r: Option<(usize, Row)>) -> bool {
+    &&& c<=0x10ffff ==> r.is_some()
+    &&& match r {
+        Some((i,row)) => i<t.len() && row == t[i as int] && row.0<=c<=row.1
+            && 0<=c as int+row.3 as int<=0x10ffff
+            && 0<=c as int+row.4 as int<=0x10ffff,
+        None => forall|j:int| 0<=j<t.len() ==> !( (#[trigger] t[j]).0<=c<=t[j].1),
+    }
+}
+
+fn find(ends: &[u32], properties: &[Properties; 256], c: u32) -> (r: Option<(usize, Row)>)
+ requires certificate(rows(ends@, properties@)),
+ ensures found(rows(ends@, properties@), c, r),
+{
+ let ghost t = rows(ends@, properties@);
+ proof { certificate_order(t); }
  let mut low=0;
- let mut high=t.len();
+ let mut high=ends.len();
  while low<high
- invariant low<=high<=t.len(), certificate(t@), ordered(t@),
-    forall|j:int| 0<=j<low ==> (#[trigger] t@[j]).1 < c,
-    forall|j:int| high<=j<t.len() ==> c < (#[trigger] t@[j]).0,
+ invariant low<=high<=t.len(), certificate(t), ordered(t),
+    t == rows(ends@, properties@), t.len() == ends.len(),
+    forall|j:int| 0<=j<low ==> (#[trigger] t[j]).1 < c,
+    forall|j:int| high<=j<t.len() ==> c < (#[trigger] t[j]).0,
  decreases high-low
  {
     let i=mid(low,high);
-    let Some(row)=t.get(i) else {return None;};
+    let row=unpack(ends, properties, i)?;
     let kind=route(c,row.0,row.1);
     if kind==0 {
-       assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t@[j]).0 by {
-           if i<j {assert(t@[i as int].1<t@[j].0);}
+       assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t[j]).0 by {
+           if i<j {assert(t[i as int].1<t[j].0);}
        }
        high=i;
     } else if kind==2 {
-       assert forall|j:int| 0<=j<=i implies (#[trigger] t@[j]).1<c by {
-           if j<i {assert(t@[j].1<t@[i as int].0);}
+       assert forall|j:int| 0<=j<=i implies (#[trigger] t[j]).1<c by {
+           if j<i {assert(t[j].1<t[i as int].0);}
        }
        low=advance(i,high);
     } else {
-       assert(row_valid(t@[i as int]));
-       return Some(i);
+       assert(row_valid(t[i as int]));
+       return Some((i,row));
     }
  }
  proof {
-     if c<=0x10ffff {no_scalar_gap(t@,low as int,c);}
+     if c<=0x10ffff {no_scalar_gap(t,low as int,c);}
  }
  None
 }
 }
-fn lookup(c: u32) -> Option<&'static Row> {
-    table::TABLE.get(find(table::TABLE, c)?)
+// All the class predicates and case mappings use the same interval search.
+#[inline(never)]
+fn lookup(c: u32) -> Option<Row> {
+    find(&PACKED.ends, &PACKED.properties, c).map(|(_, row)| row)
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn btowc(c: i32) -> u32 {

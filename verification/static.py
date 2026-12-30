@@ -115,9 +115,10 @@ units = {
     "lgammar": (1, {"":"lgammar_quadrant"}),
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
-    "wctype": (34, {"": "route advance mid btow wtob bit shifted direction find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+    "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (57, {
+        "": "regfree",
         "buffer": "Range::between Range::of Stack::rebase Stack::push Stack::pop",
         "bounds": "window char_advance regex_range accum take_result_len gap child wins",
         "capture": "begin finish extent at_boundary checked slot publish",
@@ -125,7 +126,7 @@ units = {
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
         "room": "Room::new Room::set put inside copy cut",
     }),
-    "strtod": (260, {"limbs": "divide_step double_step halve_step", "float_parse": "space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window space digit limb append_split append_words divide_word_five divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter fifth_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (83, {
         "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
@@ -947,6 +948,7 @@ def check_file(owner, path, prefix):
                        "stdlib": "getsubopt rand_r", "math": "nan nanf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
+            "regex": {"standalone": "regfree"}.get(path.stem, ""),
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",

@@ -55,6 +55,7 @@ HARNESSES = {
     "scan": "scanner::window",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
+    "strtod": "scaled::quarters",
     "sysadmin": "all secure",
     "tmpfile": "file_or_directory",
     "termios": "all attributes speeds",
@@ -219,6 +220,7 @@ ROWS = [
     ("net_unit", "sockets.rs", "if !checks::only_flags(flags) {\n        return errno(checks::EINVAL) as c_int;\n    }", "", "accept_with_flags"),
     ("tmpfile", "standalone.rs", "raw(84, p as usize, 0, 0)", "raw(87, p as usize, 0, 0)", "file_or_directory"),
     ("procfd", "standalone.rs", "if r < 0 { r } else { priority(r) }", "priority(r)", "priority_from_kernel"),
+    ("strtod", "scaled.rs", "let carried = kept >> bits;", "let carried = 0u128;", "scaled::quarters"),
     ("vector", "vector.rs", "Dispatch::Position => ret(positional(296, fd, iov, count, offset, 0))",
      "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags"),
 ]
@@ -343,6 +345,9 @@ def main():
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
+    for unit, _, _, _, harness in ROWS:
+        if harness not in HARNESSES.get(unit, "").split():
+            raise SystemExit(f"wrong version has no default harness: {unit}::{harness}")
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
     version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True, check=True).stdout
     if VERSION not in version:

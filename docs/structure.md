@@ -9,7 +9,7 @@ the decision; the moves follow it step by step. The tables are in
 * `public-calls.tsv` has the functions that call another public name, each with its file: as musl does, or until their unit moves;
 * `crates.tsv` says which crates each crate may use, and the order of the modules of `velc-thread`.
 
-`tools/structure/map.py check DIR` reads both, the source, and the unit objects in `DIR`. Every build for
+`tools/structure/map.py check DIR` reads these tables, the source, and the unit objects in `DIR`. Every build for
 x86-64 (`tools/build.sh`) and the group `verify` for AArch64 (`tools/aarch64/check.sh`) run it. It fails if
 
 * something has no crate or two, or a row names something that does not exist;
@@ -103,21 +103,22 @@ It must not become the place for whatever is left. A unit goes there only with a
    body of `aligned_alloc` into `memalign`, which then goes past the `aligned_alloc` of a program.
 2. **Copies that the compiler makes** (`memcpy`, `memset`, ...). A program's own `memcpy` is used by libc, as
    in musl.
-3. **19 hooks**, the `hook` rows. 16 are private: a lower crate has an empty weak function and a higher one
-   the real one, such as `exit` and the flush of streams. An import would load stdio into every program. musl
-   does the same. No other hook may be added without a row. The other three, `dlopen`, `dladdr` and
+3. **Hooks**, listed in the `hook` rows of `assignment.tsv`. A private hook has a weak fallback that a strong definition can replace.
+   For instance, `exit` uses a hook to flush streams. An import would load stdio into every program. musl
+   does the same. No other hook may be added without a row. The public hooks, `dlopen`, `dladdr` and
    `dl_iterate_phdr`, have a small version in `libc.a`.
-4. **33 public data names** (`stdin`, `environ`, `optind`, ...). They stand with their state, because an alias
+4. **Public data names** (`stdin`, `environ`, `optind`, ...). They stand with their state, because an alias
    cannot point into another object.
 5. **Names between assembly and Rust**, and the entries of `velc-ldso`, which is not in `libc.a`.
 
 ### Entries
 
 * One crate `velc-c`, one file for each C header, one function for each name.
-* Of 1,657 names in the proof map, 1,483 have their entry outside `verus!` on AArch64 and 1,435 on x86-64. The
-  way in is used in `velc-c/src/wchar.rs`: `#[verifier::assume_unsupported_attributes]` lets Verus
+* The [proof map](porting/proof-map.tsv) marks ordinary Rust entries for each target. The
+  [summary](porting/proof-summary.md) counts entries where that is the only safety gap.
+  `velc-c/src/wchar.rs` shows how to bring an entry into `verus!`: `#[verifier::assume_unsupported_attributes]` lets Verus
   take `#[unsafe(no_mangle)]`, and the entry has the `requires` of the function that it calls, about the pointers
-  of the C caller. That function lends them (`Room`, `Text`).
+  of the C caller. In `velc-bytes/src/wmem.rs`, `wmemchr` and `wmemcmp` use `show` to borrow `Cells` for those reads.
 * So an entry moves in two commits: first as ordinary Rust with the move, then into `verus!` with its
   contract. The second needs that the Rust function has a contract; for the others the entry stays outside,
   and the proof map shows it.

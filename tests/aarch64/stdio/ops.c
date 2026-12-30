@@ -18,6 +18,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wchar.h>
+#include "../pty-output.h"
 
 static unsigned long long state;
 static unsigned rnd(unsigned n)
@@ -418,11 +419,15 @@ static void standard(unsigned seed, const char *dir)
 	if (output) {
 		static char all[1 << 17];
 		size_t got = 0;
-		ssize_t r;
-		close(pair[1]);
-		if (output == 1) waitpid(child, &status, 0);
-		while ((r = read(pair[0], all + got, sizeof all - got)) > 0) got += r;
-		if (output == 2) waitpid(child, &status, 0);
+		if (output == 2) {
+			got = pty_output(pair[0], pair[1], child, &status, all, sizeof all);
+			close(pair[1]);
+		} else {
+			ssize_t r;
+			close(pair[1]);
+			waitpid(child, &status, 0);
+			while ((r = read(pair[0], all + got, sizeof all - got)) > 0) got += r;
+		}
 		close(pair[0]);
 		SAY("output %zu %lx\n", got, hash(all, got));
 	} else waitpid(child, &status, 0);
@@ -447,6 +452,7 @@ int main(int argc, char **argv)
 		rnd(2);
 		if (i % 4 == 3) standard(i, argv[3]);
 		else sequence(i, argv[3]);
+		SAY("done %u\n", i);
 		flush();
 	}
 	return 0;

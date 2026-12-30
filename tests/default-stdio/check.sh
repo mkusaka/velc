@@ -21,6 +21,11 @@ readelf -lW owned | grep -F "Requesting program interpreter: $core/libc.so]" >/d
 grep -F 'libvelc.a(stdio-' velc.map >/dev/null
 for k in ref velc owned; do
   timeout 20 env -i LC_ALL=C "./$k" fixture "$out/file-$k" >"$k.fixture" 2>"$k.fixture.err"
+  for mode in extra split; do
+    rc=0; timeout 20 env -i LC_ALL=C "./$k" "$mode" >"$k.$mode" 2>"$k.$mode.err" || rc=$?
+    test "$rc" = 3
+    grep -q '^nothing behind the newline:' "$k.$mode.err"
+  done
   timeout 20 env -i LC_ALL=C "./$k" reopen "$out/reopen-$k" >"$k.reopen" 2>"$k.reopen.err"
   timeout 20 env -i LC_ALL=C "./$k" normal >"$k.normal" 2>"$k.normal.err"
   rc=0; timeout 20 env -i LC_ALL=C "./$k" immediate >"$k.immediate" 2>"$k.immediate.err" || rc=$?

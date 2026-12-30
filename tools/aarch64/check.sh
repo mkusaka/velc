@@ -91,7 +91,7 @@ for group in "${groups[@]}"; do
         sha256sum "$lib/libc.a" "$lib/libc.so" || failed=1 ;;
     maps)
         # Offline: refs.sh fetched the crates of its parser.
-        suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py && python3 tests/contracts/table.py --check'
+        suite ledger env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 tools/ledger/ledger.py --check && python3 tools/ledger/test.py && python3 tests/contracts/test_table.py && python3 tests/contracts/table.py --check'
         # The same places as rustc finds, with its own parser.
         suite crosscheck env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'rm -f "$1/found.json"; python3 tools/ledger/ledger.py --check --json "$1/rows.json" >/dev/null &&
             python3 tools/ledger/crosscheck.py "$1/rows.json" "$2" "$(uname -m)" "$1/found.json" "$3"' crosscheck "$work/ledger" "$verus" "$jobs"

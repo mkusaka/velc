@@ -6,9 +6,9 @@ src=crates/velc-bytes/src/scale.rs
 opts=(--no-cheating --output-json --crate-name velc_scale --crate-type lib --edition 2024)
 for unit in quiet32 quiet64 quiet80;do
     case "$unit" in
-        quiet32) pat='s/(0xffu32 << 23) | (1u32 << 22)/(0xffu32 << 23) | 1u32/g' ;;
-        quiet64) pat='s/(0x7ffu64 << 52) | (1u64 << 51)/(0x7ffu64 << 52)/g' ;;
-        quiet80) pat='s/(1u64 << 63)|(1u64 << 62)/(1u64 << 62)/g' ;;
+        quiet32) old='(0xffu32 << 23) | (1u32 << 22)'; new='(0xffu32 << 23) | 1u32' ;;
+        quiet64) old='(0x7ffu64 << 52) | (1u64 << 51)'; new='(0x7ffu64 << 52)' ;;
+        quiet80) old='(1u64 << 63)|(1u64 << 62)'; new='(1u64 << 62)' ;;
     esac
     # Verify just the bit proof: the separate const to_bits check can fail with E0080.
     {
@@ -18,8 +18,15 @@ for unit in quiet32 quiet64 quiet80;do
         echo '}'
     } >"$d/good.rs"
     verus "${opts[@]}" "$d/good.rs" >"$d/good.json"
-    sed "$pat" "$d/good.rs" >"$d/bad.rs"
-    if cmp -s "$d/good.rs" "$d/bad.rs";then exit 1;fi
+    python3 -E - "$d" "$old" "$new" <<'PY'
+import pathlib, re, sys
+d, old, new = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+good = (d / 'good.rs').read_text()
+if good.count(old) != 2 or not re.search(r'^ *let ([rm])=' + re.escape(old) +
+        r';.*?\n *by\(bit_vector\) requires \1==' + re.escape(old) + ';', good, re.M | re.S):
+    sys.exit('expected one assignment and its proof premise')
+(d / 'bad.rs').write_text(good.replace(old, new))
+PY
     if verus "${opts[@]}" "$d/bad.rs" >"$d/bad.json" 2>"$d/bad.log";then
         echo "NaN mutant verified: $unit" >&2;exit 1
     fi

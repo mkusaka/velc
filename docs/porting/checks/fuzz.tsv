@@ -432,7 +432,6 @@ crates/velc-regex/src/matching.rs:submatches	fuzz	tests/fuzz regex	ok	aarch64 8/
 crates/velc-regex/src/object.rs:Blank::count	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
 crates/velc-regex/src/object.rs:Blank::fill	fuzz	tests/fuzz regex	ok	aarch64 1/4 regions
 crates/velc-regex/src/object.rs:Blank::new	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
-crates/velc-regex/src/object.rs:Owned::at	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
 crates/velc-regex/src/object.rs:Owned::free	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
 crates/velc-regex/src/object.rs:Owned::take	fuzz	tests/fuzz regex	ok	aarch64 1/2 regions
 crates/velc-regex/src/object.rs:fields	fuzz	tests/fuzz regex	ok	aarch64 1/1 regions
