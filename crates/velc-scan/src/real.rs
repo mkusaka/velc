@@ -27,9 +27,13 @@ unsafe extern "C" {
 }
 
 verus! {
-/// More significant digits than any number halfway between two values of
-/// binary64 has, which is 768. One digit stands for all others. Longer items
-/// for long double continue in limbs, like in musl.
+/// Binary64 midpoints need at most 768 significant digits. The x87 guard
+/// also compares distances of multiples of 2^-65 ulp at 0.5 and 1.5 ulp.
+/// Those boundaries end by decimal place 1074+65, after 323 leading zeros.
+/// Only then can one sticky digit stand for the rest.
+#[cfg(target_arch = "x86_64")]
+const DIGITS:usize=816;
+#[cfg(target_arch = "aarch64")]
 const DIGITS:usize=800;
 /// Limbs of nine digits in the ring of the conversion.
 const LIMBS:usize=2048;

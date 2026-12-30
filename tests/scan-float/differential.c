@@ -16,7 +16,9 @@ static int scan(const char *s, const char *f, ...) {
   return r;
 }
 int main(void) {
-  static const char *input[]={"", " ", "0", "123", "+", ".", "-.", " \\xyz", "20e", "20E+", "20e-x", "20e+-", "1e1+", "23.2x", "1..1", " 1.25 ",
+  static const char *input[]={
+#include "guards.h"
+    "", " ", "0", "123", "+", ".", "-.", " \\xyz", "20e", "20E+", "20e-x", "20e+-", "1e1+", "23.2x", "1..1", " 1.25 ",
     "0x", "0x.", "0xP0", "0x1p", "0x1p-", "0x1p8", "0x1e", "0x.2", "0xa.fe+", "0x1p+500000", "-0x1p-500000", "-0x1p-149", "0x3p-1075", "1e999999", "-1e-999999",
     "1e-40", "1e-320", "-0.0000", "1.00000001", "1.00000000000000001", "0x1.000001p0", "0x1.00000000000008p0", "1.1754942e-38", "3.4028236e38", "1.7976931348623159e308",
     "Inf", "i", "in", "inf!", "infi", "infinit", "infinitY?", "-INF", "+InFiN", "NaN", "0x1p128", "-0x1p128", "0x1.000001p128", "0x1.0000001p128", "0x1p1024", "0x0.8p1025",
@@ -44,6 +46,10 @@ int main(void) {
       else if(z==1) r=scan(s,fmt[j][z],&val.d,&used);
       else r=scan(s,fmt[j][z],&used);
       const int flags=fetestexcept(FE_ALL_EXCEPT),e=errno;
+      if(k<3 && m==0 && j==0 && z==1) {
+        uint64_t want=UINT64_C(0x8000000000000001)+(k==2);
+        if(r!=1 || used!=(int)strlen(s) || val.b!=want || e!=91 || flags!=FE_INEXACT) return 4;
+      }
       struct Record { int row,mode,width,kind,r,used,e,flags;uint64_t bits;} record={(int)k,(int)m,(int)j,z,r,used,e,flags,val.b};
       if (write(1,&record,sizeof(record))!=(ssize_t)sizeof(record)) return 3;
     }
