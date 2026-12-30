@@ -25,6 +25,15 @@ static void fill(wchar_t *d,unsigned n){for(unsigned i=0;i<n;i++)d[i]=val[rn(siz
 static void snapshot(const wchar_t *p,unsigned n){for(unsigned i=0;i<n;i++)o((uint64_t)p[i]);}
 int main(void){
  wchar_t *ea=guard(),*ex=guard(),*ed=guard();
+ for(unsigned n=1000;n<=1023;n++){
+  wchar_t *a=ea-n-1,*x=ex-n-1;
+  for(unsigned i=0;i<n;i++)a[i]=x[i]=INT_MIN;
+  a[n]=x[n]=0;
+  if(wcslen(a)!=n||wcschr(a,0)!=a+n||wcschr(a,1)||wcscmp(a,x))return 31;
+  a[n-1]=1;
+  if(wcschr(a,1)!=a+n-1||wcscmp(a,x)<=0||wcscmp(x,a)>=0)return 32;
+  count++;
+ }
  for(unsigned j=0;j<18000;j++){
   unsigned n=rn(33),m=rn(18);wchar_t *a=ea-n-1,*x=ex-m-1;fill(a,n);fill(x,m);
   if(j%3==0&&m<=n){unsigned k=rn(n-m+1);for(unsigned i=0;i<m;i++)a[k+i]=x[i];}

@@ -3567,7 +3567,21 @@
   },
   {
     "symbols": [
-      "wcslen",
+      "wcslen"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::wcslen",
+      "strings::wide::forward",
+      "strings::wide::width",
+      "strings::wide::length"
+    ],
+    "property": "Index of the first NUL in wide words.",
+    "trust": "Caller-owned word view and raw reads.",
+    "remaining": "Prove the word-view bridge and address/provenance."
+  },
+  {
+    "symbols": [
       "wcsnlen"
     ],
     "classification": "checked-logic",
@@ -3581,7 +3595,22 @@
   },
   {
     "symbols": [
-      "wcscmp",
+      "wcscmp"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::wcscmp",
+      "strings::wide::cmp",
+      "strings::wide::order",
+      "strings::wide::compare",
+      "strings::wide::no_earlier_stop"
+    ],
+    "property": "The signed result equals the order at the first unequal wchar or NUL. Wide words are signed on x86-64 and unsigned on AArch64.",
+    "trust": "Raw word views, reads and caller extents.",
+    "remaining": "Connect to the exact C object representation."
+  },
+  {
+    "symbols": [
       "wcsncmp"
     ],
     "classification": "checked-logic",
@@ -3591,13 +3620,28 @@
       "strings::wide::compare",
       "strings::wide::no_earlier_stop"
     ],
-    "property": "Signed first unequal wide word and comparison outcome. The actual returned signed order equals the order at the unique stopping position (first unequal wchar, NUL, or bound).",
+    "property": "The signed result equals the order at the unique stopping position (first unequal wchar, NUL, or bound). Wide words are signed on x86-64 and unsigned on AArch64.",
     "trust": "Raw word views, reads and caller extents.",
     "remaining": "Connect to the exact C object representation."
   },
   {
     "symbols": [
-      "wcschr",
+      "wcschr"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::wcschr",
+      "strings::wide::forward",
+      "strings::wide::search",
+      "strings::wide::find",
+      "strings::wide::ptr"
+    ],
+    "property": "First occurrence or absence, including a NUL key. The pointer offset and provenance follow from the pinned with_addr primitive.",
+    "trust": "Raw view, reads and pointer result materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
+    "remaining": "Connect the proved address and provenance to the C pointer representation and the caller's live object."
+  },
+  {
+    "symbols": [
       "wcsrchr"
     ],
     "classification": "checked-logic",
@@ -3606,9 +3650,9 @@
       "strings::wide::find",
       "strings::wide::ptr"
     ],
-    "property": "First or last occurrence and absence decision. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
+    "property": "Last occurrence or absence, including a NUL key. The pointer offset and provenance follow from the pinned with_addr primitive.",
     "trust": "Raw view, reads and pointer result materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Prove return pointer provenance."
+    "remaining": "Connect the proved address and provenance to the C pointer representation and the caller's live object."
   },
   {
     "symbols": [

@@ -381,8 +381,8 @@ PYSCAN
             bash tests/file-scan-float/upstream.sh "$core" "$MUSL_PREFIX" "$VELC_REFS/libc-test"
             ;;
         wide)
-            test "$(tail -c8 "$out/velc.stdout" | od -An -tu8 | tr -d '[:space:]')" = 268854
-            echo 'PASS wide: 268854 checked observations' ;;
+            test "$(tail -c8 "$out/velc.stdout" | od -An -tu8 | tr -d '[:space:]')" = 268878
+            echo 'PASS wide: 268878 checked observations' ;;
         fenv)
             grep -Fxq 'fenvdiff 393216 states digest 8a2264d401d36399' "$out/velc.stdout" ;;
         decomp)
