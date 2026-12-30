@@ -334,6 +334,7 @@ impl Spec {
     #[inline(always)]
     fn field(&self,out:&mut Out<'_>,prefix:&[u8],fill:usize,zeros:usize,digits:&[u8],pad:usize)->(r:Res)
         requires
+            zeros<=MAX,
             pad==if self.width>prefix.len()+fill+zeros+digits.len() {self.width-prefix.len()-fill-zeros-digits.len()} else {0},
         ensures r.is_ok() ==>
             final(out).text()==old(out).text()+justified(self.flags&LEFT!=0,self.width as int,
@@ -342,8 +343,14 @@ impl Spec {
         if self.flags&LEFT==0 {out.repeat(b' ',pad)?;}
         out.bytes(prefix)?;
         out.repeat(b'0',fill)?;
-        out.repeat(b'0',zeros)?;
-        out.bytes(digits)?;
+        // For zero, musl sends the whole precision as padding in one stream piece.
+        if zeros!=0 && digits.len()==1 && digits[0]==b'0' && out.is_stream() {
+            out.repeat(b'0',zeros+1)?;
+            assert(spread(b'0',zeros+1)=~=spread(b'0',zeros as int)+wide(digits@));
+        } else {
+            out.repeat(b'0',zeros)?;
+            out.bytes(digits)?;
+        }
         if self.flags&LEFT!=0 {out.repeat(b' ',pad)?;}
         proof {
             let body=wide(prefix@)+spread(b'0',fill+zeros)+wide(digits@);
