@@ -122,6 +122,13 @@ def main():
                     bad.append(f"wrong special unlock linkage for {name}")
                 count += 1
 
+            # The first question has no earlier names to compress against.
+            query = {name: linked(name).split() for name in ("res_mkquery", "dn_comp")}
+            for symbol in ("res_mkquery", "dn_comp"):
+                if {name for name, shown in query.items() if symbol in shown} != {symbol}:
+                    bad.append(f"wrong separate linkage of {symbol}")
+            count += len(query)
+
             # Sharing the host buffer retry loop must not pull in the opposite lookup.
             roots = ("getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
                      "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")
