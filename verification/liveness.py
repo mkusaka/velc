@@ -26,7 +26,7 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10}
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -64,6 +64,10 @@ ROWS = [
      "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
     # A thread that owes a wakeup may never run.
     ("crowd", f"{HERE}/crowd.rs", ".and(wake().weak_fairness(()))", ""),
+    # Demand may stay unserved, a callback may never finish, or its wake is lost.
+    ("once", f"{HERE}/once.rs", ".and(start().weak_fairness(()))", ""),
+    ("once", f"{HERE}/once.rs", ".and(end(true).weak_fairness(()))", ""),
+    ("once", f"{HERE}/once.rs", ".and(wake().weak_fairness(()))", ""),
     # The owner looks at the mark only.
     ("mutex", "crates/velc-wait/src/mutex_steps.rs", "if a.mark || !a.sure { 1nat }", "if a.mark { 1nat }"),
     # A thread sleeps although the word has no mark.
