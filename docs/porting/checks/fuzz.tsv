@@ -1079,8 +1079,6 @@ crates/velc-stdio/src/streams.rs:File::has	fuzz	tests/fuzz scanf	ok	aarch64 1/1 
 crates/velc-stdio/src/streams.rs:File::has	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::new	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::new	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
-crates/velc-stdio/src/streams.rs:File::next_byte	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
-crates/velc-stdio/src/streams.rs:File::next_byte	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::note	fuzz	tests/fuzz stream	ok	aarch64 3/3 regions
 crates/velc-stdio/src/streams.rs:File::pending	fuzz	tests/fuzz scanf	ok	aarch64 1/1 regions
 crates/velc-stdio/src/streams.rs:File::pending	fuzz	tests/fuzz stream	ok	aarch64 1/1 regions

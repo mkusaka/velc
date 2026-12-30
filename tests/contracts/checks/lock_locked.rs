@@ -9,7 +9,7 @@ check!(locked_state, 5000, |d| {
     let a = d.number();
     let one = Locked::new(Pair(a, !a));
     ensure!(!one.lock.held());
-    // The pair is local, with no other user even if a thread starts.
+    // Exercise open_alone through if_alone on a pair that nobody else can access.
     let Some(mut leaf) = (unsafe { one.if_alone() }) else { return Outcome::Bad(line!()) };
     ensure!(!one.lock.held() && leaf.seat.is_none());
     ensure!(leaf.state_mut().0 == a);
