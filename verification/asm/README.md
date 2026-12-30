@@ -423,6 +423,44 @@ The AArch64 wrong store and wrong argument each affect capture and resume.
 The same wrong bytes must fail the DSO hash, and a changed linked displacement
 in either entry must fail branch resolution before hashing.
 
+## Detached thread unmap and exit
+
+```sh
+python3 verification/asm/unmap_exit.py ARCH ARCHIVE DSO --z3 "$VERUS_DIR/z3"
+```
+
+Checks the 65-byte x86-64 and 84-byte AArch64 `__velc_unmap_exit` and the
+interior `__unmapself` entry in each archive and linked interpreter. The
+musl 1.2.6 references are `src/thread/{x86_64,aarch64}/__unmapself.s`.
+Velc adds a prefix before the reference's direct leaf:
+
+| Operation | x86-64 | AArch64 |
+|---|---|---|
+| Save the input ranges | `mov r8,rdi`; `mov r9,rsi`; `mov r10,rdx`; `mov rsi,rcx` | `mov x9,x0`; `mov x10,x1`; `mov x11,x2`; `mov x12,x3` |
+| Disable clear-tid | `xor edi,edi`; `mov eax,218`; `syscall`; `test rax,rax`; `js exit` | `mov x0,#0`; `mov x8,#96`; `svc #0`; `tbnz x0,#63,exit` |
+| Optional auxiliary unmap | `test rsi,rsi`; `jz record`; `mov rdi,r10`; `mov eax,11`; `syscall` | `cbz x12,record`; `mov x0,x11`; `mov x1,x12`; `mov x8,#215`; `svc #0` |
+| Restore record range | `mov rdi,r8`; `mov rsi,r9` | `mov x0,x9`; `mov x1,x10` |
+
+At `__unmapself`, x86-64 matches musl's `mov eax,11; syscall; xor rdi,rdi;
+mov eax,60; syscall`, except using EDI instead of RDI in XOR
+(both zero RDI), and adds `ud2` after exit. AArch64 matches
+`mov x8,#215; svc #0; mov x8,#93; svc #0` but inserts `mov x0,#0` before
+setting the exit syscall number and adds a terminal `brk #1`. Musl AArch64
+uses the raw unmap result as the exit argument; velc explicitly uses zero.
+
+There are no user loads, stores, stack changes, calls or returns in either
+leaf, even after an unmap failure. The checked operands leave callee-saved
+registers untouched; x86 flags and RCX/R11 are clobbered. The AArch64
+instructions do not change NZCV before kernel boundaries. There is no
+cancellation window. Queries cover all clear-tid syscall results and
+auxiliary lengths: a negative result skips both unmaps, a zero auxiliary
+length skips only that unmap, and the direct entry reaches the record
+unmap independently of the clear-tid result. The kernel's preservation
+of the scratch argument registers, signal blocking, ownership, the input
+mapping ranges, and effects of the system calls themselves are premises.
+Wrong branch displacements and unmap number must give SAT and fail the byte
+pin; moving the actual private-entry symbol gives SAT with bytes unchanged.
+
 ## Shipped startup objects
 
 ```sh
