@@ -346,6 +346,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::extended::strstr",
+      "strings::verified_find::first_start",
+      "strings::verified_find::short_length",
+      "strings::verified_find::short_string",
+      "strings::verified_find::long_string",
       "strings::verified_find::critical",
       "strings::verified_find::matches",
       "strings::verified_find::match_charge",
