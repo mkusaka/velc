@@ -78,7 +78,7 @@ verus! {
 extern "C" fn mtx_unlock(p: *mut Mutex, held: Tracked<super::normal::Held>, other: Tracked<Option<&super::normal::Last>>, comer: Tracked<super::Comer>) -> (r: i32)
     requires super::came(comer@), super::normal::access(p, Ok(held@), other@),
         super::normal::allowed(Ok(held@), comer@.body, &super::normal::room(Ok(held@), other@).value()),
-    ensures r == 0 || r == 2, other@ is None ==> r == 0,
+    ensures r == 0 || r == 2, super::normal::room(Ok(held@), other@).value().kind == 0 ==> r == 0,
 {
     let Tracked(h) = held;
     result(super::__pthread_mutex_unlock(p, Tracked(Ok(h)), other, comer), false, false)
