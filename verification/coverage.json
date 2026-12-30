@@ -8196,7 +8196,7 @@
       "mntent::escaped",
       "mntent::advance"
     ],
-    "property": "Verified field windows and exact octal/backslash unit decoding, with bounded in-place cursor progress.",
+    "property": "Verified four field windows from the first non-space to the first separator or end, and exact octal/backslash unit decoding, with bounded in-place cursor progress.",
     "trust": "C FILE and caller storage, existing native scanf numeric/line discard and raw pointers; process-default getter follows global scratch ownership.",
     "remaining": "No complete FILE state or cross-call buffer proof."
   },
@@ -8211,9 +8211,9 @@
       "mntent::prefix",
       "mntent::locate"
     ],
-    "property": "Verified successful option offset starts a comma-delimited field and matches the requested key.",
+    "property": "Verified the first key match at the start or after a comma followed by end, comma or equals, and null exactly when no such match exists.",
     "trust": "Live C strings and C pointer provenance.",
-    "remaining": "Prove global search completeness and raw ABI lifetime."
+    "remaining": "The caller must lend the options field and both strings through their terminators."
   },
   {
     "symbols": [
