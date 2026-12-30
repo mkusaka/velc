@@ -87,6 +87,7 @@ pub open spec fn hit(b: Seq<u8>, names: Map<int, &Cells<u8>>, lengths: Seq<int>,
 /// The caller lends the writable option string and separate cursor and output slots,
 /// and shares the null-terminated key table and its (possibly repeated) strings.
 #[inline]
+#[allow(clippy::too_many_arguments)] // Six arguments carry only erased proofs of the caller's loans.
 pub unsafe fn getsubopt(
     opt: &mut *mut u8, keys: *const *mut u8, value: *mut *mut u8,
     Tracked(out): Tracked<&mut PointsTo<*mut u8>>,
