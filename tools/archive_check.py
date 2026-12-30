@@ -96,6 +96,12 @@ NEEDS = {
     "__velc_stdio_fork_gate": (*STREAMS, "fclose", "system", "pclose"),
     # A stream that the thread has by flockfile. The list is in the record of the thread.
     "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),
+    "__velc_tsd_destructors": ("__pthread_key_create", "pthread_key_create", "tss_create"),
+    # Condition waits reacquire the mutex. Even a nonrobust recursive mutex can enter the list.
+    "__velc_robust_cleanup": ("pthread_mutex_lock", "pthread_mutex_timedlock", "pthread_mutex_trylock",
+                              "__pthread_mutex_lock", "__pthread_mutex_timedlock", "__pthread_mutex_trylock",
+                              "mtx_lock", "mtx_timedlock", "mtx_trylock", "pthread_cond_wait", "pthread_cond_timedwait",
+                              "__pthread_cond_timedwait", "cnd_wait", "cnd_timedwait"),
     "__velc_aio_close": ("aio_read", "aio_write", "aio_fsync", "lio_listio"),
     "__gettextdomain": ("textdomain",),
     "__velc_gettext_fork_gate": ("textdomain", "bindtextdomain", "dcngettext", "gettext"),

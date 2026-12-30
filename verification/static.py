@@ -151,8 +151,8 @@ units = {
     "spawn": (63, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result " + SPAWN_ENTRIES,
                     "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
-    "thread_unit": (44, {"cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
-    "wait": (174, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get lock keeps unlock", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim release_word consistency consistent_word object_from_node boundary_offset tell depart unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor"}),
+    "thread_unit": (45, {"": "reclaim_range", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
+    "wait": (186, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_unlock"}),
     "thread_sync_extra": (77, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
     "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
@@ -312,7 +312,7 @@ units = {
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
     ("base", "errno"): 1,
-    ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 7, ("lock", "vm"): 1, ("lock", "seen"): 1,
+    ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 6, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("thread", "rwlock"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 6,
     ("base", "heap"): 1, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
@@ -547,7 +547,7 @@ crate_words = {
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
-    "velc-thread/src/keys.rs": {"verifier::external_body": 5, "unsafe": 10, "extern": 1, "asm!": 1},
+    "velc-thread/src/keys.rs": {"verifier::external_body": 5, "unsafe": 11, "extern": 2, "asm!": 1, "global_asm!": 1, "no_mangle": 1},
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
@@ -559,7 +559,7 @@ crate_words = {
     "velc-c/src/signal.rs": {"unsafe": 69, "extern": 31, "no_mangle": 31, "global_asm!": 1, "verifier::assume_unsupported_attributes": 2},
     "velc-thread/src/rwlock.rs": {"unsafe": 11, "verifier::external_body": 4, "assume_new": 2,
                                  "verifier::exec_allows_no_decreases_clause": 2, "asm!": 1},
-    "velc-c/src/pthread.rs": {"unsafe": 88, "extern": 57, "no_mangle": 57, "global_asm!": 3, "link_section": 11,
+    "velc-c/src/pthread.rs": {"unsafe": 87, "extern": 56, "no_mangle": 56, "global_asm!": 3, "link_section": 11,
                               "verifier::assume_unsupported_attributes": 41},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
@@ -612,7 +612,7 @@ crate_words = {
                                     "verifier::assume_unsupported_attributes": 4, "export_name": 10, "link_section": 1},
     "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
     "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock
-    "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1, "link_name": 2},  # public aliases and private calls
+    "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1, "link_name": 3},  # includes test-only realloc
     # the memory of a mapping, the two calls for it, and two instructions that fill and copy
     "velc-alloc/src/memory.rs": {"verifier::external_body": 5, "uninterp": 2, "unsafe": 4, "asm!": 2, "assume_new": 1},
     # the addresses of the classes and the number of the thread
@@ -703,15 +703,15 @@ ENTRIES += " math::nan math::nanf" + "".join(f" pthread::{name}" for name in ATT
 ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::contended usable::lookup memory::Bytes::split "
          "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
          "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
-         "allocator::obtain allocator::allocate allocator::allocate_zeroed allocator::retire allocator::block_for allocator::zeros "
+         "allocator::eight allocator::row allocator::obtain allocator::allocate allocator::allocate_zeroed allocator::retire allocator::block_for allocator::zeros "
          "allocator::aligned_block allocator::malloc allocator::free allocator::realloc allocator::malloc_usable_size pool::Right::lend pool::Right::knows pool::Right::accept pool::slot_fits "
          "pool::State::empty pool::State::take pool::State::put pool::Class::new pool::Class::configured pool::Class::acquire "
          "pool::Class::release pool::fresh pool::publish pool::save_hint pool::acquire pool::search resize_tx::capacity resize_tx::keep_in_place "
-         "resize_tx::grown_extent resize_tx::grow resize_tx::retire_moved resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
+         "resize_tx::grown_extent resize_tx::grow resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
          "plan::padding plan::place plan::requested_alignment plan::power_of_two plan::multiple pool_logic::slot_holds pool_logic::route "
          "pool_logic::range pool_logic::slot_of pool_logic::product pool_logic::resize_size pool_logic::bank_count pool_logic::bank_index "
          "pool_logic::trim_bank pool_logic::fork_coordinate pool_logic::stripe_lane pool_logic::hint_bank pool_logic::hint_word "
-         "pool_logic::stripe_trim pool_logic::recycle_slot pool_logic::recycle_publish pool_logic::recycle_idle_extent "
+         "pool_logic::stripe_trim pool_logic::recycle_slot pool_logic::recycle_publish pool_logic::recycle_idle_extent pool_logic::recycle_depth pool_logic::recycle_index pool_logic::burst_idle_extent "
          "pool_logic::SlotStack::reset_idle pool_logic::SlotStack::take pool_logic::SlotStack::put pool_logic::SlotStack::take_offset "
          "pool_logic::SlotStack::put_address")
 BOOT = ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
@@ -725,7 +725,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-base", "x86_64"): (161, ERRNO + " auxv::get auxv::find alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
-                ("velc-alloc", "aarch64"): (127, ALLOC), ("velc-alloc", "x86_64"): (127, ALLOC),
+                ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 **{("velc-os", m): (17, "rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
@@ -812,8 +812,8 @@ makers = {
     "velc-wait/src/cond.rs": {"recalled": 1, "kernel_calls": 2},
     "velc-wait/src/gate.rs": {"kernel_calls": 2},
     "velc-wait/src/normal.rs": {"kernel_calls": 2},
-    "velc-wait/src/robust.rs": {"comer": 1, "claim": 2},
-    "velc-wait/src/standalone.rs": {"comer": 8},
+    "velc-wait/src/robust.rs": {"comer": 1, "claim": 1},
+    "velc-wait/src/standalone.rs": {"comer": 7},
 }
 
 
@@ -908,13 +908,14 @@ def check_file(owner, path, prefix):
         funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[[^\]]+\]\s*(?:pub(?:\(super\))? (?:unsafe )?extern "C" )?fn (\w+)', source)
         if owner in ("accounts", "intparse", "wintparse", "wait") or (prefix, path.stem) in (
                 ("velc-c", "pthread"), ("netdb", "reference_empty")):
-            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub (?:unsafe )?extern "C" fn (\w+)', source)
-            if any(label != name for label, name in pairs):
-                raise SystemExit(f"entry section/name mismatch: {path}")
+            pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*(pub )?(?:unsafe )?extern "C" fn (\w+)', source)
+            private = {"mtx_unlock", "__pthread_mutex_unlock"} if owner == "wait" else set()
+            if any(label != name or (not public) != (name in private) for label, public, name in pairs):
+                raise SystemExit(f"entry section/name or visibility mismatch: {path}")
             plain = [name for name in funcs if name in PLAIN_ATTR.split()] if prefix == "velc-c" else []
             if owner == "intparse":
                 plain = [name for name in funcs if name == "a64l"]
-            funcs = [name for _, name in pairs] + plain
+            funcs = [name for _, _, name in pairs] + plain
         if owner == "spawn":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
@@ -956,7 +957,8 @@ def check_file(owner, path, prefix):
             "cryptsha512": "__crypt_sha512",
             "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
-            "wait": "mtx_destroy cnd_destroy",
+            "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
+                     "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
             "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",

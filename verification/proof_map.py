@@ -474,12 +474,15 @@ class Everything:
             f = self.function(key)
             if not f["verus"]:
                 ordinary.add(f["path"])
+            # A proven entry can still rely on an erased argument supplied by its caller.
+            places = self.named(key)
+            used |= places
             for row in self.rows[key]:
                 if arch not in row["_arches"] or row["kind"] in PASSED or row["verus"] == ledger.PROVEN:
                     continue
                 if self.registers(key, row):
                     continue
-                names = {n for n in ID.findall(row["provable"] + " " + row["basis"]) if n in self.known} | self.named(key)
+                names = {n for n in ID.findall(row["provable"] + " " + row["basis"]) if n in self.known} | places
                 used |= names
                 if not names and f["verus"]:
                     bare.add(f["path"])
@@ -717,6 +720,10 @@ def wrong():
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
         if kind(got := right.verdicts(name, "aarch64")[at]) != want:
             raise SystemExit(f"--test: {name} should be {want}, not {got}")
+    for arch in ("aarch64", "x86_64"):
+        for name in ("pthread_mutex_unlock", "mtx_unlock"):
+            if not {"M6", "U3"} <= set(right.verdicts(name, arch)[4].split()):
+                raise SystemExit(f"--test: {name} lost its erased argument assumptions on {arch}")
     # `linked!` and a macro whose grammar the scanner does not know hide these two.
     for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):

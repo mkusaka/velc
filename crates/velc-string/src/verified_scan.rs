@@ -1,11 +1,15 @@
 //! Verified control flow for length and unsigned first-difference comparison.
 //! What a caller promises of its memory is an `Extent`; the loads that use it are trusted.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
-use super::length as scan;
+#[cfg(target_arch = "aarch64")]
+use super::length::quiet16 as scan_quiet16;
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use super::length::{in_page, loadable, quiet};
+use super::length::{
+    length as scan_length, observe as scan_observe, skip_quiet as scan_skip_quiet,
+};
 #[cfg(verus_keep_ghost)]
 use super::length::{no_match, within};
 #[cfg(target_arch = "aarch64")]
@@ -23,7 +27,7 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Exten
     requires mv.shows(s, view), i < view.len()
     ensures b == view[i as int]
 {
-    unsafe { scan::observe(s, i, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_observe(s, i, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 #[inline(always)]
@@ -32,7 +36,7 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0
 {
-    unsafe { scan::length::<WIDTH, FIRST>(s, n, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_length::<WIDTH, FIRST>(s, n, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 #[inline(always)]
@@ -42,7 +46,7 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
     ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int)
 {
-    unsafe { scan::skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -54,7 +58,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, n: usize
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
         r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
 {
-    unsafe { scan::quiet16::<KEYED>(s, i, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_quiet16::<KEYED>(s, i, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 pub(super) open spec fn canonical(b: u8, ignore_case: bool) -> u8 {
@@ -82,8 +86,37 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
     ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
         nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
 {
-    let _ = (a, b, n);
-    0
+    // Amortize the limit check, not the loads: either view can end at any byte.
+    let mut i = 0usize;
+    while n - i >= 4
+        invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
+            i <= n, i <= av.len(), i <= bv.len(), same_prefix(av, bv, i as int, false),
+            nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
+        decreases n - i
+    {
+        let mut j = 0usize;
+        while j < 4
+            invariant ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n),
+                i + 4 <= n, j <= 4, i + j <= av.len(), i + j <= bv.len(),
+                same_prefix(av, bv, i + j, false), nonnul_prefix(av, i + j), nonnul_prefix(bv, i + j),
+            decreases 4 - j
+        {
+            let k = i + j;
+            proof { within(av, n, k); within(bv, n, k); }
+            // SAFETY: the equal, nonzero prefix proves both bytes readable.
+            let p = unsafe { observe(a, k, Tracked(ma), Ghost(av)) };
+            let q = unsafe { observe(b, k, Tracked(mb), Ghost(bv)) };
+            if p != q || p == 0 { return k; }
+            proof {
+                assert(nonnul_prefix(av, k + 1));
+                assert(nonnul_prefix(bv, k + 1));
+                assert(same_prefix(av, bv, k + 1, false));
+            }
+            j += 1;
+        }
+        i += 4;
+    }
+    i
 }
 
 /// Which of the 16 bytes at `p` differ from those at `q` or are zero.
@@ -252,11 +285,17 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
         }
         crate::memory::unlikely();
     }
-    // SAFETY: the same readable views.
-    let mut i = unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) };
+    // A nonempty extent starts above zero, so SIZE_MAX cannot be reached.
+    let full = cfg!(target_arch = "x86_64") && n == usize::MAX;
+    proof { ma.bytes_of(); }
+    let mut i = if full || (cfg!(target_arch = "x86_64") && ignore_case) { 0 } else {
+        // SAFETY: the same readable views.
+        unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
+    };
     proof { assert(same_prefix(av, bv, i as int, ignore_case)); }
-    while i < n
-        invariant ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
+    while full || i < n
+        invariant full ==> av.len() < n,
+                  ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
                   same_prefix(av, bv, i as int, ignore_case),
                   nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
         decreases n - i
@@ -325,6 +364,23 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
             assert(no_match(view, c, i + 1));
         }
         i += 1;
+        // Arm already skipped whole blocks. On x86 fold a second probe into the loop.
+        #[cfg(target_arch = "x86_64")]
+        {
+            proof { within(view, usize::MAX, i); }
+            // SAFETY: the first probe found neither the key nor the terminator.
+            let next = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
+            if next == c || (use_end && next == 0) { return Some(i); }
+            if next == 0 {
+                proof { assert(first_match(view, c, use_end, None)); }
+                return None;
+            }
+            proof {
+                assert(nonnul_prefix(view, i + 1));
+                assert(no_match(view, c, i + 1));
+            }
+            i += 1;
+        }
     }
 }
 

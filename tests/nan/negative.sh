@@ -23,7 +23,7 @@ for unit in quiet32 quiet64 quiet80;do
     if verus "${opts[@]}" "$d/bad.rs" >"$d/bad.json" 2>"$d/bad.log";then
         echo "NaN mutant verified: $unit" >&2;exit 1
     fi
-    python3 - "$d" <<'PY'
+    python3 -E - "$d" <<'PY'
 import json, pathlib, re, sys
 d = pathlib.Path(sys.argv[1])
 good, bad = (json.loads((d / f'{name}.json').read_text())['verification-results'] for name in ('good', 'bad'))

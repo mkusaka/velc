@@ -88,7 +88,7 @@ WRITES = {
                                    "leave_plain": ["m.held.compare_exchange Release Relaxed"], "spoil": ["m.waiters.store SeqCst"], "settle": ["pending.store SeqCst"]},
         "velc-wait/src/robust.rs": {
             "lock": ["m.held.compare_exchange SeqCst SeqCst", "m.waiters.fetch_add SeqCst", "m.waiters.fetch_sub SeqCst", "mark_and_wait(m.held)"],
-            "lock_inheriting": ["m.held.compare_exchange SeqCst SeqCst"], "give_up_all": ["m.held.swap SeqCst"],
+            "give_up_all": ["m.held.swap SeqCst"],
             "pthread_mutex_consistent": ["m.held.compare_exchange_weak SeqCst SeqCst"]},
         WAIT: {"mark_and_wait": ["a.compare_exchange Release Relaxed"]},
     },

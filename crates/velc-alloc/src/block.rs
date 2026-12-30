@@ -1,10 +1,9 @@
 //! A block of the program, and the right to it.
 //!
-//! The allocator makes a `Block` when it hands a block out and drops it with
-//! the pointer. The C entries bring it back, once for each call, as an argument of
-//! verified functions that ask for it (`returned`). Their only reason is the promise
-//! of the C caller that the pointer is one of these. Verified code cannot call an
-//! entry, so it never gets a second right to a block.
+//! A non-null result of malloc carries the unique right to its block. The entry
+//! preconditions require that right for a non-null pointer: free consumes it,
+//! realloc updates it on success and preserves it on failure, and the size query
+//! only borrows it. Verified callers must supply it; a C caller promises it.
 #[cfg(verus_keep_ghost)]
 use super::blocks::{Own, owns};
 use super::memory::{Bytes, Extent, Header, Mapping};
