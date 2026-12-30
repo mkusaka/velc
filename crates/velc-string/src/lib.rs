@@ -157,45 +157,42 @@ pub unsafe extern "C" fn strrchr(s: *const c_char, c: c_int) -> *mut c_char {
     }
 }
 
+verus! {
 /// # Safety
 /// Source is nul-terminated; destination is writable for its full length plus nul.
 /// Source and destination regions do not overlap.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strcpy(d: *mut c_char, s: *const c_char) -> *mut c_char {
-    // SAFETY: The caller supplies the actual non-overlapping windows.
-    unsafe {
-        verified_copy::copy_return(
-            d.cast(),
-            s.cast(),
-            usize::MAX,
-            false,
-            false,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
-    }
+unsafe extern "C" fn strcpy(d: *mut c_char, s: *const c_char, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires old(md).start() == d as *mut u8, ms.shows(s as *const u8, src), verified_copy::fits(src, old(md).image()),
+    ensures r == d, final(md).start() == d as *mut u8,
+        exists |end: usize| #[trigger] verified_copy::through_nul(src, old(md).image(), final(md).image(), end),
+{
+    let _end = unsafe { verified_copy::copy_string(d as *mut u8, s as *const u8, Tracked(md), Tracked(ms), Ghost(src)) };
+    d
 }
 
 /// # Safety
 /// Same readable/writable non-overlapping regions as strcpy.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__stpcpy"))]
-pub unsafe extern "C" fn stpcpy(d: *mut c_char, s: *const c_char) -> *mut c_char {
-    // SAFETY: The caller supplies the actual non-overlapping windows.
-    unsafe {
-        verified_copy::copy_return(
-            d.cast(),
-            s.cast(),
-            usize::MAX,
-            false,
-            true,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
-    }
+unsafe extern "C" fn stpcpy(d: *mut c_char, s: *const c_char, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires old(md).start() == d as *mut u8, ms.shows(s as *const u8, src), verified_copy::fits(src, old(md).image()),
+    ensures final(md).start() == d as *mut u8, exists |end: usize|
+        #[trigger] verified_copy::through_nul(src, old(md).image(), final(md).image(), end) &&
+        r@.addr == d@.addr + end && r@.provenance == d@.provenance,
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    proof { md.bytes_of(); }
+    let end = unsafe { verified_copy::copy_string(d as *mut u8, s as *const u8, Tracked(md), Tracked(ms), Ghost(src)) };
+    verified_scan::byte_position(d as *mut u8, end) as *mut c_char
+}
 }
 
 /// # Safety

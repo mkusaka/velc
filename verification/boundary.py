@@ -42,7 +42,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-random/src/standalone.rs": "initstate random setstate srandom",
     "crates/velc-regex/src/standalone.rs": "regfree",
     "crates/velc-string/src/width.rs": "wcwidth",
-    "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul",
+    "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strcpy stpcpy",
     "crates/velc-string/src/compatibility.rs": "index strcoll strcoll_l",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
@@ -458,7 +458,7 @@ def inspect(path, data):
                 name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
-                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l") else "no_mangle"
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "stpcpy") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
                     raise ValueError(f"unexpected scan marking in {path}: {name}")
             elif first.strip() not in {

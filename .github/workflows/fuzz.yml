@@ -72,6 +72,7 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
           mkdir -p "$WORK"
+          set -o pipefail
           tools/aarch64/verus.sh "$WORK/verus" | tail -n 1 | tee "$WORK/verus.path"
       - name: Build musl and velc
         run: |

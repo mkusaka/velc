@@ -24,21 +24,29 @@ static void pass(const char *label, const char *input, size_t n)
 	pid_t pid = forkpty(&m, name, 0, 0);
 	if (pid < 0) _exit(98);
 	if (!pid) child_getpass();
-	char out[1000]; size_t have = 0; ssize_t r;
-	while (have < 8 && (r = read(m, out + have, sizeof out - 1 - have)) > 0) have += r;
+	char out[1000]; size_t have = 0;
+	long long deadline = pty_ms(pid) + 5000;
+	struct pollfd prompt = {m, POLLIN, 0};
+	while (have < 8) {
+		int left = deadline - pty_ms(pid);
+		if (left <= 0 || poll(&prompt, 1, left) <= 0) pty_fail(pid);
+		ssize_t r = read(m, out + have, sizeof out - have);
+		if (r <= 0) pty_fail(pid);
+		have += r;
+	}
 	/* Echo is off while the prompt is visible. */
 	struct termios t;
-	if (have < 8 || tcgetattr(m, &t)) _exit(98);
+	if (pty_ms(pid) >= deadline || tcgetattr(m, &t)) pty_fail(pid);
 	printf("%s during %d %d %d %d\n", label, !!(t.c_lflag & ECHO), !!(t.c_lflag & ISIG), !!(t.c_lflag & ICANON), !!(t.c_iflag & INLCR));
 	int slave = open(name, O_RDWR | O_NOCTTY), s;
-	if (slave < 0 || write(m, input, n) != (ssize_t)n) _exit(98);
-	have += pty_output(m, slave, pid, &s, out + have, sizeof out - 1 - have);
+	if (slave < 0 || write(m, input, n) != (ssize_t)n) pty_fail(pid);
+	have += pty_output(m, slave, pid, &s, out + have, sizeof out - have);
 	close(slave);
 	if (WIFEXITED(s) && WEXITSTATUS(s) == 98) _exit(98);
-	out[have] = 0;
-	for (size_t i = 0; i < have; i++) if (out[i] == '\r' || out[i] == '\n') out[i] = '|';
 	close(m);
-	printf("%s: %s status %d\n", label, out, s);
+	printf("%s: %zu ", label, have);
+	for (size_t i = 0; i < have; i++) printf("%02x", (unsigned char)out[i]);
+	printf(" status %d\n", s);
 }
 
 int main(int argc, char **argv)
