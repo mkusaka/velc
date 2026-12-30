@@ -325,8 +325,8 @@ _pthread_cleanup_push	aarch64	thread	not proven: the entry is ordinary Rust; ord
 _pthread_cleanup_push	x86_64	thread	not proven: the entry is ordinary Rust; ordinary Rust: current	not proven: no contract about it	by form, not by Verus	-
 _setjmp	aarch64	velc_c	not proven: assembly of _setjmp	not proven: no contract about it	not proven: assembly of _setjmp	-
 _setjmp	x86_64	velc_c	not proven: assembly of _setjmp	not proven: no contract about it	not proven: assembly of _setjmp	-
-a64l	aarch64	intparse	proven by Verus	partly: Mechanize C pointer lifetime/publication and connect raw observations to the verified numeral image.	proven by Verus	-
-a64l	x86_64	intparse	proven by Verus	partly: Mechanize C pointer lifetime/publication and connect raw observations to the verified numeral image.	proven by Verus	-
+a64l	aarch64	intparse	proven by Verus	partly: Prove publication and lifetime of the l64a buffer.	proven by Verus	-
+a64l	x86_64	intparse	proven by Verus	partly: Prove publication and lifetime of the l64a buffer.	proven by Verus	-
 abort	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Mo::word and 9 more	partly: Model terminal process state and multithreaded abort semantics.	not applicable: it does not return	A9 I3 M2 M9 M10
 abort	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: abort_lock, block_all, sys	partly: Model terminal process state and multithreaded abort semantics.	not applicable: it does not return	I3 M2 M10
 abs	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
@@ -1607,8 +1607,8 @@ killpg	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: <*const
 killpg	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: kill, mask_error, posix_result and 1 more; trusted without a named assumption: errno_pointer	partly: Only sig=0 and the disposable fixture’s private group were tested; no signal delivery or other-target behavior claim.	partly: a system call returns: sys	A9 I3
 klogctl	aarch64	sysadmin	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 9 more; trusted without a named assumption: errno_pointer	checked completely by Kani	partly: a system call returns: native_syscall	A9 I3
 klogctl	x86_64	sysadmin	partly: the entry is ordinary Rust; ordinary Rust: publish, raw, set_errno; trusted without a named assumption: errno_pointer	partly: Kani compares it with musl for AArch64 only	partly: a system call returns: raw	A9 I3
-l64a	aarch64	intparse	partly: the entry is ordinary Rust	partly: Mechanize C pointer lifetime/publication and connect raw observations to the verified numeral image.	partly: a loop without a measure: l64a	-
-l64a	x86_64	intparse	partly: the entry is ordinary Rust	partly: Mechanize C pointer lifetime/publication and connect raw observations to the verified numeral image.	partly: a loop without a measure: l64a	-
+l64a	aarch64	intparse	partly: the entry is ordinary Rust	partly: Prove publication and lifetime of the l64a buffer.	partly: a loop without a measure: l64a	-
+l64a	x86_64	intparse	partly: the entry is ordinary Rust	partly: Prove publication and lifetime of the l64a buffer.	partly: a loop without a measure: l64a	-
 labs	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 labs	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 lchmod	aarch64	dirfd	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 17 more; trusted without a named assumption: copy, errno_pointer	partly: Mechanize the kernel adapter boundary; tested only on fixture-owned files, links, and FIFOs.	partly: a system call returns: native_syscall	A9 I1
