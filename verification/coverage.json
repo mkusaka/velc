@@ -13169,6 +13169,7 @@
       "regex::bounds::char_advance",
       "base::block::grown",
       "regex::bounds::regex_range",
+      "regex::bounds::scratch",
       "regex::bounds::wins",
       "regex::capture::at_boundary",
       "regex::capture::begin",
