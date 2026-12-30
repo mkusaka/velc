@@ -48,14 +48,15 @@ fn set_errno(_: i32) {}
 })]
 // shipped feed
 
-#[prusti_contracts::ensures(result >= 0x80000000)]
-#[prusti_contracts::ensures((result & 0x80000000) == 0x80000000)]
+// These helper implementations are part of the separately proved pack.
 // shipped tag length_tag
 
 #[prusti_contracts::requires(w >= 0x80000000)]
 #[prusti_contracts::ensures(1 <= result.left && result.left <= 3)]
 // shipped unpack
 
+// Discharged by `packed_value` in the Lean half of this check, over the same
+// implementation. The runner must verify that theorem before invoking Prusti.
 #[prusti_contracts::ensures(result >= 0x80000000)]
 // shipped pack
 

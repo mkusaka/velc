@@ -48,7 +48,7 @@ wrong() {
         return 1
     fi
     cat wrong.log
-    grep -Eq 'unsolved goals|tactic .* failed' wrong.log
+    grep -Eiq 'unsolved goals|tactic .* failed' wrong.log
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate

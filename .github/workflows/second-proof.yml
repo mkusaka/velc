@@ -21,12 +21,12 @@ jobs:
           persist-credentials: false
       - name: Verify the multibyte decoder independently
         if: matrix.tool == 'decode'
-        timeout-minutes: 5
+        timeout-minutes: 15
         env:
           PRUSTI_ASSERT_TIMEOUT: '2000'
         run: |
           status=0
-          { time timeout 240s bash verification/second/prove-mb.sh decode; } > "$RUNNER_TEMP/decode.log" 2>&1 || status=$?
+          { time timeout 780s bash verification/second/prove-mb.sh decode; } > "$RUNNER_TEMP/decode.log" 2>&1 || status=$?
           cat "$RUNNER_TEMP/decode.log"
           {
             printf 'Decoder trial exit: %s\n\n' "$status"

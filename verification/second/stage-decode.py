@@ -31,23 +31,28 @@ invariant = (
 # No new trivia in the Rust body: erasing the proof statements must recover
 # the executable body byte for byte, including in the loop.
 proof = head.sub(lambda m: m[1] + ''.join(invariant), proof)
-pack_return = '\n w\n}'
-if proof.count(pack_return) != 1:
-    raise SystemExit('pack return anchor changed')
-pack_hint = ''.join(
-    f'prusti_contracts::prusti_assert!((({step}) & 0x80000000) == 0x80000000);'
-    for step in ('c', 'c|n', 'w')
-)
-proof = proof.replace(pack_return, '\n ' + pack_hint + 'w\n}')
+pack = '\nfn pack ('
+trusted_pack = '\n#[prusti_contracts::trusted]' + pack
+if proof.count(pack) != 1:
+    raise SystemExit('pack declaration anchor changed')
+proof = proof.replace(pack, trusted_pack)
 Path(output).write_text(proof)
+
 original = emit(shipped, names)
-if emit(output, names, '--prusti') != original:
+comparison = Path(output).with_suffix('.comparison.rs')
+
+def checked_items(text):
+    if text.count(trusted_pack) != 1:
+        raise SystemExit('expected precisely the separately verified pack boundary')
+    comparison.write_text(text.replace(trusted_pack, pack))
+    return emit(comparison, names, '--prusti')
+
+
+if checked_items(Path(output).read_text()) != original:
     raise SystemExit('source mismatch: executable decoder and helpers')
-wrong = Path(output).with_suffix('.wrong.rs')
 if proof.count('i+=1;') != 1:
     raise SystemExit('stale decoder source control')
-wrong.write_text(proof.replace('i+=1;', 'i+=2;'))
-if emit(wrong, names, '--prusti') == original:
+if checked_items(proof.replace('i+=1;', 'i+=2;')) == original:
     raise SystemExit('source check accepted a changed loop step')
-wrong.unlink()
+comparison.unlink()
 print('PASS checked decoder, helpers and data declarations match shipped Rust; changed loop step refused')

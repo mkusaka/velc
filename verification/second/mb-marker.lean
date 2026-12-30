@@ -1,5 +1,4 @@
 import SecondMarker
-import Std.Tactic.BVDecide
 
 open Aeneas Aeneas.Std
 open second_marker
@@ -11,10 +10,7 @@ theorem packed_marker (p : Pending) :
     ∃ w, pack p = .ok w ∧ w.bv.getLsbD 31 = true := by
   simp only [pack, tag, length_tag]
   repeat' split
-  all_goals
-    simp only [lift, bind_tc_ok]
-    refine ⟨_, rfl, ?_⟩
-    first | rfl | simp only [UScalar.bv_or, BitVec.getLsbD_or] <;> rfl
+  all_goals simp [lift] <;> rfl
 
 -- Numeric form used by the decoder, which compares the word against 2^31.
 theorem packed_value (p : Pending) :

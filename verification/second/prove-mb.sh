@@ -16,13 +16,19 @@ stage() {
         "$exporter" "$shipped" "$name"
     done
 }
-stage > "$tmp/checked.rs"
-"$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
-"$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
-cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
-echo 'PASS checked Rust matches shipped two and three'
 if [[ ${1:-} == decode ]]; then
+    # The sole trusted Prusti contract is proved from this same Rust source by
+    # Aeneas/Lean. Failure of the theorem or either control stops this run.
+    marker_source=$(sha256sum "$shipped")
+    bash prove-marker.sh
+    printf '%s\n' "$marker_source" | sha256sum --check
     python3 stage-decode.py "$exporter" "$shipped" "$tmp/decode.rs"
+else
+    stage > "$tmp/checked.rs"
+    "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
+    "$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
+    cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+    echo 'PASS checked Rust matches shipped two and three'
 fi
 
 cd "$tmp"
@@ -41,7 +47,7 @@ check() {
 if [[ ${1:-} == decode ]]; then
     export PRUSTI_ENCODE_BITVECTORS=true
     check decode.rs
-    echo 'PASS verified decode, helpers and readable-prefix boundary'
+    echo 'PASS decoder bounds and status contracts, using the Lean-checked pack contract'
     mv decode.rs checked.rs
 else
     check checked.rs
@@ -49,7 +55,7 @@ else
 fi
 
 wrong() {
-    local name=$1 old=$2 new=$3 anchor=${4:-}
+    local name=$1 old=$2 new=$3 anchor=${4:-} condition=${5:-postcondition}
     python3 - "$name" "$old" "$new" <<'PY'
 from pathlib import Path
 from sys import argv
@@ -69,8 +75,8 @@ PY
         local line
         line=$(awk -v clause="$anchor" 'index($0, clause) == 1 { print NR }' "$name.rs")
         [[ $line =~ ^[0-9]+$ ]]
-        awk -v span="$name.rs:$line:" '
-            /^error: \[Prusti: verification error\] postcondition might not hold/ { post = 1; next }
+        awk -v span="$name.rs:$line:" -v condition="$condition" '
+            index($0, "error: [Prusti: verification error] " condition " might not hold") == 1 { post = 1; next }
             post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
             END { exit !found }
         ' "$name.log"
@@ -82,6 +88,7 @@ PY
 if [[ ${1:-} == decode ]]; then
     wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
     wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
+    wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
 else
     wrong two_body 'b<=191' 'b<191'
     wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
