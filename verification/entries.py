@@ -8,7 +8,7 @@ usage: entries.py ARCH [LIBRARY.a] [OBJECT.o ...]    write the rows of ARCH in d
 A C name may be a Rust function, another name of one, or a few lines of
 assembly that go to one. The source does not always say which, because macros
 make names; the objects do. For each name, public, hidden or of assembly inside one
-object, a row has the unit, all symbols at its place, and the symbols that the
+object, each distinct definition has a row with the unit, all symbols at its place, and the symbols that the
 code there names. `!system-call` and `!pointer-call` are among these if the code there, or
 Rust code of the object that it reaches, has such an instruction. proof_map.py follows them. Give the objects of the
 units, or an archive of them, because the library has a member for each function. Needs readelf, objdump
@@ -123,7 +123,7 @@ def read(path):
         return found - set(places.get((section, at), ()))
     rust = {s[5]: s[:2] for s in symbols if s[5].startswith("_R") and s[0] in code}
     rows = []
-    for section, at, kind, binding, _, name in mine:
+    for section, at, kind, _, _, name in mine:
         same = sorted(set(places[section, at]) - {name})
         inside = names(section, at)
         todo, seen = [n for n in inside if n in rust], set()
@@ -133,13 +133,12 @@ def read(path):
                 more = names(*one)
                 todo += [n for n in more if n in rust]
                 inside |= {n for n in more if n.startswith("!")}
-        rows.append((name, binding, "code" if section in code else "data", same, sorted(n for n in inside if not n.startswith("."))))
+        rows.append((name, "code" if section in code else "data", same, sorted(n for n in inside if not n.startswith("."))))
     return rows
 
 
 def rows(arch, files):
-    found = {}
-    priority = {"GLOBAL": 0, "WEAK": 1, "LOCAL": 2}
+    found = []
     with tempfile.TemporaryDirectory() as scratch:
         objects = []
         for file in map(pathlib.Path, files):
@@ -149,14 +148,13 @@ def rows(arch, files):
             else:
                 objects.append(file)
         for path in objects:
-            for name, binding, *rest in read(path):
-                # Follow the real hook even if the archive presents its default first.
-                row = (priority[binding], "core" if path.stem == "velc" else path.stem, *rest)
-                found[name] = min(row, found.get(name, row))
-    names = sorted({n for _, _, _, a, b in found.values() for n in (*a, *b)})
+            for name, *rest in read(path):
+                found.append((name, "core" if path.stem == "velc" else path.stem, *rest))
+    names = sorted({n for _, _, _, a, b in found for n in (*a, *b)})
     short = plain(names) if names else {}
-    return [(name, arch, unit, kind, " ".join(sorted({short[n] for n in same})) or "-", " ".join(sorted({short[n] for n in code})) or "-")
-            for name, (_, unit, kind, same, code) in sorted(found.items())]
+    # A static link can use a default that the interpreter or an optional member replaces.
+    return sorted({(name, arch, unit, kind, " ".join(sorted({short[n] for n in same})) or "-", " ".join(sorted({short[n] for n in code})) or "-")
+                   for name, unit, kind, same, code in found})
 
 
 def known(arch):
@@ -188,14 +186,14 @@ def known(arch):
         source, made = pathlib.Path(scratch, "known.s"), pathlib.Path(scratch, "known.o")
         source.write_text(text)
         subprocess.run(["cc", "-c", str(source), "-o", str(made)], check=True)
-        found = {name: names for name, _, _, _, names in read(made)}
+        found = {name: names for name, _, _, names in read(made)}
         weak = pathlib.Path(scratch, "default.o")
-        source.write_text(".text\n.weak tail\n.type tail,%function\ntail: ret\n")
+        source.write_text(f".text\n.weak tail\n.type tail,%function\ntail: {jump.format('fallback')}\n")
         subprocess.run(["cc", "-c", str(source), "-o", str(weak)], check=True)
-        strong = rows(arch, [made])
-        for order in ([weak, made], [made, weak]):
-            if rows(arch, order) != strong:
-                raise SystemExit("the weak default hid the strong definition of tail")
+        both = sorted([*rows(arch, [made]), ("tail", arch, "default", "code", "-", "fallback")])
+        for order in ([weak, made], [made, weak], [weak, made, weak]):
+            if rows(arch, order) != both:
+                raise SystemExit("the weak and strong definitions of tail need two rows in either order")
     if found != expected:
         raise SystemExit(f"the object with known rows gives others: {found}")
 
@@ -213,11 +211,11 @@ def main():
         kept = [line for line in old if line.split("\t")[1] == arch]
         if kept != new:
             raise SystemExit("\n".join([f"docs/porting/entries.tsv is out of date for {arch}", *sorted(set(kept) ^ set(new))[:20]]))
-        print(f"{len(new)} names of {arch} are up to date")
+        print(f"{len(new)} definitions of {arch} are up to date")
         return
     lines = sorted([line for line in old if line.split("\t")[1] != arch] + new)
     TABLE.write_text("\n".join(["\t".join(COLUMNS), *lines]) + "\n")
-    print(f"{len(new)} names of {arch}")
+    print(f"{len(new)} definitions of {arch}")
 
 
 if __name__ == "__main__":

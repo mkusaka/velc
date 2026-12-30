@@ -313,7 +313,9 @@ class Everything:
             for name, _, _ in fact["uses"]:
                 if name not in self.macros.get(path, {}):
                     self.macro_users[pathlib.PurePath(path).parent, name].add(path)
-        self.entries = {(r["function"], r["arch"]): r for r in entries}
+        self.entries = collections.defaultdict(list)
+        for row in entries:
+            self.entries[row["function"], row["arch"]].append(row)
         self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
 
     def function(self, key):
@@ -401,11 +403,18 @@ class Everything:
                if not re.search(rf"\b{m[1]}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{m[1]}\s*(?:::|\()", text)}
         return names(text) - own | names(more)
 
-    def start(self, symbol, arch, seen=()):
-        """Functions, assembly on the way, and symbols without a source behind a symbol."""
-        entry = self.entries.get((symbol, arch))
-        if entry is None or symbol in seen:
-            return set(), set(), {symbol} if entry is None else set()
+    def start(self, symbol, arch, seen=(), common=False):
+        """Count every alternative's gaps. Only common paths can contribute proof credit."""
+        entries = self.entries.get((symbol, arch))
+        if not entries or symbol in seen:
+            return set(), set(), {symbol} if not entries else set()
+        paths = [self.definition(entry, arch, seen, common) for entry in entries]
+        functions, assembly, lost = zip(*paths)
+        combine = set.intersection if common else set.union
+        return combine(*functions), set.union(*assembly), set.union(*lost)
+
+    def definition(self, entry, arch, seen, common):
+        symbol = entry["function"]
         # The object of a crate has its name in Rust, the ledger that of its folder.
         name = entry["unit"]
         unit = self.unit(name.replace("_", "-") if name.startswith("velc_") else name, arch)
@@ -419,25 +428,27 @@ class Everything:
             inside = unit.of_symbol([name])
             if inside:
                 found |= {(unit, k) for k in inside}
-            elif self.entries.get((name, arch), {}).get("kind") != "data" and ((name, arch) in self.entries or "::" in name):
-                more = self.start(name, arch, (*seen, symbol)) if (name, arch) in self.entries else (set(), set(), {name})
+            elif any(r["kind"] != "data" for r in self.entries.get((name, arch), ())) or ("::" in name and (name, arch) not in self.entries):
+                more = self.start(name, arch, (*seen, symbol), common)
                 found, assembly, lost = found | more[0], assembly | more[1], lost | more[2]
         return found, assembly, lost
 
-    def marks(self, symbol, arch):
-        """The system calls and calls of pointers in the objects behind a symbol."""
+    def marks(self, symbol, arch, root=None):
+        """Check the object of this definition and every possible definition of its callees."""
         todo, seen, found = [symbol], set(), set()
         while todo:
             if (name := todo.pop()) not in seen:
                 seen.add(name)
-                names = self.entries.get((name, arch), {}).get("code names", "").split()
-                found |= {n for n in names if n.startswith("!")}
-                todo += [n for n in names if (n, arch) in self.entries]
+                entries = [root] if name == symbol and root is not None else self.entries.get((name, arch), ())
+                for entry in entries:
+                    names = entry["code names"].split()
+                    found |= {n for n in names if n.startswith("!")}
+                    todo += [n for n in names if (n, arch) in self.entries]
         return found
 
-    def closure(self, symbol, arch):
+    def closure(self, symbol, arch, entry=None, common=False):
         """Everything that may run, and the calls among it."""
-        found, assembly, lost = self.start(symbol, arch)
+        found, assembly, lost = self.start(symbol, arch) if entry is None else self.definition(entry, arch, (), common)
         own, todo, edges = set(found), list(found), {}
         while todo:
             node = todo.pop()
@@ -447,7 +458,7 @@ class Everything:
             edges[node] = set()
             for other in unit.calls(key):
                 if isinstance(other, str):
-                    more = self.start(other, arch)
+                    more = self.start(other, arch, common=common)
                     edges[node] |= more[0]
                     assembly, lost = assembly | more[1], lost | more[2]
                     continue
@@ -455,7 +466,7 @@ class Everything:
                 if "$" in f["symbol"] or f["symbol"].startswith("__test_"):
                     continue
                 if f["symbol"]:
-                    more = self.start(f["symbol"], arch)
+                    more = self.start(f["symbol"], arch, common=common)
                     edges[node] |= more[0]
                     assembly, lost = assembly | more[1], lost | more[2]
                 else:
@@ -559,14 +570,23 @@ class Everything:
         return endless, loops, system, callback, around
 
     def verdicts(self, symbol, arch):
-        entry = self.entries.get((symbol, arch))
-        if entry is None:
+        entries = self.entries.get((symbol, arch))
+        if not entries:
             return "-", *[f"{NONE}: not in the library of this target"] * 3, "-"
-        if entry["kind"] == "data":
-            return entry["unit"], *[f"{NONE}: an object, no function"] * 3, "-"
-        own, edges, assembly, lost = self.closure(symbol, arch)
-        nodes = set(edges)
-        helped = any(self.verified(key) for _, key in nodes)
+        rows = [self.implementation(symbol, arch, entry) for entry in entries]
+        if len(rows) == 1:
+            return rows[0]
+        owners = " ".join(sorted({row[0] for row in rows}))
+        weakest = [max(column, key=lambda v: VERDICTS.index(kind(v))) for column in list(zip(*rows))[1:4]]
+        if kind(weakest[0]) in (PARTLY, NOT):
+            # One implementation has the weakest class, but the gaps of all count.
+            own, edges, assembly, lost = self.closure(symbol, arch)
+            weakest[0] = f"{kind(weakest[0])}: {'; '.join(self.gaps(own, set(edges), assembly, lost, arch)[0])}"
+        used = {n for row in rows for n in row[4].split() if n != "-"}
+        return owners, *weakest, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
+
+    def gaps(self, own, nodes, assembly, lost, arch):
+        """What safety lacks, and the assumptions."""
         ordinary, bare, used = self.safety(nodes, arch)
         entries = {self.function(key)["path"] for _, key in own}
         lacks = []
@@ -580,6 +600,16 @@ class Everything:
             lacks.append(f"{TRUST}: {named(bare)}")
         if lost:
             lacks.append(f"no source found for {named(lost)}")
+        return lacks, used
+
+    def implementation(self, symbol, arch, entry):
+        if entry["kind"] == "data":
+            return entry["unit"], *[f"{NONE}: an object, no function"] * 3, "-"
+        own, edges, assembly, lost = self.closure(symbol, arch, entry)
+        nodes = set(edges)
+        credit = self.closure(symbol, arch, entry, common=True)[1]
+        helped = any(self.verified(key) for _, key in credit)
+        lacks, used = self.gaps(own, nodes, assembly, lost, arch)
         safety = self.verdict(lacks, helped)
 
         stated = own and all(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in own)
@@ -596,7 +626,7 @@ class Everything:
             result = f"{PARTLY}: Kani compares it with musl for AArch64 only"
         elif by_kani:
             result = f"{LIMITS}: {'; '.join(sorted(set(by_kani)))}" if any(by_kani) else COMPLETE
-        elif any(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in nodes):
+        elif any(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in credit):
             result = f"{PARTLY}: {self.left.get(symbol) or 'no contract states the whole result'}"
         else:
             result = f"{NOT}: no contract about it"
@@ -613,7 +643,7 @@ class Everything:
                     lacks.append(f"{what} {named(texts)}")
             ends = self.verdict(lacks, helped or not (assembly or loops or around or lost))
             # The objects know better than a search for names.
-            if ends == PROVEN and (more := self.marks(symbol, arch)):
+            if ends == PROVEN and (more := self.marks(symbol, arch, entry)):
                 raise SystemExit(f"{symbol} on {arch}: its objects have {' and '.join(sorted(more))}, but no source of it was found")
             if ends == PROVEN and not all(self.verified(key) for _, key in nodes):
                 measured = {self.function(key)["path"] for _, key in nodes
@@ -724,6 +754,12 @@ def wrong():
         for name in ("pthread_mutex_unlock", "mtx_unlock"):
             if not {"M6", "U3"} <= set(right.verdicts(name, arch)[4].split()):
                 raise SystemExit(f"--test: {name} lost its erased argument assumptions on {arch}")
+    for name in ("__gettextdomain", "gai_strerror"):
+        if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):
+            raise SystemExit(f"--test: {name} lost the assembly of the weak default")
+    for name, arch, want in (("dladdr", "aarch64", (ENTRY, OTHER, TRUST)), ("dladdr", "x86_64", (ENTRY, OTHER, TRUST)), ("__gettextdomain", "x86_64", (CODE, ENTRY))):
+        if not all(gap in right.verdicts(name, arch)[1] for gap in want):
+            raise SystemExit(f"--test: {name} should name the gaps of every implementation on {arch}")
     # `linked!` and a macro whose grammar the scanner does not know hide these two.
     for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):
