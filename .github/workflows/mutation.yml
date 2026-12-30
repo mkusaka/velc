@@ -20,6 +20,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     outputs:
@@ -64,6 +66,8 @@ jobs:
           retention-days: 3
           path: ${{ runner.temp }}/tools.tar.zst
   aarch64:
+    permissions:
+      contents: read
     name: aarch64 / ${{ matrix.group }}
     needs: prepare
     runs-on: ubuntu-24.04-arm
@@ -98,6 +102,8 @@ jobs:
           if-no-files-found: error
           path: ${{ env.WORK }}/run/mutation/
   x86_64:
+    permissions:
+      contents: read
     # Only the functions that AArch64 does not have. Their tests need the
     # programs of make check, so that a mutant which the proof accepts stays
     # undecided here.
@@ -134,6 +140,8 @@ jobs:
           if-no-files-found: error
           path: target/result/
   table:
+    permissions:
+      contents: read
     needs: [aarch64, x86_64]
     if: always()
     runs-on: ubuntu-24.04-arm
