@@ -97,6 +97,7 @@ for group in "${groups[@]}"; do
             python3 tools/ledger/crosscheck.py "$1/rows.json" "$2" "$(uname -m)" "$1/found.json" "$3"' crosscheck "$work/ledger" "$verus" "$jobs"
         suite record python3 verification/record.py
         suite writes python3 verification/writes.py --wrong
+        suite atomics python3 verification/atomics.py --wrong
         suite structure env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 tools/structure/map.py check "$work/objs"
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
         suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'

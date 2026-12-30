@@ -66,7 +66,7 @@ velc-lock/src/seen.rs	latest	a	fetch_add	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	read	a	load	1	$order	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	write	a	store	1	$order	-	-	-	-	-	-	-	-	-
 velc-lock/src/sleeping.rs	attempt	a	compare_exchange via signed::exchange	1	Acquire/Relaxed	full/full __lock:a_cas	-	-	scenario:lock2,lock3,again_lock2,again_lock3	-	-	-	-	-
-velc-lock/src/sleeping.rs	queue	a	load via signed::glance	1	Relaxed	plain volatile __lock:read / __wait:read	-	-	scenario:lock2,lock3,again_lock2,again_lock3	-	-	-	-	-
+velc-lock/src/sleeping.rs	queue	a	load via signed::glance	1	Relaxed	different (__lock uses the results of a_cas/a_fetch_add)	-	-	scenario:lock2,lock3,again_lock2,again_lock3	-	-	-	-	-
 velc-lock/src/sleeping.rs	queue	a	swap via signed::swap	1	Acquire	full __lock:a_cas or a_fetch_add (different protocol)	-	-	scenario:lock2,lock3,again_lock2,again_lock3	-	-	-	-	-
 velc-lock/src/sleeping.rs	give_back	a	swap via signed::swap	1	Release	full __unlock:a_fetch_add	-	-	scenario:lock2,lock3,again_lock2,again_lock3	-	-	-	-	-
 velc-lock/src/sleeping.rs	held	self.0	load	1	Relaxed	none (internal observation)	-	-	-	-	-	-	-	-
@@ -188,11 +188,13 @@ velc-rt/src/loaded.rs	__velc_ld_abandon	STARTUP	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-rt/src/loaded.rs	__velc_ld_publish	DYNAMIC	store	1	Release	-	-	-	-	-	-	-	-	-
 velc-rt/src/loaded.rs	__velc_ld_publish	STARTUP	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	futex_wait	{&__velc_interrupts}	load	1	Relaxed	plain volatile __timedwait_cp:__eintr_valid_flag	-	-	-	-	-	-	-	-
+velc-sem/src/standalone.rs	pause	-	dmb ish (AArch64) via arch::pause	1	full barrier	-	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	read	s.value	load	1	SeqCst	plain volatile sem_getvalue/sem_post:__val[0]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	read_waiters	s.waiters	load	1	SeqCst	plain volatile sem_post/sem_timedwait:__val[1]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	load	1	SeqCst	plain volatile sem_trywait:__val[0]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_trywait:a_cas	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	post	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_post:a_cas	-	-	-	-	-	-	-	-
+velc-sem/src/standalone.rs	wait_for_token	-	dmb ish (AArch64) via pause	1	full barrier	-	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	wait_for_token	s.waiters	fetch_add_wrapping	1	SeqCst	full sem_timedwait:a_inc	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	wait_for_token	s.value	compare_exchange	1	SeqCst/SeqCst	full/full sem_timedwait:a_cas	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	leave	s.waiters	fetch_sub_wrapping	1	SeqCst	full sem_timedwait:cleanup/a_dec	-	-	-	-	-	-	-	-
@@ -228,8 +230,8 @@ velc-stdio/src/stream_lock.rs	try_manual	self.owner	load	1	Relaxed	plain volatil
 velc-stdio/src/stream_lock.rs	try_manual	self.depth	store	1	Relaxed	owner-only plain lockcount (ftrylockfile/funlockfile)	-	-	-	-	-	-	-	-
 velc-stdio/src/stream_lock.rs	last	self.owner	load	1	Relaxed	plain volatile __lockfile/ftrylockfile:lock (owner observation)	-	-	-	-	-	-	-	-
 velc-stdio/src/stream_lock.rs	last	self.depth	load	1	Relaxed	owner-only plain lockcount (ftrylockfile/funlockfile)	-	-	-	-	-	-	-	-
-velc-stdio/src/stream_lock.rs	reset	self.depth	store	1	Relaxed	owner-only plain lockcount (ftrylockfile/funlockfile)	-	-	-	-	-	-	-	-
-velc-stdio/src/stream_lock.rs	reset	self.owner	store	1	Release	different (stdio elision and fork protocol)	-	-	-	-	-	-	-	-
+velc-stdio/src/stream_lock.rs	reset	self.depth	store	1	Relaxed	different (stdio fork protocol)	-	-	-	-	-	-	-	-
+velc-stdio/src/stream_lock.rs	reset	self.owner	store	1	Release	different (stdio fork protocol)	-	-	-	-	-	-	-	-
 velc-stdio/src/stream_lock.rs	release	self.owner	load	1	Relaxed	plain volatile __lockfile/ftrylockfile:lock (owner observation)	-	-	-	-	-	-	-	-
 velc-stdio/src/streams.rs	streams	HEAD	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-stdio/src/streams.rs	link	HEAD	load	1	Relaxed	-	-	-	-	-	-	-	-	-
@@ -286,7 +288,7 @@ velc-thread/src/signal.rs	__sigaction	__velc_interrupts	store	1	SeqCst	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	with_locked_tid	(*target).tid	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	pthread_getattr_np	(*target).phase	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	pthread_getcpuclockid	field	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-thread_sync_extra/src/standalone.rs	look	a	load via unsigned::recalled	1	Acquire	plain volatile then full barrier on done __pthread_once	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
+velc-thread_sync_extra/src/standalone.rs	look	a	load via unsigned::recalled	1	Acquire	plain volatile then a_barrier on done __pthread_once (x86-64 compiler barrier; AArch64 DMB ISH)	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	begin_once	a	compare_exchange via unsigned::exchange	1	Relaxed/Relaxed	full/full __pthread_once_full:a_cas	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	begin_once	a	compare_exchange via unsigned::exchange	2	Acquire/Relaxed	full/full __pthread_once_full:a_cas	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	leave_once	a	swap via unsigned::swap	1	Release	full __pthread_once_full/undo:a_swap	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
@@ -379,16 +381,22 @@ velc-wait/src/cond.rs	await_leavers	at	fetch_sub via subtract_at	1	AcqRel	differ
 velc-wait/src/gate.rs	turn	self.gate	compare_exchange via seen::exchange	1	Acquire/Relaxed	full/full pthread_cond_timedwait:lock/a_cas	-	-	scenario:cond2,cond3,quit2,quit3,timed3	-	-	-	-	-
 velc-wait/src/gate.rs	turn	self.gate	compare_exchange via seen::exchange	2	Release/Relaxed	full/full pthread_cond_timedwait:lock/a_cas	-	-	scenario:cond2,cond3,quit2,quit3,timed3	-	-	-	-	-
 velc-wait/src/gate.rs	unlock	gate	swap via seen::swap	1	Release	full pthread_cond_timedwait:unlock/a_swap	-	-	scenario:cond2,cond3,quit2,quit3,timed3	-	-	-	-	-
-velc-wait/src/normal.rs	set_depth	depth	store	1	Relaxed	owner-only plain pthread_mutex_trylock:_m_count	-	-	scenario:named2	-	-	-	-	-
+velc-wait/src/normal.rs	relax	-	dmb ish (AArch64) via pause	1	full barrier	-	-	-	-	-	-	-	-	-
+velc-wait/src/normal.rs	set_depth	depth	store	1	Relaxed	owner-only plain pthread_mutex_trylock:_m_count	-	-	-	-	-	-	-	-
 velc-wait/src/normal.rs	attempt	held	compare_exchange via seen::exchange	1	Acquire/Relaxed	full/full pthread_mutex_lock/trylock:a_cas	-	-	scenario:mutex2,mutex3	-	-	-	-	-
 velc-wait/src/normal.rs	count_in	m.waiters	fetch_add via add_one	1	SeqCst	full pthread_mutex_timedlock:a_inc	-	-	scenario:mutex2,mutex3	-	-	-	-	-
 velc-wait/src/normal.rs	uncount	m.waiters	fetch_sub via subtract_one	1	SeqCst	full pthread_mutex_timedlock:a_dec	-	-	scenario:mutex2,mutex3	-	-	-	-	-
 velc-wait/src/normal.rs	sleep	m.held	compare_exchange via seen::exchange	1	Release/Relaxed	full/full pthread_mutex_timedlock:a_cas	-	-	scenario:mutex2,mutex3	-	-	-	-	-
 velc-wait/src/normal.rs	wait_for	m.waiters	load via unsigned::glance	1	Relaxed	plain volatile pthread_mutex_timedlock:_m_waiters	-	-	scenario:mutex2,mutex3	-	-	-	-	-
+velc-wait/src/normal.rs	wait_for	-	dmb ish (AArch64) via relax	1	full barrier	-	-	-	-	-	-	-	-	-
 velc-wait/src/normal.rs	count	m.waiters	load via read	1	SeqCst	plain volatile pthread_mutex_unlock:_m_waiters	-	-	scenario:mutex2,mutex3,retire2,named2	-	-	-	-	-
 velc-wait/src/normal.rs	swap_at	(*p).held	swap	1	$order	full pthread_mutex_unlock:a_swap	-	-	scenario:mutex2,mutex3,retire2,named2	-	-	-	-	-
 velc-wait/src/normal.rs	let_go	p	swap via swap_at	1	Release	full pthread_mutex_unlock:a_swap	-	-	scenario:mutex2,mutex3,retire2,named2	-	-	-	-	-
-velc-wait/src/normal.rs	get	m.recurse	load via unsigned::glance	1	Relaxed	owner-only plain pthread_mutex_trylock:_m_count	-	-	scenario:named2	-	-	-	-	-
+velc-wait/src/normal.rs	get	m.recurse	load via unsigned::glance	1	Relaxed	owner-only plain pthread_mutex_trylock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/normal.rs	get	m.recurse	store via set_depth	1	Relaxed	owner-only plain pthread_mutex_trylock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/normal.rs	keeps	m.held	load via owner::look	1	Relaxed	plain volatile pthread_mutex_unlock:_m_lock	-	-	-	-	-	-	-	-
+velc-wait/src/normal.rs	keeps	m.recurse	load via owner::depth	1	Relaxed	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/normal.rs	keeps	m.recurse	store via owner::keep	1	Relaxed	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
 velc-wait/src/owner.rs	look	m.held	load	1	$order	-	-	-	-	-	-	-	-	-
 velc-wait/src/owner.rs	depth	m.recurse	load	1	$order	-	-	-	-	-	-	-	-	-
 velc-wait/src/owner.rs	keep	m.recurse	store	1	$order	-	-	-	-	-	-	-	-	-
@@ -411,6 +419,10 @@ velc-wait/src/pi.rs	lock	m.waiters	load	3	Relaxed	-	-	-	-	-	-	-	-	-
 velc-wait/src/pi.rs	lock	m.waiters	store	1	Release	-	-	-	-	-	-	-	-	-
 velc-wait/src/pi.rs	lock	m.recurse	store	3	Relaxed	-	-	-	-	-	-	-	-	-
 velc-wait/src/pi.rs	hand_over	-	fence	1	Release	-	-	-	-	-	-	-	-	-
+velc-wait/src/pi.rs	unlock	m.held	load via owner::look	1	Relaxed	plain volatile pthread_mutex_unlock:_m_lock	-	-	-	-	-	-	-	-
+velc-wait/src/pi.rs	unlock	m.recurse	load via owner::depth	1	Relaxed	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/pi.rs	unlock	m.recurse	store via owner::keep	1	Relaxed	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/pi.rs	unlock	m.held	compare_exchange via owner::leave_plain	1	Release/Relaxed	full/full pthread_mutex_unlock:a_cas (PI)	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	reset_depth	m.recurse	store	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	register	h.offset	load	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	register_head	h.offset	store	1	SeqCst	-	-	-	-	-	-	-	-	-
@@ -435,10 +447,20 @@ velc-wait/src/robust.rs	lock	m.recurse	load	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	m.recurse	store	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	m.held	load	2	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	m.waiters	fetch_add	1	SeqCst	-	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	lock	m.held	compare_exchange via mark_and_wait	1	Release/Relaxed	full/full pthread_mutex_timedlock:a_cas (waiter mark)	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	m.waiters	fetch_sub	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	m.waiters	load	3	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	lock	h.pending	store	3	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	announce	h.pending	store	1	SeqCst	-	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.held	load via owner::look	1	SeqCst	plain volatile pthread_mutex_unlock:_m_lock	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.recurse	load via owner::depth	1	SeqCst	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.recurse	store via owner::keep	1	SeqCst	owner-only plain pthread_mutex_unlock:_m_count	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.held	compare_exchange via owner::leave_free	1	SeqCst/SeqCst	full/full pthread_mutex_unlock:a_cas (PI)	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.waiters	store via owner::spoil	1	SeqCst	full pthread_mutex_unlock:a_store (waiters)	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	h.pending	store via owner::settle	1	SeqCst	plain pthread_mutex_unlock:robust_list.pending	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.waiters	load via owner::waiting	1	SeqCst	plain volatile pthread_mutex_unlock:_m_waiters	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	m.held	swap via owner::give	1	SeqCst	full pthread_mutex_unlock:a_swap	-	-	-	-	-	-	-	-
+velc-wait/src/robust.rs	release_listed	h.pending	store via owner::settle	2	SeqCst	plain pthread_mutex_unlock:robust_list.pending	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	wait_inheriting	h.pending	store	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	wait_inheriting	h.pending	store	2	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	pthread_mutex_consistent	m.held	load	1	SeqCst	-	-	-	-	-	-	-	-	-
@@ -454,6 +476,7 @@ velc-wait/src/robust.rs	give_up_all	m.waiters	load	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	give_up_all	m.held	swap	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/robust.rs	give_up_all	h.pending	store	2	SeqCst	-	-	-	-	-	-	-	-	-
 velc-wait/src/standalone.rs	mark_and_wait	a	compare_exchange	1	Release/Relaxed	-	-	-	-	-	-	-	-	-
+velc-wait/src/standalone.rs	pause	-	dmb ish (AArch64) via arch::pause	1	full barrier	-	-	-	-	-	-	-	-	-
 velc-wait/src/standalone.rs	mutex_lock	m.recurse	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-wait/src/standalone.rs	pthread_cond_destroy	c.waiters	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-wait/src/standalone.rs	pthread_cond_destroy	c.waiters	fetch_or	1	SeqCst	-	-	-	-	-	-	-	-	-
