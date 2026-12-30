@@ -1,0 +1,50 @@
+import os,subprocess as sp,sys,itertools,re
+from pathlib import Path as P
+root=P.cwd();d=P(sys.argv[1]);sdk=d/'current';ver=os.environ['VERUS_DIR']
+src=root/'crates/velc-strtod/src';original={p:p.read_text() for p in src.glob('*.rs')}
+members=sp.check_output(['ar','t',sdk/'libvelc-units.a'],text=True).splitlines();assert all((sdk/m).exists() for m in members)
+def trial(opts):
+ for p,s in original.items():
+    if 'share' in opts:
+        if p.name=='lib.rs':
+            i=s.index('fn parse<const N:');j=s.index('    let mut p = 0;',i);k=s.index('#[derive(Clone, Copy)]',j)
+            old=s[j:k];new=old.replace('DEC_LIMIT','limit').replace('BUILD_DECIMAL','build_decimal').replace('N == 16 || N == 24','N == 16 || !build_decimal').replace('N >= 16 && limit == 100','N == 16 && limit == 100')
+            if 'flag' in opts:new='    let build_decimal = limit <= DEC;\n'+new
+            sig='#[inline(never)]\nfn parse<const N: usize>(s: &(impl Units + ?Sized),strict:bool,limit:usize'+('' if 'flag' in opts else ',build_decimal:bool')+')->Parsed<N>{\n'
+            s=s[:i]+sig+new+s[k:]
+        s=re.sub(r'parse::<(16|24|LIMBS), (\w+), (true|false)>\(bytes, strict\)', lambda m:'parse::<'+('{super::LIMBS}' if m[1]=='24' else m[1])+'>(bytes,strict,'+m[2]+('' if 'flag' in opts else ','+m[3])+')',s).replace('a: Num<24>', 'a: Num')
+    if 'head' in opts and p.name=='lib.rs':
+        i=s.index('fn parse<const N:');j=s.index('    let mut p = 0;',i);k=s.index('    let hex =',j)
+        old=s[j:k];new=re.sub(r'return Parsed::(.*);',r'return Err(Lead::\1);',old)
+        s=s[:i]+'''enum Lead {Invalid(i32), Inf(bool,usize), Nan(usize)}
+#[inline(never)]
+fn lead(s:&(impl Units+?Sized),strict:bool)->Result<(usize,bool),Lead>{
+'''+new+'''    Ok((p,negative))
+}
+'''+s[i:j]+'''    let (mut p, negative) = match lead(s,strict) {
+        Ok(v)=>v, Err(Lead::Invalid(e))=>return Parsed::Invalid(e), Err(Lead::Inf(n,k))=>return Parsed::Inf(n,k), Err(Lead::Nan(k))=>return Parsed::Nan(k),
+    };
+'''+s[k:]
+    if 'large' in opts and p.name=='lib.rs':
+        i=s.index('fn compact_binary80_plan(');j=s.index('struct Big<',i);s=s[:i]+s[i:j].replace('[0u64;16]','[0u64;LIMBS]')+s[j:]
+    for f in opts:
+        if f in ('share','large','head','flag'):continue
+        cold=f.startswith('!');f=f.lstrip('!')
+        pattern=r'(?m)^(    )?(?:#\[inline\(always\)\]\n(?:    )?)?((?:pub\(super\) )?(?:const )?fn '+f+r'[<(])'
+        def apply(m):
+            pad=m.group(1) or '';return pad+('#[cold]' if cold else '#[inline(never)]')+'\n'+pad+m.group(2)
+        s=re.sub(pattern,apply,s)
+    if s!=p.read_text():p.write_text(s)
+ sp.run(['rustc','--crate-name','velc_strtod','--edition','2024','--crate-type','lib','-Copt-level=3','-Cpanic=abort','-Crelocation-model=pic','-Ccodegen-units=1','-Cmetadata=velc','--emit=obj','-Dwarnings','--extern','vstd='+ver+'/libvstd.rlib','-Ldependency='+ver,'crates/velc-strtod/src/standalone.rs','-o',sdk/'strtod.o'],check=True)
+ sp.run(['python3','tools/split_unit.py',sdk/'libvelc.a',*[sdk/m for m in members]],check=True)
+os.chdir(d);os.environ['BASE']=os.environ['SDK'];os.environ['SDK']=str(sdk)
+ns={'__file__':str(d/'run.py')};exec(P('run.py').read_text().split('with tempfile.TemporaryDirectory()')[0],ns);ns['libs']=ns['libs'][:1]
+P('main.c').write_text('int main(void){return 0;}\n')
+def measure(opts):
+    os.chdir(root);trial(opts);os.chdir(d);ns['link']('main.c',['sscanf']);run=ns['run']
+    return int(run('size','v').splitlines()[1].split()[0]),int(run('size',sdk/'strtod.o').splitlines()[1].split()[0])
+base=measure([]);print('base',base,flush=True)
+cold=['!wide_result','radix_seed_cells','!one_cmp','!convert80_bounded']
+for group in [['share'],['share','flag'],['large'],['share','large'],['share','large','divide_small_words','ratio_floor_words'],['share']+cold,['share','flag']+cold,['head']+cold,cold]:
+    size=measure(group);print('trial',group,size,flush=True)
+    if size[0]<base[0]:sp.run(['python3','pair.py'],cwd=d,env={**os.environ,'TRIAL':'+'.join(group)},check=True)
