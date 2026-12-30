@@ -256,6 +256,7 @@ fn main() {
         "stream" => check(threads, || Guarded::new(stream::new()), |s, id| stream::with(&s.0, id, &|| s.add()), counted),
         "spin" => check(threads, || Guarded::new(extra::new_once()), |s, id| extra::spin(&s.0, id, &|| s.add()), counted),
         "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
+        "borrowed" => check(threads, || Guarded::new(wait::new()), |s, _| wait::borrowed(&s.0, &|| s.add()), counted),
         "retire" => check(threads, wait::taken, wait::retire, no_end),
         "robust" => {
             for kind in 0..=2 {
