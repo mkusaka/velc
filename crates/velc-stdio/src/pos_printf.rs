@@ -150,8 +150,20 @@ pub(super) fn takes_errno(c:u8,len:u8)->(r:bool)
     ensures r == (c == b'm' && len == PLAIN),
 { c == b'm' && len == PLAIN }
 
+spec fn plain_argument(c:u8)->bool {
+    matches!(c,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'c'|b's'|b'p'|b'n'|b'C'|b'S'|
+        b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')
+}
+
+fn takes_plain(c:u8)->(r:bool)
+    ensures r==plain_argument(c),
+{
+    super::conversion(c,PLAIN)!=0 || super::is_float(c) || matches!(c,b'n'|b'C'|b'S')
+}
+
 fn format_kind(c:u8,len:u8)->(r:u8)
     ensures r<=MESSAGE,
+      len==PLAIN ==> (r!=UNUSED && r!=MESSAGE)==plain_argument(c),
       (r==DOUBLE) == ((len==PLAIN||len==L) && matches!(c,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')),
       (r==EXTENDED) == (len==BIG_L && matches!(c,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G')),
       (r==ADDRESS)==(len==PLAIN&&c==b'p'),
@@ -301,6 +313,8 @@ pub(super) fn preflight(mut input:Input<'_>)->Res {
             input.pop();
             continue;
         }
+        // A bare conversion already ends the check. %m takes no argument.
+        if takes_plain(input.peek()) {return Ok(());}
         let mut saw=false;
         let d=directive(&mut input,&mut saw)?;
         match format_kind(d.conv,d.len) {
