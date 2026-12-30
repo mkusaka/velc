@@ -88,7 +88,7 @@ unit timezone	velc-text	3	17
 unit tmpfile	velc-os	2	9		
 unit tmpname	velc-os	2	9		
 unit vector	velc-os	2	8		
-unit wait	velc-thread	2	6	mutex	the end of a thread frees robust mutexes, so mutexes stand below it
+unit wait	velc-thread	2	6	mutex	condition waits release and reacquire mutexes; acquisition loads the thread exit hook
 unit wctype	velc-text	3	16		
 unit wintparse	velc-text	3	16		
 unit wordexp	velc-misc	3	20		starts a shell and needs users and patterns
@@ -143,8 +143,11 @@ name crates/velc-setxid/src/standalone.rs:larger	velc-misc	3	20		reads the datab
 name crates/velc-setxid/src/standalone.rs:grow	velc-misc	3	20		reads the database of groups
 hook __velc_run_exit_hooks	velc-thread	2			only ordinary callback registration needs the drain
 hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are any
+hook __velc_robust_cleanup	velc-thread	2			mutex acquisition can register a list that thread exit must drain
+hook __velc_tsd_destructors	velc-thread	2			the key table brings its thread exit callbacks
 hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
+hook __velc_tls_images	velc-ldso	3			only the interpreter can publish dynamic thread images
 hook __velc_startup_images	velc-ldso	3			only the interpreter publishes startup TLS modules
 hook __velc_loader_start	velc-ldso	3			only libc.so has the interpreter
 hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter

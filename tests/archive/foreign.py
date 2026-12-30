@@ -43,21 +43,21 @@ def main():
     archive = next(p for p in (lib / "libc.a", lib / "libvelc.a") if p.exists())
     ours = names(archive)
     mangled = [n for n in ours if n.startswith(("_R", "_ZN"))]
-    found = sorted(filter(None, map(simple, mangled)))
+    found = sorted((*pair, symbol) for symbol in mangled if (pair := simple(symbol)))
     bad = []
     with tempfile.TemporaryDirectory(prefix="velc-foreign-") as work:
         work = pathlib.Path(work)
-        for crate, name in found:
+        for crate, name, symbol in found:
             (work / "lib.rs").write_text(CRATE.format(crate=crate, name=name))
             made = {}
             for how, more in (("own", ["-Cmetadata=velc"]), ("foreign", [])):
                 subprocess.run(["rustc", "--crate-name", crate, "--crate-type=lib", *FLAGS, *more, "-o", work / f"{how}.o", work / "lib.rs"], check=True)
                 made[how] = names(work / f"{how}.o")
-            if not made["own"] & ours:
+            if symbol not in made["own"]:
                 bad.append(f"{crate}::{name}: the names differ even with the option of velc")
             if both := made["foreign"] & ours:
                 bad.append(f"{crate}::{name}: a crate of a program has the name {sorted(both)} too")
-            (work / "main.c").write_text(f"unsigned {crate}_foreign(unsigned); extern char f[] __asm__(\"{name}\"); char *volatile user = f;\n"
+            (work / "main.c").write_text(f"unsigned {crate}_foreign(unsigned); extern char f[] __asm__(\"{symbol}\"); char *volatile user = f;\n"
                                          f"int main(void) {{ return {crate}_foreign(41) != 42 || !user; }}\n")
             done = subprocess.run(["gcc", "-static", "-no-pie", "-nostdlib", "-fno-builtin", "-w", "-o", work / "main", lib / "crt1.o", work / "main.c",
                                    work / "foreign.o", "-Wl,--start-group", archive, "-lgcc", "-lgcc_eh", "-Wl,--end-group"], capture_output=True, text=True)

@@ -17,6 +17,18 @@ core::arch::global_asm!(
     ".hidden __velc_ld_begin, __velc_ld_static, __velc_ld_main, __velc_ld_module",
     ".hidden __velc_open_plain, __velc_close_plain, __velc_read_plain",
     ".hidden __velc_loader_start",
+    // The interpreter is present for every shared program, even before its first dlopen.
+    ".pushsection .text.__velc_tls_images,\"ax\",@progbits",
+    ".globl __velc_tls_images",
+    ".hidden __velc_tls_images, __velc_ld_images",
+    ".type __velc_tls_images,@function",
+    "__velc_tls_images:",
+    #[cfg(target_arch = "x86_64")]
+    "jmp __velc_ld_images",
+    #[cfg(target_arch = "aarch64")]
+    "b __velc_ld_images",
+    ".size __velc_tls_images,.-__velc_tls_images",
+    ".popsection",
     // Every shared program needs the startup TLS table, also for later threads.
     ".pushsection .text.__velc_startup_images,\"ax\",@progbits",
     ".globl __velc_startup_images",

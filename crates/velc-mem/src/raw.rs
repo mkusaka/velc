@@ -117,13 +117,14 @@ pub(super) unsafe fn set_rep(dst: *mut u8, n: usize, value: u8) {
 /// may yield any byte; no reference to that padding is constructed.
 #[inline(always)]
 pub(super) unsafe fn byte(p: *const u8) -> u8 {
-    let value: u8;
+    // Write a full register so consecutive byte probes have no partial-register dependency.
+    let value: u32;
     // SAFETY: the caller has checked there is one byte remaining.
     unsafe {
-        asm!("mov {b}, [{p}]", b = out(reg_byte) value, p = in(reg) p,
+        asm!("movzx {b:e}, byte ptr [{p}]", b = out(reg) value, p = in(reg) p,
              options(nostack, readonly, preserves_flags));
     }
-    value
+    value as u8
 }
 
 #[inline(always)]

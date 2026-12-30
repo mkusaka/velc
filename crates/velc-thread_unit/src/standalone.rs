@@ -24,6 +24,7 @@ use velc_lock::{
     vm,
 };
 use velc_thread::cancel_state;
+use vstd::prelude::*;
 
 #[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("clone.S"));
@@ -152,8 +153,28 @@ unsafe extern "C" {
 }
 // The text of `dlerror` is the library's own.
 use velc_alloc::private::free as __velc_free;
-// A program without streams does not need stdio, whose function takes the place of this one.
+// The key table, mutex acquisition and held streams replace these defaults.
 core::arch::global_asm!(
+    ".pushsection .text.__velc_robust_cleanup_default,\"ax\",@progbits",
+    ".weak __velc_robust_cleanup",
+    ".hidden __velc_robust_cleanup",
+    ".type __velc_robust_cleanup,@function",
+    "__velc_robust_cleanup:",
+    #[cfg(target_arch = "x86_64")]
+    "xor eax,eax",
+    #[cfg(target_arch = "aarch64")]
+    "mov w0,#0",
+    "ret",
+    ".size __velc_robust_cleanup,.-__velc_robust_cleanup",
+    ".popsection",
+    ".pushsection .text.__velc_tsd_destructors_default,\"ax\",@progbits",
+    ".weak __velc_tsd_destructors",
+    ".hidden __velc_tsd_destructors",
+    ".type __velc_tsd_destructors,@function",
+    "__velc_tsd_destructors:",
+    "ret",
+    ".size __velc_tsd_destructors,.-__velc_tsd_destructors",
+    ".popsection",
     ".pushsection .text.__velc_stdio_thread_end_default,\"ax\",@progbits",
     ".weak __velc_stdio_thread_end",
     ".hidden __velc_stdio_thread_end",
@@ -282,21 +303,31 @@ unsafe fn unmap(base: usize, n: usize) {
 // Requires the thread not to exist yet, or a completed kernel clear-TID
 // handshake with no pending users. User stacks have mapping length zero.
 unsafe fn release(p: *mut Thread) {
-    let (base, length) = unsafe { mapping(p) };
     // SAFETY: a call from C comes here once. This is the one mapping of a thread that is gone.
-    unsafe {
-        vm::wait(seen::comer());
-        unmap(base, length);
-    }
+    let (base, length) = unsafe { mapping(p, seen::comer()) };
+    // SAFETY: the caller has exclusive disposal rights to this whole mapping.
+    unsafe { unmap(base, length) };
 }
-/// The one mapping of a thread: its own stack, if it has one, and its record.
-unsafe fn mapping(p: *mut Thread) -> (usize, usize) {
-    unsafe {
-        (
-            (*p).tls_map - (*p).stack_length,
-            (*p).tls_length + (*p).stack_length,
-        )
-    }
+/// The live record describes one contiguous mapping; a caller's stack is outside it.
+unsafe fn mapping(p: *mut Thread, comer: Tracked<seen::Comer>) -> (usize, usize) {
+    let (base, length, _) =
+        unsafe { reclaim_range((*p).tls_map, (*p).tls_length, (*p).stack_length, comer) };
+    (base, length)
+}
+
+verus! {
+/// A shared object can be in the stack. Both reapers wait for the same empty count.
+#[inline(always)]
+fn reclaim_range(tls: usize, len: usize, stack: usize, comer: Tracked<seen::Comer>)
+    -> (r: (usize, usize, Tracked<vm::guests::Empty>))
+    requires stack <= tls, tls as int + len <= usize::MAX, seen::came(comer@),
+    ensures
+        r.0 as int + stack == tls, r.0 as int + r.1 == tls as int + len,
+        stack == 0 ==> r.0 == tls && r.1 == len,
+        r.2@.place() >= comer@.body.eyes.sees(vm::names().inside),
+{
+    (tls - stack, len + stack, vm::wait(comer))
+}
 }
 
 #[unsafe(no_mangle)]
@@ -568,9 +599,7 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
             // keep the head mapping live for the kernel until task death.
             3 => exit_task(),
             2 => {
-                let (base, length) = mapping(p);
-                // As for `munmap`: a shared object can be in the stack.
-                vm::wait(seen::comer());
+                let (base, length) = mapping(p, seen::comer());
                 // The stack is part of that mapping.
                 __velc_unmap_exit(base, length, 0, 0)
             }

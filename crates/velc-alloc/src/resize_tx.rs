@@ -89,14 +89,6 @@ fn grow(h: Header, len: usize, size: usize, Tracked(block): Tracked<Block>) -> (
     }
 }
 
-/// `retire`, but not in the middle of realloc, whose registers it would take.
-#[inline(never)]
-fn retire_moved(p: *mut u8, Tracked(block): Tracked<Block>)
-    requires block.valid(), block.at(p),
-{
-    retire(p, Tracked(block));
-}
-
 /// Another length for a block, at the same or another place.
 fn execute(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> (r: (*mut u8, Tracked<Block>))
     requires block.valid(), block.at(p),
@@ -129,7 +121,7 @@ fn execute(p: *mut u8, size: usize, Tracked(block): Tracked<Block>) -> (r: (*mut
     let tracked mut new = new.tracked_unwrap();
     let n = super::pool_logic::resize_size(h.requested, size);
     copy(p, next, n, Tracked(&block.room), Tracked(&mut new.room));
-    retire_moved(p, Tracked(block));
+    retire(p, Tracked(block));
     (next, Tracked(new))
 }
 

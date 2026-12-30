@@ -1,5 +1,5 @@
-//! Verified control flow over a byte-addressed memory model. The C entries, which state
-//! what their callers promise, and the machine operations of raw.rs are trusted.
+//! Verified control flow over a byte-addressed memory model. The machine operations of
+//! raw.rs and the C entries other than memchr are trusted.
 use core::ffi::{c_int, c_void};
 use vstd::prelude::*;
 

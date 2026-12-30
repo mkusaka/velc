@@ -237,10 +237,10 @@ proof fn block_in_page(address: usize)
 
 #[inline(always)]
 unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
-    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+    Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: (usize, bool))
     requires scan_right(*mv, s, view), base + WIDTH <= _n, base <= view.len(), covers(view, _n), nonnul_prefix(view, base as int)
-    ensures r >= base, r <= base + WIDTH, r <= view.len(), nonnul_prefix(view, r as int),
-        r < base + WIDTH ==> r < view.len() && view[r as int] == 0
+    ensures r.0 >= base, r.0 <= base + WIDTH, r.0 <= view.len(), nonnul_prefix(view, r.0 as int),
+        r.1 == (r.0 < base + WIDTH), r.1 ==> r.0 < view.len() && view[r.0 as int] == 0
 {
     let mut k = 0usize;
     while k < WIDTH
@@ -251,11 +251,11 @@ unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
         let i = base + k;
         proof { within(view, _n, i); }
         // SAFETY: Actual byte index established before each observation.
-        if unsafe { observe(s, i, Tracked(mv), Ghost(view)) } == 0 { return i; }
+        if unsafe { observe(s, i, Tracked(mv), Ghost(view)) } == 0 { return (i, true); }
         proof { assert(nonnul_prefix(view, base + k + 1)); }
         k += 1;
     }
-    base + WIDTH
+    (base + WIDTH, false)
 }
 
 #[inline(always)]
@@ -279,9 +279,18 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     {
         // SAFETY: The helper proves each accessed position before reading,
         // and stops the unrolled window early if it encounters a terminator.
-        let stop = unsafe { probe::<WIDTH>(s, n, i, Tracked(mv), Ghost(view)) };
-        if stop < i + WIDTH { return stop; }
-        i = stop;
+        let (stop, _found) = unsafe { probe::<WIDTH>(s, n, i, Tracked(mv), Ghost(view)) };
+        #[cfg(target_arch = "aarch64")]
+        {
+            if stop < i + WIDTH { return stop; }
+            i = stop;
+        }
+        #[cfg(not(target_arch = "aarch64"))]
+        {
+            // Keep the next address independent of the probe's early exits.
+            if _found { return stop; }
+            i += WIDTH;
+        }
     }
 
     while i < n

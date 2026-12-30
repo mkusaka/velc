@@ -69,11 +69,28 @@ impl Drawer {
     }
 }
 
-// Up to one detached mapping per exact extent, totaling at most 96 KiB.
-exec static RECYCLED: [Drawer; 3]
-    ensures forall|i: int| 0 <= i < 3 ==> (#[trigger] RECYCLED[i]).len() == recycle_extent(i),
+// Construct distinct atomic words without assuming a contract for the array.
+const fn eight(Ghost(n): Ghost<int>) -> (r: [Drawer; 8])
+    ensures forall|j: int| 0 <= j < 8 ==> (#[trigger] r[j]).len() == n,
 {
-    [Drawer::empty(Ghost(recycle_extent(0))), Drawer::empty(Ghost(recycle_extent(1))), Drawer::empty(Ghost(recycle_extent(2)))]
+    [Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)),
+     Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n)), Drawer::empty(Ghost(n))]
+}
+
+const fn row(Ghost(n): Ghost<int>) -> (r: [[Drawer; 8]; 8])
+    ensures forall|j: int, k: int| 0 <= j < 8 && 0 <= k < 8 ==> (#[trigger] r[j][k]).len() == n,
+{
+    [eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)),
+     eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n)), eight(Ghost(n))]
+}
+
+// Transpose the prefix so the starting positions lie a cache line apart.
+exec static RECYCLED: [[[Drawer; 8]; 8]; 5]
+    ensures forall|i: int, j: int, k: int| 0 <= i < 5 && 0 <= j < 8 && 0 <= k < 8 ==>
+        (#[trigger] RECYCLED[i][j][k]).len() == recycle_extent(i),
+{
+    [row(Ghost(recycle_extent(0))), row(Ghost(recycle_extent(1))), row(Ghost(recycle_extent(2))),
+     row(Ghost(recycle_extent(3))), row(Ghost(recycle_extent(4)))]
 }
 
 /// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
@@ -84,9 +101,19 @@ fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_
     ensures r matches Ok(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
 {
     if reuse && !cfg!(velc_mmap_only) {
+        let lane = (super::pool::task() % 8) as usize;
         if let Some(i) = super::pool_logic::recycle_slot(len) {
-            let (base, Tracked(mapping)) = RECYCLED[i].take();
-            if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
+            let depth = super::pool_logic::recycle_depth(i);
+            let mut step = 0usize;
+            while step < depth
+                invariant reuse, i < 5, lane < 8, 4 <= depth <= 64, recycle_extent(i as int) == len,
+                decreases depth - step,
+            {
+                let j = super::pool_logic::recycle_index(lane, depth, step);
+                let (base, Tracked(mapping)) = RECYCLED[i][j % 8][j / 8].take();
+                if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
+                step += 1;
+            }
         }
     }
     map(len)
@@ -120,7 +147,8 @@ pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, 
         set_errno(ENOMEM);
         return (ptr::null_mut(), Tracked(None));
     }
-    if align == BASE_ALIGN && !cfg!(velc_mmap_only) {
+    // Skip the nine pool comparisons on the way to a direct mapping.
+    if align == BASE_ALIGN && !cfg!(velc_mmap_only) && size <= 4096 {
         if let Some((data, block)) = super::pool::acquire(size) {
             let Tracked(block) = block;
             return (data, Tracked(Some(block)));
@@ -178,8 +206,8 @@ fn allocate_zeroed(size: usize) -> (r: (*mut u8, Tracked<Option<Block>>))
     (p, Tracked(Some(block)))
 }
 
-/// Give back a block.
-#[inline(always)]
+/// Keep the row dispatch (including its jump table) out of the replaceable free entry.
+#[inline(never)]
 pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     requires block.valid(), block.at(p),
 {
@@ -190,10 +218,24 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     }
     let tracked mut mapping = block.whole();
     if !cfg!(velc_mmap_only) {
+        let lane = (super::pool::task() % 8) as usize;
         if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
-            match RECYCLED[i].put(h.base, Tracked(mapping)) {
-                Ok(()) => return,
-                Err(_rest) => { proof { mapping = _rest.get(); } },
+            let depth = super::pool_logic::recycle_depth(i);
+            let mut step = 0usize;
+            while step < depth
+                invariant
+                    i < 5, lane < 8, 4 <= depth <= 64, depth == super::pool_logic::recycle_limit(i as int),
+                    recycle_extent(i as int) == h.mapped_len,
+                    mapping.whole(h.base, h.mapped_len as int),
+                decreases depth - step,
+            {
+                let j = super::pool_logic::recycle_index(lane, depth, step);
+                assert(j < super::pool_logic::recycle_limit(i as int));
+                match RECYCLED[i][j % 8][j / 8].put(h.base, Tracked(mapping)) {
+                    Ok(()) => return,
+                    Err(_rest) => { proof { mapping = _rest.get(); } },
+                }
+                step += 1;
             }
         }
     }
@@ -202,7 +244,7 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
 
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc"))]
+#[unsafe(export_name = "__velc_malloc")]
 pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (at: *mut u8)
     ensures at@.addr != 0 ==> owns(final(given).own, at, size as int) && at@.addr % 16 == 0,
 {
@@ -299,8 +341,12 @@ mod public {
         pub fn memalign(align: usize, size: usize) -> *mut c_void;
     }
 }
+// Tests omit the assembly aliases but still need the C ABI without ghost arguments.
 #[cfg(test)]
-use self as public;
+mod public {
+    pub(super) use super::{aligned_alloc, memalign};
+    pub(super) use crate::private::{malloc, realloc};
+}
 /// Whether another definition of `malloc` won over the weak alias. It must stay weak: only then the archive
 /// keeps both of its names on one function.
 #[inline(always)]
@@ -385,7 +431,7 @@ verus! {
 /// On failure the caller still owns the original block, including its contents.
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
-#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
+#[unsafe(export_name = "__velc_realloc")]
 pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(live): Tracked<&mut Live>) -> (r: *mut u8)
     requires super::block::returned(p, old(live).block),
     ensures

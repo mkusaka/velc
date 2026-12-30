@@ -68,7 +68,8 @@ pub(super) fn padding(addr: usize, align: usize) -> (ret: usize)
     requires align > 0
     ensures ret < align, (addr as int + ret as int) % align as int == 0
 {
-    let rem = addr % align;
+    // Ordinary mappings need only the low four bits, not a variable division.
+    let rem = if align == 16 { addr % 16 } else { addr % align };
     if rem == 0 {
         0
     } else {

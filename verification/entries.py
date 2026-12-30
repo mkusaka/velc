@@ -8,7 +8,7 @@ usage: entries.py ARCH [LIBRARY.a] [OBJECT.o ...]    write the rows of ARCH in d
 A C name may be a Rust function, another name of one, or a few lines of
 assembly that go to one. The source does not always say which, because macros
 make names; the objects do. For each name, public, hidden or of assembly inside one
-object, a row has the unit, all symbols at its place, and the symbols that the
+object, each distinct definition has a row with the unit, all symbols at its place, and the symbols that the
 code there names. `!system-call` and `!pointer-call` are among these if the code there, or
 Rust code of the object that it reaches, has such an instruction. proof_map.py follows them. Give the objects of the
 units, or an archive of them, because the library has a member for each function. Needs readelf, objdump
@@ -138,7 +138,7 @@ def read(path):
 
 
 def rows(arch, files):
-    found = {}
+    found = []
     with tempfile.TemporaryDirectory() as scratch:
         objects = []
         for file in map(pathlib.Path, files):
@@ -149,11 +149,12 @@ def rows(arch, files):
                 objects.append(file)
         for path in objects:
             for name, *rest in read(path):
-                found.setdefault(name, ("core" if path.stem == "velc" else path.stem, *rest))
-    names = sorted({n for _, _, a, b in found.values() for n in (*a, *b)})
+                found.append((name, "core" if path.stem == "velc" else path.stem, *rest))
+    names = sorted({n for _, _, _, a, b in found for n in (*a, *b)})
     short = plain(names) if names else {}
-    return [(name, arch, unit, kind, " ".join(sorted({short[n] for n in same})) or "-", " ".join(sorted({short[n] for n in code})) or "-")
-            for name, (unit, kind, same, code) in sorted(found.items())]
+    # A static link can use a default that the interpreter or an optional member replaces.
+    return sorted({(name, arch, unit, kind, " ".join(sorted({short[n] for n in same})) or "-", " ".join(sorted({short[n] for n in code})) or "-")
+                   for name, unit, kind, same, code in found})
 
 
 def known(arch):
@@ -186,6 +187,13 @@ def known(arch):
         source.write_text(text)
         subprocess.run(["cc", "-c", str(source), "-o", str(made)], check=True)
         found = {name: names for name, _, _, names in read(made)}
+        weak = pathlib.Path(scratch, "default.o")
+        source.write_text(f".text\n.weak tail\n.type tail,%function\ntail: {jump.format('fallback')}\n")
+        subprocess.run(["cc", "-c", str(source), "-o", str(weak)], check=True)
+        both = sorted([*rows(arch, [made]), ("tail", arch, "default", "code", "-", "fallback")])
+        for order in ([weak, made], [made, weak], [weak, made, weak]):
+            if rows(arch, order) != both:
+                raise SystemExit("the weak and strong definitions of tail need two rows in either order")
     if found != expected:
         raise SystemExit(f"the object with known rows gives others: {found}")
 

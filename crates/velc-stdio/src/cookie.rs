@@ -1,5 +1,8 @@
 //! Streams over functions of the program, which may use other streams but not
-//! the one they serve.
+//! the one they serve. Lock elision ends before a cookie is published, so a
+//! locked operation is protected; fclose locks its flush and its close apart.
+//! Waiting for a peer that needs the lock can deadlock. A callback that exits its thread or never returns
+//! does not run the guard's release, just as in an already threaded process.
 use super::*;
 use crate::buffer::Reader;
 const ENOTSUP: i32 = 95;
@@ -76,5 +79,6 @@ unsafe extern "C" fn fopencookie(data: *mut c_void, mode: *const u8, io: Functio
     if p.is_null() {
         return ptr::null_mut();
     }
+    crate::stream_lock::end_elision();
     link(p.cast())
 }

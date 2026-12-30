@@ -217,11 +217,14 @@ impl Lock {
 }
 }
 use velc_lock::threads::MODE;
-/// A lock was used while there were threads. A child of fork inherits this, so
-/// that it respects locks which threads of its parent hold.
+/// Sticky across close and fork: the child must also respect inherited locks.
 static SHARED: AtomicBool = AtomicBool::new(false);
-/// No lock is needed, as in musl: no thread was ever created. A stream that
-/// flockfile locks before that is still owned when the first thread starts.
+/// Before publishing a cookie, whose callbacks may start the first thread.
+#[inline(always)]
+pub(super) fn end_elision() {
+    SHARED.store(true, Ordering::Release);
+}
+/// No cookie has been published. For replacement functions see B13.
 #[inline(always)]
 pub(super) fn alone() -> bool {
     !MODE.threaded() && !SHARED.load(Ordering::Relaxed)
@@ -229,7 +232,7 @@ pub(super) fn alone() -> bool {
 #[inline(always)]
 fn note_threads() {
     if !SHARED.load(Ordering::Relaxed) && MODE.threaded() {
-        SHARED.store(true, Ordering::Release);
+        end_elision();
     }
 }
 impl Lock {
