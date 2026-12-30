@@ -1,4 +1,6 @@
-# Use Stateright for thread lifetime
+# 0042: Use Stateright for thread lifetime
+
+**2026-12-31 · Adopted**
 
 ## Context
 

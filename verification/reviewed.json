@@ -9,7 +9,7 @@
     "sha256": "2e00d202ecd78c866052ca7875a9560ef2b662254151ee3ac581e3d6c7186fb7"
   },
   "Makefile": {
-    "sha256": "54721f35cc55d76fae6d043ffb50f88ef8dcaba37c8f5625a1f96b9436919fc0"
+    "sha256": "b02ccca50e8ef2abf5c6ef8cf3f58616c6d239b33ce9cd9315e6dee744768ce1"
   },
   "abi/musl/COMPAT-SDK-NOTICE": {
     "sha256": "6e49ea77612cc0b2772d9279de7ec9b061f984d38e5e77cda493427788a8a970"
@@ -9182,7 +9182,7 @@
     "sha256": "e18b8f14b5954f02c52c5e36950a37ff5eba9b2f8e78c6ea3a4595bebe3e8688"
   },
   "tools/aarch64/check.sh": {
-    "sha256": "374b8a7f3d7c8943fbfd917dbe14c4cc73399148655807511828220726fed13c"
+    "sha256": "37f3df1b609cd97501783fafbab7ff0910665ae0245aba5fadceab3b78aabcae"
   },
   "tools/aarch64/sdk.py": {
     "sha256": "1238d216ebee2bbd2fe035b8c3b821de8beae40520244d1cd438dfcd0380bcdc"

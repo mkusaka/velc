@@ -55,3 +55,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0039 Prove leaves again with Prusti](0039-independent-rust-provers.md) | Adopted with refusals | Independent contracts for two UTF-8 leaves; other provers did not qualify. |
 | 2026-12-31 | [0040 Keep Alive2 for small LLVM-only refinements](0040-alive2-ctype.md) | Adopted | On-demand check of three loop-free AArch64 functions; not MIR or assembly. |
 | 2026-12-31 | [0041 Put the owner word of a FILE lock first](0041-file-lock-owner-order.md) | Adopted | Reorder the two words of the lock; orders, depth and the outer FILE layout stay. |
+| 2026-12-31 | [0042 Use Stateright for the thread lifetime](0042-thread-lifetime-state-search.md) | Adopted | A typed Rust model of creator, worker, disposer and kernel, whose schedule the native test replays. |
