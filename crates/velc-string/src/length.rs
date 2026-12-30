@@ -159,7 +159,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usiz
 }
 
 #[inline(always)]
-pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
+pub(crate) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
@@ -249,7 +249,7 @@ unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
 }
 
 #[inline(always)]
-pub(crate) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), covers(view, n), WIDTH > 0
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0
@@ -288,7 +288,7 @@ pub(crate) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     i
 }
 
-pub(super) open spec fn no_match(view: Seq<u8>, c: u8, end: int) -> bool {
+pub(crate) open spec fn no_match(view: Seq<u8>, c: u8, end: int) -> bool {
     forall |k: int| 0 <= k < end ==> #[trigger] view[k] != c
 }
 }
