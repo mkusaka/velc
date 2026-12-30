@@ -53,32 +53,45 @@ fn space(c:u8)->(r:bool)
 fn stop(c:u8)->(r:bool)
  ensures r==(c==32 || c==9 || c==10)
 {c==32||c==9||c==10}
+spec fn blank(c:u8)->bool {c==32 || 9<=c<=13}
+spec fn separator(c:u8)->bool {c==32 || c==9 || c==10}
+spec fn window(b:Seq<u8>,i:int,start:int,end:int)->bool {
+ &&& i<=start<=end<=b.len()
+ &&& forall|j:int| i<=j<start ==> blank(#[trigger] b[j])
+ &&& start<b.len() ==> !blank(b[start])
+ &&& forall|j:int| start<=j<end ==> !separator(#[trigger] b[j])
+ &&& end<b.len() ==> separator(b[end])
+}
 fn token(b:&[u8],i:usize)->(r:(usize,usize))
  requires i<=b.len()
- ensures i<=r.0<=r.1<=b.len()
+ ensures window(b@,i as int,r.0 as int,r.1 as int)
 {
  let mut start=i;
  while start<b.len()
- invariant i<=start<=b.len()
+ invariant i<=start<=b.len(), forall|j:int| i<=j<start ==> blank(#[trigger] b@[j])
+ ensures start<b.len() ==> !blank(b@[start as int])
  decreases b.len()-start
  {
-  let Some(c)=b.get(start).copied()else{break;};
+  let c= *at(b,start);
   if !space(c){break;}
   start+=1;
  }
  let mut end=start;
  while end<b.len()
- invariant start<=end<=b.len()
+ invariant start<=end<=b.len(), forall|j:int| start<=j<end ==> !separator(#[trigger] b@[j])
+ ensures end<b.len() ==> separator(b@[end as int])
  decreases b.len()-end
  {
-  let Some(c)=b.get(end).copied()else{break;};
+  let c= *at(b,end);
   if stop(c){break;}
   end+=1;
  }
  (start,end)
 }
 fn fields(b:&[u8])->(r:[usize;8])
- ensures 0<=r[0]<=r[1]<=r[2]<=r[3]<=r[4]<=r[5]<=r[6]<=r[7]<=b.len()
+ ensures 0<=r[0]<=r[1]<=r[2]<=r[3]<=r[4]<=r[5]<=r[6]<=r[7]<=b.len(),
+ window(b@,0,r[0] as int,r[1] as int), window(b@,r[1] as int,r[2] as int,r[3] as int),
+ window(b@,r[3] as int,r[4] as int,r[5] as int), window(b@,r[5] as int,r[6] as int,r[7] as int)
 {
  let (a,b1)=token(b,0);let (c,d)=token(b,b1);let (e,f)=token(b,d);let (g,h)=token(b,f);
  [a,b1,c,d,e,f,g,h]
@@ -173,10 +186,19 @@ fn separate(line:&mut [u8],f:[usize;8])
 fn option_delim(c:u8)->(r:bool)
  ensures r==(c==0 || c==44 || c==61)
 {c==0 || c==44 || c==61}
+pub open spec fn matches_key(s:Seq<u8>,key:Seq<u8>,i:int)->bool {
+ &&& 0<=i && i+key.len()<=s.len()
+ &&& forall|j:int| 0<=j<key.len() ==> #[trigger] key[j]==s[i+j]
+}
+pub open spec fn option_at(s:Seq<u8>,key:Seq<u8>,i:int)->bool {
+ let end=i+key.len();
+ &&& matches_key(s,key,i)
+ &&& i==0 || s[i-1]==44
+ &&& end==s.len() || s[end]==44 || s[end]==61
+}
 fn prefix(s:&Text<'_,u8>,key:&Text<'_,u8>,i:usize,n:usize,k:usize)->(r:bool)
  requires i<=n==s.rest().len(), k==key.rest().len(),
- ensures r ==> i+k<=n &&
-   (forall|j:int| 0<=j<k ==> #[trigger] key.rest()[j]==s.rest()[i as int+j])
+ ensures r <==> matches_key(s.rest(),key.rest(),i as int)
 {
  if k>n-i{return false;}
  let mut j=0usize;
@@ -185,28 +207,32 @@ fn prefix(s:&Text<'_,u8>,key:&Text<'_,u8>,i:usize,n:usize,k:usize)->(r:bool)
  forall|a:int| 0<=a<j ==> #[trigger] key.rest()[a]==s.rest()[i as int+a]
  decreases k-j
  {
-  if key.char_at(j)!=s.char_at(i+j){return false;}
+  if key.char_at(j)!=s.char_at(i+j){
+   assert(key.rest()[j as int]!=s.rest()[i as int+j]);
+   return false;
+  }
   j+=1;
  }
  true
 }
 fn locate(s:&Text<'_,u8>,key:&Text<'_,u8>)->(r:Option<usize>)
- ensures r.is_some() ==> r.unwrap() as int+key.rest().len()<=s.rest().len() &&
- (forall|j:int| 0<=j<key.rest().len() ==> #[trigger] key.rest()[j]==s.rest()[r.unwrap() as int+j]) &&
- (r.unwrap()==0 || s.rest()[r.unwrap() as int-1]==44)
+ ensures r is Some ==> option_at(s.rest(),key.rest(),r->0 as int),
+ forall|a:int| #[trigger] option_at(s.rest(),key.rest(),a) ==> r is Some && r->0<=a
 {
  let n=s.byte_len();
  let k=key.byte_len();
  let mut i=0usize;
  let mut candidate=true;
  loop
- invariant i<=n==s.rest().len(),k==key.rest().len(),candidate ==> i==0 || s.rest()[i as int-1]==44
+ invariant i<=n==s.rest().len(),k==key.rest().len(),candidate == (i==0 || s.rest()[i as int-1]==44),
+ forall|a:int| #[trigger] option_at(s.rest(),key.rest(),a) ==> i<=a
  decreases n-i
  {
   if candidate && prefix(s,key,i,n,k){
    let c=if i+k==n {0} else {s.char_at(i+k)};
    if option_delim(c){return Some(i);}
   }
+  assert(!option_at(s.rest(),key.rest(),i as int));
   if i==n{return None;}
   candidate=s.char_at(i)==44;
   i+=1;
@@ -424,10 +450,14 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const u8,
         field.ptr() == m.with_addr((m@.addr + 24) as usize) as *mut Raw<c_char>,
         caller::holds(*options, field.value().0 as *mut u8, n + 1), caller::ends(*options, n),
         caller::holds(*name, key as *mut u8, k + 1), caller::ends(*name, k),
-    ensures r@.addr != 0 ==> ({
+    ensures
+        forall|a:int| #[trigger] option_at(caller::content(*options,n),caller::content(*name,k),a) ==>
+            r@.addr != 0 && r@.addr <= field.value().0@.addr + a,
+        r@.addr != 0 ==> ({
         let p = field.value().0;
         let i = r@.addr as int - p@.addr as int;
         &&& 0 <= i && i + k <= n && r == p.with_addr(r@.addr)
+        &&& option_at(caller::content(*options,n),caller::content(*name,k),i)
         &&& i == 0 || options.map[i - 1].value() == 44
         &&& forall|j: int| 0 <= j < k ==> #[trigger] name.map[j].value() == options.map[i + j].value()
     }),
@@ -447,6 +477,10 @@ pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const u8,
             assert((n + 1) * caller::width::<u8>() == n + 1) by (nonlinear_arith)
                 requires caller::width::<u8>() == 1;
             assert(p@.addr + n + 1 <= usize::MAX);
+            proof {
+                options.map.tracked_borrow(0).is_nonnull();
+                assert(options.map[0].ptr()@.addr == p@.addr);
+            }
             assert(i == 0 || options.map[i - 1].value() == 44);
             assert forall|j: int| 0 <= j < k implies #[trigger] name.map[j].value() == options.map[i + j].value() by {
                 assert(needle[j] == text[i + j]);
