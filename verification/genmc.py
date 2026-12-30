@@ -85,6 +85,22 @@ def inputs(tree, row=None):
              "fn wait_word(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, shared: bool) -> i32 { crate::kernel::wait_mutex(a, value, !shared, !ts.is_null()) }"),
             ("fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }",
              "fn wake_at(address: usize, count: u32, shared: bool) { crate::kernel::wake_flag(address, count as usize, !shared); }"))
+    # The interpreter treats a promoted bytewise memset followed by a pointer
+    # load as mixed-size. Initialize the same unpublished waiter field by field.
+    waiter = (ROOT / "crates/velc-wait/src/standalone.rs").read_text()
+    start = waiter.index("    let mut w = Waiter {")
+    initializer = waiter[start:waiter.index("\n    let until", start)]
+    rewrite("wait", (initializer, """    let mut storage = core::mem::MaybeUninit::<Waiter>::uninit();
+    let w = storage.as_mut_ptr();
+    unsafe {
+        (&raw mut (*w).links.prev).write_volatile(ptr::null_mut());
+        (&raw mut (*w).links.next).write_volatile(ptr::null_mut());
+        (&raw mut (*w).links.left).write_volatile(ptr::null_mut());
+        (&raw mut (*w).ready).write_volatile(AtomicU32::new(SHUT));
+        (&raw mut (*w).state).write_volatile(AtomicU32::new(WAITING));
+    }"""),
+            ("(&raw mut w).cast::<Links>()", "w.cast::<Links>()"),
+            ("&w.ready,\n        &w.state,", "unsafe { &(*w).ready },\n        unsafe { &(*w).state },"))
     rewrite("queue", ("pub(super) fn new() -> Self", "pub(super) const fn new() -> Self"))
     rewrite("vm", ("crate::backend::lazy_static! {\n    static ref WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];\n}",
                    "static WORDS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];"), ("] = &*WORDS;", "] = &WORDS;"))
@@ -115,7 +131,7 @@ def build(tree, case, plan, wrong, verus, out):
     file = out / f"{case}-{flavor}.ll"
     flags = ["--cfg", "genmc_bad_queue"] if wrong and case == "futex" else []
     subprocess.run(["rustc", "--edition=2024", "--crate-type=lib", "--crate-name=velc_genmc", "--emit=llvm-ir",
-                    "-Copt-level=2", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
+                    f"-Copt-level={1 if case == 'barrier' else 2}", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
                     "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
                     *flags, tree / "harness.rs"], cwd=ROOT,
                    env={**os.environ, "VELC_GENMC_CASE": case, "VELC_GENMC_PLAN": str(plan)}, check=True)
@@ -176,9 +192,10 @@ def main():
             return build(target, case, plan, wrong, verus, out)
 
         for case in args.cases or TESTS:
-            options = ["-check-liveness", f"-unroll={3 if case == 'cond' else 8}",
-                       "-disable-function-inliner", "-disable-loop-jump-threading",
-                       "-disable-load-annotation", "-disable-assume-propagation"]
+            options = ["-check-liveness", f"-unroll={16 if case == 'sem' else 8}"]
+            if case == "cond":
+                options += ["-disable-function-inliner", "-disable-loop-jump-threading",
+                            "-disable-load-annotation", "-disable-assume-propagation"]
             plans = [0, 1, 3, 17, 19, 256] if args.long else [0]
             if case == "cond":
                 plans += [20, 21]  # deadline and cancellation while queued

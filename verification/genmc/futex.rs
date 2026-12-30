@@ -1,7 +1,8 @@
 //! A bounded user-space futex model for the GenMC harness, not a syscall shim.
 use core::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering::*, fence};
 
-const QUEUED: i32 = -1;
+const QUEUED: i32 = 0;
+const WOKEN: i32 = 1;
 const MAX_THREADS: usize = 3;
 static GATE: AtomicU32 = AtomicU32::new(0);
 const PLAN: u32 = parse_plan(env!("VELC_GENMC_PLAN").as_bytes());
@@ -19,16 +20,14 @@ static SLOTS: [Slot; MAX_THREADS] = [const {
     Slot {
         address: AtomicUsize::new(0),
         private: AtomicU32::new(0),
-        result: AtomicI32::new(0),
+        result: AtomicI32::new(WOKEN),
         visits: AtomicU32::new(0),
     }
 }; MAX_THREADS];
 
 unsafe extern "C" {
     fn __VERIFIER_thread_self() -> i64;
-    fn __VERIFIER_loop_begin();
-    fn __VERIFIER_spin_start();
-    fn __VERIFIER_assume_internal(condition: bool, kind: u8);
+    fn __VERIFIER_cond_wait(result: *mut i32, attr: *const core::ffi::c_void) -> i32;
 }
 
 pub fn tid() -> u32 {
@@ -102,7 +101,7 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
             };
             take_gate();
             if slot.result.load(Relaxed) == QUEUED {
-                slot.result.store(code, Relaxed);
+                slot.result.store(code + WOKEN, Relaxed);
                 drop_gate();
                 if disturbance == 3 {
                     continue;
@@ -120,20 +119,8 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
                 }
             }
         }
-        return await_wake(slot);
-    }
-}
-
-// Model just this observation as a blocking spin, without a publication edge.
-#[inline(never)]
-fn await_wake(slot: &Slot) -> i32 {
-    const GENMC_ASSUME_SPINLOOP: u8 = 2;
-    unsafe {
-        __VERIFIER_loop_begin();
-        __VERIFIER_spin_start();
-        let result = slot.result.load(Relaxed);
-        __VERIFIER_assume_internal(result != QUEUED, GENMC_ASSUME_SPINLOOP);
-        result
+        // GenMC's wait hook is a relaxed read blocked on a nonpositive value.
+        return unsafe { __VERIFIER_cond_wait(slot.result.as_ptr(), core::ptr::null()) } - WOKEN;
     }
 }
 
@@ -174,7 +161,7 @@ pub fn wake_flag(address: usize, mut count: usize, private: bool) -> i32 {
             && slot.address.load(Relaxed) == address
             && slot.private.load(Relaxed) == u32::from(private)
         {
-            slot.result.store(0, Relaxed);
+            slot.result.store(WOKEN, Relaxed);
             count -= 1;
         }
     }
