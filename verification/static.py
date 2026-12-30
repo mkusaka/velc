@@ -80,7 +80,7 @@ units = {
     "ifaddr": (29, {
         "": "aligned extent mask_byte",
         "lists": "fit part Last::tie Chain::append Named::text grows table cut give"}),
-    "resolver": (217, {"": "Address::new Address::empty Address::wide",
+    "resolver": (218, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -93,7 +93,7 @@ units = {
                    "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
-        "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
+        "hostent": "growing forward put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
     "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
     "netdb": (110, {
