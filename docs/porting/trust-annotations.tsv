@@ -2072,8 +2072,8 @@ crates/velc-net_unit/src/ip.rs:read_address:unsafe-fn:f7807d917f	fe966d8d27	D	bo
 crates/velc-net_unit/src/legacy.rs:inet_addr:unsafe-block:86118289b9	04cc107979	D	boundary: C caller	C caller		high	reading	hands on the string of the C caller
 crates/velc-net_unit/src/legacy.rs:inet_network:unsafe-block:546c53c819	4bc3031b7c	D	boundary: C caller	C caller		high	reading	hands on the string of the C caller
 crates/velc-net_unit/src/legacy.rs:inet_ntoa:unsafe-block:7da0753cd9	ea475283af	D	boundary: C caller, who must not call it from two threads	C caller		high	reading	the static buffer has 16 bytes; musl shares it too
-crates/velc-net_unit/src/query.rs:__res_mkquery:unsafe-block:8a2dc6c832	c286297f6f	D	boundary: C caller	C caller		high	reading	the string and the size given; a local buffer with 255 bytes after the header
-crates/velc-net_unit/src/query.rs:__res_mkquery:unsafe-block:2d73ad17ec	c286297f6f	D	boundary: C caller	C caller		high	reading	the string and the size given; a local buffer with 255 bytes after the header
+crates/velc-net_unit/src/query.rs:__res_mkquery:unsafe-block:e2ef72119e	e1fe25a074	D	boundary: C caller	C caller		high	reading	reads at most 255 bytes of the caller's string (I1) before writing the output
+crates/velc-net_unit/src/query.rs:__res_mkquery:unsafe-block:2d73ad17ec	e1fe25a074	D	boundary: C caller	C caller		high	reading	the caller supplies the output space; question checks its size before copying
 crates/velc-net_unit/src/sockets.rs:point:unsafe-block:678ab942f0	462d0e2023	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
 crates/velc-net_unit/src/sockets.rs:accept4:unsafe-block:bf04f076f6	5f3019ec4c	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
 crates/velc-net_unit/src/sockets.rs:accept4:unsafe-block:bf04f076f6~2	5f3019ec4c	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
