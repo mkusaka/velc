@@ -2535,7 +2535,6 @@ crates/velc-stdio/src/streams.rs:__velc_raw_putc:unsafe-block:ca1c9e0da2	5ca9516
 crates/velc-stdio/src/streams.rs:putc:unsafe-block:9b30c07de8	267c6750f0	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_fgetc:unsafe-block:bffedf0f88	d0b0ddd052	D	boundary: C caller; B8 of docs/assumptions.md	C caller		high	reading	the caller keeps the FILE live and serializes access through this call
 crates/velc-stdio/src/streams.rs:getchar:unsafe-block:586f8f7640	0e0104ccf3	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:__velc_raw_getc:unsafe-block:19ac0f0f59	f7882d71f5	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:getc:unsafe-block:4b67cb1b68	3908df541f	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__velc_raw_fgets:unsafe-block:ec43320a66	d80f2cd038	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:create:unsafe-block:587c863317	73eef3b1c4	D	boundary: malloc	none		high	reading	a new block of the size of the type; its arrays lie behind the FILE

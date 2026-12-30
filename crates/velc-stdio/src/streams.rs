@@ -1067,10 +1067,6 @@ extern "C" fn __velc_raw_getchar() -> c_int {
 pub extern "C" fn getchar() -> c_int {
     unsafe { fgetc(ptr::from_ref(&INPUT).cast()) }
 }
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_getc(stream: *const c_void) -> c_int {
-    unsafe { __velc_raw_fgetc(file(stream)) }
-}
 // Apart from fgetc for the same reason as putc.
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.getc")]
@@ -1375,6 +1371,8 @@ core::arch::global_asm!(
 
 core::arch::global_asm!(
     ".hidden __velc_raw_fgetc, __velc_raw_getc",
+    ".globl __velc_raw_getc",
+    ".set __velc_raw_getc, __velc_raw_fgetc",
     ".weak fgetc_unlocked",
     ".set fgetc_unlocked, getc_unlocked"
 );
