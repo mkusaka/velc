@@ -248,8 +248,8 @@ units = {
         "sink": ("claim others none reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal send Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
-        "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write"),
-        "stdio::arguments": "Args::distant fits_pointer fits_wide fits_byte units message save_count",
+        "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write render vsnprintf vsprintf"),
+        "stdio::arguments": "Args::copy_from Args::distant fits_pointer fits_wide fits_byte units message save_count",
         "length": "length probe within skip_quiet",
         "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::unread Stream::scan_refill Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
@@ -961,7 +961,7 @@ def check_file(owner, path, prefix):
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
-            "stdio": {"stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
+            "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
             "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()

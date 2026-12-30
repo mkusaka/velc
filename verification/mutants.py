@@ -918,6 +918,13 @@ ROWS = [
     ("stdio", "sink.rs", "begin", "if self.admits(n).is_ok()", "if n<=0x7fff_ffff"),
     ("stdio", "sink.rs", "begin", "if self.target.is_stream() {", "{"),
     ("stdio", "stdio.rs", "integer", "if long {Err(EOVERFLOW)} else {Ok(())}", "if long {Ok(())} else {Ok(())}"),
+    # The array entries must borrow a cursor, check the format and propagate a rejected plan.
+    ("stdio", "arguments.rs", "copy_from", "look(args,0,Ghost(1),cells)", "look(args,1,Ghost(1),cells)"),
+    ("stdio", "stdio.rs", "vsnprintf", "cap==0 || pointing(dst),", ""),
+    ("stdio", "stdio.rs", "vsnprintf", "pointing(args as *mut Args),", ""),
+    ("stdio", "stdio.rs", "vsprintf", "pointing(fmt as *mut u8),", ""),
+    ("stdio", "stdio.rs", "render", "set_errno(e); -1", "set_errno(e); 0"),
+    ("stdio", "stdio.rs", "write", "Err(e)=>Err(e),", "Err(_)=>Ok(()),"),
     # The parts of an integer, and the sizes of a conversion.
     ("stdio", "stdio.rs", "read", "if left {flags|=LEFT;}\n            w", "given as usize"),
     ("stdio", "stdio.rs", "placed", "if self.flags&LEFT!=0 {out.repeat(b' ',padding)?;}", "if self.flags&LEFT==0 {out.repeat(b' ',padding)?;}"),
