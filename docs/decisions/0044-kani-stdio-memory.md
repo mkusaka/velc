@@ -25,5 +25,6 @@ Its separate `reads::Stream::refuse` check failed in the tool's stub
 resolver; that check is not part of this suite. Run this bounded sweep from the
 [workflow](../../.github/workflows/trusted.yml) by hand with the choice `stdio`,
 or by a push to a branch that begins with `work/pv-kani-` and ends in `-stdio`;
-every other branch runs the core suite. Locally: `check.py --suite stdio` with
-`--kani`, `--vstd` and `--out`.
+a run that starts otherwise takes the core suite unless `stdio` is chosen.
+Locally: `python3 verification/bounded/trusted/check.py --suite stdio` with the
+paths `--kani`, `--vstd` and `--out`.
