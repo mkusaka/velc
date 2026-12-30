@@ -132,6 +132,10 @@ def family(body, wanted):
     raise SystemExit(f"did not find {wanted} in {body}")
 
 
+FRAGMENTS = dict(sem_post=False, sem_post_no_release=True, cas_release=False, cas_relaxed=True,
+                 swpa_acquires=False, swp_drops_acquire=True, ldar_keeps_release=False, ldapr_reorders_release=True)
+
+
 def build_cases(args, directory):
     sem = instructions(args.objdump, args.objects / "sem.o")["sem_post"]
     once = instructions(args.objdump, args.objects / "thread_sync_extra.o")["__pthread_once"]
@@ -198,24 +202,40 @@ def main():
     cli.add_argument("--models", type=pathlib.Path, help="matching herdtools7 herd/libdir")
     cli.add_argument("--objects", type=pathlib.Path, help="native AArch64 release build's unit objects directory")
     cli.add_argument("--objdump", default="objdump")
+    transfer = cli.add_mutually_exclusive_group()
+    transfer.add_argument("--emit-dir", type=pathlib.Path, help="only emit the eight disassembly-based litmus files")
+    transfer.add_argument("--fragment-dir", type=pathlib.Path, help="read those files instead of running local disassembly")
     args = cli.parse_args()
+    if args.emit_dir and not args.objects or args.fragment_dir and args.objects:
+        cli.error("--emit-dir needs --objects; --fragment-dir replaces --objects")
     command = [args.herd, "-model", "aarch64.cat"]
     if args.models:
         command += ["-I", str(args.models)]
     with tempfile.TemporaryDirectory(prefix="velc-herd-") as directory:
+        directory = pathlib.Path(directory)
+        fragments = args.fragment_dir
+        if args.objects:
+            fragments = args.emit_dir or directory
+            fragments.mkdir(parents=True, exist_ok=True)
+            made = {}
+            for tag, test, allowed in build_cases(args, directory):
+                (fragments / f"{tag}.litmus").write_text(test)
+                made[tag] = allowed
+            if made != FRAGMENTS:
+                raise SystemExit("unexpected disassembly-based litmus set")
+            if args.emit_dir:
+                return 0
         files, expected = [], {}
         for i, (name, program, reads, allowed) in enumerate(cases()):
             tag = f"velc{i}"
-            file = pathlib.Path(directory) / f"{tag}.litmus"
+            file = directory / f"{tag}.litmus"
             asm = A64(program)
             file.write_text(asm.text(tag, asm.outcomes(reads)))
             files.append(file)
             expected[tag] = name, bool(allowed)
-        if args.objects:
-            for tag, test, allowed in build_cases(args, pathlib.Path(directory)):
-                file = pathlib.Path(directory) / f"{tag}.litmus"
-                file.write_text(test)
-                files.append(file)
+        if fragments:
+            for tag, allowed in FRAGMENTS.items():
+                files.append(fragments / f"{tag}.litmus")
                 expected[tag] = tag, allowed
         observations = run(command, files)
     if observations.keys() != expected.keys():

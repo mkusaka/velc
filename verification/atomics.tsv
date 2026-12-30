@@ -193,7 +193,7 @@ velc-sem/src/standalone.rs	read	s.value	load	1	SeqCst	plain volatile sem_getvalu
 velc-sem/src/standalone.rs	read_waiters	s.waiters	load	1	SeqCst	plain volatile sem_post/sem_timedwait:__val[1]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	load	1	SeqCst	plain volatile sem_trywait:__val[0]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_trywait:a_cas	-	-	-	-	-	-	-	-
-velc-sem/src/standalone.rs	post	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_post:a_cas	-	-	-	-	-	-	-	-
+velc-sem/src/standalone.rs	post	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_post:a_cas	-	-	-	-	-	opcode:sem_post,sem_post_no_release	-	-
 velc-sem/src/standalone.rs	wait_for_token	-	dmb ish (AArch64) via pause	1	full barrier	-	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	wait_for_token	s.waiters	fetch_add_wrapping	1	SeqCst	full sem_timedwait:a_inc	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	wait_for_token	s.value	compare_exchange	1	SeqCst/SeqCst	full/full sem_timedwait:a_cas	-	-	-	-	-	-	-	-
@@ -288,7 +288,7 @@ velc-thread/src/signal.rs	__sigaction	__velc_interrupts	store	1	SeqCst	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	with_locked_tid	(*target).tid	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	pthread_getattr_np	(*target).phase	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	pthread_getcpuclockid	field	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-thread_sync_extra/src/standalone.rs	look	a	load via unsigned::recalled	1	Acquire	plain volatile then a_barrier on done __pthread_once (x86-64 compiler barrier; AArch64 DMB ISH)	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
+velc-thread_sync_extra/src/standalone.rs	look	a	load via unsigned::recalled	1	Acquire	plain volatile then a_barrier on done __pthread_once (x86-64 compiler barrier; AArch64 DMB ISH)	-	-	scenario:once2,once3,again_once2	-	-	opcode:ldar_keeps_release	-	-
 velc-thread_sync_extra/src/standalone.rs	begin_once	a	compare_exchange via unsigned::exchange	1	Relaxed/Relaxed	full/full __pthread_once_full:a_cas	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	begin_once	a	compare_exchange via unsigned::exchange	2	Acquire/Relaxed	full/full __pthread_once_full:a_cas	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	leave_once	a	swap via unsigned::swap	1	Release	full __pthread_once_full/undo:a_swap	-	-	scenario:once2,once3,again_once2	-	-	-	-	-
