@@ -55,16 +55,18 @@ fn read_be(b:&[u8],offset:usize,n:usize)->(r:u64)
     requires 1<=n<=8, offset as int+n<=b.len(),
     ensures r==be_spec(b@,offset as int,n as nat), r<=cap_spec(n as int),
 {
-    // Checked offsets are retained in compiled code independently of verifier erasure.
+    // Check the entire word before decoding its bytes.
+    let Some(word)=b.get(offset..offset+n) else {return 0;};
     let mut acc=0u64;
     let mut i=0usize;
-    while i<n
-        invariant i<=n,1<=n<=8,offset as int+n<=b.len(),
+    while i<word.len()
+        invariant i<=n,1<=n<=8,word@==b@.subrange(offset as int,offset as int+n),word.len()==n,
           acc<=cap_spec(i as int),acc==be_spec(b@,offset as int,i as nat),
         decreases n-i,
     {
-        let byte=if offset+i<b.len(){b[offset+i]}else{0};
+        let byte=word[i];
         proof {
+            assert(byte==b@[offset as int+i]);
             assert(cap_spec(i as int+1)==cap_spec(i as int)*256+255);
             reveal_with_fuel(be_spec,2);
         }
