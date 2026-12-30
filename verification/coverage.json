@@ -12990,10 +12990,11 @@
       "scan::scanner::modifier",
       "scan::scanner::observed",
       "scan::scanner::radix",
+      "scan::scanner::scan",
       "scan::scanner::space",
       "scan::scanner::width_digit"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
+    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
     "remaining": "A contract for the whole function."
   },

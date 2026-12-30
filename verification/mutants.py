@@ -1336,6 +1336,8 @@ ROWS = [
     ("scan", "lib.rs", "directive", "at(f,*p+1)==36", "at(f,*p)!=36"),
     ("scan", "lib.rs", "directive", "if *p<f.len() {at(f,*p+1)} else {0}", "107"),
     ("scan", "lib.rs", "scan", "p=end+1;", "p=end+2;"),
+    ("scan", "lib.rs", "scan", "*matches=matches.wrapping_add(1);", "*matches=matches.wrapping_add(2);"),
+    ("scan", "lib.rs", "scan", "if got!=b as i32 {", "if p>=2 { *matches=1; } if got!=b as i32 {"),
     # An ordinary character of the format is read for ever.
     ("scan", "lib.rs", "scan", "        p+=1;\n        if b!=37", "        if b!=37"),
     ("scan", "lib.rs", "scan", "if p<f.len() {p+=1;}", "p+=1;"),

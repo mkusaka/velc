@@ -436,7 +436,8 @@ spec fn plain_integer(code: u8) -> bool { code == 100 || code == 117 || code == 
 /// That may be any character after a length modifier.
 fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
     requires *old(p)<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
-    ensures *old(p)<=*final(p)<=f@.len(),r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len()),
+    ensures *old(p)<=*final(p)<=f@.len(),r.is_some() ==> *old(p)<f@.len(),
+        r.is_some() ==> (r.unwrap().code==0)==(*final(p)==f@.len()),
         ({
             let i = *old(p) as int;
             let long = i < f@.len() && f@[i] == 108;
@@ -545,14 +546,23 @@ fn leading_decimal<S: Source>(c: &mut Item<S>, f: &Text<u8>) -> (r: Option<(Size
     Some((if long { Size::Long } else { Size::Int }, if long { 3 } else { 2 }, n, value))
 }
 
+spec fn no_percent(f:Seq<u8>)->bool {
+    forall|i:int| 0<=i<f.len() ==> #[trigger] f[i]!=37
+}
+
 /// Follow the format.
 ///
 /// # Safety
 /// The arguments are pointers to what the format names, big enough for each
 /// item, and nobody else uses these objects.
-unsafe fn scan<S:Source>(c:&mut Item<S>,mut format:Text<u8>,args:&mut Args,matches:&mut i32)->Result<(),Fail>
-    requires format.rest().len()<usize::MAX,forall|i:int| 0<=i<format.rest().len() ==> #[trigger] format.rest()[i]!=0
+unsafe fn scan<S:Source>(c:&mut Item<S>,input:Text<u8>,args:&mut Args,matches:&mut i32)->(r:Result<(),Fail>)
+    requires input.rest().len()<usize::MAX,forall|i:int| 0<=i<input.rest().len() ==> #[trigger] input.rest()[i]!=0
+    ensures *old(matches)==0 && input.rest().len()<=u32::MAX ==> 0<=2 * *final(matches)<=input.rest().len(),
+        no_percent(input.rest()) ==> *final(matches)==*old(matches) && *final(args)==*old(args),
+        input.rest().len()==0 ==> r is Ok && *final(c)==*old(c),
 {
+    // Every counted directive spends at least the percent and one more byte.
+    let mut format=input;
     let mut p:usize=0;
     let mut read:usize=0;
     if let Some((size, len, n, value)) = leading_decimal(c, &format) {
@@ -566,7 +576,11 @@ unsafe fn scan<S:Source>(c:&mut Item<S>,mut format:Text<u8>,args:&mut Args,match
     }
     let f = format.slice();
     while p<f.len()
-        invariant p<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0
+        invariant p<=f@.len()<usize::MAX,forall|i:int| 0<=i<f@.len() ==> #[trigger] f@[i]!=0,
+            f@.len()<=input.rest().len(),
+            *old(matches)==0 && input.rest().len()<=u32::MAX ==> 0<=2 * *matches<=input.rest().len()-f@.len()+p,
+            no_percent(input.rest()) ==> f@==input.rest() && *matches==*old(matches) && *args==*old(args),
+            input.rest().len()==0 ==> *c==*old(c),
         decreases f@.len()-p
     {
         let ghost start=p;
