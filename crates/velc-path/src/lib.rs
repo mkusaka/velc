@@ -170,7 +170,10 @@ fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>
     };
     #[cfg(target_arch = "x86_64")]
     let n=scans::width(s as *const u8,usize::MAX,Ghost(a),Tracked(&cells));
-    assert(n<usize::MAX);if n==0{return literal(false);}
+    assert(n<usize::MAX);
+    assert(n<a.len() && a[n as int]==0);
+    assert(scans::initial(a,n as int));
+    if n==0{return literal(false);}
     dir_nonempty(s,n,Ghost(a),Tracked(cells)).p
 }
 #[verifier::assume_unsupported_attributes]
