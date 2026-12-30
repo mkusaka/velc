@@ -36,9 +36,9 @@ unsafe fn store(p: *mut u8, b: u8) {
 }
 
 verus! {
-// The first multiple of four above every terminated view needs no scalar tail.
+// The largest multiple of four exceeds every terminated view and needs no scalar tail.
 #[cfg(not(target_arch = "aarch64"))]
-const LENGTH_LIMIT: usize = isize::MAX as usize + 1;
+const LENGTH_LIMIT: usize = usize::MAX - 3;
 #[cfg(target_arch = "aarch64")]
 const LENGTH_LIMIT: usize = usize::MAX;
 const PROBE_FIRST: bool = cfg!(target_arch = "aarch64");

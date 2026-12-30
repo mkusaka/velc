@@ -2026,7 +2026,7 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
     ("core", STRING + "lib.rs", "strlen", "LENGTH_LIMIT, Tracked(m)", "0, Tracked(m)"),
-    ("core", STRING + "verified_scan.rs", "find_first", "i += FIND_PROBES;", "i += FIND_PROBES + 1;"),
+    ("core", STRING + "verified_scan.rs", "find_first", "if b == c || (use_end && b == 0)", "if b == c"),
     ("core", STRING + "lib.rs", "strnlen", "n, Tracked(m)", "usize::MAX, Tracked(m)"),
     ("core", STRING + "lib.rs", "strchr", "find(s, c, false", "find(s, c, true"),
     ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true", "find(s, c, false"),
@@ -2965,7 +2965,8 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
-    ("core", MEM + "compare.rs", "skip_absent/1", "i += 8;", "i += 9;"),
+    ("core", MEM + "compare.rs", "skip_absent/1", "i += 4;", "i += 5;"),
+    ("core", STRING + "verified_scan.rs", "find_first", "if next == c || (use_end && next == 0)", "if next == c"),
     ("core", STRING + "verified_scan.rs", "skip_equal/1", "if p != q || p == 0 { return k; }", "if p == 0 { return k; }"),
     ("core", STRING + "length.rs", "length", "if stop != i + WIDTH { return stop; }", "if stop != i + WIDTH { return i; }"),
     ("velc-math", "trig80.rs", "tan_odd80", "    (n as u32)&1", "    ((n as u32)>>1)&1"),

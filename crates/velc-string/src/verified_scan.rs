@@ -281,11 +281,17 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
         }
         crate::memory::unlikely();
     }
-    // SAFETY: the same readable views.
-    let mut i = unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) };
+    // A nonempty extent starts above zero, so SIZE_MAX cannot be reached.
+    let full = cfg!(target_arch = "x86_64") && n == usize::MAX;
+    proof { ma.bytes_of(); }
+    let mut i = if full || (cfg!(target_arch = "x86_64") && ignore_case) { 0 } else {
+        // SAFETY: the same readable views.
+        unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
+    };
     proof { assert(same_prefix(av, bv, i as int, ignore_case)); }
-    while i < n
-        invariant ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
+    while full || i < n
+        invariant full ==> av.len() < n,
+                  ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
                   same_prefix(av, bv, i as int, ignore_case),
                   nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
         decreases n - i
@@ -328,12 +334,6 @@ pub(super) open spec fn first_match(view: Seq<u8>, c: u8, use_end: bool,
     }
 }
 
-// Arm already skipped whole blocks. On x86 group the branch back, not the reads.
-#[cfg(target_arch = "aarch64")]
-const FIND_PROBES: usize = 1;
-#[cfg(not(target_arch = "aarch64"))]
-const FIND_PROBES: usize = 2;
-
 #[inline(always)]
 pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (found: Option<usize>)
@@ -347,28 +347,36 @@ pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
                   nonnul_prefix(view, i as int), no_match(view, c, i as int)
         decreases view.len() - i
     {
-        let mut j = 0usize;
-        while j < FIND_PROBES
-            invariant mv.shows(s, view), i + j <= view.len(), terminated(view), j <= FIND_PROBES,
-                      nonnul_prefix(view, i + j), no_match(view, c, i + j)
-            decreases FIND_PROBES - j
+        proof { within(view, usize::MAX, i); }
+        // SAFETY: i is proved to be an index of the readable C string view.
+        let b = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
+        if b == c || (use_end && b == 0) { return Some(i); }
+        if b == 0 {
+            proof { assert(first_match(view, c, use_end, None)); }
+            return None;
+        }
+        proof {
+            assert(nonnul_prefix(view, i + 1));
+            assert(no_match(view, c, i + 1));
+        }
+        i += 1;
+        // Arm already skipped whole blocks. On x86 fold a second probe into the loop.
+        #[cfg(target_arch = "x86_64")]
         {
-            let k = i + j;
-            proof { within(view, usize::MAX, k); }
-            // SAFETY: k is proved to be an index of the readable C string view.
-            let b = unsafe { observe(s, k, Tracked(mv), Ghost(view)) };
-            if b == c || (use_end && b == 0) { return Some(k); }
-            if b == 0 {
+            proof { within(view, usize::MAX, i); }
+            // SAFETY: the first probe found neither the key nor the terminator.
+            let next = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
+            if next == c || (use_end && next == 0) { return Some(i); }
+            if next == 0 {
                 proof { assert(first_match(view, c, use_end, None)); }
                 return None;
             }
             proof {
-                assert(nonnul_prefix(view, k + 1));
-                assert(no_match(view, c, k + 1));
+                assert(nonnul_prefix(view, i + 1));
+                assert(no_match(view, c, i + 1));
             }
-            j += 1;
+            i += 1;
         }
-        i += FIND_PROBES;
     }
 }
 

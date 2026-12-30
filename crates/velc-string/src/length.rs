@@ -281,11 +281,16 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
         // and stops the unrolled window early if it encounters a terminator.
         let stop = unsafe { probe::<WIDTH>(s, n, i, Tracked(mv), Ghost(view)) };
         #[cfg(target_arch = "aarch64")]
-        if stop < i + WIDTH { return stop; }
-        // Equality lets the compiler fold each early exit without a second range check.
+        {
+            if stop < i + WIDTH { return stop; }
+            i = stop;
+        }
         #[cfg(not(target_arch = "aarch64"))]
-        if stop != i + WIDTH { return stop; }
-        i = stop;
+        {
+            // Keep the next address independent of the probe's early exits.
+            if stop != i + WIDTH { return stop; }
+            i += WIDTH;
+        }
     }
 
     while i < n

@@ -560,14 +560,14 @@ unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
     ensures r <= c.n, absent(c, 0, r as int, byte),
 {
     let mut i = 0usize;
-    while c.n - i >= 8
+    while c.n - i >= 4
         invariant searches(c, byte), i <= c.n, absent(c, 0, i as int, byte),
         decreases c.n - i,
     {
         let mut j = 0usize;
-        while j < 8
-            invariant searches(c, byte), i + 8 <= c.n, j <= 8, absent(c, 0, i + j, byte),
-            decreases 8 - j,
+        while j < 4
+            invariant searches(c, byte), i + 4 <= c.n, j <= 4, absent(c, 0, i + j, byte),
+            decreases 4 - j,
         {
             let p = i + j;
             proof { assert(sought(c, p as int, byte)); }
@@ -576,7 +576,7 @@ unsafe fn skip_absent(c: &Span, byte: u8) -> (r: usize)
             proof { assert(absent(c, 0, p + 1, byte)); }
             j += 1;
         }
-        i += 8;
+        i += 4;
     }
     i
 }
