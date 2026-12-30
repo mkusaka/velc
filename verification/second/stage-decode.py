@@ -23,6 +23,7 @@ if len(head.findall(proof)) != 1:
 invariant = (
     'prusti_contracts::body_invariant!(i <= n && i <= src.0.len());',
     'prusti_contracts::body_invariant!(i < src.0.len());',
+    'prusti_contracts::body_invariant!(p.left != 0);',
     'prusti_contracts::body_invariant!(i <= 4 && (p.left as usize) <= 4-i);',
     'prusti_contracts::body_invariant!(p.left == 0 ==> i != 0);',
     'prusti_contracts::body_invariant!(n <= src.0.len() || (0 < src.0.len() && src.0[src.0.len()-1] == 0));',
@@ -33,8 +34,11 @@ proof = head.sub(lambda m: m[1] + ''.join(invariant), proof)
 pack_return = '\n w\n}'
 if proof.count(pack_return) != 1:
     raise SystemExit('pack return anchor changed')
-proof = proof.replace(pack_return,
-                      '\n prusti_contracts::prusti_assert!((w & 0x80000000) == 0x80000000);w\n}')
+pack_hint = ''.join(
+    f'prusti_contracts::prusti_assert!((({step}) & 0x80000000) == 0x80000000);'
+    for step in ('c', 'c|n', 'w')
+)
+proof = proof.replace(pack_return, '\n ' + pack_hint + 'w\n}')
 Path(output).write_text(proof)
 original = emit(shipped, names)
 if emit(output, names, '--prusti') != original:
