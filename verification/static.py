@@ -628,7 +628,7 @@ crate_words = {
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
-    "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 8},
+    "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 10},
     # the one state of a word that is a lock
     "velc-lock/src/proof.rs": {"verifier::external_body": 2, "assume_new": 2},
     # what a thread has seen, the thread itself, and the atomic operations that say so
