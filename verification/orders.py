@@ -117,7 +117,7 @@ SHUTTLE_WRONG = [
     (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(!end.gave_up, 0, relock", ["interrupt8"],
      "assertion: lost condition error"),
     (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "", ["rounds6"], "deadlock! blocked tasks:"),
-    (LOCK, "self.release(Key(Tracked::assume_new()));", "", ["fork8"], "deadlock! blocked tasks:"),
+    (LOCK, "self.release(Key(Tracked::assume_new()));", "", ["fork8"], "assertion: child lock was not reopened"),
     next(row for row in ROWS if "retire2" in row[3]),
 ]
 
@@ -537,7 +537,7 @@ def main():
             good = result.returncode == 101 and found if want else result.returncode == 0 and result.stdout.strip() == f"{args.iterations} executions"
             print(f"{'ok' if good else 'FAIL'} {test} {schedule}: " + (f"control: {want}" if want else result.stdout.strip()), flush=True)
             if not good:
-                print(f"exit {result.returncode}\n{result.stdout}\n{result.stderr[:4000]}", flush=True)
+                print(f"exit {result.returncode}\n{result.stdout}\n{result.stderr[:2000]}\n{result.stderr[-2000:]}", flush=True)
             return bool(good)
 
         with futures.ThreadPoolExecutor(args.jobs) as pool:

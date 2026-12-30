@@ -24,6 +24,14 @@ copies a closed lock and payload into fresh storage, reopens both copies
 and checks independent progress. It does not fork an OS process, execute
 atfork handlers, or emulate address spaces beyond the distinct copy.
 
+**Evidence.** Work run `52853741831` passed 46 Loom scenarios and all 40
+negative invocations in 347 s with the existing bounds. Shuttle trial
+`52853714364` ran 1,800 shipped schedules in 112 s including compilation.
+All shipped runs and 16/18 controls passed. The random mutex and fork
+controls exited 101 without the required deadlock report. The mutex control
+now starts with all peers queued; the fork reports the missing child reopen
+explicitly, before a blocked acquisition or scheduler limit can obscure it.
+
 **Decision.** Keep the two runners separate: use Loom for ordering and
 Shuttle for logic errors. The Shuttle version cannot establish publication,
 atomic ordering, cancellation delivery by the OS, Linux futex semantics or

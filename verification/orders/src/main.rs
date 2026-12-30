@@ -87,6 +87,8 @@ mod kernel {
         who.notify.notify();
         true
     }
+    #[cfg(feature = "shuttle")]
+    pub fn sleepers() -> usize { QUEUE.lock().unwrap().1.len() }
     pub fn unmap() {
         let _queue = QUEUE.lock().unwrap();
         GONE.store(1, Relaxed);
@@ -237,6 +239,7 @@ fn fork(s: &Guarded<lock::Lock>, id: u32) {
         // Model the private fork copy: it has its own address and no sleepers.
         let child = Guarded(lock::fork_copy(&s.0), UnsafeCell::new(before));
         unsafe { child.0.reopen(); }
+        assert!(!child.0.held(), "assertion: child lock was not reopened");
         lock::with(&child.0, id, &|| child.add());
         assert_eq!(child.get(), before + 1);
         assert!(s.0.held());
@@ -245,6 +248,28 @@ fn fork(s: &Guarded<lock::Lock>, id: u32) {
     }
     for _ in 0..backend::rounds() {
         lock::with(&s.0, id, &|| s.add());
+    }
+}
+
+#[cfg(feature = "shuttle")]
+struct MutexBurst(Guarded<wait::Mutex>, backend::sync::atomic::AtomicBool, u32);
+
+#[cfg(feature = "shuttle")]
+fn mutex_burst(s: &MutexBurst, id: u32) {
+    use backend::sync::atomic::Ordering::Relaxed;
+    if id == 1 {
+        wait::with(&s.0.0, id, &|| {
+            s.1.store(true, Relaxed);
+            // Admit all peers to the queue before the first unlock. The
+            // dropped-wake control then strands a sleeper, not a spinner.
+            while kernel::sleepers() != (s.2 - 1) as usize { thread::yield_now(); }
+            s.0.add();
+        });
+    } else {
+        while !s.1.load(Relaxed) { thread::yield_now(); }
+    }
+    for _ in u32::from(id == 1)..backend::rounds() {
+        wait::with(&s.0.0, id, &|| s.0.add());
     }
 }
 
@@ -349,9 +374,11 @@ fn main() {
             for _ in 0..backend::rounds() { stream::with(&s.0, id, &|| s.add()); }
         }, counted_rounds),
         "spin" => check(threads, || Guarded::new(extra::new_once()), |s, id| extra::spin(&s.0, id, &|| s.add()), counted),
-        "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| {
-            for _ in 0..backend::rounds() { wait::with(&s.0, id, &|| s.add()); }
-        }, counted_rounds),
+        #[cfg(feature = "loom")]
+        "mutex" => check(threads, || Guarded::new(wait::new()), |s, id| wait::with(&s.0, id, &|| s.add()), counted),
+        #[cfg(feature = "shuttle")]
+        "mutex" => check(threads, move || MutexBurst(Guarded::new(wait::new()), backend::sync::atomic::AtomicBool::new(false), threads),
+            mutex_burst, |s, threads| counted_rounds(&s.0, threads)),
         #[cfg(feature = "shuttle")]
         "fork" => check(threads, || Guarded::new(lock::new()), fork, counted_rounds),
         #[cfg(feature = "shuttle")]
