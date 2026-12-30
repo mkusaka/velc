@@ -54,7 +54,7 @@ P
             --jobs $((jobs / 2 + 1)) "$@" ;;
     orders) python3 verification/orders.py --verus "$verus" --out "$out/orders" --jobs $((jobs / 2 + 1)) "$@" ;;
     liveness)
-        { time python3 verification/liveness.py --verus "$verus" --tla "$REFS/verus-tla" --out "$out/liveness" --jobs 4 "$@"; } \
+        { time python3 verification/liveness.py --verus "$verus" --tla "$REFS/verus-tla" --out "$out/liveness" --jobs 4 -- "$@"; } \
             2>&1 | tee "$out/log/liveness.log" ;;
     contracts)
         build
