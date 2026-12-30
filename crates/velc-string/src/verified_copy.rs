@@ -1,9 +1,7 @@
 //! Copies of C strings. The source is shared, and the destination is lent for writing,
 //! so that they do not overlap follows from having the rights to both.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
-#[cfg(target_arch = "aarch64")]
-use super::verified_scan::quiet16;
-use super::verified_scan::{byte_position, materialize, ByPointer};
+use super::verified_scan::{byte_position, materialize, quiet16, ByPointer};
 #[cfg(verus_keep_ghost)]
 use super::verified_scan::{covers, nonnul_prefix, selected, span_result, terminated};
 use super::verified_scan::{length, observe, scan_set, skip_quiet};
@@ -251,6 +249,97 @@ unsafe fn copy(d: *mut u8, s: *const u8, n: usize, zero_pad: bool, Tracked(md): 
     }
     proof { assert(padded(input, original, md.image(), i as int, n as int)); }
     i
+}
+
+/// Stage all loads before any store so the compiler can combine each group.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn copy_block(d: *mut u8, s: *const u8, i: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>)
+    requires old(md).start() == d, ms.shows(s, src), i + 16 <= src.len(), i + 16 <= old(md).image().len()
+    ensures final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        forall |k: int| 0 <= k < final(md).image().len() ==> #[trigger] final(md).image()[k] ==
+            if i <= k < i + 16 { Some(src[k]) } else { old(md).image()[k] }
+{
+    proof { ms.bytes_of(); }
+    let mut bytes = [0u8; 16];
+    let mut j = 0usize;
+    while j < 16
+        invariant j <= 16, ms.shows(s, src), i + 16 <= src.len(), i + 16 <= usize::MAX,
+            forall |k: int| 0 <= k < j ==> #[trigger] bytes[k] == src[i + k],
+        decreases 16 - j
+    {
+        bytes[j] = load(s, i + j, Tracked(ms), Ghost(src));
+        j += 1;
+    }
+    while j > 0
+        invariant j <= 16, md.start() == d, md.image().len() == old(md).image().len(),
+            i + 16 <= md.image().len(), i + 16 <= usize::MAX,
+            forall |k: int| 0 <= k < 16 ==> #[trigger] bytes[k] == src[i + k],
+            forall |k: int| 0 <= k < md.image().len() ==> #[trigger] md.image()[k] ==
+                if i + j <= k < i + 16 { Some(src[k]) } else { old(md).image()[k] },
+        decreases j
+    {
+        j -= 1;
+        store(d, i + j, bytes[j], Tracked(&mut *md));
+    }
+}
+
+pub(super) open spec fn fits(src: Seq<u8>, dst: Image) -> bool {
+    terminated(src) && accessible(src, dst, usize::MAX)
+}
+
+pub(super) open spec fn through_nul(src: Seq<u8>, old: Image, new: Image, end: usize) -> bool {
+    is_length(src, end) && end < old.len() && new.len() == old.len() && copied(src, old, new, end + 1)
+}
+
+#[inline(always)]
+#[allow(clippy::manual_is_multiple_of)] // Verus reasons about the remainder directly.
+pub(super) unsafe fn copy_string(d: *mut u8, s: *const u8, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (end: usize)
+    requires old(md).start() == d, ms.shows(s, src), fits(src, old(md).image())
+    ensures final(md).start() == d, through_nul(src, old(md).image(), final(md).image(), end)
+{
+    #[cfg(target_arch = "aarch64")]
+    {
+        let end = unsafe { copy(d, s, usize::MAX, false, Tracked(&mut *md), Tracked(ms), Ghost(src)) };
+        proof {
+            let k = choose |k: int| 0 <= k < src.len() && k < old(md).image().len() && #[trigger] src[k] == 0;
+            if k < end { assert(src[k] != 0); }
+        }
+        end
+    }
+    #[cfg(target_arch = "x86_64")]
+    {
+        let ghost original = md.image();
+        let ghost stop = choose |k: int| 0 <= k < src.len() && k < original.len() && #[trigger] src[k] == 0;
+        let mut i = 0usize;
+        loop
+            invariant ms.shows(s, src), md.start() == d, md.image().len() == original.len(),
+                original == old(md).image(), i <= stop < src.len() <= isize::MAX,
+                stop < original.len(), src[stop] == 0, terminated(src), prefix(src, i as int),
+                copied(src, original, md.image(), i as int),
+            decreases stop - i
+        {
+            if (s as usize).wrapping_add(i) % 16 == 0 {
+                proof { assert(((s as usize).wrapping_add(i) % 4096) % 16 == 0); }
+                // SAFETY: the aligned block contains the promised byte i (I16).
+                let r = unsafe { quiet16::<false>(s, i, usize::MAX, 0, Tracked(ms), Ghost(src)) };
+                if r == 16 {
+                    proof { if stop < i + 16 { assert(src[stop] != 0); } }
+                    copy_block(d, s, i, Tracked(&mut *md), Tracked(ms), Ghost(src));
+                    i += 16;
+                    continue;
+                }
+            }
+            // SAFETY: i has not passed the zero in the two extents.
+            let b = unsafe { observe(s, i, Tracked(ms), Ghost(src)) };
+            unsafe { put(d, i, b, Tracked(&mut *md)); }
+            proof { assert(copied(src, original, md.image(), i + 1)); }
+            if b == 0 { return i; }
+            i += 1;
+        }
+    }
 }
 
 /// The string up to its zero, or n bytes of it, and zeros behind it if they are wanted.

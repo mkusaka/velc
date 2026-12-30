@@ -2075,6 +2075,8 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
+    ("core", STRING + "lib.rs", "strcpy", "\n    d\n", "\n    s as *mut c_char\n"),
+    ("core", STRING + "lib.rs", "stpcpy", "byte_position(d as *mut u8, end)", "byte_position(d as *mut u8, 0)"),
     ("core", STRING + "lib.rs", "strlen", "usize::MAX, Tracked(m)", "0, Tracked(m)"),
     ("core", STRING + "verified_scan.rs", "find_first", "if b == c || (use_end && b == 0)", "if b == 0"),
     ("core", STRING + "lib.rs", "strnlen", "n, Tracked(m)", "usize::MAX, Tracked(m)"),
@@ -3034,6 +3036,9 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "verified_copy.rs", "copy_string", "if r == 16 {", "if r >= 15 {"),
+    ("core", STRING + "verified_copy.rs", "copy_string", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),
+    ("core", STRING + "verified_copy.rs", "copy_block", "store(d, i + j, bytes[j]", "store(d, i + j, bytes[0]"),
     ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "(mask & 0xffff) >> left", "(mask & 0xffff) >> 0"),
     ("core", "velc-ffi/src/lanes_x86_64.rs", "first_byte_from", "(mask & 0xffff) >> left", "(mask & 0x7fff) >> left"),
     ("core", STRING + "verified_scan.rs", "find_first", "&& use_end { return Some(i); }", "{ return Some(i); }"),
