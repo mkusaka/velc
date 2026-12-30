@@ -23,7 +23,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
-TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "retire2": None, "robust2": None, "shared2": None,
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "borrowed2": None, "retire2": None, "robust2": None, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
@@ -46,7 +46,8 @@ ROWS = [
     (STREAM, "a, 0, id, Ordering::Acquire", "a, 0, id, Ordering::Relaxed", ["stream2"]),
     (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
     (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
-    (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
+    (NORMAL, "swap_at(p, Release,", "swap_at(p, Relaxed,", ["mutex2"]),
+    (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["borrowed2"]),
     (ROBUST, "if kind == 1 {\n        m.recurse.store(0, SeqCst);", "if kind == 2 {\n        m.recurse.store(0, SeqCst);", ["robust2"]),
     (ROBUST, "compare_exchange(old, new, SeqCst, SeqCst)", "compare_exchange(old, new, Relaxed, Relaxed)", ["robust2"]),
     (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
@@ -89,7 +90,7 @@ ROWS = [
     (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(false, end.wait, relock", ["timed3"]),
     # The new owner can release and retire the mutex before the old owner returns.
     (NORMAL, "let wake = if exit_wakes(unlock_wakes(old), waiting)",
-     "if unlock_wakes(old) { super::still_live(&m.waiters); } let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"]),
+     "if unlock_wakes(old) { if let Target::Private(p) = target { super::still_live(unsafe { &(*p).waiters }); } } let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"]),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
 ]
@@ -241,7 +242,7 @@ impl At for AtomicU32 { fn at(&self) -> usize { ptr::from_ref(self).addr() } }
 pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: AtomicU32 }
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
-fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, 0, try_only, ts, comer) }
+fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, 0, try_only, ts, comer).0 }
 fn unlock_any(m: &Mutex, _: Tracked<normal::Right>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new(), Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, Tracked::assume_new(), body)) }
 fn mutex_unlock(m: &Mutex, _: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::finish(normal::Slow::Other(m, Tracked::assume_new()), body).0 }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
@@ -255,7 +256,7 @@ impl Pair {
             head: Root::new(), reserved: 0, tail: Root::new() })
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null(), unsafe { seen::comer() }), 0); }
-    pub fn unlock(&self) { assert_eq!(normal::unlock_entry(&self.0, Tracked::assume_new(), Tracked::assume_new()), 0); }
+    pub fn unlock(&self) { release(&self.0); }
     /// The deadline passes if the kernel says so. True: it did.
     pub fn wait(&self, timed: bool) -> bool {
         let ts = if timed { ptr::dangling() } else { ptr::null() };
@@ -271,9 +272,12 @@ fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, c
 pub fn new() -> Mutex { new_mutex() }
 /// Only the first owner has the waiter mark. The second can retire the object before the wake.
 pub fn taken() -> Mutex { Mutex { held: AtomicU32::new(mark(claim_word(0, 0))), ..new_mutex() } }
+fn release(m: &Mutex) {
+    assert_eq!(normal::unlock_entry(ptr::from_ref(m).cast_mut(), Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new()), 0);
+}
 pub fn retire(m: &Mutex, id: u32) {
     if id == 2 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
-    assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
+    release(m);
     if id == 2 { m.waiters.store(u32::MAX, SeqCst); }
 }
 fn still_live(waiters: &AtomicU32) {
@@ -302,11 +306,17 @@ pub fn owner_death(m: &Mutex, id: u32, inside: &dyn Fn()) {
         }
     }
 }
+/// Condition waits still use the borrowed release.
+pub fn borrowed(m: &Mutex, inside: &dyn Fn()) {
+    assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0);
+    inside();
+    assert_eq!(mutex_unlock(m, Tracked::assume_new(), Tracked::assume_new()), 0);
+}
 /// The second thread tries before it waits.
 pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
     if id != 2 || mutex_lock(m, true, ptr::null(), unsafe { seen::comer() }) != 0 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
     inside();
-    assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
+    release(m);
 }
 """)
     unit = read(SYNC)
@@ -439,6 +449,8 @@ def main():
         found = re.search(r"deadlock|Causality violation|Concurrent (?:read|write)|assertion", run.stderr)
         if wrong is None:
             return test, None if run.returncode == 0 else run.stderr[-1500:]
+        if test == "retire2":
+            found = "assertion: access after handoff" in run.stderr
         return f"{wrong[1]!r} -> {wrong[2]!r}", None if run.returncode and found else "accepted: " + run.stderr[-500:]
 
     good = build("shipped")

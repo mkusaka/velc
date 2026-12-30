@@ -353,7 +353,7 @@ trust = {
     ("thread", "keys"): {"Place", "place", "value", "set_value", "forget"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of"},
     ("thread", "rwlock"): {"live", "address", "deadline_of", "pause"},
-    ("wait", "normal"): {"live", "address", "relax", "thread", "forget"},
+    ("wait", "normal"): {"live", "address", "relax", "thread", "swap_at", "forget"},
     # What one thread has seen, and atomic operations with what their orders pass on to
     # other threads.
     ("lock", "seen"): {"Eyes", "Hand", "comer", "exchange", "exchange_weak", "swap", "add_one", "subtract_one", "latest", "read", "write"},
