@@ -212,7 +212,7 @@ fn reference_hex<const W: usize>(
     // musl says nothing of overflow here (M105), nor of a subnormal result that is not
     // the number itself (M106).
     let overflow = e > EMAX || r.se & 0x7fff == 0x7fff;
-    let lowest = a.scale + i64::from(a.n.bits()) - i64::from(a.n.significant());
+    let lowest = a.scale + i64::from(super::low_bit(&a.n.d, a.n.n));
     let underflow = r.se & 0x7fff == 0 && (a.sticky || lowest < i64::from(QMIN));
     let err = if zero || !a.scan && (overflow || underflow) {
         34
