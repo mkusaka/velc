@@ -34,5 +34,11 @@ cover unallocated objects. Revisit them for leaves whose loops dominate.
 
 ## Evidence
 
-Local clause comparison matched five contracts and rejected five changed
-postconditions. Native run results and costs are pending.
+Run 52848763493 at commit `5b9d2795` passed five harnesses and rejected five
+wrong bodies at their named postconditions on both targets. The four-worker
+check took 96 seconds on AArch64 and 64 seconds on x86-64. Fetch and setup
+added 15 seconds per target. The clause check rejected five changed ensures.
+
+The initial run showed that standard Rust assertion messages become a generic
+placeholder in Kani. Use `kani::assert` so an unrelated failure cannot satisfy
+a control. No shipped source changed.

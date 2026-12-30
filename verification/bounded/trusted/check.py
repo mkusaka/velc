@@ -15,32 +15,71 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
 
-# Each reviewed projection binds both clauses. An edit to either clause needs
-# a fresh comparison of the Rust fixture/assertion with the Verus contract.
+# Each row binds the complete clauses to the generated Rust assertion. An
+# edit to either clause needs a fresh review of the fixture and projection.
 # The control must fail its named property, not compilation or loop unwinding.
 ROWS = {
     ("velc-base", "caller", "slice_of"): (
         "requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),\n"
         "    ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),",
+        "r.len() == N && r == bytes",
         "unsafe { slice::from_raw_parts(at, n) }", "unsafe { slice::from_raw_parts(at, n.saturating_sub(1)) }"),
+    ("velc-base", "caller", "copy"): (
+        "requires k + from.len() <= n, holds(*old(cells), to, n),\n"
+        "    ensures\n"
+        "        holds(*final(cells), to, n),\n"
+        "        forall|i: int| 0 <= i < n ==> (#[trigger] final(cells).map[i]).opt_value()\n"
+        "            == if k <= i < k + from.len() { MemContents::Init(from@[i - k]) } else { old(cells).map[i].opt_value() },\n"
+        "    opens_invariants none\n    no_unwind",
+        "to[i] == if (k..k + len).contains(&i) { from[i - k] } else { old[i] }",
+        "ptr::copy_nonoverlapping(from.as_ptr(), to.add(k), from.len())",
+        "ptr::copy_nonoverlapping(from.as_ptr(), to.add(k), from.len().saturating_sub(1))"),
+    ("velc-base", "caller", "array"): (
+        "requires self.all().len() == N, N > 0,\n"
+        "            forall|i: int| 0 <= i < N ==> (#[trigger] self.all()[i]).is_init(),\n"
+        "        ensures forall|i: int| 0 <= i < N ==> #[trigger] r@[i] == self.all()[i].value(),",
+        "*r == old", "unsafe { &mut *self.data.cast() }",
+        "unsafe { self.data.write(core::mem::zeroed()); &mut *self.data.cast() }"),
+    ("velc-base", "caller", "over"): (
+        "ensures r.all().len() == old(data).len(),", "r.len() == n",
+        "let n = data.len();\n        Self { data:", "let n = data.len().saturating_sub(1);\n        Self { data:"),
+    ("velc-base", "caller", "first"): (
+        "requires k <= self.rest().len(),\n        ensures r@ == self.rest().take(k as int),",
+        "r == &bytes[skip..skip + k]", "slice::from_raw_parts(self.at, k)",
+        "slice::from_raw_parts(self.at, k.saturating_sub(1))"),
+    ("velc-base", "caller", "slice"): (
+        "ensures r@ == self.rest(), r.len() < isize::MAX,",
+        "r == &bytes[skip..N - 1] && r.len() < isize::MAX as usize",
+        "CStr::from_ptr(self.at.cast()).to_bytes()", "CStr::from_ptr(self.at.cast()).to_bytes().get(..0).unwrap()"),
+    ("velc-base", "caller", "cells_of"): (
+        "ensures\n"
+        "        aligned(r.0 as *mut u8), holds(*r.1@, r.0 as *mut u8, s.len() as int), valued(*r.1@, s.len() as int),\n"
+        "        forall|i: int| 0 <= i < s.len() ==> (#[trigger] r.1@.map[i]).value() == s@[i],\n"
+        "    opens_invariants none\n    no_unwind",
+        "!p.is_null() && r == bytes", "(s.as_ptr(), Tracked::assume_new())",
+        "(if s.is_empty() { core::ptr::null() } else { s.as_ptr() }, Tracked::assume_new())"),
     ("velc-base", "environment", "read_byte"): (
         "requires s.at()==p,idx<s.bytes().len(),s.bytes().len()<=isize::MAX\n"
         "    ensures r==s.bytes()[idx as int]",
-        "p.add(idx).read_volatile()", "p.add(idx).read_volatile() ^ 1"),
+        "r == text[idx]", "p.add(idx).read_volatile()", "p.add(idx).read_volatile() ^ 1"),
     ("velc-base", "environment", "record"): (
         "requires v.at()==base, valid(v.env()), idx<=v.env().len()\n"
         "    ensures idx==v.env().len() ==> p as usize==0,\n"
         "            idx<v.env().len() ==> p==v.env()[idx as int].0",
+        "if idx == N - 1 { p.is_null() } else { p == vector[idx] }",
         "unsafe { base.add(idx).read() }", "unsafe { base.read() }"),
     ("velc-base", "auxv", "present"): (
         "requires slots.at()==p, i<slots.bits().len(), (i+1)*8<=isize::MAX\n"
         "    ensures b==slots.bits()[i as int]",
-        "!p.add(i).read().is_null()", "p.add(i).read().is_null()"),
+        "b == (i != N - 1)", "!p.add(i).read().is_null()", "p.add(i).read().is_null()"),
     ("velc-base", "auxv", "read_pair"): (
         "requires pairs.at()==base, i<pairs.words().len(), (i+1)*16<=isize::MAX\n"
         "    ensures r.0==pairs.words()[i as int].0, r.0!=0 ==> r.1==pairs.words()[i as int].1",
-        "(key,val)", "(key,val^1)"),
+        "r.0 == tags[i] && (r.0 == 0 || r.1 == values[i])", "(key,val)", "(key,val^1)"),
 }
+# A memory control independent of the value assertion for read_pair.
+AT_NULL = ("velc-base", "auxv", "read_pair")
+AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 
 
 def source(root, unit, module):
@@ -48,38 +87,65 @@ def source(root, unit, module):
 
 
 def clauses(text, leaf):
-    pattern = (r"(?m)^ *#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
-               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b(requires\b[^{{]+?)\s*\{{")
+    pattern = (r"(?ms)^( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1\{{")
     matches = re.findall(pattern, text)
-    return matches[0] if len(matches) == 1 else None
+    return matches[0][1] if len(matches) == 1 else None
+
+
+def fixture(unit, module):
+    return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
+
+
+def instrument(unit, module, text):
+    for (crate, file, leaf), (_, predicate, _, _) in ROWS.items():
+        if (crate, file) != (unit, module):
+            continue
+        marker = f"ensures!({leaf});"
+        if text.count(marker) != 1:
+            raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
+        text = text.replace(marker, f'kani::assert({predicate}, "{leaf} ensures");')
+    if "ensures!(" in text:
+        raise SystemExit(f"{unit}/{module}: unknown assertion site")
+    return text
 
 
 def compare():
-    for (unit, module, leaf), (expected, old, _) in ROWS.items():
+    for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
         if clauses(text, leaf) != expected or text.count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus clauses or control changed")
         # Refuse a changed postcondition even when the body still matches.
-        changed = text.replace(expected, expected.replace("ensures ", "ensures false, "))
+        changed = text.replace(expected, expected.replace("ensures", "ensures false,", 1))
         if clauses(changed, leaf) == expected:
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
+    if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
+        raise SystemExit("read_pair: the uninitialized-load control changed")
+    for unit, module in {(unit, module) for unit, module, _ in ROWS}:
+        instrument(unit, module, fixture(unit, module).read_text())
 
 
-def run(row, wrong, kani, vstd, out):
+def run(row, control, kani, vstd, out):
     unit, module, leaf = row
-    _, old, bad = ROWS[row]
-    name = f"{unit}-{module}-{leaf}" + ("-wrong" if wrong else "")
+    _, _, old, bad = ROWS[row]
+    reason = f"{leaf} ensures"
+    if control == "uninit":
+        old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
+        reason = "Undefined Behavior: Reading from an uninitialized pointer"
+    name = f"{unit}-{module}-{leaf}" + (f"-{control}" if control else "")
     place = out / name
     shutil.rmtree(place, ignore_errors=True)
     for part in ("crates", "verification/bounded"):
         shutil.copytree(bounded.ROOT / part, place / part)
     file = source(place, unit, module)
-    fixture = HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
+    trial = fixture(unit, module)
+    copied = place / trial.relative_to(bounded.ROOT)
+    copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if wrong:
+    if control:
         data = data.replace(old, bad)
-    file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{fixture.name}"]\nmod trusted;\n')
+    file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
     bounded.crate(place, place / "crates", unit, vstd)
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(out / "target")}
     cmd = [f"{kani}/bin/cargo-kani", "kani", "-Z", "unstable-options", "-Z", "uninit-checks",
@@ -88,8 +154,8 @@ def run(row, wrong, kani, vstd, out):
     result = subprocess.run(cmd, cwd=place, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log = result.stdout
     (out / f"{name}.log").write_text(log)
-    if wrong:
-        passed = (result.returncode > 0 and f"Failed Checks: {leaf} ensures" in log
+    if control:
+        passed = (result.returncode > 0 and f"Failed Checks: {reason}" in log
                   and "0 successfully verified harnesses, 1 failures, 1 total" in log)
     else:
         passed = result.returncode == 0 and "1 successfully verified harnesses, 0 failures, 1 total" in log
@@ -118,7 +184,8 @@ def main():
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
     with ThreadPoolExecutor(args.jobs) as pool:
-        checks = [pool.submit(run, row, wrong, kani, vstd, out) for wrong in (False, True) for row in ROWS]
+        checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in ROWS]
+        checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         return not all([check.result() for check in checks])
 
 
