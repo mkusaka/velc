@@ -21,8 +21,9 @@ libc-test driver directly exercises fopencookie.
 Publishing a cookie disables lock elision for the process. One locked
 operation, such as `fputc` or `fseek`, keeps the stream across its callbacks,
 the FILE updates after them and further callbacks. Teardown is not one such
-operation: `fclose` releases the lock between its flush and the close callback,
-and a failed `freopen` releases it before it closes the stream. `tests/aarch64/threads/cookie_lock.c`
+operation: `fclose` drops its flush guard before it takes the close guard, and a
+failed `freopen` drops its guard before it calls `fclose`. Neither gives up a
+lock that the caller already owned. `tests/aarch64/threads/cookie_lock.c`
 checks first creation, creation after a join, recursive ownership, joining a
 nonblocking peer inside the callback and a write followed by a seek.
 
