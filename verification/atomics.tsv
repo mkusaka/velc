@@ -1,4 +1,5 @@
 source	function	word	operation	site	order	musl 1.2.6	Verus invariant	verus-tla model	loom	Shuttle	GenMC	herd7	Miri	Kani
+velc-aio/src/list.rs	outcome	(*cb).error	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	lock	self.lock	compare_exchange	1	Acquire/Relaxed	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	lock	self.lock	swap	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	unlock	self.lock	swap	1	Release	-	-	-	-	-	-	-	-	-
@@ -39,7 +40,7 @@ velc-aio/src/standalone.rs	stop	error	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	aio_cancel	OWNER	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	aio_cancel	(*p).running	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	__velc_aio_close	QUEUES	load	1	SeqCst	-	-	-	-	-	-	-	-	-
-velc-aio/src/standalone.rs	aio_error	(*cb).error	load	1	Acquire	-	-	-	-	-	-	-	-	-
+velc-aio/src/standalone.rs	aio_error	field	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	interruptible	{&__velc_interrupts}	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-aio/src/standalone.rs	aio_suspend	COMPLETIONS	load	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-alloc/src/allocator.rs	take	self.0	swap	1	Acquire	-	-	-	-	-	-	-	-	-
