@@ -38,4 +38,7 @@ not included in this trial.
 
 ## Evidence
 
-The local clause and source checks pass. Native run and timing pending.
+Run 52853736647 at `9a4cdad4` passed on both targets in 4m 38s wall time.
+The x86-64 job passed both modeled Kani checks, refused both wrong wrappers,
+and compared the models with the native SSE2 and AVX2 paths. It also refused
+the wrong model for each path. No shipped source was changed.

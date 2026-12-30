@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import owners
 
 # Each row binds the complete clauses to the generated Rust assertion. An
 # edit to either clause needs a fresh review of the fixture and projection.
@@ -141,6 +142,7 @@ ROWS = {
     ("velc-stdio", "arguments", "error_text"): (
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
+    **owners.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -163,6 +165,17 @@ SPEC_HELPERS = {
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    **owners.HELPERS,
+}
+SUITES = {
+    "core": ("velc-base", "velc-mem"),
+    "stdio": ("velc-stdio",),
+    "owners": ("velc-search", "velc-avl", "velc-alloc", "velc-lock"),
+}
+LEGACY = {
+    "velc-stdio": ("velc-base", "velc-lock"),
+    "velc-search": ("velc-base",),
+    "velc-avl": ("velc-base",),
 }
 
 
@@ -285,8 +298,8 @@ def run(row, control, kani, vstd, out):
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
-    elif unit == "velc-stdio":
-        below = {name.replace("-", "_"): out / "below" / name for name in ("velc-base", "velc-lock")}
+    elif unit in LEGACY:
+        below = {name.replace("-", "_"): out / "below" / name for name in LEGACY[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
         if module == "arguments":
             scope = "stdio::arguments"
@@ -348,7 +361,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--stdio", action="store_true", help="run the separate stdio sweep")
+    cli.add_argument("--suite", choices=SUITES, default="core", help="choose the default or a separate sweep")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -361,18 +374,19 @@ def main():
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
-    if args.stdio:
+    if args.suite != "core":
         base, lock = out / "below/velc-base", out / "below/velc-lock"
         bounded.package(base, "velc_base", source(bounded.ROOT, "velc-base", "lib"), {}, vstd)
-        bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
+        if args.suite == "stdio":
+            bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and (row[0] == "velc-stdio") == args.stdio
+        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
                 and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
-        if not args.stdio:
+        if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
-    if not args.stdio:
+    if args.suite == "core":
         ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]
     return not all(ran)
 
