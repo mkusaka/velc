@@ -3213,6 +3213,7 @@ X86_64_ROWS = [
     # The check of the segments refuses pages of no size, before anything is mapped.
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
     ("strtod", "scaled.rs", "normal_bits", "((e+1023) as u64)", "((e+1022) as u64)"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),

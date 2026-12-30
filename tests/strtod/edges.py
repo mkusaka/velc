@@ -26,7 +26,18 @@ for n in (2**64-1,2**64,2**64+1):
     for sign in ('','-'):
         out.add(sign+'000'+str(n)+'e-19')
         out.add(sign+'0x000'+format(n,'x')+'p-64')
-# Force the multiword ratio on both sides of the 27-power block boundaries.
+# Whole-word cuts, including a lone sticky bit far below the leading window.
+for power in (192,255,256,320):
+    for delta in (-1,0,1):
+        for sign in ('','-'):
+            out.add(sign+str(2**power+delta)+'e-64')
+# Exact and adjacent halfway cuts must survive a return to the full ratio.
+for frac in (23,52):
+    midpoint=(2**(frac+1)+1)*10**220//2**(frac+1)
+    for delta in (-1,0,1):
+        for sign in ('','-'):
+            out.add(sign+str(midpoint+delta)+'e-220')
+# Exercise the 27-power block boundaries on both sides of the ratio.
 for exponent in (26,27,28,53,54,55,215,216,217):
     for sign in ('','-'):
         for scale in (exponent,-exponent):
