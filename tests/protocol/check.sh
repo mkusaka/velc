@@ -7,7 +7,9 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 "$m" -static -no-pie "$d/app.o" -o "$d/musl"
 ld -static -z noexecstack -Map "$d/map" "$r/crt1.o" "$d/app.o" "$r/libvelc.a" -o "$d/velc"
 ! readelf -ldW "$d/velc"|grep -Eq 'NEEDED|INTERP'
-grep -Fq 'libvelc.a(velc_c-getproto' "$d/map";[[ -z $(nm -u "$d/velc") ]]
+grep -Fq 'libvelc.a(velc_c-getproto' "$d/map"
+undefined=$(nm -u "$d/velc")
+[[ -z $undefined ]]
 ! readelf -ldW "$r/libc.so"|grep -Eq 'NEEDED|INTERP'
 "$m" -pie "-Wl,--dynamic-linker,$d/loader" "$d/app.o" -o "$d/owned"
 [[ $(readelf -dW "$d/owned"|sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p') == libc.so ]]
@@ -33,7 +35,10 @@ objcopy -w -L '_R*' "$d/member.o"
 nm -u -P "$d/member.o" >"$d/undefined"
 readelf -rW "$d/member.o" >"$d/relocs"
 missing=$(awk 'NR==FNR {undef[$1]=1; next} $5 in undef {print $5}' "$d/undefined" "$d/relocs" | sort -u)
-[[ $missing == strlen ]] || python3 tests/partial.py "$r" <<<"$missing"
+if [[ $missing != strlen ]]; then
+    python3 tests/partial.py "$r" --relocations <<<"$missing"
+    exit 1
+fi
 for lang in c c++;do
  if [[ $lang == c ]];then compiler=cc;std=c11;else compiler=c++;std=c++17;fi
  for feature in -D_GNU_SOURCE -U_GNU_SOURCE;do

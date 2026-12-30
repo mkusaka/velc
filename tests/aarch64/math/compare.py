@@ -34,10 +34,13 @@ SYMBOLS = {
 }
 
 
-def run(*command, **options):
+def run(*command, providers=None, **options):
     done = subprocess.run(list(map(str, command)), text=True, capture_output=True, **options)
     if done.returncode:
-        raise SystemExit(f"{command[0]} failed ({done.returncode}):\n{done.stderr[:3000]}")
+        if providers is not None:
+            subprocess.run([sys.executable, HERE.parents[1] / "partial.py", providers], input=done.stderr, text=True)
+            raise SystemExit(f"{command[0]} failed ({done.returncode})")
+        raise SystemExit(f"{command[0]} failed ({done.returncode}):\n{done.stderr}")
     return done.stdout
 
 
@@ -144,8 +147,8 @@ def main():
         program = out / f"probe-{tag}"
         # Discard unrelated C entries (including thread hooks) and their dependencies.
         # The map below still checks the actual provider of every probed symbol.
-        check = [sys.executable, HERE.parents[1] / "partial.py", args.objects] if extra else []
-        run(*check, *gcc, "-static", "-Wl,--gc-sections,--no-demangle", probe, *extra, f"-Wl,-Map={out / (tag + '.map')}", "-o", program)
+        run(*gcc, "-static", "-Wl,--gc-sections,--no-demangle", probe, *extra, f"-Wl,-Map={out / (tag + '.map')}",
+            "-o", program, providers=args.objects if extra else None)
         programs.append(str(program))
     names = run(programs[0]).split()
     unknown = set(args.only) - set(names)
