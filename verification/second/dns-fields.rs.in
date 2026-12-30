@@ -1,10 +1,11 @@
 #![no_std]
 #![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
 
 mod wire;
 use wire::{decode16, decode32};
 use core::slice::SliceIndex;
-use prusti_contracts::{extern_spec, pure, trusted};
+use prusti_contracts::{extern_spec, pure};
 
 // The generic wrapper delegates to the index's get operation, just like
 // core. Only the usize implementation has a functional contract here.
