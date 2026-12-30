@@ -7,8 +7,10 @@ part of the library or silently stand in for instruction semantics it lacks.
 
 Tried [pypcode v4.1.0](https://github.com/angr/pypcode/tree/v4.1.0) at
 `d44b97c9ce05de89ebeee6be4966938515af1b21`, reading the guide at that tag.
-Its wheel says BSD-2-Clause for its own code, Apache-2.0 for Ghidra/SLEIGH
-and its processor definitions. The local CPython 3.12 arm64 wheel was checked
+The wheel documents BSD-2-Clause for pypcode unless stated otherwise and
+Apache-2.0 for Ghidra/SLEIGH and its processor definitions. Its complete
+published `License-Expression` is `BSD-2-Clause AND Apache-2.0 AND Zlib`.
+The local CPython 3.12 arm64 wheel was checked
 against published SHA-256
 `530de26bdfd25b6d6981bf54a586a0483108ded04edd552a173dcbaa98099457`.
 No source build or additional Python packages were needed.

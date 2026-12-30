@@ -13,7 +13,7 @@ SEGMENT = "<IIQQQQQQ"
 SYMBOL = "<IBBHQQ"
 
 
-def function(image, machine, name):
+def function(image, machine, name, *, labels=()):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
@@ -33,9 +33,14 @@ def function(image, machine, name):
         raise ValueError("expected exactly one ELF symbol table")
     table, = tables
     strings = take(*sections[table[6]][4:6])
+    symbols = list(struct.iter_unpack(SYMBOL, take(*table[4:6])))
+
+    def text(string):
+        return strings[string:strings.index(0, string)]
+
     hits = []
-    for string, info, _, index, value, size in struct.iter_unpack(SYMBOL, take(*table[4:6])):
-        if not index or strings[string:strings.index(0, string)] != name:
+    for string, info, _, index, value, size in symbols:
+        if not index or text(string) != name:
             continue
         _, typ, flags, base, offset, length, _, _, alignment, _ = sections[index]
         end = value + size
@@ -64,7 +69,16 @@ def function(image, machine, name):
             fmt = "<QQq" if h[1] == 4 else "<QQ"
             if any(value - 15 <= row[0] < value + size for row in struct.iter_unpack(fmt, take(*h[4:6]))):
                 raise ValueError("relocation in or near the checked function")
-        hits.append((at, take(at, size), value))
+        points = []
+        for label in labels:
+            found = [(sec, addr, table[4] + i * struct.calcsize(SYMBOL))
+                     for i, (str_at, _, _, sec, addr, _) in enumerate(symbols)
+                     if sec and text(str_at) == label]
+            if len(found) != 1 or found[0][0] != index or not value <= found[0][1] < end:
+                raise ValueError(f"expected one label in the executable span: {label.decode('ascii')}")
+            _, addr, symbol_at = found[0]
+            points.append((addr - value, symbol_at))
+        hits.append((at, take(at, size), value, points))
     return hits
 
 
@@ -75,7 +89,7 @@ def locate(image, arch, symbol):
     else:
         files = [("ELF", image, 0)]
     hits = [(label, origin + at, code) for label, body, origin in files if name + b"\0" in body
-            for at, code, _ in function(body, MACHINE[arch], name)]
+            for at, code, _, _ in function(body, MACHINE[arch], name)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
     return hits[0]

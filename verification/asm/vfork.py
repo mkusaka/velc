@@ -178,8 +178,8 @@ def check(path, arch, z3):
         must_reject(lambda: canonical(arch, code, fixups=[(at, kind, "wrong_helper", addend)]), "vfork tail relocation")
     else:
         member = "ELF"
-        (_, code, base), = function(image, MACHINE[arch], SYMBOL.encode())
-        (_, _, target), = function(image, MACHINE[arch], ERROR.encode())
+        (_, code, base, _), = function(image, MACHINE[arch], SYMBOL.encode())
+        (_, _, target, _), = function(image, MACHINE[arch], ERROR.encode())
         clean = canonical(arch, code, entry=base, helper=target)
         wrong = flip(code, 22, 1) if arch == "x86_64" else flip(code, 20, 0x20)
         must_reject(lambda: canonical(arch, wrong, entry=base, helper=target), "linked vfork tail")

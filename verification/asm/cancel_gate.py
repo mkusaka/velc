@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the cancellable syscall gate in the shipped static archive."""
+"""Check the cancellable syscall gate in the archive and linked interpreter."""
 import argparse
 import hashlib
 import os
@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, members
+from elf import MACHINE, function, members
 from archive_check import Elf, Wrong
 
 NAME = "__velc_cp_gate"
@@ -29,8 +29,10 @@ def extract(image, arch):
             raise ValueError(f"wrong ELF machine in {label}")
         for sym in [s for s in obj.symbols if s.name == NAME and s.shndx]:
             sec = obj.sections[sym.shndx]
-            if sym.type != 2 or sec.flags & 6 != 6 or not 0 <= sym.value < sym.value + sym.size <= len(sec.data):
+            if sym.type != 2 or sec.type != 1 or sec.flags & 6 != 6 or not 0 <= sym.value < sym.value + sym.size <= len(sec.data):
                 raise ValueError("gate is not a sized function in executable code")
+            if arch == "aarch64" and (sec.align < 4 or sec.align & (sec.align - 1) or (sym.value | sym.size) & 3):
+                raise ValueError("misaligned AArch64 gate")
             points = []
             for name in LABELS:
                 offsets = [s.value - sym.value for s in obj.symbols if s.name == name and s.shndx == sym.shndx]
@@ -39,7 +41,7 @@ def extract(image, arch):
                 points += offsets
             fixups = sorted((at - sym.value, typ, obj.symbols[target].name, addend)
                             for at, target, typ, addend in obj.relocations[sym.shndx]
-                            if sym.value <= at < sym.value + sym.size)
+                            if sym.value - 15 <= at < sym.value + sym.size)
             hits.append((label, sec.data[sym.value:sym.value+sym.size], points, fixups))
     if len(hits) != 1:
         raise ValueError(f"expected one gate, found {len(hits)}")
@@ -94,7 +96,7 @@ def query(arch, code, points, fixups, z3):
     first, last, cancel = points
     expected = ([(6, 4, LABELS[2], -4), (tail + 1, 4, TAIL, -4)] if arch == "x86_64"
                 else [(4, 280, LABELS[2], 0), (tail, 282, TAIL, 0)])
-    if fixups != expected or not all(0 <= p < len(code) for p in points):
+    if (fixups is not None and fixups != expected) or not all(0 <= p < len(code) for p in points):
         raise ValueError("unexpected gate labels or branch relocations")
     params = ("nr", "a", "b", "c", "d", "e", "f")
     arguments = " ".join(f"(distinct {live} {want})" for live, want in zip(regs, params))
@@ -128,7 +130,41 @@ def pin(code, arch):
         raise ValueError("gate instruction hash changed")
 
 
-def check(path, arch, z3):
+def linked(image, arch):
+    if not image.startswith(b"\x7fELF") or struct.unpack_from("<H", image, 16) != (3,):
+        raise ValueError("expected a linked ELF DSO for the gate")
+    machine = MACHINE[arch]
+    (at, code, base, labels), = function(image, machine, NAME.encode(), labels=tuple(n.encode() for n in LABELS))
+    (_, _, helper, _), = function(image, machine, TAIL.encode())
+    points = [off for off, _ in labels]
+    if arch == "x86_64" and len(code) == 43:
+        cond, = struct.unpack_from("<i", code, 6)
+        tail, = struct.unpack_from("<i", code, 39)
+        local = 10 + cond
+        target = base + 43 + tail
+        clean = code[:6] + bytes(4) + code[10:39] + bytes(4)
+    elif arch == "aarch64" and len(code) == 48:
+        cond, = struct.unpack_from("<I", code, 4)
+        tail, = struct.unpack_from("<I", code, 44)
+
+        def displacement(word, start, bits):
+            field = (word >> start) & ((1 << bits) - 1)
+            signed = field - (1 << bits) if field >> (bits - 1) else field
+            return signed * 4
+
+        local = 4 + displacement(cond, 5, 19)
+        target = base + 44 + displacement(tail, 0, 26)
+        clean = code[:4] + struct.pack("<I", cond & ~0xffffe0) + code[8:44] + struct.pack("<I", tail & 0xfc000000)
+    else:
+        raise ValueError("wrong linked gate width")
+    if local != points[2]:
+        raise ValueError("linked pending branch does not reach the cancellation label")
+    if target != helper:
+        raise ValueError("linked tail branch does not reach __velc_cancel")
+    return at, base, clean, points, labels
+
+
+def check_archive(path, arch, z3):
     member, code, points, fixups = extract(path.read_bytes(), arch)
     pin(code, arch)
     if query(arch, code, points, fixups, z3) != ["unsat", "unsat"]:
@@ -161,14 +197,47 @@ def check(path, arch, z3):
           "wrong branch, argument and end label SAT; wrong relocation and code hash refused")
 
 
+def check_linked(path, arch, z3):
+    image = path.read_bytes()
+    at, base, code, points, labels = linked(image, arch)
+    pin(code, arch)
+    if query(arch, code, points, None, z3) != ["unsat", "unsat"]:
+        raise ValueError("linked cancellable gate does not satisfy its contract")
+
+    def wrong_bytes(where, replacement, reason):
+        wrong = image[:where] + replacement + image[where + len(replacement):]
+        try:
+            linked(wrong, arch)
+        except ValueError as error:
+            if not str(error).startswith(reason):
+                raise
+        else:
+            raise ValueError(f"wrong linked gate was accepted: expected {reason}")
+
+    branch, tail, bit = (6, 39, 1) if arch == "x86_64" else (4, 44, 32)
+    wrong_bytes(at + branch, bytes([image[at + branch] ^ bit]), "linked pending branch")
+    wrong_bytes(at + tail, bytes([image[at + tail] ^ 1]), "linked tail branch")
+    wrong_bytes(labels[0][1], bytes(4), "expected one label in the executable span")
+    end_value = labels[1][1] + 8  # st_value in the ELF64 symbol record
+    wrong_end = image[:end_value] + struct.pack("<Q", base + points[2]) + image[end_value+8:]
+    _, _, wrong_code, wrong_points, _ = linked(wrong_end, arch)
+    pin(wrong_code, arch)  # code has not changed, only the label used by the handler
+    if query(arch, wrong_code, wrong_points, None, z3) != ["unsat", "sat"]:
+        raise ValueError("wrong linked end label did not give SAT")
+    print(f"{arch} {path.name}(ELF): gate {len(code)} bytes, arguments and window UNSAT; "
+          "linked wrong end label SAT, missing label and wrong resolved branches refused")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=PINS)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("dso", type=Path)
     parser.add_argument("--z3", default=os.environ.get("VERUS_Z3_PATH", "z3"))
     args = parser.parse_args()
     try:
-        check(args.archive, args.arch, args.z3)
+        check_archive(args.archive, args.arch, args.z3)
+        check_linked(args.dso, args.arch, args.z3)
     except (OSError, ValueError, KeyError, struct.error, Wrong, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 

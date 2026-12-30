@@ -232,7 +232,8 @@ Only the tail displacement is canonicalized for SHA-256. For an archive it
 must be the one expected relocation to the named helper, with the expected
 kind, addend and zero encoded displacement. In the DSO the actual branch
 must land at the executable helper's symbol address. Thus a layout change
-can keep the pin only when the resolved instruction is unchanged. The controls
+can alter the encoded displacement without changing the pin, but the actual
+branch must still resolve to that named helper. The controls
 change the syscall number or clone flags, the errno test, and the return PC
 source; the respective model query must say SAT. The byte pin, changed archive
 relocation target and changed linked displacement are checked separately.
@@ -240,8 +241,8 @@ relocation target and changed linked displacement are checked separately.
 ## Cancellable syscall assembly gate
 
 ```sh
-python3 verification/asm/cancel_gate.py x86_64 target/velc/libvelc.a --z3 "$VERUS_DIR/z3"
-python3 verification/asm/cancel_gate.py aarch64 "$SDK/lib/libc.a" --z3 "$VERUS/z3"
+python3 verification/asm/cancel_gate.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/cancel_gate.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
 ```
 
 `__velc_cp_gate` is in `crates/velc-thread/src/gate_{x86_64,aarch64}.S`.
@@ -281,11 +282,15 @@ The names differ (`__cp_*`, `__syscall_cp_asm`, `__cancel` in musl).
 | `ret` | same | keep the result and return through x30 |
 | `b __cancel` | `b __velc_cancel` | tail transfer, with original x30 |
 
-Exactly 43 x86-64 or 48 AArch64 bytes in the archive. The decoder models the
-pending-word branch and syscall argument moves for every pending value and
-all seven 64-bit input words. The ELF check binds the two branch relocations
-and the three labels to the instructions; it does not attempt to prove a
-linker, or check the linked gate in the DSO. For any relative PC in the input
+Exactly 43 x86-64 or 48 AArch64 bytes. The decoder models the pending-word
+branch and syscall argument moves for every pending value and all seven
+64-bit input words. In the archive, the ELF check binds the two branch
+relocations and the three labels to the instructions. In the linked DSO it
+checks the executable file-backed gate span and the three labels in that
+span, checks the executable helper entry, and resolves both encoded branches
+to the actual targets: the cancel label and `__velc_cancel`. Only the two
+verified displacement fields are cleared for the common canonical hash.
+For any relative PC in the input
 domain, the cancellation window begins at the pending load and ends
 *before* the return at the syscall's successor; redirecting to the cancel
 label lands at the tail branch. The decoder's whitelist leaves all
@@ -301,8 +306,10 @@ or effects of `__velc_cancel`. It does not establish S3 of `docs/assumptions.md`
 
 Wrong versions reverse the pending branch, pass the wrong syscall argument,
 or move the end label one instruction later (each SAT). A wrong relocation
-and a changed branch byte sequence also fail the structural and hash gates,
-respectively.
+and a changed branch byte sequence also fail the structural and hash gates.
+Linked controls edit the actual DSO: changing either displacement or
+removing a label is rejected; moving the end label onto the cancellation
+branch retains the code hash but must give SAT in the window query.
 
 ## `rt_sigreturn` on x86-64 and AArch64
 
