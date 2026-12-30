@@ -1,0 +1,25 @@
+name: second-proof
+on:
+  push:
+    branches: ['work/pv-second-trial']
+    paths: ['verification/second/**', '.github/workflows/second-proof.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: trial / ${{ matrix.tool }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        tool: [flux, prusti, aeneas, hax, creusot, refinedrust, gillian-rust]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Try installed tool and subset
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: bash verification/second/trial.sh "$TOOL"
