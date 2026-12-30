@@ -5,7 +5,7 @@
 //! length of the subject.
 use crate::{
     NOMATCH, SPACE,
-    bounds::wins,
+    bounds::{scratch, wins},
     buffer::{Buf, Range},
     chars::{Cursor, Subject},
     matching::{Mode, UNSET},
@@ -68,11 +68,7 @@ pub fn run(
     let states = tnfa.states();
     let width = best.len();
     let best = Cell::from_mut(best).as_slice_of_cells();
-    let rows = states
-        .checked_mul(2)
-        .and_then(|n| n.checked_add(1))
-        .and_then(|n| n.checked_mul(width))
-        .ok_or(SPACE)?;
+    let (path_count, rows) = scratch(states, width).ok_or(SPACE)?;
     let mut local = [UNSET; 16];
     let mut heap;
     let offsets = if let Some(small) = local.get_mut(..rows) {
@@ -92,7 +88,14 @@ pub fn run(
         leaving: &[],
         row: spare,
     };
-    let mut both = Buf::filled(2 * states, idle)?;
+    let mut local_paths = [idle; 8];
+    let mut heap_paths;
+    let both = if let Some(small) = local_paths.get_mut(..path_count) {
+        small
+    } else {
+        heap_paths = Buf::filled(path_count, idle)?;
+        &mut *heap_paths
+    };
     for path in both.iter_mut() {
         path.row = row()?;
     }
