@@ -139,26 +139,31 @@ unsafe fn find(s:&Search) -> (r:Option<usize>)
         None => s.sorted() ==> forall |i:int| 0 <= i < s.n ==> #[trigger] s.sides()[i] != 0,
     }
 {
+    // The length helps x86-64 misses; AArch64 keeps the end index for hits.
+    let by_length=cfg!(target_arch="x86_64");
     let mut lo:usize=0;
-    let mut hi=s.n;
+    let mut bound=s.n;
+    let ghost mut end=s.n as int;
     let ghost sides=s.sides();
     let ghost mut remaining=usize::BITS as nat;
     proof {
         vstd::bits::lemma_unsigned_int_max_is_pow2_minus_1();
-        assert((hi as int) < pow2(remaining) as int);
+        assert((bound as int) < pow2(remaining) as int);
     }
-    while lo<hi
-        invariant 0<=remaining<=usize::BITS, hi-lo<pow2(remaining) as int,
-          lo<=hi<=s.n, s.valid(), sides==s.sides(),
+    while if by_length { bound!=0 } else { lo<bound }
+        invariant 0<=remaining<=usize::BITS, end-lo<pow2(remaining) as int,
+          end==(if by_length { lo+bound } else { bound as int }),
+          lo<=end<=s.n, s.valid(), sides==s.sides(),
           s.sorted() ==> forall |i:int| 0 <= i < lo ==> #[trigger] sides[i] > 0,
-          s.sorted() ==> forall |i:int| hi <= i < s.n ==> #[trigger] sides[i] < 0,
-        decreases hi-lo,
+          s.sorted() ==> forall |i:int| end <= i < s.n ==> #[trigger] sides[i] < 0,
+        decreases end-lo,
     {
-        let ghost width=(hi-lo) as int;
+        let ghost width=end-lo;
         proof {
             lemma_pow2(0); vstd::arithmetic::power::lemma_pow0(2);
             assert(remaining>0);
         }
+        let hi=if by_length { lo+bound } else { bound };
         let m=lo+(hi-lo)/2;
         assert(lo<=m<hi);
         let c=unsafe {search_compare(s,m)};
@@ -168,7 +173,8 @@ unsafe fn find(s:&Search) -> (r:Option<usize>)
                     if i > m { assert(sides[m as int] >= sides[i]); }
                 }
             } }
-            hi=m;
+            bound=if by_length { m-lo } else { m };
+            proof { end=m as int; }
         } else if c > 0 {
             proof { if s.sorted() {
                 assert forall |i:int| 0 <= i <= m implies #[trigger] sides[i] > 0 by {
@@ -176,9 +182,10 @@ unsafe fn find(s:&Search) -> (r:Option<usize>)
                 }
             } }
             lo=m+1;
+            if by_length { bound=hi-lo; }
         } else { return Some(m); }
         proof {
-            bsearch_half(width,(hi-lo) as int,remaining);
+            bsearch_half(width,end-lo,remaining);
             remaining=(remaining-1) as nat;
         }
     }
