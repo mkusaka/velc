@@ -4228,7 +4228,7 @@
       "spawn::posix_spawnattr_setschedpolicy"
     ],
     "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
-    "trust": "Native initialized attributes for accessors and distinct writable outputs.",
+    "trust": "Native attributes initialized by posix_spawnattr_init and distinct writable outputs. Signal sets have a valued low word and 120 opaque bytes copied without requiring initialized integers.",
     "remaining": "Composition with the child process."
   },
   {
@@ -5813,7 +5813,7 @@
       "wctype::__wctrans_l"
     ],
     "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "trust": "The caller shares a terminated name.",
     "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
@@ -5831,7 +5831,7 @@
       "wctype::__wctype_l"
     ],
     "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name; the text helper exposes the slice.",
+    "trust": "The caller shares a terminated name.",
     "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
   },
   {
@@ -7312,7 +7312,7 @@
       "bytes::scale::quiet80"
     ],
     "property": "Canonical positive quiet binary32, binary64, and binary80 bit patterns; zero payload beyond the quiet and binary80 explicit integer bits.",
-    "trust": "x86-64 ABI return registers, compiler from_bits lowering and exact x87 load of the proved static encoded value.",
+    "trust": "The compiler evaluates binary32 and binary64 zero divided by zero at compile time; a const to_bits assertion compares both results to the verified encodings. Verus does not prove the floating results. ABI return registers and the exact x87 load of the binary80 encoding are trusted.",
     "remaining": "Refine compiler/machine instructions and floating environment semantics; tag ignored exactly as pinned musl."
   },
   {
@@ -8550,7 +8550,7 @@
       "c::stdlib::getsubopt"
     ],
     "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
-    "trust": "The caller lends the string, pointer slots, table and key strings; the existing text helpers expose slices.",
+    "trust": "The caller lends the string, pointer slots, table and key strings.",
     "remaining": "Physical lifetime and separation of the caller's writable objects."
   },
   {
@@ -8650,8 +8650,8 @@
       "makeshim::ctermid",
       "makeshim::ctermid_bytes"
     ],
-    "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; null returns read-only static storage.",
-    "trust": "C caller supplies nine exclusive writable bytes for the non-null case.",
+    "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; for null the proof describes the returned byte image.",
+    "trust": "C caller supplies nine exclusive writable bytes for the non-null case. For null, the identity, static lifetime and read-only storage of the returned string are trusted.",
     "remaining": "No actual access to a terminal, discovery or kernel claim."
   },
   {
@@ -9699,9 +9699,9 @@
       "intparse::a64_used",
       "intparse::a64_encode"
     ],
-    "property": "Exact historical printable numeral alphabet and inverse digit classification, finite 32-bit magnitude reconstruction with only two useful bits of the sixth digit, minimal encoded prefix and terminating byte of the executable encoded image.",
-    "trust": "Readable C input, signed C long transport, publication and externally synchronized use of the reused buffer. The outer C pointer scan and raw observations are tested, not proved.",
-    "remaining": "Mechanize C pointer lifetime/publication and connect raw observations to the verified numeral image."
+    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit. l64a checks the printable numeral alphabet, minimal encoded prefix and terminating byte of the encoded image.",
+    "trust": "a64l borrows readable input bytes from the caller. Signed C long transport and l64a publication and externally synchronized use of its reused buffer are trusted.",
+    "remaining": "Prove publication and lifetime of the l64a buffer."
   },
   {
     "symbols": [
