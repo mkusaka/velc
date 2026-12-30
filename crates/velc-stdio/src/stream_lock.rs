@@ -161,6 +161,8 @@ fn abandon(a: &AtomicU32, Tracked(inv): Tracked<&Shared>)
     });
 }
 
+// Keep the futex word at the address passed into the hot lock path.
+#[repr(C)]
 pub(super) struct Lock {
     owner: AtomicU32,
     depth: AtomicU64,
@@ -233,6 +235,8 @@ impl Lock {
     }
 }
 }
+const _: () = assert!(core::mem::offset_of!(Lock, owner) == 0);
+
 use velc_lock::threads::{MODE, ModeSample};
 
 use velc_lock::seen::Hand;
