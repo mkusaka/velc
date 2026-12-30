@@ -148,7 +148,8 @@ fn clock(t: &mut Time) {
     unsafe { clock_gettime(1, t) };
 }
 
-/// Milliseconds of the monotonic clock.
+/// Milliseconds of the monotonic clock. Share the conversion across the retry loop.
+#[inline(never)]
 pub(super) fn now() -> (r: u64)
 {
     let mut t = Time { sec: 0, nsec: 0 };
@@ -172,6 +173,7 @@ fn new_socket(family: i32, kind: usize, protocol: usize) -> usize {
 
 /// `kind` has the flags of the new descriptor. A failure is -1 and sets errno,
 /// here and below unless something else is said.
+#[inline(never)]
 pub(super) fn socket(family: i32, kind: usize) -> i32 {
     publish(new_socket(family, kind, 0)) as i32
 }
@@ -243,6 +245,7 @@ fn send_to(fd: i32, query: &[u8], to: &Sock, len: usize) -> usize
 
 /// Send one datagram. A failure only leaves errno: a retry or the timeout
 /// follows.
+#[inline(never)]
 pub(super) fn send(fd: i32, query: &[u8], to: &Sock, len: usize)
     requires len <= 28,
 {
