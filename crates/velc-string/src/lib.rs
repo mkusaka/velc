@@ -146,6 +146,7 @@ spec fn last(s: *const c_char, v: Seq<u8>, c: c_int, r: *mut c_char) -> bool {
 
 /// # Safety
 /// Source points to a readable nul-terminated string.
+#[inline(never)] // Keep the block search out of the rindex wrapper.
 #[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
