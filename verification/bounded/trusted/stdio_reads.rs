@@ -17,3 +17,32 @@ fn check_refuse() {
         ensures!(refuse);
     });
 }
+
+fn status(buffer: &Buffer) -> (usize, bool, bool, usize, usize, usize) {
+    (buffer.capacity(), buffer.reading(), buffer.writing(), buffer.unread(), buffer.pending(), buffer.room())
+}
+
+#[kani::proof]
+fn check_buffer() {
+    let mut storage = [0u8; 12];
+    let capacity = kani::any_where(|n: &usize| *n <= 4);
+    let value = kani::any();
+    let writing = kani::any();
+    File::borrowed(-1, |file| {
+        let before = {
+            let buffer = unsafe { file.buffer() };
+            unsafe { buffer.replace(storage.as_mut_ptr().add(8), capacity) };
+            if writing { buffer.start_writing(); }
+            status(buffer)
+        };
+        let mut stream = unsafe { Stream::new(file) };
+        let (loan, changed) = {
+            let buffer = stream.buffer();
+            let loan = status(buffer);
+            if writing { let _ = buffer.put(value); }
+            (loan, status(buffer))
+        };
+        let after = status(unsafe { file.buffer() });
+        ensures!(buffer);
+    });
+}
