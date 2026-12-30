@@ -228,8 +228,8 @@ verus! {
 pub extern "C" fn issetugid() -> (r: i32)
     ensures r == 0 || r == 1,
 {
-    if auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0
-        || auxv::find(13).0 != auxv::find(14).0 { 1 } else { 0 }
+    (auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0
+        || auxv::find(13).0 != auxv::find(14).0) as i32
 }
 }
 
