@@ -528,14 +528,14 @@ impl Model for Life {
         ];
         if !self.early_reap {
             props.extend([
-                Property::sometimes("reap and reuse", |_, s| {
+                Property::<Self>::sometimes("reap and reuse", |_, s| {
                     s.joined == 2 && s.canceled_joined == 1 && s.drops == 2 && !s.mapped
                 }),
-                Property::sometimes("detached old exit overlaps reuse", |_, s| {
+                Property::<Self>::sometimes("detached old exit overlaps reuse", |_, s| {
                     s.mapped && s.old_exit
                 }),
-                Property::sometimes("last worker", |_, s| s.process == Process::WorkerExit),
-                Property::sometimes("cancel claimed join", |_, s| s.canceled_claim),
+                Property::<Self>::sometimes("last worker", |_, s| s.process == Process::WorkerExit),
+                Property::<Self>::sometimes("cancel claimed join", |_, s| s.canceled_claim),
             ]);
         }
         props
@@ -612,21 +612,27 @@ fn main() {
         good.max_depth(),
         t.elapsed()
     );
-    let actions = good.discovery("reap and reuse").unwrap().into_actions();
-    println!("thread lifecycle reuse witness: {actions:?}");
     let wrong = Life { early_reap: true }.checker().spawn_bfs().join();
-    let actions = wrong
+    let path = wrong
         .discovery("no registered kernel access after unmap")
-        .unwrap()
-        .into_actions();
-    assert_eq!(
-        actions.last(),
-        Some(&Action::WaitStep),
-        "unexpected early-reap control: {actions:?}"
-    );
+        .expect("early reap was not refused")
+        .into_vec();
+    let [before, after] = path
+        .windows(2)
+        .find(|step| !step[1].0.mapped && step[1].0.key_registered)
+        .expect("missing unmap with a registered clear-tid address")
+    else {
+        unreachable!()
+    };
+    assert_eq!(before.1, Some(Action::WaitStep));
     assert!(
-        !actions.contains(&Action::KernelExit),
-        "control required a kernel exit: {actions:?}"
+        before.0.mapped
+            && after.0.alive
+            && after.0.worker == Worker::SysExit
+            && after.0.phase == Phase::Exited
     );
-    println!("refused early reap before kernel clear-tid: {actions:?}");
+    println!(
+        "refused early reap: generation {} unmapped before kernel clear-tid",
+        after.0.generation
+    );
 }
