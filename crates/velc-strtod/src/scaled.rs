@@ -23,16 +23,19 @@ const COARSE: usize = (HIGH - LOW + 1) as usize;
 const EXACT_STEPS: i32 = 2;
 const FIVE27: u64 = 7_450_580_596_923_828_125;
 
-/// Exact powers `5^i`. A shift beside each entry would double the table.
-static FINE: [u128; STEP as usize] = {
+/// Normalized exact powers `5^i`. Keep the shifts together to avoid per-entry padding.
+static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = {
+    let mut shifts = [0; STEP as usize];
     let mut table = [0; STEP as usize];
     let (mut p, mut i) = (1u128, 0);
     while i < STEP as usize {
-        table[i] = p;
+        shifts[i] = p.leading_zeros() as u8;
+        table[i] = p << shifts[i];
+        assert!(table[i] >> shifts[i] == p);
         p *= 5;
         i += 1;
     }
-    table
+    (table, shifts)
 };
 
 /// 5^(55 j) = m * 2^-shift with bit 255 of m set and the rest cut off. Limbs
@@ -228,11 +231,11 @@ fn parts(
     }
     let q = q as i32;
     let j = q.div_euclid(STEP);
-    let fine = *FINE.get(q.rem_euclid(STEP) as usize)?;
-    // w * 5^i
-    let up = fine.leading_zeros();
+    let index = q.rem_euclid(STEP) as usize;
+    let fine = *FINE.0.get(index)?;
+    let up = u32::from(*FINE.1.get(index)?);
     let zeros = w.leading_zeros();
-    let product = wide(w << (zeros & 127), fine << (up & 127));
+    let product = wide(w << (zeros & 127), fine);
     let mut scale = q + shift as i32 - zeros as i32 - up as i32;
     let (mut low, mut high, mut sticky) = (product.0, product.1, false);
     if j != 0 {
@@ -370,9 +373,9 @@ mod bounded;
 /// Whether `x * 2^k` is `w / 10^q` for some k.
 #[inline(never)]
 fn is_ratio(x: u128, w: u128, q: i32) -> bool {
-    let Some(fine) = FINE.get(q as usize) else {
+    let Some(fine) = FINE.0.get(q as usize) else {
         return false;
     };
     let odd = |v: u128| v >> (v.trailing_zeros() & 127);
-    wide(odd(x), *fine) == (odd(w), 0)
+    wide(odd(x), odd(*fine)) == (odd(w), 0)
 }
