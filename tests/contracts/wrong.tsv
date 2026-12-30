@@ -21,6 +21,7 @@ mb/widen_16	crates/velc-mb/src/wide16_aarch64.rs	sshll2 v2.8h, v0.16b, #0	ushll2
 core/processor_answers	crates/velc-mem/src/lib.rs	unsafe { raw::xcr0() }	unsafe { raw::xcr0() | 8 }	x86_64
 mb/widen_16	mb_wide16.rs	if b < 128 { b as i32 }	if b <= 128 { b as i32 }	aarch64
 velc-alloc/berths	crates/velc-alloc/src/pool.rs	lane_hint(cell.load(Ordering::Relaxed), lane)	cell.load(Ordering::Relaxed)	both
+velc-alloc/berths	alloc_pool.rs	tier.extra[i].fill(class);	tier.extra[i].fill(&ONE);	both
 velc-alloc/mapping	alloc_memory.rs	ensure!(len <= 40000 && !p.is_null()	ensure!(len < 40000 && !p.is_null()	both
 strftime/date_seconds	strftime.rs	- y.div_euclid(100)	- y.div_euclid(200)	both
 cat/translation_is_inside	cat_mo.rs	end < size && all[end] == 0	end < size && all[end] == 0 && x.is_empty()	both
