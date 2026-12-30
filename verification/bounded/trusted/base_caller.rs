@@ -88,34 +88,6 @@ fn check_first() {
     first_bytes::<4>();
 }
 
-fn ended_slice<const N: usize>() {
-    let bytes = string_bytes::<N>();
-    let skip = kani::any_where(|i: &usize| *i < N);
-    let text = unsafe { Text::bytes(bytes.as_ptr().add(skip)) };
-    let r = text.slice();
-    ensures!(slice);
-}
-
-// core's CStr::from_ptr delegates to foreign strlen, which Kani does not
-// implement. Keep the same terminated-memory requirement in this model.
-unsafe fn from_ptr<'a>(p: *const core::ffi::c_char) -> &'a CStr {
-    let mut n = 0;
-    while unsafe { p.add(n).read() } != 0 {
-        n += 1;
-    }
-    unsafe { CStr::from_bytes_with_nul_unchecked(slice::from_raw_parts(p.cast(), n + 1)) }
-}
-
-#[kani::proof]
-#[kani::stub(CStr::from_ptr, from_ptr)]
-#[kani::unwind(6)]
-fn check_slice() {
-    ended_slice::<1>();
-    ended_slice::<2>();
-    ended_slice::<3>();
-    ended_slice::<4>();
-}
-
 fn borrowed<const N: usize>() {
     let bytes: [u8; N] = kani::any();
     let (p, cells) = cells_of(&bytes);

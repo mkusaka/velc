@@ -56,8 +56,10 @@ The initial run showed that standard Rust assertion messages become a generic
 placeholder in Kani. Use `kani::assert` so an unrelated failure cannot satisfy
 a control. No shipped source changed.
 
-Run 52849752986 also found that Kani does not implement the foreign `strlen`
-called by core's `CStr::from_ptr` on either target. Model that callee with a
-Rust loop through the zero; continue to call the shipped `Text::slice`.
-An empty-string model and a truncated result are separate controls. This
-checks the projection with the modeled callee, not the shipped `strlen`.
+Run 52849752986 found that Kani does not implement the foreign `strlen`
+called by `CStr::from_ptr`. Run 52851157464 tried a Rust model of that callee,
+but Kani's initialization checker does not support unsized `CStr` even then.
+Keep memory checks on and test the shipped `Text::slice` natively instead:
+every 1–4-byte string through its first zero, and every start within it.
+The same projected postcondition must reject a truncated result. This test
+uses native `strlen` and does not give Kani or memory-safety credit.

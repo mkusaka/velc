@@ -82,7 +82,7 @@ ROWS = {
 AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
-CSTR_MODEL = "unsafe { CStr::from_bytes_with_nul_unchecked(slice::from_raw_parts(p.cast(), n + 1)) }"
+CSTR_FIXTURE = HERE / "base_caller_native.rs"
 SPEC_HELPERS = {
     "caller": ("width place holds valued aligned within ends all rest",
                "a8266a088d1647170027cf854b2072cc47e4c7c98d37e2d37dc80381a6ea7d24"),
@@ -106,14 +106,16 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def instrument(unit, module, text):
-    for (crate, file, leaf), (_, predicate, _, _) in ROWS.items():
-        if (crate, file) != (unit, module):
+def instrument(unit, module, text, native=False):
+    for row, (_, predicate, _, _) in ROWS.items():
+        crate, file, leaf = row
+        if (crate, file) != (unit, module) or (row == CSTR) != native:
             continue
         marker = f"ensures!({leaf});"
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
-        text = text.replace(marker, f'kani::assert({predicate}, "{leaf} ensures");')
+        assertion = "assert!" if native else "kani::assert"
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} ensures");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -149,10 +151,9 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
         raise SystemExit("read_pair: the uninitialized-load control changed")
-    if fixture(*CSTR[:2]).read_text().count(CSTR_MODEL) != 1:
-        raise SystemExit("slice: the CStr model control changed")
     for unit, module in {(unit, module) for unit, module, _ in ROWS}:
         instrument(unit, module, fixture(unit, module).read_text())
+    instrument(*CSTR[:2], CSTR_FIXTURE.read_text(), native=True)
 
 
 def run(row, control, kani, vstd, out):
@@ -171,10 +172,7 @@ def run(row, control, kani, vstd, out):
     file = source(place, unit, module)
     trial = fixture(unit, module)
     copied = place / trial.relative_to(bounded.ROOT)
-    code = trial.read_text()
-    if control == "cstr":
-        code = code.replace(CSTR_MODEL, 'c""')
-    copied.write_text(instrument(unit, module, code))
+    copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
     if control in ("wrong", "uninit"):
         data = data.replace(old, bad)
@@ -199,6 +197,37 @@ def run(row, control, kani, vstd, out):
     return passed
 
 
+def native(kani, vstd, out, jobs, wrong):
+    unit, module, leaf = CSTR
+    name = "velc-base-caller-native-slice" + ("-wrong" if wrong else "")
+    place = out / name
+    shutil.rmtree(place, ignore_errors=True)
+    place.mkdir(parents=True)
+    # The leaf's file is self-contained apart from vstd. Native Rust never
+    # sees the Kani crate or its stubs.
+    text = source(bounded.ROOT, unit, module).read_text()
+    _, _, old, bad = ROWS[CSTR]
+    if wrong:
+        text = text.replace(old, bad)
+    (place / "caller.rs").write_text(text + '\n#[cfg(test)]\nmod trusted_native;\n')
+    (place / "trusted_native.rs").write_text(instrument(unit, module, CSTR_FIXTURE.read_text(), native=True))
+    bounded.package(place, name, place / "caller.rs", {}, vstd, "[workspace]\n")
+    tools = kani / "toolchain" / "bin"
+    env = {**os.environ, "RUSTC": str(tools / "rustc"), "CARGO_TARGET_DIR": str(out / "native-target")}
+    cmd = [str(tools / "cargo"), "test", "--release", "--jobs", str(jobs), "--lib", "--", "--exact", "trusted_native::cstr_slice"]
+    start = time.monotonic()
+    run = subprocess.run(cmd, cwd=place, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    (out / f"{name}.log").write_text(run.stdout)
+    if wrong:
+        ok = run.returncode > 0 and "slice ensures" in run.stdout and "0 passed; 1 failed;" in run.stdout
+    else:
+        ok = run.returncode == 0 and "1 passed; 0 failed;" in run.stdout
+    print(f"{'PASS' if ok else 'FAIL'} {name}: {time.monotonic() - start:.1f}s", flush=True)
+    if not ok:
+        print(run.stdout[-4000:], flush=True)
+    return ok
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--kani", type=Path)
@@ -218,10 +247,12 @@ def main():
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
     with ThreadPoolExecutor(args.jobs) as pool:
-        checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in ROWS]
+        checks = [pool.submit(run, row, control, kani, vstd, out)
+                  for control in ("", "wrong") for row in ROWS if row != CSTR]
         checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
-        checks.append(pool.submit(run, CSTR, "cstr", kani, vstd, out))
-        return not all([check.result() for check in checks])
+        ran = [check.result() for check in checks]
+    ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]
+    return not all(ran)
 
 
 if __name__ == "__main__":
