@@ -178,14 +178,17 @@ pub fn tanh(x: f64, expm1: impl FnOnce(f64) -> f64) -> f64 {
             narrow(x);
             x
         }
-        r @ 1..=3 => {
-            let t = expm1(m(if r == 1 { -2.0 } else { 2.0 }, x));
-            let denominator = a(t, 2.0);
-            match r {
-                1 => d(-t, denominator),
-                2 => d(t, denominator),
-                _ => s(1.0, d(2.0, denominator)),
-            }
+        1 => {
+            let t = expm1(m(-2.0, x));
+            d(-t, a(t, 2.0))
+        }
+        2 => {
+            let t = expm1(a(x, x));
+            d(t, a(t, 2.0))
+        }
+        3 => {
+            let t = expm1(a(x, x));
+            s(1.0, d(2.0, a(t, 2.0)))
         }
         _ => s(1.0, d(0.0, x)),
     };
