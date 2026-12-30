@@ -92,13 +92,24 @@ pub open spec fn marked() -> spec_fn(int) -> int {
     |v: int| if v == 0 { free() } else if v >= 0x8000_0000 { awaited() } else { owned() }
 }
 
+} // verus!
+
+#[cfg(not(verus_keep_ghost))]
+pub struct Signed;
+#[cfg(not(verus_keep_ghost))]
+pub struct Storage;
+
+#[cfg(verus_keep_ghost)]
+verus! {
+
 /// The protected storage is represented by its unique slot token. Clients can
 /// link a typed resource to this token without putting its type in `Lock`.
+pub type Storage = GhostVar<bool>;
 pub ghost struct SignedNames { pub lock: Names, pub slot: Loc }
 
 pub tracked struct SignedState {
     pub lock: State,
-    pub available: Option<At<GhostVar<bool>>>,
+    pub available: Option<At<Storage>>,
 }
 
 pub struct SignedRule;
@@ -123,6 +134,10 @@ pub open spec fn of_signed(a: &AtomicI32, inv: &Signed) -> bool {
 
 #[inline(always)]
 pub open spec fn signed_has(share: Share, inv: &Signed, c: Counts) -> bool { share.has(inv.constant().lock.book, c) }
+
+} // verus!
+
+verus! {
 
 #[inline(always)]
 pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int, flag: int) -> bool {

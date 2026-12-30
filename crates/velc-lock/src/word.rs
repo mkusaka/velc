@@ -27,9 +27,11 @@ macro_rules! word {
     ($module:ident, $atomic:ident, $value:ident $(; $resource:ident, $transfer:ident)?) => {
         pub mod $module {
             use super::*;
+            #[allow(unused_imports)]
+            use super::super::view::Transfer;
             #[cfg(verus_keep_ghost)]
             #[allow(unused_imports)]
-            use super::super::view::{Transfer, transferred};
+            use super::super::view::transferred;
             verus! {
 
             #[inline(always)]

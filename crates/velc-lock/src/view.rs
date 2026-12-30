@@ -4,11 +4,11 @@
 //! its immediate predecessor in modification order. It can open an `At` from
 //! that write. It cannot use a receipt from another word or another write of
 //! the same value. No order on different words or release sequence is needed.
+#[cfg(verus_keep_ghost)]
 use super::word::{Permission, gets, gives, log};
-use core::{
-    marker::{PhantomData, PhantomPinned},
-    sync::atomic::Ordering,
-};
+use core::marker::{PhantomData, PhantomPinned};
+#[cfg(verus_keep_ghost)]
+use core::sync::atomic::Ordering;
 use vstd::prelude::*;
 
 verus! {
@@ -81,7 +81,7 @@ pub open spec fn transferred<R>(old: Transfer<R>, new: Transfer<R>, before: Perm
 {
     &&& new.read() == if gets(order) { Some(last(before)) } else { None }
     &&& new.pending() == if gives(order) { None } else { old.pending() }
-    &&& new.sent() is Some <==> gives(order) && old.pending() is Some
+    &&& (new.sent() is Some <==> gives(order) && old.pending() is Some)
     &&& new.sent() is Some ==> new.sent()->0.right() == old.pending()->0 && new.sent()->0.write() == last(after)
 }
 
