@@ -32,6 +32,7 @@ int main(void){
   if(wcslen(a)!=n||wcschr(a,0)!=a+n||wcschr(a,1)||wcscmp(a,x))return 31;
   a[n-1]=1;
   if(wcschr(a,1)!=a+n-1||wcscmp(a,x)<=0||wcscmp(x,a)>=0)return 32;
+  count++;
  }
  for(unsigned j=0;j<18000;j++){
   unsigned n=rn(33),m=rn(18);wchar_t *a=ea-n-1,*x=ex-m-1;fill(a,n);fill(x,m);

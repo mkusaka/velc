@@ -642,7 +642,7 @@ def record():
             log.count("PASS sscanf: 12663") == 2 and "PASS IEEE decomposition: 1200000" in log,
             "calendar, scanner, IEEE decomposition")
     require(log.count("PASS multibyte: 9892625") == 2 and
-            log.count("PASS wide: 268854") == 2 and
+            log.count("PASS wide: 268878") == 2 and
             log.count("PASS binary64 formatted output: 14960") == 2, "conversion matrix")
     require(log.count("PASS built-in locales: 2793")==2 and
             log.count("PASS pthread attributes:")==2,
