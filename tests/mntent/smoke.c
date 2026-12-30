@@ -27,6 +27,9 @@ int main(void){
  o=hasmntopt(&entry,"noexec");K(o==entry.mnt_opts+3 && !strncmp(o,"noexec=1,",9));
  o=hasmntopt(&entry,"uid=1400");K(o && !strncmp(o,"uid=1400,",9));
  o=hasmntopt(&entry,"");K(o && *o==',');
+ entry.mnt_opts="rw,a,b=c,";
+ K(hasmntopt(&entry,"a,b")==entry.mnt_opts+3);
+ K(hasmntopt(&entry,"")==entry.mnt_opts+9);
  K(same(getmntent_r(f,&entry,b,sizeof b),"a\\b\7c\\000d\\400e\377f\377g","/t","vfat","defaults",0,0));
  K(same(getmntent_r(f,&entry,b,sizeof b),"lonely","","","",0,0));
  errno=ERANGE;K(getmntent_r(f,&entry,b,sizeof b)==0 && feof(f) && errno==ERANGE);

@@ -38,7 +38,7 @@ What "forced" does not cover for the locks:
 - `reset` stores to the word without a proof. It makes a new lock in the child of
   a fork (C5). `held` and the first look at the owner of a `FILE` only load.
 - The C caller of `pthread_rwlock_unlock`, `pthread_mutex_unlock`, `pthread_spin_unlock`
-  or `funlockfile` does not show that it owns the lock (C3). The code of this library
+  or `funlockfile` does not show that it owns the lock or has evidence of refusal (C3). The code of this library
   does: `release` takes the `Key` that `acquire` gave, and a wait on a condition gives
   the mutex back that it was called with. Only a fork keeps a lock from one call to
   the next (`close` and `reopen`).
@@ -129,7 +129,7 @@ a proof possible.
 |---|---|---|---|
 | C1 | The object is live, was made by its init function or initializer, and only these functions change it. All calls on it share one ghost state | `live` in sem and mutex, `live_signed`, `live_marked`, `live_spin`, `live_barrier` in lock, `live` of `rwlock.rs` and `live_once` in crowd, `live` of `gate.rs` in cond, which takes the condition itself and uses up a `Promise` of the C entry. They also say which flag all calls use | none; otherwise the behaviour is undefined |
 | C2 | Nobody uses or sleeps on memory that is given to `sem_init` | sem (`fresh`, `place`) | none |
-| C3 | Only an owner releases a lock, once for each acquisition. POSIX `pthread_mutex_unlock` returns `EPERM` for a nonowner of a recursive or error-checking mutex. The proof still requires ownership for plain mutexes and does not cover that rejected call. C11 `mtx_unlock` requires ownership even for `mtx_recursive` (7.26.4.6). `__pthread_mutex_unlock` and `mtx_unlock` take the right and the thread's `Comer` as erased arguments: a verified caller must supply them. Other unverified entries make the right from this promise. Neither route gives verified code a second owner | the entries `__pthread_mutex_unlock`, `__pthread_cond_timedwait`, `__pthread_rwlock_unlock`, `pthread_spin_unlock`, and `release_current` for the lock of a `FILE` | none |
+| C3 | Only an owner releases a lock, once for each acquisition. For a plain mutex (neither robust nor priority-inheriting), `__pthread_mutex_unlock` takes the thread's `Comer` and a `Right` as erased arguments. The owner supplies `Held`. Only for POSIX recursive and error-checking mutexes, private or shared, a nonowner may instead supply `Refusal`: by C11 below, the actual fresh `Look` for this thread and word cannot name this thread as owner. This one-use implication on the load is the caller's evidence, not a prediction of the return code. The proof checks the kind, comparison and `EPERM` return without a `Held`. It does not establish the implication from thread history, or connect separate C calls. Normal mutexes, condition waits and C11 `mtx_unlock` (even `mtx_recursive`, 7.26.4.6) still require ownership. Robust and priority-inheriting mutexes use the separate protocol in C11 below. Verified callers must supply the rights; unverified callers promise them | the entries `__pthread_mutex_unlock`, `__pthread_cond_timedwait`, `__pthread_rwlock_unlock`, `pthread_spin_unlock`, and `release_current` for the lock of a `FILE` | none |
 | C9 | What closes a lock for a fork opens it once afterwards, in the parent and in the child | lock (`reopen`) | `tests/aarch64/gaps/forks.c` |
 | C4 | A deadline is readable and does not change during the call; the output of `sem_getvalue` is writable | sem (`deadline`, `kernel_wait`, `store`), crowd (`deadline_of`, `kernel_wait`) | none |
 | C5 | In the child of a fork no thread sleeps on a lock or has it, so `reset` makes it a new one. The same is true of the two words of `vm.rs`, which the child sets to 0. The kernel gives the child memory with lines of its own | lock (`reset` of `Lock` and of the lock of a `FILE`), vm (`words`) | `tests/aarch64/gaps/forks.c` |
@@ -138,6 +138,33 @@ a proof possible.
 | C6 | The cleanup handler of `pthread_once` runs only in the thread that called the function, once, and only if the function did not return. That this thread was chosen is proved: `call` asks for its share | crowd (`undo_once`, `call`) | `tests/thread/once.c`, orders `once2`, `once3` |
 | C7 | A condition may end when all its waiters were signaled, and not before. So a thread may use it from its call until then (`Right`): a signal until it returns, a waiter until it is signaled. The proof takes the right of a waiter away when the mutex is unlocked, and only a waiter that gave up before a signal came has another one | cond (`live`, `let_go`) | `threads/signals.c` (a condition whose page goes away after the broadcast), orders `quit2`, `quit3` |
 | C8 | The memory on the stack of `signal` and `private_cond_wait` has the values that the lines above gave it, and nobody else uses it before the call. The deadline and its clock (`Until`) stay there during the call | cond (three `assume_new` for `notify` and one for `wait_in_list` in `standalone.rs`, `kernel_wait`). That the calls give all of it back is proved | read from the source |
+
+### Lifetime at mutex release (open)
+
+The exchange that frees a mutex, not the return from unlock, is the last
+instant at which the old owner may use the object. The next owner can acquire,
+release, destroy and free it before the first owner returns. F6 permits a late
+wake by address, not a late load or a Rust reference kept across the exchange.
+`retire2` in orders models reuse by overwriting the waiter count. It checks a
+wrong version that reads the count after release. It cannot check the lifetime
+of a reference that makes no further load.
+
+`__pthread_mutex_unlock` and `mtx_unlock` still take `&Mutex`. Passing only the
+address to `unpark` does not end that argument's lifetime. `Slow::Other` also
+carries a reference, `normal::let_go` passes a field reference to `seen::swap`,
+and `owner::give`, `leave_free`, `leave_plain` and the PI calls take references
+through the handoff. C1 and the proofs about the word and wake debt do not
+justify a borrow through return. Keeping the mapping in `vm` is not enough:
+it need not keep the object allocated.
+
+A raw handoff needs a right to the last atomic operation, tied to the same
+word as `Held` or `Look`, consumed on success and available on a failed PI
+compare-exchange. The condition door's `store_at` has a `PointsTo` for that
+word; here the invariant has `Permission` for the atomic history, not the
+storage. A second, independent `PointsTo` for a field of a borrowed mutex
+would not prove this. The entries, the condition wait's release and reacquire,
+PI kernel handoff and thread exit all need to agree on this lifetime. It is
+not assumed that a caller defers destruction until unlock returns.
 
 ## The buffer of a stream
 
