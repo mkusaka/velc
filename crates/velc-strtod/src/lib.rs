@@ -2357,12 +2357,12 @@ struct CompactDigits {
 }
 
 #[inline(never)]
-fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usize,dst:&mut [u64;N])->(r:CompactDigits)
+fn compact_prefix<const N:usize>(s:CompactSource<'_>,start:usize,dst:&mut [u64;N],track:bool)->(r:CompactDigits)
     requires N>=16,start<=s.decimal_view().len(),s.decimal_view().len()<=100,
       forall|j:int|0<=j<N ==> #[trigger] old(dst)@[j]==0
     ensures start<=r.p<=s.decimal_view().len(),0<=r.fraction<=r.p-start,
       r.kept<=r.p-start,r.p-start<=100,
-      TRACK ==> tracked_cell(compact_significant(s.decimal_view(),start as int,r.p as int),r.kept,r.head,r.nz),
+      track ==> tracked_cell(compact_significant(s.decimal_view(),start as int,r.p as int),r.kept,r.head,r.nz),
       r.used<N,canonical(final(dst)@,r.used),
       (r.used==0 <==> r.kept==0),
       r.kept>0 ==> r.got && start<=r.first<r.last<=r.p &&
@@ -2385,7 +2385,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
     proof {
         assert(words_value(dst@.take(0))==0);
         assert(pow2(0)==1) by(compute);
-        if TRACK {
+        if track {
             vstd::arithmetic::power::lemma_pow0(10);
             assert(compact_significant(sw,start as int,start as int)=~=Seq::<u8>::empty());
             assert(digit_cell(Seq::<u8>::empty())==0);
@@ -2394,7 +2394,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
     while r.p<size
       invariant size==s.decimal_view().len()<=100,sw==s.decimal_view(),start<=r.p<=size,N>=16,
         0<=r.fraction<=r.p-start,r.kept<=r.p-start,
-        TRACK ==> tracked_cell(compact_significant(sw,start as int,r.p as int),r.kept,r.head,r.nz),
+        track ==> tracked_cell(compact_significant(sw,start as int,r.p as int),r.kept,r.head,r.nz),
         r.used<N,canonical(dst@,r.used),
         (r.used==0 <==> r.kept==0),
         r.kept>0 ==> r.got && start<=r.first<r.last<=r.p &&
@@ -2419,7 +2419,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
             }
 
             assert(dec_prefix_value(sw,start as int,r.p as int+1)==dec_prefix_value(sw,start as int,r.p as int));
-            if TRACK {
+            if track {
                 assert(compact_significant(sw,start as int,r.p as int+1)==compact_significant(sw,start as int,r.p as int));
             }
             r.p+=1;
@@ -2456,7 +2456,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
                 assert(r.first==prior_first);
             }
             r.last=r.p+1;
-            if TRACK {
+            if track {
                 let ghost prev=compact_significant(sw,start as int,r.p as int);
                 let ghost old_head=r.head;
                 let ghost old_nz=r.nz;
@@ -2513,7 +2513,7 @@ fn compact_prefix<const N:usize,const TRACK:bool>(s:CompactSource<'_>,start:usiz
                     assert(j>=old_count && old_words[j]==0 && dst@[j]==old_words[j]);
                 }
             }
-        }else if TRACK {
+        }else if track {
             assert(r.kept==0 && c==b'0');
             assert(compact_significant(sw,start as int,r.p as int+1)==compact_significant(sw,start as int,r.p as int));
         }
@@ -2833,7 +2833,7 @@ enum Compact80Plan {
 }
 
 #[inline(never)]
-fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(r:Compact80Plan)
+fn compact_binary80_plan(src:CompactSource<'_>,strict:bool,track:bool)->(r:Compact80Plan)
     requires src.decimal_view().len()<=100
     ensures match r {
         Compact80Plan::Ready{negative,end,e,q,tail,_witness} => {
@@ -2865,7 +2865,7 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
         Compact80Plan::Short{negative,end,cell,_cell_witness} => {
             let (start,mantissa_end,fraction,exp,scale,kept,head,nz)=_cell_witness@;
             let image=src.decimal_view();
-            TRACK && start<mantissa_end<=end<=image.len() &&
+            track && start<mantissa_end<=end<=image.len() &&
               compact_head_model(image,start,negative) &&
               compact_exp_model(image,mantissa_end,end,exp,true,strict) &&
               scale==exp as int-fraction as int && -240<=scale<=240 &&
@@ -2885,7 +2885,7 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
         return Compact80Plan::Other;
     }
     let mut n=[0u64;16];
-    let digits=compact_prefix::<16,TRACK>(src,start,&mut n);
+    let digits=compact_prefix(src,start,&mut n,track);
     if !digits.got {return Compact80Plan::Invalid(22);}
     let (end,exp,ok)=compact_signed_exp(&src,digits.p,strict);
     if !ok {return Compact80Plan::Invalid(0);}
@@ -2901,7 +2901,7 @@ fn compact_binary80_plan<const TRACK:bool>(src:CompactSource<'_>,strict:bool)->(
         }
         return Compact80Plan::Zero{negative,end,_witness:Ghost((start,digits.p,digits.fraction,exp,scale))};
     }
-    let short=if TRACK {compact_shortcut(digits.kept,digits.nz,digits.head,scale)}else{None};
+    let short=if track {compact_shortcut(digits.kept,digits.nz,digits.head,scale)}else{None};
     if let Some(cell)=short {
         return Compact80Plan::Short{negative,end,cell,_cell_witness:Ghost((
             start,digits.p,digits.fraction,exp,scale,digits.kept,digits.head,digits.nz))};
@@ -3376,7 +3376,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     let mut first = 0usize;
     let mut last = 0usize;
     if N >= 16 && DEC_LIMIT == 100 && !hex && s.len_units() <= 100 && p <= s.len_units() {
-        let compact = compact_prefix::<N, false>(s.compact_source(), p, &mut n.d);
+        let compact = compact_prefix(s.compact_source(), p, &mut n.d, false);
         n.n = compact.used;
         p = compact.p;
         got = compact.got;

@@ -844,11 +844,8 @@ fn convert80_compact(
 ) -> Option<(Result80, i32, usize, i32)> {
     if MUSL_COMPAT {
         let reduced = reduced_x87_precision();
-        let plan = if reduced {
-            compact_binary80_plan::<true>(bytes.compact_source(), strict)
-        } else {
-            compact_binary80_plan::<false>(bytes.compact_source(), strict)
-        };
+        // Only the short-cell shortcut depends on the precision, not the quotient.
+        let plan = compact_binary80_plan(bytes.compact_source(), strict, reduced);
         match plan {
             // Non-decimals use the same hex and special-value reader at every length.
             Compact80Plan::Other | Compact80Plan::Fallback => return None,
