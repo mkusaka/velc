@@ -101,8 +101,8 @@ fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_
     ensures r matches Ok(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
 {
     if reuse && !cfg!(velc_mmap_only) {
+        let lane = (super::pool::task() % 8) as usize;
         if let Some(i) = super::pool_logic::recycle_slot(len) {
-            let lane = (super::pool::task() % 8) as usize;
             let depth = super::pool_logic::recycle_depth(i);
             let mut step = 0usize;
             while step < depth
@@ -147,7 +147,8 @@ pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, 
         set_errno(ENOMEM);
         return (ptr::null_mut(), Tracked(None));
     }
-    if align == BASE_ALIGN && !cfg!(velc_mmap_only) {
+    // Skip the nine pool comparisons on the way to a direct mapping.
+    if align == BASE_ALIGN && !cfg!(velc_mmap_only) && size <= 4096 {
         if let Some((data, block)) = super::pool::acquire(size) {
             let Tracked(block) = block;
             return (data, Tracked(Some(block)));
@@ -205,8 +206,8 @@ fn allocate_zeroed(size: usize) -> (r: (*mut u8, Tracked<Option<Block>>))
     (p, Tracked(Some(block)))
 }
 
-/// Give back a block.
-#[inline(always)]
+/// Keep the row dispatch (including its jump table) out of the replaceable free entry.
+#[inline(never)]
 pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     requires block.valid(), block.at(p),
 {
@@ -217,8 +218,8 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     }
     let tracked mut mapping = block.whole();
     if !cfg!(velc_mmap_only) {
+        let lane = (super::pool::task() % 8) as usize;
         if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
-            let lane = (super::pool::task() % 8) as usize;
             let depth = super::pool_logic::recycle_depth(i);
             let mut step = 0usize;
             while step < depth

@@ -668,7 +668,7 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
          "allocator::aligned_block allocator::malloc allocator::free allocator::realloc allocator::malloc_usable_size pool::Right::lend pool::Right::knows pool::Right::accept pool::slot_fits "
          "pool::State::empty pool::State::take pool::State::put pool::Class::new pool::Class::configured pool::Class::acquire "
          "pool::Class::release pool::fresh pool::publish pool::save_hint pool::acquire pool::search resize_tx::capacity resize_tx::keep_in_place "
-         "resize_tx::grown_extent resize_tx::grow resize_tx::retire_moved resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
+         "resize_tx::grown_extent resize_tx::grow resize_tx::execute resize_tx::reallocate_live plan::mapping_len "
          "plan::padding plan::place plan::requested_alignment plan::power_of_two plan::multiple pool_logic::slot_holds pool_logic::route "
          "pool_logic::range pool_logic::slot_of pool_logic::product pool_logic::resize_size pool_logic::bank_count pool_logic::bank_index "
          "pool_logic::trim_bank pool_logic::fork_coordinate pool_logic::stripe_lane pool_logic::hint_bank pool_logic::hint_word "
