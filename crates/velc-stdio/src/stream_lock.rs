@@ -167,45 +167,26 @@ pub(super) struct Lock {
     depth: AtomicU32,
 }
 
-/// The actual successful exchange, not a second share inferred at release.
-#[allow(dead_code)] // Both reads are erased with the proof.
-tracked struct Opened<'a> { inv: &'a Shared, share: Share }
-struct Key<'a>(Tracked<Opened<'a>>);
-
-impl Key<'_> {
-    spec fn opens(self, lock: &Lock) -> bool {
-        of_unsigned(&lock.owner, self.0@.inv, marked(), 128) && has(self.0@.share, self.0@.inv, owner())
-    }
-}
-
 impl Lock {
     /// Gets the free lock. The word had the value `seen` a moment ago.
     #[inline(always)]
-    fn try_own(&self, id: u32, seen: u32) -> (r: Option<Key<'_>>)
+    fn try_own(&self, id: u32, seen: u32) -> bool
         requires 0 < id < 0x8000_0000,
-        ensures r matches Some(key) ==> key.opens(self),
     {
         if seen != 0 {
-            return None;
+            return false;
         }
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
         let ghost me = share.id();
-        let (got, Tracked(rest)) = attempt(&self.owner, id, Tracked(inv), Tracked(share));
-        assert(rest.id() == me);
-        if got {
-            Some(Key(Tracked(Opened { inv, share: rest })))
-        } else {
-            assert(has(rest, inv, nothing()));
-            None
-        }
+        let (got, rest) = attempt(&self.owner, id, Tracked(inv), Tracked(share));
+        told(got, Ghost(me), Tracked(inv), rest)
     }
 
     /// Returns as the owner.
     #[inline(always)]
-    fn own(&self, id: u32, seen: u32) -> (r: Key<'_>)
+    fn own(&self, id: u32, seen: u32)
         requires 0 < id < 0x8000_0000,
-        ensures r.opens(self),
     {
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
@@ -214,7 +195,6 @@ impl Lock {
             if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share)) } else { (false, Tracked(share)) };
         let Tracked(_share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
         assert(_share.id() == me && has(_share, inv, owner()));
-        Key(Tracked(Opened { inv, share: _share }))
     }
 
     #[verifier::assume_unsupported_attributes]
@@ -224,15 +204,6 @@ impl Lock {
         ensures r@.id() == share.id(), has(r@, inv, owner()),
     {
         contend(&self.owner, id, Tracked(inv), Tracked(share))
-    }
-
-    #[inline(always)]
-    fn return_key(&self, key: Key<'_>)
-        requires key.opens(self),
-    {
-        let Key(Tracked(opened)) = key;
-        let tracked Opened { inv, share } = opened;
-        self.free(Tracked(inv), Tracked(share));
     }
 
     /// The owner gives the lock back.
@@ -288,7 +259,9 @@ impl Lock {
         if owner_id(previous) == id {
             return self.increment().then_some(false);
         }
-        self.try_own(id, previous)?;
+        if !self.try_own(id, previous) {
+            return None;
+        }
         self.depth.store(1, Ordering::Relaxed);
         Some(true)
     }
@@ -297,7 +270,7 @@ impl Lock {
     pub(super) fn manual(&self) -> bool {
         note_threads();
         let id = tid();
-        let new = self.acquire(id).is_some();
+        let new = self.acquire(id);
         if !new {
             while !self.increment() {
                 core::hint::spin_loop();
@@ -315,22 +288,22 @@ impl Lock {
     pub(super) fn end(&self) {
         abandon(&self.owner, live_marked(&self.owner));
     }
-    // A recursive acquisition borrows the outer ownership; it gets no new key.
+    // true means a new ownership; false means current thread already owns it.
     #[inline(always)]
-    fn acquire(&self, id: u32) -> Option<Key<'_>> {
+    fn acquire(&self, id: u32) -> bool {
         let previous = self.owner.load(Ordering::Relaxed);
         if owner_id(previous) == id {
-            return None;
+            return false;
         }
-        let key = self.own(id, previous);
+        self.own(id, previous);
         self.depth.store(1, Ordering::Relaxed);
-        Some(key)
+        true
     }
     #[inline(always)]
     pub(super) fn hold(&self) -> Guard<'_> {
         Guard {
             lock: self,
-            key: if alone() { None } else { self.enter() },
+            acquired: !alone() && self.enter(),
             thread_bound: PhantomData,
         }
     }
@@ -339,32 +312,35 @@ impl Lock {
     pub(super) fn hold_for_allocation(&self) -> Guard<'_> {
         Guard {
             lock: self,
-            key: self.enter(),
+            acquired: self.enter(),
             thread_bound: PhantomData,
         }
     }
     #[inline(never)]
     #[unsafe(export_name = "__velc_stream_enter")]
-    fn enter(&self) -> Option<Key<'_>> {
+    fn enter(&self) -> bool {
         note_threads();
         self.acquire(tid())
     }
     #[inline(always)]
-    fn release_current(&self) -> bool {
+    fn release_current(&self) {
         let depth = self.depth.load(Ordering::Relaxed);
         if depth == 0 {
-            return false;
+            return;
         }
         let left = remaining_depth(depth);
         self.depth.store(left, Ordering::Relaxed);
-        left == 0
+        if left == 0 {
+            // Only the thread whose number is in the word gets here, with the last
+            // of its uses. What it got in `own` stayed in the word since, because
+            // a C caller may keep the lock from one call to the next.
+            self.free(live_marked(&self.owner), Tracked::assume_new());
+        }
     }
     #[inline(never)]
     #[unsafe(export_name = "__velc_stream_leave")]
-    fn leave(&self, key: Key<'_>) {
-        if self.release_current() {
-            self.return_key(key);
-        }
+    fn leave(&self) {
+        self.release_current();
     }
     /// Forget owners that exist only in the parent of a fork.
     pub(super) fn reset(&self) {
@@ -373,23 +349,22 @@ impl Lock {
     }
     #[unsafe(export_name = "__velc_stream_release")]
     pub(super) fn release(&self) {
-        if owner_id(self.owner.load(Ordering::Relaxed)) == tid() && self.release_current() {
-            // C3: manual ownership survives the call that acquired it.
-            self.free(live_marked(&self.owner), Tracked::assume_new());
+        if owner_id(self.owner.load(Ordering::Relaxed)) == tid() {
+            self.release_current();
         }
     }
 }
 pub(super) struct Guard<'a> {
     lock: &'a Lock,
-    key: Option<Key<'a>>,
+    acquired: bool,
     // Like a standard mutex guard, it cannot be moved to another thread.
     thread_bound: PhantomData<*mut ()>,
 }
 impl Drop for Guard<'_> {
     #[inline(always)]
     fn drop(&mut self) {
-        if let Some(key) = self.key.take() {
-            self.lock.leave(key);
+        if self.acquired {
+            self.lock.leave();
         }
     }
 }
