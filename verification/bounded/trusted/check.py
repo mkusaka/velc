@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import lock_values
 import owners
 
 # Each row binds the complete clauses to the generated Rust assertion. An
@@ -153,6 +154,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **lock_values.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -177,6 +179,7 @@ SPEC_HELPERS = {
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     **owners.HELPERS,
+    **lock_values.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
           "owners": ("velc-search", "velc-alloc", "velc-lock")}
