@@ -1,4 +1,6 @@
-# Check executable ownership projections
+# 0054: Check executable ownership projections
+
+**2026-12-31 · Adopted**
 
 Keep the existing memory and uninitialized-read checks on. Run the
 shipped Rust leaves, bind their full clauses and named spec helpers, and

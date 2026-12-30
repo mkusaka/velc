@@ -9446,6 +9446,10 @@
   "verification/bounded/tmpfile.rs": {
     "sha256": "44d790be3a3986a091713880c1a29a63988f5658026ff728433f9e2184aa1277"
   },
+  "verification/bounded/trusted/alloc_memory.rs": {
+    "erased_view_construction_sites": 3,
+    "sha256": "56743542f43477901d1fffcce0d9c4a4c9cf7fff2a7664827cd074a0da3b5342"
+  },
   "verification/bounded/trusted/base_auxv.rs": {
     "erased_view_construction_sites": 2,
     "harness_conditions": 1,
@@ -9465,7 +9469,11 @@
     "sha256": "3e96bd23e08512db0decd031a13123fcea122b690daa4be97d869648ad1c1839"
   },
   "verification/bounded/trusted/check.py": {
-    "sha256": "8735e4169b94c428582f39273bdcfe749bd4bd94f5c011a8ec58e0185bcf06b6"
+    "sha256": "526888e07066af7f528d8abc1d26efc73ed6b704bfc6ec784f6648180b44686a"
+  },
+  "verification/bounded/trusted/lock_locked.rs": {
+    "erased_view_construction_sites": 1,
+    "sha256": "a1d2329826adb0caec0779f6b8cb5522e9095e7f47038cbcde430c49713207fb"
   },
   "verification/bounded/trusted/mem_compare.rs": {
     "sha256": "75281dd73faafe0a1cf9e9c6f50096f8544a28a89899ab5c9d5464c965c70810"
@@ -9473,8 +9481,20 @@
   "verification/bounded/trusted/native_x86_masks.rs": {
     "sha256": "ede738673fe081efa12430af2a393f507590eee9923f8bbd732419ebe0ef0f0b"
   },
+  "verification/bounded/trusted/owners.py": {
+    "sha256": "b499e6537a4a3552e36bd0a0ffeae4a2bec3f479daed759e53e6cfc00eb2bf0e"
+  },
   "verification/bounded/trusted/rank.py": {
     "sha256": "d9659da3d80148f9c11a86a4badcd3fafe1a6e5288d12a36b82f01d1e3425c89"
+  },
+  "verification/bounded/trusted/search_array.rs": {
+    "erased_view_construction_sites": 1,
+    "sha256": "4ac4d3d5f27e84cb28204aa7e524f2d31f5e0cb500cc3fbc5d8714cbb4cf35c3"
+  },
+  "verification/bounded/trusted/search_table.rs": {
+    "erased_view_construction_sites": 1,
+    "harness_conditions": 1,
+    "sha256": "7d9a50d67bc18a3c4a069fe3429c55c8149eda1c8c4fd2e2c59f53b21dcb073d"
   },
   "verification/bounded/trusted/stdio_arguments.rs": {
     "sha256": "7df50a33484263267449615e209e3d636ed7103dcb773bfd8182c3152c491d95"
