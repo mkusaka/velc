@@ -810,6 +810,22 @@ spec fn cache_hit(key:Seq<u8>,text:Seq<u8>)->bool {
     && (forall|k:int| 0<=k<text.len() ==> #[trigger] key[k]==text[k])
 }
 
+// Both cache checks stop at the first NUL; the old suffix is unused.
+#[inline(always)]
+fn write_cache_key(key:&mut[u8],text:&[u8])
+    requires 0<text.len()<old(key).len(),
+    ensures cache_hit(final(key)@,text@),
+{
+    let n=text.len();
+    if let Some(prefix)=key.get_mut(..n) {
+        prefix.copy_from_slice(text);
+    }
+    assert(key@.take(n as int)==text@);
+    if let Some(end)=key.get_mut(n) {
+        *end=0;
+    }
+}
+
 /// Whether the TZ value is still the one that the zone was made from. An empty
 /// value means UTC and is never a key.
 #[inline(always)]
@@ -897,10 +913,7 @@ fn follow(zone: &mut Zone, raw: *const c_char) {
         // SAFETY: the zone had the only reference.
         unsafe { unmap(old.bytes) };
     }
-    zone.key.fill(0);
-    if let Some(key) = zone.key.get_mut(..text.len()) {
-        key.copy_from_slice(text);
-    }
+    write_cache_key(&mut zone.key, text);
     zone.known = true;
     let mut names = [null(); 2];
     if rule_text(text) {

@@ -1767,9 +1767,9 @@ crates/velc-timezone/src/standalone.rs:unmap:unsafe-fn:c2037fd535	a03a3c61ba	D	b
 crates/velc-timezone/src/standalone.rs:unmap:unsafe-block:eb524d5737	a03a3c61ba	D	boundary: kernel	zone file		high	reading	one private mapping with its length, which mmap gives and munmap takes; its bytes are only read by proven code
 crates/velc-timezone/src/standalone.rs:current:unsafe-block:4b1b71c6a0	8f22924efc	D	boundary: the environment; I8 of docs/assumptions.md	environment		high	reading	TZ is a string that stays during the call
 crates/velc-timezone/src/standalone.rs:current:unsafe-block:a0ed6bc7ea	8f22924efc	D	boundary: the environment; I8 of docs/assumptions.md	environment		high	reading	TZ is a string that stays during the call
-crates/velc-timezone/src/standalone.rs:follow:unsafe-block:b1eab806d2	4db0aa2ab3	D	boundary: the environment; I8 of docs/assumptions.md	environment		high	reading	TZ is a string that stays during the call
-crates/velc-timezone/src/standalone.rs:follow:unsafe-block:94fdc3f79d	4db0aa2ab3	D	boundary: kernel	zone file		high	reading	the mapping of the last zone, after nothing refers to it any more
-crates/velc-timezone/src/standalone.rs:follow:unsafe-block:a60dbedd73	4db0aa2ab3	D	boundary: kernel	zone file		high	reading	the mapping of the last zone, after nothing refers to it any more
+crates/velc-timezone/src/standalone.rs:follow:unsafe-block:b1eab806d2	519f4512a3	D	boundary: the environment; I8 of docs/assumptions.md	environment		high	reading	TZ is a string that stays during the call
+crates/velc-timezone/src/standalone.rs:follow:unsafe-block:94fdc3f79d	519f4512a3	D	boundary: kernel	zone file		high	reading	the mapping of the last zone, after nothing refers to it any more
+crates/velc-timezone/src/standalone.rs:follow:unsafe-block:a60dbedd73	519f4512a3	D	boundary: kernel	zone file		high	reading	the mapping of the last zone, after nothing refers to it any more
 crates/velc-timezone/src/standalone.rs:convert:unsafe-block:831d106bb1	dcac6b8536	B	other: reading; no contract crosses a C symbol	none		high	reading	the unit civil gets live objects of the call
 crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:70177f08a5	753e06746d	B	other: reading; no contract crosses a C symbol	none		high	reading	errno of this thread
 crates/velc-timezone/src/standalone.rs:mktime:unsafe-block:47a5f109ad	753e06746d	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the objects of the call; members without a value are not read
