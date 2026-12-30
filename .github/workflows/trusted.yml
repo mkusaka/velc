@@ -8,9 +8,9 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio]
+        options: [core, stdio, owners]
         default: core
-# A work branch ending in -stdio runs the separate stdio suite.
+# A work branch ending in -stdio runs stdio. Owners is dispatch-only.
 permissions:
   contents: read
 jobs:
