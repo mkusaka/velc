@@ -255,7 +255,12 @@ pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> 
         }
         2 => {
             let y = expf(x);
-            m(0.5, a(y, d(1.0, y)))
+            // Match the SSE operand order in musl when the reciprocal is subnormal.
+            #[cfg(target_arch = "x86_64")]
+            let sum = a(d(1.0, y), y);
+            #[cfg(target_arch = "aarch64")]
+            let sum = a(y, d(1.0, y));
+            m(0.5, sum)
         }
         _ => large32(x, false, expf),
     }
