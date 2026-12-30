@@ -314,9 +314,9 @@ crates/velc-setxid/src/standalone.rs:ask_array	common	9bb24cbdb528	setxid/group_
 crates/velc-setxid/src/standalone.rs:assign	common	7b0e62770683		it changes the identity of the process, which needs a right; gaps/ids.c runs it
 crates/velc-setxid/src/standalone.rs:assign_array	common	9540a6ccc023		it changes the identity of the process, which needs a right; gaps/ids.c runs it
 crates/velc-sort/src/lib.rs:answers	common	feedaead0045		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-sort/src/lib.rs:raw_compare	common	d692a5f130a8	core/sort_callback	
-crates/velc-sort/src/lib.rs:raw_search_compare	common	d6cd359147b6	core/search_callback	
-crates/velc-sort/src/lib.rs:swap_bytes	common	3c64b67051c9	core/swap_window	
+crates/velc-sort/src/lib.rs:raw_compare	common	285010d15ae7	core/sort_callback	
+crates/velc-sort/src/lib.rs:raw_search_compare	common	623f6b42bb6a	core/search_callback	
+crates/velc-sort/src/lib.rs:swap_bytes	common	0302001c51f3	core/swap_window	
 crates/velc-spawn/src/actions.rs:kept	common	5864fa3c798b	spawn/action_field	
 crates/velc-spawn/src/actions.rs:lent	common	641a799ee90c	spawn/action_field	
 crates/velc-spawn/src/actions.rs:obtain	common	53e62dc611fa	spawn/action_blocks	
