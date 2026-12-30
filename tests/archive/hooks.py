@@ -116,7 +116,7 @@ def main():
                 subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
                                 a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
                 shown = subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
-                if ("unlock_special" in shown) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
+                if ("release_listed" in shown) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
                     bad.append(f"wrong special unlock linkage for {name}")
                 count += 1
 
