@@ -62,6 +62,7 @@ EXCLUDED = {
     "tests/printf80/decimal-test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
     "tests/printf80/test.c": "builds binary80 patterns, which leave 48 bits of a binary128 value unset",
     "tests/host-error/fixture.c": "two threads race for the order of their messages",
+    "tests/alloc-contention/classes.c": "prints times and resident pages; classes.sh runs it",
     "tests/musl-bugs/cases.c": "musl is wrong in each case, or does not end; tests/musl-bugs/check.sh runs it",
 }
 VARIANTS = (["-std=c11"], ["-std=c11", "-D_GNU_SOURCE"], ["-std=gnu11"], ["-std=c11", "-frounding-math", "-D_GNU_SOURCE"])
