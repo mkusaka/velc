@@ -1,6 +1,19 @@
 //! Verified index, range and ordering helpers of the engine.
 use vstd::prelude::*;
 verus! {
+/// Two frontiers of paths, with one extra row of offsets for swaps.
+#[inline(always)]
+pub fn scratch(states: usize, width: usize) -> (r: Option<(usize, usize)>)
+    ensures
+        r.is_some() == (2 * states + 1 <= usize::MAX && (2 * states + 1) * width <= usize::MAX),
+        r.is_some() ==> r.unwrap().0 == 2 * states && r.unwrap().1 == (2 * states + 1) * width,
+{
+    if states > usize::MAX / 2 { return None; }
+    let paths = 2 * states;
+    let slots = (paths + 1).checked_mul(width)?;
+    Some((paths, slots))
+}
+
 /// The end of the `k` elements from `p` on, if they lie in `n`.
 pub fn window(p: usize, k: usize, n: usize) -> (r: Option<usize>)
     ensures
