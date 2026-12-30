@@ -8,7 +8,7 @@ arch=${1:?expected a target}
 task=${2:?expected a task}
 shift 2
 case $arch:$task in
-    aarch64:bounded|aarch64:orders|aarch64:shuttle|aarch64:contracts|aarch64:herd|x86_64:herd) ;;
+    aarch64:bounded|aarch64:orders|aarch64:shuttle|aarch64:contracts|aarch64:herd|aarch64:genmc|x86_64:herd|x86_64:genmc) ;;
     *) [[ $arch =~ ^(x86_64|aarch64)$ && $task =~ ^(verify|mutants|suites)$ ]] || exit 2 ;;
 esac
 parts=${PARTS:-1}
