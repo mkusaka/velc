@@ -11,6 +11,10 @@ use tree::{Cell, N, Slot, Tree};
 #[cfg(verus_keep_ghost)]
 use tree::{higher, near};
 use vstd::raw_ptr::{PointsTo, ptr_mut_write, ptr_ref};
+const _: () = {
+    assert!(size_of::<Order>() == size_of::<Cmp>());
+    assert!(align_of::<Order>() == align_of::<Cmp>());
+};
 verus! {
 #[inline(always)]
 fn side(c:i32)->(r:usize) ensures r==if c>0{1int}else{0int}
@@ -932,12 +936,12 @@ unsafe fn release(root: N, heir: Heir)
 /// does not unwind.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Cmp) -> (r: N)
-    requires slot@.addr == 0 || tree::seated(slot, 8), Order(comp).takes(key as Key),
+unsafe extern "C" fn tsearch(key: *const c_void, slot: Slot, comp: Order) -> (r: N)
+    requires slot@.addr == 0 || tree::seated(slot, 8), comp.takes(key as Key),
     ensures slot@.addr == 0 ==> r@.addr == 0,
 {
     // SAFETY: the contract.
-    unsafe { search(key as Key, slot, Order(comp)) }
+    unsafe { search(key as Key, slot, comp) }
 }
 }
 
