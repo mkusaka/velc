@@ -252,10 +252,11 @@ atomics, do not fit.
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
-on shipped code with or without Verus proofs. A harness checks every value
-of its inputs within the sizes and step limits it names; its result does not
-extend beyond those limits. The harnesses in `verification/bounded` are compiled
-with `cfg(kani)` alone; the shipped objects do not change.
+on shipped code with or without Verus proofs. Filling gaps in Verus coverage
+is one use; the AVL, condition-queue and allocator harnesses also overlap it.
+A harness checks every input within its stated size and step limits. Its result
+does not extend beyond those limits. The harnesses in `verification/bounded` are
+compiled with `cfg(kani)` alone; the shipped objects do not change.
 
 | unit | for all | compared with |
 |---|---|---|

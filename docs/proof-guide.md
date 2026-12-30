@@ -12,7 +12,7 @@ and the [assumptions](assumptions.md).
 |---|---|---|
 | Verus | Does this body meet its contract for every permitted input? Are accesses, writes and termination justified? Does an atomic step preserve the invariant? | Only participating code; caller rights, external bodies, the machine and kernel model remain premises. |
 | verus-tla | Does a modeled protocol make progress under stated fairness? | The five models reuse shipped transition definitions; progress of the model is not termination of the C call. |
-| Kani | Do the shipped Rust and an independent oracle agree over the harness domain, including paths outside Verus? | AArch64 jobs today. State input sizes, unwind bounds, stubs and target; do not generalize a bounded result. |
+| Kani | Does the shipped Rust meet the harness assertion, including on paths outside Verus? | AArch64 jobs today. State the oracle or property, input sizes, unwind bounds, stubs and target. Do not generalize a bounded result. |
 | loom | Can the modeled threads violate an ordering or handoff property? | Two or three threads, often with preemption bounds; it treats `SeqCst` as `AcqRel` here. No claim that every shipped order is necessary. |
 | Python litmus search | Does a small memory-model program contradict an ordering assumption? | Enumerates the documented programs and executions, not arbitrary programs or the Linux implementation. |
 

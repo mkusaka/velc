@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Check shipped code with Kani, whether or not Verus also checks it.
+"""Check shipped code that has no Verus proof with Kani.
 
 usage: bounded.py --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
 
 A harness is in verification/bounded and is part of its unit in a build with
-cfg(kani) only. Kani checks every value of the inputs within the harness's
-loop and size bounds. Native threads and assembly are outside this scope.
-DIR of --vstd is the source of vstd at the pinned Verus commit; its macro removes the
+cfg(kani) only. Kani tries every value of the inputs that the harness names, up
+to the bounds on loops and sizes that it names too: that is a proof for those
+inputs, and nothing for others. Threads and assembly are outside of it. DIR of
+--vstd is the source of vstd at the pinned Verus commit; its macro removes the
 contracts. Each wrong version in ROWS must fail.
 """
 import argparse
