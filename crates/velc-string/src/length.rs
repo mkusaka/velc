@@ -20,12 +20,12 @@ pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bo
         m[i].ptr() == place(p as *mut u8, i) && m[i].is_init() && m[i].value() == #[trigger] view[i]
 }
 
-pub(super) open spec fn covers(view: Seq<u8>, limit: usize) -> bool {
+pub(crate) open spec fn covers(view: Seq<u8>, limit: usize) -> bool {
     limit <= view.len() ||
         exists |i: int| 0 <= i < view.len() && #[trigger] view[i] == 0
 }
 
-pub(super) open spec fn nonnul_prefix(view: Seq<u8>, bound: int) -> bool {
+pub(crate) open spec fn nonnul_prefix(view: Seq<u8>, bound: int) -> bool {
     forall |i: int| 0 <= i < bound ==> #[trigger] view[i] != 0
 }
 
@@ -249,7 +249,7 @@ unsafe fn probe<const WIDTH: usize>(s: *const u8, _n: usize, base: usize,
 }
 
 #[inline(always)]
-pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
+pub(crate) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), covers(view, n), WIDTH > 0
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0

@@ -6,6 +6,8 @@ mod scans;
 #[cfg(verus_keep_ghost)]
 use crate::caller::layouts;
 use crate::caller::{own_string, Cells};
+#[cfg(target_arch = "aarch64")]
+use crate::strings::length;
 use vstd::prelude::*;
 verus! {
 /// Here is a text `/` or `.` that nobody may write. Two calls may give two places.
@@ -148,6 +150,24 @@ fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>
     requires scans::text(cells,s as *const u8,a),a.len()<=isize::MAX,scans::terminated(a),
     ensures dirname_result(s,a,r),
 {
+    #[cfg(target_arch = "aarch64")]
+    let n = {
+        let p = s as *const u8;
+        proof {
+            layouts();
+            assert(a.len() * crate::caller::width::<u8>() == a.len()) by (nonlinear_arith)
+                requires crate::caller::width::<u8>() == 1;
+            assert forall|i: int| 0 <= i < a.len() implies cells.map.dom().contains(i) &&
+                cells.map[i].ptr() == crate::caller::place(s, i) && cells.map[i].is_init() &&
+                cells.map[i].value() == #[trigger] a[i] by {
+                assert(cells.map.dom().contains(i));
+            }
+            assert(a[a.len()-1] == 0);
+        }
+        // SAFETY: borrow the same readable cells through the terminator before editing.
+        unsafe { length::length::<4, false>(p, usize::MAX, Tracked(&cells.map), Ghost(a)) }
+    };
+    #[cfg(target_arch = "x86_64")]
     let n=scans::width(s as *const u8,usize::MAX,Ghost(a),Tracked(&cells));
     assert(n<usize::MAX);if n==0{return literal(false);}
     dir_nonempty(s,n,Ghost(a),Tracked(cells)).p
