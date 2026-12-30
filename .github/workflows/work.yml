@@ -37,7 +37,7 @@ jobs:
       contents: read
     if: github.event_name == 'push' && !github.event.deleted
     # Work for one target must not wait for the machines of the other one.
-    runs-on: ${{ startsWith(github.event.head_commit.message, 'aarch64') && vars.WORK_ARM_RUNNER || vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ startsWith(github.event.head_commit.message, 'aarch64') && (vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm') || vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
       arch: ${{ steps.parse.outputs.arch }}
@@ -52,6 +52,8 @@ jobs:
         run: |
           import json, os, re
           arch, task, parts, *names = os.environ['MESSAGE'].split()
+          if not os.environ['MESSAGE'].startswith(arch):  # as in runs-on
+              raise SystemExit('text before the target')
           tasks = {'verify', 'mutants', 'suites'}
           if arch == 'aarch64':
               tasks.update(('bounded', 'orders', 'contracts'))
