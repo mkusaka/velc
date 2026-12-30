@@ -69,12 +69,13 @@ verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.mtx_unlock")]
-extern "C" fn mtx_unlock(m: &Mutex, held: Tracked<super::normal::Held>, comer: Tracked<super::Comer>) -> (r: i32)
-    requires super::came(comer@), super::normal::plain(m) ==> super::normal::holds(held@, comer@.body.eyes, m),
+extern "C" fn mtx_unlock(p: *mut Mutex, held: Tracked<super::normal::Held>, other: Tracked<Option<&super::normal::Last>>, comer: Tracked<super::Comer>) -> (r: i32)
+    requires super::came(comer@), super::normal::access(p, Ok(held@), other@),
+        super::normal::allowed(Ok(held@), comer@.body, &super::normal::room(Ok(held@), other@).value()),
     ensures r == 0 || r == 2,
 {
     let Tracked(h) = held;
-    result(super::__pthread_mutex_unlock(m, Tracked(Ok(h)), comer), false, false)
+    result(super::__pthread_mutex_unlock(p, Tracked(Ok(h)), other, comer), false, false)
 }
 }
 #[unsafe(no_mangle)]

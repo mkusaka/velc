@@ -611,12 +611,12 @@ fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&
 
 /// The same for callers without a proof: an entry from C, and one that goes on.
 #[inline(always)]
-fn unlock_and_end(m: &Mutex, right: Tracked<normal::Right>, Tracked(comer): Tracked<Comer>) -> (r: i32)
-    requires normal::allowed(right@, comer.body, m), came(comer),
-    ensures m.kind == 0 ==> r == 0, right@ is Err ==> r == 1,
+fn unlock_and_end(p: *mut Mutex, right: Tracked<normal::Right>, other: Tracked<Option<&normal::Last>>, Tracked(comer): Tracked<Comer>) -> (r: i32)
+    requires normal::access(p, right@, other@), normal::allowed(right@, comer.body, &normal::room(right@, other@).value()), came(comer),
+    ensures other@ is None ==> r == 0, right@ is Err ==> r == 1,
 {
     let tracked mut body = comer.body;
-    normal::unlock_entry(m, right, Tracked(&mut body))
+    normal::unlock_entry(p, right, other, Tracked(&mut body))
 }
 
 #[inline(always)]
@@ -660,20 +660,22 @@ const _: () = assert!(
         && align_of::<Tracked<normal::Held>>() == 1
         && size_of::<Tracked<normal::Right>>() == 0
         && align_of::<Tracked<normal::Right>>() == 1
+        && size_of::<Tracked<Option<&normal::Last>>>() == 0
+        && align_of::<Tracked<Option<&normal::Last>>>() == 1
         && size_of::<Tracked<Comer>>() == 0
         && align_of::<Tracked<Comer>>() == 1
 );
 verus! {
 /// C1 and C3: a live mutex and either the right to release or evidence of a refusal.
-#[allow(improper_ctypes_definitions)] // The last two arguments have no size.
+#[allow(improper_ctypes_definitions)] // Only the pointer has a size.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
-extern "C" fn __pthread_mutex_unlock(m: &Mutex, right: Tracked<normal::Right>, comer: Tracked<Comer>) -> (r: i32)
-    requires came(comer@), normal::allowed(right@, comer@.body, m),
-    ensures m.kind == 0 ==> r == 0, right@ is Err ==> r == 1,
+extern "C" fn __pthread_mutex_unlock(p: *mut Mutex, right: Tracked<normal::Right>, other: Tracked<Option<&normal::Last>>, comer: Tracked<Comer>) -> (r: i32)
+    requires came(comer@), normal::access(p, right@, other@), normal::allowed(right@, comer@.body, &normal::room(right@, other@).value()),
+    ensures other@ is None ==> r == 0, right@ is Err ==> r == 1,
 {
-    unlock_and_end(m, right, comer)
+    unlock_and_end(p, right, other, comer)
 }
 }
 
