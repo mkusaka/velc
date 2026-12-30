@@ -108,7 +108,7 @@ def names(path):
     found = set(), set()
     for name, info, _, shndx, _, _ in struct.iter_unpack("<IBBHQQ", blob[table[4]:table[4] + table[5]]):
         if name and info & 15 not in (3, 4):  # neither a section nor a file
-            found[not shndx].add(blob[strings + name:blob.index(b"\0", strings + name)].decode())
+            found[not shndx].add(blob[strings + name:blob.index(b"\0", strings + name)].decode(errors="surrogateescape"))
     return found
 
 

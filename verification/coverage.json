@@ -4057,8 +4057,8 @@
       "thread_sync_extra::barrier_limit",
       "thread_sync_extra::pthread_barrier_init"
     ],
-    "property": "Checked count and attribute: an error leaves the object as it is; success writes all eight words, with the shared limit word of musl.",
-    "trust": "The C caller lends a writable aligned object that nobody else uses, and a readable attribute or null.",
+    "property": "Checked count and attribute: a rejection needs no slot and leaves a supplied one as it is; success writes all eight words, with the shared limit word of musl.",
+    "trust": "For a count and an attribute that are accepted, the C caller lends a writable aligned object that nobody else uses; the attribute is readable or null.",
     "remaining": "No proof of the lifetime of the object between the calls. The rounds that use it belong to pthread_barrier_wait."
   },
   {
@@ -7861,7 +7861,7 @@
       "confquery::getpagesize",
       "confquery::page_size"
     ],
-    "property": "The entry proves a positive result: the page size of the startup vector, or the native default.",
+    "property": "The entry proves a positive result only. page_size proves the narrowing and the native default for the value that it is given; that this value is the page size of the startup vector is not proved.",
     "trust": "Validated auxv.",
     "remaining": "No kernel/loader proof for the origin of the startup vector."
   },
@@ -9531,17 +9531,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "thread::attributes::init_thread",
-      "thread::attributes::live_defaults",
       "thread::attributes::normal_default",
       "thread::attributes::default_parts",
-      "thread::attributes::default_word",
       "thread::attributes::merge_defaults",
-      "thread::attributes::initialized_image"
+      "thread::attributes::default_word"
     ],
-    "property": "Verified exact default-attribute checks, default construction, packed size pair round-trip, and capped monotone maximum merge. Shared constructor proves resulting complete native field image.",
-    "trust": "Caller-owned native attribute objects and x86_64 AtomicU64 linearization; process-creation runtime and good ELF program-header mapping.",
-    "remaining": "Prove atomic history and OS stack mapping composition; startup DSO-specific defaults are not added."
+    "property": "Verified exact check of the attribute, packed size pair round-trip, and capped monotone maximum merge; the entry stores the merged word with a compare and exchange.",
+    "trust": "The caller supplies a complete readable native attribute object that nobody changes meanwhile; the atomic update of the packed word.",
+    "remaining": "Prove the atomic history of the packed defaults."
   },
   {
     "symbols": [
