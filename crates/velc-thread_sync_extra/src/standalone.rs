@@ -19,6 +19,8 @@ use vstd::{
 use proof::{word::unsigned, *};
 use velc_lock::{proof, seen, vm};
 #[cfg(verus_keep_ghost)]
+mod barrier_steps;
+#[cfg(verus_keep_ghost)]
 mod gate;
 #[cfg(verus_keep_ghost)]
 mod rounds;
@@ -81,7 +83,7 @@ global_asm!(
 );
 kernel_calls! {
     unsigned, AtomicU32, u32;
-    wait(a, op, value, _time) if true => {
+    wait(a, op, value, _time) if true, allow_zero = true => {
         futex(a, op, value);
         0
     }
@@ -818,6 +820,66 @@ fn name_of(a: &AtomicU32) -> *const u32 {
     a.as_ptr()
 }
 
+/// The phase word is written only with Release; phase zero can be an expected value.
+#[inline(always)]
+#[verifier::loop_isolation(false)]
+fn park_phase(a: &AtomicU32, op: usize, phase: u32, Tracked(rounds): Tracked<&Rounds>, Tracked(stay): Tracked<&Place>)
+    requires
+        rounds.constant().phase == unsigned::id(a), op == phase_flag(rounds.constant()),
+        stay.id() == rounds.constant().stays, phase == stay.value().round % 2,
+{
+    let tracked mut seat = Some(ticket());
+    let ghost id = seat->0.id();
+    let tracked mut credit = vstd::invariant::create_open_invariant_credit();
+    let _ = kernel_wait(a, op, phase, core::ptr::null::<u8>(), Ghost(id)) atomically loop |update|
+        invariant seat is Some, seat->0.id() == id,
+    {
+        let tracked mut more = None;
+        open_atomic_invariant!(credit => rounds => s => {
+            let ghost before = s;
+            match update((s.phase, s.phase_queue, seat.tracked_take())) {
+                Ok((word, queue, end)) => {
+                    s.phase = word;
+                    s.phase_queue = queue;
+                    proof { on_phase_return(&mut s, rounds.constant(), before, end@); }
+                }
+                Err((word, queue, ticket, another)) => {
+                    s.phase = word;
+                    s.phase_queue = queue;
+                    if ticket.inside() {
+                        on_phase_sleep(&mut s, stay, rounds.constant(), before);
+                    } else {
+                        on_phase_return(&mut s, rounds.constant(), before, End::Left);
+                    }
+                    seat = Some(ticket);
+                    more = Some(another);
+                }
+            }
+        });
+        match more {
+            None => break,
+            Some(another) => credit = another,
+        }
+    };
+}
+
+#[inline(always)]
+fn wake_phase(a: &AtomicU32, op: usize, Tracked(rounds): Tracked<&Rounds>, Tracked(d): Tracked<&mut Desk>,
+    Tracked(eyes): Tracked<&Eyes>)
+    requires
+        rounds.constant().phase == unsigned::id(a), op == phase_flag(rounds.constant()) + 1,
+        desk(*old(d), rounds.constant(), seen_by(*eyes, rounds.constant())), old(d).stage@.phase_woken < old(d).stage@.round,
+    ensures
+        desk(*final(d), rounds.constant(), seen_by(*eyes, rounds.constant())), final(d).arrived == old(d).arrived,
+        final(d).stage@ == (Stage { phase_woken: old(d).stage@.round, ..old(d).stage@ }),
+{
+    open_atomic_invariant!(rounds => s => {
+        let ghost before = s;
+        kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.phase_queue));
+        proof { on_phase_wake(&mut s, d, rounds.constant(), before, seen_by(*eyes, rounds.constant())); }
+    });
+}
+
 /// The threads of the last round that did not leave. The desk remembers a 0, which
 /// stays until its owner begins the next round.
 #[inline(always)]
@@ -851,7 +913,7 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
     Tracked(desk): Tracked<Desk>, Tracked(eyes): Tracked<&mut Eyes>) -> (r: (bool, bool, Tracked<Desk>, Tracked<(Place, Inner)>))
     requires
         turns(b, rounds, inv), rests(desk, rounds.constant(), seen_by(*old(eyes), rounds.constant())), desk.stage@.clear, route.0 == b.limit_minus_one % 0x80000000,
-        route.0 <= 0x7ffffffe, route.1 == 0 || route.1 == 128, phase == desk.stage@.round % 2, desk.stage@.round >= 0,
+        route.0 <= 0x7ffffffe, route.1 == gate_flag(b.limit_minus_one), phase == desk.stage@.round % 2, desk.stage@.round >= 0,
     ensures
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
@@ -890,7 +952,7 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
             write(&b.phase, turned, Release, Tracked(&mut s.phase), Tracked(eyes));
             proof { on_turn(&mut s, &mut desk, &mut ticket, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
-        rouse(name_of(&b.phase), barrier_wake(op));
+        wake_phase(&b.phase, barrier_wake(op), Tracked(rounds), Tracked(&mut desk), Tracked(eyes));
     }
     (serial, told(arrived, limit, op), Tracked(desk), Tracked((ticket, inner)))
 }
@@ -902,6 +964,7 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
     Tracked(eyes): Tracked<&mut Eyes>) -> (r: Tracked<Place>)
     requires
         rounds.constant().phase == unsigned::id(&b.phase), ticket.id() == rounds.constant().stays,
+        op == phase_flag(rounds.constant()),
         old(eyes).sees(rounds.constant().phase) >= ticket.value().round, ticket.value().round >= 0,
         phase == ticket.value().round % 2, moored(*old(eyes)),
     ensures
@@ -912,6 +975,7 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
     loop
         invariant
             rounds.constant().phase == unsigned::id(&b.phase), ticket.id() == rounds.constant().stays,
+            op == phase_flag(rounds.constant()),
             eyes.sees(rounds.constant().phase) >= ticket.value().round, ticket.value().round >= 0,
             phase == ticket.value().round % 2, mine.id() == ticket.id(), mine@ == ticket@,
             moored(*eyes),
@@ -927,7 +991,7 @@ fn await_turn(b: &Barrier, op: usize, phase: u32, Tracked(rounds): Tracked<&Roun
         if now != phase {
             return Tracked(mine);
         }
-        doze(&b.phase, op, phase);
+        park_phase(&b.phase, op, phase, Tracked(rounds), Tracked(&mine));
     }
 }
 
