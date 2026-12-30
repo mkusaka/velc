@@ -70,6 +70,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-stdio/src/stdio.rs": "vsnprintf vsprintf",
     "crates/velc-stdio/src/stream_lock.rs": "contended",
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow",
+    "crates/velc-thread_unit/src/standalone.rs": "__velc_equal",
     "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",

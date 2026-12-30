@@ -4081,10 +4081,8 @@
     "symbols": [
       "_pthread_cleanup_pop",
       "_pthread_cleanup_push",
-      "pthread_equal",
       "pthread_self",
       "thrd_current",
-      "thrd_equal",
       "thrd_sleep",
       "thrd_yield"
     ],
@@ -4093,6 +4091,14 @@
     "property": "Integration differential fixtures exercise selected public behavior",
     "trust": "No current C entry or execution-path machine claim here",
     "remaining": "Prove adapter or cleanup-chain invariants where possible."
+  },
+  {
+    "symbols": ["pthread_equal", "thrd_equal"],
+    "classification": "checked-logic",
+    "anchors": ["thread_unit::__velc_equal"],
+    "property": "The shared entry returns 1 exactly when the two handle addresses are equal and otherwise returns 0. It reads neither handle.",
+    "trust": "Both public aliases resolve to the same C entry; callers supply thread identities valid for comparison.",
+    "remaining": "The contract compares addresses, not thread lifetimes or handle reuse."
   },
   {
     "symbols": [

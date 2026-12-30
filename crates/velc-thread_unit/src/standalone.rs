@@ -334,9 +334,14 @@ fn reclaim_range(tls: usize, len: usize, stack: usize, comer: Tracked<seen::Come
 extern "C" fn __velc_self() -> *mut Thread {
     current()
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-extern "C" fn __velc_equal(a: *mut Thread, b: *mut Thread) -> i32 {
-    i32::from(a == b)
+extern "C" fn __velc_equal(a: *mut u8, b: *mut u8) -> (r: i32)
+    ensures r == if a@.addr == b@.addr { 1i32 } else { 0i32 },
+{
+    (a.addr() == b.addr()) as i32
+}
 }
 
 /// Release a thread that never ran, with the images its creator made.
