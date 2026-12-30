@@ -8232,20 +8232,20 @@
     "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
-    "symbols": [
-      "wcsxfrm",
-      "wcsxfrm_l",
-      "__wcsxfrm_l"
-    ],
+    "symbols": ["wcsxfrm"],
     "classification": "checked-logic",
-    "anchors": [
-      "strings::wide::key_plan",
-      "strings::wide::transform",
-      "strings::wide::width"
-    ],
-    "property": "Checked original length, truncated payload and mandatory NUL when destination capacity is nonzero; actual bounded copy loop.",
-    "trust": "Correct, disjoint live C wchar_t destinations and source, locale handle and raw memory effects.",
-    "remaining": "Prove physical C memory refinement and non-built-in locale keys."
+    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm"],
+    "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
+    "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity the disjoint exclusive aligned output covers only min(capacity, source length + 1) words.",
+    "remaining": "No validation of raw C pointer loans. Truncation describes the implementation, not a portable result when the destination is too small."
+  },
+  {
+    "symbols": ["wcsxfrm_l", "__wcsxfrm_l"],
+    "classification": "checked-logic",
+    "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l"],
+    "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
+    "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity a disjoint exclusive aligned output covers only min(capacity, source length + 1) words. The aliases share one entry, which does not read the locale.",
+    "remaining": "No validation of raw C pointer loans or proof of non-built-in locale keys; truncation is implementation-specific."
   },
   {
     "symbols": [
