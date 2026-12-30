@@ -37,11 +37,14 @@ static void reentrant(unsigned seed)
 }
 #ifdef CONCURRENT
 enum { WORKERS=4, LOOPS=8192 };
+static pthread_barrier_t start;
 static unsigned draws[WORKERS][LOOPS];
 static unsigned serial[WORKERS*LOOPS];
 static void *worker(void *arg)
 {
     unsigned *out=arg;
+    int r=pthread_barrier_wait(&start);
+    if(r && r!=PTHREAD_BARRIER_SERIAL_THREAD) abort();
     for(int i=0;i<LOOPS;i++) out[i]=(unsigned)rand();
     return NULL;
 }
@@ -61,9 +64,11 @@ int main(void)
     }
 #ifdef CONCURRENT
     pthread_t children[WORKERS];
+    if(pthread_barrier_init(&start,NULL,WORKERS)) return 9;
     srand(10);
     for(int i=0;i<WORKERS;i++) if(pthread_create(children+i,NULL,worker,draws[i])) return 3;
     for(int i=0;i<WORKERS;i++) if(pthread_join(children[i],NULL)) return 4;
+    if(pthread_barrier_destroy(&start)) return 10;
     /* Expected values from the recurrence, since rand now takes the path of the threads. */
     uint64_t state=9;
     for(int i=0;i<WORKERS*LOOPS;i++) {

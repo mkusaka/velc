@@ -123,16 +123,19 @@ def main():
                 count += 1
 
             # Sharing the host buffer retry loop must not pull in the opposite lookup.
+            roots = ("getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
+                     "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")
+            hosts = {name: set(linked(name).split()) for name in roots}
             forward = {"getaddrinfo", "gethostbyname", "gethostbyname2", "gethostbyname_r", "gethostbyname2_r"}
             reverse = {"getnameinfo", "gethostbyaddr", "gethostbyaddr_r"}
-            for name in sorted(forward | reverse):
-                shown = linked(name).split()
-                if name == "gethostbyname" and "gethostbyname2" in shown:
-                    bad.append("gethostbyname links the replaceable gethostbyname2 entry")
-                for symbol, users in (("__velc_lookup_name", forward), ("__velc_reverse_name", reverse)):
-                    if (symbol in shown) != (name in users):
-                        bad.append(f"wrong linkage of {symbol} for {name}")
-                count += 1
+            if len(hosts) != 8 or len(forward) != 5 or len(reverse) != 3 or hosts.keys() != forward | reverse:
+                bad.append("incomplete host lookup links")
+            for symbol, users in (("__velc_lookup_name", forward), ("__velc_reverse_name", reverse),
+                                  ("gethostbyname2", {"gethostbyname2"})):
+                found = {name for name, shown in hosts.items() if symbol in shown}
+                if found != users:
+                    bad.append(f"wrong linkage of {symbol} for {sorted(found ^ users)}")
+            count += len(hosts)
 
         rows, _ = check.members(archive.read_bytes())
         parts = [(name, blob, check.Elf(blob, name)) for name, blob in rows]
