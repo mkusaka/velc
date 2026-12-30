@@ -33,7 +33,12 @@ pub(crate) fn first_byte_from(mask: u64, left: usize) -> (r: usize)
                 by (bit_vector) requires l <= k, k < 16;
         }
         assert forall|j: int| left <= j < left + r implies !#[trigger] byte_mark(mask, j) by {
-            assert((rest >> ((j - left) as u64)) & 1 == 0);
+            let k = (j - left) as u64;
+            if rest == 0 {
+                assert((0u64 >> k) & 1 == 0) by (bit_vector);
+            } else {
+                assert((rest >> k) & 1 == 0);
+            }
         }
         if r < 16 - left { assert(byte_mark(rest, r as int)); }
     }
@@ -45,6 +50,16 @@ pub(crate) fn first_byte(mask: u64) -> (r: usize)
     ensures r <= 16, r < 16 ==> byte_mark(mask, r as int),
         forall|j: int| 0 <= j < r ==> !#[trigger] byte_mark(mask, j),
 {
+    // Keep the bit scan off the full-block fast path.
+    if mask == 0 {
+        proof {
+            assert forall|j: int| 0 <= j < 16 implies !#[trigger] byte_mark(mask, j) by {
+                let k = j as u64;
+                assert((0u64 >> k) & 1 == 0) by (bit_vector);
+            }
+        }
+        return 16;
+    }
     first_byte_from(mask, 0)
 }
 }
