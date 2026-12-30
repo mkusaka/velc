@@ -591,6 +591,7 @@ fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tra
         i+1<cap,dst@.addr+cap<=usize::MAX,line.holds(dst,dst@.addr as int,dst@.addr+cap),
     ensures
         i+r.0<cap,r.1 ==> r.0>0 && r.2@.at[dst@.addr+i+r.0-1].value()==10,
+        !r.1 && i+r.0+1<cap ==> final(f)@.unread.len()==0,
         r.2@.stored(line,dst@.addr+i,dst@.addr+i+r.0),
         r.2@.filled(dst@.addr+i,dst@.addr+i+r.0),
         plain(r.2@,dst@.addr+i,dst@.addr+i+r.0-(if r.1 {1int} else {0})),
@@ -598,6 +599,7 @@ fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tra
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let buffer=f.buffer();
     let window=buffer.peek();
+    if window.is_empty() { return (0,false,Tracked(line)); }
     let n=line_window(0,window.len(),i,cap);
     let ghost all=window@;
     let window=head(window,n);
@@ -656,10 +658,9 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:Stream<'_>)->(r:(Option<u
         }
         if count!=0 {
             i+=count;
-            if found {break}
-            continue;
+            if found || i==cap-1 {break}
         }
-        let (b,eof)=f.next();
+        let (b,eof)=f.underflow();
         if b<0 {
             if i==0 || !eof {return (None,Tracked(line));}
             break;

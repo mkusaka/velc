@@ -216,7 +216,7 @@ impl Stream<'_> {
     /// end of the file. A window that was just filled has room for bytes to be put back.
     #[verifier::external_body]
     #[inline(always)]
-    fn underflow(&mut self) -> (r: (i32, bool))
+    pub(super) fn underflow(&mut self) -> (r: (i32, bool))
         requires old(self)@.unread.len() == 0,
         ensures -1 <= r.0 <= 255, r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
     { streams::underflow_and_eof(self.0) }
