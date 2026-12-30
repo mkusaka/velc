@@ -2163,6 +2163,8 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
+    ("core", STRING + "compatibility.rs", "strxfrm", "place_known(d, s, 0, len,", "place_known(d, s, 1, len,"),
+    ("core", STRING + "compatibility.rs", "strxfrm_l", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src))", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest))", "write(d,payload,1,Tracked(&mut *dest))"),

@@ -1,4 +1,10 @@
 //! Additional compatibility wrappers and GNU version ordering.
+use super::verified_copy::place_known;
+#[cfg(verus_keep_ghost)]
+use super::verified_copy::{is_length, placed};
+use super::verified_scan::length;
+#[cfg(verus_keep_ghost)]
+use super::verified_scan::terminated;
 use super::{extended::strtok_r, strchr, strcmp, strrchr};
 use crate::extent::Extent;
 use core::ffi::{c_char, c_int, c_void};
@@ -58,40 +64,58 @@ unsafe extern "C" fn strcoll_l(a: *const c_char, b: *const c_char, _loc: *mut c_
 {
     unsafe { strcmp(a, b, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
 }
+
+spec fn key_room(d: *mut u8, n: usize, dst: Option<Extent<u8>>, src: Seq<u8>) -> bool {
+    forall |len: usize| #[trigger] is_length(src, len) && len < n ==>
+        dst is Some && dst->0.start() == d && len < dst->0.image().len()
 }
 
 /// # Safety
-/// Source is nul-terminated and readable. Destination writable for n bytes
-/// except for n == 0. The accessed source and destination are disjoint.
+/// Source is initialized through its first NUL and unchanged during the call.
+/// If its length is less than `n`, lend an exclusive writable destination
+/// of length + 1 bytes, disjoint from the source. Otherwise `d` is unused.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(target_arch = "x86_64", inline(never))] // Do not duplicate the scanner in strxfrm_l.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strxfrm(d: *mut c_char, s: *const c_char, n: usize) -> usize {
-    use vstd::prelude::{Ghost, Tracked};
-    // SAFETY: The C caller supplies disjoint readable and writable windows.
-    unsafe {
-        super::verified_copy::copy_fit(
-            d.cast(),
-            s.cast(),
-            n,
-            true,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
+unsafe extern "C" fn strxfrm(d: *mut u8, s: *const u8, n: usize,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(ms): Tracked<&Extent<u8>>,
+    Ghost(src): Ghost<Seq<u8>>) -> (r: usize)
+    requires ms.shows(s, src), terminated(src), key_room(d, n, *old(md), src),
+    ensures is_length(src, r), r >= n ==> *final(md) == *old(md),
+        r < n ==> *final(md) is Some && final(md)->0.start() == d &&
+            placed(old(md)->0.image(), final(md)->0.image(), src, 0, r as int),
+{
+    let len = unsafe { length::<4, false>(s, usize::MAX, Tracked(ms), Ghost(src)) };
+    assert(is_length(src, len));
+    if n == 0 || len >= n {
+        return len;
     }
+    let tracked dest = md.tracked_borrow_mut();
+    unsafe { place_known(d, s, 0, len, Tracked(dest), Tracked(ms), Ghost(src)) };
+    len
 }
 
 /// # Safety
-/// As strxfrm; loc is a valid C locale handle. musl 1.2.6 uses byte ordering.
+/// As strxfrm; loc is a valid C locale handle. The built-in key ignores it.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__strxfrm_l"))]
-pub unsafe extern "C" fn strxfrm_l(
-    d: *mut c_char,
-    s: *const c_char,
-    n: usize,
-    _: *mut c_void,
-) -> usize {
-    unsafe { strxfrm(d, s, n) }
+unsafe extern "C" fn strxfrm_l(d: *mut u8, s: *const u8, n: usize, _loc: *mut c_void,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(ms): Tracked<&Extent<u8>>,
+    Ghost(src): Ghost<Seq<u8>>) -> (r: usize)
+    requires ms.shows(s, src), terminated(src), key_room(d, n, *old(md), src),
+    ensures is_length(src, r), r >= n ==> *final(md) == *old(md),
+        r < n ==> *final(md) is Some && final(md)->0.start() == d &&
+            placed(old(md)->0.image(), final(md)->0.image(), src, 0, r as int),
+{
+    unsafe { strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src)) }
 }
+}
+
+const _: () = assert!(core::mem::size_of::<Tracked<&mut Option<Extent<u8>>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Tracked<&Extent<u8>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Ghost<Seq<u8>>>() == 0);
 
 static TOKEN: AtomicPtr<c_char> = AtomicPtr::new(null_mut());
 
