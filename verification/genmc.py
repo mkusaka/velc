@@ -36,14 +36,14 @@ def semaphore(row):
     if row and row[0] == SEM:
         text = replace(text, row[1:3])
     return """use core::{mem::MaybeUninit, ptr};
-use vstd::{atomic::{PAtomicU32, PermissionU32}, prelude::*};
+use vstd::{atomic::{PAtomicU32, PermissionU32}, invariant::open_atomic_invariant, prelude::*};
 struct Shared;
 struct Me;
 struct Past;
 struct Names;
 struct Queue;
 """ + structure(text, "Sem") + structure(text, "Timespec") + functions(text,
-        "count take publish park_marker wait_op retry word kernel_wake cancel_state cancellation_point hold_cancellation"
+        "count take publish park_marker deadline_error deadline malformed wait_op retry word kernel_wake cancel_state cancellation_point hold_cancellation"
         " allow_cancellation wait_once park wake read read_waiters try_take post wait_for_token leave") + """
 fn set_errno(_: i32) {}
 fn pause() {}
@@ -129,7 +129,8 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True)
     shutil.copy(HERE / "atomics.c", out)
-    base = ["docker", "run", "--rm", "--network=none", "-v", f"{out}:/probe:ro", "-w", "/probe", IMAGE, "genmc"]
+    base = ["docker", "run", "--rm", "--network=none", "--platform", "linux/amd64",
+            "-v", f"{out}:/probe:ro", "-w", "/probe", IMAGE, "timeout", "100s", "genmc"]
     models = args.model or MODELS
     work = []
     for mode in models:
