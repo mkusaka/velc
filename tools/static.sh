@@ -33,6 +33,7 @@ build_one() {
     path="crates/velc-$module/src/standalone.rs"
     unit=$module
     if [[ $module == thread_unit ]]; then unit=thread; fi
+    if [[ $module == net_unit ]]; then unit=net; fi
     opts=(--crate-name "velc_$module" "${flags[@]}" "$path")
     rustfmt --edition 2024 --check "$path"
     clippy-driver "${opts[@]}" "${plain[@]}" "${deps[@]}" -o "$stage/lint-$unit.o"

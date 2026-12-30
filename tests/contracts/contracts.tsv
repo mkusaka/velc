@@ -61,6 +61,10 @@ crates/velc-base/src/errno.rs:store	common	c4be3bda3b57	velc-base/entry_errno
 crates/velc-base/src/heap.rs:obtain	common	a55739c4b74f	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
+crates/velc-base/src/plain.rs:close_on_exec	common	740a93605de3	velc-base/open_named_file	
+crates/velc-base/src/plain.rs:open_call	common	ea7acc6bd1bb	velc-base/open_named_file	
+crates/velc-base/src/raw.rs:errno_pointer	common	1aee236943a5	velc-base/own_errno_word	
+crates/velc-base/src/raw.rs:set_errno	common	d632a70f8930	velc-base/own_errno_word	
 crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte velc-base/vdso_image	
 crates/velc-boot/src/lib.rs:adjust	common	cfff1aeaa613	velc-boot/pie_stores	
 crates/velc-boot/src/lib.rs:dynamic	common	17066bbe318a	velc-boot/pie_loads	
@@ -158,7 +162,6 @@ crates/velc-ldso/src/tables.rs:string	common	1dddffb84848		ghost: it returns onl
 crates/velc-linux/src/path.rs:ask_directory	common	17f02af2b6ca	linux/path_calls	
 crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers	
 crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	
-crates/velc-linux/src/path.rs:part	common	54ea3c4c28f8	linux/path_buffers	
 crates/velc-linux/src/path.rs:place	common	d3d0c8dadb0b	linux/path_buffers	
 crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers	
 crates/velc-linux/src/path.rs:read_link	common	ca7a77f30f56	linux/path_calls	
@@ -213,12 +216,12 @@ crates/velc-mem/src/transfer.rs:fixed	common	9d8ae689c799	core/fixed_group
 crates/velc-mem/src/transfer.rs:pair	common	614d72916e40	core/endpoint_windows	
 crates/velc-msg/src/standalone.rs:clear_pads	common	8ad4bc48df41	msg/message_padding	
 crates/velc-msg/src/standalone.rs:send_one	common	8fdb88cf24fa	msg/one_message	
-crates/velc-net/src/ether.rs:octet_at	common	ff0bbc62b94c	net/address_octet	
-crates/velc-net/src/legacy.rs:unsigned	common	e7c7584813e6	net/net_unsigned	
-crates/velc-net/src/query.rs:clock	common	b8831a01dfea	net/wall_clock	
-crates/velc-net/src/sockets.rs:control	common	dfe90206fe10	net/pair_of_sockets	
-crates/velc-net/src/sockets.rs:new_pair	common	e2a6d5034d3a	net/pair_of_sockets	
-crates/velc-net/src/sockmark.rs:ask	common	90ab93282de0	net/urgent_mark	
+crates/velc-net_unit/src/ether.rs:octet_at	common	ff0bbc62b94c	net/address_octet	
+crates/velc-net_unit/src/legacy.rs:unsigned	common	e7c7584813e6	net/net_unsigned	
+crates/velc-net_unit/src/query.rs:clock	common	b8831a01dfea	net/wall_clock	
+crates/velc-net_unit/src/sockets.rs:control	common	dfe90206fe10	net/pair_of_sockets	
+crates/velc-net_unit/src/sockets.rs:new_pair	common	e2a6d5034d3a	net/pair_of_sockets	
+crates/velc-net_unit/src/sockmark.rs:ask	common	90ab93282de0	net/urgent_mark	
 crates/velc-netdb/src/local.rs:close_file	common	916ec17c1268	netdb/services_file	
 crates/velc-netdb/src/local.rs:fill	common	20c787f2a581	netdb/services_file	
 crates/velc-netdb/src/local.rs:open_file	common	8ecbc1a54252	netdb/services_file	
@@ -271,10 +274,6 @@ crates/velc-resolver/src/name.rs:expand	common	7ce7870317fc	resolver/expanded_na
 crates/velc-resolver/src/query.rs:encode	common	1e7b2ccd511d	resolver/encoded_query	
 crates/velc-resolver/src/query.rs:set_h_errno	common	b0ad6e544c78	resolver/encoded_query	
 crates/velc-resolver/src/transport.rs:guarded	common	c061b74e0a88		it needs a DNS server; its contract only repeats the lengths of the slices
-crates/velc-rt/src/lib.rs:close_on_exec	common	740a93605de3	runtime/open_named_file	
-crates/velc-rt/src/lib.rs:errno_pointer	common	1aee236943a5	runtime/own_errno_word	
-crates/velc-rt/src/lib.rs:open_call	common	7939b0333ee9	runtime/open_named_file	
-crates/velc-rt/src/lib.rs:set_errno	common	d632a70f8930	runtime/own_errno_word	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::back	common	c88982ca5a89	scan/scan_stream	
 crates/velc-scan/src/lib.rs:<&Stream as Source>::read	common	9a18e13e1544	scan/scan_stream	
 crates/velc-scan/src/lib.rs:Args::again	common	469ae77cd24f	scan/scan_arguments	
@@ -318,7 +317,6 @@ crates/velc-sort/src/lib.rs:answers	common	feedaead0045		ghost: it returns only 
 crates/velc-sort/src/lib.rs:raw_compare	common	d692a5f130a8	core/sort_callback	
 crates/velc-sort/src/lib.rs:raw_search_compare	common	d6cd359147b6	core/search_callback	
 crates/velc-sort/src/lib.rs:swap_bytes	common	3c64b67051c9	core/swap_window	
-crates/velc-spawn/src/actions.rs:field	common	a403019257d2	spawn/action_field	
 crates/velc-spawn/src/actions.rs:kept	common	779bd67b9d44	spawn/action_field	
 crates/velc-spawn/src/actions.rs:lent	common	40dec6e97ee9	spawn/action_field	
 crates/velc-spawn/src/actions.rs:obtain	common	986cd217f159	spawn/action_blocks	
@@ -366,7 +364,7 @@ crates/velc-stdio/src/narrow_wide.rs:locale	common	b42be9c31b08		proof only: the
 crates/velc-stdio/src/narrow_wide.rs:write_char	common	444440d38305	stdio/narrow_character	
 crates/velc-stdio/src/pos_printf.rs:has_dollar	common	e0d3113fb00d	stdio/narrow_dollar	
 crates/velc-stdio/src/reads.rs:Stream::buffer	common	01536b7423f0	stdio/stream_underflow	
-crates/velc-stdio/src/reads.rs:Stream::by_lines	common	af122775d53e	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::line_byte	common	dc39b135c8df	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::send	common	e102def2082f	stdio/stream_output	
@@ -420,21 +418,17 @@ crates/velc-strftime/src/standalone.rs:seconds_of	common	d00e701dd5bd	strftime/d
 crates/velc-strftime/src/standalone.rs:words	common	5924a6bcafde	strftime/date_words	
 crates/velc-strftime/src/wide.rs:parse	common	36ae6928c94e	strftime/wide_width	
 crates/velc-strftime/src/wide.rs:widen	common	42bdde3ce6b7	strftime/wide_words	
+crates/velc-string/src/length.rs:observe	common	4bcf23683e52	core/loaded_byte	
+crates/velc-string/src/length.rs:quiet_marks	aarch64	286f6ef401a2	core/zero_or_key	
 crates/velc-string/src/verified_copy.rs:put	common	702464e41f93	core/one_store	
 crates/velc-string/src/verified_copy.rs:put_windows	aarch64	009c8340e7a7	core/copy_windows	
 crates/velc-string/src/verified_copy.rs:put_zeros	common	7c79ccbca242	core/zero_tail	
 crates/velc-string/src/verified_find.rs:both_marks	aarch64	d9eacc137819	core/first_and_last	
 crates/velc-string/src/verified_find.rs:observe	common	a0a101b5e743	core/sampled_byte	
 crates/velc-string/src/verified_scan.rs:group_lacks	aarch64	f6f3eb04981d	core/lacks	
-crates/velc-string/src/verified_scan.rs:observe	common	f8f534120d97	core/loaded_byte	
-crates/velc-string/src/verified_scan.rs:quiet_marks	aarch64	7494d0aca8c0	core/zero_or_key	
 crates/velc-string/src/verified_scan.rs:stop_marks	aarch64	e7d87fd0390a	core/stop	
 crates/velc-string/src/wide.rs:move4	aarch64	84417e5b690f	core/four_words	
 crates/velc-string/src/wide.rs:zero_marks	aarch64	e34720fcfd94	core/zero_words	
-crates/velc-sync/src/standalone.rs:address	common	186a57b5684b	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:deadline_of	common	44f688896414	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:live	common	2e80a34a647f	sync/rwlock_objects	
-crates/velc-sync/src/standalone.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	
 crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt	
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
@@ -446,6 +440,10 @@ crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/
 crates/velc-thread/src/keys.rs:Place::value	common	9e1147c28e8e	velc-thread/own_slots	
 crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten	
 crates/velc-thread/src/keys.rs:place	common	1e4cbf0c3300	velc-thread/own_slots	
+crates/velc-thread/src/rwlock.rs:address	common	186a57b5684b	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:deadline_of	common	44f688896414	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:live	common	2e80a34a647f	velc-thread/rwlock_objects	
+crates/velc-thread/src/rwlock.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:call	common	717cf02dae1c	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	

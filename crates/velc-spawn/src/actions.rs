@@ -11,9 +11,11 @@ use core::{
     mem::{MaybeUninit, offset_of},
     ptr::null_mut,
 };
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::PointsTo;
 use vstd::{
     prelude::*,
-    raw_ptr::{Dealloc, PointsTo, PointsToRaw, ptr_mut_ref, ptr_mut_write, ptr_ref},
+    raw_ptr::{Dealloc, PointsToRaw, ptr_mut_ref, ptr_mut_write, ptr_ref},
 };
 
 /// Without the verifier the ghost state has no fields.
@@ -217,18 +219,13 @@ pub open spec fn head_of(a: *mut Actions) -> *mut *mut Action {
     a.with_addr((a@.addr + 8) as usize) as *mut *mut Action
 }
 
-/// The field of an object that has no list yet.
-///
-/// # Safety
-/// `a` may be written, and nobody else uses it meanwhile.
-#[verifier::external_body]
+/// Offset checked against the native layout above.
 #[inline(always)]
-unsafe fn field(a: *mut Actions) -> (r: (*mut *mut Action, Tracked<PointsTo<*mut Action>>))
+fn field(a: *mut Actions) -> (r: *mut *mut Action)
     requires seated(a),
-    ensures r.0 == head_of(a), r.1@.ptr() == r.0,
+    ensures r == head_of(a),
 {
-    // SAFETY: only the address of a field of a live object is made.
-    (unsafe { &raw mut (*a).head }, Tracked::assume_new())
+    a.with_addr(a.addr() + 8) as *mut *mut Action
 }
 
 /// What the last call left in the object.
@@ -260,19 +257,21 @@ unsafe fn lent<'a>(a: *const Actions) -> (r: (*const *mut Action, Tracked<&'a Li
     (unsafe { &raw const (*a).head }, Tracked::assume_new())
 }
 
-/// Makes an empty list.
-///
-/// # Safety
-/// As for `field`.
+/// Makes an empty list and returns the initialized head permission.
 #[inline(always)]
-pub unsafe fn init(a: *mut Actions)
-    requires seated(a),
+pub fn init(a: *mut Actions, Tracked(slot): Tracked<&mut caller::Cells<*mut Action>>)
+    requires seated(a), old(slot).map.dom() == set![0int], old(slot).map[0].ptr() == head_of(a),
+    ensures final(slot).map.dom() == set![0int], final(slot).map[0].ptr() == head_of(a),
+        final(slot).map[0].is_init(), final(slot).map[0].value() == null_mut::<Action>(),
 {
-    let (head, Tracked(mut cell)) = unsafe { field(a) };
+    let head = field(a);
+    let tracked mut cell = slot.map.tracked_remove(0);
     ptr_mut_write(head, Tracked(&mut cell), null_mut());
     proof {
         let tracked list = List { head: cell, held: Map::tracked_empty(), count: 0 };
         assert(list.whole(head));
+        slot.map.tracked_insert(0, list.head);
+        assert(slot.map.dom() =~= set![0int]);
     }
 }
 

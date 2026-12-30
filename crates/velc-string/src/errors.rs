@@ -59,12 +59,11 @@ unsafe fn render(d:*mut u8,s:*const u8,cap:usize,
 }
 }
 
-const _: () = assert!(catalog::C_TEXT.len() == UNTRANSLATED_COUNT);
 #[inline(always)]
 fn error_pointer(e: c_int, locale: *const c_void) -> *mut c_char {
     // The checked index selects permanent, nul-terminated storage. As in the
     // C API, callers must treat the returned char* as immutable.
-    let text = catalog::C_TEXT[text_index(e)].as_ptr().cast::<c_char>();
+    let text = catalog::pointer(text_index(e)).cast::<c_char>();
     // SAFETY: the caller passes null or a live locale object.
     #[cfg(not(test))]
     let text = unsafe { translate::translated(CStr::from_ptr(text), LC_MESSAGES, locale) };

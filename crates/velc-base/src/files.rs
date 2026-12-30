@@ -1,4 +1,4 @@
-//! The runtime's own `open`, which is no cancellation point, for a unit that needs it.
+//! Caller side of the hidden bridge to `plain::open_path` for unmoved units.
 use crate::linked;
 #[cfg(verus_keep_ghost)]
 use crate::words::terminated;

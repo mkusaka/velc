@@ -441,6 +441,9 @@ def sayers(path, name, called):
     # before attributing its uses, including sqrt = sqrtf in binary32.
     aliases = forwarded(path) if path.endswith(".rs") else {}
     declarations = [(m.start(), m.end()) for m in re.finditer(r"(?m)^(?:linked|plain)!\s*\{[^{}]*\}", text)]
+    # AArch64 imports the packed adapters in place of the x86 declarations.
+    if declares(path, name):
+        declarations += [(m.start(), m.end()) for m in re.finditer(r"(?m)^use (?:super::)?packed::\{[^{}]*\};", text)]
     if aliases:
         declarations += [(m.start(), m.end()) for m in re.finditer(r"(?m)^owned! \{[^{}]*\}", text)]
     wrappers = double_wrappers(path) if path.endswith(".rs") else []
@@ -555,6 +558,11 @@ def calls_by_name(path, function, name):
     text = code(path)
     if any((function, name) in pairs for _, _, pairs in double_wrappers(path)):
         return True
+    # A packed adapter calls a same-named C function in its imported module.
+    if function == name and re.search(rf'(?ms)^\s*mod imported \{{[^{{}}]*unsafe extern "C" \{{[^{{}}]*\bfn {re.escape(name)}\(', text):
+        if any(next((n for start, n in reversed(owners(path)) if start <= m.start()), None) == function
+               for m in re.finditer(rf"\bimported::{re.escape(name)}\(", text)):
+            return True
     if double_wrappers(path) and "mod c {" in text:
         if declares(path, name) and any(
                 next((n for start, n in reversed(owners(path)) if start <= m.start()), None) == function
@@ -688,36 +696,77 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
         return next((of_file(p) for p in mine if p.split("/")[1] != home[unit] and re.search(rf"\b{re.escape(name)}", text[p])), ("unit", unit))
 
     several = collections.defaultdict(set)
+    defaults, strong = set(), set()
     for arch in symbols:
         for unit, there in symbols[arch].items():
             for r in there:
                 if r[1] != "LOCAL" and r[5]:
                     several[r[0], arch].add(unit)
+                    (defaults if r[1] == "WEAK" else strong).add((r[0], arch))
     hooks = {w for k, w in place if k == "hook"}
     double = {n for (n, _), u in several.items() if len({place[defined(x, n)] for x in u if ("unit", x) in place}) > 1} if not wrong else hooks
+    # Two units assigned to the same future crate can already share an archive hook.
+    double.update(n for n, arch in defaults & strong if len(several[n, arch]) > 1)
     wrong += [f"two crates define it: {n}" for n in sorted(double - hooks)] + [f"is no hook: {n}" for n in sorted(hooks - double)]
     # A private entry used by unmoved units has the dependency of the Rust
     # function it forwards to. Check both the forwarding body and ELF visibility.
     bridges = {
-        "__velc_syscall_cp": ("cancel", r" -> usize", "unsafe { velc_thread::cancel::syscall_cp(op, a, b, c, d, e, f) }"),
         "__velc_tsd_destructors": ("keys", "", "keys::destructors()"),
-        "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults()) };\n    0"),
+        "__velc_attr_init": ("attributes", " -> i32", "unsafe { a.write(live_defaults(headers)) };\n    0"),
         "__pthread_key_atfork": ("keys", "", "keys::atfork(who)"),
     }
+    bridges.update({
+        "__velc_mo_translation": ("mo", r" -> \*const u8", "unsafe { velc_text::mo::translation(data, size, key, key_size, out) }"),
+        "__mo_lookup": ("mo", r" -> \*const c_char", "unsafe { velc_text::mo::lookup(data, size, key) }"),
+        "__velc_gamma_sin": ("math", " -> f64", "velc_math::trig::gamma_sin(x)"),
+        "__velc_gamma_cos": ("math", " -> f64", "velc_math::trig::gamma_cos(x)"),
+        "__velc_lgamma_sindf": ("math", " -> f32", "velc_math::trig32::lgamma_sindf(x)"),
+        "__velc_lgamma_cosdf": ("math", " -> f32", "velc_math::trig32::lgamma_cosdf(x)"),
+    })
     for name, (part, result, call) in bridges.items():
+        header = {"mo": "libintl", "math": "math"}.get(part, "pthread")
         body = rf'fn {name}\([^)]*\){result}\s*\{{\s*{re.escape(call)}\s*\}}'
-        if not re.search(body, code("crates/velc-c/src/pthread.rs")):
+        if not re.search(body, code(f"crates/velc-c/src/{header}.rs")):
             wrong.append(f"not a forwarding entry: {name}")
+        # The loader hides __mo_lookup at the final link, not in the archive.
+        visibility = "DEFAULT" if name == "__mo_lookup" else "HIDDEN"
         for arch, objects in symbols.items():
-            if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
-                wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
-        place["bridge", name], step["bridge", name], module["bridge", name] = "velc-thread", 5, part
+            if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == visibility and r[5] for r in objects.get("velc-c", [])):
+                wrong.append(f"no {visibility.lower()} definition of {name} in velc-c on {arch}")
+        place["bridge", name], step["bridge", name], module["bridge", name] = {
+            "mo": ("velc-text", 16, ""), "math": ("velc-math", 13, ""),
+        }.get(part, ("velc-thread", 5, part))
+    # These entries forward to base, never back through its caller-side
+    # declarations. Environment readers still call the public getenv.
+    base_entries = {
+        "__errno_location": ("errno", "errno_pointer()"),
+        "__h_errno_location": ("netdb", "velc_base::raw::h_errno_location()"),
+        "__velc_read_plain": ("unistd", "unsafe { plain::read_plain(fd, buf, len) }"),
+        "__velc_write_plain": ("unistd", "unsafe { plain::write_plain(fd, buf, len) }"),
+        "__velc_close_plain": ("unistd", "plain::close(fd)"),
+        "__velc_open_plain": ("fcntl", "unsafe { open_path(path, flags, mode) }"),
+        "__getauxval": ("auxv", "velc_base::auxv::getauxval(key)"),
+        "getenv": ("stdlib", "unsafe { environment::getenv(name) }"),
+        "secure_getenv": ("stdlib", "unsafe { environment::secure_getenv(name) }"),
+    }
+    for name, (header, call) in base_entries.items():
+        body = rf'fn {name}\([^)]*\)[^{{]*\{{\s*{re.escape(call)}\s*\}}'
+        if not re.search(body, code(f"crates/velc-c/src/{header}.rs")):
+            wrong.append(f"not a forwarding entry: {name}")
+        if name.endswith("_plain"):
+            for arch, objects in symbols.items():
+                if not any(r[0] == name and r[1] == "GLOBAL" and r[2] == "HIDDEN" and r[5] for r in objects.get("velc-c", [])):
+                    wrong.append(f"no hidden definition of {name} in velc-c on {arch}")
+        place["bridge", name], step["bridge", name], module["bridge", name] = "velc-base", 1, ""
+    if ".set getauxval, __getauxval" not in code("crates/velc-c/src/auxv.rs"):
+        wrong.append("getauxval is not an alias of __getauxval")
     needs = collections.defaultdict(set)
     for unit, other, kind, name, _, how in links:
         if kind == "call" and how != "compiler" and name not in hooks:
             if name in HEAP and not name.startswith("__velc_"):
                 continue
-            to = ("bridge", name) if other == "velc-c" and name in bridges else defined(other, name)
+            bridge = ("bridge", "__getauxval" if name == "getauxval" else name)
+            to = bridge if other == "velc-c" and bridge in place else defined(other, name)
             said = [p for p in member[unit] if name in words(p)]
             calls = {(p, who, name) for p in said for who in sayers(p, name, False)} if other == "velc-c" else set()
             if calls and calls <= public:
@@ -806,7 +855,7 @@ def planted(symbols, source):
         ("no unit includes velc-nothing any more", change("velc-base", shared="velc-nothing")),
         ("crates/velc-rt/src/lib.rs is compiled by units and by a crate, and defines the static __velc_cancel_lease_fork_child", change("velc-base", shared="velc-rt")),
         ("velc-stdio may not use velc-text", change("velc-stdio", uses="velc-base velc-lock velc-bytes velc-thread velc-os")),
-        ("velc-base may not use velc-os", change("name crates/velc-rt/src/lib.rs:set_errno", crate="velc-os", layer="2")),
+        ("velc-base may not use velc-os", change("unit dirfd", crate="velc-base", layer="1")),
         # It calls fdopen by another name.
         ("velc-os may not use velc-stdio", change("name crates/velc-tmpfile/src/standalone.rs:tmpfile", crate="velc-os", layer="2")),
         ("step 3 needs something of step 9", change("shared bytes", step="9")),
@@ -814,6 +863,7 @@ def planted(symbols, source):
         ("no such module of velc-thread: unit wait", change("unit wait", module="")),
         ("velc-misc needs a reason: unit regex", change("unit regex", reason="")),
         ("velc-bytes may not use velc-c: dup -> velc-c: wmemcpy", call("wcsdup", "wmemcpy")),
+        ("velc-math may not use velc-c: cexp -> velc-c: sin", call("cexp", "sin")),
         # A function `new` of another unit is not the one of glob.
         ("velc-misc may not use velc-c: glob -> velc-c: strndup", call("new", "strndup", place="crates/velc-regex/src/room.rs")),
         ("no such call any more, remove the row: crates/velc-glob/src/system.rs: open calls strndup", call("new", "strndup", function="open")),

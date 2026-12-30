@@ -19,8 +19,8 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-UNITS = """core trig32 trig atan velc_c velc_bytes velc_math
-csqrt erf cpow exp10 gamma cexp complex rng lgammar
+UNITS = """core velc_c velc_bytes velc_math
+erf cpow exp10 gamma cexp velc_os lgammar
 bessel0 besseln""".split()
 RECORD = struct.Struct("<2Q4QqII")
 MODES = ("nearest", "upward", "downward", "tozero")
@@ -134,7 +134,11 @@ def main():
     probe = out / "probe.o"
     run(*gcc, "-std=gnu11", "-O2", "-fno-builtin", "-frounding-math", "-ffp-contract=off",
         "-Wall", "-Werror", "-c", HERE / "probe.c", "-o", probe)
-    objects = [args.objects / f"{u}.o" for u in UNITS]
+    # musl brings its own errno entries before section GC discards unrelated C wrappers.
+    entries = out / "math_entries.o"
+    run("objcopy", "--localize-symbol=__errno_location", "--localize-symbol=__h_errno_location",
+        args.objects / "velc_c.o", entries)
+    objects = [entries if u == "velc_c" else args.objects / f"{u}.o" for u in UNITS]
     programs = []
     for tag, extra in (("musl", []), ("velc", objects)):
         program = out / f"probe-{tag}"

@@ -14,7 +14,7 @@ for fn in atan atan2; do
     "$cc" -static -no-pie -o "$work/$fn-musl" "$work/$fn.o" "$work/mtest.o" -lm
     ld -static -z noexecstack -Map="$work/$fn.map" -o "$work/$fn-velc" "$core/crt1.o" "$work/$fn.o" "$work/mtest.o" "$core/libvelc.a"
     grep -Fq "$core/libvelc.a(velc_c-scalbn" "$work/$fn.map"
-    grep -Fq "$core/libvelc.a(atan-" "$work/$fn.map"
+    grep -Fq "$core/libvelc.a(velc_c-$fn.o)" "$work/$fn.map"
     test -z "$(nm -u "$work/$fn-velc")"
     chosen="$work/chosen"
     "$cc" -pie "-Wl,--dynamic-linker,$chosen" -o "$work/$fn-pie" "$work/$fn.o" "$work/mtest.o" -lm

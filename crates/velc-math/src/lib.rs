@@ -2,9 +2,13 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod atan;
+pub mod atan32;
 pub mod bits;
 #[cfg(target_arch = "x86_64")]
 pub mod cbrt80;
+pub mod complex;
+pub mod csqrt;
 #[cfg(target_arch = "x86_64")]
 pub mod decomp80;
 pub mod exp;
@@ -34,3 +38,7 @@ pub mod scalb;
 pub mod select80;
 pub mod significand;
 pub mod sqrt;
+pub mod trig;
+pub mod trig32;
+#[cfg(target_arch = "x86_64")]
+pub mod trig80;

@@ -25,18 +25,28 @@ fn queue_links() {
         // SAFETY: the items live, and the model says which are in the list.
         unsafe {
             if let Some(place) = place {
-                remque(base.add(i));
+                remque(base.add(i), Tracked::assume_new());
                 length -= 1;
                 for k in place..length {
                     model[k] = model[k + 1];
                 }
             } else if length == 0 {
-                insque(base.add(i), ptr::null_mut());
+                insque(
+                    base.add(i),
+                    ptr::null_mut(),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 model[0] = i;
                 length = 1;
             } else {
                 let after = kani::any_where(|k: &usize| *k < length);
-                insque(base.add(i), base.add(model[after]));
+                insque(
+                    base.add(i),
+                    base.add(model[after]),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 for k in (after + 1..length).rev() {
                     model[k + 1] = model[k];
                 }

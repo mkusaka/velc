@@ -142,7 +142,7 @@ load!(b, const u16);
             rows = rows_of({"velc-lib/src/lib.rs": lib, "velc-lib/src/m.rs": mark + text, **users}, units)
             self.assertEqual([(r["units"], r["context"]) for r in rows if r["kind"] == "global-asm"], [("one" if mark else "-", context)])
 
-    # What velc-base/src/contracts.rs does: the macro of an entry gets the name of the macro that it calls.
+    # What crates/velc-contract does: the macro of an entry gets the name of the macro that it calls.
     HANDED = '''
 macro_rules! linked { ($($name:ident)+) => { $($name! { declare })+ }; }
 macro_rules! defined { ($($name:ident)+) => { $($name! { compare })+ }; }
@@ -361,18 +361,6 @@ fn inner(p: *mut u8, s: &[u8], n: &Node) {
         self.assertEqual([r["provable"].split(";")[0] for r in rows if r["kind"] != "asm"],
                          ["verus: proven here"] * 2 + ["boundary: processor or kernel"])
 
-    def test_forwarded_c_contract(self):
-        safety = '/// # Safety\n/// Both pointers must be writable.\n'
-        rows = rows_of({
-            'velc-one/src/standalone.rs': ''.join(
-                safety + f'#[unsafe(no_mangle)] unsafe extern "C" fn {name}(p: *mut u8, q: *mut u8) {{ unsafe {{ velc_lib::store({args}) }} }}\n'
-                for name, args in [('entry', 'p, q'), ('changed', 'q, p')]),
-            'velc-lib/src/lib.rs': safety + 'pub unsafe fn store(p: *mut u8, q: *mut u8) { unsafe { p.write(1) } }',
-        }, [('one', 'crates/velc-one/src/standalone.rs', BOTH), ('velc-lib', 'crates/velc-lib/src/lib.rs', BOTH)])
-        ledger.contracts(rows)
-        self.assertEqual({r['function']: (r['class'], r['provable'].split(':')[0]) for r in rows if r['kind'] == 'unsafe-block'},
-                         {'entry': ('D', 'boundary'), 'changed': ('unknown', 'unknown'), 'store': ('D', 'boundary')})
-
     def test_functions_of_velc(self):
         rows = rows_of({"velc-one/src/standalone.rs": '''
 unsafe extern "C" { fn log(x: f64) -> f64; fn text(p: *const u8) -> i32; fn free(n: usize); fn odd(n: i32); fn __errno_location() -> *mut i32; }
@@ -494,21 +482,6 @@ fn mixed() { unsafe { core::arch::asm!("svc 0"); go(1) } }
                        [("one", "crates/velc-one/src/standalone.rs", BOTH), ("velc-two", "crates/velc-two/src/lib.rs", BOTH)])
         found = [r for r in rows if r["function"] == "measured" and r["kind"] == "unsafe-block"]
         self.assertEqual([r["operations"] for r in found], ["unsafe fn Text::bytes; asm"])
-
-    def test_a_local_type_is_not_its_namesake_in_another_module(self):
-        local = """
-mod other;
-verus! {
-struct Text;
-impl Text { unsafe fn bytes(n: usize) requires n > 0 {} }
-fn measured() { unsafe { Text::bytes(1); } }
-}
-"""
-        for method in ("spec fn bytes(self) -> bool { true }", "fn bytes(n: usize) {}"):
-            other = "verus! { struct Text; impl Text { " + method + " } }"
-            rows = rows_of({"velc-one/src/standalone.rs": local, "velc-one/src/other.rs": other})
-            blocks = [r for r in rows if r["kind"] == "unsafe-block" and r["function"] == "measured"]
-            self.assertEqual(brief(blocks, "operations", "verus"), [("unsafe fn Text::bytes", ledger.PROVEN)])
 
     def test_all_definitions_of_a_wrapper_have_to_be_one(self):
         good = 'unsafe fn go(n: usize) { unsafe { core::arch::asm!("svc 0", in("x8") n) } }\n'

@@ -7,14 +7,15 @@ mod calls;
 mod numbers;
 
 point!(crate::arch::syscall);
-calls! { all, crate::arch::native_syscall, crate::vector::__errno_location, crate::vector::__velc_syscall_cp:
+calls! { all, crate::arch::native_syscall, crate::vector::__errno_location, velc_thread::cancel::syscall_cp:
     point readv(d, v, n) => readv [d, v, n];
     point writev(d, v, n) => writev [d, v, n];
+    call __velc_writev_plain(d, v, n) => writev [d, v, n];
     point preadv(d, v, n, o) => preadv [d, v, n, o, o >> 32];
 }
 
 flows! { [crate::arch::native_syscall = calls::kernel, crate::vector::__errno_location = calls::errno,
-          crate::vector::__velc_syscall_cp = point]
+          velc_thread::cancel::syscall_cp = point]
     write_at {
         let (fd, v, n, mut at): (i32, *const Iovec, i32, i64) = (kani::any(), Argument::free(), kani::any(), kani::any());
         let r = pwritev(fd, v, n, at);

@@ -89,15 +89,6 @@ const _: () = assert!(
 unsafe extern "C" {
     fn __pthread_testcancel();
     fn __pthread_setcancelstate(state: i32, old: *mut i32) -> i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
 }
 
 global_asm!(
@@ -332,7 +323,8 @@ fn wait_point(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: 
         }
     }
     // SAFETY: a futex wait on a live word with an optional live deadline.
-    let point = |n, a, b, c, d, e, f| unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) };
+    let point =
+        |n, a, b, c, d, e, f| unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) };
     wait_with(point, a, val, ts, clock, shared)
 }
 #[inline(always)]

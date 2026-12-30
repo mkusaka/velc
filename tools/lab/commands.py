@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """commands.py TREE OUT JOBS [REGEX]: run every command of `make check` by itself.
 
-OUT is JSON; a second run repeats only what did not pass. Environment: LIMIT,
+OUT is JSON; outside CI a second run repeats only what did not pass. Environment: LIMIT,
 seconds for one command; ONLY, a JSON list of commands; TARGETS, make targets;
 SHARD, K/N for every Nth command from the Kth on. Fails if a command does."""
 import concurrent.futures as cf, json, os, re, subprocess, sys, threading, time
@@ -9,8 +9,10 @@ lock = threading.Lock()
 tree, out, workers = sys.argv[1], sys.argv[2], int(sys.argv[3])
 pattern = re.compile(sys.argv[4] if len(sys.argv) > 4 else "")
 only = os.environ.get("ONLY")
+if os.environ.get("CI") and os.path.lexists(out):
+    os.unlink(out)
 text = subprocess.run(["make", "-n", "-k", "-o", "build", "-o", "fallback", "-o", "refs", *os.environ.get("TARGETS", "check").split()],
-                      cwd=tree, capture_output=True, text=True).stdout
+                      cwd=tree, stdout=subprocess.PIPE, text=True, check=True).stdout
 lines, held = [], ""
 for line in text.splitlines():
     held += line + "\n"
@@ -41,8 +43,12 @@ def run(c):
         done[c] = {"code": code, "seconds": round(time.time() - t, 1), "tail": tail if code else "", "same failure as musl": same}
         print(code, done[c]["seconds"], c.replace("\n", " ")[:150], *("\n    " + x for x in left), flush=True)
         json.dump(done, open(f"{out}.{os.getpid()}", "w"), indent=1); os.replace(f"{out}.{os.getpid()}", out)
+# Keep the timing-sensitive cases out of the parallel pool, after shard selection.
+alone = [c for c in todo if 'tests/musl-bugs/check.sh' in c]
+for c in alone:
+    run(c)
 with cf.ThreadPoolExecutor(workers) as pool:
-    list(pool.map(run, todo))
+    list(pool.map(run, (c for c in todo if c not in alone)))
 bad = [c for c in todo if done[c]["code"] != 0]
 # Neither passed nor failed: the machine makes musl fail in the same way (tests/upstream/check.py).
 same = [c for c in todo if done[c]["code"] == 0 and done[c].get("same failure as musl")]

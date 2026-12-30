@@ -573,12 +573,13 @@ class Crate(Unit):
 
     def compile(self, tree):
         below = crates.of(tree.root, tree.root / "with-crates", self.args.verus, more=["--cap-lints=allow"])
+        made = {}
         for crate in below.uses:
             if wrong := below.compile(crate, lint=False):
                 return None, wrong
-        made = {}
-        # Its own object has this name in the libraries.
-        made[below.name(self.name)] = below.outputs(self.name, "rustc")[0].read_bytes()
+            # Inlined code may only be emitted in a caller, including the C entry.
+            if crate == self.name or self.name in below.below(crate):
+                made[below.name(crate)] = below.outputs(crate, "rustc")[0].read_bytes()
         imports = below.imports("rustc")
         for item, _ in self.users:
             made[item[0]], wrong = self.compile_unit(tree, item, imports)
@@ -667,7 +668,7 @@ def quiet(command, limit):
 
 
 class Bench:
-    """The tests of a unit against the C library with one object replaced."""
+    """The tests of a unit against the C library with its affected objects replaced."""
 
     def __init__(self, unit, commands):
         import sdk
@@ -923,7 +924,21 @@ def results(work):
 
 
 def test(args):
-    """The verdicts of the contracts in mutation/test, each of which a run of several would get wrong."""
+    """Test selection after moves and contract verdicts in mutation/test."""
+    # The old units' tests must follow both the implementation and the C entry.
+    moved = {
+        "velc-misc": "tests/subopt/", "velc-net": "tests/protocol/", "velc-os": "tests/rng/ tests/lcg48/",
+        "velc-math": "tests/math-edges/run.py", "velc-text": "catalogs translations",
+        "velc-thread": "tests/sync/ regression/pthread_rwlock-ebusy rwlock",
+        "velc-base": "tests/aarch64/process/run.py timers timer_tls",
+    }
+    moved["runtime"] = "velc-base/open_named_file velc-base/own_errno_word"
+    moved["velc-c"] = " ".join(moved.values()) + " velc-thread/rwlock_objects"
+    for name, required in moved.items():
+        selected = {word for kind, command in tests(name) if kind == "test" for word in command.split()}
+        if missing := set(required.split()) - selected:
+            print(f"wrong: {name} lost tests: {sorted(missing)}")
+            return 1
     item = ("test", "verification/mutation/test/lib.rs", "mutation_test", "2024")
     globals()["units"] = lambda: {"test": item}
     args.jobs, args.functions, args.known, args.kinds = 2, None, set(), ["ensures", "requires"]

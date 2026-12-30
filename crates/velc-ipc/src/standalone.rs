@@ -20,21 +20,12 @@ struct Stat {
 unsafe extern "C" {
     fn stat(p: *const c_char, out: *mut Stat) -> i32;
     fn __errno_location() -> *mut i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
 }
 /// The same operation as a cancellation point.
 #[inline(always)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 #[cfg(target_arch = "x86_64")]
 global_asm!(".globl semctl",".type semctl,@function","semctl:","jmp {f}",

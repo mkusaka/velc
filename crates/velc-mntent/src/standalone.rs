@@ -1,6 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use caller::{at, at_mut, filled};
+use caller::{Cells, Text, at, at_mut, filled};
 use core::{
     ffi::{CStr, c_char, c_void},
     mem, ptr,
@@ -10,7 +10,10 @@ use velc_base::caller;
 use velc_base::errno;
 use velc_lock::alone::Raw;
 use velc_lock::locked::{Locked, Rule};
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_ref},
+};
 verus! {
 #[repr(C)]
 pub struct Mnt {
@@ -23,7 +26,10 @@ pub struct Mnt {
 }
 }
 const _: () = assert!(
-    size_of::<Mnt>() == 40 && align_of::<Mnt>() == 8 && core::mem::offset_of!(Mnt, freq) == 32
+    size_of::<Mnt>() == 40
+        && align_of::<Mnt>() == 8
+        && core::mem::offset_of!(Mnt, opts) == 24
+        && core::mem::offset_of!(Mnt, freq) == 32
 );
 unsafe extern "C" {
     fn free(p: *mut c_void);
@@ -167,40 +173,42 @@ fn separate(line:&mut [u8],f:[usize;8])
 fn option_delim(c:u8)->(r:bool)
  ensures r==(c==0 || c==44 || c==61)
 {c==0 || c==44 || c==61}
-fn prefix(s:&[u8],key:&[u8],i:usize)->(r:bool)
- requires i<=s.len()
- ensures r ==> i as int+key.len() as int<=s.len() as int &&
-   (forall|j:int| 0<=j<key.len() ==> #[trigger] key[j]==s[i as int+j])
+fn prefix(s:&Text<'_,u8>,key:&Text<'_,u8>,i:usize,n:usize,k:usize)->(r:bool)
+ requires i<=n==s.rest().len(), k==key.rest().len(),
+ ensures r ==> i+k<=n &&
+   (forall|j:int| 0<=j<k ==> #[trigger] key.rest()[j]==s.rest()[i as int+j])
 {
- if key.len()>s.len()-i{return false;}
+ if k>n-i{return false;}
  let mut j=0usize;
- while j<key.len()
- invariant j<=key.len(),i as int+key.len() as int<=s.len() as int,
- forall|k:int| 0<=k<j ==> #[trigger] key[k]==s[i as int+k]
- decreases key.len()-j
+ while j<k
+ invariant j<=k==key.rest().len(),i+k<=n==s.rest().len(),
+ forall|a:int| 0<=a<j ==> #[trigger] key.rest()[a]==s.rest()[i as int+a]
+ decreases k-j
  {
-  if key.get(j)!=s.get(i+j){return false;}
+  if key.char_at(j)!=s.char_at(i+j){return false;}
   j+=1;
  }
  true
 }
-fn locate(s:&[u8],key:&[u8])->(r:Option<usize>)
- ensures r.is_some() ==> r.unwrap() as int+key.len() as int<=s.len() as int &&
- (forall|j:int| 0<=j<key.len() ==> #[trigger] key[j]==s[r.unwrap() as int+j]) &&
- (r.unwrap()==0 || s[r.unwrap() as int-1]==44)
+fn locate(s:&Text<'_,u8>,key:&Text<'_,u8>)->(r:Option<usize>)
+ ensures r.is_some() ==> r.unwrap() as int+key.rest().len()<=s.rest().len() &&
+ (forall|j:int| 0<=j<key.rest().len() ==> #[trigger] key.rest()[j]==s.rest()[r.unwrap() as int+j]) &&
+ (r.unwrap()==0 || s.rest()[r.unwrap() as int-1]==44)
 {
+ let n=s.byte_len();
+ let k=key.byte_len();
  let mut i=0usize;
  let mut candidate=true;
  loop
- invariant i<=s.len(),candidate ==> i==0 || s[i as int-1]==44
- decreases s.len()-i
+ invariant i<=n==s.rest().len(),k==key.rest().len(),candidate ==> i==0 || s.rest()[i as int-1]==44
+ decreases n-i
  {
-  if candidate && prefix(s,key,i){
-   let c=s.get(i+key.len()).copied().unwrap_or(0);
+  if candidate && prefix(s,key,i,n,k){
+   let c=if i+k==n {0} else {s.char_at(i+k)};
    if option_delim(c){return Some(i);}
   }
-  if i==s.len(){return None;}
-  candidate=s.get(i).copied()==Some(44);
+  if i==n{return None;}
+  candidate=s.char_at(i)==44;
   i+=1;
  }
 }
@@ -395,15 +403,59 @@ pub unsafe extern "C" fn addmntent(f: *mut c_void, m: *const Mnt) -> i32 {
         } < 0,
     )
 }
+const _: () = {
+    assert!(size_of::<Ghost<int>>() == 0);
+    assert!(size_of::<Tracked<&PointsTo<Raw<c_char>>>>() == 0);
+    assert!(size_of::<Tracked<&Cells<u8>>>() == 0);
+};
+
+verus! {
 /// # Safety
-/// Entry options and key are valid NUL-terminated C strings.
+/// The caller lends the options field and both strings through their terminators.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const c_char) -> *mut c_char {
-    let p = unsafe { (*m).opts }.0;
-    let b = unsafe { CStr::from_ptr(p) }.to_bytes();
-    let k = unsafe { CStr::from_ptr(key) }.to_bytes();
-    match locate(b, k) {
-        Some(i) => unsafe { p.add(i) },
+pub unsafe extern "C" fn hasmntopt(m: *const Mnt, key: *const u8,
+    Tracked(field): Tracked<&PointsTo<Raw<c_char>>>,
+    Ghost(n): Ghost<int>, Tracked(options): Tracked<&Cells<u8>>,
+    Ghost(k): Ghost<int>, Tracked(name): Tracked<&Cells<u8>>,
+) -> (r: *mut c_char)
+    requires m@.addr + 24 <= usize::MAX, field.is_init(),
+        field.ptr() == m.with_addr((m@.addr + 24) as usize) as *mut Raw<c_char>,
+        caller::holds(*options, field.value().0 as *mut u8, n + 1), caller::ends(*options, n),
+        caller::holds(*name, key as *mut u8, k + 1), caller::ends(*name, k),
+    ensures r@.addr != 0 ==> ({
+        let p = field.value().0;
+        let i = r@.addr as int - p@.addr as int;
+        &&& 0 <= i && i + k <= n && r == p.with_addr(r@.addr)
+        &&& i == 0 || options.map[i - 1].value() == 44
+        &&& forall|j: int| 0 <= j < k ==> #[trigger] name.map[j].value() == options.map[i + j].value()
+    }),
+{
+    let p = ptr_ref(m.with_addr(m.addr() + 24) as *const Raw<c_char>, Tracked(field)).0;
+    let b = Text::known(p as *const u8, Ghost(n), Tracked(options));
+    let key_text = Text::known(key, Ghost(k), Tracked(name));
+    let ghost text = b.rest();
+    let ghost needle = key_text.rest();
+    match locate(&b, &key_text) {
+        Some(i) => {
+            broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
+            assert(text.len() == n && needle.len() == k);
+            assert(i + k <= n);
+            assert(caller::holds(*options, p as *mut u8, n + 1));
+            assert(caller::width::<u8>() == 1);
+            assert((n + 1) * caller::width::<u8>() == n + 1) by (nonlinear_arith)
+                requires caller::width::<u8>() == 1;
+            assert(p@.addr + n + 1 <= usize::MAX);
+            assert(i == 0 || options.map[i - 1].value() == 44);
+            assert forall|j: int| 0 <= j < k implies #[trigger] name.map[j].value() == options.map[i + j].value() by {
+                assert(needle[j] == text[i + j]);
+            }
+            let answer = p.with_addr(p.addr() + i);
+            assert(answer@.addr == p@.addr + i && answer == p.with_addr(answer@.addr));
+            answer
+        },
         None => ptr::null_mut(),
     }
+}
 }

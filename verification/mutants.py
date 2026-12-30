@@ -19,6 +19,7 @@ uses what is trusted for something that is false. Verus has to refuse that code.
 import argparse
 import collections
 import concurrent.futures as futures
+import contextlib
 import json
 import os
 import pathlib
@@ -45,7 +46,7 @@ LOCK, VM = "sleeping.rs", "vm.rs"
 ENTRY = "velc-base/src/contracts.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
-QUIET = "/// Pass over the bytes that are neither zero nor c, up to the end of the aligned block.\n"
+QUIET = "/// Which of the 16 bytes at `p` differ from those at `q` or are zero.\n"
 WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
@@ -76,13 +77,13 @@ ROWS = [
     ("velc-alloc", ENTRY, None, "requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }",
      "requires { at@.addr != 0 ==> own is Some }"),
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
-    ("rt", "lib.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
+    ("velc-c", "errno.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
     # A path of which nobody knows that it ends.
-    ("rt", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
-    ("rt", "lib.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { open_path(path, 0, 0) }"),
+    ("velc-c", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
+    ("velc-base", "plain.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { unsafe { open_path(path, 0, 0) } }"),
     # Another call than the one that reads the path, a descriptor for an error.
-    ("rt", "lib.rs", "open_path", "open_args(None, path as usize, flags", "open_args(Some(0), path as usize, flags"),
-    ("rt", "lib.rs", "wrap", "    value\n", "    0\n"),
+    ("velc-base", "plain.rs", "open_path", "open_args(None, path as usize, flags", "open_args(Some(0), path as usize, flags"),
+    ("velc-base", "raw.rs", "wrap", "    value\n", "    0\n"),
     ("netdb", "local.rs", None, "", """fn anywhere(path: *const core::ffi::c_char) -> i32 {
     unsafe { __velc_open_plain(path, 0, 0) }
 }"""),
@@ -146,7 +147,7 @@ ROWS = [
     # A signal took the thread out of the line of the kernel, and its call goes on:
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
-    ("sync", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
+    ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
     ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("sem", "standalone.rs", "wait_once", "if leaves(before.queue@, c.queue@) {", "if false {"),
@@ -629,29 +630,29 @@ ROWS = [
     # The count is what tells a thread that took the mutex without the mark.
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
-    ("sync", "standalone.rs", "enter", "word, observed, next,", "word, next, next,"),
-    ("sync", "standalone.rs", "tell", "if wake || more {", "if more {"),
-    ("sync", "standalone.rs", "leave", "word, old, next,", "word, old, old,"),
-    ("sync", "standalone.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
-    ("sync", "standalone.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
-    ("sync", "standalone.rs", "leave", "state::command(rw.shared, true)", "129"),
-    ("sync", "standalone.rs", "enter", "state::command(shared, false)", "128"),
-    ("sync", "standalone.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
+    ("velc-thread", "rwlock.rs", "enter", "word, observed, next,", "word, next, next,"),
+    ("velc-thread", "rwlock.rs", "tell", "if wake || more {", "if more {"),
+    ("velc-thread", "rwlock.rs", "leave", "word, old, next,", "word, old, old,"),
+    ("velc-thread", "rwlock.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
+    ("velc-thread", "rwlock.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
+    ("velc-thread", "rwlock.rs", "leave", "state::command(rw.shared, true)", "129"),
+    ("velc-thread", "rwlock.rs", "enter", "state::command(shared, false)", "128"),
+    ("velc-thread", "rwlock.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
     # Success without the lock, and the lock with an error.
-    ("sync", "standalone.rs", "enter", "return (late, Tracked(mine));", "return (0, Tracked(mine));"),
-    ("sync", "standalone.rs", "enter", "return (0, Tracked(mine));", "return (16, Tracked(mine));"),
+    ("velc-thread", "rwlock.rs", "enter", "return (late, Tracked(mine));", "return (0, Tracked(mine));"),
+    ("velc-thread", "rwlock.rs", "enter", "return (0, Tracked(mine));", "return (16, Tracked(mine));"),
     # The thread gets the other kind of part.
-    ("sync", "standalone.rs", "take", "enter(rw, writer, blocking,", "enter(rw, !writer, blocking,"),
-    ("sync", "standalone.rs", "unlock", "if free { 0 } else { state::INVALID }", "if free { state::INVALID } else { 0 }"),
-    ("sync", "standalone.rs", "expired", "if until.addr() == 0 {", "if until.addr() == 8 {"),
+    ("velc-thread", "rwlock.rs", "take", "enter(rw, writer, blocking,", "enter(rw, !writer, blocking,"),
+    ("velc-thread", "rwlock.rs", "unlock", "if free { 0 } else { state::INVALID }", "if free { state::INVALID } else { 0 }"),
+    ("velc-thread", "rwlock.rs", "expired", "if until.addr() == 0 {", "if until.addr() == 8 {"),
     # A part is given back twice, or by a thread that has none.
-    ("sync", "standalone.rs", None, "", """fn twice(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
+    ("velc-thread", "rwlock.rs", None, "", """fn twice(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Tracked<Share>)
     requires of(rw, inv), owns(share, inv, writer()),
 {
     unlock(rw, Tracked(inv), Tracked(share));
     unlock(rw, Tracked(inv), Tracked(share));
 }"""),
-    ("sync", "standalone.rs", None, "", """fn stranger(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>)
+    ("velc-thread", "rwlock.rs", None, "", """fn stranger(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>)
     requires of(rw, inv),
 {
     unlock(rw, Tracked(inv), arrive_in_crowd(Tracked(inv)));
@@ -770,6 +771,7 @@ ROWS = [
     ("velc-base", "caller.rs", "pass", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "again", "at: self.at,", "at: self.at.with_addr(0),"),
     ("velc-base", "caller.rs", "length", "while i < most", "while i <= most"),
+    ("velc-base", "caller.rs", "byte_len", "self.char_at(i) != 0", "self.char_at(i) == 0"),
     # A line of fgets: past the array, without a zero, not all that was read, or on
     # past a newline.
     ("stdio", "output_bounds.rs", "cached_line", "let to=at(dst,i);", "let to=dst;"),
@@ -1087,6 +1089,23 @@ ROWS = [
     unsafe{promised(dst as *const u8,Ghost(BIG_L))};
     let _=unsafe{f.number(&spec,dst,&mut count)};
 }"""),
+    ("stdio", "reads.rs", "scan_view", "content(*cells, n + 1)", "content(*cells, n)"),
+    ("stdio", "reads.rs", "string_length", "(p, usize::MAX, Tracked(&cells.map)", "(p, 0, Tracked(&cells.map)"),
+    ("core", EXTENT, "read", "self.shows(p, view)", "self.shows(p, view.take(0))"),
+    ("stdio", "reads.rs", "put_buffered", "c as i32 != line_byte && self.buffer().put(c)", "c as i32 == line_byte && self.buffer().put(c)"),
+    ("stdio", "reads.rs", "byte_result", "if taken == 1 { c as i32 }", "if taken != 0 { c as i32 }"),
+    ("stdio", "reads.rs", "send_byte", "given(p, 1)", "given(p, 0)"),
+    ("stdio", "reads.rs", "put_byte", "{ c as i32 } else", "{ 0 } else"),
+    ("stdio", "reads.rs", "put_line", "{ -1 } else { 0 }", "{ -1 } else { 1 }"),
+    ("stdio", "streams.rs", "write_count", "io_count(size, count)", "io_count(size, size)"),
+    ("stdio", "streams.rs", "__velc_raw_fwrite", "else { return 0; }", "else { return count; }"),
+    ("stdio", "streams.rs", "__velc_raw_fwrite", "p, n, size, count", "p, n, count, size"),
+    ("stdio", "streams.rs", "__velc_raw_fputc", ".put_byte(c as u8)", ".put_byte(0)"),
+    ("stdio", "streams.rs", "__velc_raw_fputs", ".put_string(s)", ".put_string(core::ptr::null())"),
+    ("stdio", "streams.rs", "__velc_raw_putc", "__velc_raw_fputc(c, stream)", "__velc_raw_fputc(0, stream)"),
+    ("stdio", "streams.rs", "__overflow", "}, c as u8)", "}, 0)"),
+    ("stdio", "reads.rs", "flush_pending", "self.buffer().writing()\n    }", "true\n    }"),
+    ("stdio", "streams.rs", "items", "partial(done, size)", "partial(done, count)"),
     ("stdio", "reads.rs", "output_any", "let left = n - lines;", "let left = n;"),
     ("stdio", "reads.rs", "output_any", "return self.send(p, n, Tracked(bytes));", "return self.send(p, n + 1, Tracked(bytes));"),
     ("stdio", "reads.rs", "output_any", "if n != 0 && self.by_lines()", "if self.by_lines()"),
@@ -1162,6 +1181,16 @@ ROWS = [
     ("velc-thread", "jump.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
     ("velc-math", "invhyper.rs", "acosh_route", "else if h<c && (!f || !neg) {1}", "else if h<c {1}"),
     ("velc-math", "hyper.rs", "tanh_route", "else if h>c {3}", "else if h>c {4}"),
+    ("velc-math", "atan.rs", "classify_atan", "else if mag>=0x4410000000000000{6}", "else if mag>=0x4410000000000000{5}"),
+    ("velc-math", "atan32.rs", "quadrant", "else if sx && b+0x0d000000 < a {6}", "else if !sx && b+0x0d000000 < a {6}"),
+    ("velc-math", "csqrt.rs", "sign32", "let r=(a&0x7fff_ffff)|(b&0x8000_0000);", "let r=(a&0x7fff_ffff)|(a&0x8000_0000);"),
+    ("velc-math", "complex.rs", "project80", "{1|(ye&0x8000)}else{0}", "{1}else{0}"),
+    ("velc-os", "rng.rs", "advance", "x.wrapping_add(1)", "if s == 0 {0} else {x.wrapping_add(1)}"),
+    ("velc-os", "rng.rs", "advance48", "+ c as u128) %", "+ 0u128) %"),
+    ("velc-os", "rng.rs", "ieee48", "+ x * 16", "+ x * 8"),
+    ("velc-os", "rng.rs", "seed_words48", "low as u64 * 0x10000 + 0x330e", "low as u64 * 0x10000 + 0x330f"),
+    ("velc-math", "trig.rs", "quadrant", "else {j>=2})", "else {j>2})"),
+    ("velc-math", "trig32.rs", "grow", "if z<=4 {Some(z+k)}", "if z<=3 {Some(z+k)}"),
     ("velc-math", "fma64.rs", "jam", "let r=q|sticky;", "let r=q;"),
     ("velc-math", "fmaf.rs", "tweak", "let r=if inc {bits+1}else{bits-1};", "let r=if inc {bits-1}else{bits+1};"),
     ("velc-math", "log.rs", "domain", "else if i>0x7ff0000000000000u64 {3}", "else if i>0x7ff0000000000000u64 {0}"),
@@ -1451,7 +1480,7 @@ ROWS = [
     ("crypt", "des.rs", "take", "if ch != 0 {", "if ch != 1 {"),
     ("crypt", "des.rs", "hash", "Line::new()", "Line { bytes: [0; 21], used: 1 }"),
     ("crypt", "des.rs", "nibble", "28 - 4 * place as u32", "28 - 5 * place as u32"),
-    ("crypt", "des.rs", "gather", "bits[from + i]", "bits[from + i + 1]"),
+    ("crypt", "des.rs", "gather", "look(bits, from + i,", "look(bits, from + i + 1,"),
     ("crypt", "blowfish.rs", "hash", "if log < least", "if log <= least"),
     ("crypt", "blowfish.rs", "hash", "        if c == 0 {\n            return None;\n        }\n", ""),
     ("crypt", "blowfish.rs", "hash", "text[HEAD - 1] = character", "text[HEAD - 2] = character"),
@@ -1489,7 +1518,16 @@ ROWS = [
     ("spawn", "child.rs", "move_pipe", "ask(72, *write as usize, 1030, 0)", "ask(72, *write as usize, 5, 0)"),
     ("spawn", "child.rs", "sig_defaults", "while signal <= 64", "while signal <= 65"),
     ("spawn", "child.rs", "prepare", "ask(102, 0, 0, 0)", "ask(103, 0, 0, 0)"),
-    ("spawn", "actions.rs", "init", "unsafe { field(a) }", "unsafe { field(null_mut()) }"),
+    ("spawn", "actions.rs", "init", "let head = field(a);", "let head = field(null_mut());"),
+    ("spawn", "standalone.rs", "posix_spawn_file_actions_init", "actions::init(a, Tracked(slot));", "actions::init(ptr::null_mut(), Tracked(slot));"),
+    ("spawn", "standalone.rs", "posix_spawnattr_init", "ptr_mut_write(a, Tracked(p), Attr {\n        flags: 0", "ptr_mut_write(a, Tracked(p), Attr {\n        flags: 1"),
+    ("spawn", "standalone.rs", "posix_spawnattr_setflags", "return 22;", "return 0;"),
+    ("spawn", "standalone.rs", "posix_spawnattr_getflags", "ptr_mut_write(out, Tracked(p), a.flags as i16)", "ptr_mut_write(ptr::null_mut(), Tracked(p), a.flags as i16)"),
+    ("spawn", "standalone.rs", "posix_spawnattr_setpgroup", "a.pgroup = g;", "a.flags = g;"),
+    ("spawn", "standalone.rs", "posix_spawnattr_setsigdefault", "a.defaults = *input;", "a.mask = *input;"),
+    ("spawn", "standalone.rs", "posix_spawnattr_getsigmask", "ptr_mut_write(out, Tracked(p), a.mask);", "ptr_mut_write(out, Tracked(p), a.defaults);"),
+    ("spawn", "standalone.rs", "posix_spawnattr_getschedparam", "{ 38 }", "{ 0 }"),
+    ("spawn", "standalone.rs", "posix_spawnattr_destroy", "{ 0 }", "{ 1 }"),
     ("spawn", "child.rs", "sig_defaults", "let mut signal = 1u32;", "let mut signal = 0u32;"),
     ("avl", "standalone.rs", "twist", "tree::set_child(z, d, y,", "tree::set_child(z, d, x,"),
     ("avl", "standalone.rs", "twist", "tree::set_child(y, o, tree::child(z, d,", "tree::set_child(y, o, tree::child(z, o,"),
@@ -1637,6 +1675,9 @@ ROWS = [
     ("stdio", "float80_decimal.rs", "decimal_cut", "{p+exp+1}", "{p+exp}"),
     ("stdio", "float80_decimal.rs", "decimal_notation", "{ form==b'e'||form==b'g'&&(exp< -4||p<=exp) }",
      "{ form==b'e'||form==b'g'&&(exp< -5||p<=exp) }"),
+    ("netdb", "res_state.rs", "res_init", "\n    0\n", "\n    1\n"),
+    ("netdb", "reference_empty.rs", "sethostent", "{}", "{ assert(_stay >= 0); }"),
+    ("netdb", "reference_empty.rs", "getnetbyname", "core::ptr::null_mut()", "_name as *mut u8"),
     ("netdb", "hostent.rs", "forward_width", "{ 16 }", "{ 4 }"),
     ("netdb", "hostent.rs", "translate", "_=>(74,3)", "_=>(0,1)"),
     ("netdb", "hostent.rs", "layout", "after+name+1+8+w", "after+name+8+w"),
@@ -1647,7 +1688,7 @@ ROWS = [
     ("netdb", "service.rs", "swap", "lo*256+hi", "hi*256+lo"),
     ("netdb", "service.rs", "at_token", "if at!=0 {", "if at>1 {"),
     ("netdb", "service.rs", "open_name_errno", "r==13 {2}", "r==14 {2}"),
-    ("rt", "startup_checks.rs", None, "c:(flags | LARGEFILE) as usize,d:mode as usize",
+    ("velc-base", "raw_checks.rs", None, "c:(flags | LARGEFILE) as usize,d:mode as usize",
      "c:(flags | LARGEFILE) as usize,d:0"),
     ("regex", "bounds.rs", "char_advance", "Some(p + w as usize)", "Some(p + 1)"),
     ("regex", "bounds.rs", "regex_range", "a <= x && x <= b", "a < x && x <= b"),
@@ -1674,6 +1715,10 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "let mut done=resume;", "let mut done=skipped;"),
     ("getopt", "standalone.rs", "permute", "while done<n\n", "while done<=n\n"),
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
+    ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
+    ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
+    ("accounts", "utmp.rs", "getutxid", "ptr::null_mut()", "_record as *mut u8"),
+    ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
     ("accounts", "records.rs", "drop", "            self.data = ptr::null_mut();\n", ""),
@@ -1694,8 +1739,43 @@ ROWS = [
     # A sealed mapping is not written, and no command of fcntl takes a pointer.
     ("cat", "standalone.rs", "seal", "  Some(Handle{", "  let _=own.body();\n  Some(Handle{"),
     ("cat", "standalone.rs", "seal", "   own.unmap();", "   let _=own.body();\n   own.unmap();"),
-    ("net", "sockets.rs", "install_flags", "control(fd, 2, 1);", "control(fd, 5, 1);"),
-    ("net", "legacy.rs", "read_dots", "unsigned(&text,0)", "unsigned(&text,1)"),
+    ("net_unit", "sockets.rs", "install_flags", "control(fd, 2, 1);", "control(fd, 5, 1);"),
+    ("search", "standalone.rs", "insque", "Node { next, prev: p }", "Node { next, prev: item }"),
+    ("search", "standalone.rs", "insque", "if next_present {", "if prev_present {"),
+    ("search", "standalone.rs", "remque", "tracked_borrow_mut(next))).prev = prev;", "tracked_borrow_mut(next))).prev = item;"),
+    ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
+    ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
+    ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
+    ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
+    ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
+    ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
+    ("velc-misc", "subopt.rs", "match_key", "b.char_at(m)==61", "b.char_at(m)==44"),
+    ("velc-misc", "subopt.rs", "getsubopt", "if found {", "if !found {"),
+    ("velc-misc", "subopt.rs", "getsubopt", "caller::look(keys, i,", "caller::look(keys, i + 1,"),
+    ("velc-misc", "subopt.rs", "getsubopt", "caller::put(p, at, 0,", "caller::put(p, at, 44,"),
+    ("velc-misc", "subopt.rs", "getsubopt", "p.with_addr(p.addr() + v)", "p.with_addr(p.addr() + v + 1)"),
+    ("mntent", "standalone.rs", "hasmntopt", "p.with_addr(p.addr() + i)", "p.with_addr(p.addr() + i + 1)"),
+    ("mntent", "standalone.rs", "hasmntopt", "Ghost(k), Tracked(name)", "Ghost(n), Tracked(name)"),
+    ("velc-os", "rng.rs", "rand_r", "*seed = next;", ""),
+    ("dirfd", "directory.rs", "dirfd", "state::descriptor(d)", "d.pos"),
+    ("dirfd", "directory.rs", "telldir", "state::position(d)", "d.end as i64"),
+    ("civil", "standalone.rs", "__year_to_secs", "if is_leap.addr() != 0", "if is_leap.addr() == 0"),
+    ("civil", "standalone.rs", "__year_to_secs", "Tracked(slot.tracked_borrow_mut()), leap", "Tracked(slot.tracked_borrow_mut()), 0"),
+    ("civil", "standalone.rs", "__year_to_secs", "None => 0,", "None => 1,"),
+    ("makeshim", "standalone.rs", "ctermid", "if out.addr() == 0", "if out.addr() != 0"),
+    ("makeshim", "standalone.rs", "ctermid", "Tracked(slot.tracked_borrow_mut()), ctermid_bytes()", "Tracked(slot.tracked_borrow_mut()), [0; 9]"),
+    ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),
+    ("velc-math", "complex.rs", "crealf", "    a.re\n", "    a.im\n"),
+    ("velc-math", "complex.rs", "creal", "    a.re\n", "    a.im\n"),
+    ("velc-math", "complex.rs", "cimagf", "    a.im\n", "    a.re\n"),
+    ("velc-math", "complex.rs", "cimag", "    a.im\n", "    a.re\n"),
+    ("net_unit", "ip.rs", "htons", "checks::swap16(x)", "x"),
+    ("net_unit", "ip.rs", "ntohl", "checks::swap32(x)", "x"),
+    ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
+    ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
+    ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
+    ("net_unit", "ether.rs", "ether_line", "\n    -1\n", "\n    0\n"),
+    ("net_unit", "legacy.rs", "read_dots", "unsigned(&text,0)", "unsigned(&text,1)"),
     ("accounts", "records.rs", "inside", "cut <= last || ", ""),
     ("accounts", "records.rs", "inside", " || cut >= n ", " "),
     ("accounts", "records.rs", "end", "if !inside(&cuts, s.len()) { return None; }", ""),
@@ -2264,7 +2344,10 @@ spec"""),
     ("rt", "startup_checks.rs", "phdr_kind", "3 => PhdrKind::Reject,", "3 => PhdrKind::Ignore,"),
     ("rt", "startup_checks.rs", "module_address", "offset>=size", "offset>size"),
     ("rt", "startup_checks.rs", "legacy_argv_offset", "let n=argc as usize+1;", "let n=argc as usize;"),
-    ("rt", "exit_plan.rs", "quick_push", "if n<32 {Some(n)}", "if n<=32 {Some(n)}"),
+    ("rt", "exit_plan.rs", "quick_push", "if n<32", "if n<=32"),
+    ("rt", "exit_plan.rs", "quick_push", "new_len:n+1", "new_len:n"),
+    ("rt", "exit_plan.rs", "exit_requests", "(231, 60, status as usize)", "(60, 231, status as usize)"),
+    ("rt", "exit_plan.rs", "exit_requests", "(231, 60, status as usize)", "(231, 60, status as u8 as usize)"),
     ("thread_meta", "standalone.rs", "schedule_request", "None=>(142,", "None=>(144,"),
     ("thread_meta", "standalone.rs", "set_affinity_plan", "{(203,n)}", "{(203,n as u32 as usize)}"),
     ("thread_unit", "state.rs", "cleanup_route", "if route==2 && unregister_error!=0{3}",
@@ -2299,6 +2382,9 @@ spec"""),
      "        requires r==yb|(a<<31),"),
     ("cexp", "csinh.rs", "rotate_sign", "let r=w^s;", "let r=w;"),
     ("velc-thread", "attributes.rs", "set_int_attr", "IntAttr::Policy=> a.policy=n,", "IntAttr::Policy=> {a.policy=n; a.priority=n;},"),
+    ("velc-thread", "attributes.rs", "stack_default", "let j = off + 40;", "let j = off + 56;"),
+    ("velc-thread", "attributes.rs", "stack_default", "if phdr_addr.checked_add(n).is_none()", "if phdr_addr.checked_add(n).is_some()"),
+    ("velc-thread", "attributes.rs", "cached", "if p >= 0 {", "if p >= -1 {"),
     ("velc-thread", "attributes.rs", "encode_word", "pack(old,128,v<<7)", "pack(old,128,v<<6)"),
     ("velc-thread", "mask.rs", "queue_head", "action:-1,", "action:0,"),
     ("thread_meta", "standalone.rs", "thread_cpu_clock", "let x=(-1i64-tid as i64)*8+6;", "let x=(-1i64-tid as i64)*8+2;"),
@@ -2411,8 +2497,8 @@ spec"""),
     ("posixmq", "standalone.rs", "name_skip", "{1} else {0} }", "{0} else {1} }"),
     ("filexfer", "standalone.rs", "splice_args", "{[fd_word(i),ip,fd_word(o),op,", "{[fd_word(i),op,fd_word(o),ip,"),
     ("posix", "checks.rs", "statx_legacy", "{ raw_errno(raw)==ENOSYS }", "{ raw_errno(raw)==EINVAL }"),
-    ("protocol", "standalone.rs", "take", "Some((at,at+1))", "Some((at,at))"),
-    ("protocol", "standalone.rs", "plan", "None if n!=0=>(n,Some(n-1),false)", "None if n!=0=>(0,Some(n-1),false)"),
+    ("velc-net", "protocol.rs", "take", "Some((at,at+1))", "Some((at,at))"),
+    ("velc-net", "protocol.rs", "plan", "None if n!=0=>(n,Some(n-1),false)", "None if n!=0=>(0,Some(n-1),false)"),
     ("inotify", "standalone.rs", "retry", "{flags==0 && err(r)==38}", "{flags!=0 && err(r)==38}"),
     ("netdb", "service.rs", "buffer", "let used=pad+16;", "let used=pad+17;"),
     ("netdb", "service.rs", "port_next", "{status!=0}", "{status==0}"),
@@ -2500,6 +2586,17 @@ spec"""),
     ("velc-bytes", "wmem.rs", "first", "while i<n\n", "while i<=n\n"),
     ("velc-bytes", "wmem.rs", "first", "return Some(i);", "return None;"),
     # The entry has to ask for what the function below it needs.
+    ("velc-c", "pthread.rs", "pthread_attr_init", "old(p).ptr() == a", "old(p).ptr() != a"),
+    ("velc-c", "pthread.rs", "write_defaults", "ptr_mut_write(a, Tracked(p), image);", ""),
+    ("velc-c", "pthread.rs", "pthread_attr_setdetachstate", "IntAttr::Detach, n", "IntAttr::Inherit, n"),
+    ("velc-c", "pthread.rs", "pthread_attr_setschedparam", "IntAttr::Priority, *param", "IntAttr::Priority, 0"),
+    ("velc-c", "pthread.rs", "pthread_attr_setstack", "Some(addr as usize)", "None"),
+    ("velc-c", "pthread.rs", "pthread_rwlockattr_setpshared", "rwlockattr_setpshared(a, mode)", "rwlockattr_setpshared(a, 0)"),
+    ("velc-c", "pthread.rs", "pthread_attr_getguardsize", "old(p).ptr() == out", "old(p).ptr() != out"),
+    ("velc-c", "pthread.rs", "pthread_attr_getstack", "if status == 0 {", "if status != 0 {"),
+    ("velc-c", "pthread.rs", "pthread_mutexattr_getrobust", "decode_mutex_robust(*a)", "decode_mutex_protocol(*a)"),
+    ("velc-c", "pthread.rs", "pthread_mutexattr_init", "ptr_mut_write(a, Tracked(p), value);", "ptr_mut_write(a, Tracked(p), 1);"),
+    ("velc-c", "pthread.rs", "pthread_rwlockattr_init", "ptr_mut_write(a, Tracked(p), rwlock::fresh_attribute());", ""),
     ("velc-c", "wchar.rs", "wmemchr", "source@.addr % 4 == 0 && ", ""),
     ("velc-c", "wchar.rs", "wmemcmp", "b@.addr != 0 && ", ""),
     ("velc-c", "string.rs", "strdup", "requires 0 < p@.addr < usize::MAX,", "requires p@.addr != 0,"),
@@ -2520,9 +2617,9 @@ spec"""),
     # The length that sendmsg stored is not the one from before.
     ("msg", "standalone.rs", "send_all", "    i as i32\n}", "    assert(room.all()==all.all());\n    i as i32\n}"),
     ("msg", "standalone.rs", "clear_all", "while i<n\n", "while i<=n\n"),
-    ("net", "ip.rs", "write_text", "            to.set(n,0);\n            true", "            to.set(n+1,0);\n            true"),
-    ("net", "ip.rs", "read_address", "Room::new(dst,16)", "Room::new(dst,15)"),
-    ("net", "query.rs", "question", "else {dest.len() as i32}", "else {dest.len() as i32+1}"),
+    ("net_unit", "ip.rs", "write_text", "            to.set(n,0);\n            true", "            to.set(n+1,0);\n            true"),
+    ("net_unit", "ip.rs", "read_address", "Room::new(dst,16)", "Room::new(dst,15)"),
+    ("net_unit", "query.rs", "question", "else {dest.len() as i32}", "else {dest.len() as i32+1}"),
     ("mb", "uchar.rs", "save_high", "Some((c as u32-0xd7c0)*1024)", "Some((c as u32-0xd7c0)*1023)"),
     ("mb", "lib.rs", "length_tag", "{0x030c0000} else", "{0x03000000} else"),
     # A byte behind the bound or the zero, a character behind the room, and wrong counts.
@@ -2550,6 +2647,10 @@ spec"""),
     ("velc-base", "caller.rs", "advance", "        requires k <= old(self).rest().len(),\n", ""),
     ("velc-base", "caller.rs", "advance", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "span", "most: Ghost(usize::MAX + self.from@)", "most: Ghost(self.n@)"),
+    ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
+    ("termios", "standalone.rs", "cfgetospeed", "p.addr() + 8", "p.addr() + 4"),
+    ("termios", "standalone.rs", "cfmakeraw", "Tracked(cc), [0, 1]", "Tracked(cc), [1, 0]"),
+    ("termios", "standalone.rs", "cfmakeraw", "Tracked(flags), [i, o, c, l]", "Tracked(flags), [o, i, c, l]"),
     ("termios", "standalone.rs", "name_bytes", "rest != 0 && len < 20", "len < 20"),
     ("termios", "standalone.rs", "name_bytes", "    let mut len = 10usize;", "    let mut len = 11usize;"),
     ("termios", "standalone.rs", "name_bytes", "    while i > 9\n", "    while i > 10\n"),
@@ -2582,54 +2683,56 @@ spec"""),
     ("gamma", "standalone.rs", "dispatch", "ix<0x3c90_0000 {", "ix<0x3c80_0000 {"),
     ("gamma", "standalone.rs", "factorial_slot", "1..=23=>", "1..=22=>"),
     # Damaged DNS messages: bounds, and loops of references without the counter.
-    ("net", "wire_names.rs", "expand", "        fuel-=1;\n", ""),
-    ("net", "wire_names.rs", "expand", "s.len()/2+s.len()%2;", "s.len();"),
-    ("net", "wire_names.rs", "expand", "if t>=s.len(){return None;}", ""),
-    ("net", "wire_names.rs", "expand", "n>=cap-out", "n>cap-out"),
-    ("net", "wire_names.rs", "expand", "n>=s.len()-(pos+1)", "n>s.len()-(pos+1)"),
-    ("net", "wire_names.rs", "expand", "end=Some(pos+2)", "end=Some(pos+1)"),
-    ("net", "wire_names.rs", "label", "while k<n\n", "while k<=n\n"),
-    ("net", "wire_names.rs", "expand", "            d.set(out,0);\n", ""),
-    ("net", "wire_names.rs", "usable", "if space>254 {254}", "if space>255 {255}"),
-    ("net", "wire_names.rs", "message", "if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0}", "end.addr().wrapping_sub(begin.addr())"),
-    ("net", "wire.rs", "store16", "Room::new(p, 2)", "Room::new(p, 1)"),
-    ("net", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
-    ("net", "wire_comp.rs", "compress", "requires 0<src@.addr<usize::MAX,", "requires src@.addr!=0,"),
-    ("net", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
-    ("net", "wire_comp.rs", "compress", "if space<=0 {return -1;}", "if space<0 {return -1;}"),
-    ("net", "wire_comp.rs", "distance", "{to.saturating_sub(from)}", "{to-from}"),
-    ("net", "wire_comp.rs", "compress", "if hint.addr()==0 {break;}", ""),
-    ("net", "wire_comp.rs", "compress", "                used+=1;\n", ""),
-    ("net", "wire_comp.rs", "remember", "out.set(used+1,null_mut());", "out.set(used+2,null_mut());"),
-    ("net", "wire_comp.rs", "append_hint", "slots-used>1", "slots-used>=1"),
-    ("net", "wire_comp.rs", "improved", "matching(s,labels,n,packet", "matching(s,labels,127,packet"),
-    ("net", "wire_comp.rs", "text_marks", "        p+=1;\n", ""),
-    ("net", "wire_comp.rs", "text_marks", "ascii_label(s,p)", "ascii_label(s,0)"),
-    ("net", "wire_records.rs", "parse", "if section<0 || section>=4", "if section<0 || section>4"),
-    ("net", "wire_records.rs", "parse", "h.cursor=spot(begin,k.next);", "h.cursor=spot(begin,k.next+1);"),
-    ("net", "wire_records.rs", "parse", "r.data=Some(h.cursor);", "r.data=Some(spot(begin,next));"),
-    ("net", "wire_names.rs", "skip", "octets(s.len(),pos,step)", "octets(s.len(),pos,step-1)"),
-    ("net", "wire_names.rs", "skip", "octets(s.len(),pos,2)", "octets(s.len(),pos,1)"),
-    ("net", "wire_names.rs", "skip", "        pos+=step;\n", ""),
-    ("net", "wire_records.rs", "advance", "len>limit-at", "len>limit-at+1"),
-    ("net", "wire_records.rs", "get16", "s.get(at+1)", "s.get(at)"),
-    ("net", "wire_records.rs", "skip", "        i+=1;\n", ""),
-    ("net", "wire_records.rs", "skip", "get16(s,data-2)", "get16(s,data-1)"),
-    ("net", "wire_records.rs", "layout", "        i+=1;\n", ""),
-    ("net", "wire_records.rs", "layout", "complete:at==s.len()", "complete:at<=s.len()"),
-    ("net", "ether.rs", "parse", "if i != 0 { text.skip(); }", "text.skip();"),
-    ("net", "ether.rs", "parse", "while i < 6\n", "while i <= 6\n"),
-    ("net", "ether.rs", "read_address", "Room::new(output, 6)", "Room::new(output, 5)"),
-    ("net", "ether.rs", "write_address", "Room::new(output, 18)", "Room::new(output, 17)"),
-    ("net", "ether.rs", "write_address", "out.set(at + 2, 0);", "out.set(at + 3, 0);"),
-    ("net", "legacy.rs", "read_dots", "if next==0 {return", "if next==0 && i==3 {return"),
-    ("net", "legacy.rs", "read_dots", "while i<4\n", "while i<=4\n"),
-    ("net", "legacy.rs", "read_address", "Room::new(d,4)", "Room::new(d,3)"),
-    ("net", "sockets.rs", "connected", "if r < checks::ERR_START {", "if result != 0 {"),
-    ("net", "sockets.rs", "connected", "Room::new(pair, 2)", "Room::new(pair, 1)"),
-    ("net", "sockets.rs", "ret", "if e != 0 {", "if e > 1 {"),
-    ("net", "wire_records.rs", "tail", "advance(at,6,s.len())", "advance(at,5,s.len())"),
-    ("net", "wire_records.rs", "choose_index", "n<i32::from(limit)", "n<=i32::from(limit)"),
+    ("net_unit", "wire_names.rs", "expand", "        fuel-=1;\n", ""),
+    ("net_unit", "wire_names.rs", "expand", "s.len()/2+s.len()%2;", "s.len();"),
+    ("net_unit", "wire_names.rs", "expand", "if t>=s.len(){return None;}", ""),
+    ("net_unit", "wire_names.rs", "expand", "n>=cap-out", "n>cap-out"),
+    ("net_unit", "wire_names.rs", "expand", "n>=s.len()-(pos+1)", "n>s.len()-(pos+1)"),
+    ("net_unit", "wire_names.rs", "expand", "end=Some(pos+2)", "end=Some(pos+1)"),
+    ("net_unit", "wire_names.rs", "label", "while k<n\n", "while k<=n\n"),
+    ("net_unit", "wire_names.rs", "expand", "            d.set(out,0);\n", ""),
+    ("net_unit", "wire_names.rs", "usable", "if space>254 {254}", "if space>255 {255}"),
+    ("net_unit", "wire_names.rs", "message", "if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0}", "end.addr().wrapping_sub(begin.addr())"),
+    ("net_unit", "wire.rs", "ns_put16", "ptr_mut_write(p as *mut [u8; 2]", "ptr_mut_write(p.with_addr(p.addr() ^ 1) as *mut [u8; 2]"),
+    ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
+    ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
+    ("net_unit", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
+    ("net_unit", "wire_comp.rs", "compress", "requires 0<src@.addr<usize::MAX,", "requires src@.addr!=0,"),
+    ("net_unit", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
+    ("net_unit", "wire_comp.rs", "compress", "if space<=0 {return -1;}", "if space<0 {return -1;}"),
+    ("net_unit", "wire_comp.rs", "distance", "{to.saturating_sub(from)}", "{to-from}"),
+    ("net_unit", "wire_comp.rs", "compress", "if hint.addr()==0 {break;}", ""),
+    ("net_unit", "wire_comp.rs", "compress", "                used+=1;\n", ""),
+    ("net_unit", "wire_comp.rs", "remember", "out.set(used+1,null_mut());", "out.set(used+2,null_mut());"),
+    ("net_unit", "wire_comp.rs", "append_hint", "slots-used>1", "slots-used>=1"),
+    ("net_unit", "wire_comp.rs", "improved", "matching(s,labels,n,packet", "matching(s,labels,127,packet"),
+    ("net_unit", "wire_comp.rs", "text_marks", "        p+=1;\n", ""),
+    ("net_unit", "wire_comp.rs", "text_marks", "ascii_label(s,p)", "ascii_label(s,0)"),
+    ("net_unit", "wire_records.rs", "parse", "if section<0 || section>=4", "if section<0 || section>4"),
+    ("net_unit", "wire_records.rs", "parse", "h.cursor=spot(begin,k.next);", "h.cursor=spot(begin,k.next+1);"),
+    ("net_unit", "wire_records.rs", "parse", "r.data=Some(h.cursor);", "r.data=Some(spot(begin,next));"),
+    ("net_unit", "wire_names.rs", "skip", "octets(s.len(),pos,step)", "octets(s.len(),pos,step-1)"),
+    ("net_unit", "wire_names.rs", "skip", "octets(s.len(),pos,2)", "octets(s.len(),pos,1)"),
+    ("net_unit", "wire_names.rs", "skip", "        pos+=step;\n", ""),
+    ("net_unit", "wire_records.rs", "advance", "len>limit-at", "len>limit-at+1"),
+    ("net_unit", "wire_records.rs", "get16", "s.get(at+1)", "s.get(at)"),
+    ("net_unit", "wire_records.rs", "skip", "        i+=1;\n", ""),
+    ("net_unit", "wire_records.rs", "skip", "get16(s,data-2)", "get16(s,data-1)"),
+    ("net_unit", "wire_records.rs", "layout", "        i+=1;\n", ""),
+    ("net_unit", "wire_records.rs", "layout", "complete:at==s.len()", "complete:at<=s.len()"),
+    ("net_unit", "ether.rs", "parse", "if i != 0 { text.skip(); }", "text.skip();"),
+    ("net_unit", "ether.rs", "parse", "while i < 6\n", "while i <= 6\n"),
+    ("net_unit", "ether.rs", "read_address", "Room::new(output, 6)", "Room::new(output, 5)"),
+    ("net_unit", "ether.rs", "write_address", "Room::new(output, 18)", "Room::new(output, 17)"),
+    ("net_unit", "ether.rs", "write_address", "out.set(at + 2, 0);", "out.set(at + 3, 0);"),
+    ("net_unit", "legacy.rs", "read_dots", "if next==0 {return", "if next==0 && i==3 {return"),
+    ("net_unit", "legacy.rs", "read_dots", "while i<4\n", "while i<=4\n"),
+    ("net_unit", "legacy.rs", "read_address", "Room::new(d,4)", "Room::new(d,3)"),
+    ("net_unit", "sockets.rs", "connected", "if r < checks::ERR_START {", "if result != 0 {"),
+    ("net_unit", "sockets.rs", "connected", "Room::new(pair, 2)", "Room::new(pair, 1)"),
+    ("net_unit", "sockets.rs", "ret", "if e != 0 {", "if e > 1 {"),
+    ("net_unit", "wire_records.rs", "tail", "advance(at,6,s.len())", "advance(at,5,s.len())"),
+    ("net_unit", "wire_records.rs", "choose_index", "n<i32::from(limit)", "n<=i32::from(limit)"),
     ("resolver", "query.rs", "after_name", "s.len() - at < need", "s.len() - at + 1 < need"),
     ("resolver", "query.rs", "after_name", "        at += 1;\n", ""),
     ("resolver", "query.rs", "new", "after_name(s, at, 6)", "after_name(s, at, 5)"),
@@ -2860,6 +2963,7 @@ spec"""),
 ]
 # Code that only exists on x86-64.
 X86_64_ROWS = [
+    ("velc-math", "trig80.rs", "tan_odd80", "    (n as u32)&1", "    ((n as u32)>>1)&1"),
     ("velc-math", "log80.rs", "small_log1p", "let r=(high & 0x7fff_ffff)<=0x3ffd_9400;", "let r=(high & 0x7fff_ffff)<=0x3ffd_9300;"),
     ("velc-math", "cbrt80.rs", "cube_plan", "let q=shifted/3;", "let q=shifted/2;"),
     ("velc-math", "exp80.rs", "exp_route", "if e<0x3fdf {0}", "if e<0x3ef0 {0}"),
@@ -3013,8 +3117,8 @@ unsafe fn nowhere(s: *const u8, Tracked(mv): Tracked<&Extent<u8>>)
     requires mv.start() == s as *mut u8, mv.image().len() == 0, s@.addr == 0x100010
 {
     let ghost none = Seq::<u8>::empty();
-    proof { mv.bytes_of(); assert(place(s as *mut u8, 0) == s as *mut u8); assert(in_page(0x100001usize)); }
-    let _ = unsafe { quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv), Ghost(none)) };
+    proof { mv.bytes_of(); assert(crate::caller::place(s as *mut u8, 0) == s as *mut u8); assert(in_page(0x100001usize)); }
+    let _ = unsafe { scan::quiet_marks::<false>(s, 15, 0, Ghost(s), Ghost(0), Tracked(mv.read(s, none)), Ghost(none)) };
 }
 
 """ + QUIET),
@@ -3054,11 +3158,11 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("core", MEM + "fill.rs", "small", "n >= 8 { pair(c, 0, n, 8, b)", "n >= 8 { pair(c, 0, n, 4, b)"),
     ("core", "velc-ffi/src/lanes.rs", "first_byte", "/ 4", "/ 8"),
     ("core", "velc-ffi/src/lanes.rs", "first_byte_from", "mask >> (4 * left)", "mask >> left"),
-    ("core", STRING + "verified_scan.rs", "quiet_in_block", "if r < n - i { r } else { n - i }", "r"),
-    ("core", STRING + "verified_scan.rs", "quiet_in_block", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
+    ("core", STRING + "length.rs", "quiet_in_block", "if r < n - i { r } else { n - i }", "r"),
+    ("core", STRING + "length.rs", "quiet_in_block", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
     ("core", STRING + "verified_copy.rs", "put16", "k >= 8 { 8 }", "k >= 8 { 2 }"),
-    ("core", STRING + "verified_scan.rs", "skip_quiet/2", "i += 16;", "i += 17;"),
-    ("core", STRING + "verified_scan.rs", "skip_quiet/2", "if first < whole { return from + first; }", ""),
+    ("core", STRING + "length.rs", "skip_quiet/2", "i += 16;", "i += 17;"),
+    ("core", STRING + "length.rs", "skip_quiet/2", "if first < whole { return from + first; }", ""),
     ("core", STRING + "verified_scan.rs", "skip_equal/2", "if p != q || p == 0 { return i; }", "if p == 0 { return i; }"),
     ("core", STRING + "verified_scan.rs", "skip_equal/2", "% 4096 <= 4080 && (b as", "% 4096 <= 4081 && (b as"),
     ("core", STRING + "verified_scan.rs", "find_last/1", "let mut i = end + 1;", "let mut i = end;"),
@@ -3219,6 +3323,22 @@ def proved(key, run):
     return lock[1]
 
 
+@contextlib.contextmanager
+def source_tree(cache, scratch, relative):
+    """Reuse only a private source copy. Outputs and changed imports stay in the fresh scratch directory."""
+    saved = cache / f"sources-{threading.get_ident()}"
+    tree = pathlib.Path(scratch) / "crates"
+    if saved.exists():
+        saved.rename(tree)
+    else:
+        shutil.copytree(ROOT / "crates", tree)
+    try:
+        yield tree
+    finally:
+        shutil.copyfile(ROOT / "crates" / relative, tree / relative)
+        tree.rename(saved)
+
+
 def check(row, command, below):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
@@ -3226,13 +3346,12 @@ def check(row, command, below):
     whole = unit in below.uses
     plain, macro = command, None
     command = [*plain, *below.imports("verus", unit if whole else None)]
-    with tempfile.TemporaryDirectory(prefix="mutant-") as scratch:
-        tree = pathlib.Path(scratch) / "crates"
-        shutil.copytree(ROOT / "crates", tree)
+    core = unit == "core"
+    folder = unit if whole else f"velc-{unit}"
+    relative = file if core or file.startswith("velc-") else f"{folder}/src/{file}"
+    with tempfile.TemporaryDirectory(prefix="mutant-") as scratch, source_tree(below.out, scratch, relative) as tree:
         shutil.copy(ROOT / "rust-toolchain.toml", scratch)
-        core = unit == "core"
-        folder = unit if whole else f"velc-{unit}"
-        path = tree / (file if core or file.startswith("velc-") else f"{folder}/src/{file}")
+        path = tree / relative
         root = tree / ("velc-ffi/src/lib.rs" if core else f"{folder}/src/{'lib' if whole else 'standalone'}.rs")
         text = path.read_text()
         if name is None and not right:
@@ -3308,6 +3427,25 @@ def asked(units, rows):
     return [r for r in rows if not units or r[0] in units]
 
 
+def group(row):
+    # File and constant mutations always need the whole unit and have no shared positive control.
+    return row if row[2] in (None, "const") else row[:3]
+
+
+def shard(rows, first, parts):
+    # Spread expensive units across machines as well as balancing the total number of checks.
+    loads, owner = [0] * parts, {}
+    units = collections.defaultdict(lambda: [0] * parts)
+    for key, count in collections.Counter(map(group, rows)).most_common():
+        local = units[key[0], len(key) == 3]
+        part = min(range(parts), key=lambda i: (local[i], loads[i]))
+        owner[key] = part
+        cost = count + (len(key) == 3)
+        local[part] += cost
+        loads[part] += cost
+    return [r for r in rows if owner[group(r)] == first]
+
+
 def test():
     """Names that have no row are refused, alone and beside others."""
     rows, bad = [("one", 1), ("two", 2), ("one", 3)], 0
@@ -3320,6 +3458,24 @@ def test():
         if got != want:
             bad += 1
             print(f"wrong: {units}: {got}")
+    def functions(rows):
+        return {r[:3] for r in rows if r[2] not in (None, "const")}
+
+    for n in (1, 2, 3, 4, 6):
+        groups = [shard(ROWS, i, n) for i in range(n)]
+        if (collections.Counter(r for rows in groups for r in rows) != collections.Counter(ROWS)
+                or sum(len(functions(rows)) for rows in groups) != len(functions(ROWS))):
+            raise SystemExit(f"lost, duplicated or split a function in {n} parts")
+    # A later wrong version must see neither a previous edit nor its compiler output.
+    relative = "velc-base/src/lib.rs"
+    original = (ROOT / "crates" / relative).read_bytes()
+    with tempfile.TemporaryDirectory() as cache:
+        for _ in range(2):
+            with tempfile.TemporaryDirectory() as scratch, source_tree(pathlib.Path(cache), scratch, relative) as tree:
+                if (tree / relative).read_bytes() != original or (tree.parent / "mutant.o").exists():
+                    raise SystemExit("a previous mutant survived")
+                (tree / relative).write_bytes(b"wrong")
+                (tree.parent / "mutant.o").touch()
     print(f"7 lists of names, {bad} wrong")
     return bool(bad)
 
@@ -3327,8 +3483,8 @@ def test():
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
-    cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("units", nargs="*", help="only these; with MUTANTS=K/N in the environment every Nth function from the Kth on")
+    cli.add_argument("--jobs", type=int, default=min(8, len(os.sched_getaffinity(0))) if hasattr(os, 'sched_getaffinity') else 4)
+    cli.add_argument("units", nargs="*", help="only these; MUTANTS=K/N selects part K of N balanced by function")
     cli.add_argument("--test", action="store_true", help="only try which names of units are refused")
     args = cli.parse_args()
     if args.test:
@@ -3341,12 +3497,10 @@ def main():
         if not 0 <= first < parts:
             raise ValueError(f"no part {part}")
         print(f"part {first} of 0 to {parts - 1}, {len(rows)} wrong versions in all")
-        # The rows of one function stay together, for its right version is proved once.
-        functions = {key: at for at, key in enumerate(dict.fromkeys(r[:3] for r in rows))}
-        rows = [r for r in rows if functions[r[:3]] % parts == first]
+        rows = shard(rows, first, parts)
     # One row of each function, then the second ones, so that few wait for the same right version.
     turn = collections.Counter()
-    turns = [turn.update([r[:3]]) or turn[r[:3]] for r in rows]
+    turns = [turn.update([group(r)]) or turn[group(r)] for r in rows]
     rows = [r for _, r in sorted(zip(turns, rows), key=lambda pair: pair[0])]
     failed = 0
     with tempfile.TemporaryDirectory(prefix="crates-") as made, futures.ThreadPoolExecutor(args.jobs) as pool:

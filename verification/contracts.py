@@ -119,6 +119,9 @@ class Source:
         for q, i in {k for k in [*by_name[short], *(k for _, last in ways for k in by_name[last])]}:
             f = self.facts[q]["functions"][i]
             homes = {pathlib.PurePath(q).stem, pathlib.PurePath(q).parent.name, *self.names.mounted[q], *f["path"].split("::")[:-1]}
+            # A child in foo/bar.rs can import its parent foo.rs through super.
+            if q == f"{pathlib.PurePath(p).parent}.rs":
+                homes.add("super")
             near_by = pathlib.PurePath(q).parent == pathlib.PurePath(p).parent
             if q == p or any((last == f["name"] or last == "*" and f["name"] == short)
                              and (home in homes or home in around and (near_by or pathlib.PurePath(q).name in ("standalone.rs", "lib.rs"))) for home, last in ways):

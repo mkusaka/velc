@@ -17,8 +17,12 @@ use errno::errno;
 use velc_base::arch;
 use velc_base::caller;
 use velc_base::errno;
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
+};
 
+verus! {
 #[repr(C)]
 pub struct Termios {
     input: u32,
@@ -30,6 +34,7 @@ pub struct Termios {
     ispeed: u32,
     ospeed: u32,
 }
+}
 #[repr(C)]
 pub struct Winsize {
     row: u16,
@@ -39,29 +44,29 @@ pub struct Winsize {
 }
 const _: () = assert!(
     size_of::<Termios>() == 60
+        && offset_of!(Termios, input) == 0
+        && offset_of!(Termios, output) == 4
+        && offset_of!(Termios, control) == 8
+        && offset_of!(Termios, local) == 12
         && offset_of!(Termios, chars) == 17
         && offset_of!(Termios, ispeed) == 52
         && size_of::<Winsize>() == 8
 );
+const _: () = {
+    assert!(size_of::<Tracked<&PointsTo<u32>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<[u32; 4]>>>() == 0);
+    assert!(size_of::<Tracked<&mut PointsTo<[u8; 2]>>>() == 0);
+};
 unsafe extern "C" {
     #[link_name = "open"]
     fn open_point(path: *const c_char, flags: i32, ...) -> i32;
-    fn __velc_syscall_cp(
-        op: usize,
-        a: usize,
-        b: usize,
-        c: usize,
-        d: usize,
-        e: usize,
-        f: usize,
-    ) -> usize;
     fn fork() -> i32;
 }
 /// The same operation as a cancellation point.
 #[inline(always)]
 fn point(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     // SAFETY: the caller of the public entry owns every buffer named here.
-    unsafe { __velc_syscall_cp(n, a, b, c, d, e, f) }
+    unsafe { velc_thread::cancel::syscall_cp(n, a, b, c, d, e, f) }
 }
 global_asm!(
     ".hidden __ptsname_r",
@@ -165,19 +170,30 @@ fn close(fd: i32) {
 fn open(p: *const c_char, flags: i32) -> usize {
     raw(257, (-100isize) as usize, p as usize, flags as usize, 0)
 }
-macro_rules! speeds {
-    ($get:ident,$set:ident,$input:literal,$mode:literal) => {
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nPointer must name a valid termios control field."]
-        pub unsafe extern "C" fn $get(p: *const Termios) -> u32 {
-            speed_get(unsafe { (&raw const (*p).control).read() }, $input)
-        }
-        #[unsafe(no_mangle)]
-        #[doc = "# Safety\nPointer must name a live writable termios control field."]
-        pub unsafe extern "C" fn $set(p: *mut Termios, s: u32) -> i32 {
-            unsafe { set_speed(p, s, $mode) }
-        }
-    };
+verus! {
+/// # Safety
+/// Only the control word needs to be initialized and readable.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cfgetispeed(p: *const Termios, Tracked(c): Tracked<&PointsTo<u32>>) -> (r: u32)
+    requires p@.addr + 8 <= usize::MAX, c.is_init(), c.ptr() == p.with_addr((p@.addr + 8) as usize) as *mut u32,
+    ensures r == (c.value() >> 16) & 0x100f,
+{
+    speed_get(*ptr_ref(p.with_addr(p.addr() + 8) as *const u32, Tracked(c)), true)
+}
+
+/// # Safety
+/// Only the control word needs to be initialized and readable.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cfgetospeed(p: *const Termios, Tracked(c): Tracked<&PointsTo<u32>>) -> (r: u32)
+    requires p@.addr + 8 <= usize::MAX, c.is_init(), c.ptr() == p.with_addr((p@.addr + 8) as usize) as *mut u32,
+    ensures r == c.value() & 0x100f,
+{
+    speed_get(*ptr_ref(p.with_addr(p.addr() + 8) as *const u32, Tracked(c)), false)
+}
 }
 unsafe fn set_speed(p: *mut Termios, s: u32, mode: u8) -> i32 {
     let c = unsafe { &raw mut (*p).control };
@@ -187,27 +203,48 @@ unsafe fn set_speed(p: *mut Termios, s: u32, mode: u8) -> i32 {
     unsafe { c.write(next) };
     0
 }
-speeds!(cfgetispeed, cfsetispeed, true, 1);
-speeds!(cfgetospeed, cfsetospeed, false, 0);
+/// # Safety
+/// Pointer must name a live writable termios control field.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cfsetispeed(p: *mut Termios, s: u32) -> i32 {
+    unsafe { set_speed(p, s, 1) }
+}
+/// # Safety
+/// Pointer must name a live writable termios control field.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cfsetospeed(p: *mut Termios, s: u32) -> i32 {
+    unsafe { set_speed(p, s, 0) }
+}
 #[unsafe(no_mangle)]
 /// # Safety
 /// Pointer denotes a writable initialized termios control field.
 pub unsafe extern "C" fn cfsetspeed(p: *mut Termios, s: u32) -> i32 {
     unsafe { set_speed(p, s, 2) }
 }
-#[unsafe(no_mangle)]
+verus! {
 /// # Safety
-/// Pointer denotes a writable termios with initialized flag fields.
-pub unsafe extern "C" fn cfmakeraw(p: *mut Termios) {
-    unsafe {
-        let (i, o, c, l) = raw_flags((*p).input, (*p).output, (*p).control, (*p).local);
-        (*p).input = i;
-        (*p).output = o;
-        (*p).control = c;
-        (*p).local = l;
-        (&raw mut (*p).chars).cast::<u8>().add(6).write(1);
-        (&raw mut (*p).chars).cast::<u8>().add(5).write(0);
-    }
+/// The caller lends the four initialized flags and two writable bytes at VTIME and VMIN.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cfmakeraw(p: *mut Termios,
+    Tracked(flags): Tracked<&mut PointsTo<[u32; 4]>>, Tracked(cc): Tracked<&mut PointsTo<[u8; 2]>>,
+)
+    requires old(flags).ptr() == p as *mut [u32; 4], old(flags).is_init(), p@.addr + 22 <= usize::MAX,
+        old(cc).ptr() == p.with_addr((p@.addr + 22) as usize) as *mut [u8; 2],
+    ensures final(flags).ptr() == old(flags).ptr(), final(flags).is_init(),
+        final(cc).ptr() == old(cc).ptr(), final(cc).is_init(),
+        final(cc).value()[0] == 0, final(cc).value()[1] == 1,
+        final(flags).value()[0] == old(flags).value()[0] & !0x5ebu32,
+        final(flags).value()[1] == old(flags).value()[1] & !1u32,
+        final(flags).value()[2] == (old(flags).value()[2] & !0x130u32) | 0x30,
+        final(flags).value()[3] == old(flags).value()[3] & !0x804bu32,
+{
+    let f = *ptr_ref(p as *const [u32; 4], Tracked(&*flags));
+    let (i, o, c, l) = raw_flags(f[0], f[1], f[2], f[3]);
+    ptr_mut_write(p as *mut [u32; 4], Tracked(flags), [i, o, c, l]);
+    ptr_mut_write(p.with_addr(p.addr() + 22) as *mut [u8; 2], Tracked(cc), [0, 1]);
+}
 }
 macro_rules! ioctl_ptr {
  ($name:ident,$direction:ident,$ty:ty,$opcode:literal)=>{
@@ -363,6 +400,7 @@ fn name_bytes(n: u32) -> (r: ([u8; 20], usize))
     let mut i = len;
     proof {
         assert(out@.subrange(len as int, len as int) =~= Seq::empty());
+        assert(power(0) == 1) by (compute);
         assert(left * power(0) == left);
     }
     while i > 9

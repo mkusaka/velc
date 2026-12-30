@@ -15,7 +15,8 @@
 
 #define FILE_SIZE (1 << 20)
 static FILE *null, *memory;
-static char data[8192], line[1001];
+#define MAX_LINE 10000
+static char data[MAX_LINE], line[MAX_LINE + 1];
 static volatile uint64_t sink;
 
 __attribute__((noinline)) void mark(void) { __asm__ volatile("" ::: "memory"); }
@@ -27,7 +28,19 @@ __attribute__((noinline)) void mark(void) { __asm__ volatile("" ::: "memory"); }
 
 WRITES(b_fwrite, fwrite(data, 1, a, null))
 WRITES(b_fwrite_unlocked, fwrite_unlocked(data, 1, a, null))
-WRITES(b_fputs, fputs(line + 1000 - a, null))
+WRITES(b_fputs, fputs(line + MAX_LINE - a, null))
+WRITES(b_puts, puts(line + MAX_LINE - a))
+/* Some headers declare strlen pure. Measure one scan per iteration. */
+static uint64_t b_strlen(long n, long a) {
+	uint64_t r = 0;
+	while (n--) {
+		__asm__ volatile("" ::: "memory");
+		r += strlen(line + MAX_LINE - a);
+	}
+	return r;
+}
+WRITES(b_flush, fflush(null))
+WRITES(b_write_flush, (fwrite(data, 1, a, null), fflush(null)))
 WRITES(b_putc, putc('x', null))
 WRITES(b_fputc, fputc('x', null))
 WRITES(b_printf, printf("%d", 12345))
@@ -58,9 +71,14 @@ READS(b_fread, fread(data, 1, a, memory), 0)
 READS(b_fread_unlocked, fread_unlocked(data, 1, a, memory), 0)
 
 static const struct { const char *name; uint64_t (*run)(long, long); long a; } CASES[] = {
-	{"fwrite/1", b_fwrite, 1}, {"fwrite/16", b_fwrite, 16}, {"fwrite/100", b_fwrite, 100}, {"fwrite/4096", b_fwrite, 4096},
-	{"fwrite_unlocked/16", b_fwrite_unlocked, 16}, {"fputs/20", b_fputs, 20}, {"fputs/100", b_fputs, 100}, {"fputs/1000", b_fputs, 1000},
-	 {"putc", b_putc, 0}, {"fputc", b_fputc, 0},
+#define SIZES(name, fn) {name "/1", fn, 1}, {name "/10", fn, 10}, {name "/100", fn, 100}, \
+	{name "/1000", fn, 1000}, {name "/10000", fn, MAX_LINE}
+#define OUTPUT(prefix) SIZES(prefix "fwrite", b_fwrite), SIZES(prefix "fputs", b_fputs), \
+	SIZES(prefix "puts", b_puts), SIZES(prefix "fwrite+fflush", b_write_flush), \
+	{prefix "putc", b_putc, 0}, {prefix "fputc", b_fputc, 0}, {prefix "fflush", b_flush, 0}
+	OUTPUT(""), OUTPUT("unbuffered/"), SIZES("strlen", b_strlen),
+	{"fwrite/16", b_fwrite, 16}, {"fwrite/4096", b_fwrite, 4096},
+	{"fwrite_unlocked/16", b_fwrite_unlocked, 16}, {"fputs/20", b_fputs, 20},
 	{"getc", b_getc, 0}, {"fgetc", b_fgetc, 0}, {"fgets/32", b_fgets, 0}, {"fgets_unlocked/32", b_fgets_unlocked, 0},
 	{"fread/16", b_fread, 16}, {"fread/4096", b_fread, 4096}, {"fread_unlocked/16", b_fread_unlocked, 16},
 	{"printf/%d", b_printf, 0}, {"snprintf/%d_%s", b_snprintf, 0},
@@ -94,6 +112,10 @@ int main(int argc, char **argv)
 	memset(line, 'l', sizeof line - 1);
 	if (atoi(argv[2]) == 2) need(!pthread_create(&t, NULL, sleeper, NULL));
 	need((null = fopen("/dev/null", "w")) != NULL && (memory = fdopen(fd, "r")) != NULL && freopen("/dev/null", "w", stdout) != NULL);
+	if (!strncmp(argv[1], "unbuffered/", 11)) {
+		need(!setvbuf(null, NULL, _IONBF, 0));
+		need(!setvbuf(stdout, NULL, _IONBF, 0));
+	}
 	if (argc == 4) {
 		sink += CASES[c].run(5, CASES[c].a);
 		mark();

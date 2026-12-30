@@ -2,6 +2,7 @@
 //! and parameter. Verus proves the multiplications (`advance`, `advance_r` and
 //! `advance48`); here each gives any number and notes what it was asked for.
 use super::*;
+use velc_os::rng::state48;
 
 static mut ASKED: (u64, u64, u16) = (0, 0, 0);
 static mut ANSWER: u64 = 0;
@@ -31,7 +32,8 @@ fn number(w: [u16; 3]) -> u64 {
     u64::from(w[0]) | u64::from(w[1]) << 16 | u64::from(w[2]) << 32
 }
 fn state() -> [u16; 3] {
-    unsafe { [STATE48[0], STATE48[1], STATE48[2]] }
+    let words = unsafe { *state48() };
+    [words[0], words[1], words[2]]
 }
 
 #[kani::proof]
@@ -45,7 +47,7 @@ fn seeds() {
         lcong48(all.as_ptr());
         let at: usize = kani::any();
         kani::assume(at < 7);
-        assert!(STATE48[at] == all[at]);
+        assert!((*state48())[at] == all[at]);
         let old = seed48(first.as_ptr()).cast::<[u16; 3]>();
         same(*old, [all[0], all[1], all[2]]);
         same(state(), first);
@@ -57,14 +59,14 @@ fn seeds() {
         srand48(seed);
         same(state(), [0x330e, seed as u16, (seed >> 16) as u16]);
         same(*old, second);
-        assert!(at < 3 || STATE48[at] == all[at]);
+        assert!(at < 3 || (*state48())[at] == all[at]);
     }
 }
 
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::advance48, next48)]
-#[kani::stub(crate::arch::fp::sub64, difference)]
+#[kani::stub(velc_os::rng::advance48, next48)]
+#[kani::stub(velc_base::arch::fp::sub64, difference)]
 fn numbers48() {
     let mut own: [u16; 3] = kani::any();
     let all: [u16; 7] = kani::any();
@@ -93,8 +95,8 @@ fn numbers48() {
 
 #[kani::proof]
 #[kani::unwind(3)]
-#[kani::stub(crate::advance, next)]
-#[kani::stub(crate::advance_r, next_r)]
+#[kani::stub(velc_os::rng::advance, next)]
+#[kani::stub(velc_os::rng::advance_r, next_r)]
 fn numbers() {
     let seed: u32 = kani::any();
     let mut own = seed;

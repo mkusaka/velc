@@ -52,6 +52,7 @@ const _: () =
 const _: () =
     assert!(core::mem::offset_of!(DirMeta, pos) == 12 && core::mem::offset_of!(DirMeta, end) == 16);
 const _: () = assert!(size_of::<Dir>() == 2080 && core::mem::offset_of!(Dir, bytes) == 24);
+const _: () = assert!(core::mem::offset_of!(Dir, meta) == 0);
 
 #[inline]
 fn new_dir(fd: c_int) -> *mut Dir {
@@ -216,11 +217,15 @@ pub unsafe extern "C" fn closedir(d: *mut Dir) -> c_int {
     r
 }
 
-/// # Safety
-/// d is a live directory. The returned descriptor remains owned by d.
+verus! {
+/// Borrow only the metadata prefix of the live directory. It retains ownership of the fd.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn dirfd(d: *mut Dir) -> c_int {
-    state::descriptor(unsafe { &(*d).meta })
+pub extern "C" fn dirfd(d: &DirMeta) -> (r: c_int)
+    ensures r == d.fd,
+{
+    state::descriptor(d)
+}
 }
 
 #[inline(always)]
@@ -246,11 +251,15 @@ pub unsafe extern "C" fn seekdir(d: *mut Dir, off: i64) {
     unsafe { reposition(d, Position::Seek(off)) };
 }
 
-/// # Safety
-/// d is a live directory.
+verus! {
+/// The logical position is in the same prefix, not the kernel's read-ahead offset.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn telldir(d: *mut Dir) -> i64 {
-    state::position(unsafe { &(*d).meta })
+pub extern "C" fn telldir(d: &DirMeta) -> (r: i64)
+    ensures r == d.tell,
+{
+    state::position(d)
+}
 }
 
 /// # Safety

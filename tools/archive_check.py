@@ -16,8 +16,9 @@ unwind records, and relocations, whose targets are compared in the same way. The
 
 These differences are allowed, and no others:
 
-* a fixed-width x86 entry pool is compared one labelled literal at a time. The original byte offset
-  is part of each section name. Only PC32 references with addend -4 to the literal itself are accepted;
+* fixed-width entry pools are compared one literal at a time. The original byte offset
+  is part of each section name. x86 uses PC32 references with addend -4 to the literal itself;
+  Arm uses a section symbol and a record offset for ADRP and LDR or ADD;
 * a Rust name that is global in the object is hidden in the archive;
 * a place that another member reaches without a name of its own has one more symbol,
   __velc_UNIT_section_N or __velc_UNIT_section_N_PLACE, hidden. The linker must not merge the section
@@ -91,6 +92,7 @@ NEEDS = {
     "__velc_lctrans": ("newlocale", "__newlocale", "setlocale"),
     # A stream that may hold text. Later it is an argument.
     "__velc_stdio_exit": (*STREAMS, "stdin", "stdout", "stderr"),
+    "__velc_run_exit_hooks": ("atexit", "__cxa_atexit"),
     "__velc_stdio_fork_gate": (*STREAMS, "fclose", "system", "pclose"),
     # A stream that the thread has by flockfile. The list is in the record of the thread.
     "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),
@@ -321,10 +323,53 @@ def literal_records(whole):
             whole.symbols[n] = label._replace(shndx=at, value=0)
 
 
+def arm_literals(whole):
+    """Resolve Arm section-relative addresses into the original fixed-width records."""
+    for i in list(whole.loaded):
+        pool = whole.sections[i]
+        if pool.name not in (".rodata.cst8", ".rodata.cst32"):
+            continue
+        width = int(pool.name.removeprefix(".rodata.cst"))
+        if ((pool.type, pool.flags, pool.align, pool.entsize) != (1, ALLOC | MERGE, 8, width)
+                or not pool.size or pool.size % width or len(pool.data) != pool.size or whole.relocations[i]):
+            raise Wrong(f"invalid Arm pool {pool.name}")
+        for s in whole.symbols:
+            if s.shndx == i and (s.bind or s.value or s.size or s.visibility or
+                                not (s.type == 3 or s.type == 0 and s.name.startswith("$d"))):
+                raise Wrong(f"invalid Arm pool symbol {s}")
+        records = []
+        for start in range(0, pool.size, width):
+            dest = i if not start else len(whole.sections)
+            part = pool._replace(name=f"{pool.name}.{start}", size=width, data=pool.data[start:start + width])
+            if start:
+                whole.loaded.append(dest)
+                whole.sections.append(part)
+            else:
+                whole.sections[i] = part
+            records.append(len(whole.symbols))
+            whole.symbols.append(Symbol("", LOCAL, 3, 0, dest, 0, 0))
+        used = set()
+        for source, rows in whole.relocations.items():
+            for j, (at, n, kind, offset) in enumerate(rows):
+                symbol = whole.symbols[n]
+                if symbol.shndx != i:
+                    continue
+                index, rest = divmod(offset, width)
+                if (symbol.type != 3 or not whole.sections[source].flags & EXEC or rest or not 0 <= index < len(records)
+                        or kind not in ({275, 286} if width == 8 else {275, 277})):
+                    raise Wrong(f"invalid Arm literal reference to {pool.name}")
+                rows[j] = at, records[index], kind, 0
+                used.add(index)
+        if len(used) != len(records):
+            raise Wrong(f"unused Arm record in {pool.name}")
+
+
 def one_unit(unit, whole, parts, overridden, copies, places):
     """Compare the members of a unit with its object. places gets the members of each section."""
     if unit == ENTRIES and whole.machine == 62:
         literal_records(whole)
+    if unit == ENTRIES and whole.machine == 183:
+        arm_literals(whole)
     bad = padded(whole, parts)
     strong_places = {s.shndx for s in whole.symbols if s.bind == GLOBAL}
     defaults = {s.name for s in whole.symbols if s.bind == WEAK and s.shndx and s.shndx not in strong_places
