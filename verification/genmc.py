@@ -100,10 +100,10 @@ def build(tree, case, plan, wrong, verus, out):
                     *flags, tree / "harness.rs"], cwd=ROOT,
                    env={**os.environ, "VELC_GENMC_CASE": case, "VELC_GENMC_PLAN": str(plan)}, check=True)
     # The Rust compiler uses newer optimizer annotations than the pinned
-    # image's LLVM. Discard capture attributes; do not rewrite instructions
-    # or atomic, failure or synchronization orders.
-    text = file.read_text()
-    file.write_text(re.sub(r"\bcaptures\([^()]*\)\s*", "", text))
+    # image's LLVM. Discard the newer capture and target-memory summaries;
+    # do not rewrite instructions or atomic, failure or synchronization orders.
+    text = re.sub(r"\bcaptures\([^()]*\)\s*", "", file.read_text())
+    file.write_text(re.sub(r"\bmemory\([^()]*\btarget_mem:[^()]*\)\s*", "", text))
     return file.name
 
 

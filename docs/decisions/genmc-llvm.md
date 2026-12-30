@@ -12,11 +12,20 @@ spin liveness checks. The changelog introduced weak CAS and CAS failure order
 support in 0.18.0, and reenabled IMM in 0.19.0. The driver tests these claims
 with strong/weak CAS, Acquire/Relaxed failure and SeqCst/AcqRel controls.
 
+**Compatibility evidence.** Run `52857559603` passed all 12 invocations
+in 33 s including the image pull. It identified v0.20.0, `fab5bba`, built
+with LLVM 19.1.7. Both models found spurious failure of matching weak CAS
+but not strong CAS, stale data when a failed CAS is Relaxed but not Acquire,
+and double-zero store buffering with release/acquire but not SeqCst.
+These are compatibility probes, not an audit of every ordering pair.
+
 **What runs.** The common extractor erases Verus and substitutes test kernel
 calls. Rust emits LLVM IR with the shipped atomic order operands. The pinned
 interpreter contains LLVM 19; the compiler is newer. Drop optimizer-only
-capture attributes when passing the textual IR, not memory instructions or
-orders. Use actual AArch64-target IR for IMM and x86-64-target IR for RC11.
+capture attributes and new `memory(target_mem: ...)` summaries when
+passing textual IR, not memory instructions or orders. Run `52857049516`
+found missing semaphore extraction imports. Run `52857566586` built the
+Rust harness but was stopped by the unsupported memory attribute syntax. Use actual AArch64-target IR for IMM and x86-64-target IR for RC11.
 The experimental tool is not linked into object builds.
 
 **Bound and limitations.** One participating main and one worker; eight
