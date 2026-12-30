@@ -394,6 +394,80 @@ and result-argument register must give SAT in their named queries. The same
 wrong bytes must fail the DSO hash, and an actual changed linked displacement
 in either entry must fail branch resolution before hashing.
 
+## TLS descriptor resolvers
+
+```sh
+python3 verification/asm/tlsdesc.py x86_64 target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/tlsdesc.py aarch64 "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+`crates/velc-ldso/src/tlsdesc_*.S` is linked into the interpreter, not the
+static archive or hosted primitive DSO. The two references are musl 1.2.6
+`src/ldso/{x86_64,aarch64}/tlsdesc.s`. Both static bodies are instruction-for-
+instruction identical to musl: x86-64 `mov 8(%rax),%rax; ret` or AArch64
+`ldr x0,[x0,#8]; ret`. There is no data write and only the result register
+changes (plus the normal x86-64 return-address pop).
+
+The dynamic descriptor formats differ. Musl reads its DTV, where the module
+already has an image. Velc's argument record has an inline slot displacement,
+module id and in-block offset at 0, 8 and 16; first use may call a helper.
+
+| x86-64 reference operation, in order | velc operation |
+|---|---|
+| `mov 8(%rax),%rax` | same: load descriptor argument |
+| `push %rdx` | same |
+| `mov %fs:8,%rdx` | `mov (%rax),%rdx`; `test %rdx,%rdx`; `jz` cold: load inline displacement |
+| `push %rcx`; `mov (%rax),%rcx`; `mov 8(%rax),%rax` | no RCX spill on warm path; `mov %fs:(%rdx),%rdx`; `test %rdx,%rdx`; `jz` cold |
+| `add (%rdx,%rcx,8),%rax`; `pop %rcx` | `add 16(%rax),%rdx`; `mov %rdx,%rax` |
+| `sub %fs:0,%rax`; `pop %rdx`; `ret` | same |
+
+| AArch64 reference operation, in order | velc operation |
+|---|---|
+| `stp x1,x2,[sp,#-16]!` | `stp x1,x2,[sp,#-32]!`; `str x3,[sp,#16]` |
+| `mrs x1,tpidr_el0`; `ldr x0,[x0,#8]` | `ldr x1,[x0,#8]`; `ldr x2,[x1]`; `mrs x3,tpidr_el0` |
+| `ldp x0,x2,[x0]`; `sub x2,x2,x1` | `cbz x2` cold; `ldr x0,[x3,x2]`; `cbz x0` cold |
+| `ldr x1,[x1,#-8]`; `ldr x1,[x1,x0,lsl #3]` | `ldr x2,[x1,#16]` |
+| `add x0,x1,x2` | `add x0,x0,x2`; `sub x0,x0,x3` |
+| `ldp x1,x2,[sp],#16`; `ret` | `ldr x3,[sp,#16]`; `ldp x1,x2,[sp],#32`; `ret` |
+
+Neither musl assembly has a cold call. For velc, the cold x86-64 sequence
+pushes RBP (then anchors it to SP), RCX, RSI, RDI and R8–R11; allocates and
+aligns the XMM frame; saves each XMM0–15 with MOVAPS; moves the descriptor
+argument to RDI and calls `__velc_tlsdesc_create`. It reloads each XMM and
+scratch GPR, subtracts FS:0 from the result, restores SP from RBP, pops RBP
+and RDX, and returns. The AArch64 sequence allocates another 656 bytes;
+saves pairs of X4–X18, the thread pointer, X29/X30 and all Q0–Q31; saves NZCV
+through X2; moves the descriptor argument to X0 and calls the same helper.
+It restores NZCV, then the vector and GPR pairs, releases the extra frame,
+subtracts the restored thread pointer, and restores the original X3, X1/X2
+and SP before returning. The decoder reads each spill/reload's size, register
+and effective slot, not just its mnemonic or total frame size.
+
+The interpreter check establishes executable spans, validates where the
+cold call resolves, and hashes the full static body and the full dynamic body
+with only that verified displacement canonicalized (5/339 bytes on x86-64,
+8/304 on AArch64). The offset queries use arbitrary stable 64-bit memory
+words. They check the descriptor and slot addresses, the two cold tests,
+helper argument, and the warm result `image + offset - TP` (modulo 2^64).
+The cold result is the helper result minus TP. The frame query checks every
+spill is in bounds and disjoint, each reload names its own width and slot,
+and that SP is restored and the helper transition is aligned. The x86-64 bound
+is 351 bytes below entry SP, including the CALL return word, for any incoming
+SP alignment. AArch64 requires incoming 16-byte alignment and uses 688 bytes.
+Only stack slots are written by the assembly. There is no cancellation window.
+
+The model relies on the helper's C ABI for the unsaved callee-saved GPRs,
+its balanced stack use and preservation of the resolver's spill area. On
+x86-64 it assumes the helper does not use x87 or modify the upper vector
+state; the assembly preserves the low 128-bit XMMs, not arbitrary extension
+state. Arithmetic flags are not preserved there. AArch64 keeps NZCV and all
+128-bit Q registers, not scalable extension state. Correctness of the
+helper, dynamic TLS allocation, descriptor publication, ordinary accessible
+thread memory and the architecture's thread-pointer mechanism are premises.
+The tests require SAT from a wrong static offset, warm data offset and cold
+reload offset, and reject the corresponding changed artifact hashes and a
+wrong linked helper call.
+
 ## Cancellable syscall assembly gate
 
 ```sh
