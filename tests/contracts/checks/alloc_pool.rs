@@ -26,8 +26,8 @@ check!(berths, 1000, |d| {
     }
     ensure!(tier.extra.iter().all(|b| b.look().is_none()));
     let i = d.size(0, tier.extra.len() - 1);
-    for _ in 0..d.size(1, 3) {
-        let class = d.pick(&[&ONE, &TWO]);
+    static PEER: Class = Class::new(64, SMALL_SLAB);
+    for class in [&ONE, &PEER, &ONE] {
         tier.extra[i].fill(class);
         ensure!(tier.extra[i].look().is_some_and(|c| ptr::eq(c, class)));
     }
