@@ -10111,7 +10111,7 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Legacy resolver state is a zero-initialized, process-global, writable 568-byte aligned C object.",
+    "property": "Legacy resolver state is a zero-initialized, process-global, writable C object of 568 bytes, aligned to 8.",
     "trust": "Linux x86-64 LP64 C ABI and loader/storage semantics, runtime and C/C++ layout comparisons.",
     "remaining": "Caller synchronization for shared state; no resolver consumption, ambient configuration or DNS transport."
   },

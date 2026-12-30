@@ -83,7 +83,8 @@ for module in $modules; do
         atan|exp|fenv|float32|fmod|log|paths|pattr|pow|scale|sqrt|trig|trig32|wmem) obj=velc_c ;;
     esac
     if [[ $module == alloc ]]; then obj=velc_alloc; fi
-    grep -Fq "$core/libvelc.a($obj-" "$out/velc.map"
+    declare -A member=([rng]=rand.o [sync]=pthread_rwlock_destroy.o [atan]=atan.o [trig]=sin.o [trig32]=sinf.o)
+    grep -Fq "$core/libvelc.a($obj-${member[$module]-}" "$out/velc.map"
     if [[ $module == mb || $module == strftime || $module == civil || $module == timezone ]]; then
         receipt="target/tests/${core##*/}-scratch-receipts"
         mkdir -p "$receipt"
