@@ -8,7 +8,7 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, base-state, mem-scalar]
+        options: [core, stdio, base-state, mem-scalar, lock-values]
         default: core
 # A work branch suffix can select a separate suite.
 permissions:
@@ -27,7 +27,8 @@ jobs:
         ${{ inputs.suite || (startsWith(github.ref_name, 'work/pv-kani-') && (
           (endsWith(github.ref_name, '-stdio') && 'stdio') ||
           (endsWith(github.ref_name, '-base-state') && 'base-state') ||
-          (endsWith(github.ref_name, '-mem-scalar') && 'mem-scalar'))) || 'core' }}
+          (endsWith(github.ref_name, '-mem-scalar') && 'mem-scalar') ||
+          (endsWith(github.ref_name, '-lock-values') && 'lock-values'))) || 'core' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

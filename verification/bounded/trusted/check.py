@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import lock_values
 import mem_scalar
 
 # Each row binds the complete clauses to the generated Rust assertion. An
@@ -137,6 +138,7 @@ ROWS = {
         "    opens_invariants none\n    no_unwind",
         "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
         "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    **lock_values.ROWS,
     **mem_scalar.ROWS,
     ("velc-mem", "lib", "remembered"): (
         "ensures r == 255 || (r <= 2 && supported(r))", "r == 255 || (r <= 2 && r <= maximum)",
@@ -183,6 +185,7 @@ SPEC_HELPERS = {
                           "acfa3b756c68d1a75accedcf77e5f100e6365caa62ffd70e04d1cdf203578345"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    **lock_values.HELPERS,
 }
 
 
@@ -386,7 +389,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=("core", "stdio", "base-state", "mem-scalar"), default="core")
+    cli.add_argument("--suite", choices=("core", "stdio", "base-state", "mem-scalar", "lock-values"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -409,8 +412,10 @@ def main():
             rows = [row for row in ROWS if row in BASE_STATE]
         elif args.suite == "mem-scalar":
             rows = [row for row in ROWS if row in MEM_SCALAR and (x86 or row in mem_scalar.ROWS)]
+        elif args.suite == "lock-values":
+            rows = list(lock_values.ROWS)
         else:
-            rows = [row for row in ROWS if row not in BASE_STATE | MEM_SCALAR and row != CSTR
+            rows = [row for row in ROWS if row not in BASE_STATE | MEM_SCALAR and row not in lock_values.ROWS and row != CSTR
                     and (row[0] == "velc-stdio") == (args.suite == "stdio")
                     and (row[0] != "velc-mem" or x86)]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
