@@ -12367,7 +12367,6 @@
   {
     "symbols": [
       "__getdelim",
-      "fgetln",
       "getdelim",
       "getline"
     ],
@@ -12376,7 +12375,13 @@
       "stdio::buffer::Buffer::next",
       "stdio::buffer::Buffer::peek",
       "stdio::buffer::Buffer::push_back",
+      "stdio::buffer::Buffer::push_one",
+      "stdio::buffer::Buffer::receive",
+      "stdio::buffer::Buffer::receive_from",
+      "stdio::buffer::Buffer::start_reading",
       "stdio::buffer::Buffer::take",
+      "stdio::buffer::Buffer::window",
+      "stdio::buffer_math::byte_orientation",
       "stdio::lines_math::delimiter_span",
       "stdio::lines_math::spread",
       "stdio::lines_math::equal_bytes",
@@ -12385,11 +12390,54 @@
       "stdio::lines_math::line_admits",
       "stdio::lines_math::line_growth",
       "stdio::reads::enlarge",
-      "stdio::reads::read_delimited"
+      "stdio::reads::read_delimited",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::owner_id",
+      "stdio::streams::memstream::available",
+      "stdio::streams::memstream::storage"
     ],
-    "property": "The shared growing-line path bounds and extends the destination, finds the first delimiter in each admitted window, and handles refill, pushback and termination. The fgetln spill path uses the same growing-line routine.",
+    "property": "The shared growing-line path bounds and extends the destination, finds the first delimiter in each admitted window, and handles refill, pushback and termination conditional on backend return. The anchors include local checks reached during locking, read admission, fixed-memory refill and pending memory-stream flush.",
     "trust": "Caller storage and stream ownership, the allocator and memcpy, and backend refill and EOF/error observations.",
     "remaining": "A contract for each public entry and a proof of the accumulated stream image across refills."
+  },
+  {
+    "symbols": [
+      "fgetln"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "stdio::buffer::Buffer::next",
+      "stdio::buffer::Buffer::peek",
+      "stdio::buffer::Buffer::push_back",
+      "stdio::buffer::Buffer::push_one",
+      "stdio::buffer::Buffer::receive",
+      "stdio::buffer::Buffer::receive_from",
+      "stdio::buffer::Buffer::skip",
+      "stdio::buffer::Buffer::start_reading",
+      "stdio::buffer::Buffer::take",
+      "stdio::buffer::Buffer::window",
+      "stdio::buffer_math::byte_orientation",
+      "stdio::lines_math::delimiter_span",
+      "stdio::lines_math::spread",
+      "stdio::lines_math::equal_bytes",
+      "stdio::lines_math::first_equal",
+      "stdio::lines_math::fresh_equal",
+      "stdio::lines_math::line_admits",
+      "stdio::lines_math::line_growth",
+      "stdio::reads::enlarge",
+      "stdio::reads::read_delimited",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::mark_waiter",
+      "stdio::stream_lock::owner_id",
+      "stdio::streams::memstream::available",
+      "stdio::streams::memstream::storage"
+    ],
+    "property": "On a contiguous newline hit, the bounded scan finds the first newline and the cursor skips the admitted span. Otherwise the spill path uses the shared growing-line routine and its local checks.",
+    "trust": "Caller storage and stream ownership, the lifetime of the returned stream storage, the allocator and memcpy, and backend refill and EOF/error observations.",
+    "remaining": "Prove the public entry, including the returned pointer lifetime and accumulated stream image across refills."
   },
   {
     "symbols": [
