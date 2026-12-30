@@ -452,6 +452,7 @@ int main(int argc, char **argv)
 		rnd(2);
 		if (i % 4 == 3) standard(i, argv[3]);
 		else sequence(i, argv[3]);
+		SAY("done %u\n", i);
 		flush();
 	}
 	return 0;

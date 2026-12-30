@@ -2,7 +2,7 @@
 """Compare random sequences of stream operations with musl.
 
 One object is linked with each library. Sequences run in parallel ranges; a
-range that stops early counts every sequence it did not print as different.
+failed worker or a sequence without its completion record fails the run.
 """
 import argparse
 import collections
@@ -16,10 +16,15 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-def split(text):
+def split(text, first, size):
     out = {}
     for block in text.split("== ")[1:]:
-        out[int(block.split(" ", 1)[0])] = block.splitlines()
+        seed = int(block.split(" ", 1)[0])
+        if seed in out or not block.endswith(f"done {seed}\n"):
+            raise SystemExit(f"duplicate or incomplete sequence {seed}")
+        out[seed] = block.splitlines()[:-1]
+    if out.keys() != set(range(first, first + size)):
+        raise SystemExit(f"wrong sequence range starting at {first}")
     return out
 
 
@@ -63,10 +68,12 @@ def main():
                     code = "timeout"
                 codes[side, code] += 1
                 output.close()
-                results[side].update(split(pathlib.Path(output.name).read_text(errors="backslashreplace")))
+            if codes[side, 0] != a.jobs:
+                raise SystemExit(f"{side} worker failed: {dict(codes)}")
+            for n, (output, _) in enumerate(running):
+                text = pathlib.Path(output.name).read_text(errors="backslashreplace")
+                results[side].update(split(text, a.first + n * size, size))
     total = range(a.first, a.first + size * a.jobs)
-    if len(results["musl"]) != len(total):
-        raise SystemExit(f"musl run incomplete: {dict(codes)}")
     where, shown, different = collections.Counter(), 0, []
     for n in total:
         left, right = results["musl"][n], results["velc"].get(n, ["missing"])
