@@ -70,6 +70,7 @@ tolower toupper toascii
 __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l
 __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
+strlen strnlen strchr strchrnul index memchr strcmp strncmp
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
