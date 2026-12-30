@@ -18,6 +18,14 @@ sequences of tests/aarch64/stdio compare the schedule of the callbacks.
 Reentering the same FILE from its callback is not supported. No pinned
 libc-test driver directly exercises fopencookie.
 
+The cookie backend holds the stream lock while it calls the program and
+applies the result, even when the callback starts the first peer. A callback
+that waits for that peer to lock the same stream can deadlock, just as when
+threads already exist. Exiting the thread from the callback or never returning
+bypasses the normal release. `tests/aarch64/threads/cookie_lock.c` checks
+first creation, creation after a join, recursive ownership and joining a
+nonblocking peer inside the callback on both targets.
+
 The cookie mode scanner shares the verified first-NUL traversal with the
 internal mode-flags helper, but projects only read/write access. It accepts
 r, w, or a first and tolerates suffix bytes; plus enables both directions.
