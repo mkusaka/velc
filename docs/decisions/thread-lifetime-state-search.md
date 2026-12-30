@@ -1,0 +1,31 @@
+# Use Stateright for thread lifetime
+
+## Context
+
+The thread protocol couples several userspace phases with Linux exiting a
+specific generation of a task. The model needs explicit, separately typed
+states for the creator, worker, disposer and kernel, and an executable
+projection for a native caller-owned stack replay.
+
+## Trial
+
+Use Stateright 0.31.0 (MIT), with the registry SHA-256 in `Cargo.lock`.
+Its versioned documentation and `Model`/`Checker` examples describe state
+fingerprints, `Property`, breadth-first checking and discovery paths.
+[`thread-life`](../../verification/protocols/thread-life/README.md) contains
+one transition relation, reachable controls, and a deterministic checked
+projection for the native test. The early-reap control changes only the
+predicate for a waiter to proceed after noticing `EXITED`.
+
+## Decision
+
+Keep a Rust model for this protocol so that phase and action payloads have
+ordinary Rust types and the same `next_state` can check the native replay
+schedule. Stateright uses state fingerprints; it does not automatically
+extract a transition graph from the shipped Rust, and the test observes only
+part of a model trace. The Cargo dependency graph is larger than TLC's runtime
+setup. If build cost pushes the check beyond the CI budget, try a cache or
+run the larger sweep separately before raising the job limit.
+
+Evidence: the changeset adding this decision contains the model, fixture and
+workflow. Runner time and transition counts are to be measured in Actions.
