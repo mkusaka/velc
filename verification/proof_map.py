@@ -751,8 +751,9 @@ def wrong():
         if kind(got := right.verdicts(name, "aarch64")[at]) != want:
             raise SystemExit(f"--test: {name} should be {want}, not {got}")
     for arch in ("aarch64", "x86_64"):
-        for name in ("pthread_mutex_unlock", "mtx_unlock"):
-            if not {"M6", "U3"} <= set(right.verdicts(name, arch)[4].split()):
+        for name, required in (("pthread_mutex_unlock", {"M6", "U3"}), ("mtx_unlock", {"M6", "U3"}),
+                               ("pthread_mutex_destroy", {"C1", "U3"}), ("mtx_destroy", {"C1", "U3"})):
+            if not required <= set(right.verdicts(name, arch)[4].split()):
                 raise SystemExit(f"--test: {name} lost its erased argument assumptions on {arch}")
     for name in ("__gettextdomain", "gai_strerror"):
         if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):
