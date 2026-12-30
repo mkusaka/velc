@@ -341,6 +341,17 @@ test ! -e "$temp/wctype-gap.o"
 grep -Fq 'E0080' "$temp/wctype-gap.log"
 echo 'PASS wide table partition: gap rejected during constant evaluation; no emitted object'
 
+# Reusing a dictionary slot can corrupt earlier rows after their insertion.
+cp -R crates/velc-wctype/src "$temp/wctype-counter"
+sed -i 's/used += 1;/used = 1;/' "$temp/wctype-counter/standalone.rs"
+! cmp -s "$temp/wctype-counter/standalone.rs" crates/velc-wctype/src/standalone.rs
+if velc-with rustc --crate-name velc_wctype --crate-type lib --edition 2024 -C panic=abort --emit=obj \
+   --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$temp/wctype-counter/standalone.rs" \
+   -o "$temp/wctype-counter.o" >"$temp/wctype-counter.log" 2>&1; then exit 1; fi
+test ! -e "$temp/wctype-counter.o"
+grep -Fq 'E0080' "$temp/wctype-counter.log"
+echo 'PASS wide table round trip: counter typo rejected during constant evaluation; no emitted object'
+
 python3 verification/trig32_certificate.py crates/velc-math/src/trig32.rs
 
 python3 verification/trig_certificate.py crates/velc-math/src/trig.rs

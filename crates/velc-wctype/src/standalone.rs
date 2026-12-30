@@ -47,13 +47,28 @@ static PACKED: Table = {
             used += 1;
         }
         ends[i] = (hi << 8) | key as u32;
-        let (m, l, u) = properties[(ends[i] & 255) as usize];
-        assert!(ends[i] >> 8 == hi && m == mask && l == lower && u == upper);
         next = hi + 1;
         i += 1;
     }
     assert!(next == 0x110000);
-    Table { ends, properties }
+
+    // A later insertion could overwrite a shared slot. Decode only the finished table.
+    let packed = Table { ends, properties };
+    i = 0;
+    while i < rows.len() {
+        let (lo, hi, mask, lower, upper) = rows[i];
+        let start = if i == 0 {
+            0
+        } else {
+            (packed.ends[i - 1] >> 8) + 1
+        };
+        let end = packed.ends[i];
+        let (m, l, u) = packed.properties[(end & 255) as usize];
+        assert!(start == lo && end >> 8 == hi);
+        assert!(m == mask && l == lower && u == upper);
+        i += 1;
+    }
+    packed
 };
 
 verus! {
