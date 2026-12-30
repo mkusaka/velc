@@ -11,12 +11,18 @@ Rust 1.100.1. `verus.sh` downloads and checks the official AArch64 Linux
 release of Verus 0.2026.12.27.fb52791 with Z3 4.16.0. `refs.sh` also fetches
 the matching source for the bounded checks.
 
+From the repository root, in Bash:
+
 ```sh
-VERUS=$(tools/aarch64/verus.sh DIR | tail -n 1)
-tools/aarch64/refs.sh REFS                  # pinned musl, libc-test and applications
-tools/aarch64/check.sh WORK REFS VERUS      # build, prove and compare everything
-tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sdk
+WORK="$PWD/target/aarch64"
+REFS="$WORK/refs"
+VERUS=$(tools/aarch64/verus.sh "$WORK/verus")
+tools/aarch64/refs.sh "$REFS"                 # pinned references and proof tools
+tools/aarch64/check.sh "$WORK" "$REFS" "$VERUS"      # all groups
+tools/aarch64/check.sh "$WORK" "$REFS" "$VERUS" build # build and audit only
 ```
+
+Keep these variables in the same shell when running selected groups.
 
 Full CI runs all of this together with `make check` and the applications on x86-64
 (`.github/workflows/ci.yml`). One job builds the SDK; the others audit and test those
@@ -31,14 +37,14 @@ or a commit on main with successful full evidence on a check branch.
     e762ee14a81c002c2f58f17d158e585c4b656ad3d9a33e02585829d05b18bd9a  libc.a
     d6f868e2370b902c1a27ec8fdca044f655f3bbb722ad9f813cab5844646ea305  libc.so
 
-`WORK/sdk` is a prefix with headers, start files, `libc.a`, `libc.so` and a
+`$WORK/sdk` is a prefix with headers, start files, `libc.a`, `libc.so` and a
 compiler driver. `libc.so` is also the dynamic linker.
 
 ```sh
-WORK/sdk/bin/velc-cc hello.c -o hello              # static, the default
-WORK/sdk/bin/velc-cc -static-pie hello.c -o hello
-WORK/sdk/bin/velc-cc -dynamic hello.c -o hello     # interpreter WORK/sdk/lib/libc.so
-WORK/sdk/bin/velc-cc -shared part.c -o libpart.so
+"$WORK/sdk/bin/velc-cc" hello.c -o hello              # static, the default
+"$WORK/sdk/bin/velc-cc" -static-pie hello.c -o hello
+"$WORK/sdk/bin/velc-cc" -dynamic hello.c -o hello     # interpreter: $WORK/sdk/lib/libc.so
+"$WORK/sdk/bin/velc-cc" -shared part.c -o libpart.so
 ```
 
 Do not install `libc.so` as the interpreter of a system.

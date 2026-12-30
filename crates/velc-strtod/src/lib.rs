@@ -1596,6 +1596,38 @@ fn scale_window(low:u128,high:u64)->(r:(u128,u32,bool))
     (w,shift,more)
 }
 
+// The same three-word cut works at the top of a longer coefficient.
+#[inline(never)]
+fn scale_coefficient(d:&[u64],used:usize)->(r:(u128,u32,bool))
+    requires used<=d@.len(),3<=d@.len()<=72
+    ensures ({
+        let i=if used>3 {used as int-3}else{0int};
+        let low=d@[i] as u128 | ((d@[i+1] as u128)<<64);
+        let high=d@[i+2];
+        let shift=(r.1 as int-64*i) as u32;
+        64*i<=r.1<=64*i+64 && (shift==0 <==> high==0) &&
+        (high==0 ==> r.0==low) &&
+        (high!=0 ==> r.0>=0x80000000000000000000000000000000u128 && (r.0>>(128-shift))==high as u128) &&
+        (r.0<<shift) as u128==((low>>shift)<<shift) as u128 &&
+        r.2==(below_word(d@,i) || low!=((low>>shift)<<shift) as u128)
+    })
+{
+    if d.len()<3 || used>d.len() {return (0,0,false);}
+    let i=used.saturating_sub(3);
+    let low=d[i] as u128 | ((d[i+1] as u128)<<64);
+    let (head,shift,more)=scale_window(low,d[i+2]);
+    let skipped=64*i;
+    let sticky=more || (i!=0 && cut_words(d,skipped).1);
+    proof {
+        assert(skipped as int/64==i && skipped as int%64==0);
+        assert(cut_mask(0)==0) by(compute);
+        let word=cut_word(d@,i as int);
+        assert(word&0u64==0) by(bit_vector);
+        assert(sticky==(more || below_word(d@,i as int)));
+    }
+    (head,shift+skipped as u32,sticky)
+}
+
 #[inline(never)]
 fn width_words<const N:usize>(words:&[u64;N],used:usize)->(width:i32)
     requires used<=N,N<=i32::MAX as int/64
@@ -3690,9 +3722,13 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     }
     let min_sub = (f.emin - f.frac as i32) as i64;
     // Suppressed conversions have their own policy for exact integers and flags.
-    if narrow && !a.hex && a.n.n <= 3 && !a.sticky {
-        let low = u128::from(a.n.d[0]) | (u128::from(a.n.d[1]) << 64);
-        let w = scale_window(low, a.n.d[2]);
+    if narrow && !a.hex && !a.sticky {
+        let w = if a.n.n <= 2 {
+            let low = u128::from(a.n.d[0]) | (u128::from(a.n.d[1]) << 64);
+            scale_window(low, 0)
+        } else {
+            scale_coefficient(&a.n.d, a.n.n)
+        };
         let to = super::scaled::Format {
             bits: f.frac as i32 + 1,
             emin: min_sub as i32,

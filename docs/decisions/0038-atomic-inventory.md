@@ -1,4 +1,6 @@
-# Keep atomic-operation evidence in one source-indexed table
+# 0038: Keep atomic-operation evidence in one source-indexed table
+
+**2026-12-31 · Adopted**
 
 `verification/atomics.tsv` gives each written atomic site a stable row. The
 source path is relative to `crates/`. The site number distinguishes repeated

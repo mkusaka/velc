@@ -216,7 +216,8 @@ static-tests: build fallback libc-test-source
 	bash tests/sched-native/check.sh target/velc
 	bash tests/exec-list/check.sh target/velc
 	bash tests/atfork/check.sh target/velc
-	source tools/env.sh; python3 tests/protocol/fork-trace.py "$$MUSL_PREFIX" target/velc
+	source tools/env.sh; python3 tests/protocol/replay.py "$$MUSL_PREFIX" target/velc
+	source tools/env.sh; python3 tests/protocol/condition-trace.py "$$MUSL_PREFIX" target/velc
 	bash tests/perror/check.sh target/velc
 	bash tests/uchar/check.sh target/velc
 	source tools/env.sh; bash tests/same-as-musl/check.sh target/velc "$$MUSL_PREFIX"

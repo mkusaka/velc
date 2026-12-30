@@ -19,6 +19,10 @@ source identity, both full invocation log hashes, and compared object and proof
 inventories; older historical evidence in the tree is not evidence for a newer
 revision. See [reproducing a full run](docs/reproduce-release.md).
 
+Before contributing, read [AGENTS.md](AGENTS.md), the [proof guide](docs/proof-guide.md),
+[implementation policy](docs/implementation-policy.md), [test policy](docs/test-policy.md)
+and [decision index](docs/decisions/README.md).
+
 ## Build and check
 
 Use a native Linux x86-64 glibc host with GCC/G++, GNU binutils, make,

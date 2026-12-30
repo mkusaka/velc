@@ -5172,10 +5172,12 @@
       "strtod::float_parse::norm_int",
       "strtod::float_parse::small_bits",
       "strtod::float_parse::scale_window",
+      "strtod::float_parse::cut_words",
+      "strtod::float_parse::scale_coefficient",
       "strtod::scaled::increment",
       "strtod::scaled::normal_bits"
     ],
-    "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. The scaled path proves the three-word input cut and sticky bit, the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
+    "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. On x86-64 only, the scaled window proves the three-word input cut and the shift and sticky bit for omitted whole words given the active length. The scaled path proves the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
     "remaining": "On x86-64 only, the low-bit walk identifies the least set bit of a nonzero coefficient; AArch64 does not compile it. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },
@@ -8226,9 +8228,12 @@
       "strtod::float_parse::wide_source::wide_prefix",
       "strtod::float_parse::wide_source::wide_exp",
       "strtod::float_parse::wide_source::project_end",
+      "strtod::float_parse::scale_window",
+      "strtod::float_parse::cut_words",
+      "strtod::float_parse::scale_coefficient",
       "strtod::float_parse::up"
     ],
-    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision.",
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision. On x86-64 only, the scaled decimal coefficient cut is checked given the active length.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },

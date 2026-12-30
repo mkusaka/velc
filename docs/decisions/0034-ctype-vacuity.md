@@ -1,4 +1,6 @@
-# Check ctype contracts for vacuity with concrete witnesses
+# 0034: Check ctype contracts for vacuity with concrete witnesses
+
+**2026-12-31 · Adopted**
 
 Verus can accept a body when its precondition is impossible or its postcondition
 says nothing. The existing proof of each ctype body did not test either failure.

@@ -1,4 +1,6 @@
-# Trial: SLEIGH as a second decoder
+# 0047: Trial: SLEIGH as a second decoder
+
+**2026-12-31 · Trial not adopted**
 
 The handwritten decoders check small byte ranges with precise contracts. A
 second decoder could catch mistakes in their interpretation, and a lifter may

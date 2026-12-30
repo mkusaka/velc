@@ -6,10 +6,13 @@
 # toolchain rustup installs. The crates of tools/ledger go to the cache of cargo.
 # What exists is checked against its pin and never updated.
 set -euo pipefail
-test "$(uname -sm)" = 'Linux aarch64'
-mkdir -p "${1:?directory for the references}/apps"
 mode=${2:-all}
 [[ $mode == all || $mode == bounded || $mode == checks ]] || exit 2
+case "$(uname -sm):$mode" in
+    'Linux aarch64:'*|'Linux x86_64:bounded') ;;
+    *) exit 2 ;;
+esac
+mkdir -p "${1:?directory for the references}/apps"
 if [[ $mode != bounded ]]; then
     # The parser of tools/ledger, into the cache of cargo; Cargo.lock has the hashes.
     (cd "$(dirname -- "${BASH_SOURCE[0]}")/../.." && cargo fetch --quiet --locked --manifest-path tools/ledger/Cargo.toml)
@@ -35,8 +38,13 @@ archive() { # FILE URL SHA256
 }
 bounded() {
     pinned verus https://github.com/verus-lang/verus.git fb5279106582f89d3b3124a4650f55c31780443c
-    archive kani.tgz https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-aarch64-unknown-linux-gnu.tar.gz \
-        dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec
+    local arch sha
+    arch=$(uname -m)
+    case $arch in
+        aarch64) sha=dbf9545e7a4d9c0daeb0e66ac095c3d9dd42aeb89acb976ccf942d41ea6925ec ;;
+        x86_64) sha=1e1085ea784c153027bc0160b37fc530efbebad31751158f2a8063684de23e35 ;;
+    esac
+    archive kani.tgz "https://github.com/model-checking/kani/releases/download/kani-0.69.0/kani-0.69.0-$arch-unknown-linux-gnu.tar.gz" "$sha"
     if [[ ! -e kani ]]; then
         mkdir kani.part
         tar xzf kani.tgz -C kani.part --strip-components=1
