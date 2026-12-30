@@ -97,10 +97,17 @@ def query_links(queries):
                   if name not in roots or name not in queries or queries[name] & roots != {name})
 
 
-def names(shown):
-    """The defined and the undefined names in the output of nm."""
-    rows = [line.split() for line in shown.splitlines()]
-    return {r[-1] for r in rows if len(r) > 2}, {r[-1] for r in rows if len(r) == 2}
+def names(path):
+    """The exact defined and undefined names of a file. A name may contain spaces."""
+    return tuple(set(subprocess.run([*NM, kind, "-j", path], check=True, capture_output=True, text=True).stdout.splitlines())
+                 for kind in ("--defined-only", "--undefined-only"))
+
+
+def release_link(name, defined, undefined):
+    """Whether only a dispatcher that can release a listed mutex has the special paths, and has their definition."""
+    if name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}:
+        return any("release_listed" in n for n in defined)
+    return not any("release_listed" in n for n in defined | undefined)
 
 
 def main():
@@ -140,35 +147,36 @@ def main():
             return any(re.search(rf"\({re.escape(library.hooks[hook][0])}[-.][^)]*\): definition of {hook}\b", line) for line in (run.stdout + run.stderr).splitlines())
 
         if not a.wrong:
-            if names("0000000000401000 T one\n                 w two\n                 U three\n") != ({"one"}, {"two", "three"}):
-                bad.append("undefined names were NOT found in the output of nm")
+            if "main" not in names(a.lib / "crt1.o")[1] or "main" not in names(work / "main.o")[0]:
+                bad.append("main was NOT found as undefined in crt1.o and defined in main.o")
+            if release_link("mtx_unlock", {"mtx_unlock"}, {"release_listed"}) or release_link("pthread_create", set(), {"release_listed"}):
+                bad.append("an undefined release path was NOT refused")
 
             def linked(name):
                 exe = work / name
                 subprocess.run([*a.ld.split(), "-static", "-z", "noexecstack", "-o", exe, "-u", name,
                                 a.lib / "crt1.o", work / "main.o", "--start-group", archive, *GCC, "--end-group"], check=True)
-                shown = subprocess.run([*NM, exe], check=True, capture_output=True, text=True).stdout
-                defined, undefined = names(shown)
+                defined, undefined = names(exe)
                 # -u alone can leave the requested symbol undefined.
                 if name not in defined:
                     bad.append(f"no definition of {name} in its link")
                 # A reference is a dependency too, even if it is weak and nothing defines it.
                 for symbol in sorted(undefined & PROBES):
                     bad.append(f"{symbol} is undefined in the link of {name}")
-                return shown
+                return defined, undefined
 
             # The mutex may have been initialized in another process. Only dispatchers
             # that can release it need the special paths, independent of attribute calls.
             for name in ("pthread_create", "pthread_mutex_init", "pthread_mutex_lock", "pthread_mutex_destroy",
                          "pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"):
-                if ("release_listed" in linked(name)) != (name in {"pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"}):
+                if not release_link(name, *linked(name)):
                     bad.append(f"wrong special unlock linkage for {name}")
                 count += 1
 
-            hosts = {name: set(linked(name).split()) for name in (
+            hosts = {name: linked(name)[0] for name in (
                 "getaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
                 "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r")}
-            queries = {name: set(linked(name).split()) for name in ("res_mkquery", "dn_comp")}
+            queries = {name: linked(name)[0] for name in ("res_mkquery", "dn_comp")}
             for links, wrong_links, probes in (
                 (hosts, host_links, HOST_PROBES),
                 (queries, query_links, QUERY_PROBES),
