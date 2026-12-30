@@ -5,7 +5,7 @@
 //! length of the subject.
 use crate::{
     NOMATCH, SPACE,
-    bounds::wins,
+    bounds::{scratch, wins},
     buffer::{Buf, Range},
     chars::{Cursor, Subject},
     matching::{Mode, UNSET},
@@ -68,13 +68,16 @@ pub fn run(
     let states = tnfa.states();
     let width = best.len();
     let best = Cell::from_mut(best).as_slice_of_cells();
-    let rows = states
-        .checked_mul(2)
-        .and_then(|n| n.checked_add(1))
-        .and_then(|n| n.checked_mul(width))
-        .ok_or(SPACE)?;
-    let mut offsets = Buf::filled(rows, UNSET)?;
-    let mut rest: Row<'_> = Cell::from_mut(&mut *offsets).as_slice_of_cells();
+    let (paths, rows) = scratch(states, width).ok_or(SPACE)?;
+    let mut short = [UNSET; 32];
+    let mut offsets;
+    let slots = if let Some(slots) = short.get_mut(..rows) {
+        slots
+    } else {
+        offsets = Buf::filled(rows, UNSET)?;
+        &mut *offsets
+    };
+    let mut rest: Row<'_> = Cell::from_mut(slots).as_slice_of_cells();
     let mut row = || {
         let (row, after) = rest.split_at_checked(width).ok_or(SPACE)?;
         rest = after;
@@ -85,12 +88,20 @@ pub fn run(
         leaving: &[],
         row: spare,
     };
-    let mut both = Buf::filled(2 * states, idle)?;
+    let mut both = Buf::filled(paths, idle)?;
     for path in both.iter_mut() {
         path.row = row()?;
     }
     let (mut paths, mut next) = both.split_at_mut_checked(states).ok_or(SPACE)?;
-    let mut marks = Buf::filled(states, Mark { pos: -1, path: 0 })?;
+    let unset = Mark { pos: -1, path: 0 };
+    let mut local = [unset; 8];
+    let mut large;
+    let marks = if let Some(marks) = local.get_mut(..states) {
+        marks
+    } else {
+        large = Buf::filled(states, unset)?;
+        &mut *large
+    };
     let maximize = &*tnfa.layout.maximize;
     let first_is_least = maximize.first() == Some(&false);
 

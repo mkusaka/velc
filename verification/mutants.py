@@ -1754,6 +1754,8 @@ ROWS = [
     ("netdb", "service.rs", "open_name_errno", "r==13 {2}", "r==14 {2}"),
     ("velc-base", "raw_checks.rs", None, "c:(flags | LARGEFILE) as usize,d:mode as usize",
      "c:(flags | LARGEFILE) as usize,d:0"),
+    ("regex", "bounds.rs", "scratch", "(paths + 1).checked_mul(width)", "paths.checked_mul(width)"),
+    ("regex", "bounds.rs", "scratch", "states > usize::MAX / 2", "states >= usize::MAX / 2"),
     ("regex", "bounds.rs", "char_advance", "Some(p + w as usize)", "Some(p + 1)"),
     ("regex", "bounds.rs", "regex_range", "a <= x && x <= b", "a < x && x <= b"),
     ("regex", "bounds.rs", "gap", "(None, max + 1)", "(None, next)"),
