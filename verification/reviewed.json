@@ -9587,7 +9587,7 @@
     "sha256": "c0c71d5a1f41fada00e84e51c910fc83459ac7b610b3516ea72c8edab0344fd0"
   },
   "verification/real-math/kernel-roundoff.py": {
-    "sha256": "9226b50df1226574ef03d42348b21637711e104c2130efdd40d43c54c3fcee1c"
+    "sha256": "fa657775454923aafb2ba04788266d92428b7ac38069f9489dabcfb1c7e5c256"
   },
   "verification/real-math/powf-real.py": {
     "sha256": "b8e59648519b6b2f4f7f494a9c3a7bcc52d3427b08e68759e2140f9a2ee616d8"

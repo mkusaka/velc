@@ -19,10 +19,10 @@ ROOT = Path(__file__).resolve().parents[2]
 GAPPA_PACKAGE = "gappa_1.4.1-1_arm64.deb"
 GAPPA_SHA256 = "e42d37d450f8b51cec8c586c18b765ae4fd0ecd18383a989d0ee979f5a76e73e"
 SOURCES = {
-    "math/src/logbase.rs": "692f346b39aa2ba47fe7caef390399dcf3a4f23d2e0bb89df7358b3646923d84",
+    "math/src/logbase.rs": "f3f68ea750ff2602dc067975c0eb156077d28ec965754da5053511dbe514141a",
     "math/src/logbase/table.rs": "cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c",
     "math/src/exp.rs": "1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205",
-    "math/src/hyper.rs": "a4b7fe815ba985b158ff43a303dbf1529655e3e900d335a99851e88feb5fd54a",
+    "math/src/hyper.rs": "d923926f25faf4c7385cd5becab2082355980c3e6e8a2ef86a8289b444cd6ca2",
     "math/src/trig.rs": "91f10acb4cbe1f11ecca30848456ad94a3c977a9c14f3f62a2bda5984c56346a",
     "c/src/math.rs": "f6ab9c71d86f88a0cda3123bfffc26290265afe01b250d3b3cb14d508d054319",
     "erf/src/standalone.rs": "f7c7810e05e2549caebde7d300d386be0bc8227a6667ff14660f67bc346c2dc9",
