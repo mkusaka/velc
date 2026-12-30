@@ -23,9 +23,9 @@ mod verified_find;
 #[path = "verified_scan.rs"]
 mod verified_scan;
 
-// The entries here and in the files above make the rights to the arrays out of what
-// their `# Safety` section says, once for each argument, and give them to the verified
-// functions. In all of them nobody else changes an array during the call, and nobody
+// Entries take the rights to the arrays as preconditions or make them from what
+// their `# Safety` section says, once for each argument. In all of them nobody
+// else changes an array during the call, and nobody
 // else uses one that is written. Arrays that are only read may overlap.
 
 // Exact-byte volatile accesses keep LLVM from introducing recursive libc calls

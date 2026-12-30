@@ -1,8 +1,8 @@
 //! The right to use an array of a C caller.
 //!
-//! Verified code cannot make an `Extent`. The C entries, which are not verified, make
-//! one for each array of a call and so state what their caller promises: see I1 in
-//! docs/assumptions.md. Arrays that a call writes have an `Extent` of their own, lent
+//! Verified code cannot make an `Extent`. The scan entries borrow one for each array
+//! as a precondition. Unverified entries make them from the same promise of the caller:
+//! see I1 in docs/assumptions.md. Arrays that a call writes have an `Extent` of their own, lent
 //! mutably, so what was known of the contents ends with a store. Arrays that it only
 //! reads are shared, and may overlap or be the same.
 #[cfg(not(verus_keep_ghost))]
