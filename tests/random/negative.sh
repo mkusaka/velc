@@ -4,9 +4,9 @@ source "$(dirname "$0")/../../tools/env.sh"
 cd "$ROOT"
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
-# The timeout below measures the mutant, not sealing all of its imports.
-python3 tools/crates.py --out target/with-crates --verus "$VERUS_DIR"
 s=crates/velc-random/src/standalone.rs
+# Check the control and seal imports through the same locked wrapper, outside the mutant timeout.
+verus --verify-root --verify-function seed_image --crate-type lib --edition 2024 "$s"
 for unit in seed_image ring_update saved_header; do
     case "$unit" in
       seed_image) sed 's/out\[i\]=next;/out[i]=0;/' "$s" >"$d/mutation.rs" ;;
