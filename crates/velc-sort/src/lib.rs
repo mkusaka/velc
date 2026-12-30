@@ -1476,12 +1476,13 @@ pub unsafe extern "C" fn bsearch(key: K, base: K, n: usize, size: usize, cmp: Co
 }
 
 unsafe extern "C" fn compare_bridge(a: K, b: K, ctx: P) -> i32 {
-    let c = unsafe { *ctx.cast::<Compare>() };
+    // qsort passes the function pointer itself as opaque context.
+    let c = unsafe { core::mem::transmute::<P, Compare>(ctx) };
     unsafe { c(a, b) }
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn qsort(base: P, n: usize, size: usize, cmp: Compare) {
-    let ctx = core::ptr::from_ref(&cmp).cast_mut().cast();
+    let ctx = (cmp as *const c_void).cast_mut();
     unsafe { __qsort_r(base, n, size, compare_bridge, ctx) }
 }
