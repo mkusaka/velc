@@ -402,7 +402,26 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
     proof {src.limits();}
     proof {to.fits();}
     let ghost first=to.all();
-    let (mut used,mut made)=(0,0);
+    let mut used=0;
+    #[cfg(target_arch = "x86_64")]
+    let mut made={
+        let cap=if bytes<room {bytes} else {room};
+        while cap-used>=4
+            invariant reaches(*src,bytes),src.rest().len()<=src.left(),used<=cap,cap<=bytes,cap<=room,
+                used<=src.rest().len(),first==old(to).all(),
+                !COUNTING ==> from+room<=to.all().len()<=usize::MAX,
+                filled(to.all(),first,from as int,if COUNTING {0} else {used as int}),
+            decreases cap-used,
+        {
+            let a=src.item(used);
+            if a==0||a>=128 {break;}
+            if !ascii4::<COUNTING>(to,if COUNTING {0} else {from+used},src,used,Ghost(bytes),a) {break;}
+            used+=4;
+        }
+        used
+    };
+    #[cfg(target_arch = "aarch64")]
+    let mut made=0;
     while used<bytes&&made<room
         invariant reaches(*src,bytes),src.rest().len()<=src.left(),used<=bytes,used<=src.rest().len(),made<=room,made<=used,first==old(to).all(),
             !COUNTING ==> from+room<=to.all().len()<=usize::MAX,filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
@@ -413,14 +432,6 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             break;
         }
         if c<128||!utf {
-            // Do not retry blocks at every ASCII separator in mixed input.
-            #[cfg(target_arch = "x86_64")]
-            if utf&&used==made&&bytes-used>=4&&room-made>=4
-                && ascii4::<COUNTING>(to,if COUNTING {0} else {from+made},src,used,Ghost(bytes),c) {
-                used+=4;
-                made+=4;
-                continue;
-            }
             #[cfg(target_arch = "x86_64")]
             let plain=1;
             #[cfg(target_arch = "aarch64")]
