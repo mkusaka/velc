@@ -304,9 +304,6 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&E
     requires ma.shows(p,a),z(a,usize::MAX)
     ensures searched(a,key,REVERSE,r)
 {
-    if cfg!(target_arch="x86_64") && !REVERSE {
-        return forward(p,key,Tracked(ma),Ghost(a));
-    }
     let mut i=0;
     let mut last=None::<usize>;
     loop
@@ -349,7 +346,10 @@ unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Ext
     ensures exists|found:Option<usize>| #[trigger] placed_at(p,r,found)&&searched(a,key,REVERSE,found)
 {
     proof{ma.place_of();}
-    match unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}{
+    let found=if cfg!(target_arch="x86_64") && !REVERSE {
+        forward(p,key,Tracked(ma),Ghost(a))
+    }else{unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}};
+    match found{
         Some(i)=>{
             proof{inside_array(p,i,ma.image().len() as int);}
             let r=ptr(p,i);
