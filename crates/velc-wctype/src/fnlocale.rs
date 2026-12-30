@@ -103,9 +103,7 @@ enum Key {
     One,
     Star,
     Set,
-}
-fn at(p: &[u8], i: usize) -> u8 {
-    p.get(i).copied().unwrap_or(0)
+    NamedClass,
 }
 verus! {
 spec fn named_open(p: Seq<u8>, i: int) -> bool {
@@ -146,27 +144,43 @@ fn special(p: &[u8], i: usize) -> (r: Option<(u8, usize)>)
     }
     None
 }
+
+spec fn single_class(p: Seq<u8>, n: int) -> bool {
+    &&& 6 <= n <= p.len()
+    &&& p[0] == b'[' && p[2] == b':' && p[n - 1] == b']'
+    &&& named_open(p, 1) && named_end(p, 1, n - 3)
+    &&& forall|j: int| j < n - 3 ==> !#[trigger] named_end(p, 1, j)
 }
-fn set_end(p: &[u8]) -> Option<usize> {
+
+fn set_end(p: &[u8]) -> (r: Option<(usize, bool)>)
+    requires 0 < p.len(), p@[0] == b'[',
+    ensures match r {
+        None => true,
+        Some((n, named)) => 2 <= n <= p.len() && p@[n as int - 1] == b']'
+            && (named ==> single_class(p@, n as int)),
+    },
+{
     let mut i = 1;
-    if matches!(at(p, i), b'!' | b'^') {
-        i += 1;
-    }
-    if at(p, i) == b']' {
-        i += 1;
-    }
-    while i < p.len() {
-        if at(p, i) == b']' {
-            return Some(i + 1);
-        }
-        if at(p, i) == b'[' && matches!(at(p, i + 1), b':' | b'.' | b'=') {
-            let (_, k) = special(p, i)?;
-            i = k + 2;
+    if matches!(at(p, i), b'!' | b'^') { i += 1; }
+    if at(p, i) == b']' { i += 1; }
+    while i < p.len()
+        invariant 1 <= i <= p.len(), p@[0] == b'[',
+        decreases p.len() - i,
+    {
+        let b = *caller::at(p, i);
+        if b == b']' { return Some((i + 1, false)); }
+        if b == b'[' && matches!(at(p, i + 1), b':' | b'.' | b'=') {
+            let (kind, j) = special(p, i)?;
+            if i == 1 && kind == b':' && at(p, j + 2) == b']' {
+                return Some((j + 3, true));
+            }
+            i = j + 2;
         } else {
             i += 1;
         }
     }
     None
+}
 }
 fn token(p: &[u8], flags: i32) -> (Key, usize) {
     let Some(&b) = p.first() else {
@@ -175,7 +189,9 @@ fn token(p: &[u8], flags: i32) -> (Key, usize) {
     match b {
         b'*' => (Key::Star, 1),
         b'?' => (Key::One, 1),
-        b'[' => set_end(p).map_or((Key::Literal(91), 1), |k| (Key::Set, k)),
+        b'[' => set_end(p).map_or((Key::Literal(91), 1), |(n, named)| {
+            (if named { Key::NamedClass } else { Key::Set }, n)
+        }),
         _ => {
             let skip = usize::from(b == b'\\' && flags & NOESC == 0 && p.len() > 1);
             let (c, n) = decode(p.get(skip..).unwrap_or(&[]));
@@ -193,7 +209,7 @@ spec fn padded_byte(p: Seq<u8>, i: int) -> u8 {
 }
 
 #[inline(always)]
-fn class_byte(p: &[u8], i: usize) -> (b: u8)
+fn at(p: &[u8], i: usize) -> (b: u8)
     ensures b == padded_byte(p@, i as int),
 {
     if i < p.len() { *caller::at(p, i) } else { 0 }
@@ -206,10 +222,10 @@ fn class_name(p: &[u8]) -> (name: [u8; 16])
     ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
 {
     let name = [
-        class_byte(p, 0), class_byte(p, 1), class_byte(p, 2), class_byte(p, 3),
-        class_byte(p, 4), class_byte(p, 5), class_byte(p, 6), class_byte(p, 7),
-        class_byte(p, 8), class_byte(p, 9), class_byte(p, 10), class_byte(p, 11),
-        class_byte(p, 12), class_byte(p, 13), class_byte(p, 14), 0,
+        at(p, 0), at(p, 1), at(p, 2), at(p, 3),
+        at(p, 4), at(p, 5), at(p, 6), at(p, 7),
+        at(p, 8), at(p, 9), at(p, 10), at(p, 11),
+        at(p, 12), at(p, 13), at(p, 14), 0,
     ];
     assert forall|i: int| 0 <= i < 16 implies #[trigger] name@[i] == padded_byte(p@, i) by {
         if i == 15 { assert(padded_byte(p@, i) == 0); }
@@ -227,7 +243,10 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
 #[inline(never)]
-fn set(p: &[u8], c: i32, f: i32) -> bool {
+fn set(p: &[u8], c: i32, f: i32, named: bool) -> bool {
+    if named {
+        return class(p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]), c, f);
+    }
     let invert = matches!(at(p, 1), b'!' | b'^');
     let mut i = 1 + usize::from(invert);
     if matches!(at(p, i), b']' | b'-') {
@@ -290,7 +309,7 @@ fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
             Some(r) => r,
             None => w == fold(c, flags),
         },
-        Key::Set => set(p, c, fold(c, flags)),
+        Key::Set | Key::NamedClass => set(p, c, fold(c, flags), k == Key::NamedClass),
         _ => false,
     }
 }
