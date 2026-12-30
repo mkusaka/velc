@@ -31,6 +31,12 @@ static int check(int be,unsigned n){
         const char *r=__mo_lookup(p,at,key);
         if(r!=(const char*)p+expected[i]||errno!=EDOM)return 1;
         if(strncmp(r,"value",5)||strcmp(r+strlen(r)+1,"plural"))return 2;
+        if(i){
+            key[6]='P';key[7]=0;
+            if(__mo_lookup(p,at,key)||errno!=EDOM)return 5;
+            key[5]=0;
+            if(__mo_lookup(p,at,key)||errno!=EDOM)return 6;
+        }
         snprintf(key,sizeof key,"key%03u",i*2+1);
         if(__mo_lookup(p,at,key)||errno!=EDOM)return 3;
     }
