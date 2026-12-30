@@ -527,14 +527,14 @@ impl Args {
 /// Recognize a leading decimal without measuring the rest of the format.
 #[inline(always)]
 fn leading_decimal<S: Source>(c: &mut Item<S>, f: &Text<u8>) -> (r: Option<(Size, usize, usize, u64)>)
-    ensures r.is_none() ==> final(c) == old(c),
+    ensures r.is_none() ==> *final(c) == *old(c),
         r.is_some() ==> ({
-        let (size, n, _, _) = r.unwrap();
-        &&& n <= f.rest().len()
-        &&& f.rest()[0] == 37
-        &&& (n == 2 && size == Size::Int || n == 3 && size == Size::Long && f.rest()[1] == 108)
-        &&& (f.rest()[n - 1] == 100 || f.rest()[n - 1] == 117)
-    }),
+            let (size, n, _, _) = r.unwrap();
+            &&& n <= f.rest().len()
+            &&& f.rest()[0] == 37
+            &&& (n == 2 && size == Size::Int || n == 3 && size == Size::Long && f.rest()[1] == 108)
+            &&& (f.rest()[n - 1] == 100 || f.rest()[n - 1] == 117)
+        }),
 {
     if *f.peek() != 37 { return None; }
     let first = f.char_at(1);

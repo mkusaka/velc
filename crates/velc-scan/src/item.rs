@@ -36,14 +36,16 @@ impl<S:Source> Item<S> {
     pub(super) fn new(source:S)->Self {
         Self{source,width:0,count:0,last:0,ended:false}
     }
+    pub(super) closed spec fn remaining(&self) -> Seq<u8> { self.source.unread() }
+
     /// A whole decimal field in the current window. Leave the source untouched
     /// for the general scanner on refill, missing digits or possible overflow.
     #[inline(always)]
     pub(super) fn decimal_field(&mut self, width: usize) -> (r: Option<(usize, u64)>)
         ensures
-            r.is_none() ==> final(self) == old(self),
-            r.is_some() ==> 0 < r.unwrap().0 <= old(self).source.unread().len()
-                && final(self).source.unread() == old(self).source.unread().skip(r.unwrap().0 as int),
+            r.is_none() ==> *final(self) == *old(self),
+            r.is_some() ==> 0 < r.unwrap().0 <= old(self).remaining().len()
+                && final(self).remaining() == old(self).remaining().skip(r.unwrap().0 as int),
     {
         let bound = self.source.bound();
         let mut i = 0usize;
