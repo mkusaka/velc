@@ -3214,6 +3214,7 @@ X86_64_ROWS = [
     ("velc-math", "decomp80.rs", "frexp_plan", "let s=(se&0x8000)|0x3ffe;", "let s=(se&0x8000)|0x3fff;"),
     # The check of the segments refuses pages of no size, before anything is mapped.
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
+    ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
     ("strtod", "scaled.rs", "normal_bits", "((e+1023) as u64)", "((e+1022) as u64)"),
