@@ -25,8 +25,9 @@ and named intermediate values.
 | `exp`, correction polynomial without the table tail | reduced `r` in [−2⁻⁸, 2⁻⁸] | ≤ 2⁻⁵⁴ |
 | `sincos`, direct sine and zero-tail cosine | each reduced argument in [−½, ½] | ≤ 2⁻⁴⁶ each |
 
-On AArch64 the seven proofs and seven negative controls took 1.847 seconds
-excluding tool installation (run 52857077304). For each graph the negative
+On AArch64 the supported command took 2.196 seconds including the tool fetch,
+verification and extraction (run 52859215538); the earlier preinstalled run
+took 1.847 seconds (52857077304). For each graph the negative
 control asks for error in [1, 2] at the lower endpoint and must be rejected
 without an iteration-limit error. The first trial hit such a limit in its
 control. The final trial requires a complete theorem from Gappa's Coq backend
@@ -46,5 +47,7 @@ establish permission to reuse the corresponding data collection. Revisit if
 upstream identifies the data license. No worst-case list is needed for proving
 the interval roundoff bounds above.
 
-Evidence: failures 52852451302 and 52856091415; passing run 52857077304 at
-`12f6024fec96ea55ff65ec15769c74c3d796f5048e20b60b4c438e5ddb554619`.
+Evidence: failures 52852451302 and 52856091415; first passing run 52857077304;
+self-pinning command in passing run 52859215538 at
+`88d59447053ba0a7869a6c7c0031a254daf76116087db7802ccbf6306a0ebe87`.
+A corrupt-package control under Python `-O` refused before extract or execute.
