@@ -1511,8 +1511,10 @@ crates/velc-thread_sync_extra/src/standalone.rs:name_of:external-body:d2e717acd3
 crates/velc-timezone/src/standalone.rs:__velc_timezone_fork_gate:unsafe-block:4a7bb57a3f	c6420751df	C1	other: reading; the fork code pairs close and reopen; C9 of docs/assumptions.md	none		high	reading	the caller called the closing half before
 crates/velc-mb/src/lib.rs:with_state:unsafe-fn:f3e0094a0a	966f812850	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the state of the call or the word of the function
 crates/velc-mb/src/lib.rs:with_state:unsafe-block:8665d7422f	966f812850	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the state of the call or the word of the function
-crates/velc-mb/src/lib.rs:mbrtowc:unsafe-fn:3cebc789f7	e48ae45ab0	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
-crates/velc-mb/src/lib.rs:mbrtowc:unsafe-block:49aac91b62	e48ae45ab0	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
+crates/velc-mb/src/lib.rs:initial_ascii:unsafe-fn:7cc8d2a7e0	0a0f015498	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the destination is null or has room for one character
+crates/velc-mb/src/lib.rs:initial_ascii:unsafe-block:79aa98b600	0a0f015498	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the destination is null or has room for one character
+crates/velc-mb/src/lib.rs:mbrtowc:unsafe-fn:3cebc789f7	bcb3e4a314	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
+crates/velc-mb/src/lib.rs:mbrtowc:unsafe-block:fb0b258b2a	bcb3e4a314	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
 crates/velc-mb/src/lib.rs:mbrlen:unsafe-fn:4b353a744e	4d324f9433	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
 crates/velc-mb/src/lib.rs:mbrlen:unsafe-block:fc30b15b8d	4d324f9433	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
 crates/velc-mb/src/lib.rs:mbtowc:unsafe-fn:6de5d04afc	325c30870d	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the arrays and the string of the call; every place in them is proven
