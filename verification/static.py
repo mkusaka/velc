@@ -88,7 +88,7 @@ units = {
                  "mentions uncommented from_hosts prepare outcome read_answer from_dns count_dots from_dns_search policy_of "
                  "zeros loopback mapped scope_of common_bits source_for order some_family map lookup look_up"),
         "conf": ("option_digit scope_digit space seek token is_at Lines::open Lines::byte Lines::next Lines::skip_line "
-                 "scope_number literal link_local option keyword configure load ipv4 ipv6 interface"),
+                 "scope_number literal link_local option_at option keyword configure load ipv4 ipv6 interface"),
         "kernel": ("mask unmask publish now milliseconds socket close bind connect send receive send_parts receive_parts "
                    "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
@@ -251,7 +251,7 @@ units = {
         "stdio": ("Spec::read Spec::pad_word Spec::placed Spec::sign Spec::integer Spec::field numbered given_precision double double_parts long_double long_double_parts Spec::float_parts is_float address format word plan write render vsnprintf vsprintf"),
         "stdio::arguments": "Args::copy_from Args::distant fits_pointer fits_wide fits_byte units message save_count",
         "length": "length probe within skip_quiet",
-        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::unread Stream::scan_refill Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
+        "reads": "wider longer moved enlarge take scan_view string_length Stream::next Stream::next_with Stream::unread Stream::scan_refill Stream::output Stream::output_any Stream::by_lines Stream::put_buffered Stream::byte_result Stream::send_byte Stream::put_byte Stream::put_with Stream::flush_pending Stream::put_string Stream::put_line Stream::text add_buffered add_byte read_delimited read_block",
         "stdio::monetary": "mon_width dim flags directive fill",
         "fragments": "leading_group next_group zero_groups aligned_rest hexadecimal",
         "fmtmsg": "boundary word token merge parse route select severity_index failed status",
@@ -261,7 +261,7 @@ units = {
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
                                                "Access::long_double_bits Access::pointer"),
-        "streams": "items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow",
+        "streams": "items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc get_byte get_byte_with __velc_raw_fgetc getc_unlocked byte_guard put_held get_held fputc::shared fgetc_shared fputc putc fgetc getc __overflow",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep write_piece "
@@ -274,7 +274,7 @@ units = {
                                "Fixed::new Fixed::seek Fixed::read Fixed::load Fixed::write Fixed::end "
                                "Growing::new Growing::seek Growing::reserve Growing::advance Growing::write Growing::put Growing::byte"),
         "streams::popen": "endpoints previous_close retry_wait reset_mask",
-        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed",
+        "stream_lock": "attempt contend give_back abandon take_depth remaining_depth owner_id mark_waiter wake_needed tid tid_for Lock::acquire Lock::enter Lock::lower_depth Lock::leave Lock::hold Lock::hold_for Guard::finish elision alone end_elision note_threads",
         "float_fmt": ("round_up fp_slot round_hex hex_shift masked_flags signaling64 stack_alignment80 hex_discard80 rounded80 exponent80 "
                       "Repr::empty Repr::emit Repr::bytes_into Repr::bytes Repr::places Repr::name Repr::hex_text Repr::exponent is_upper hex_digit "
                       "raised carried render_hex wide_signaling_load render_into carried80 render80_into"),
@@ -347,7 +347,7 @@ trust = {
     # The vectors that the kernel puts on the first stack, and the environment of the program.
     ("base", "auxv"): {"Slots", "Pairs", "slots", "pairs", "present", "read_pair"},
     ("base", "environment"): {"Text", "Vector", "string", "environ", "read_byte", "record"},
-    ("lock", "locked"): {"Inside", "new", "open", "if_alone"},
+    ("lock", "locked"): {"Inside", "new", "open", "open_alone"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
     ("thread", "keys"): {"Place", "place", "value", "set_value", "forget"},
@@ -491,6 +491,8 @@ trust = {
                               "no_pointer"},
     ("stdio", "wide_positional"): {"has_dollar"},
     ("stdio", "output_bounds"): {"ExFile"},
+    ("stdio", "streams"): {"file_lock"},
+    ("stdio", "stream_lock"): {"cached_tid", "kernel_tid"},
     # A literal, errno, the statics of functions that C calls not reentrant, and the units of the other methods.
     ("crypt", "common"): {"failed"},
     ("crypt", "des"): {"stored", "store"},
@@ -512,7 +514,8 @@ trust = {
 
 # All functions of velc-lock with a proof, but no `spec fn` and nothing that is trusted.
 LOCKS = (
-    "locked::Held::leave locked::Held::state_mut locked::Locked::enter locked::Locked::enter_leaf seen::bare "
+    "locked::Held::leave locked::Held::state_mut locked::Locked::enter locked::Locked::enter_leaf locked::Locked::if_alone "
+    "threads::Mode::sample threads::Mode::threaded seen::bare "
     "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
     "sleeping::give_back sleeping::park sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
     "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
@@ -626,7 +629,7 @@ crate_words = {
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
-    "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 8},
+    "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 10},
     # the one state of a word that is a lock
     "velc-lock/src/proof.rs": {"verifier::external_body": 2, "assume_new": 2},
     # what a thread has seen, the thread itself, and the atomic operations that say so
@@ -773,7 +776,7 @@ def check_proofs(crate, machine, report):
 
 # `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
-COMERS = {("thread_unit", "release")}
+COMERS = {("thread_unit", "release"), ("stdio", "byte_guard")}
 
 
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
@@ -802,7 +805,7 @@ makers = {
     "velc-scan/src/text.rs": {"claim": 2},
     "velc-stdio/src/sink.rs": {"claim": 1},
     "velc-stdio/src/stream_lock.rs": {"live_marked": 4, "kernel_calls": 1},
-    "velc-stdio/src/streams.rs": {"reopen": 1},
+    "velc-stdio/src/streams.rs": {"comer": 1, "reopen": 1},
     "velc-thread/src/rwlock.rs": {"kernel_calls": 1},
     "velc-sysadmin/src/standalone.rs": {"from_word": 1},
     "velc-thread_unit/src/standalone.rs": {"comer": 2, "from_word": 2},
@@ -917,6 +920,11 @@ def check_file(owner, path, prefix):
             if owner == "intparse":
                 plain = [name for name in funcs if name == "a64l"]
             funcs = [name for _, _, name in pairs] + plain
+        if prefix == "stdio" and path.stem == "streams":
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
+                                r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
+                                r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
         if owner in ("thread_sync_extra", "thread_unit"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*extern "C" fn (pthread_spin_unlock|__velc_equal)\b', source)
         if owner == "spawn":
@@ -967,7 +975,7 @@ def check_file(owner, path, prefix):
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
-            "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
+            "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",

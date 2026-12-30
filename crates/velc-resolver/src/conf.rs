@@ -148,6 +148,7 @@ impl Lines {
     /// The length of the next piece, of at most `buf.len() - 1` bytes and up to a
     /// newline. The text of a line ends at a zero byte. None at the end, and also
     /// for a part of a line in front of an error.
+    #[inline(never)]
     pub(crate) fn next(&mut self, buf: &mut [u8]) -> (r: Option<usize>)
         requires whole(*old(self)), 0 < old(buf).len(),
         ensures whole(*final(self)), final(buf).len() == old(buf).len(),
@@ -155,27 +156,25 @@ impl Lines {
                 && forall|i: int| 0 <= i < n ==> #[trigger] final(buf)@[i] != 0,
     {
         let size = buf.len();
+        // A zero ends the text, but not the part of the line we must consume.
+        let mut end = size;
         let mut used = 0usize;
         while used < size - 1
             invariant used < size == buf.len(), size == old(buf).len(), whole(*self),
+                end == size || end < used && buf@[end as int] == 0,
+                forall|i: int| 0 <= i < used && i < end ==> #[trigger] buf@[i] != 0,
             decreases size - used,
         {
             let Some(b) = self.byte() else {
                 if used == 0 || !self.ended { return None; }
                 break;
             };
+            if b == 0 && end == size { end = used; }
             buf[used] = b;
             used += 1;
             if b == 10 { break; }
         }
-        let mut n = 0usize;
-        while n < used && *at(buf, n) != 0
-            invariant n <= used < buf.len(), forall|i: int| 0 <= i < n ==> #[trigger] buf@[i] != 0,
-            decreases used - n,
-        {
-            n += 1;
-        }
-        Some(n)
+        Some(if end < used { end } else { used })
     }
 
     /// Discard the rest of a line that did not fit. That the file ends is not proved.
@@ -332,24 +331,45 @@ pub(crate) open spec fn sane(c: Conf) -> bool {
     c.count <= 3 && c.attempts <= 10 && c.dots <= 15 && c.timeout <= 60 && c.search@[255] == 0
 }
 
+/// Reject a different initial byte before comparing a whole option name.
+fn option_at(line: &[u8], pos: usize, name: &[u8]) -> (r: bool)
+    requires pos < line.len(),
+    ensures r == found(line@, pos as int, name@),
+{
+    if !name.is_empty() && *at(line, pos) != name[0] {
+        assert(line@[pos as int] != name@[0]);
+        return false;
+    }
+    is_at(line, pos, name)
+}
+
 /// The number after the first `name`, or `old` without one.
+#[inline(never)]
 fn option(line: &[u8], from: usize, name: &[u8], limit: u32, old: u32) -> (r: u32)
     requires from <= line.len(), limit <= 60, old <= limit,
     ensures r <= limit,
+        r != old ==> exists|i: int| from <= i && found(line@, i, name@)
+            && i + name.len() < line.len() && 48 <= line@[i + name.len()] <= 57
+            && forall|j: int| from <= j < i ==> !found(line@, j, name@),
 {
+    // A match needs at least one digit after the name.
+    if name.len() >= line.len() - from { return old; }
+    let last = line.len() - name.len() - 1;
     let mut at = from;
-    while at < line.len() && !is_at(line, at, name)
-        invariant from <= at <= line.len(),
-        decreases line.len() - at,
+    while !option_at(line, at, name)
+        invariant from <= at <= last, last + name.len() + 1 == line.len(), old <= limit,
+            forall|j: int| from <= j < at ==> !found(line@, j, name@),
+        decreases last - at,
     {
+        if at == last { return old; }
         at += 1;
     }
-    if !is_at(line, at, name) { return old; }
     let start = at + name.len();
     let mut i = start;
     let mut value = 0u32;
     while i < line.len() && 48 <= line[i] && line[i] <= 57
         invariant start <= i <= line.len(), value <= limit <= 60,
+            i > start ==> 48 <= line@[start as int] <= 57,
         decreases line.len() - i,
     {
         value = option_digit(value, line[i] - 48, limit);

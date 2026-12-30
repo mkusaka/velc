@@ -1,5 +1,5 @@
 //! Native BSD diagnostic frontends over the existing formatter and stderr.
-use super::{__velc_raw_fputc, __velc_raw_fwrite, ERROR};
+use super::{__velc_raw_fwrite, ERROR, put_byte};
 use core::{ffi::c_void, ptr};
 use vstd::prelude::*;
 
@@ -50,7 +50,7 @@ fn emit(fmt: *const u8, args: *const c_void, reason: bool) {
                     super::perror::perror(ptr::null());
                 }
                 _ => {
-                    __velc_raw_fputc(i32::from(b'\n'), f);
+                    put_byte(f, b'\n');
                 }
             }
         }
