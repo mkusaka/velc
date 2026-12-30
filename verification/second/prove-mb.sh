@@ -32,8 +32,8 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
-    formats)
-        python3 stage-formats.py "$exporter" "$tmp/checked.rs"
+    formats|readers)
+        python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
         "$exporter" ../../crates/velc-regex/src/bounds.rs accum > "$tmp/shipped-fns.rs"
@@ -133,6 +133,12 @@ case $scope in
     formats)
         wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" '#[prusti_contracts::ensures(result.1 =='
         wrong scanf_width_spec 'w == 214748364 && d >= 7' 'w == 214748364 && d >= 8' '#[prusti_contracts::ensures((result == i32::MAX'
+        ;;
+    readers)
+        wrong fnmatch_closing_body 'observed(p,j+1)==93' 'observed(p,j+1)==94' '#[prusti_contracts::ensures(result < p.len()'
+        wrong tz_skip_spec 'else { i+1 })' 'else { i })' '#[prusti_contracts::ensures(result == if i == s.len()'
+        wrong tzif_kind_spec 'result == b[l.ids0+k] as usize' 'result == b[l.ids0+k] as usize + 1' '#[prusti_contracts::ensures(result == b[l.ids0+k]'
+        wrong catalog_records_body 'count<=cap' 'count<cap' '#[prusti_contracts::ensures(result == (start as u128'
         ;;
     regex-digit)
         wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'
