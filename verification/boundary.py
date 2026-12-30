@@ -18,6 +18,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/stdlib.rs": "getsubopt rand_r",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
+    "crates/velc-avl/src/standalone.rs": "tsearch",
     "crates/velc-makeshim/src/standalone.rs": "ctermid",
     "crates/velc-dirfd/src/directory.rs": "dirfd telldir",
     "crates/velc-spawn/src/standalone.rs": (
@@ -44,7 +45,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
-    "crates/velc-string/src/extended.rs": "memmem strstr",
+    "crates/velc-string/src/extended.rs": "memmem strcasestr strstr",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
