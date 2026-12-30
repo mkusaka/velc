@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail closed on a verifier error, partial run, changed trust list or missing core.
 
-usage: check.py VERIFICATION.json | --trust   (--trust: the trust list only)
+usage: check.py VERIFICATION.json | --aarch64 < VERIFICATION.json | --trust (trust list only)
 """
 import json
 from pathlib import Path
@@ -63,7 +63,8 @@ def scan():
 scan()
 if sys.argv[1:] == ["--trust"]:
     raise SystemExit
-data = json.loads(Path(sys.argv[1]).read_text())
+arm = sys.argv[1:] == ["--aarch64"]
+data = json.load(sys.stdin) if arm else json.loads(Path(sys.argv[1]).read_text())
 summary = data["verification-results"]
 if not (summary["success"] and summary["is-verifying-entire-crate"] and
         not summary["encountered-error"] and not summary["encountered-vir-error"] and
@@ -73,7 +74,9 @@ if data["verus"]["commit"] != "fb5279106582f89d3b3124a4650f55c31780443c":
     raise SystemExit(f"unreviewed verifier version: {data['verus']}")
 required = ("transfer::move_bytes", "transfer::forward", "transfer::backward",
             "transfer::window", "fill::set_bytes", "compare::compare_bytes", "compare::difference", "compare::scan64", "compare::decoded",
-            "compare::block", "compare::read_mask64", "compare::first_byte", "compare::last_byte")
+            "compare::block", "compare::first_byte", "compare::last_byte")
+# On Arm read_mask64 is a trusted load, not a verified mask composer.
+required += ("compare::compare_ends", "compare::compare_short") if arm else ("compare::read_mask64",)
 missing = ["velc::memory::" + name for name in required
            if "velc::memory::" + name not in data["func-details"]]
 missing.extend("velc::strings::verified_scan::"+name for name in ("length","compare","find_first","find_last","scan_set","compare_versions")
@@ -95,7 +98,14 @@ for mod, funcs in {
         full=f"velc::strings::{mod}::{func}"
         if full not in data["func-details"]:
             missing.append(full)
+x86_items = {
+    "math::adjacent80": "nan80 step80 rank_after80 plan80",
+    "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
+    "math::selection": "choose64 choose32",
+    "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32",
+}
 for module, items in {
+    **({} if arm else x86_items),
     "extent": "store Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul",
     "strings::compatibility": "index strcoll strcoll_l",
@@ -110,17 +120,13 @@ for module, items in {
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns",
     "ctype::table": "mask case_slot masks cases bias",
-    "math::adjacent80": "nan80 step80 rank_after80 plan80",
-    "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
     "math::logbase": "route64 route32 close2 reduce64 reduce32 reduce_ten64 reduce_ten32",
     "math::inverse": "inv_route inv_head",
     "math::cbrt": "magnitude64 magnitude32 route64 route32 seed64 seed32 upward_grid",
     "math::near": "log_path log_reduce64 log_reduce32 exp_path64 exp_path32 scale64 scale32",
-    "math::selection": "choose64 choose32",
     "math::inverse32": "angle_bits asin_route acos_route truncate_root",
     "math::hypot": "order64 order32 route64 route32 factor64 factor32",
     "math::decomp": "step64 step32 normalize64 normalize32 split_exp64 split_exp32 split_frac64 split_frac32 frexp_value modf_tails modf_middle scaled_remainder low_remainder exact_shift64 logb_top64 logb_top32 logb_bits64 logb_bits32",
-    "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32",
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math::bits": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "given read width reverse fill_byte",

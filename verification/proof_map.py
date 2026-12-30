@@ -61,7 +61,7 @@ COLUMNS = ("function", "arch", "unit", "safety", "result", "termination", "assum
 PROVEN, COMPLETE, FORM = "proven by Verus", "checked completely by Kani", "by form"
 LIMITS, PARTLY, NOT, NONE = "checked within limits by Kani", "partly", "not proven", "not applicable"
 VERDICTS = (PROVEN, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
-ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust", "trusted without a named assumption", "assembly of"
+ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
 # Functions whose contract was read and found to state everything that C says of the
 # result. The script only checks that the function is verified and has an `ensures`.
 WHOLE = set("""
@@ -595,7 +595,7 @@ class Everything:
         if entries & ordinary:
             lacks.append(ENTRY)
         if ordinary - entries:
-            lacks.append(f"{OTHER}: {named(ordinary - entries)}")
+            lacks.append(f"{OTHER} {named(ordinary - entries)}")
         if bare:
             lacks.append(f"{TRUST}: {named(bare)}")
         if lost:

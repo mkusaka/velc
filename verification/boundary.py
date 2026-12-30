@@ -336,6 +336,7 @@ def files():
     selected.update(p.relative_to(ROOT).as_posix() for directory in ("tests/wcsstr-single","tests/usershell","benches/wcsstr-single","benches/first-set-bit") for p in (ROOT/directory).iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/fgets-batch").iterdir() if p.is_file())
     selected.add("verification/stage_sources.sh")
+    selected.add("tests/default-stdio/pty-marker.h")
     selected.update(["tests/aarch64/threads/run.py", "tests/aarch64/threads/cookie_lock.c"])
     selected.update(p.relative_to(ROOT).as_posix() for d in ("bounded", "liveness", "orders", "real-math")
                     for p in (ROOT / "verification" / d).rglob("*")
@@ -444,11 +445,14 @@ def inspect(path, data):
         if kind == "assume_unsupported_attributes":
             first, tail = tail.split("\n", 1)
             if path in ("crates/velc-string/src/lib.rs", "crates/velc-string/src/compatibility.rs", "crates/velc-mem/src/extra.rs"):
+                tail = tail.lstrip()
                 section = re.match(r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 if section:
                     tail = tail[section.end():]
                 decl = DECL.match(tail)
-                name = decl[1] if decl else ""
+                if not decl:
+                    raise ValueError(f"missing scan declaration in {path}")
+                name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
                 attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l") else "no_mangle"

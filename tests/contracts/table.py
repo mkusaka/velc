@@ -13,6 +13,7 @@ these name, directly or not. The predicates of the checks are written by hand, s
 changed digest stops the CI until somebody has compared the two.
 """
 import argparse
+from collections import Counter
 import hashlib
 import pathlib
 import re
@@ -117,6 +118,23 @@ def result(table, types, contracts):
     return "place\ttool\tcheck\tresult\tnote\n" + "".join(f"{p}\tpbt\t{c}\t{r}\t{n}\n" for p, c, r, n in sorted(lines))
 
 
+def mutation_rows(text, exists):
+    """Each unit runs its own checks once, in addition to the named exceptions."""
+    runner = "tests/contracts/run.py"
+    command = f"test\tpython3 {runner} --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200"
+    expected = Counter(f"{u}\t{command} {{unit}}" for u in {c.split('/')[0] for c in exists})
+    sequences = {"execpath": "sequences/exec_no_memory", "search": "sequences/search_refuses"}
+    available = set(exists) | {f"sequences/{n}" for n in re.findall(r"^check!\((\w+),", (HERE / "sequences.rs").read_text(), re.M)}
+    errors = []
+    for unit, checks in (FORWARDS | sequences).items():
+        expected[f"{unit}\t{command} {checks}"] += 1
+        if missing := set(checks.split()) - available:
+            errors.append(f"{unit}: unknown checks {sorted(missing)}")
+    actual = Counter(line for line in text.splitlines() if runner in line and not line.startswith("#"))
+    return errors + [f"{TESTS.name}: expected {expected[row]}, found {actual[row]}: {row}"
+                     for row in sorted(expected.keys() | actual.keys()) if expected[row] != actual[row]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
@@ -152,16 +170,7 @@ def main():
         name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
         errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
-    # Exactly these rows run another unit's checks for forwarded or shared code.
-    rows = TESTS.read_text().splitlines(keepends=True)
-    for unit, checks in FORWARDS.items():
-        row = f"{unit}\ttest\tpython3 tests/contracts/run.py --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200 {checks}\n"
-        if rows.count(row) != 1 or not set(checks.split()) <= exists.keys():
-            errors.append(f"{TESTS.name}: {unit}: does not run {checks} once")
-        rows = ["\n" if r == row else r for r in rows]
-    with_checks, asked = {c.split("/")[0] for c in exists}, set(re.findall(r"^([\w-]+)\ttest\tpython3 tests/contracts/run.py ", "".join(rows), re.M))
-    errors += [f"{u}: has checks, but {TESTS.name} does not run them" for u in sorted(with_checks - asked)]
-    errors += [f"{u}: has no check, but {TESTS.name} asks for them" for u in sorted(asked - with_checks)]
+    errors += mutation_rows(TESTS.read_text(), exists)
     # A row whose places name no program would compare nothing.
     programs = [str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.c") if "aarch64" not in p.relative_to(ROOT).parts
                 and re.search(r"^(?:int|void)\s+main\s*\(|\bint main\s*\(", p.read_text(errors="replace"), re.M)]
