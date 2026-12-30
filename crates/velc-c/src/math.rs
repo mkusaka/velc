@@ -1,7 +1,9 @@
 //! math.h
 use core::ffi::c_char;
 use velc_bytes::scale;
-use vstd::{float::FloatBitsProperties, prelude::*};
+#[cfg(verus_keep_ghost)]
+use vstd::float::FloatBitsProperties;
+use vstd::prelude::*;
 
 #[inline(never)]
 #[unsafe(no_mangle)]

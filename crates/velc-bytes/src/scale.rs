@@ -4,7 +4,9 @@
 use core::arch::asm;
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch::fp::{mul32 as multiply32, mul64 as multiply};
-use vstd::{float::FloatBitsProperties, prelude::*};
+#[cfg(verus_keep_ghost)]
+use vstd::float::FloatBitsProperties;
+use vstd::prelude::*;
 verus! {
 #[inline]
 fn narrow(n:i64)->(r:i32)
