@@ -8,12 +8,16 @@ trial. Source hashes bind the hand-translated operation graphs to their inputs.
 import argparse
 import hashlib
 from pathlib import Path
+import platform
 import re
 import struct
 import subprocess
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+GAPPA_PACKAGE = "gappa_1.4.1-1_arm64.deb"
+GAPPA_SHA256 = "e42d37d450f8b51cec8c586c18b765ae4fd0ecd18383a989d0ee979f5a76e73e"
 SOURCES = {
     "math/src/logbase.rs": "692f346b39aa2ba47fe7caef390399dcf3a4f23d2e0bb89df7358b3646923d84",
     "math/src/logbase/table.rs": "cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c",
@@ -78,7 +82,7 @@ z = rnd(x*x); w = rnd(z*z); v = rnd(z*x);
 r = rnd(rnd(s2+rnd(z*rnd(s3+rnd(z*s4))))+rnd(rnd(z*w)*rnd(s5+rnd(z*s6))));
 out = rnd(x+rnd(v*rnd(s1+rnd(z*r))));
 """
-    coeff = constants(trig, "const C1: f64 =", "0xbda8fae9be8838d4", [f"c{i}" for i in range(1, 6)])
+    coeff = constants(trig, "const C1: f64 =", "const C6:", [f"c{i}" for i in range(1, 6)])
     coeff += constants(trig, "const C6: f64 =", ";", ["c6"])
     yield "sincos-cosine-zero-tail", coeff, "x in [-0.5,0.5]", 46, """
 z = rnd(x*x); w = rnd(z*z);
@@ -119,11 +123,21 @@ def check(gappa, name, coeff, pre, power, code, out):
           f"{time.monotonic()-start:.2f}s", flush=True)
 
 
+def unpack_gappa(package, directory):
+    if hashlib.sha256(package.read_bytes()).hexdigest() != GAPPA_SHA256:
+        raise SystemExit("pinned Gappa package SHA-256 mismatch")
+    subprocess.run(["dpkg-deb", "--extract", str(package), str(directory)], check=True, timeout=15)
+    binary = directory / "usr/bin/gappa"
+    subprocess.run([str(binary), "--version"], check=True, timeout=10)
+    return binary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gappa", default="gappa")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
+    if platform.system() != "Linux" or platform.machine() != "aarch64":
+        parser.error("the pinned Gappa package requires native AArch64 Linux")
     src = {}
     for file, digest in SOURCES.items():
         raw = (ROOT / "crates" / ("velc-" + file)).read_bytes()
@@ -132,12 +146,19 @@ def main():
         src[file] = raw.decode()
     args.out.mkdir(parents=True, exist_ok=True)
     failures = 0
-    for model in models(src):
-        try:
-            check(args.gappa, *model, args.out)
-        except (ValueError, subprocess.TimeoutExpired) as e:
-            print(e, flush=True)
-            failures += 1
+    with tempfile.TemporaryDirectory(prefix="gappa-pinned-") as tmp:
+        directory = Path(tmp)
+        package = directory / GAPPA_PACKAGE
+        subprocess.run(["curl", "-fLsS", "--retry", "2", "--proto", "=https", "--proto-redir", "=https",
+                        f"https://ports.ubuntu.com/ubuntu-ports/pool/universe/g/gappa/{GAPPA_PACKAGE}",
+                        "-o", str(package)], check=True, timeout=30)
+        gappa = unpack_gappa(package, directory / "tool")
+        for model in models(src):
+            try:
+                check(str(gappa), *model, args.out)
+            except (ValueError, subprocess.TimeoutExpired) as e:
+                print(e, flush=True)
+                failures += 1
     return bool(failures)
 
 

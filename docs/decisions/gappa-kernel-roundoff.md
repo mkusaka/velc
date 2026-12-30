@@ -2,14 +2,19 @@
 
 Bit-for-bit comparison against musl can miss an error shared by both libraries.
 We translated selected arithmetic graphs from the shipped Rust into Gappa 1.4.1
-(CeCILL 2.1; used as a separate tool). The runner checks the SHA-256 of the Ubuntu
-package; the script checks the source file hashes and loads the coefficients
-from their exact binary64 encodings. No tool output is linked into the library.
+(CeCILL 2.1; used as a separate tool). On Ubuntu 24.04 AArch64, run
+`python3 verification/real-math/kernel-roundoff.py --out SCRATCH`. It downloads
+`gappa_1.4.1-1_arm64.deb`, checks the package SHA-256, extracts into a fresh
+directory and runs that binary by its explicit path. It needs `curl`,
+`dpkg-deb`, and the package's normal shared libraries; it does not install Gappa
+or run a copy from PATH. The script checks the source file hashes and reads
+exact binary64 coefficients. No tool output is linked into the library.
 
 The error is `rounded evaluation - exact real evaluation of the same graph`.
 Each rounded primitive uses binary64 round-to-nearest, ties-to-even. The intervals
-are real input intervals; they include all binary64 values in them. The modeled
-inputs are *already* reduced inputs or explicitly named intermediate values.
+are real input intervals; they include all binary64 values in them. These are strict subdomains, not claims of full dispatch coverage. Inputs
+are direct inputs (`erf` and the two trig kernels) or already reduced arguments
+and named intermediate values.
 
 | Selected graph | Input domain | Absolute evaluation error |
 |---|---|---:|
