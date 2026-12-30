@@ -696,10 +696,12 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
     let mut p=src.span();
     let ghost most=p.rest().len();
     let ghost start=src.start();
+    assert(super::caller::width::<u8>()==1);
     let mut i=0;
     while COUNTING||i<n
         invariant !COUNTING ==> to.all().len()==n && i<=n && written(to.all(),i as int),
             p.start()==start+most-p.rest().len(),start>0,most==src.rest().len(),start==src.start(),
+            super::caller::width::<u8>()==1,
             i<=most-p.rest().len()<=4*i,most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
         decreases p.rest().len(),
     {
