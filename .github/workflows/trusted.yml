@@ -1,0 +1,33 @@
+name: trusted leaves
+on:
+  push:
+    branches: [main, 'check/**', 'work/pv-kani-*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    name: trusted leaves / ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64, x86_64]
+    runs-on: ${{ matrix.arch == 'aarch64' && (github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm') || (github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Kani and vstd
+        run: tools/aarch64/refs.sh "$RUNNER_TEMP/trusted-refs" bounded
+      - name: Check shipped bodies and reject wrong versions
+        run: |
+          refs=$RUNNER_TEMP/trusted-refs
+          time python3 verification/bounded/trusted/check.py --kani "$refs/kani" \
+            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/trusted" --jobs 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trusted-${{ matrix.arch }}
+          path: ${{ runner.temp }}/trusted/*.log
