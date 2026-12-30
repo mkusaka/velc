@@ -25,8 +25,9 @@ from whether Linux correctly handles the signal frame.
 - **Tradeoff:** there is no second ISA semantics in this check. The decoder and
   instruction effects are handwritten and trusted. On this tiny prefix the
   instruction restrictions do most of the work; the solver independently checks
-  the encoded syscall arguments and explicitly gives a counterexample to the
-  wrong syscall. Unknown instructions or relocations are refused, not skipped.
+  the encoded syscall arguments. The known wrong-number control must return
+  SAT; the harness does not request a model. Unknown instructions or
+  relocations are refused, not skipped.
 - **Revisit:** use a broader validated semantics when many more instructions,
   particularly vector and x87 instructions, would need handwritten effects, or
   if an executable Sail setup for both targets fits the CI budget.

@@ -101,11 +101,19 @@ python3 verification/asm/sigreturn.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.s
 ```
 
 `__velc_sigreturn` is the restorer in `crates/velc-thread/src/signal.rs`.
-The check finds its sized ELF symbol in the archive and the interpreter, rejects
-relocations near the bytes, and checks the SHA-256 of the raw instruction bytes
-(not the formatting or linked addresses in an objdump listing). The bytes are
-then decoded and checked. Do not update the digest to accept a changed routine
-without checking the new instructions and their contract.
+The check finds its sized ELF symbol in the ordinary unstripped archive and
+interpreter. AArch64 requires four-byte instruction alignment and section
+alignment at least four. A DSO entry must lie in the file-backed part of an
+executable `PT_LOAD` with the same file offset as the section. Layout controls
+hold the bytes fixed but change instruction/section alignment, executable
+permission, file-backed coverage or the segment offset. All must fail.
+For relocatable objects the check examines REL/RELA for the function section;
+for a DSO it checks all REL/RELA near the function and refuses packed RELR.
+It checks the SHA-256 of the raw instruction bytes, not the formatting or
+linked addresses in objdump. The bytes are then decoded and checked. Do not
+update the digest to accept a changed routine without checking the new
+instructions and their contract. This does not verify the linker, kernel
+loader or archive member selection.
 
 ### Comparison with musl 1.2.6
 

@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import locate
+from elf import layout_controls, locate
 
 
 SYMBOL = "__velc_sigreturn"
@@ -113,6 +113,10 @@ def main():
     cli.add_argument("files", type=Path, nargs="+")
     cli.add_argument("--z3", default=os.environ.get("VERUS_Z3_PATH", "z3"))
     args = cli.parse_args()
+    try:
+        layout_controls()
+    except (ValueError, struct.error) as error:
+        cli.exit(1, f"ELF layout controls: {error}\n")
     for path in args.files:
         try:
             check(path, args.arch, args.z3)
