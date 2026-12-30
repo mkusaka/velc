@@ -117,9 +117,10 @@ pub uninterp spec fn word_at(address: usize) -> int;
 /// the line if it is there. A wakeup always ends the call. The result is an error or
 /// 0; only 0, EINTR and EAGAIN may follow a wakeup.
 ///
-/// Nobody asks to sleep while a word is 0. An exchange that takes a 0 needs no release
-/// (`ready` in `seen.rs`), and then the kernel may still find the 0 when it is over.
-/// The function is generic so that no erased part of its contract gets into the object.
+/// A zero wait is allowed only for an explicit caller whose word has no delayed
+/// writes. An acquire-only exchange can otherwise leave a zero visible to the
+/// kernel even after the exchange (`ready` in `seen.rs`). The function is generic
+/// so that no erased part of its contract gets into the object.
 ///
 /// `kernel_wake` is FUTEX_WAKE. The kernel uses the address as a name only: the
 /// memory may be gone already. There are never more threads than `n` can count.
@@ -133,7 +134,7 @@ pub uninterp spec fn word_at(address: usize) -> int;
 #[macro_export]
 macro_rules! kernel_calls {
     ($module:ident, $atomic:ident, $value:ident;
-     wait($a:ident, $op:ident, $seen:ident, $time:ident) if $can:expr => $wait:block
+     wait($a:ident, $op:ident, $seen:ident, $time:ident) if $can:expr $(, allow_zero = $zero:literal)? => $wait:block
      wake($at:ident: $place:ty => $id:path, $act:ident, $n:ident) if $given:expr => $wake:block) => {
         #[cfg(not(verus_keep_ghost))]
         #[inline(always)]
@@ -149,7 +150,9 @@ macro_rules! kernel_calls {
                 (now: (Permission, Queue, Ticket)) -> (next: Result<
                     (Permission, Queue, Ghost<End>), (Permission, Queue, Ticket, vstd::invariant::OpenInvariantCredit)>),
                 requires
-                    now.0.id() == $module::id($a), now.1@.at == now.0.id(), now.2.id() == _ticket@, $seen != 0,
+                    now.0.id() == $module::id($a), now.1@.at == now.0.id(), now.2.id() == _ticket@,
+                    // A zero wait cannot race a delayed store from an acquire-only exchange.
+                    $seen != 0 $(|| $zero && now.0.relaxed().is_empty())?,
                     $op == now.1@.flag + 265 || ($op == now.1@.flag && $time@.addr == 0), $can,
                 ensures
                     match next {
