@@ -1664,7 +1664,7 @@ crates/velc-scan/src/real.rs:long_double:unsafe-block:4fc034673b	b96af7b0e0	B	ot
 crates/velc-scan/src/real.rs:narrower:unsafe-block:d71df42c32	3c4e213350	B	other: reading; no contract crosses a C symbol	none		high	reading	the unit strtod gets a live slice with its length, or the whole ring, and one result object
 crates/velc-scan/src/real.rs:long:no-decreases:d1f3b82cdb	d1f3b82cdb	C2	boundary: the stream or the string of the C caller, which may have no end	stream data		high	reading	each round takes a character
 crates/velc-scan/src/real.rs:zeros:no-decreases:7fd0cc1bc4	7fd0cc1bc4	C2	boundary: the stream or the string of the C caller, which may have no end	stream data		high	reading	each round takes a character
-crates/velc-scan/src/real.rs:lex:no-decreases:e98792a910	e98792a910	C2	boundary: the stream or the string of the C caller, which may have no end	stream data		high	reading	each round takes a character
+crates/velc-scan/src/real.rs:lex:no-decreases:efd4d8d460	efd4d8d460	C2	boundary: the stream or the string of the C caller, which may have no end	stream data		high	reading	each round takes a character
 crates/velc-scan/src/text.rs:Block:external-body:37b08fa795	-	D	boundary: malloc	none		high	reading	the only right to one block of malloc, with the size and the old contents that realloc promises
 crates/velc-scan/src/text.rs:enlarge:external-body:6bec1efb0e	6bec1efb0e	D	boundary: malloc	none		high	reading	the only right to one block of malloc, with the size and the old contents that realloc promises
 crates/velc-scan/src/text.rs:enlarge:unsafe-block:6135b9ab22	6bec1efb0e	D	boundary: malloc	none		high	reading	the only right to one block of malloc, with the size and the old contents that realloc promises

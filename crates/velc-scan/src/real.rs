@@ -71,17 +71,39 @@ fn scale(point:i64,exponent:i64,kept:usize,hex:bool)->(r:i32)
     else if e< -(SCALE_LIMIT as i128){-SCALE_LIMIT}
     else{e as i32}
 }
-fn scale_text(e:i32)->(r:(u8,[u8;7]))
+spec fn scale_value(d:Seq<u8>)->int
+    recommends d.len()==7
+{
+    (d[0]-48)*1000000+(d[1]-48)*100000+(d[2]-48)*10000
+        +(d[3]-48)*1000+(d[4]-48)*100+(d[5]-48)*10+(d[6]-48)
+}
+/// Write only the significant suffix and return where it begins.
+fn scale_text(e:i32)->(r:(u8,[u8;7],usize))
     requires -SCALE_LIMIT<=e<=SCALE_LIMIT
     ensures r.0==if e<0{45u8}else{43u8},
         forall|i:int| 0<=i<7 ==> 48<=#[trigger] r.1@[i]<=57,
-        (if e<0{-e}else{e as int})==(r.1@[0]-48)*1000000+(r.1@[1]-48)*100000+(r.1@[2]-48)*10000
-            +(r.1@[3]-48)*1000+(r.1@[4]-48)*100+(r.1@[5]-48)*10+(r.1@[6]-48)
+        (if e<0{-e}else{e as int})==scale_value(r.1@),
+        r.2<=7, r.2<7 ==> r.1@[r.2 as int]!=48,
+        forall|i:int| 0<=i<r.2 ==> #[trigger] r.1@[i]==48,
 {
-    let v=(if e<0{-e}else{e}) as u32;
-    let a=v/10;let b=a/10;let c=b/10;let d=c/10;let f=d/10;let g=f/10;
-    (if e<0{45}else{43},[48+g as u8,48+(f%10) as u8,48+(d%10) as u8,48+(c%10) as u8,
-        48+(b%10) as u8,48+(a%10) as u8,48+(v%10) as u8])
+    let mut v=(if e<0{-e}else{e}) as u32;
+    let mut digits=[48u8;7];
+    let mut i=7usize;
+    while i>0 && v!=0
+        invariant i<=7, i<7 && v==0 ==> digits@[i as int]!=48,
+            forall|j:int| 0<=j<i ==> #[trigger] digits@[j]==48,
+            forall|j:int| 0<=j<7 ==> 48<=#[trigger] digits@[j]<=57,
+            (if e<0{-e}else{e as int})==scale_value(digits@)+
+                (if i==7 {v as int} else if i==6 {v*10} else if i==5 {v*100}
+                 else if i==4 {v*1000} else if i==3 {v*10000} else if i==2 {v*100000}
+                 else if i==1 {v*1000000} else {v*10000000}),
+        decreases i
+    {
+        i-=1;
+        digits[i]=48+(v%10) as u8;
+        v/=10;
+    }
+    (if e<0{45}else{43},digits,i)
 }
 
 spec fn ten(n:int)->int
@@ -450,14 +472,9 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
     }
     let scale=scale(point,e,kept,hex);
     if scale!=0 {
-        let (sign,digits)=scale_text(scale);
+        let (sign,digits,mut i)=scale_text(scale);
         out.push(mark);
         out.push(sign);
-        let mut i=0;
-        while i<7&&digits[i]==48
-            invariant i<=7
-            decreases 7-i
-        {i+=1;}
         while i<7
             invariant out.wf(),i<=7,out.len+7-i<=DIGITS+EXTRA
             decreases 7-i
