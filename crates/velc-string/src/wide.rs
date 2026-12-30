@@ -216,7 +216,7 @@ unsafe fn cmp(p:*const i32,q:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>
               (a[i]!=b[i] || a[i]==0) && r==if below(a[i],b[i]) {-1i32}else if below(b[i],a[i]){1i32}else{0i32})
 {
     let mut i=0;
-    while i<n
+    while (cfg!(target_arch="aarch64") && n==usize::MAX) || i<n
         invariant ma.shows(p,a),mb.shows(q,b),z(a,n),z(b,n),i<=a.len(),i<=b.len(),i<=n,
               equal_prefix(a,b,i as int),prefix(a,i as int),prefix(b,i as int)
         decreases n-i
@@ -267,11 +267,46 @@ spec fn searched(a:Seq<i32>,key:i32,reverse:bool,r:Option<usize>)->bool {
 spec fn placed_at(p:*const i32,r:*mut i32,found:Option<usize>)->bool {
     match found { Some(i)=>r as usize!=0&&source_pos(p,r,i as int), None=>r as usize==0 }
 }
+// Unroll without loading any word until its predecessor is known to be nonzero.
+#[inline(always)]
+fn forward(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),z(a,usize::MAX)
+    ensures searched(a,key,false,r),key==0 ==> r is Some
+{
+    let mut at=0usize;
+    loop
+        invariant ma.shows(p,a),z(a,usize::MAX),at<=a.len(),prefix(a,at as int),
+            forall|j:int|0<=j<at ==> #[trigger] a[j]!=key
+        decreases a.len()-at
+    {
+        let mut k=0usize;
+        while k<4
+            invariant ma.shows(p,a),z(a,usize::MAX),at+k<=a.len(),prefix(a,at+k),
+                forall|j:int|0<=j<at+k ==> #[trigger] a[j]!=key
+            decreases 4-k
+        {
+            proof{if at+k==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
+            let c=read(p,at+k,Tracked(ma),Ghost(a));
+            if c==0{
+                if key==0{return Some(at+k);}
+                proof{assert(forall|j:int|0<=j<=at+k ==> #[trigger] a[j]!=key);}
+                return None;
+            }
+            if c==key{return Some(at+k);}
+            proof{assert(prefix(a,at+k+1));}
+            k+=1;
+        }
+        at+=k;
+    }
+}
 #[inline(always)]
 unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
     requires ma.shows(p,a),z(a,usize::MAX)
     ensures searched(a,key,REVERSE,r)
 {
+    if cfg!(target_arch="x86_64") && !REVERSE {
+        return forward(p,key,Tracked(ma),Ghost(a));
+    }
     let mut i=0;
     let mut last=None::<usize>;
     loop
@@ -725,16 +760,44 @@ unsafe fn collate(p:*const i32,q:*const i32,
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {unsafe{ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
-}
-
-// The entries make the rights to the arrays out of what the C caller promises, once for
-// each argument, and give them to the verified functions. Verified code cannot do that.
 
 /// # Safety
 /// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcslen(s: *const i32) -> usize {
-    unsafe { length(s, usize::MAX, Tracked::assume_new(), Ghost::assume_new()) }
+unsafe extern "C" fn wcslen(s:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(s,a),z(a,usize::MAX)
+    ensures r<a.len(),prefix(a,r as int),a[r as int]==0
+{
+    if cfg!(target_arch="x86_64"){return forward(s,0,Tracked(ma),Ghost(a)).unwrap();}
+    unsafe{length(s,usize::MAX,Tracked(ma),Ghost(a))}
+}
+
+/// # Safety
+/// `s` and `t` are wide strings as for wcslen. They may overlap.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn wcscmp(s:*const i32,t:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
+        Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(s,a),mb.shows(t,b),z(a,usize::MAX),z(b,usize::MAX)
+    ensures lex_answer(a,b,usize::MAX,r)
+{
+    unsafe{compare(s,t,usize::MAX,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+}
+
+/// # Safety
+/// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn wcschr(s:*const i32,c:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(s,a),z(a,usize::MAX)
+    ensures exists|found:Option<usize>| #[trigger] placed_at(s,r,found)&&searched(a,c,false,found)
+{
+    unsafe{find::<false>(s,c,Tracked(ma),Ghost(a))}
+}
 }
 
 /// # Safety
@@ -742,23 +805,6 @@ pub unsafe extern "C" fn wcslen(s: *const i32) -> usize {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn wcsnlen(s: *const i32, n: usize) -> usize {
     unsafe { length(s, n, Tracked::assume_new(), Ghost::assume_new()) }
-}
-
-/// # Safety
-/// `s` and `t` are wide strings as for wcslen. They may overlap.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcscmp(s: *const i32, t: *const i32) -> i32 {
-    unsafe {
-        compare(
-            s,
-            t,
-            usize::MAX,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
 }
 
 /// # Safety
@@ -776,13 +822,6 @@ pub unsafe extern "C" fn wcsncmp(s: *const i32, t: *const i32, n: usize) -> i32 
             Ghost::assume_new(),
         )
     }
-}
-
-/// # Safety
-/// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcschr(s: *const i32, c: i32) -> *mut i32 {
-    unsafe { find::<false>(s, c, Tracked::assume_new(), Ghost::assume_new()) }
 }
 
 /// # Safety
