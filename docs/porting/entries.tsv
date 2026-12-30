@@ -705,7 +705,7 @@ __velc_scan_float	x86_64	strtod	code	-	velc_strtod::float_parse::conversion::<[u
 __velc_scan_float80	aarch64	strtod	code	-	velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>
 __velc_scan_float80	x86_64	strtod	code	-	__errno_location feraiseexcept velc_strtod::float_parse::binary80::convert80
 __velc_scan_limbs	aarch64	strtod	code	-	<velc_strtod::soft::Qascore::ops::arith::Mul>::mul __errno_location velc_strtod::floatscan::round
-__velc_scan_limbs	x86_64	strtod	code	-	__errno_location __velc_dec80_stage feraiseexcept
+__velc_scan_limbs	x86_64	strtod	code	-	__errno_location feraiseexcept velc_strtod::float_parse::binary80::far velc_strtod::float_parse::binary80::native_dec_parts
 __velc_scan_refill	aarch64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
 __velc_scan_refill	x86_64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
 __velc_scan_wide_number	aarch64	scan	code	-	<velc_scan::scanner::Reader>::refill __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock velc_scan::scanner::number::<velc_scan::scanner::Reader>

@@ -21,6 +21,11 @@ for f,b,frac in [('f', 'I',23),('d','Q',52)]:
         x=(lo+hi)/2
         for delta in (Q(0),Q(1,10**1300),-Q(1,10**1300)):
             for sign in ('','-'):out.add(sign+decimal(x+delta))
+# Force the multiword ratio on both sides of the 27-power block boundaries.
+for exponent in (26,27,28,53,54,55,215,216,217):
+    for sign in ('','-'):
+        for scale in (exponent,-exponent):
+            out.add(sign+'9'*65+'e'+str(scale))
 # Sweep distances in ulps around the first subnormal half-way boundaries.
 for precision,emin in ((32,-149),(64,-1074)):
     unit=Q(2)**emin

@@ -15,17 +15,22 @@ derives their capacity and first-step quotient bounds, and computes the
 exact normalized integer quotient and residual cell passed to the
 unchanged x87 transport. The composition theorem refers directly to
 the accepted source window's decimal digit value and signed exponent.
-No projected read can take a machine bounds panic. Inf, NaN, hex,
-out-of-scope decimals, and the alternate IEC route retain the previous
-paths. This theorem does not cover raw C pointer validity, the bounded
+No projected read can take a machine bounds panic. Inf, NaN and hex
+use the bounded reader at every length under the compatibility policy.
+Its 24 words cover the 300 retained hexadecimal digits. Decimal input
+outside the plan still uses the original digit span and workspace. This theorem does not cover raw C pointer validity, the bounded
 large-decimal workspace, or the floating instruction/flag semantics.
 
-The new paired fixture covers signed, incomplete and oversized
+The paired fixture covers signed, incomplete and oversized
 exponents, dispatch boundaries, and both input widths across all
-four rounding modes. Its 128 records, the existing 704 width cases,
-5600 decimal and 17280 hex records, and 26880 strict binary80
-scanf records match the pinned reference in static and the same PIE.
-Protected 16 KiB strict scan stacks pass. Prior and candidate
-new-fixture bytes match. The old actual lost-negative-exponent mutant
+four rounding modes. The shared non-decimal reader is exercised with
+special values, incomplete hex input and a hex tail just above a tie at
+99, 100 and 101 input units. The gate compares all 184 records against
+the pinned reference in static links and the same PIE.
+
+The original 128 records, 704 width cases, 5600 decimal and 17280 hex
+records, and 26880 strict binary80 scanf records matched the reference.
+Protected 16 KiB strict scan stacks passed. Prior and candidate
+fixture bytes matched. The old actual lost-negative-exponent mutant
 passed 192 proofs but changed 32/128 native records. The new proof
 rejects it and independently rejects dropping the fractional scale.
