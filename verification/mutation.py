@@ -649,7 +649,7 @@ def limits():
     resource.setrlimit(resource.RLIMIT_FSIZE, (5 << 30, 5 << 30))
 
 
-def quiet(command, limit):
+def quiet(command, limit, tail=600):
     """Exit status, or `timeout`, and the end of the output."""
     with tempfile.TemporaryFile() as out:
         run = subprocess.Popen(["bash", "-c", command], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
@@ -663,7 +663,7 @@ def quiet(command, limit):
         except ProcessLookupError:
             pass
         run.wait()
-        out.seek(max(0, out.seek(0, 2) - 600))
+        out.seek(max(0, out.seek(0, 2) - tail))
         return code, out.read().decode(errors="replace")
 
 
@@ -941,7 +941,7 @@ def test(args):
     moved["execpath"] = [("contracts", "sequences/exec_no_memory")]
     moved["search"] = [("contracts", "sequences/search_refuses")]
     for name, required in moved.items():
-        selected = [command.split() for kind, command in tests(name) if kind == "test"]
+        selected = [command.split() for kind, command in tests(name) if kind == "test" and "#" not in command]
         if missing := [(runner, names) for runner, names in required if not any(
                 words[:2] == ["python3", f"tests/{runner}/run.py"] and set(names.split()) <= set(words[2:]) for words in selected)]:
             print(f"wrong: {name} lost tests: {sorted(missing)}")
@@ -1008,14 +1008,13 @@ def relink_one(args, name, file, line, replacement, runner):
         print(*args.problems, f"the right {name}: {right}, the wrong one: {found}", sep="\n")
         if args.problems or right or found not in bench.names.values():
             return 1
-        if name == "velc-math":
-            # A compiler or linker failure in the runner also gives a nonzero exit.
-            command, = bench.commands
-            code, text = bench.quiet(command, bench.limit[command])
-            print(text)
-            if code != 1 or not re.search(r"^csqrt: [1-9]\d* of \d+ blocks differ$", text, re.M):
-                return 1
-        return 0
+        # A compiler or linker failure in either runner also gives a nonzero exit.
+        command, = bench.commands
+        code, text = quiet(command, bench.limit[command], tail=4096)
+        print(text)
+        diagnostic = (r"^csqrt: [1-9]\d* of \d+ blocks differ$" if name == "velc-math" else
+                      r"^FAIL a late import behind RELRO: velc ")
+        return code != 1 or not re.search(diagnostic, text, re.M)
     finally:
         unit.close()
 
