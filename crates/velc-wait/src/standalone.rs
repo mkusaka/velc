@@ -291,11 +291,16 @@ fn tid() -> u32 {
     if let Some(me) = local_owner(cached) {
         me
     } else {
-        raw(186, 0, 0, 0, 0, 0, 0) as u32
+        uncached_tid()
     }
 }
+#[cold]
+#[inline(never)]
+fn uncached_tid() -> u32 {
+    raw(186, 0, 0, 0, 0, 0, 0) as u32
+}
 // A call from a method of a trait would make these two symbols of the archive.
-#[inline]
+#[inline(never)]
 fn wait_word(a: &AtomicU32, val: u32, ts: *const Timespec, clock: u32, shared: bool) -> i32 {
     wait_with(raw, a, val, ts, clock, shared)
 }
@@ -447,6 +452,19 @@ pub extern "C" fn pthread_mutex_destroy(m: &Mutex) -> (r: i32)
     0
 }
 
+/// The private normal kind needs no owner list. Pass the same witness on for every other kind.
+#[inline(always)]
+fn acquire_private(m: &Mutex, try_only: bool, comer: Tracked<Comer>) -> (r: Result<i32, Tracked<Comer>>)
+    requires came(comer@),
+    ensures r is Ok <==> m.kind == 0, r is Err ==> r->Err_0@ == comer@,
+{
+    if m.kind == 0 {
+        Ok(normal::lock(m, try_only, ptr::null(), comer))
+    } else {
+        Err(comer)
+    }
+}
+
 enum Acquisition { Invalid(i32), Plain(i32), Robust, Inheriting, Both }
 
 /// Check the kind before entering the proven core. The special acquisitions
@@ -468,21 +486,31 @@ fn acquire_plain(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<
         return Acquisition::Invalid(status);
     }
     assert(kind & 12 == 0 || kind & 12 == 4 || kind & 12 == 8 || kind & 12 == 12) by (bit_vector);
-    match kind & 12 {
-        12 => Acquisition::Both,
-        4 => Acquisition::Robust,
-        8 => Acquisition::Inheriting,
-        _ => Acquisition::Plain(normal::lock(m, try_only, ts, comer)),
+    if kind & 4 != 0 {
+        if kind & 8 != 0 { Acquisition::Both } else { Acquisition::Robust }
+    } else if kind & 8 != 0 {
+        Acquisition::Inheriting
+    } else {
+        Acquisition::Plain(normal::lock(m, try_only, ts, comer))
     }
 }
 }
 
+#[inline(always)]
+fn lock_entry(m: &Mutex, try_only: bool, comer: Tracked<Comer>) -> i32 {
+    match acquire_private(m, try_only, comer) {
+        Ok(code) => code,
+        Err(rest) => mutex_lock(m, try_only, ptr::null(), rest),
+    }
+}
+
+#[cold]
+#[inline(never)]
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 {
     let kind = m.kind;
     let e = match acquire_plain(m, try_only, ts, comer) {
         Acquisition::Invalid(status) => return status,
-        Acquisition::Both => return robust::lock_inheriting(m, try_only, ts),
-        Acquisition::Robust => return robust::lock(m, try_only, ts),
+        Acquisition::Both | Acquisition::Robust => return robust::lock(m, try_only, ts),
         Acquisition::Inheriting => pi::lock(m, try_only, ts),
         Acquisition::Plain(code) => code,
     };
@@ -493,7 +521,7 @@ fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Com
 }
 verus! {
 /// Unlocks a robust mutex or one that inherits priorities.
-#[inline(never)]
+#[inline(always)]
 fn unlock_special(m: &Mutex, Tracked(body): Tracked<&mut Body>) -> i32
     requires (m.kind & !140u32) <= 2, m.kind & 12 != 0, able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
@@ -541,21 +569,22 @@ fn unlock_any(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&mu
 
 /// For a caller in this library, with the promise of a caller from C that it owns
 /// the mutex.
-#[inline(never)]
+#[inline(always)]
 fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, Tracked(body): Tracked<&mut Body>) -> i32
     requires normal::plain(m) ==> normal::holds(held@, old(body).eyes, m), able(*old(body)),
     ensures able(*final(body)), wider(old(body).eyes, final(body).eyes),
 {
-    unlock_any(m, held, Tracked(body))
+    normal::finish(normal::Slow::Other(m, held), Tracked(body)).0
 }
 
 /// The same for callers without a proof: an entry from C, and one that goes on.
 #[inline(always)]
-fn unlock_and_end(m: &Mutex, held: Tracked<normal::Held>, Tracked(comer): Tracked<Comer>) -> i32
+fn unlock_and_end(m: &Mutex, held: Tracked<normal::Held>, Tracked(comer): Tracked<Comer>) -> (r: i32)
     requires normal::plain(m) ==> normal::holds(held@, comer.body.eyes, m), came(comer),
+    ensures m.kind == 0 ==> r == 0,
 {
     let tracked mut body = comer.body;
-    unlock_any(m, held, Tracked(&mut body))
+    normal::unlock_entry(m, held, Tracked(&mut body))
 }
 
 #[inline(always)]
@@ -575,7 +604,7 @@ fn unlock_and_stay(m: &Mutex, held: Tracked<normal::Held>, Tracked(comer): Track
 pub unsafe extern "C" fn __pthread_mutex_lock(p: *mut Mutex) -> i32 {
     // SAFETY: the promise of the caller, and once in this call from C.
     let (m, comer) = unsafe { (&*p, seen::comer()) };
-    mutex_lock(m, false, ptr::null(), comer)
+    lock_entry(m, false, comer)
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -583,7 +612,7 @@ pub unsafe extern "C" fn __pthread_mutex_lock(p: *mut Mutex) -> i32 {
 pub unsafe extern "C" fn __pthread_mutex_trylock(p: *mut Mutex) -> i32 {
     // SAFETY: as in `__pthread_mutex_lock`.
     let (m, comer) = unsafe { (&*p, seen::comer()) };
-    mutex_lock(m, true, ptr::null(), comer)
+    lock_entry(m, true, comer)
 }
 #[unsafe(no_mangle)]
 /// # Safety
@@ -606,8 +635,9 @@ verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.__pthread_mutex_unlock")]
-extern "C" fn __pthread_mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, comer: Tracked<Comer>) -> i32
+extern "C" fn __pthread_mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, comer: Tracked<Comer>) -> (r: i32)
     requires came(comer@), normal::plain(m) ==> normal::holds(held@, comer@.body.eyes, m),
+    ensures m.kind == 0 ==> r == 0,
 {
     unlock_and_end(m, held, comer)
 }

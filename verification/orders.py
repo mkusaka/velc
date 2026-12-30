@@ -232,7 +232,8 @@ pub struct Mutex { kind: u32, held: AtomicU32, waiters: AtomicU32, recurse: Atom
 fn new_mutex() -> Mutex { Mutex { kind: 0, held: AtomicU32::new(0), waiters: AtomicU32::new(0), recurse: AtomicU32::new(0) } }
 fn tid() -> u32 { unreachable!("only for other kinds") }
 fn mutex_lock(m: &Mutex, try_only: bool, ts: *const Timespec, comer: Tracked<Comer>) -> i32 { normal::lock(m, try_only, ts, comer) }
-fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, held, body)) }
+fn unlock_any(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::keeps(m, Tracked::assume_new()).unwrap_or_else(|| normal::unlock(m, held, body)) }
+fn mutex_unlock(m: &Mutex, held: Tracked<normal::Held>, body: Tracked<&mut Body>) -> i32 { normal::finish(normal::Slow::Other(m, held), body).0 }
 fn wait_point(a: &AtomicU32, value: u32, ts: *const Timespec, _: u32, _: bool) -> i32 {
     match crate::kernel::wait(a, value) { 4 if !ts.is_null() => 110, r => r }
 }
@@ -244,7 +245,7 @@ impl Pair {
             head: Root::new(), reserved: 0, tail: Root::new() })
     }
     pub fn lock(&self) { assert_eq!(mutex_lock(&self.0, false, ptr::null(), unsafe { seen::comer() }), 0); }
-    pub fn unlock(&self) { mutex_unlock(&self.0, Tracked::assume_new(), Tracked::assume_new()); }
+    pub fn unlock(&self) { assert_eq!(normal::unlock_entry(&self.0, Tracked::assume_new(), Tracked::assume_new()), 0); }
     /// The deadline passes if the kernel says so. True: it did.
     pub fn wait(&self, timed: bool) -> bool {
         let ts = if timed { ptr::dangling() } else { ptr::null() };
@@ -262,7 +263,7 @@ pub fn new() -> Mutex { new_mutex() }
 pub fn with(m: &Mutex, id: u32, inside: &dyn Fn()) {
     if id != 2 || mutex_lock(m, true, ptr::null(), unsafe { seen::comer() }) != 0 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
     inside();
-    mutex_unlock(m, Tracked::assume_new(), Tracked::assume_new());
+    assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
 }
 """)
     unit = read(SYNC)
