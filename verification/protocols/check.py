@@ -70,13 +70,33 @@ def fork(jar, work):
     return traces
 
 
+def condition(jar, work):
+    shutil.copyfile(HERE / "Condition.tla", work / "Condition.tla")
+    traces = {}
+    for kind, shared, fault, field in (("private", "FALSE", "SkipPrivateHandshake", "debt"),
+                                        ("shared", "TRUE", "SkipSharedDrain", "count")):
+        base = f'SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nCONSTANTS\nShared = {shared}\nFault = '
+        tlc(jar, work, "Condition", base + '"None"\nINVARIANTS Lifetime MutexHandoff Count\n')
+        wrong = tlc(jar, work, "Condition", base + f'"{fault}"\nINVARIANT Lifetime\n',
+                    (12, "Error: Invariant Lifetime is violated."))[-1]
+        if wrong["destroy"] != "gone" or not wrong[field] > 0:
+            raise SystemExit(f"missing {kind} condition destruction race: {wrong}")
+        cover = tlc(jar, work, "Condition", base + '"None"\nINVARIANT Replay\n',
+                    (12, "Error: Invariant Replay is violated."))[-1]
+        traces[kind] = cover["log"]
+    if traces != json.loads((HERE / "Condition.traces.json").read_text()):
+        raise SystemExit(f"native condition fixture differs from TLC witnesses: {traces}")
+    return traces
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("jar", type=Path)
     p.add_argument("--traces", type=Path)
     args = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="velc-protocols-") as scratch:
-        traces = {"fork": fork(args.jar.resolve(), Path(scratch))}
+        jar, work = args.jar.resolve(), Path(scratch)
+        traces = {"fork": fork(jar, work), "condition": condition(jar, work)}
     if args.traces:
         args.traces.write_text(json.dumps(traces, sort_keys=True) + "\n")
 
