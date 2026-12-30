@@ -14,23 +14,18 @@ experimental uninitialized-memory checks. It cannot check erased rights.
 
 ## Bounds
 
-- `slice_of`: arbitrary initialized bytes at concrete lengths 0–4, unwind 6.
-- `read_byte`: lengths 1–4 through the first zero, symbolic nonzero bytes
-  before it and a symbolic index including the zero, unwind 5.
-- `record`: 1–4 slots at a symbolic index, final slot null. Each other slot
-  selects one of two live arrays `[symbolic byte, 0]`. Kani checks address
-  and nullness, not Verus provenance, which is read from the source. Unwind 5.
-- `present`: 1–4 slots at a symbolic index, non-null then null; each non-null
-  pointer names a distinct live one-character array. Unwind 5.
-- `read_pair`: 1–4 pairs at a symbolic index, symbolic nonzero tags then
-  zero and arbitrary payloads except uninitialized AT_NULL. Unwind 5.
-- `copy`: initialized four-byte target, disjoint arbitrary source of each
-  length 0–4, all fitting offsets and every target byte. Unwind 6.
-- `Room::array`: initialized `u8` arrays of length 1–4, unwind 6.
-  `Room::over` checks just the length from 0–4, with no loop.
-- `Text::first`: lengths 1–4 through zero, every suffix and prefix length
-  not including that zero, unwind 6. `cells_of`: initialized bytes at
-  lengths 0–4, checks the non-null address and values, unwind 6.
+| Function | Domain | Unwind | Credited | Not credited |
+|---|---|---:|---|---|
+| `slice_of` | Concrete lengths 0–4, symbolic initialized bytes, no read index | 6 | Slice length and bytes | Ghost input rights |
+| `read_byte` | Lengths 1–4 including the final zero; all earlier bytes symbolic and nonzero; symbolic index including zero | 5 | Byte at the index | Ghost input rights |
+| `record` | Lengths 1–4 including the final null; every other slot points to one of two live arrays `[symbolic byte, 0]`; symbolic index | 5 | Address and nullness | Verus provenance, read from the source |
+| `present` | Lengths 1–4 including the final null; the non-null pointers point to distinct elements of the same `[c_char; N]` backing array; symbolic index | 5 | Presence bit at the index | Ghost input rights |
+| `read_pair` | Lengths 1–4 pairs; symbolic nonzero tags then zero, arbitrary payloads except an uninitialized AT_NULL payload; symbolic index | 5 | Tag and nonzero-tag payload; no uninitialized load | Ghost input rights |
+| `copy` | Initialized symbolic four-byte destination, disjoint symbolic source of concrete lengths 0–4, every fitting offset and every destination byte | 6 | Values and frame | Uninitialized destinations and ghost rights |
+| `Room::array` | Concrete lengths 1–4 of initialized symbolic `u8`s | 6 | Returned elements | Ghost input rights |
+| `Room::over` | Every length 0–4 of a slice of initialized symbolic `u8`s | No explicit bound | Length only | Ghost rights for the borrow |
+| `cells_of` | Concrete lengths 0–4 of initialized symbolic `u8`s | 6 | Non-null pointer and reconstructed bytes | Creation of permissions |
+| `Text::first` | Every suffix of a 1–4-byte string ending at its first zero, and every prefix of that suffix not including the zero | 6 | Returned prefix | Ghost input rights |
 
 ## Alternatives and evidence
 
