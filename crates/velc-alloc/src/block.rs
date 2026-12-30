@@ -71,7 +71,8 @@ impl Block {
         &&& self.size() <= self.capacity()
         &&& match self.origin {
             Origin::Slot { class, deed } => {
-                &&& class.is_init() && self.header().base == class.ptr() as *mut u8 && self.header().mapped_len == 0
+                &&& class.is_init() && self.header().base == class.ptr() as *mut u8 && self.header().mapped_len == class.value().capacity() + 32
+                &&& self.header().mapped_len % 4096 != 0 && self.header().mapped_len <= 4128
                 &&& deed.id() == class.value().id()
                 &&& deed.value()@.provenance == self.from()
                 &&& self.start() == deed.value()@.addr + deed.key() * (class.value().capacity() + 32) + 32
@@ -79,6 +80,7 @@ impl Block {
             },
             Origin::Own { extent } => {
                 &&& self.header().base == extent.base() && self.header().mapped_len == extent.len()
+                &&& self.header().mapped_len % 4096 == 0
                 &&& extent.sound() && extent.base()@.provenance == self.from()
                 &&& extent.base()@.addr + 32 <= self.start()
                 &&& self.front.is(extent.base()@.addr as int, self.start() - 24 - extent.base()@.addr, self.from())
@@ -193,7 +195,7 @@ pub(super) fn describe(p: *mut u8, Tracked(block): Tracked<&Block>) -> (r: &Head
 /// The class of a slot.
 #[inline(always)]
 pub(super) fn owner(h: Header, Tracked(block): Tracked<&Block>) -> (r: &'static Class)
-    requires block.valid(), h == block.header(), h.mapped_len == 0,
+    requires block.valid(), h == block.header(), h.mapped_len % 4096 != 0,
     ensures block.origin is Slot, *r == (block.origin->class).value(),
 {
     ptr_ref(h.base as *const Class, Tracked(block.class()))

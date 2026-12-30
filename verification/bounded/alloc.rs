@@ -65,7 +65,7 @@ fn sequence(class: &'static Class) {
         let size = kani::any_where(|n: &usize| *n <= CAPACITY);
         // SAFETY: the harness has one thread.
         let mapped = unsafe { !MAPPED.is_null() };
-        let Some((data, _)) = class.acquire(size, &spread) else {
+        let Some((data, _)) = class.acquire(size, &spread, &Geometry::new(CAPACITY, SLAB)) else {
             // One slot is free, so the kernel had no memory.
             assert!(!mapped && unsafe { MAPPED.is_null() });
             continue;
@@ -79,7 +79,7 @@ fn sequence(class: &'static Class) {
             assert!(data.addr() % 16 == 0);
             let header = data.sub(size_of::<Header>()).cast::<Header>().read();
             assert!(header.base.cast_const().cast() == ptr::from_ref(class));
-            assert!(header.mapped_len == 0 && header.requested == size);
+            assert!(header.mapped_len == CAPACITY + SLOT_OFFSET && header.requested == size);
             data.cast::<u64>().write(mark);
             data.add(CAPACITY - 8).cast::<u64>().write(!mark);
         }

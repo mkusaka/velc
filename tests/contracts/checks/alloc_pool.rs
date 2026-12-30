@@ -16,7 +16,13 @@ check!(class_address, 100, |d| {
 
 check!(berths, 1000, |d| {
     let tier = Tier::new(ghost());
-    ensure!((0..4).all(|i| tier.hot[i].load(Ordering::Relaxed) == i));
+    for lane in 0..4 {
+        let hint = &tier.hot[lane];
+        ensure!(hint.load(Ordering::Relaxed) ^ lane == lane);
+        let bank = d.size(0, BANKS - 1);
+        save_hint(hint, lane, 0, bank);
+        ensure!(hint.load(Ordering::Relaxed) ^ lane == bank);
+    }
     ensure!(tier.extra.iter().all(|b| b.look().is_none()));
     let i = d.size(0, tier.extra.len() - 1);
     for _ in 0..d.size(1, 3) {
