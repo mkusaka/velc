@@ -94,7 +94,7 @@ units = {
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
         "hostent": "growing forward put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
-    "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
+    "aio": (25, {"": "clamped deadline operation waits_for_writes aio_error aio_return visible_status", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
     "netdb": (110, {
         "reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
@@ -981,6 +981,7 @@ def check_file(owner, path, prefix):
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
+            "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
