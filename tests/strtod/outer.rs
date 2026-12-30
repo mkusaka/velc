@@ -1,0 +1,446 @@
+//! Correctly rounded `w * 10^q` on integers.
+//!
+//! The power of five is a product of an exact 128-bit factor and a 256-bit
+//! one that is rounded down. The product is therefore exact or known up to a
+//! few units of bit 0 of 256 bits. If the rest that rounding drops could lie
+//! on either side of a boundary, the caller has to compute the exact value.
+#[cfg(target_arch = "aarch64")]
+use super::soft::{INEXACT, Q, raise, rounding};
+use vstd::prelude::*;
+
+const STEP: i32 = 55;
+/// Exponents of the 256-bit factors, in steps.
+// Only binary128 needs the outer powers. Binary64 needs at most 38
+// significant digits plus the distance to its smallest normal exponent.
+const LOW: i32 = if cfg!(target_arch = "aarch64") {
+    -91
+} else {
+    -7
+};
+const HIGH: i32 = if cfg!(target_arch = "aarch64") { 89 } else { 5 };
+const COARSE: usize = (HIGH - LOW + 1) as usize;
+/// Factors up to 5^110 fit in 256 bits and are exact.
+const EXACT_STEPS: i32 = 2;
+const FIVE27: u64 = 7_450_580_596_923_828_125;
+
+/// Exact powers `5^i`. A shift beside each entry would double the table.
+static FINE: [u128; STEP as usize] = {
+    let mut table = [0; STEP as usize];
+    let (mut p, mut i) = (1u128, 0);
+    while i < STEP as usize {
+        table[i] = p;
+        p *= 5;
+        i += 1;
+    }
+    table
+};
+
+/// 5^(55 j) = m * 2^-shift with bit 255 of m set and the rest cut off. Limbs
+/// are in ascending order.
+#[derive(Clone, Copy)]
+struct Factor {
+    m: [u64; 4],
+    shift: i32,
+}
+const LIMBS: usize = 187;
+/// The highest 256 bits of a number that has them, and its length in bits.
+const fn top(n: &[u64; LIMBS]) -> ([u64; 4], i32) {
+    let mut k = LIMBS;
+    while n[k - 1] == 0 {
+        k -= 1;
+    }
+    let up = n[k - 1].leading_zeros();
+    let mut m = [0; 4];
+    let mut i = 0;
+    while i < 4 && i < k {
+        let below = if i + 1 < k { n[k - 2 - i] } else { 0 };
+        m[3 - i] = n[k - 1 - i] << up | (below as u128 >> (64 - up)) as u64;
+        i += 1;
+    }
+    (m, 64 * k as i32 - up as i32)
+}
+const fn factors() -> [Factor; COARSE] {
+    let mut table = [Factor {
+        m: [0; 4],
+        shift: 0,
+    }; COARSE];
+    let digits = [FIVE27, FIVE27, 5];
+    let zero = (-LOW) as usize;
+    let mut n = [0; LIMBS];
+    n[0] = 1;
+    let mut j = 0;
+    loop {
+        let (m, bits) = top(&n);
+        table[zero + j] = Factor {
+            m,
+            shift: 256 - bits,
+        };
+        if j == HIGH as usize {
+            break;
+        }
+        j += 1;
+        let mut d = 0;
+        while d < 3 {
+            let (mut k, mut carry) = (0, 0u128);
+            while k < LIMBS {
+                carry += n[k] as u128 * digits[d] as u128;
+                n[k] = carry as u64;
+                carry >>= 64;
+                k += 1;
+            }
+            d += 1;
+        }
+    }
+    // Cutting off each quotient of a power of two gives the same bits as
+    // cutting off the last one.
+    let mut n = [0; LIMBS];
+    n[LIMBS - 1] = 1;
+    let mut j = 1;
+    while j <= zero {
+        let mut d = 0;
+        while d < 3 {
+            let (mut k, mut rest) = (LIMBS, 0u128);
+            while k > 0 {
+                k -= 1;
+                rest = rest << 64 | n[k] as u128;
+                n[k] = (rest / digits[d] as u128) as u64;
+                rest %= digits[d] as u128;
+            }
+            d += 1;
+        }
+        let (m, bits) = top(&n);
+        table[zero - j] = Factor {
+            m,
+            shift: 64 * (LIMBS as i32 - 1) + 256 - bits,
+        };
+        j += 1;
+    }
+    table
+}
+
+#[cfg(target_arch = "x86_64")]
+static FACTORS: [Factor; COARSE] = factors();
+
+#[inline(always)]
+const fn split(x: u128) -> [u64; 2] {
+    [x as u64, (x >> 64) as u64]
+}
+#[inline(always)]
+const fn join(low: u64, high: u64) -> u128 {
+    (high as u128) << 64 | low as u128
+}
+/// Product as low and high half.
+#[inline(always)]
+const fn wide(a: u128, b: u128) -> (u128, u128) {
+    let ([a0, a1], [b0, b1]) = (split(a), split(b));
+    let p00 = a0 as u128 * b0 as u128;
+    let p01 = a0 as u128 * b1 as u128 + (p00 >> 64);
+    let p10 = a1 as u128 * b0 as u128 + p01 as u64 as u128;
+    let high = a1 as u128 * b1 as u128 + (p01 >> 64) + (p10 >> 64);
+    (join(p00 as u64, p10 as u64), high)
+}
+/// The high half of a product of 256-bit numbers as low and high word, and
+/// whether the low half is not zero.
+#[inline(always)]
+const fn high_half(a: (u128, u128), b: &[u64; 4]) -> (u128, u128, bool) {
+    let b = (join(b[0], b[1]), join(b[2], b[3]));
+    let (r0, c0) = wide(a.0, b.0);
+    let (x0, x1) = wide(a.0, b.1);
+    let (y0, y1) = wide(a.1, b.0);
+    let (z0, z1) = wide(a.1, b.1);
+    let (r1, k0) = c0.overflowing_add(x0);
+    let (r1, k1) = r1.overflowing_add(y0);
+    let (r2, k2) = z0.overflowing_add(x1);
+    let (r2, k3) = r2.overflowing_add(y1);
+    let (r2, k4) = r2.overflowing_add(k0 as u128 + k1 as u128);
+    let r3 = z1 + k2 as u128 + k3 as u128 + k4 as u128;
+    (r2, r3, r0 | r1 != 0)
+}
+
+// Binary128: j = 14 * block + small, with small in -7..=6. Keep the
+// binary64 range directly addressable. For outer powers one byte repairs
+// the truncation of both operands and the product, checked at build time.
+#[cfg(target_arch = "aarch64")]
+const fn compose(a: Factor, b: Factor, correction: u8) -> Factor {
+    let [x, y, z, w] = a.m;
+    let (lo, hi, _) = high_half((join(x, y), join(z, w)), &b.m);
+    let up = (hi >> 127 == 0) as u32;
+    let hi = (hi << up) | ((lo >> 127) * up as u128);
+    let lo = (lo << up) + correction as u128;
+    Factor {
+        m: [lo as u64, (lo >> 64) as u64, hi as u64, (hi >> 64) as u64],
+        shift: a.shift + b.shift - 256 + up as i32,
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+static FACTORS: ([Factor; 14], [Factor; 13], [u8; COARSE]) = {
+    let full = factors();
+    let mut small = [full[0]; 14];
+    let mut blocks = [full[0]; 13];
+    let mut correction = [0; COARSE];
+    let mut i = 0;
+    while i < small.len() {
+        small[i] = full[(-7 - LOW) as usize + i];
+        i += 1;
+    }
+    i = 0;
+    while i < blocks.len() {
+        blocks[i] = full[14 * i + 7];
+        i += 1;
+    }
+    i = 0;
+    while i < COARSE {
+        let (a, b) = (small[i % 14], blocks[i / 14]);
+        correction[i] = full[i].m[0].wrapping_sub(compose(a, b, 0).m[0]) as u8;
+        let got = compose(a, b, correction[i]);
+        assert!(got.shift == full[i].shift);
+        let mut k = 0;
+        while k < 4 {
+            assert!(got.m[k] == full[i].m[k]);
+            k += 1;
+        }
+        i += 1;
+    }
+    (small, blocks, correction)
+};
+
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+fn outer_factor(i: usize) -> Option<Factor> {
+    let (small, blocks, correction) = &FACTORS;
+    Some(compose(
+        small[i % 14],
+        *blocks.get(i / 14)?,
+        *correction.get(i)?,
+    ))
+}
+
+/// A binary format by its precision and the exponent of its last subnormal
+/// bit.
+#[derive(Clone, Copy)]
+pub(super) struct Format {
+    pub(super) bits: i32,
+    pub(super) emin: i32,
+}
+/// A rounded result.
+#[cfg(target_arch = "aarch64")]
+pub(super) struct Rounded {
+    pub(super) value: Q,
+    /// Subnormal and inexact.
+    pub(super) tiny: bool,
+    /// Rounded up to a power of two.
+    pub(super) carried: bool,
+}
+
+verus! {
+// Both readers encode nearest, down, up and toward zero as 0, 1, 2, 3.
+#[inline(always)]
+fn increment(mode:u32,negative:bool,inexact:bool,above:bool,tie:bool,odd:bool)->(r:bool)
+    ensures r == if mode==0 {above || tie && odd}
+        else {inexact && (if negative {mode==1} else {mode==2})}
+{
+    if mode==0 {above || tie && odd}
+    else {inexact && (mode==2 && !negative || mode==1 && negative)}
+}
+
+// A carry gives exactly twice the implicit bit. Absorb it before removing that bit.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn normal_bits(kept:u64,carried:bool,e:i32,double:bool)->(r:u64)
+    requires if double {-1022<=e<=1023} else {-126<=e<=127},
+        if double {0x10000000000000<=kept<=0x20000000000000 && carried==(kept==0x20000000000000)}
+        else {0x800000<=kept<=0x1000000 && carried==(kept==0x1000000)}
+    ensures if double {
+        r == (e+1023)*0x10000000000000 + (if carried {0int} else {kept-0x10000000000000}) && r<0x7ff0000000000000
+    } else {
+        r == (e+127)*0x800000 + (if carried {0int} else {kept-0x800000}) && r<0x7f800000
+    }
+{
+    if double {
+        ((e+1023) as u64)*0x10000000000000 + if carried {0} else {kept-0x10000000000000}
+    } else {
+        ((e+127) as u64)*0x800000 + if carried {0} else {kept-0x800000}
+    }
+}
+}
+
+struct Parts {
+    kept: u128,
+    exponent: i32,
+    bits: i32,
+    carried: bool,
+    inexact: bool,
+}
+
+/// `w * 2^shift * 10^q`, or a little more if `more` (w >= 10^37).
+/// No exception on an uncertain result or a range exit: the fallback owns it.
+#[inline(always)]
+fn parts(
+    w: u128,
+    q: i64,
+    shift: u32,
+    more: bool,
+    negative: bool,
+    to: Format,
+    mode: u32,
+) -> Option<Parts> {
+    if w == 0 || q < i64::from(LOW * STEP) || q >= i64::from((HIGH + 1) * STEP) {
+        return None;
+    }
+    let q = q as i32;
+    let j = q.div_euclid(STEP);
+    let fine = *FINE.get(q.rem_euclid(STEP) as usize)?;
+    // w * 5^i
+    let up = fine.leading_zeros();
+    let zeros = w.leading_zeros();
+    let product = wide(w << (zeros & 127), fine << (up & 127));
+    let mut scale = q + shift as i32 - zeros as i32 - up as i32;
+    let (mut low, mut high, mut sticky) = (product.0, product.1, false);
+    if j != 0 {
+        #[cfg(target_arch = "x86_64")]
+        let factor = FACTORS.get((j - LOW) as usize)?;
+        #[cfg(target_arch = "aarch64")]
+        let factor = match FACTORS.0.get((j + 7) as usize) {
+            Some(f) => f,
+            None => &outer_factor((j - LOW) as usize)?,
+        };
+        (low, high, sticky) = high_half(product, &factor.m);
+        scale += 256 - factor.shift;
+    }
+    // The value is (high, low) * 2^scale; at most two leading bits are zero.
+    let zeros = high.leading_zeros() & 3;
+    if zeros != 0 {
+        high = high << zeros | low >> (128 - zeros);
+        low <<= zeros;
+    }
+    let exponent = scale - zeros as i32 + 255;
+    let least = to.emin + to.bits - 1;
+    let bits = to.bits - (least - exponent).max(0);
+    if bits < 2 {
+        return None;
+    }
+
+    // Split the value at the last bit that the format keeps.
+    let drop = (128 - bits) as u32 & 127;
+    let half = 1u128 << (drop - 1);
+    let mut kept = high >> drop;
+    let rest = high & (2 * half - 1);
+    let mut order = rest.cmp(&half);
+    let mut inexact = true;
+    if !more && (0..=EXACT_STEPS).contains(&j) {
+        let tail = sticky || low != 0;
+        inexact = tail || rest != 0;
+        if tail && order.is_eq() {
+            order = core::cmp::Ordering::Greater;
+        }
+    } else {
+        // The value is above (high, low). It is below that plus eight units
+        // of bit 0 or, for a value that is more than w * 10^q, of bit 133.
+        let (more_low, more_high) = if more { (0, 1 << 8) } else { (8, 0) };
+        let carry = low.overflowing_add(more_low).1;
+        let end = rest + more_high + u128::from(carry);
+        if order.is_eq() {
+            order = core::cmp::Ordering::Greater;
+        }
+        let bound = if rest >= half { 2 * half } else { half };
+        if end >= bound {
+            // The value may be the boundary itself.
+            let doubled = (kept << 1 | u128::from(rest >= half)) + 1;
+            if more || !(-(STEP - 1)..0).contains(&q) || !is_ratio(doubled, w, -q) {
+                return None;
+            }
+            kept = doubled >> 1;
+            inexact = doubled & 1 != 0;
+            order = if inexact {
+                core::cmp::Ordering::Equal
+            } else {
+                core::cmp::Ordering::Less
+            };
+        }
+    }
+
+    let away = increment(
+        mode,
+        negative,
+        inexact,
+        order.is_gt(),
+        order.is_eq(),
+        kept & 1 != 0,
+    );
+    kept += u128::from(away);
+    let carried = kept >> bits;
+    let exponent = exponent + carried as i32;
+    if exponent > 1 - least {
+        return None;
+    }
+    Some(Parts {
+        kept,
+        exponent,
+        bits,
+        carried: carried != 0,
+        inexact,
+    })
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) -> Option<Rounded> {
+    let Parts {
+        kept,
+        exponent,
+        bits,
+        carried,
+        inexact,
+    } = parts(w, q, 0, more, negative, to, rounding())?;
+    let least = to.emin + to.bits - 1;
+    if inexact {
+        raise(INEXACT);
+    }
+    let fraction = kept << (113 - bits - carried as i32) & ((1 << 112) - 1);
+    let field = (exponent + 0x3fff) as u128;
+    let tiny = exponent < least;
+    // A subnormal binary128 number has no leading bit of its own.
+    let value = if to.bits == 113 && tiny {
+        kept
+    } else {
+        field << 112 | fraction
+    };
+    Some(Rounded {
+        value: Q(u128::from(negative) << 127 | value),
+        tiny: tiny && inexact,
+        carried,
+    })
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+pub(super) fn normal(
+    (w, shift, more): (u128, u32, bool),
+    q: i64,
+    negative: bool,
+    to: Format,
+    mode: u32,
+) -> Option<(u64, bool)> {
+    let p = parts(w, q, shift, more, negative, to, mode)?;
+    // Leave even a carry from the subnormal binade to the x87 range policy.
+    if p.bits != to.bits {
+        return None;
+    }
+    let bits = normal_bits(p.kept as u64, p.carried, p.exponent, to.bits == 53);
+    Some((bits, p.inexact))
+}
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/strtod.rs"]
+mod bounded;
+
+/// Whether `x * 2^k` is `w / 10^q` for some k.
+#[inline(never)]
+fn is_ratio(x: u128, w: u128, q: i32) -> bool {
+    let Some(fine) = FINE.get(q as usize) else {
+        return false;
+    };
+    let odd = |v: u128| v >> (v.trailing_zeros() & 127);
+    wide(odd(x), *fine) == (odd(w), 0)
+}
