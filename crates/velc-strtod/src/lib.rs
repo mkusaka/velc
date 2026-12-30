@@ -341,6 +341,34 @@ spec fn cut_mask(off:u32)->u64
     recommends off<64
 { ((1u64<<off)-1) as u64 }
 
+// The position of the lowest set bit, or zero for a zero coefficient.
+#[inline(never)]
+fn low_bit(d:&[u64],used:usize)->(r:u32)
+    requires used<=d@.len(),used<=u32::MAX as int/64
+    ensures r<=64*(used as int),
+        (!below_word(d@,used as int) && r==0) ||
+        (exists|j:int| 0<=j<used && !below_word(d@,j) && #[trigger] d@[j]!=0 &&
+            r==64*j+d@[j].trailing_zeros() as int)
+{
+    let mut i=0;
+    while i<used && i<d.len()
+        invariant i<=used<=d@.len(),used<=u32::MAX as int/64,
+            forall|j:int|0<=j<i ==> #[trigger] d@[j]==0,
+        decreases used-i
+    {
+        let word=d[i];
+        if word!=0 {
+            proof {vstd::std_specs::bits::axiom_u64_trailing_zeros(word);}
+            assert(!below_word(d@,i as int));
+            return 64*(i as u32)+word.trailing_zeros();
+        }
+        assert forall|j:int|0<=j<i as int+1 implies #[trigger] d@[j]==0 by {};
+        i+=1;
+    }
+    assert(!below_word(d@,used as int));
+    0
+}
+
 #[inline(always)]
 fn cut_words(d:&[u64],k:usize)->(r:(bool,bool))
     ensures
@@ -3020,14 +3048,7 @@ impl<const N: usize> Big<N> {
         cut_words(&self.d, k)
     }
     fn significant(&self) -> u32 {
-        let bits = self.bits() as u32;
-        for i in 0..self.n {
-            let v = self.word(i);
-            if v != 0 {
-                return bits - i as u32 * 64 - v.trailing_zeros();
-            }
-        }
-        0
+        self.bits() as u32 - low_bit(&self.d, self.n)
     }
     #[inline(never)]
     fn divide_five(&mut self) -> u64 {
@@ -3036,10 +3057,7 @@ impl<const N: usize> Big<N> {
         rem
     }
     fn power_of_two(&self) -> bool {
-        if self.n == 0 || self.word(self.n - 1).count_ones() != 1 {
-            return false;
-        }
-        (0..self.n - 1).all(|i| self.word(i) == 0)
+        self.significant() == 1
     }
     fn bits(&self) -> i32 {
         width_words(&self.d, self.n)
@@ -3584,7 +3602,7 @@ fn whole_and_short(a: &Num) -> bool {
     // Ten divides it as often as two and five do.
     let fraction = (-a.scale).max(0);
     let mut n = a.n.clone();
-    let twos = i64::from(n.bits()) - i64::from(n.significant());
+    let twos = i64::from(low_bit(&n.d, n.n));
     if twos < fraction || (0..fraction).any(|_| n.divide_five() != 0) {
         return false;
     }
