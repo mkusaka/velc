@@ -24,7 +24,7 @@ tests/aarch64/locale compares names, files and catalogues with musl. NULL-state 
 uses distinct static states and requires caller serialization.
 
 Run `make check` to exercise 9,892,625 multibyte observations and
-268,854 wide-string cases under the two static profiles. Each case uses
+268,878 wide-string cases under the two static profiles. Each case uses
 the same C object against the candidate and pinned musl. The state
 layout and declarations are also checked in `make sdk`.
 

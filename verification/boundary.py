@@ -45,6 +45,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy",
     "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
     "crates/velc-string/src/extended.rs": "strstr",
+    "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/math.rs": "nan nanf",
@@ -453,7 +454,7 @@ def inspect(path, data):
             continue
         if kind == "assume_unsupported_attributes":
             first, tail = tail.split("\n", 1)
-            if path in ("crates/velc-string/src/lib.rs", "crates/velc-string/src/compatibility.rs", "crates/velc-string/src/extended.rs", "crates/velc-mem/src/extra.rs"):
+            if path in ("crates/velc-string/src/lib.rs", "crates/velc-string/src/compatibility.rs", "crates/velc-string/src/extended.rs", "crates/velc-string/src/wide.rs", "crates/velc-mem/src/extra.rs"):
                 tail = tail.lstrip()
                 section = re.match(r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
                 if section:
