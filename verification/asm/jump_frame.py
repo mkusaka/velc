@@ -33,7 +33,7 @@ ALIASES = {SET: ("_setjmp", "__setjmp"), RESUME: ()}
 
 def x86(code, symbol):
     offset, effects = 0, []
-    regs = ("rax", "rcx", "rdx", "rbx", "saved_sp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15")
+    regs = ("rax", "rcx", "rdx", "rbx", "sp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15")
 
     def take(n):
         nonlocal offset
@@ -54,7 +54,7 @@ def x86(code, symbol):
             raise ValueError("expected a qword MOV relative to the jmp_buf in RDI")
         ofs = int.from_bytes(take(1), "little", signed=True) if modrm & 0xc0 else 0
         reg = regs[((modrm >> 3) & 7) + (8 if rex & 4 else 0)]
-        if load and reg not in (*GPRS, "saved_sp", "r10"):
+        if load and reg not in (*GPRS, "sp", "r10"):
             raise ValueError("unexpected register overwritten by resume")
         effects.append(((values or {}).get(reg, reg), ofs))
 
@@ -72,7 +72,8 @@ def x86(code, symbol):
         for _ in range(7):
             word(load=True)
         fixed("41 ff e2")  # JMP R10
-        effects = [("pc" if r == "r10" else r, at) for r, at in effects]
+        outputs = {"r10": "pc", "sp": "saved_sp"}
+        effects = [(outputs.get(r, r), at) for r, at in effects]
     if offset != len(code):
         raise ValueError("extra x86 jump bytes")
     return effects
@@ -117,10 +118,10 @@ def smt(arch, symbol, effects):
     script = ["(set-logic QF_AUFBV)", "(declare-const old (Array (_ BitVec 64) (_ BitVec 64)))",
               "(declare-const jmpbuf (_ BitVec 64))", "(declare-const probe (_ BitVec 64))",
               "(declare-const sp (_ BitVec 64))",
-              *(f"(declare-const in-{r} (_ BitVec 64))" for r in names if r != "saved_sp"),
+              *(f"(declare-const in-{r} (_ BitVec 64))" for r in names if r not in ("sp", "saved_sp")),
               f"(assert (bvule jmpbuf {bv((1 << 64) - 1 - n)}))"]
     stack = "(bvadd sp (_ bv8 64))" if arch == "x86_64" else "sp"
-    script.append(f"(define-fun in-saved_sp () (_ BitVec 64) {stack})")
+    script.extend(["(define-fun in-sp () (_ BitVec 64) sp)", f"(define-fun in-saved_sp () (_ BitVec 64) {stack})"])
 
     def address(at):
         return f"(bvadd jmpbuf {bv(at)})"
@@ -179,18 +180,24 @@ def check(path, arch, z3):
         if solve(arch, symbol, code, z3) != "unsat":
             raise ValueError(f"{symbol} does not satisfy the context contract")
         offset, bit = (3, 8) if arch == "x86_64" else (1, 128)
-        wrong = code[:offset] + bytes([code[offset] ^ bit]) + code[offset+1:]
-        if solve(arch, symbol, wrong, z3) != "sat":
-            raise ValueError(f"{symbol} wrong slot was not caught")
-        altered = image[:at] + wrong + image[at+len(code):]
-        try:
-            pinned(altered, arch, symbol)
-        except ValueError as error:
-            if str(error) != f"{symbol} byte hash changed":
-                raise
-        else:
-            raise ValueError(f"hash accepted changed {symbol}")
-        print(f"{arch} {path.name}({member}): {symbol} context UNSAT; wrong slot SAT and changed hash refused")
+        controls = {"wrong slot": code[:offset] + bytes([code[offset] ^ bit]) + code[offset+1:]}
+        if arch == "x86_64" and symbol == SET:
+            # Feed the real MOV RSP,48(RDI) mutant to the solver, not only SHA.
+            if code[28:32] != bytes.fromhex("48 89 4f 30"):
+                raise ValueError("x86-64 saved RSP store missing from the control site")
+            controls["raw RSP instead of post-return RSP"] = code[:30] + b"\x67" + code[31:]
+        for reason, wrong in controls.items():
+            if solve(arch, symbol, wrong, z3) != "sat":
+                raise ValueError(f"{symbol} control did not give SAT: {reason}")
+            altered = image[:at] + wrong + image[at+len(code):]
+            try:
+                pinned(altered, arch, symbol)
+            except ValueError as error:
+                if str(error) != f"{symbol} byte hash changed":
+                    raise
+            else:
+                raise ValueError(f"hash accepted changed {symbol}: {reason}")
+        print(f"{arch} {path.name}({member}): {symbol} context UNSAT; {', '.join(controls)} SAT and changed hashes refused")
 
 
 def main():

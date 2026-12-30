@@ -315,7 +315,10 @@ A same-thread live context and valid (including disjoint) buffer and return
 slot are premises. The Rust `longjmp` call to the shim, emitted argument
 normalization, `sigsetjmp`/`siglongjmp`, signal-mask handling, and unwind
 metadata are not checked here. The wrong slot mutations must give SAT in
-capture and resume and fail the SHA-256 gate on the changed artifact.
+capture and resume and fail the SHA-256 gate on the changed artifact. On
+x86-64 an additional capture mutant stores raw RSP at offset 48 instead of the
+LEA result RSP+8. Raw entry RSP and the post-return value are tracked
+separately, so that mutant must give SAT independently of the hash.
 
 ## Signal-jump entries
 
