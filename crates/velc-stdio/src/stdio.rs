@@ -1,8 +1,8 @@
 #![allow(clippy::byte_char_slices, clippy::len_zero)] // as the verifier reads them
 #![allow(clippy::missing_safety_doc)]
-#[cfg(verus_keep_ghost)]
-use super::caller::layouts;
 use super::caller::{at, head, limited, tail};
+#[cfg(verus_keep_ghost)]
+use super::caller::{layouts, pointing};
 use super::float_fmt::{Repr, render_into};
 #[cfg(verus_keep_ghost)]
 use super::format_grammar::printed;
@@ -204,7 +204,15 @@ impl Spec {
         ensures
             final(input).rest().len()<=old(input).rest().len(),
             r matches Ok(sp) ==> sp.fits(),
+            pos_printf::plain_argument(old(input).rest().push(0u8)[0]) ==> (
+                final(input).rest()==old(input).rest().skip(1) &&
+                r==Ok::<Self,i32>(Self{flags:0,width:0,prec:None,len:PLAIN,conv:old(input).rest().push(0u8)[0]})),
     {
+        let c=input.peek();
+        if pos_printf::takes_plain(c) {
+            input.pop();
+            return Ok(Self{flags:0,width:0,prec:None,len:PLAIN,conv:c});
+        }
         let mut flags=input.flags();
         let width=if input.peek()==b'*' {
             input.pop();
@@ -593,7 +601,9 @@ fn plan(fmt:&Input<'_>)->Plan {
 /// As for `format` and `locale`.
 unsafe fn write<'a>(target:Target<'a>,fmt:Input<'_>,args:&mut Args,plan:Plan)->(r:Result<usize,i32>)
     requires target.empty(),
-    ensures r matches Ok(n) ==> n<=MAX,
+    ensures
+        r matches Ok(n) ==> n<=MAX,
+        plan matches Err(e) ==> r==Err::<usize,i32>(e),
 {
     let mut out=Out::new(target);
     let tracked mut call=();
@@ -606,16 +616,43 @@ unsafe fn write<'a>(target:Target<'a>,fmt:Input<'_>,args:&mut Args,plan:Plan)->(
     let len=out.terminate();
     match result {Ok(_)=>Ok(len),Err(e)=>Err(e)}
 }
-}
-type Plan = Result<Option<pos_printf::Plan>, i32>;
 /// # Safety
-/// As for `format`.
-unsafe fn render(target: Target<'_>, fmt: Input<'_>, mut args: Args, plan: Plan) -> i32 {
+/// As for `write`.
+unsafe fn render(target:Target<'_>,fmt:Input<'_>,mut args:Args,plan:Plan)->(r:i32)
+    requires target.empty(),
+    ensures r>= -1,plan.is_err() ==> r== -1,
+{
     match unsafe { write(target, fmt, &mut args, plan) } {
         Ok(n) => n as i32,
-        Err(e) => fail(e, -1),
+        Err(e) => {velc_base::errno::set_errno(e); -1},
     }
 }
+/// # Safety
+/// The format ends and stays, the argument list is readable and matches it,
+/// and the caller supplies the output places of B10, none for a zero capacity.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub(super) unsafe extern "C" fn vsnprintf(dst:*mut u8,cap:usize,fmt:*const u8,args:*const u8)->(r:i32)
+    requires cap==0 || pointing(dst),pointing(fmt as *mut u8),pointing(args as *mut Args),
+    ensures r>= -1,
+{
+    let fmt=unsafe{Input::new(fmt)};
+    let args=unsafe{Args::copy_from(args as *const Args)};
+    let plan=plan(&fmt);
+    unsafe{render(Target::Buffer(Array::new(dst,cap)),fmt,args,plan)}
+}
+/// # Safety
+/// As for `vsnprintf`, with room for the entire result and the terminator.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub(super) unsafe extern "C" fn vsprintf(dst:*mut u8,fmt:*const u8,args:*const u8)->(r:i32)
+    requires pointing(dst),pointing(fmt as *mut u8),pointing(args as *mut Args),
+    ensures r>= -1,
+{
+    unsafe { vsnprintf(dst, i32::MAX as usize, fmt, args) }
+}
+}
+type Plan = Result<Option<pos_printf::Plan>, i32>;
 /// # Safety
 /// As for `format`.
 unsafe fn print(f: &File, fmt: Input<'_>, args: Args) -> i32 {
@@ -626,20 +663,6 @@ unsafe fn print(f: &File, fmt: Input<'_>, args: Args) -> i32 {
     formatted(f, || unsafe {
         render(Target::Stream(Stream::new(f)), fmt, args, plan)
     })
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn vsnprintf(
-    dst: *mut u8,
-    cap: usize,
-    fmt: *const u8,
-    args: *const VaList,
-) -> i32 {
-    // SAFETY: the C caller gives a format that ends and stays during the call.
-    let fmt = unsafe { Input::new(fmt) };
-    let args = unsafe { Args::new(args) };
-    let plan = plan(&fmt);
-    // SAFETY: the array of the C caller, and its arguments.
-    unsafe { render(Target::Buffer(Array::new(dst, cap)), fmt, args, plan) }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn vfprintf(stream: *const c_void, fmt: *const u8, args: *const VaList) -> i32 {
@@ -653,12 +676,6 @@ unsafe extern "C" fn vprintf(fmt: *const u8, args: *const VaList) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn vsprintf(dst: *mut u8, fmt: *const u8, args: *const VaList) -> i32 {
-    // The C caller must have provided sufficient storage, including NUL.
-    unsafe { vsnprintf(dst, i32::MAX as usize, fmt, args) }
-}
-
-#[unsafe(no_mangle)]
 unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i32 {
     // SAFETY: as in `vsnprintf`.
     let fmt = unsafe { Input::new(fmt) };
@@ -666,7 +683,7 @@ unsafe extern "C" fn vdprintf(fd: i32, fmt: *const u8, args: *const VaList) -> i
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn vasprintf(result: *mut *mut u8, fmt: *const u8, args: *const VaList) -> i32 {
+unsafe extern "C" fn vasprintf(result: *mut *mut u8, fmt: *const u8, args: *const u8) -> i32 {
     // Unlike a cursor-consuming va_arg call, render receives its own copy
     // each time. Source arguments remain stable across valid two-pass calls.
     let first = unsafe { vsnprintf(ptr::null_mut(), 0, fmt, args) };

@@ -19,16 +19,19 @@ unsafe extern "C" fn index(s: *const c_char, c: c_int, Tracked(m): Tracked<&Exte
 {
     unsafe { strchr(s, c, Tracked(m), Ghost(v)) }
 }
-}
 
 /// # Safety
 /// s is readable through its terminating nul.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn rindex(s: *const c_char, c: c_int) -> *mut c_char {
-    unsafe { strrchr(s, c) }
+unsafe extern "C" fn rindex(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires m.shows(s as *const u8, v), super::verified_scan::terminated(v),
+    ensures super::last(s, v, c, r),
+{
+    unsafe { strrchr(s, c, Tracked(m), Ghost(v)) }
 }
 
-verus! {
 /// # Safety
 /// Both arguments are valid readable nul-terminated strings.
 #[allow(improper_ctypes_definitions)]
