@@ -1796,6 +1796,8 @@ ROWS = [
     ("mntent", "standalone.rs", "locate", "if option_delim(c)", "if option_delim(c) || c==45"),
     ("mntent", "standalone.rs", "locate", "if option_delim(c)", "if option_delim(c) && c!=61"),
     ("mntent", "standalone.rs", "locate", "if i==n{return None;}", "if i==n || i==0{return None;}"),
+    ("mntent", "standalone.rs", "locate", "if candidate && prefix(", "if prefix("),
+    ("mntent", "standalone.rs", "hasmntopt", "            answer\n", "            ptr::null_mut()\n"),
     ("velc-os", "rng.rs", "rand_r", "*seed = next;", ""),
     ("dirfd", "directory.rs", "dirfd", "state::descriptor(d)", "d.pos"),
     ("dirfd", "directory.rs", "telldir", "state::position(d)", "d.end as i64"),
