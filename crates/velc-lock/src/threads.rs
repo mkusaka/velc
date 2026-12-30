@@ -5,14 +5,14 @@
 //! thread is there since the first `pthread_create`.
 //!
 //! With it stand the number of the threads and the mode, which says whether there may be more
-//! than one. No proof speaks of these words. Their fields are private, so each step on them is a
-//! function of this file.
+//! than one. Their fields are private, so each step on them is a function of this file.
 use super::alone::Alone;
 use core::{
     marker::PhantomData,
     sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering::*},
 };
 use velc_base::gate::raw;
+use vstd::prelude::*;
 
 // Offsets in the thread record of `velc-thread`.
 pub const TID: usize = 48;
@@ -25,7 +25,7 @@ pub static LIST: List = List {
 };
 /// The threads that did not end yet.
 pub static LIVE: Live = Live(AtomicU32::new(1));
-pub static MODE: Mode = Mode(AtomicU32::new(ONE));
+
 
 /// The records of the threads, and the lock for them. The lock stands first, because the exclusive
 /// instructions of AArch64 take no offset.
@@ -200,20 +200,51 @@ impl Live {
     }
 }
 
-/// May there be more than one thread? A flag without a protocol: no proof reads it, and who asks
-/// `threaded` relies on the creation of a thread, which orders the change before everything that
-/// the thread does.
-pub struct Mode(AtomicU32);
+verus! {
 const ONE: u32 = 0;
 const CHANGE: u32 = 1;
 const THREADED: u32 = 2;
+
+/// Whether thread creation may have published peers in this process.
+pub struct Mode(AtomicU32);
+
+pub exec static MODE: Mode
+    ensures true,
+{
+    Mode(AtomicU32::new(ONE))
+}
+
+/// A snapshot of the mode read by one thread. It is not a loan of memory and
+/// does not prevent reentry or publication of a peer after the read (M10, B13).
+pub tracked struct ModeSample {
+    ghost word: u32,
+    thread: PhantomData<*mut ()>,
+}
+
+impl ModeSample {
+    #[inline(always)]
+    pub closed spec fn unthreaded(self) -> bool { self.word != THREADED }
+}
+
 impl Mode {
+    /// The observation made by exactly the load that decides the branch.
+    #[inline(always)]
+    pub fn sample(&self) -> (r: (bool, Tracked<ModeSample>))
+        ensures r.1@.unthreaded() == !r.0,
+    {
+        let word = self.0.load(Relaxed);
+        (word == THREADED, Tracked(ModeSample { word, thread: PhantomData }))
+    }
+
     /// Threads may exist, from the first creation of one on, except in a child of fork.
     #[inline(always)]
     pub fn threaded(&self) -> bool {
-        self.0.load(Relaxed) == THREADED
+        self.sample().0
     }
+}
+}
 
+impl Mode {
     /// `pthread_create`: from now on there may be threads. Waits for the end of a change that the only
     /// thread makes. Says whether this is the first time.
     #[inline]

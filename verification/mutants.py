@@ -338,6 +338,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", None, "", STORED_TWICE),
     # A load whose value the thread knew before is late all the same.
     ("velc-lock", "seen.rs", None, "", FALSE["late_load"]),
+    ("velc-lock", "threads.rs", "sample", "word == THREADED, Tracked(", "word != THREADED, Tracked("),
+    ("velc-lock", "locked.rs", "if_alone", "if threaded {", "if !threaded {"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next, Release", "&b.arrived, next, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving, Release", "&b.leaving, leaving, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving, Release", "&b.entering, leaving, Relaxed"),
