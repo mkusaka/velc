@@ -432,13 +432,13 @@ pub(super) struct Guard<'a> {
 }
 
 impl Guard<'_> {
-    pub(super) closed spec fn valid(self) -> bool { self.fits(self.lock) }
+    pub(super) closed spec fn valid(self) -> bool { self.fits_stream_lock(self.lock) }
 
     pub(super) closed spec fn admission(self, name: int) -> bool {
         self.valid() && self.active@ && self.lock.name() == name
     }
 
-    pub(super) closed spec fn fits(self, lock: &Lock) -> bool {
+    pub(super) closed spec fn fits_stream_lock(self, lock: &Lock) -> bool {
         &&& self.lock == lock
         &&& self.acquired == self.key@.is_some()
         &&& self.key@ matches Some(key) ==> key.opens(lock)

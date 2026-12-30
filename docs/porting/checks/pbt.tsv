@@ -203,9 +203,9 @@ crates/velc-lock/src/futex.rs:Queue	pbt		not-executable	a type: it has no body a
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	pbt		not-executable	its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	pbt		not-executable	its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Inside	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-lock/src/locked.rs:Locked::if_alone	pbt	velc-lock/locked_state	ok	
 crates/velc-lock/src/locked.rs:Locked::new	pbt	velc-lock/locked_state	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/locked.rs:Locked::open	pbt	velc-lock/locked_state	ok	
+crates/velc-lock/src/locked.rs:Locked::open_alone	pbt	velc-lock/locked_state	ok	
 crates/velc-lock/src/proof.rs:live_marked	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_signed	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
@@ -422,7 +422,7 @@ crates/velc-stdio/src/reads.rs:Stream::buffer	pbt	stdio/stream_underflow	ok
 crates/velc-stdio/src/reads.rs:Stream::line_byte	pbt	stdio/stream_output	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/reads.rs:Stream::new	pbt	stdio/stream_underflow	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/reads.rs:Stream::refuse	pbt	stdio/stream_underflow	ok	
-crates/velc-stdio/src/reads.rs:Stream::send	pbt	stdio/stream_output	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/reads.rs:Stream::send	pbt	stdio/stream_output	ok	
 crates/velc-stdio/src/reads.rs:Stream::start	pbt	stdio/stream_output	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/reads.rs:Stream::underflow	pbt	stdio/stream_underflow	ok	
 crates/velc-stdio/src/reads.rs:block	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -441,6 +441,9 @@ crates/velc-stdio/src/sink.rs:started	pbt	stdio/sink_stream	ok	no ensures; the c
 crates/velc-stdio/src/sink.rs:whole	pbt	stdio/sink_over	ok	
 crates/velc-stdio/src/stdio.rs:decimal	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/stdio.rs:long_decimal	pbt	stdio/printed_float	ok	no ensures; the check follows the words beside the function
+crates/velc-stdio/src/stream_lock.rs:cached_tid	pbt		not-executable	F8: native thread-record lookup; the current Hand is proof-only, and the existing layout check does not compare the slot value against it
+crates/velc-stdio/src/stream_lock.rs:kernel_tid	pbt		not-executable	F8: native Linux gettid boundary; the existing runtime checks neither force this fallback nor compare it with a proof-only Hand
+crates/velc-stdio/src/streams.rs:file_lock	pbt	stdio/stream_underflow	ok	
 crates/velc-stdio/src/wide_positional.rs:has_dollar	pbt	stdio/wide_dollar	ok	no ensures; the check follows the words beside the function
 crates/velc-stdio/src/wide_print.rs:Letters	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-stdio/src/wide_print.rs:collected	pbt	stdio/wide_collected	ok	no ensures; the check follows the words beside the function

@@ -196,12 +196,13 @@ fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Ce
 pub(super) ghost struct ByteStep {
     pub before: Contents,
     pub after: Contents,
-    pub buffered: bool,
+    // A read from the unread window or a write into a stream already in write mode.
+    pub fast_path: bool,
     pub external: bool,
 }
 
-/// A C caller can supply its thread's errno cell. Calls that do not track errno
-/// pass None; the observation of the buffer is still returned.
+/// A verified caller could supply the right to its thread's errno cell as a proof premise.
+/// Ordinary C callers cannot supply it. The only constructor here leaves it absent.
 #[cfg(verus_keep_ghost)]
 pub(super) tracked struct ByteCall {
     tracked errno: Option<PointsTo<i32>>,
@@ -226,9 +227,9 @@ impl ByteCall {
         &&& -1 <= r <= 255
         &&& self.legal() && self.same_slot(before)
         &&& self.step matches Some(step) && {
-            &&& step.buffered == (step.before.unread.len() > 0)
-            &&& step.external == !step.buffered
-            &&& step.buffered ==> {
+            &&& step.fast_path == (step.before.unread.len() > 0)
+            &&& step.external == !step.fast_path
+            &&& step.fast_path ==> {
                 &&& r == step.before.unread[0] as i32
                 &&& step.after == (Contents {
                     unread: step.before.unread.skip(1), spare: step.before.spare + 1, ..step.before })
@@ -242,7 +243,7 @@ impl ByteCall {
         &&& self.legal() && self.same_slot(before)
         &&& self.step matches Some(step) && {
             &&& !step.external ==> self.errno == before.errno
-            &&& step.buffered ==> {
+            &&& step.fast_path ==> {
                 &&& !step.external && r == c as i32
                 &&& step.after == (Contents {
                     pending: step.before.pending.push(c), room: step.before.room - 1, ..step.before })
@@ -321,11 +322,11 @@ impl Stream<'_> {
             r.0 >= 0 ==> final(self)@.reading && final(self)@.spare >= 1,
     {
         let ghost before = self@;
-        let (r, _buffered) = match self.buffer().next() {
+        let (r, _fast_path) = match self.buffer().next() {
             Some(c) => ((c as i32, false), true),
             None => (self.underflow(Tracked(call)), false),
         };
-        proof { call.step = Some(ByteStep { before, after: self@, buffered: _buffered, external: !_buffered }); }
+        proof { call.step = Some(ByteStep { before, after: self@, fast_path: _fast_path, external: !_fast_path }); }
         r
     }
 
@@ -483,7 +484,7 @@ impl Stream<'_> {
             (Self::byte_result(c, self.send(p, 1, unsafe { given(p, 1) }, Tracked(call))), true)
         };
         proof { call.step = Some(ByteStep {
-            before, after: self@, buffered: false, external: _external,
+            before, after: self@, fast_path: false, external: _external,
         }); }
         r
     }
@@ -505,7 +506,7 @@ impl Stream<'_> {
         let line = self.line_byte();
         if self.put_buffered(c, line) {
             proof { call.step = Some(ByteStep {
-                before, after: self@, buffered: true, external: false,
+                before, after: self@, fast_path: true, external: false,
             }); }
             c as i32
         } else {

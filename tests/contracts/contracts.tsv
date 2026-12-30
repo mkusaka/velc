@@ -168,9 +168,9 @@ crates/velc-linux/src/path.rs:read_link	common	bd2ee30dc0b2	linux/path_calls
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	dd633cf5dd50		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
-crates/velc-lock/src/locked.rs:Locked::if_alone	common	26342c1f9be7	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	fba5a3387726	velc-lock/locked_state	
+crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/locked_state	
 crates/velc-lock/src/proof.rs:live_marked	common	ed31b25e52df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/proof.rs:live_signed	common	03acf5d443f7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
@@ -367,9 +367,9 @@ crates/velc-stdio/src/reads.rs:Stream::buffer	common	01536b7423f0	stdio/stream_u
 crates/velc-stdio/src/reads.rs:Stream::line_byte	common	dc39b135c8df	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
-crates/velc-stdio/src/reads.rs:Stream::send	common	e102def2082f	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::send	common	8efe3f64fffc	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::start	common	11f8f368259f	stdio/stream_output	
-crates/velc-stdio/src/reads.rs:Stream::underflow	common	99b9bef8745c	stdio/stream_underflow	
+crates/velc-stdio/src/reads.rs:Stream::underflow	common	511db2ac42fd	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:block	common	6ab6d493cb9f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/reads.rs:pull	common	71ba0e2db203	stdio/stream_pull	
 crates/velc-stdio/src/reads.rs:resize	common	d8d01ce02688	stdio/line_block	
@@ -384,6 +384,9 @@ crates/velc-stdio/src/sink.rs:started	common	6d522ba8ae40	stdio/sink_stream
 crates/velc-stdio/src/sink.rs:whole	common	7ea759581311	stdio/sink_over	
 crates/velc-stdio/src/stdio.rs:decimal	common	cf8f587655dc	stdio/printed_float	
 crates/velc-stdio/src/stdio.rs:long_decimal	common	be6285ee3076	stdio/printed_float	
+crates/velc-stdio/src/stream_lock.rs:cached_tid	common	485ebf114993		F8: native thread-record lookup; the current Hand is proof-only, and the existing layout check does not compare the slot value against it
+crates/velc-stdio/src/stream_lock.rs:kernel_tid	common	7f2c4178800f		F8: native Linux gettid boundary; the existing runtime checks neither force this fallback nor compare it with a proof-only Hand
+crates/velc-stdio/src/streams.rs:file_lock	common	76f75386e97f	stdio/stream_underflow	
 crates/velc-stdio/src/wide_positional.rs:has_dollar	common	0d570dba1f1a	stdio/wide_dollar	
 crates/velc-stdio/src/wide_print.rs:collected	common	e14eeb4758cf	stdio/wide_collected	
 crates/velc-stdio/src/wide_print.rs:decode	common	1e8d4fc56c73	stdio/wide_decode	

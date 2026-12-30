@@ -207,12 +207,16 @@ see is who else uses the memory.
 
 For the byte entries, the before-buffer snapshot is taken after admission,
 not before a possibly blocking lock acquisition. A buffered read returns its
-first unread byte and removes just that byte from the window. A write on the
-buffered path appends the converted byte to the pending output and uses one
-byte of room. These paths preserve the calling thread's errno. Refill and
-backend output may change the buffer and errno, but do not replace the live
-errno cell. The proof tracks that cell when the C caller supplies its right
-as an erased argument (U3); it does not load errno for instrumentation.
+first unread byte and removes just that byte from the window. The write fast
+path appends the converted byte and uses one byte of room when the stream is
+already in write mode, room is available, and the byte is not a line boundary.
+The trace does not prove the same append for a call that starts write mode.
+The errno frame is conditional on an erased proof premise (U3): a verified
+caller could provide the right to its initialized errno cell. No ordinary C
+caller supplies that token, and current verified callers leave it absent.
+With the token, the fast paths preserve its value; refill and backend output
+may change the value but preserve the cell. Runtime checks observe errno
+separately, without instrumentation in the byte entries.
 
 ## Regular expressions
 
