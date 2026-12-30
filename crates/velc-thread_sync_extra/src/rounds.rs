@@ -9,7 +9,11 @@
 //! of the gate had seen of them, the next one has seen too (`Marks`): the word of the gate
 //! passes it on by its release and its acquire.
 use super::{
-    proof::word::{Permission, log},
+    barrier_steps::{self, Cycle},
+    proof::{
+        history::{History, history},
+        word::{Permission, log},
+    },
     seen::{Eyes, carries, everywhere, richer},
 };
 use vstd::{
@@ -119,6 +123,14 @@ pub tracked struct State {
     pub stays: GhostMapAuth<int, Stay>,
     pub inner: GhostMapAuth<int, ()>,
     pub ghost next: int,
+    pub trace: History<Cycle>,
+}
+
+pub open spec fn snapshot(k: RoundNames, s: State) -> Cycle {
+    let g = s.stage@;
+    Cycle { parties: k.all as nat, shared: k.shared, epoch: g.round as nat, arrived: g.came as nat,
+        leaving: s.leaving.value() as nat, entering: if k.shared { s.entering.value() as nat } else { 0 },
+        pending: g.turning as nat }
 }
 
 /// How many threads of the last round are still there.
@@ -143,34 +155,38 @@ pub open spec fn present(s: State) -> int {
     if left(s) > 0 && s.stage@.turning == 0 { s.stage@.round - 1 } else { s.stage@.round }
 }
 
+pub open spec fn rounds_sound(k: RoundNames, s: State) -> bool {
+    let g = s.stage@;
+    &&& s.phase.id() == k.phase && s.leaving.id() == k.leaving && s.entering.id() == k.entering
+    &&& s.stage.id() == k.stage && s.stays.id() == k.stays && s.inner.id() == k.inner
+    &&& g.round >= 0 && log(s.phase).len() == g.round + 1
+    &&& forall|j: int| 0 <= j <= g.round ==> #[trigger] log(s.phase)[j] == j % 2
+    &&& 0 <= g.base < log(s.leaving).len() && 0 <= left(s) <= g.full
+    &&& forall|j: int| g.base <= j < log(s.leaving).len() ==> #[trigger] log(s.leaving)[j] == g.full - (j - g.base)
+    &&& last(s.leaving) == s.leaving.value()
+    &&& g.clear ==> left(s) == 0 && g.turning == 0
+    &&& 0 <= g.turning <= 2 && 0 <= g.came <= k.all
+    &&& g.turning > 0 ==> left(s) == k.all
+    &&& left(s) > 0 ==> g.came == 0
+    &&& s.stays@.dom().len() == if left(s) > 0 { left(s) } else { g.came }
+    &&& forall|i: int| #[trigger] s.stays@.contains_key(i) ==> {
+        &&& i < s.next && s.stays@[i].round == present(s)
+        &&& s.stays@[i].go ==> left(s) > 0 && g.turning == 0
+        &&& s.stays@[i].entered <==> !s.inner@.contains_key(i)
+        &&& s.stays@[i].entered ==> s.stays@[i].go
+    }
+    &&& forall|i: int| #[trigger] s.inner@.contains_key(i) ==> s.stays@.contains_key(i)
+    &&& log(s.entering).len() > 0 && (alone(k, g) ==> g.wrote == log(s.entering).len() - 1)
+    &&& k.shared && g.turning == 0 ==> handed_on(s)
+    &&& k.shared && left(s) > 0 && g.turning != 1 ==> s.entering.value() == s.inner@.dom().len()
+}
+
 pub struct Rule;
 
 impl InvariantPredicate<RoundNames, State> for Rule {
     #[inline(always)]
     open spec fn inv(k: RoundNames, s: State) -> bool {
-        let g = s.stage@;
-        &&& s.phase.id() == k.phase && s.leaving.id() == k.leaving && s.entering.id() == k.entering
-        &&& s.stage.id() == k.stage && s.stays.id() == k.stays && s.inner.id() == k.inner
-        &&& g.round >= 0 && log(s.phase).len() == g.round + 1
-        &&& forall|j: int| 0 <= j <= g.round ==> #[trigger] log(s.phase)[j] == j % 2
-        &&& 0 <= g.base < log(s.leaving).len() && 0 <= left(s) <= g.full
-        &&& forall|j: int| g.base <= j < log(s.leaving).len() ==> #[trigger] log(s.leaving)[j] == g.full - (j - g.base)
-        &&& last(s.leaving) == s.leaving.value()
-        &&& g.clear ==> left(s) == 0 && g.turning == 0
-        &&& 0 <= g.turning <= 2 && 0 <= g.came <= k.all
-        &&& g.turning > 0 ==> left(s) == k.all
-        &&& left(s) > 0 ==> g.came == 0
-        &&& s.stays@.dom().len() == if left(s) > 0 { left(s) } else { g.came }
-        &&& forall|i: int| #[trigger] s.stays@.contains_key(i) ==> {
-            &&& i < s.next && s.stays@[i].round == present(s)
-            &&& s.stays@[i].go ==> left(s) > 0 && g.turning == 0
-            &&& s.stays@[i].entered <==> !s.inner@.contains_key(i)
-            &&& s.stays@[i].entered ==> s.stays@[i].go
-        }
-        &&& forall|i: int| #[trigger] s.inner@.contains_key(i) ==> s.stays@.contains_key(i)
-        &&& log(s.entering).len() > 0 && (alone(k, g) ==> g.wrote == log(s.entering).len() - 1)
-        &&& k.shared && g.turning == 0 ==> handed_on(s)
-        &&& k.shared && left(s) > 0 && g.turning != 1 ==> s.entering.value() == s.inner@.dom().len()
+        rounds_sound(k, s) && k.all > 0 && history(s.trace.all()) && s.trace.now() == snapshot(k, s)
     }
 }
 
@@ -181,7 +197,7 @@ pub proof fn open_rounds(tracked phase: Permission, tracked arrived: Permission,
     tracked entering: Permission, all: int, shared: bool, m: Marks) -> (tracked out: (Rounds, Desk))
     requires
         all > 0, log(phase) == seq![0int], log(arrived) == seq![0int], log(leaving) == seq![0int], leaving.value() == 0,
-        log(entering) == seq![0int], carries(leaving, entering.id()) >= 0,
+        log(entering) == seq![0int], entering.value() == 0, carries(leaving, entering.id()) >= 0,
         m.phase >= 0, m.arrived >= 0, m.leaving >= 0, m.entering >= 0,
     ensures
         out.0.constant().phase == phase.id(), out.0.constant().arrived == arrived.id(),
@@ -196,8 +212,18 @@ pub proof fn open_rounds(tracked phase: Permission, tracked arrived: Permission,
     let tracked (stays, _) = GhostMapAuth::new(Map::<int, Stay>::empty());
     let tracked (inner, _) = GhostMapAuth::new(Map::<int, ()>::empty());
     let k = RoundNames { stage: stage.id(), stays: stays.id(), inner: inner.id(), ..k };
-    let tracked s = State { phase, leaving, entering, stage, stays, inner, next: 0 };
+    let tracked trace = History::begin(barrier_steps::new_cycle(all as nat, shared));
+    let tracked s = State { phase, leaving, entering, stage, stays, inner, next: 0, trace };
     (AtomicInvariant::new(k, s, 1), Desk { stage: mine, arrived })
+}
+
+proof fn record(tracked s: &mut State, k: RoundNames, before: State)
+    requires Rule::inv(k, before), rounds_sound(k, *old(s)),
+        old(s).trace == before.trace, barrier_steps::step(snapshot(k, before), snapshot(k, *old(s))),
+    ensures *final(s) == (State { trace: final(s).trace, ..*old(s) }), Rule::inv(k, *final(s)),
+{
+    let after = snapshot(k, *s);
+    s.trace.follow(after);
 }
 
 /// All threads find this, so nothing in it is knowledge of one thread.
@@ -244,6 +270,7 @@ pub proof fn on_come(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames,
 {
     s.stage.agree(&d.stage);
     let g = d.stage@;
+    let ghost before = *s;
     let i = s.next;
     assert(!s.stays@.contains_key(i));
     assert(!s.inner@.contains_key(i));
@@ -252,6 +279,7 @@ pub proof fn on_come(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames,
     let now = Stage { came: g.came + 1, ..g };
     s.stage.update(&mut d.stage, now);
     s.next = i + 1;
+    record(s, k, before);
     (stay, inner)
 }
 
@@ -270,6 +298,7 @@ pub proof fn on_full(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames,
     s.stage.agree(&d.stage);
     let now = Stage { base: log(before.leaving).len() as int, full: k.all, came: 0, clear: false, turning: 1, ..d.stage@ };
     s.stage.update(&mut d.stage, now);
+    record(s, k, before);
 }
 
 /// `entering` says so too. The owner has seen its write.
@@ -287,6 +316,7 @@ pub proof fn on_count(tracked s: &mut State, tracked d: &mut Desk, k: RoundNames
     assert(s.inner@.dom() =~= s.stays@.dom());
     let now = Stage { turning: 2, wrote: log(before.entering).len() as int, ..d.stage@ };
     s.stage.update(&mut d.stage, now);
+    record(s, k, before);
 }
 
 /// Everybody can see it now, and the next round begins. The owner has seen its write.
@@ -310,6 +340,7 @@ pub proof fn on_turn(tracked s: &mut State, tracked d: &mut Desk, tracked ticket
     assert(s.inner@.contains_key(ticket.key()));
     s.stage.update(&mut d.stage, now);
     mark(s, ticket, Stay { go: true, ..ticket.value() });
+    record(s, k, before);
 }
 
 /// Changes what the state has of a thread.
@@ -379,9 +410,12 @@ pub proof fn on_inside(tracked s: &mut State, tracked ticket: &mut Place, tracke
 {
     inner.agree(&s.inner);
     ticket.agree(&s.stays);
+    assert(before.inner@.dom().contains(inner.key()));
+    vstd::set::lemma_set_contains_len(before.inner@.dom(), inner.key());
     s.inner.delete_points_to(inner);
     mark(s, ticket, Stay { entered: true, at: log(before.entering).len() as int, ..ticket.value() });
     assert(k.shared ==> s.stays@.contains_key(ticket.key()) && s.stays@[ticket.key()].at == log(s.entering).len() - 1);
+    record(s, k, before);
 }
 
 /// The thread left the round, and passed on that it wrote to `entering`.
@@ -403,6 +437,7 @@ pub proof fn on_go(tracked s: &mut State, tracked ticket: Place, k: RoundNames, 
         assert(s.stays@.dom() =~= Set::<int>::empty());
         assert forall|j: int| s.inner@.contains_key(j) implies false by { assert(s.stays@.dom().contains(j)); }
     }
+    record(s, k, before);
 }
 
 }
