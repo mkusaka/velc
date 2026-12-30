@@ -79,23 +79,17 @@ exec static RECYCLED: [Drawer; 3]
 /// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
 /// was used before.
 #[inline(always)]
-fn obtain(len: usize, reuse: bool) -> (r: Option<(*mut u8, Tracked<Mapping>)>)
+fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_int>)
     requires len > 0,
-    ensures r matches Some(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
+    ensures r matches Ok(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
 {
     if reuse && !cfg!(velc_mmap_only) {
         if let Some(i) = super::pool_logic::recycle_slot(len) {
             let (base, Tracked(mapping)) = RECYCLED[i].take();
-            if base.addr() != 0 { return Some((base, Tracked(mapping.tracked_unwrap()))); }
+            if base.addr() != 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
         }
     }
-    match map(len) {
-        Ok(new) => Some(new),
-        Err(error) => {
-            set_errno(error);
-            None
-        },
-    }
+    map(len)
 }
 
 /// What every way to allocate promises. The right to the block is the only one,
@@ -132,12 +126,25 @@ pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, 
             return (data, Tracked(Some(block)));
         }
     }
-    let Some(len) = super::plan::mapping_len(size, align) else {
+    let Some(needed) = super::plan::mapping_len(size, align) else {
         set_errno(ENOMEM);
         return (ptr::null_mut(), Tracked(None));
     };
-    let Some((base, Tracked(mapping))) = obtain(len, reuse && align == BASE_ALIGN) else {
-        return (ptr::null_mut(), Tracked(None));
+    // Fill the gap between the two smallest drawers. If address space is
+    // tight, retry the original extent before setting errno.
+    let len = if reuse && align == BASE_ALIGN && !cfg!(velc_mmap_only) && 8192 < needed && needed < 20480 {
+        20480
+    } else { needed };
+    let (len, result) = match obtain(len, reuse && align == BASE_ALIGN) {
+        Err(_) if len != needed => (needed, map(needed)),
+        result => (len, result),
+    };
+    let (base, Tracked(mapping)) = match result {
+        Ok(m) => m,
+        Err(error) => {
+            set_errno(error);
+            return (ptr::null_mut(), Tracked(None));
+        },
     };
     let Some(place) = super::plan::place(base.addr(), len, size, align) else {
         // The kernel boundary guarantees this for any valid successful mapping.
@@ -208,11 +215,31 @@ pub extern "C" fn malloc(size: usize, Tracked(given): Tracked<&mut Place>) -> (a
     p
 }
 
+/// The caller's permission before and after realloc.
+#[allow(dead_code)] // The field is read only in proofs.
+pub(super) tracked struct Live {
+    pub(super) tracked block: Option<Block>,
+}
+
+impl Live {
+    pub(super) open spec fn holds_resized_block(self, p: *mut u8, size: usize) -> bool {
+        self.block is Some && self.block->0.valid() && self.block->0.at(p) && self.block->0.size() == size
+    }
+}
+
 /// malloc, for a caller in C.
 #[inline(always)]
-fn block_for(size: usize) -> *mut u8 {
+fn block_for(size: usize, Tracked(live): Tracked<&mut Live>) -> (p: *mut u8)
+    ensures
+        p@.addr == 0 ==> *final(live) == *old(live),
+        p@.addr != 0 ==> final(live).holds_resized_block(p, size),
+{
     let tracked mut place = Place { own: None };
-    malloc(size, Tracked(&mut place))
+    let p = malloc(size, Tracked(&mut place));
+    proof {
+        if p@.addr != 0 { live.block = Some(Block::back(place.own.tracked_unwrap(), p)); }
+    }
+    p
 }
 
 /// calloc, of the product.
@@ -309,15 +336,6 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
     }
 }
 
-#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
-pub unsafe extern "C" fn realloc(p: *mut c_void, size: usize) -> *mut c_void {
-    if p.is_null() {
-        return block_for(size).cast();
-    }
-    // As for `free`. If the result is null the caller keeps the block.
-    super::resize_tx::reallocate_live(p.cast(), size, Tracked::assume_new()).cast()
-}
-
 #[cfg_attr(not(test), unsafe(export_name = "__velc_reallocarray"))]
 pub unsafe extern "C" fn reallocarray(p: *mut c_void, count: usize, size: usize) -> *mut c_void {
     match super::pool_logic::product(count, size) {
@@ -363,8 +381,22 @@ pub unsafe extern "C" fn posix_memalign(out: *mut *mut c_void, align: usize, siz
 }
 
 verus! {
-/// # Safety
-/// The C caller supplies null or a live block and leaves the header alone.
+
+/// On failure the caller still owns the original block, including its contents.
+#[allow(improper_ctypes_definitions)] // The last argument has no size.
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(export_name = "__velc_realloc"))]
+pub(super) unsafe extern "C" fn realloc(p: *mut u8, size: usize, Tracked(live): Tracked<&mut Live>) -> (r: *mut u8)
+    requires super::block::returned(p, old(live).block),
+    ensures
+        r@.addr == 0 ==> *final(live) == *old(live),
+        r@.addr != 0 ==> final(live).holds_resized_block(r, size),
+        r@.addr != 0 && p@.addr != 0 ==> super::resize_tx::kept(old(live).block->0, final(live).block->0, size),
+{
+    if p.addr() == 0 { return block_for(size, Tracked(live)); }
+    super::resize_tx::reallocate_live(p, size, Tracked(live))
+}
+
 #[allow(improper_ctypes_definitions)] // The last argument has no size.
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]
@@ -374,4 +406,5 @@ pub(super) unsafe extern "C" fn malloc_usable_size(p: *mut u8, Tracked(block): T
 {
     super::usable::lookup(p, Tracked(block))
 }
+
 }

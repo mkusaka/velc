@@ -586,7 +586,8 @@
       "alloc::resize_tx::grow",
       "alloc::resize_tx::grown_extent",
       "alloc::resize_tx::execute",
-      "alloc::resize_tx::reallocate_live"
+      "alloc::resize_tx::reallocate_live",
+      "alloc::allocator::realloc"
     ],
     "property": "A failure gives the caller the same block back, with its header and bytes. Otherwise the result is a valid block of the new length with the bytes of the old one up to the shorter length, in place, after a move of its mapping or after a copy, and the old block is given back after the copy. Exact page extent and guards for eligible growth. Product overflow for reallocarray.",
     "trust": "The C caller has the block; mremap keeps the bytes and changes nothing after an error; copy_nonoverlapping; as for malloc and free.",
@@ -598,6 +599,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "alloc::allocator::malloc_usable_size",
       "alloc::usable::lookup",
       "alloc::block::describe"
     ],

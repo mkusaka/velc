@@ -77,7 +77,22 @@ int main(int argc,char **argv){
   if(posix_memalign(&aligned,4096,n)||!aligned||((uintptr_t)aligned&4095))return 7;
   free(aligned);
  }
- unsigned char *p=malloc(4376);
+ // Requests needing three or four pages can share the five-page drawer.
+ unsigned char *p=malloc(8192);
+ if(!p)return 21;
+ memset(p,0xab,8192);
+ uintptr_t medium=(uintptr_t)p;
+ free(p);
+ if(mapped(medium)!=reuse)return 22;
+ p=calloc(1,8192);
+ if(!p||(reuse&&(uintptr_t)p==medium))return 23;
+ for(size_t i=0;i<8192;i++)if(p[i])return 24;
+ free(p);
+ p=malloc(12288);
+ if(!p||(reuse&&(uintptr_t)p!=medium))return 25;
+ p[12287]=1;
+ free(p);
+ p=malloc(4376);
  if(!p)return 8;
  uintptr_t known=(uintptr_t)p;
  free(p);
