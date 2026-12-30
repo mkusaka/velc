@@ -207,14 +207,14 @@ units = {
                       "Vector::first Vector::compact Vector::replace Vector::append Appended::publish assemble "
                       "Assembled::publish")}),
     "dup": (1, {"": "wide_request"}),
-    "net_unit": (182, {
+    "net_unit": (183, {
         "ether": "parse read_address write_address ether_line ether_ntohost ether_hostton",
         "sockets": "ret install_flags connected",
         "ip": "read_address write_text write4 write6 htons ntohs htonl ntohl",
         "wire": "decode16 decode32 encode16 encode32 load16 load32 ns_put16 ns_put32",
         "wire_names": "octets target skip usable label expand message",
         "sockmark":"mark_result at_mark",
-        "query": "query_fields time_id finish_packet question now",
+        "query": "query_fields time_id plain finish_packet question now",
         "ether_checked": "octet upper hex_pair field_offset valid_delim end_ok",
         "legacy": "unpack_addr octet put_prefix lex_accept class_pair class_join read_dots read_address inet_makeaddr inet_lnaof inet_netof",
         "checks": ("raw_errno socket_fallback accept_fallback only_flags swap16 swap32 digit10 digit16 "
