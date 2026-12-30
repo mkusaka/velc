@@ -1,6 +1,6 @@
 {
   ".github/workflows/ci.yml": {
-    "sha256": "36808db5fc70c3fa650498eecc6e51dffaae282fd458f85384220af38fe3defe"
+    "sha256": "dba4784197201183647563ed43694b0186bdfc4d025bcc1e3440a4d8b735e50d"
   },
   "Cargo.lock": {
     "sha256": "112878947f4395dd13cd179599730946effeab2ea16e43dd01acb8c3c4504d04"
@@ -9191,7 +9191,7 @@
     "sha256": "0ca4890aae749dcf066e97f9b6704415114df6ccdd7b34faee3a3d6ff922fd05"
   },
   "tools/archive_check.py": {
-    "sha256": "60923a3a6eb07915d88d3024666ea117d0cd2742b1ccb78e115ab4b6f97502a3"
+    "sha256": "e3e1989f21816d333a5b6ad0dfdba29c73b736ad3fd1f8f7d63b968eeb47b309"
   },
   "tools/audit.sh": {
     "sha256": "bd9cb19886adccae87af4b5b3ab96ecc9c6de86bd8dfed0fd9a16137af205e93"
@@ -9271,11 +9271,41 @@
   "verification/acquires.py": {
     "sha256": "059e39dbaf3b3a26f169a9cea873530da542e459c398abce25a2e7990e8c06d6"
   },
+  "verification/asm/cancel_gate.py": {
+    "sha256": "9331e666891ead0cb5b7232bdbe2f29f15f0c0ddbb0d605548f74cfe6701a29c"
+  },
+  "verification/asm/check.sh": {
+    "sha256": "ab5ff9ef1e8a49e88363139924a99119421dd865607a1592a90fe47779b42f0e"
+  },
+  "verification/asm/elf.py": {
+    "sha256": "210458471eaff813434ce76cd7a7a3cf41444ea8bceb9c679369c5933fb7d150"
+  },
+  "verification/asm/inventory.py": {
+    "sha256": "e1d6105a7dcafb4b57216a7bda46a8feac58abe7ec0d84b12fcac7517d6798d4"
+  },
+  "verification/asm/memset_arm.py": {
+    "sha256": "b5fe25b5da525bbae507dfb23db7ee50ca2cceb859fe708002ebf28bbb3c9d9c"
+  },
+  "verification/asm/pages.py": {
+    "sha256": "68b3e0dcd101c856376434399b3aa96148fdd85ef8ff3003e17f59049792d6bc"
+  },
+  "verification/asm/sigreturn.py": {
+    "sha256": "f2ba0ff7da3a33e72baaa8b490b7b25ddc17d93cb8cc7f730295f2cd39b10887"
+  },
+  "verification/asm/strlen_arm.py": {
+    "sha256": "b0be499547e5db05ad5219421c74d50cd4bdbc4e06b5e9a32673580516d620b7"
+  },
+  "verification/asm/strlen_x86.py": {
+    "sha256": "a035b6c7634d4f9a56427a7a9553769dd9c5fc0c11b042e5cb2f3124b5eec02d"
+  },
+  "verification/asm/vfork.py": {
+    "sha256": "59a4f9919af6215fb22480222c7cf2e4d89579a535ddd9e946791cdf165c396b"
+  },
   "verification/atomics.py": {
     "sha256": "bcb35eebc60618ee11030c66ea195e33ce17ca77a98a70e5fa3c1b017ae837cf"
   },
   "verification/boundary.py": {
-    "sha256": "4b55df8bafe479d3c90506ca47bfab3ec8ca79509800e28424caf1bbbf569265"
+    "sha256": "4fb44348085e36b64524df95c86e8f45586b05387adccf2ac83585a1716e3538"
   },
   "verification/bounded.py": {
     "sha256": "17f90d82ebe6f87e1541237d383d08a43d249775f27c1504d614b39dca0f3c28"
