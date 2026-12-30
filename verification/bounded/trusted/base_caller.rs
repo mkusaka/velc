@@ -1,8 +1,9 @@
 use super::*;
 
 fn raw_slice<const N: usize>() {
-    let bytes: [u8; N] = kani::any();
-    let r = slice_of(bytes.as_ptr(), N, Tracked::assume_new());
+    let before: [u8; N] = kani::any();
+    let mut bytes = before;
+    let r = slice_of(bytes.as_mut_ptr(), N, Tracked::assume_new());
     ensures!(slice_of);
 }
 
@@ -17,7 +18,8 @@ fn check_slice_of() {
 }
 
 fn copy_into<const LEN: usize>() {
-    let from: [u8; LEN] = kani::any();
+    let from_before: [u8; LEN] = kani::any();
+    let from = from_before;
     let old: [u8; 4] = kani::any();
     let mut to = old;
     let len = LEN;
@@ -71,10 +73,11 @@ fn string_bytes<const N: usize>() -> [u8; N] {
 }
 
 fn first_bytes<const N: usize>() {
-    let bytes = string_bytes::<N>();
+    let before = string_bytes::<N>();
+    let mut bytes = before;
     let skip = kani::any_where(|i: &usize| *i < N);
     let k = kani::any_where(|i: &usize| *i < N - skip);
-    let text = unsafe { Text::bytes(bytes.as_ptr().add(skip)) };
+    let text = unsafe { Text::bytes(bytes.as_mut_ptr().add(skip)) };
     let r = text.first(k);
     ensures!(first);
 }
@@ -89,7 +92,8 @@ fn check_first() {
 }
 
 fn borrowed<const N: usize>() {
-    let bytes: [u8; N] = kani::any();
+    let before: [u8; N] = kani::any();
+    let bytes = before;
     let (p, cells) = cells_of(&bytes);
     // Do not turn a null result into a slice before checking that it is nonnull.
     let r = if p.is_null() { &[] } else { slice_of(p, N, cells) };

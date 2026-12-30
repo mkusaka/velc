@@ -7,8 +7,9 @@ fn check_strings<const N: usize>() {
             *b = (word % 255 + 1) as u8;
             word /= 255;
         }
+        let before = bytes;
         for skip in 0..N {
-            let text = unsafe { Text::bytes(bytes.as_ptr().add(skip)) };
+            let text = unsafe { Text::bytes(bytes.as_mut_ptr().add(skip)) };
             let r = text.slice();
             ensures!(slice);
         }

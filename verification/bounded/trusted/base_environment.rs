@@ -6,9 +6,10 @@ fn byte<const N: usize>() {
         kani::assume(*value != 0);
     }
     text[N - 1] = 0;
+    let before = text;
     let idx = kani::any_where(|i: &usize| *i < N);
     // Text::bytes is the initialized string through its first zero.
-    let r = unsafe { read_byte(text.as_ptr(), idx, Tracked::assume_new()) };
+    let r = unsafe { read_byte(text.as_mut_ptr(), idx, Tracked::assume_new()) };
     ensures!(read_byte);
 }
 
@@ -27,10 +28,11 @@ fn entry<const N: usize>() {
     for place in &mut vector[..N - 1] {
         *place = if kani::any() { texts[0].as_ptr() } else { texts[1].as_ptr() }.cast_mut();
     }
+    let before = vector;
     let idx = kani::any_where(|i: &usize| *i < N);
     // Vector::env omits the final null. Rust pointer equality below observes
     // address/nullness, not the non-null pointer's Verus provenance.
-    let p = unsafe { record(vector.as_ptr(), idx, Tracked::assume_new()) };
+    let p = unsafe { record(vector.as_mut_ptr(), idx, Tracked::assume_new()) };
     ensures!(record);
 }
 
