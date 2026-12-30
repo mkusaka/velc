@@ -327,8 +327,8 @@ __pthread_testcancel	aarch64	thread	code	pthread_testcancel	__velc_cancel_checkp
 __pthread_testcancel	x86_64	thread	code	pthread_testcancel	__velc_cancel_checkpoint
 __ptsname_r	aarch64	termios	code	ptsname_r	!system-call memcpy
 __ptsname_r	x86_64	termios	code	ptsname_r	!system-call memcpy
-__qsort_r	aarch64	core	code	qsort_r	!pointer-call
-__qsort_r	x86_64	core	code	qsort_r	!pointer-call
+__qsort_r	aarch64	core	code	qsort_r	!pointer-call velc::sort::sort_array
+__qsort_r	x86_64	core	code	qsort_r	!pointer-call velc::sort::sort_array
 __res_mkquery	aarch64	net	code	res_mkquery	clock_gettime dn_comp memcpy
 __res_mkquery	x86_64	net	code	res_mkquery	clock_gettime dn_comp memcpy memset
 __res_send	aarch64	resolver	code	res_send	!pointer-call !system-call __errno_location memcpy velc_resolver::conf::load velc_resolver::transport::exchange
@@ -2944,10 +2944,10 @@ pwritev	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc
 pwritev	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 pwritev2	aarch64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate writev
 pwritev2	x86_64	vector	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate writev
-qsort	aarch64	core	code	-	!pointer-call
-qsort	x86_64	core	code	-	!pointer-call
-qsort_r	aarch64	core	code	__qsort_r	!pointer-call
-qsort_r	x86_64	core	code	__qsort_r	!pointer-call
+qsort	aarch64	core	code	-	!pointer-call velc::sort::compare_bridge velc::sort::sort_array
+qsort	x86_64	core	code	-	!pointer-call velc::sort::compare_bridge velc::sort::sort_array
+qsort_r	aarch64	core	code	__qsort_r	!pointer-call velc::sort::sort_array
+qsort_r	x86_64	core	code	__qsort_r	!pointer-call velc::sort::sort_array
 quick_exit	aarch64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::loaded::STARTING
 quick_exit	x86_64	runtime	code	-	!pointer-call !system-call _Exit __velc_exit_registry_state velc_runtime::runtime::QUICK_COUNT velc_runtime::runtime::QUICK_ENTRIES
 quotactl	aarch64	sysadmin	code	-	!system-call __errno_location
