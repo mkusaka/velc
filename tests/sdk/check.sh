@@ -59,7 +59,8 @@ for source in candidate single; do
     "$out/$source" >"$out/$source.txt"
     cmp "$out/reference.txt" "$out/$source.txt"
 done
-for obj in velc runtime velc_alloc stdio posix velc_c dirfd net; do
+grep -Fq "$ROOT/target/velc/libvelc.a(velc_c-pthread_rwlock_destroy.o)" "$out/candidate.map"
+for obj in velc runtime velc_alloc stdio posix dirfd net; do
     grep -Fq "$ROOT/target/velc/libvelc.a($obj-" "$out/candidate.map"
 done
 if grep -E '/(libc\.a|libc\.so|libgcc|crtbegin|crtend|crti\.o|crtn\.o)' "$out/candidate.map"; then

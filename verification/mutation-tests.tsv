@@ -94,8 +94,15 @@ sem	test	python3 tests/aarch64/threads/run.py --musl {musl} --velc {velc} --out 
 ldso	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2
 ldso	test	python3 -B tests/loader/crafted.py --cc {musl}/bin/musl-gcc --musl {musl}/lib/libc.so --velc {velc}/libc.so
 runtime	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+velc-thread	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+velc-thread	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 constructor_effects
 runtime	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
-runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
+runtime	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls startup_tls constructor_effects
+velc-base	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+velc-base	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
+velc-c	test	python3 tests/aarch64/process/run.py --musl {musl} --velc {velc}
+velc-c	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 timers
+velc-c	test	python3 tests/aarch64/dynamic/run.py --musl {musl} --velc {velc} --out {out} --jobs 2 timer_tls
 erf	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 cpow	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
 velc-math	test	python3 tests/math-edges/run.py --musl {musl} --velc {velc} --jobs 2
@@ -111,7 +118,9 @@ execpath	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/
 velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
 velc-thread	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/jump/
 velc-os	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/rng/ tests/lcg48/
-velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/rng/ tests/lcg48/
+velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/rng/ tests/lcg48/ tests/subopt/ tests/protocol/
+velc-misc	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/subopt/
+velc-net	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/protocol/
 velc-c	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/setjmp
 velc-thread	test	python3 tests/aarch64/upstream/run.py --mode static --tree {refs}/libc-test --musl {musl}/lib --include {musl}/include --velc {velc} --out {out}/u.json --jobs 2 functional/setjmp
 msg	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/msg/
@@ -157,7 +166,7 @@ search	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {o
 sem	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 setxid	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 spawn	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
-stdio	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
+stdio	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit} core/loaded_byte core/zero_or_key
 strftime	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 temp	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
 termios	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
@@ -182,4 +191,6 @@ velc-bytes	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} 
 velc-bytes	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 bounds
 velc-c	test	python3 tests/aarch64/project/run.py --musl {musl} --velc {sdk} --jobs 2 --timeout 10 tests/wmem/ tests/paths/
 velc-c	test	python3 tests/aarch64/gaps/run.py --musl {musl} --velc {velc} --out {out}/r.json --jobs 2 bounds
+runtime	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 velc-base/open_named_file velc-base/own_errno_word
+velc-c	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 velc-base/open_named_file velc-base/own_errno_word velc-thread/rwlock_objects
 velc-bytes	test	python3 tests/contracts/run.py --verus {verus} --lib {velc} --out {out}/contracts --tree {tree} --most 200 {unit}
