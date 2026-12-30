@@ -1,0 +1,47 @@
+# Barrier progress: check the phase futex, not just the count
+
+The count of a full barrier round can reach zero only if its participants
+leave. A temporal model that assumes departures does not by itself show
+that blocked participants wake or that the destroyer can return.
+
+## Trials
+
+- A count-only Verus-TLA model passed its temporal checks
+  ([52858313255](https://github.com/mkusaka/velc/actions/runs/52858313255)).
+  The first shipped-code attachment failed two invariant postconditions on
+  both CPUs ([52858319455](https://github.com/mkusaka/velc/actions/runs/52858319455)).
+  Separating round safety from the history update fixed those obligations;
+  the updated `on_look` needed an explicit last-zero argument.
+- The phase model records the effect of the actual wait and wake syscalls.
+  Its wake obligation is created by publishing the phase and paid by the
+  same gate owner before returning the desk. A phase wait can expect zero:
+  this caller opts in only because the phase word has no delayed writes.
+  Other callers still have to prove a nonzero expected value. The first
+  phase check ran 11 items when the harness expected 12; it was rejected
+  despite passing the three fairness controls. Adding the wake-marker
+  check passed all 12 items and those three controls in 29 seconds on four
+  workers ([52862601350](https://github.com/mkusaka/velc/actions/runs/52862601350)).
+- The first phase wrapper verified on x86-64 but Verus and rustc emitted
+  different objects ([52862247401](https://github.com/mkusaka/velc/actions/runs/52862247401)).
+  [Disassembly](https://github.com/mkusaka/velc/actions/runs/52862538881)
+  found two erased `Model` methods emitted by Verus on both CPUs and a
+  changed instruction schedule from rustc on AArch64. Inline the spec
+  methods as in the other lock models and keep the existing rustc calls;
+  accept only if Verus and rustc match the baseline on both targets.
+  The model does not prove the entering and leaving waits or the
+  destroyer's observations.
+
+## Scope
+
+The round must fill; weak fairness then schedules the final arrival's
+stores and phase wake. Removing all sleepers from the phase futex is not
+an individual return guarantee. Count drainage still assumes some
+participant can leave whenever a published round remains occupied.
+
+musl 1.2.6 also needs all participants to arrive. Its private implementation
+uses a per-round stack instance and the first participant waits for the
+instance to drain before returning the serial result. Its shared version
+wakes the count futex after the last arrival and uses the VM gate before
+returning. The private destroy itself does not wait in musl; the shared
+one waits on the lock count and then calls `__vm_wait`. Do not infer a
+shared destroy guarantee from phase progress alone.
