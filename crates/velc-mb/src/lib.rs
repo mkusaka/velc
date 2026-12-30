@@ -389,8 +389,7 @@ fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
 /// The run ends before a zero byte, before anything that is not a complete and
 /// valid character within the bytes, and when room is used up; the caller
 /// passes that position to decode, which alone sets errors and states.
-#[cfg_attr(target_arch = "aarch64", inline(always))]
-#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[inline(never)]
 fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize,utf:bool)->(r:(usize,usize))
     requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
     ensures r.0<=bytes,r.0<=src.rest().len(),r.1<=room,r.1<=r.0<=4*r.1,
