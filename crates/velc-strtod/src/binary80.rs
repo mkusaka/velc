@@ -145,6 +145,7 @@ impl Result80 {
     }
 }
 
+#[inline(never)]
 fn far(negative: bool, overflow: bool, mode: u32, early: bool, hex: bool) -> (Result80, i32, i32) {
     if overflow {
         let inf = infinity80(mode, negative);
@@ -571,7 +572,7 @@ fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
 
 /// Without `scan`, errno also tells of a subnormal result that was rounded up to a power
 /// of two, where musl says nothing (M107).
-#[inline(always)]
+#[inline(never)]
 fn call_dec80_stage(plan: &Dec80Stage, scan: bool) -> (Result80, i32, i32) {
     let mut r = unsafe { __velc_dec80_stage(plan) };
     let lost = plan.frac.mant | plan.tail.mant != 0;
@@ -629,6 +630,7 @@ fn masked_hex80_x87_precision() -> bool {
     masked_hex80_pc_word(cw)
 }
 
+#[inline(never)]
 fn native_dec_parts(q: u64, tail: u64, e: i32, negative: bool, scan: bool) -> (Result80, i32, i32) {
     let (bulk, fraction, chop) = dec_shape(e, q);
     let bias = if chop != 0 {

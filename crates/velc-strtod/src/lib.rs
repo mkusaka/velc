@@ -627,7 +627,7 @@ fn subtract_word(a:u64,b:u64,borrow:bool)->(r:(u64,bool))
     (w,c||d)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn subtract_and_trim<const N:usize>(words:&mut [u64;N], rhs:&[u64;N],used:usize)->(r:(usize,bool))
     requires used<=N
     ensures r.0<=used,
@@ -731,7 +731,7 @@ proof fn differing_top(a:Seq<u64>,b:Seq<u64>)
     assert(x+p*u>y+p*v) by(nonlinear_arith) requires 0<=x<p,0<=y<p,u>=v+1;
 }
 
-#[inline(always)]
+#[inline(never)]
 fn compare_words<const N:usize>(a:&[u64;N],initial_a:usize,b:&[u64;N],initial_b:usize)->(r:i32)
     requires initial_a<=N,initial_b<=N
     ensures
@@ -940,7 +940,7 @@ fn shift_pair(x:u64,l:u32)->(r:(u64,u64))
     (lo,hi)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(n:usize)
     requires used<=N,
       forall|j:int|0<=j<N ==> #[trigger] old(dst)@[j]==0
@@ -1547,7 +1547,7 @@ fn scale_window(low:u128,high:u64)->(r:(u128,u32,bool))
     (w,shift,more)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn width_words<const N:usize>(words:&[u64;N],used:usize)->(width:i32)
     requires used<=N,N<=i32::MAX as int/64
     ensures 0<=width<=64*(used as int),

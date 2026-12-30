@@ -62,6 +62,7 @@ impl Power {
             *x = v;
         }
     }
+    #[inline(never)]
     fn multiply(&mut self, m: u32) {
         let mut carry = 0u32;
         for i in 0..self.len {
