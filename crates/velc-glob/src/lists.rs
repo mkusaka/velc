@@ -62,12 +62,22 @@ impl Match {
         &&& caller::holds(self.name,name_of(self.at()),self.size)
         &&& heap::frees(self.right,self.at(),NODE+self.size)
     }
+    spec fn spells(self,text:Seq<u8>)->bool {
+        &&& text.len()<self.size
+        &&& forall|i:int| 0<=i<=text.len() ==> (#[trigger] self.name.map[i]).opt_value()
+            == vstd::raw_ptr::MemContents::Init(if i<text.len() {text[i]} else {0})
+    }
 }
 spec fn name_of(p:*mut Node)->*mut u8 {p.with_addr((p@.addr+NODE) as usize) as *mut u8}
 
-/// A new block with this name, if there is memory.
+spec fn marked_name(name:Seq<u8>,mark:bool)->Seq<u8> {
+    if mark && name.len()>0 && name[name.len()-1]!=47 {name.push(47u8)} else {name}
+}
+
+/// A new block with this name and its terminating zero, if there is memory.
 fn block(name:&[u8],mark:bool)->(r:Option<(*mut Node,Tracked<Match>)>)
     ensures r matches Some((p,one)) ==> one@.wf() && one@.at()==p && one@.cell.value().next==null_mut::<Node>()
+        && one@.spells(marked_name(name@,mark))
 {
     broadcast use {vstd::raw_ptr::group_raw_ptr_axioms,vstd::set_lib::range_set_properties};
     let n=name.len();
@@ -88,11 +98,15 @@ fn block(name:&[u8],mark:bool)->(r:Option<(*mut Node,Tracked<Match>)>)
     let tracked mut cells=Cells{map:bytes};
     assert(caller::holds(cells,text,n+2));
     caller::copy(name,text,0,Ghost(n+2),Tracked(&mut cells));
+    let ghost written=marked_name(name@,mark);
     let mut end=n;
     if mark&&n!=0&&name[n-1]!=47 {
         caller::put(text,end,47,Ghost(n+2),Tracked(&mut cells));
         end+=1;
     }
+    assert(end==written.len());
+    assert forall|i:int| 0<=i<end implies (#[trigger] cells.map[i]).opt_value()
+        == vstd::raw_ptr::MemContents::Init(written[i]) by {};
     caller::put(text,end,0,Ghost(n+2),Tracked(&mut cells));
     ptr_mut_write(p,Tracked(&mut cell),Node{next:null_mut()});
     Some((p,Tracked(Match{cell,name:cells,size:n+2,right})))
