@@ -212,7 +212,8 @@ def main():
     if args.out:
         args.out.write_text(json.dumps({"counts": counts, "programs": rows}, indent=1) + "\n")
     matching = [name for name, row in rows.items() if row["state"] == "match"]
-    empty = [o for o in args.only if not any(o in name for name in matching)]
+    required = args.only or ["tests/scan-float/differential.c"]
+    empty = [o for o in required if not any(o in name for name in matching)]
     for o in empty:
         found = {name: [row["state"], row.get("detail", row.get("status"))] for name, row in rows.items() if o in name}
         print(f"no program matches for {o}:", json.dumps(found)[:700])
