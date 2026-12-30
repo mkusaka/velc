@@ -57,4 +57,7 @@ for c in same:
     print("\n".join(done[c]["same failure as musl"]))
 for c in bad:
     print(f"\n== {done[c]['code']} after {done[c]['seconds']} s: {c}\n{done[c]['tail']}")
+for n, c in enumerate(todo[:10]):
+    message = (c + '\n' + done[c]['tail'])[-3500:]
+    print(f'::notice title=result {n} status {done[c]["code"]}::' + message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
 sys.exit(bool(bad) or not todo)
