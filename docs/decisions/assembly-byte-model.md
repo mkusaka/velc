@@ -28,6 +28,11 @@ from whether Linux correctly handles the signal frame.
   the encoded syscall arguments. The known wrong-number control must return
   SAT; the harness does not request a model. Unknown instructions or
   relocations are refused, not skipped.
+- **Memory frame trial:** absolute 64-bit address expressions for AArch64
+  `memset` gave a 45 s solver timeout. Carrying the same modular base separately
+  from buffer-relative offsets finished the archive/DSO fixture pair and
+  controls in 11.57 s, without imposing a length bound. Use relative terms for
+  those fragments; a nonwrapping object remains a premise of the frame check.
 - **Revisit:** use a broader validated semantics when many more instructions,
   particularly vector and x87 instructions, would need handwritten effects, or
   if an executable Sail setup for both targets fits the CI budget.

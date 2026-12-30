@@ -19,6 +19,7 @@ case "$arch" in
         time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/cancel_gate.py "$arch" "$lib/libc.a" --z3 "$z3"
         time -p python3 -B verification/asm/vfork.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
-        time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
+        time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
     *) exit 2 ;;
 esac

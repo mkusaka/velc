@@ -140,6 +140,44 @@ change the alignment mask, loop step, and the final load displacement; each
 must give SAT for its respective query and its changed artifact must fail the
 byte pin.
 
+## Emitted AArch64 `memset`
+
+```sh
+python3 verification/asm/memset_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The decoder checks all 420 bytes (105 instructions, including all fallbacks),
+compared with the byte-fill contract of `crates/velc-mem/src/lib.rs:memset`.
+For all 64-bit destinations and lengths with a representable one-past address,
+all `int` values, all DCZID values and any byte offset being observed, the
+entry returns its input destination and writes exactly the requested buffer
+with the low eight bits of the input value. At size zero there is no store.
+The memory premise is ordinary writable memory and no concurrent access.
+
+The decoder symbolically follows both sides of each branch inside three
+acyclic fragments: entry, one ordinary vector-loop step, and one DC ZVA-loop
+step. Its two loop cutpoints carry the established filled prefix, remaining
+count, cursor alignment, tail address, and fill byte. Each store is checked
+for its value and both extent bounds; exact coverage is checked with an
+arbitrary byte offset. All ordinary vector writes are decoded as one or two
+adjacent stores of a repeated byte. The ZVA event is allowed only with an
+aligned address and `DCZID_EL0 & 31 == 4`: the hardware then zeros exactly
+64 bytes. That hardware behavior is a premise. Each return has covered the
+entire range; each back edge keeps the invariant and advances by 64 bytes.
+These are proof queries over full bit-vector inputs and one loop step, not
+an unroll bound on eligible lengths. Buffer-relative address expressions
+carry the common destination base separately by modular arithmetic; the
+nonwrapping buffer premise makes their checked offsets physical addresses.
+
+The assembly does not read the destination, write SP or x30, or write any
+callee-saved register. It clobbers NZCV; there is no cancellation window.
+The byte pin is checked independently for the split archive and DSO; the SMT
+result is reused only for identical bytes. Wrong first-store offset, vector
+loop stride, and ZVA address each produce SAT in their respective fragment;
+a changed artifact must also fail SHA-256. No claims are made about device
+memory, asynchronous observation of the buffer, or instruction execution
+when ZVA is architecturally unavailable.
+
 ## `vfork` on x86-64 and AArch64
 
 ```sh
