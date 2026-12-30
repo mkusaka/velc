@@ -1,4 +1,5 @@
 //! hooks: core crates/velc-string/src/verified_scan.rs
+use super::super::length as scan;
 use super::*;
 use crate::pbt::*;
 

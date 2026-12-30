@@ -1217,14 +1217,14 @@ crates/velc-string/src/verified_scan.rs:find_last:unsafe-fn:c0a58f619b~2	85a4fcd
 crates/velc-string/src/verified_scan.rs:group_lacks:external-body:2acba75c7c	2acba75c7c	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-block:e2ae0f7c55	2acba75c7c	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-fn:63fc12c87f	2acba75c7c	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
-crates/velc-string/src/verified_scan.rs:observe:unsafe-fn:8a37154f56	75178cc7a8	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
-crates/velc-string/src/verified_scan.rs:observe:unsafe-block:5090916311	75178cc7a8	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
-crates/velc-string/src/verified_scan.rs:length:unsafe-fn:81036a0bda	e800a99ed9	A	verus: proven here			high	reading	the extent covers the bound or the terminator
-crates/velc-string/src/verified_scan.rs:length:unsafe-block:e05cafc8e3	e800a99ed9	A	verus: proven here			high	reading	the extent covers the bound or the terminator
-crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-fn:bfe6179f7c	22010d0e37	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
-crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-block:a1a28206fc	22010d0e37	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
-crates/velc-string/src/verified_scan.rs:quiet16:unsafe-fn:ef9b734a78	26a83e9cec	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
-crates/velc-string/src/verified_scan.rs:quiet16:unsafe-block:1c480763e4	26a83e9cec	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
+crates/velc-string/src/verified_scan.rs:observe:unsafe-fn:8a37154f56	752c95aeb4	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
+crates/velc-string/src/verified_scan.rs:observe:unsafe-block:0a7264b267	752c95aeb4	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
+crates/velc-string/src/verified_scan.rs:length:unsafe-fn:81036a0bda	099b8c2cdd	A	verus: proven here			high	reading	the extent covers the bound or the terminator
+crates/velc-string/src/verified_scan.rs:length:unsafe-block:94c252e7fb	099b8c2cdd	A	verus: proven here			high	reading	the extent covers the bound or the terminator
+crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-fn:bfe6179f7c	13b6a39754	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
+crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-block:9b97a895fd	13b6a39754	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
+crates/velc-string/src/verified_scan.rs:quiet16:unsafe-fn:ef9b734a78	6d3496ed45	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
+crates/velc-string/src/verified_scan.rs:quiet16:unsafe-block:0609d6c4cb	6d3496ed45	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
 crates/velc-string/src/length.rs:length:unsafe-block:353679db82	115926a396	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:length:unsafe-block:5c381b597f	115926a396	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:length:unsafe-block:b7ff429a18	115926a396	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -2801,7 +2801,7 @@ crates/velc-stdio/src/cookie.rs:cookie_read:unsafe-block:6b9b1b7623	c3510e952e	D
 crates/velc-stdio/src/cookie.rs:cookie_write:unsafe-block:7dc6e4cea6	2e194ef845	D	boundary: C function of the program	stream data		high	reading	a function that the program gave to fopencookie, with the data that belongs to it
 crates/velc-stdio/src/cookie.rs:cookie_seek:unsafe-block:512e1e25e2	91eb8de18c	D	boundary: C function of the program	stream data		high	reading	a function that the program gave to fopencookie, with the data that belongs to it
 crates/velc-stdio/src/cookie.rs:cookie_close:unsafe-block:9287929ce2	a6733c5c77	D	boundary: C function of the program	stream data		high	reading	a function that the program gave to fopencookie, with the data that belongs to it
-crates/velc-stdio/src/cookie.rs:fopencookie:unsafe-block:90394368b8	00b1c61977	D	boundary: C caller	C caller		high	reading	the mode string of the C caller; reading it is proven
+crates/velc-stdio/src/cookie.rs:fopencookie:unsafe-block:90394368b8	eb43db1c2a	D	boundary: C caller	C caller		high	reading	the mode string of the C caller; reading it is proven
 crates/velc-stdio/src/err.rs:emit:unsafe-block:3bccd05b97	7ab58c9f79	D	boundary: C caller; the arguments are of the kinds that the format names	format string, C caller		high	reading	the format and its arguments go on unread; the other texts are constants, and __progname is a string of the runtime
 crates/velc-stdio/src/err.rs:verr:unsafe-block:c4a2cadb2a	0fd2581aa7	B	other: reading; no contract crosses a C symbol	none		high	reading	exit takes any status
 crates/velc-stdio/src/err.rs:verrx:unsafe-block:c4a2cadb2a	b6cc1ae4f4	B	other: reading; no contract crosses a C symbol	none		high	reading	exit takes any status

@@ -1,13 +1,17 @@
 //! Verified control flow for length and unsigned first-difference comparison.
 //! What a caller promises of its memory is an `Extent`; the loads that use it are trusted.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
-use super::length as scan;
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use super::length::quiet;
+#[cfg(target_arch = "aarch64")]
+use super::length::quiet16 as scan_quiet16;
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
 #[cfg(verus_keep_ghost)]
 use super::length::{in_page, loadable};
+use super::length::{
+    length as scan_length, observe as scan_observe, skip_quiet as scan_skip_quiet,
+};
 #[cfg(verus_keep_ghost)]
 use super::length::{no_match, within};
 use crate::extent::element;
@@ -23,7 +27,7 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Exten
     requires mv.shows(s, view), i < view.len()
     ensures b == view[i as int]
 {
-    unsafe { scan::observe(s, i, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_observe(s, i, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 #[inline(always)]
@@ -32,7 +36,7 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0
 {
-    unsafe { scan::length::<WIDTH, FIRST>(s, n, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_length::<WIDTH, FIRST>(s, n, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 #[inline(always)]
@@ -43,7 +47,7 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int),
         r < n ==> r < view.len() && (view[r as int] == 0 || view[r as int] == c)
 {
-    unsafe { scan::skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_skip_quiet::<KEYED>(s, from, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -55,7 +59,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, n: usize
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
         r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
 {
-    unsafe { scan::quiet16::<KEYED>(s, i, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
+    unsafe { scan_quiet16::<KEYED>(s, i, n, c, Tracked(mv.read(s, view)), Ghost(view)) }
 }
 
 pub(super) open spec fn canonical(b: u8, ignore_case: bool) -> u8 {

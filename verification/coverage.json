@@ -9686,21 +9686,31 @@
   },
   {
     "symbols": [
-      "a64l",
-      "l64a"
+      "a64l"
     ],
     "classification": "checked-logic",
     "anchors": [
       "intparse::a64l",
       "intparse::a64_digit",
+      "intparse::a64_join"
+    ],
+    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit.",
+    "trust": "The caller lends six digits, or a shorter digit prefix and its first non-digit. Signed C long transport is trusted.",
+    "remaining": "Mechanize the C input boundary and the signed long transport."
+  },
+  {
+    "symbols": [
+      "l64a"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "intparse::a64_glyph",
       "intparse::a64_split",
-      "intparse::a64_join",
       "intparse::a64_used",
       "intparse::a64_encode"
     ],
-    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit. l64a checks the printable numeral alphabet, minimal encoded prefix and terminating byte of the encoded image.",
-    "trust": "a64l borrows readable input bytes from the caller. Signed C long transport and l64a publication and externally synchronized use of its reused buffer are trusted.",
+    "property": "l64a checks the printable numeral alphabet, minimal encoded prefix and terminating byte of the encoded image.",
+    "trust": "Publication and externally synchronized use of its reused buffer are trusted.",
     "remaining": "Prove publication and lifetime of the l64a buffer."
   },
   {
