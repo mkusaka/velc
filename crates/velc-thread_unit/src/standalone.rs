@@ -328,6 +328,25 @@ fn reclaim_range(tls: usize, len: usize, stack: usize, comer: Tracked<seen::Come
 {
     (tls - stack, len + stack, vm::wait(comer))
 }
+
+/// An allocated stack ends where its thread record mapping begins.
+#[inline(always)]
+#[allow(clippy::question_mark)]
+fn owned_stack_base(stack: Plan, tls: usize) -> (range: Option<(usize, usize)>)
+    requires stack.valid(), stack.size > 0,
+    ensures range.is_some() ==> {
+        let (base, top) = range.unwrap();
+        &&& base > 0 && top == tls
+        &&& base as int + stack.size as int == top as int
+        &&& (base as int + stack.guard as int) % PAGE as int == 0
+        &&& top as int - (base as int + stack.guard as int) == stack.accessible as int
+        &&& top % 16 == 0
+    },
+{
+    let base = tls.wrapping_sub(stack.size);
+    let Some((_, top)) = placement(stack, base) else { return None; };
+    Some((base, top))
+}
 }
 
 #[unsafe(no_mangle)]
@@ -396,8 +415,8 @@ unsafe fn create_held(
     let top = if stack.size == 0 {
         stack.top
     } else {
-        let base = unsafe { (*p).tls_map } - stack.size;
-        let Some((_, top)) = placement(stack, base) else {
+        let tls = unsafe { (*p).tls_map };
+        let Some((base, top)) = owned_stack_base(stack, tls) else {
             unsafe { abandon(p) };
             return 11;
         };
