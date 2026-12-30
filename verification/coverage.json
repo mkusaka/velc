@@ -3963,6 +3963,7 @@
       "thread_sync_extra::registered",
       "thread_sync_extra::told",
       "thread_sync_extra::next_phase",
+      "thread_sync_extra::pthread_barrier_init",
       "thread_sync_extra::barrier_limit",
       "thread_sync_extra::barrier_route",
       "thread_sync_extra::barrier_wake",
@@ -9519,10 +9520,11 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "thread_meta::pthread_getcpuclockid",
       "thread_meta::thread_cpu_clock"
     ],
     "property": "Exact native per-thread CPU clock numeric packing modulo 32 bits.",
-    "trust": "Valid unjoined pthread TCB lifetime and tid snapshot, C output store and task clock owned by kernel.",
+    "trust": "Valid unjoined pthread TCB lifetime, tid snapshot and writable output permissions; task clock owned by kernel.",
     "remaining": "Clock IDs can become stale after thread exit; no lifetime pinning or cross-process clock access claim."
   },
   {

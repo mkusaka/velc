@@ -148,13 +148,13 @@ units = {
         "wide": "field_width year_prefix WideOut::push WideOut::put WideOut::finish append convert run"}),
     "procfd": (15, {"": "error priority path_result same width ascii_at proc_path name_terminal"}),
     "identity": (5, {"": "number outcome read_number capability_number"}),
-    "thread_meta": (36, {"reference_disposition": "pthread_setconcurrency", "nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock"}),
+    "thread_meta": (37, {"reference_disposition": "pthread_setconcurrency", "nice": "need_base plan_priority denied", "": "short error aligned_top stack_step name_admission trace_end tail_count affinity_tail affinity_errno_word detach_state decimal_window sched_number sched_word set_affinity_plan schedule_request schedule_query count_byte count_step cpu_count thread_cpu_clock pthread_getcpuclockid"}),
     "spawn": (63, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result " + SPAWN_ENTRIES,
                     "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
     "thread_unit": (45, {"": "reclaim_range", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
     "wait": (186, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry", "mutex_steps": "step_is_sound", "mutex_state": "on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_special mutex_unlock passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_unlock"}),
-    "thread_sync_extra": (78, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "pthread_spin_unlock spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver barrier_limit barrier_route barrier_wake"}),
+    "thread_sync_extra": (79, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "pthread_spin_unlock spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver pthread_barrier_init barrier_limit barrier_route barrier_wake"}),
     "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
                       "sem_timedwait sem_wait"),
@@ -936,7 +936,8 @@ def check_file(owner, path, prefix):
             "civil": "__month_to_secs __year_to_secs",
             "confquery": "getpagesize",
             "sysadmin": "issetugid",
-            "thread_meta": "pthread_setconcurrency",
+            "thread_meta": {"reference_disposition": "pthread_setconcurrency",
+                            "standalone": "pthread_getcpuclockid"}.get(path.stem, ""),
             "spawn": SPAWN_ENTRIES,
             "dirfd": "dirfd telldir",
             "makeshim": "ctermid",
@@ -967,7 +968,7 @@ def check_file(owner, path, prefix):
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
                      "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stream_lock": "contended", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __overflow"}.get(path.stem, ""),
-            "thread_sync_extra": "__pthread_once pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
