@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import owners
 
 # Each row binds the complete clauses to the generated Rust assertion. An
 # edit to either clause needs a fresh review of the fixture and projection.
@@ -141,6 +142,7 @@ ROWS = {
     ("velc-stdio", "arguments", "error_text"): (
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
+    **owners.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -163,7 +165,11 @@ SPEC_HELPERS = {
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    **owners.HELPERS,
 }
+SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
+          "owners": ("velc-search", "velc-alloc", "velc-lock")}
+STANDALONE = {"velc-stdio": ("velc-base", "velc-lock"), "velc-search": ("velc-base",)}
 
 
 def source(root, unit, module):
@@ -249,6 +255,8 @@ def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     _, _, old, bad = ROWS[row]
     reasons = {f"{leaf} ensures"}
+    if control == "clobber":
+        bad = owners.CLOBBER[row]
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
         message = "Undefined Behavior: Reading from an uninitialized pointer of type"
@@ -263,7 +271,7 @@ def run(row, control, kani, vstd, out):
     copied = place / trial.relative_to(bounded.ROOT)
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if control in ("wrong", "uninit"):
+    if control:
         start = declaration(data, leaf, unit == "velc-mem").end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
@@ -285,8 +293,8 @@ def run(row, control, kani, vstd, out):
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
-    elif unit == "velc-stdio":
-        below = {name.replace("-", "_"): out / "below" / name for name in ("velc-base", "velc-lock")}
+    elif unit in STANDALONE:
+        below = {name.replace("-", "_"): out / "below" / name for name in STANDALONE[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
         if module == "arguments":
             scope = "stdio::arguments"
@@ -348,7 +356,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=("core", "stdio"), default="core")
+    cli.add_argument("--suite", choices=SUITES, default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -361,14 +369,16 @@ def main():
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
-    if args.suite == "stdio":
+    if args.suite in ("stdio", "owners"):
         base, lock = out / "below/velc-base", out / "below/velc-lock"
         bounded.package(base, "velc_base", source(bounded.ROOT, "velc-base", "lib"), {}, vstd)
-        bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
+        if args.suite == "stdio":
+            bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and (row[0] == "velc-stdio") == (args.suite == "stdio")
+        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
                 and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
+        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in owners.CLOBBER]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
