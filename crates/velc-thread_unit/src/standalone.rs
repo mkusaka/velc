@@ -221,7 +221,7 @@ fn current() -> *mut Thread {
     }
     p
 }
-#[inline(always)]
+#[inline(never)]
 fn block(old: *mut u64) -> i32 {
     let all = u64::MAX;
     error(raw(
@@ -236,7 +236,7 @@ fn block(old: *mut u64) -> i32 {
         ],
     ))
 }
-#[inline(always)]
+#[inline(never)]
 fn restore(old: u64) {
     if raw(14, [2, (&raw const old).expose_provenance(), 0, 8, 0, 0]) != 0 {
         unsafe { _Exit(127) }
