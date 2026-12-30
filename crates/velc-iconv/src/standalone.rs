@@ -674,6 +674,8 @@ pub unsafe extern "C" fn iconv(
 }
 
 /// # Safety
+/// Call only after `iconv`'s guard: `input` and `il` are non-null pointers to
+/// live, initialized slots, `*input` is non-null, and `*il > 0` on entry.
 /// The buffers and slots satisfy `iconv`'s contract, including its overlap rule.
 /// `cd` is the same descriptor, with exclusive access to any state it owns.
 #[inline(never)]
