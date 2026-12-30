@@ -45,6 +45,7 @@ jobs:
       names: ${{ steps.parse.outputs.names }}
       parts: ${{ steps.parse.outputs.parts }}
       arm-litmus-id: ${{ steps.arm-litmus-upload.outcome == 'success' && steps.arm-litmus-upload.outputs.artifact-id || '' }}
+      genmc-ir-id: ${{ steps.genmc-ir-upload.outcome == 'success' && steps.genmc-ir-upload.outputs.artifact-id || '' }}
     steps:
       - id: parse
         env:
@@ -99,9 +100,10 @@ jobs:
           /usr/bin/time -p env PYTHONDONTWRITEBYTECODE=1 python3 verification/genmc.py \
             --verus "$verus" --out "$RUNNER_TEMP/genmc-ir" --emit-ir --model imm "${names[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: genmc-ir-upload
         if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'genmc'
         with:
-          name: genmc-aarch64-ir
+          name: genmc-aarch64-ir-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: error
           retention-days: 3
           path: ${{ runner.temp }}/genmc-ir/*.ll
@@ -117,7 +119,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Require a successful native fragment upload
-        if: needs.request.outputs.arch == 'aarch64'
+        if: needs.request.outputs.arch == 'aarch64' && needs.request.outputs.task == 'herd'
         env:
           ARTIFACT_ID: ${{ needs.request.outputs.arm-litmus-id }}
         run: test -n "$ARTIFACT_ID" || { echo 'missing Arm litmus fragments' >&2; exit 1; }
@@ -136,10 +138,15 @@ jobs:
           args=()
           if [[ $ARCH == aarch64 ]]; then args=(--fragment-dir "$RUNNER_TEMP/herd-fragments"); fi
           bash verification/weak/herd.sh "$RUNNER_TEMP/herd" "${args[@]}"
+      - name: Require successfully uploaded AArch64 IR
+        if: needs.request.outputs.arch == 'aarch64' && needs.request.outputs.task == 'genmc'
+        env:
+          ARTIFACT_ID: ${{ needs.request.outputs.genmc-ir-id }}
+        run: test -n "$ARTIFACT_ID" || { echo 'missing AArch64 GenMC IR' >&2; exit 1; }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.request.outputs.arch == 'aarch64' && needs.request.outputs.task == 'genmc'
         with:
-          name: genmc-aarch64-ir
+          artifact-ids: ${{ needs.request.outputs.genmc-ir-id }}
           path: ${{ runner.temp }}/genmc-ir
       - name: Explore bounded LLVM IR programs with GenMC
         if: needs.request.outputs.task == 'genmc'
