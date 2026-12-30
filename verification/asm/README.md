@@ -18,10 +18,8 @@ sites, not macro expansions, instructions, functions, or proofs. Later stages
 need the built objects to resolve macro variants, link reachability and aliases
 that emit no instructions.
 
-| CPU | Inline | Naked | Global | Standalone files |
-|---|---:|---:|---:|---:|
-| x86-64 | 285 | 0 | 207 | 3 |
-| AArch64 | 70 | 1 | 159 | 2 |
+The command prints one row for each inline, naked or global site and for each
+standalone file of the CPU; the second column is the kind.
 
 ## Page geometry for 16-byte reads
 
