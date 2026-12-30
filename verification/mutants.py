@@ -80,7 +80,7 @@ ROWS = [
     ("velc-c", "errno.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
     # A path of which nobody knows that it ends.
     ("velc-c", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
-    ("velc-base", "plain.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { open_path(path, 0, 0) }"),
+    ("velc-base", "plain.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { unsafe { open_path(path, 0, 0) } }"),
     # Another call than the one that reads the path, a descriptor for an error.
     ("velc-base", "plain.rs", "open_path", "open_args(None, path as usize, flags", "open_args(Some(0), path as usize, flags"),
     ("velc-base", "raw.rs", "wrap", "    value\n", "    0\n"),

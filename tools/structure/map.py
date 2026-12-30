@@ -740,7 +740,7 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
         "__velc_read_plain": ("unistd", "unsafe { plain::read_plain(fd, buf, len) }"),
         "__velc_write_plain": ("unistd", "unsafe { plain::write_plain(fd, buf, len) }"),
         "__velc_close_plain": ("unistd", "plain::close(fd)"),
-        "__velc_open_plain": ("fcntl", "open_path(path, flags, mode)"),
+        "__velc_open_plain": ("fcntl", "unsafe { open_path(path, flags, mode) }"),
         "__getauxval": ("auxv", "velc_base::auxv::getauxval(key)"),
         "getenv": ("stdlib", "unsafe { environment::getenv(name) }"),
         "secure_getenv": ("stdlib", "unsafe { environment::secure_getenv(name) }"),
