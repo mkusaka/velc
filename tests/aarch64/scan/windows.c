@@ -44,6 +44,9 @@ static void decimals(void)
     long a = 0;
     int b = 0, n = 0, m = 0;
     unsigned long c = 0;
+    if (fscanf(f, "%ld%n", &a, &n) != 1 || a != -12345 || n != 8 || fgetc(f) != ' ') abort();
+    if (fseek(f, 0, SEEK_SET) || fgetc(f) != ':') abort();
+    a = n = 0;
     const char *format = "%4ld%n%d %lu%n";
     if (fscanf(f, format, &a, &n, &b, &c, &m) != 3 || a != -123 || n != 6 || b != 45 ||
         c != ~0UL || m != sizeof text - 3 || fgetc(f) != '!' || fclose(f)) abort();

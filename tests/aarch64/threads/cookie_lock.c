@@ -1,4 +1,4 @@
-// Start the first peer inside a write callback, with no competing buffer access.
+// Start the first peer inside a callback, with no competing buffer access.
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <stdio.h>
@@ -50,8 +50,31 @@ static int seek(void *cookie, off_t *off, int whence)
 	return 0;
 }
 
+static ssize_t source(void *cookie, char *p, size_t n)
+{
+	const char **s = cookie;
+	if (peer_can_lock()) _Exit(24);
+	if (!n || !**s) return 0;
+	*p = *(*s)++;
+	return 1;
+}
+
 static int check(int mode)
 {
+	if (mode == 5 || mode == 6) {
+		join_inside = 1;
+		const char *s = "123!";
+		stream = fopencookie(&s, "r", (cookie_io_functions_t){.read = source});
+		if (!stream) return 25;
+		if (mode == 6) flockfile(stream);
+		long value = 0;
+		if (fscanf(stream, "%ld", &value) != 1 || value != 123 || !step()) return 26;
+		if (mode == 6) {
+			if (peer_can_lock()) return 27;
+			funlockfile(stream);
+		}
+		return !peer_can_lock() || fgetc(stream) != '!' || fclose(stream);
+	}
 	if (mode == 4) {
 		// The write starts the first peer; seek must still own the lock afterwards.
 		join_inside = 1;
@@ -89,7 +112,7 @@ static int check(int mode)
 int main(void)
 {
 	// The parent never starts a thread: each child starts in single-thread mode.
-	for (int mode = 0; mode < 5; mode++) {
+	for (int mode = 0; mode < 7; mode++) {
 		pid_t pid = fork();
 		if (!pid) _Exit(check(mode));
 		int status;
