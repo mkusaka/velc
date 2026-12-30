@@ -6722,9 +6722,9 @@
       "avl::rotate_plan",
       "avl::local_rotation"
     ],
-    "property": "Return an existing node or replay the checked search route to insert a new key, preserving tree memory, order, balance and heights; allocation failure leaves the tree unchanged.",
-    "trust": "The root is null or what these functions left there last, and nobody else uses the tree (I23); that the comparison is an order, for the statements about keys.",
-    "remaining": "The public entry does not state the full tree result or comparator effects."
+    "property": "The checked traversal finds an existing node or records the route for insertion. The insertion contract preserves tree validity and specifies the in-order node/key sequence, which is unchanged on a null result.",
+    "trust": "The caller supplies a live slot as required by I23 and a valid comparator. Ordered key semantics require a stable total comparator under which the input tree is already sorted.",
+    "remaining": "The exact no-write frame and unchanged topology on null, the full public tree result, and comparator effects are not proved."
   },
   {
     "symbols": [
@@ -6741,9 +6741,9 @@
       "avl::rotate_plan",
       "avl::local_rotation"
     ],
-    "property": "Remove the matching key while preserving memory, order, balance and heights; leave the tree unchanged if the key is absent.",
-    "trust": "The root is null or what these functions left there last, and nobody else uses the tree (I23); that the comparison is an order, for the statements about keys.",
-    "remaining": "None for the tree."
+    "property": "The deletion contract preserves tree validity. A non-null result removes one key from the in-order sequence, equal in rank under a total comparator; a null result preserves the key sequence.",
+    "trust": "The caller supplies a live slot as required by I23 and a valid comparator. Ordered key semantics, including absence on null, require a stable total comparator under which the input tree is already sorted.",
+    "remaining": "The exact no-write frame and unchanged topology on a miss, and the identity of the non-null return node, are not proved."
   },
   {
     "symbols": [
