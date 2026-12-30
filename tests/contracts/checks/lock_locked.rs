@@ -9,6 +9,16 @@ check!(locked_state, 5000, |d| {
     let a = d.number();
     let one = Locked::new(Pair(a, !a));
     ensure!(!one.lock.held());
+    // The pair is local, with no other user even if a thread starts.
+    let Some(mut leaf) = (unsafe { one.if_alone() }) else { return Outcome::Bad(line!()) };
+    ensure!(!one.lock.held() && leaf.seat.is_none());
+    ensure!(leaf.state_mut().0 == a);
+    leaf.state_mut().1 = a;
+    leaf.leave();
+    let mut held = one.enter();
+    ensure!(held.state_mut().1 == a);
+    held.state_mut().1 = !a;
+    held.leave();
     for k in 0..d.size(1, 3) as u64 {
         let Some(key) = one.lock.try_acquire() else { return Outcome::Bad(line!()) };
         ensure!(one.lock.held() && one.lock.try_acquire().is_none());

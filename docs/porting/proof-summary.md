@@ -11,10 +11,10 @@ function of the program; it is about termination only.
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 191 | 0 | 0 | 0 | 1359 | 71 | 36 |
-| aarch64 | result | 43 | 265 | 0 | 90 | 1147 | 76 | 36 |
+| aarch64 | result | 43 | 265 | 0 | 90 | 1148 | 75 | 36 |
 | aarch64 | termination | 186 | 0 | 378 | 0 | 1032 | 8 | 53 |
 | x86_64 | safety | 192 | 0 | 0 | 0 | 1368 | 64 | 33 |
-| x86_64 | result | 43 | 0 | 0 | 0 | 1508 | 73 | 33 |
+| x86_64 | result | 43 | 0 | 0 | 0 | 1509 | 72 | 33 |
 | x86_64 | termination | 186 | 0 | 372 | 0 | 1020 | 29 | 50 |
 
 ## What is missing alone

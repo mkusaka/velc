@@ -138,26 +138,32 @@ unsafe extern "C" fn strchrnul(s: *const c_char, c: c_int, Tracked(m): Tracked<&
 {
     unsafe { find(s, c, true, Tracked(m), Ghost(v)) }
 }
+
+spec fn last(s: *const c_char, v: Seq<u8>, c: c_int, r: *mut c_char) -> bool {
+    exists |hit: Option<usize>| #[trigger] verified_scan::last_match(v, c as u8, hit) &&
+        verified_scan::selected(s as *mut u8, verified_scan::ByPointer { ptr: r as *mut u8, found: Ghost(hit) })
 }
 
 /// # Safety
 /// Source points to a readable nul-terminated string.
+#[cfg_attr(target_arch = "x86_64", inline(never))] // Keep the block search out of the rindex wrapper.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strrchr(s: *const c_char, c: c_int) -> *mut c_char {
-    // SAFETY: The C contract supplies the readable terminated view.
-    unsafe {
-        verified_scan::pointer_last(
-            s.cast(),
-            c as u8,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .ptr
-        .cast()
+unsafe extern "C" fn strrchr(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    ensures last(s, v, c, r),
+{
+    let found = unsafe { verified_scan::pointer_last(s as *const u8, c as u8, Tracked(m), Ghost(v)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(found.ptr as *mut c_char as *mut u8 == found.ptr);
+        assert(last(s, v, c, found.ptr as *mut c_char));
     }
+    found.ptr as *mut c_char
 }
 
-verus! {
 /// # Safety
 /// Source is nul-terminated; destination is writable for its full length plus nul.
 /// Source and destination regions do not overlap.

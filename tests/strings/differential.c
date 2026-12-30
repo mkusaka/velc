@@ -120,6 +120,14 @@ static int scan_edges(const struct api *f) {
           CHECK(f->mem(s,0,SIZE_MAX)==s+n && errno==EDOM,n,off);
           CHECK(f->chr(s,0)==s+n && errno==EDOM,n,off);
           CHECK(f->chr(s,-1)==NULL && errno==EDOM,n,off);
+          CHECK(f->rchr(s,256)==s+n && errno==EDOM,n,off);
+          CHECK(f->rchr(s,-1)==NULL && errno==EDOM,n,off);
+          CHECK(f->rchr(s,'x')==(n?s+n-1:NULL) && errno==EDOM,n,off);
+          if(n>=32) {
+            s[0]=(char)0xff; s[n-32]=(char)0xff;
+            CHECK(f->rchr(s,-1)==s+n-32 && errno==EDOM,n,off);
+            s[0]='x'; s[n-32]='x';
+          }
           CHECK(f->chrnul(s,255)==s+n && errno==EDOM,n,off);
           for(size_t k=0;k<=n+1;k++) {
             CHECK(f->nlen(s,k)==(k<n?k:n) && errno==EDOM,n,k);
@@ -140,7 +148,7 @@ static int scan_edges(const struct api *f) {
         }
       }
     }
-    if(checks!=1195520+129*16*16*2*4) fail("incomplete guarded scan count");
+    if(checks!=1195520+129*16*16*2*4+(129*3+97)*16*2) fail("incomplete guarded scan count");
     _exit(0);
   }
   int status;
@@ -223,7 +231,7 @@ int main(int argc, char **argv) {
   candidate=bind(argv[1]); ref=bind(argv[2]);
   if(candidate.len==ref.len || candidate.nlen==ref.nlen || candidate.cmp==ref.cmp ||
      candidate.ncmp==ref.ncmp || candidate.chr==ref.chr || candidate.chrnul==ref.chrnul ||
-     candidate.cpy==ref.cpy || candidate.pcpy==ref.pcpy || candidate.mem==ref.mem) fail("guarded scans need distinct implementations");
+     candidate.rchr==ref.rchr || candidate.cpy==ref.cpy || candidate.pcpy==ref.pcpy || candidate.mem==ref.mem) fail("guarded scans need distinct implementations");
   int musl=scan_edges(&ref), velc=scan_edges(&candidate);
   if(musl || velc) {
     fprintf(stderr,"guarded scans: musl status %d, velc status %d\n",musl,velc);
