@@ -1880,7 +1880,7 @@
     "sha256": "becdfd2af6cf535ec2bb7f0ecf3673da66a9970c6bd921cd76d460bf5d22498e"
   },
   "crates/velc-erf/src/standalone.rs": {
-    "sha256": "f7c7810e05e2549caebde7d300d386be0bc8227a6667ff14660f67bc346c2dc9"
+    "sha256": "2ca18a2847d419bfd50ec7a3962c1027744713a0a0e1d0065972365bf43f4538"
   },
   "crates/velc-event/src/standalone.rs": {
     "sha256": "5d85f515653df97dd4161f9af68a9b15f670459b1b526eab89bf34ab633b1d2b"
@@ -9602,7 +9602,7 @@
     "sha256": "c0c71d5a1f41fada00e84e51c910fc83459ac7b610b3516ea72c8edab0344fd0"
   },
   "verification/real-math/kernel-roundoff.py": {
-    "sha256": "fa657775454923aafb2ba04788266d92428b7ac38069f9489dabcfb1c7e5c256"
+    "sha256": "81bffaa4da9f2e9191aee0363e19333bbf145c361573ffb191c6745761662ed0"
   },
   "verification/real-math/powf-real.py": {
     "sha256": "b8e59648519b6b2f4f7f494a9c3a7bcc52d3427b08e68759e2140f9a2ee616d8"
