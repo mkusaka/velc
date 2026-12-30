@@ -1,5 +1,5 @@
 //! Bounded matching over built-in character encodings. No globbing or collation.
-use super::{iswctype, towlower, towupper, wctype};
+use super::{caller, iswctype, lookup, shifted, wctype};
 use core::ffi::c_char;
 use vstd::prelude::*;
 unsafe extern "C" {
@@ -71,12 +71,29 @@ fn decode(s: &[u8]) -> (i32, usize) {
     }
     (c, char_step(n, s.len()))
 }
+verus! {
+spec fn mapped(c: u32, delta: i32) -> int {
+    if 0 <= c as int + delta as int <= u32::MAX as int { c as int + delta as int } else { c as int }
+}
+
+fn fold_row(c: u32, lower: i32, upper: i32) -> (r: u32)
+    ensures r as int == if mapped(c, upper) == c as int { mapped(c, lower) } else { mapped(c, upper) },
+{
+    let up = shifted(c, upper);
+    if up == c { shifted(c, lower) } else { up }
+}
+}
+#[inline(never)]
+fn case_pair(c: u32) -> u32 {
+    // Both public mappings search the same immutable interval table.
+    lookup(c).map_or(c, |(_, _, _, lower, upper)| fold_row(c, lower, upper))
+}
 fn fold(c: i32, flags: i32) -> i32 {
     if flags & FOLD == 0 || c < 0 {
-        return c;
+        c
+    } else {
+        case_pair(c as u32) as i32
     }
-    let v = towupper(c as u32) as i32;
-    if v == c { towlower(c as u32) as i32 } else { v }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Key {
@@ -140,18 +157,46 @@ fn token(p: &[u8], flags: i32) -> (Key, usize) {
         }
     }
 }
+verus! {
+spec fn padded_byte(p: Seq<u8>, i: int) -> u8 {
+    if 0 <= i < p.len() { p[i] } else { 0 }
+}
+
+#[inline(always)]
+fn class_byte(p: &[u8], i: usize) -> (b: u8)
+    ensures b == padded_byte(p@, i as int),
+{
+    if i < p.len() { *caller::at(p, i) } else { 0 }
+}
+
+// Fixed offsets keep the short name copy from pulling in general memcpy.
+#[inline(always)]
+fn class_name(p: &[u8]) -> (name: [u8; 16])
+    requires p.len() <= 15,
+    ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
+{
+    let name = [
+        class_byte(p, 0), class_byte(p, 1), class_byte(p, 2), class_byte(p, 3),
+        class_byte(p, 4), class_byte(p, 5), class_byte(p, 6), class_byte(p, 7),
+        class_byte(p, 8), class_byte(p, 9), class_byte(p, 10), class_byte(p, 11),
+        class_byte(p, 12), class_byte(p, 13), class_byte(p, 14), 0,
+    ];
+    assert forall|i: int| 0 <= i < 16 implies #[trigger] name@[i] == padded_byte(p@, i) by {
+        if i == 15 { assert(padded_byte(p@, i) == 0); }
+    }
+    name
+}
+}
 fn class(p: &[u8], c: i32, f: i32) -> bool {
     if p.len() > 15 {
         return false;
     }
-    let mut name = [0u8; 16];
-    if let Some(dst) = name.get_mut(..p.len()) {
-        dst.copy_from_slice(p);
-    }
-    let (at, cells) = super::caller::cells_of(&name);
+    let name = class_name(p);
+    let (at, cells) = caller::cells_of(&name);
     let tag = unsafe { wctype(at, cells) };
     iswctype(c as u32, tag) != 0 || iswctype(f as u32, tag) != 0
 }
+#[inline(never)]
 fn set(p: &[u8], c: i32, f: i32) -> bool {
     let invert = matches!(at(p, 1), b'!' | b'^');
     let mut i = 1 + usize::from(invert);
@@ -196,16 +241,76 @@ fn set(p: &[u8], c: i32, f: i32) -> bool {
     }
     invert
 }
+verus! {
+#[inline(always)]
+fn direct_literal(w: i32, c: i32, folding: bool) -> (r: Option<bool>)
+    ensures r == if w == c { Some(true) } else if !folding || c < 0 { Some(false) } else { None },
+{
+    if w == c { return Some(true); }
+    if !folding || c < 0 { Some(false) } else { None }
+}
+}
+#[inline(always)]
 fn accepts(k: Key, p: &[u8], c: i32, flags: i32) -> bool {
-    let f = fold(c, flags);
     match k {
         Key::One => true,
-        Key::Literal(w) => w == c || w == f,
-        Key::Set => set(p, c, f),
+        Key::Literal(w) => match direct_literal(w, c, flags & FOLD != 0) {
+            Some(r) => r,
+            None => w == fold(c, flags),
+        },
+        Key::Set => set(p, c, fold(c, flags)),
         _ => false,
     }
 }
+verus! {
+spec fn ascii_literal(b: u8) -> bool {
+    0 < b < 128 && b != b'*' && b != b'?' && b != b'[' && b != b'\\'
+}
+
+spec fn matching_byte(p: Seq<u8>, s: Seq<u8>, i: int) -> bool {
+    &&& 0 <= i < p.len() && i < s.len()
+    &&& ascii_literal(p[i]) && p[i] == s[i]
+}
+
+// Stop before a token or character that must take the locale-aware path.
+#[inline(always)]
+fn literal_prefix(p: &[u8], s: &[u8]) -> (r: (usize, bool))
+    ensures r.0 <= p.len() && r.0 <= s.len(),
+        forall|i: int| 0 <= i < r.0 ==> #[trigger] matching_byte(p@, s@, i),
+        !matching_byte(p@, s@, r.0 as int),
+        r.1 == (r.0 < p.len() && r.0 < s.len()
+            && ascii_literal(p@[r.0 as int]) && 0 < s@[r.0 as int] < 128
+            && p@[r.0 as int] != s@[r.0 as int]),
+{
+    let mut i = 0;
+    while i < p.len() && i < s.len()
+        invariant i <= p.len() && i <= s.len(),
+            forall|j: int| 0 <= j < i ==> #[trigger] matching_byte(p@, s@, j),
+        decreases p.len() - i,
+    {
+        let b = *caller::at(p, i);
+        if b == 0 || b >= 128 || b == b'*' || b == b'?' || b == b'[' || b == b'\\' {
+            return (i, false);
+        }
+        let c = *caller::at(s, i);
+        if b != c {
+            return (i, c != 0 && c < 128);
+        }
+        assert(matching_byte(p@, s@, i as int));
+        i += 1;
+    }
+    (i, false)
+}
+}
 fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
+    if flags & FOLD == 0 {
+        let (n, miss) = literal_prefix(p, s);
+        if miss {
+            return false;
+        }
+        p = p.get(n..).unwrap_or(&[]);
+        s = s.get(n..).unwrap_or(&[]);
+    }
     loop {
         let (k, j) = token(p, flags);
         if k == Key::Bad {
@@ -226,6 +331,14 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
 /// start has more characters, so the piece fits nowhere.
 fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
     let mut pos = 0;
+    if flags & FOLD == 0 {
+        let (n, miss) = literal_prefix(p, s);
+        if miss {
+            return Ok(None);
+        }
+        pos = n;
+        p = p.get(n..).unwrap_or(&[]);
+    }
     while !p.is_empty() {
         let (k, j) = token(p, flags);
         let (c, n) = decode(s.get(pos..).unwrap_or(&[]));
@@ -243,6 +356,14 @@ fn interior(mut p: &[u8], s: &[u8], flags: i32) -> Result<Option<usize>, ()> {
 fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     if flags & PERIOD != 0 && s.first() == Some(&b'.') && p.first() != Some(&b'.') {
         return false;
+    }
+    if flags & FOLD == 0 {
+        let (n, miss) = literal_prefix(p, s);
+        if miss {
+            return false;
+        }
+        p = p.get(n..).unwrap_or(&[]);
+        s = s.get(n..).unwrap_or(&[]);
     }
     loop {
         let (k, j) = token(p, flags);
@@ -337,6 +458,32 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     }
     true
 }
+verus! {
+spec fn one_path_byte(b: u8) -> bool {
+    b < 128 && b != b'/' && b != b'[' && b != b'\\'
+}
+
+// These bytes are one token each and cannot be pathname separators.
+#[inline(always)]
+fn plain_path(p: &[u8], start: usize) -> (end: usize)
+    requires start <= p.len(),
+    ensures start <= end <= p.len(),
+        end < p.len() ==> !one_path_byte(p@[end as int]),
+        forall|i: int| start <= i < end ==> one_path_byte(#[trigger] p@[i]),
+{
+    let mut i = start;
+    while i < p.len()
+        invariant start <= i <= p.len(),
+            forall|j: int| start <= j < i ==> one_path_byte(#[trigger] p@[j]),
+        decreases p.len() - i,
+    {
+        let b = *caller::at(p, i);
+        if b >= 128 || b == b'/' || b == b'[' || b == b'\\' { return i; }
+        i += 1;
+    }
+    i
+}
+}
 fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     if flags & PATH == 0 {
         if flags & LEAD != 0 {
@@ -352,7 +499,17 @@ fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         let mut pos = 0;
         let mut sep = 0;
         while pos < p.len() {
-            let (k, n) = token(p.get(pos..).unwrap_or(&[]), flags);
+            pos = plain_path(p, pos);
+            let Some(rest) = p.get(pos..) else { break };
+            match rest.first() {
+                None => break,
+                Some(b'/') => {
+                    sep = 1;
+                    break;
+                }
+                _ => {}
+            }
+            let (k, n) = token(rest, flags);
             if k == Key::Bad || n == 0 {
                 return false;
             }
