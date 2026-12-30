@@ -1,0 +1,65 @@
+from pathlib import Path
+import os, statistics, hashlib
+s=Path('run.py').read_text().split('with tempfile.TemporaryDirectory()')[0]
+exec(s.replace("('v', 'm')", "('v', 'm', 'b')"))
+libs.append(Path(os.environ['BASE']))
+os.environ.update(TZ='UTC0',LC_ALL='C')
+os.sched_setaffinity(0,{max(os.sched_getaffinity(0))})
+print('TARGET',os.uname().machine,os.sched_getaffinity(0),flush=True)
+summary=[]
+Path('main.c').write_text('int main(void){return 0;}\n')
+for name in ('fscanf','sscanf','strtod','strtold'):
+    link('main.c',[name])
+    for x in 'bvm':
+        run('./'+x)
+        print('SIZE',name,x,*run('size',x).splitlines()[1].split()[:3],hashlib.sha256(Path(x).read_bytes()).hexdigest()[:16],symbols(x),flush=True)
+        summary.append(' '.join(['SIZE',name,x,*run('size',x).splitlines()[1].split()[:3],hashlib.sha256(Path(x).read_bytes()).hexdigest()[:16]]))
+        assert not any(t in run('nm','-C',x) for t in ('panic','::fmt::','printf'))
+bench=Path('bench.c').read_text()
+code=bench[:bench.index('static int midnight')]+r'''
+int main(int argc,char **argv) {
+    int timed=argc>1, r=0, i32=0; long i64=0; double d=0; char *end=NULL; const char *suffix="";
+    FILE *f=fopen("ints","r"); assert(f);
+    RUN("f-d",131072,r=fscanf(f,"%d",&i32),r==1&&i32==12345);
+    fclose(f);f=fopen("longs","r");assert(f);
+    RUN("f-ld",131072,r=fscanf(f,"%ld",&i64),r==1&&i64==123456789012345L);
+    fclose(f);f=fopen("dbls","r");assert(f);
+    RUN("f-lf",65536,r=fscanf(f,"%lf",&d),r==1&&d==3.14159265);
+    fclose(f);
+    RUN("s-d",262144,r=sscanf("12345!","%d",&i32),r==1&&i32==12345);
+    RUN("s-ld",262144,r=sscanf("123456789012345!","%ld",&i64),r==1&&i64==123456789012345L);
+    RUN("s-lf",65536,r=sscanf("3.14159265!","%lf",&d),r==1&&d==3.14159265);
+    RUN("short",131072,d=strtod("3.14159265!",&end),d==3.14159265&&*end=='!');
+    RUN("long",8192,d=strtod("3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706798214808651!",&end),d==3.141592653589793&&*end=='!');
+    long double l=0;
+    RUN("s-Lf",32768,r=sscanf("3.14159265!","%Lf",&l),r==1&&l==3.14159265L);
+    RUN("s-La",32768,r=sscanf("0x1.abcdef012345p-10!","%La",&l),r==1&&l==0x1.abcdef012345p-10L);
+    return 0;
+}
+'''
+bracket=os.environ.get('TRIAL','').startswith(('bracket','baseline'))
+if bracket:
+    code=code.replace('    return 0;\n}',r'''    RUN("dec80-wide",1024,l=strtold("3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706798214808651!",&end),l==3.141592653589793238462643383279502884L&&*end=='!');
+    RUN("dec80-exp",256,l=strtold("1.3750012345e-300!",&end),l==1.3750012345e-300L&&*end=='!');
+    return 0;
+}''')
+for p,v in [('ints',b'12345\n'),('longs',b'123456789012345\n'),('dbls',b'3.14159265\n')]: Path(p).write_bytes(v*131072)
+Path('pair.c').write_text(code)
+link('pair.c')
+run(*cc,'-D__NO_INLINE__','-U_FORTIFY_SOURCE','-static','-no-pie','pair.c','-lm','-o','g')
+order='bvmg'
+checks=[run('./'+x) for x in order]
+assert len(set(checks))==1 and checks[0].count(' OK ')==(12 if bracket else 10),checks
+print('CHECKED',checks[0],flush=True)
+rows={line.split()[0]:{x:[] for x in order} for line in checks[0].splitlines()}
+for i in range(16):
+    for x in order:
+        for line in run('./'+x,'time').splitlines():
+            name,ns,n=line.split(); rows[name][x].append(int(ns)/int(n))
+    order=order[1:]+order[0]
+for name,times in rows.items():
+    assert all(len(t)==16 and min(t)>1 for t in times.values())
+    ratios=[v/b for v,b in zip(times['v'],times['b'])]
+    line=' '.join(map(str,['NS',name,*[round(statistics.median(times[x]),3) for x in order], 'paired',*[round(q,4) for q in statistics.quantiles(ratios,method='inclusive')]]))
+    summary.append(line); print(line,flush=True)
+print('::notice title=result '+os.environ.get('TRIAL',os.uname().machine)+'::'+'%0A'.join(summary),flush=True)
