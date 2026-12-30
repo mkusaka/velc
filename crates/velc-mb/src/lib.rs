@@ -834,6 +834,48 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
     }
     i
 }
+/// Check a word entirely inside the C string's measured slice.
+#[inline(always)]
+fn ascii_word(s:&[u8],i:usize)->(r:bool)
+    requires i+8<=s.len(),
+    ensures r==(forall|k:int| i<=k<i+8 ==> #[trigger] s@[k]<128),
+{
+    let a=s[i]; let b=s[i+1]; let c=s[i+2]; let d=s[i+3];
+    let e=s[i+4]; let f=s[i+5]; let g=s[i+6]; let h=s[i+7];
+    let w=(a as u64)|((b as u64)<<8)|((c as u64)<<16)|((d as u64)<<24)
+        |((e as u64)<<32)|((f as u64)<<40)|((g as u64)<<48)|((h as u64)<<56);
+    let r=w&0x8080_8080_8080_8080==0;
+    assert(r==(a<128&&b<128&&c<128&&d<128&&e<128&&f<128&&g<128&&h<128)) by(bit_vector)
+        requires w==(a as u64)|((b as u64)<<8)|((c as u64)<<16)|((d as u64)<<24)
+            |((e as u64)<<32)|((f as u64)<<40)|((g as u64)<<48)|((h as u64)<<56), r==(w&0x8080_8080_8080_8080==0);
+    if r {
+        assert forall|k:int| i<=k<i+8 implies #[trigger] s@[k]<128 by {
+            assert(k==i||k==i+1||k==i+2||k==i+3||k==i+4||k==i+5||k==i+6||k==i+7);
+        }
+    }
+    r
+}
+#[inline(always)]
+fn ascii_text(s:&[u8])->(r:bool)
+    ensures r==(forall|k:int| 0<=k<s.len() ==> #[trigger] s@[k]<128),
+{
+    let mut i=0;
+    while s.len()-i>=8
+        invariant i<=s.len(),forall|k:int| 0<=k<i ==> #[trigger] s@[k]<128,
+        decreases s.len()-i,
+    {
+        if !ascii_word(s,i) {return false;}
+        i+=8;
+    }
+    while i<s.len()
+        invariant i<=s.len(),forall|k:int| 0<=k<i ==> #[trigger] s@[k]<128,
+        decreases s.len()-i,
+    {
+        if s[i]>=128 {return false;}
+        i+=1;
+    }
+    true
+}
 /// A string of bytes as characters. `next` as in narrow. The state stays as it
 /// was if the characters are only counted.
 #[inline(always)]
@@ -841,6 +883,9 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
     requires !COUNTING ==> to.all().len()==n,src.rest().len()<usize::MAX,src.start()>0,
     ensures COUNTING ==> *final(next)==*old(next),!COUNTING ==> r==ERR || r<=n,
         COUNTING && !utf && *old(state)==0 ==> r==src.rest().len() && *final(state)==0,
+        cfg!(target_arch="x86_64") && COUNTING && *old(state)==0 &&
+            (forall|k:int| 0<=k<src.rest().len() ==> #[trigger] src.rest()[k]<128)
+            ==> r==src.rest().len() && *final(state)==0,
         !COUNTING && r==ERR ==> *final(state)==0,
         !COUNTING ==> if (*final(next))@.addr==0 {r<n} else {
             &&& src.start()<=(*final(next))@.addr<=src.start()+src.rest().len()
@@ -851,6 +896,19 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
     // As in musl, a count in the initial C locale is just the byte length.
     if COUNTING&&!utf&&*state==0 {
         return src.slice().len();
+    }
+    if cfg!(target_arch="x86_64")&&COUNTING&&*state==0 {
+        let a=src.char_at(0);
+        if a==0 {return 0;}
+        if a<128 {
+            let b=src.char_at(1);
+            if b==0 {return 1;}
+            // Do not measure a whole string for a common multibyte prefix.
+            if b<128 {
+                let data=src.slice();
+                if ascii_text(data) {return data.len();}
+            }
+        }
     }
     let mut p=src.span();
     let ghost most=p.rest().len();
@@ -863,6 +921,8 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
             super::caller::width::<u8>()==1,
             i<=most-p.rest().len()<=4*i,most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
             COUNTING && !utf ==> *old(state)!=0,
+            cfg!(target_arch="x86_64") && COUNTING && *old(state)==0 ==>
+                !(forall|k:int| 0<=k<src.rest().len() ==> #[trigger] src.rest()[k]<128),
         decreases p.rest().len(),
     {
         if *state==0 {
