@@ -101,11 +101,11 @@ fn table_of_any_keys() {
     };
     // SAFETY: keys and table live to the end.
     unsafe {
-        assert!(search_r(item(0), 1, &mut out, &mut h) == 1);
-        assert!(search_r(item(1), 1, &mut out, &mut h) == 1);
+        assert!(search_r(item(0), 1, &mut out, &mut h, Tracked::assume_new()) == 1);
+        assert!(search_r(item(1), 1, &mut out, &mut h, Tracked::assume_new()) == 1);
         let same = keys[1][0] == keys[0][0];
         assert!((*out).data.addr() == if same { 1 } else { 2 });
-        let found = search_r(item(2), 0, &mut out, &mut h) == 1;
+        let found = search_r(item(2), 0, &mut out, &mut h, Tracked::assume_new()) == 1;
         let expected = (0..2).find(|i| keys[*i][0] == keys[2][0]);
         assert!(found == expected.is_some() && found != out.is_null());
         if let Some(i) = expected {
@@ -142,12 +142,12 @@ fn table_grows() {
     // SAFETY: keys and table live to the end.
     unsafe {
         for i in 0..6 {
-            assert!(search_r(item(i), 1, &mut out, &mut h) == 1);
+            assert!(search_r(item(i), 1, &mut out, &mut h, Tracked::assume_new()) == 1);
         }
-        let grown = search_r(item(6), 1, &mut out, &mut h) == 1;
+        let grown = search_r(item(6), 1, &mut out, &mut h, Tracked::assume_new()) == 1;
         assert!(grown != out.is_null());
         for i in 0..8 {
-            let found = search_r(item(i), 0, &mut out, &mut h) == 1;
+            let found = search_r(item(i), 0, &mut out, &mut h, Tracked::assume_new()) == 1;
             assert!(found == (i < 6 || i == 6 && grown));
             assert!(!found || (*out).data.addr() == i + 1);
         }

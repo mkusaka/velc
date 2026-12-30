@@ -803,8 +803,9 @@ unsafe fn kept(h: *mut Hdata) -> (r: (*mut *mut Table, Tracked<PointsTo<*mut Tab
 ///
 /// # Safety
 /// As for `field`.
-pub unsafe fn make(request: usize, h: *mut Hdata) -> i32
+pub unsafe fn make(request: usize, h: *mut Hdata) -> (r: i32)
     requires seated(h),
+    ensures r == 0 || r == 1,
 {
     let (at, Tracked(mut cell)) = unsafe { field(h) };
     let (t, Tracked(own)) = create(request);
