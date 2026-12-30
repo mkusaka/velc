@@ -25,7 +25,7 @@ invariant = (
     'prusti_contracts::body_invariant!(i < n ==> i < src.0.len());',
     'prusti_contracts::body_invariant!((i as u128) + (p.left as u128) <= 4);',
     'prusti_contracts::body_invariant!(p.left == 0 ==> i != 0);',
-    'prusti_contracts::body_invariant!(n <= src.0.len() || (!src.0.is_empty() && src.0[src.0.len()-1] == 0));',
+    'prusti_contracts::body_invariant!(n <= src.0.len() || (0 < src.0.len() && src.0[src.0.len()-1] == 0));',
 )
 # No new trivia in the Rust body: erasing the proof statements must recover
 # the executable body byte for byte, including in the loop.
