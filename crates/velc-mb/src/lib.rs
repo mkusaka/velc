@@ -664,14 +664,14 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
             src.left()==wide,src.rest().len()<=wide,
             i<=4*(most-src.rest().len()),4*most<=usize::MAX,counting ==> *next==*old(next),
             counting ==> byte_count(source.rest(),utf)==add_count(i as int,byte_count(src.rest(),utf)),
+        ensures counting ==> wide==0,
         decreases wide,
     {
         let c=src.item(0);
         let n=if (c as u32)<128 {
             if !counting {
                 if i==bytes {
-                    *next=src.address(0);
-                    return i;
+                    break;
                 }
                 to.set(i,c as u8);
             }
@@ -687,8 +687,7 @@ fn narrow_part(mut to:Room<'_,u8>,counting:bool,source:Span<'_,i32>,wide:usize,b
             }
             if !counting {
                 if n>bytes-i {
-                    *next=src.address(0);
-                    return i;
+                    break;
                 }
                 emit(&mut to,i,out,n);
             }
