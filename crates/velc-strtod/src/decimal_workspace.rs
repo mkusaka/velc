@@ -212,29 +212,24 @@ impl Power {
         Some(div_word(a, core::num::NonZeroU64::new(b)?))
     }
     pub(super) fn quotient(&self, src: &Source<'_, impl Units + ?Sized>, plus: u32) -> u128 {
+        // Bisecting the full interval tests the same 72 bits, highest first.
+        let (mut lo, mut hi) = (0, 1u128 << 72);
         if let Some(approx) = self.estimate(src) {
-            let mut lo = approx.saturating_sub(1 << 21);
-            let mut hi = approx.saturating_add(1 << 21);
-            if hi < 1 << 72 && self.cmp(src, lo, plus) >= 0 && self.cmp(src, hi, plus) < 0 {
-                while hi - lo > 1 {
-                    let q = midpoint(lo, hi);
-                    if self.cmp(src, q, plus) >= 0 {
-                        lo = q;
-                    } else {
-                        hi = q;
-                    }
-                }
-                return lo;
+            let lower = approx.saturating_sub(1 << 17);
+            let upper = approx.saturating_add(1 << 17);
+            if upper < hi && self.cmp(src, lower, plus) >= 0 && self.cmp(src, upper, plus) < 0 {
+                (lo, hi) = (lower, upper);
             }
         }
-        let mut q = 0u128;
-        for j in (0..72).rev() {
-            let bit = 1u128 << j;
-            if self.cmp(src, q | bit, plus) >= 0 {
-                q |= bit;
+        while hi - lo > 1 {
+            let q = midpoint(lo, hi);
+            if self.cmp(src, q, plus) >= 0 {
+                lo = q;
+            } else {
+                hi = q;
             }
         }
-        q
+        lo
     }
 }
 #[cfg(target_arch = "x86_64")]
