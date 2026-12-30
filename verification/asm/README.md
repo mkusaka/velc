@@ -1,5 +1,9 @@
 # Machine-code checks
 
+CI runs `check.sh` on the output of its existing builds: the split archives
+and native interpreter DSOs on both targets, plus the hosted x86-64 DSO for
+`strlen`. The script also runs the controls. It does not produce an object.
+
 ## Source inventory
 
 ```sh
