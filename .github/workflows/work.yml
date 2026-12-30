@@ -56,9 +56,9 @@ jobs:
               raise SystemExit('text before the target')
           tasks = {'verify', 'mutants', 'suites'}
           if arch == 'aarch64':
-              tasks.update(('bounded', 'orders', 'shuttle', 'contracts', 'herd'))
+              tasks.update(('bounded', 'orders', 'shuttle', 'contracts', 'herd', 'genmc'))
           elif arch == 'x86_64':
-              tasks.add('herd')
+              tasks.update(('herd', 'genmc'))
           else:
               raise SystemExit('unknown target')
           if task not in tasks or parts not in (('1', '2', '3', '4') if task == 'mutants' else ('1',)):
@@ -69,7 +69,7 @@ jobs:
               print('arch=' + arch, 'task=' + task, 'names=' + ' '.join(names),
                     'parts=' + json.dumps([f'{i}/{parts}' for i in range(int(parts))]), sep='\n', file=out)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'herd'
+        if: steps.parse.outputs.arch == 'aarch64' && (steps.parse.outputs.task == 'herd' || steps.parse.outputs.task == 'genmc')
         with:
           persist-credentials: false
       - name: Extract the Arm litmus fragments
@@ -86,9 +86,26 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           path: ${{ runner.temp }}/herd-fragments
-  herd:
+      - name: Emit AArch64 LLVM IR for GenMC
+        if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'genmc'
+        env:
+          NAMES: ${{ steps.parse.outputs.names }}
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          verus=$(tools/aarch64/verus.sh "$RUNNER_TEMP/verus")
+          read -r -a names <<<"$NAMES"
+          /usr/bin/time -p env PYTHONDONTWRITEBYTECODE=1 python3 verification/genmc.py \
+            --verus "$verus" --out "$RUNNER_TEMP/genmc-ir" --emit-ir --model imm "${names[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'genmc'
+        with:
+          name: genmc-aarch64-ir
+          if-no-files-found: error
+          retention-days: 3
+          path: ${{ runner.temp }}/genmc-ir/*.ll
+  concurrency-tools:
     needs: request
-    if: needs.request.outputs.task == 'herd'
+    if: needs.request.outputs.task == 'herd' || needs.request.outputs.task == 'genmc'
     runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
@@ -98,11 +115,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.request.outputs.arch == 'aarch64'
+        if: needs.request.outputs.arch == 'aarch64' && needs.request.outputs.task == 'herd'
         with:
           name: arm-litmus-fragments
           path: ${{ runner.temp }}/herd-fragments
       - name: Check Arm litmus tests
+        if: needs.request.outputs.task == 'herd'
         env:
           ARCH: ${{ needs.request.outputs.arch }}
         run: |
@@ -111,11 +129,35 @@ jobs:
           args=()
           if [[ $ARCH == aarch64 ]]; then args=(--fragment-dir "$RUNNER_TEMP/herd-fragments"); fi
           bash verification/weak/herd.sh "$RUNNER_TEMP/herd" "${args[@]}"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.request.outputs.arch == 'aarch64' && needs.request.outputs.task == 'genmc'
+        with:
+          name: genmc-aarch64-ir
+          path: ${{ runner.temp }}/genmc-ir
+      - name: Explore bounded LLVM IR programs with GenMC
+        if: needs.request.outputs.task == 'genmc'
+        env:
+          ARCH: ${{ needs.request.outputs.arch }}
+          NAMES: ${{ needs.request.outputs.names }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          read -r -a names <<<"$NAMES"
+          if [[ $ARCH == aarch64 ]]; then
+            args=(--model imm --from-ir "$RUNNER_TEMP/genmc-ir")
+          elif [[ $NAMES == compat ]]; then
+            args=(--compat)
+            names=()
+          else
+            bash tools/bootstrap.sh
+            source tools/env.sh
+            args=(--model rc11 --verus "$VERUS_DIR")
+          fi
+          /usr/bin/time -p python3 verification/genmc.py --out "$RUNNER_TEMP/genmc" "${args[@]}" "${names[@]}"
   aarch64:
     permissions:
       contents: read
     needs: request
-    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
+    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && needs.request.outputs.task != 'genmc' && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
     name: aarch64 ${{ matrix.part }}
     # As for x86-64. Compare speed only between runs of one kind of machine.
     runs-on: ${{ vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm' }}
@@ -192,7 +234,7 @@ jobs:
     permissions:
       contents: read
     needs: request
-    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
+    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && needs.request.outputs.task != 'genmc' && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
     name: x86_64 ${{ matrix.part }}
     # The variable names a machine outside the shared job limit; without it GitHub's own is used.
     runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}

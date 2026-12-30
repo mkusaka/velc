@@ -1,0 +1,36 @@
+# Explore the extracted Rust concurrency code with GenMC
+
+**Context.** Loom does not implement the SeqCst total order. A second checker
+should distinguish that case, test weak compare-exchange, and search both RC11
+and IMM without translating the locks to C by hand.
+
+**Trial.** Use the upstream `genmc/genmc:v0.20.0` Linux amd64 image, pinned by
+its SHA-256 manifest in `verification/genmc.py`. GenMC itself is Apache-2.0 or
+MIT, with LLVM-derived files under the terms in upstream `LLVMLICENSE`. The
+0.20.0 manual documents LLVM IR inputs, `-rc11`, `-imm`, loop unrolling and
+spin liveness checks. The changelog introduced weak CAS and CAS failure order
+support in 0.18.0, and reenabled IMM in 0.19.0. The driver tests these claims
+with strong/weak CAS, Acquire/Relaxed failure and SeqCst/AcqRel controls.
+
+**What runs.** The common extractor erases Verus and substitutes test kernel
+calls. Rust emits LLVM IR with the shipped atomic order operands. The pinned
+interpreter contains LLVM 19; the compiler is newer. Drop optimizer-only
+capture attributes when passing the textual IR, not memory instructions or
+orders. Use actual AArch64-target IR for IMM and x86-64-target IR for RC11.
+The experimental tool is not linked into object builds.
+
+**Bound and limitations.** One participating main and one worker; eight
+iterations of each surviving LLVM loop. A result needs nonzero completed
+executions; truncation is not proof of liveness. For waits, the model locks
+one bucket for compare/enqueue and wake, uses a fence and an identity RMW to
+read the latest word, and makes wake an address-only operation. This is not
+an exact model of Linux: the identity RMW and bucket can add ordering.
+Separate keys, ENOSYS, timeout/error removal, spurious success, one restart,
+and wake-one/all are modelled. The extended sweep enumerates additional
+finite disturbance plans. No arbitrary signal sequence or kernel progress
+claim follows.
+
+**Decision.** Test this LLVM route before adding to required CI. Revisit if
+the input LLVM syntax needs instruction changes, RC11/IMM disagree on a
+compatibility control, or the bounded cases exceed the time budget. Do not
+credit a scenario whose control or tool startup did not pass.
