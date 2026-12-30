@@ -17,6 +17,7 @@ import os
 import pathlib
 import re
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -31,7 +32,11 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": Non
          "again_lock2": None, "again_lock3": 2, "again_stream2": None, "again_mutex2": None, "again_mutex3": 2,
          "again_shared2": None, "again_shared3": 2, "again_once2": None, "again_cond2": None, "again_cond3": 2,
          "again_quit2": 4, "again_timed3": 2, "again_barrier2": 4, "again_barrier3": 2, "again_unmap2": 3}
-# File, right, wrong, tests that must fail.
+# File, right, wrong, tests that must fail and the expected first panic.
+WRITE = "Causality violation: Concurrent write accesses to `UnsafeCell`."
+READ = "Causality violation: Concurrent read and write accesses."
+LOAD = "Causality violation: Concurrent load and mut accesses."
+DEADLOCK = "deadlock; threads = ["
 SYNC, EXTRA = "velc-thread/src/rwlock.rs", "velc-thread_sync_extra/src/standalone.rs"
 WAIT = "velc-wait/src/standalone.rs"
 ROBUST = "velc-wait/src/robust.rs"
@@ -40,21 +45,22 @@ COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
 WORD, VM = "velc-lock/src/word.rs", "velc-lock/src/vm.rs"
 ALLOC, POOL = "velc-alloc/src/allocator.rs", "velc-alloc/src/pool.rs"
 ROWS = [
-    (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"]),
-    (LOCK, "a, AWAITED, Ordering::Acquire", "a, AWAITED, Ordering::Relaxed", ["lock2"]),
-    (LOCK, "a, FREE, Ordering::Release", "a, FREE, Ordering::Relaxed", ["lock2"]),
-    (STREAM, "a, 0, id, Ordering::Acquire", "a, 0, id, Ordering::Relaxed", ["stream2"]),
-    (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"]),
-    (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"]),
-    (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"]),
-    (ROBUST, "if kind == 1 {\n        m.recurse.store(0, SeqCst);", "if kind == 2 {\n        m.recurse.store(0, SeqCst);", ["robust2"]),
-    (ROBUST, "compare_exchange(old, new, SeqCst, SeqCst)", "compare_exchange(old, new, Relaxed, Relaxed)", ["robust2"]),
-    (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"]),
-    (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"]),
-    (EXTRA, "seen::exchange(a, 0, TAKEN, Acquire", "seen::exchange(a, 0, TAKEN, Relaxed", ["spin2"]),
-    (EXTRA, "exchange_weak(a, 0, TAKEN, Acquire", "exchange_weak(a, 0, TAKEN, Relaxed", ["spin2"]),
-    (EXTRA, "write(a, 0, Release", "write(a, 0, Relaxed", ["spin2"]),
-    (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"]),
+    (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"], WRITE),
+    (LOCK, "a, AWAITED, Ordering::Acquire", "a, AWAITED, Ordering::Relaxed", ["lock2"], WRITE),
+    (LOCK, "a, FREE, Ordering::Release", "a, FREE, Ordering::Relaxed", ["lock2"], WRITE),
+    (STREAM, "a, 0, id, Ordering::Acquire", "a, 0, id, Ordering::Relaxed", ["stream2"], WRITE),
+    (STREAM, "a, 0, Ordering::Release", "a, 0, Ordering::Relaxed", ["stream2"], WRITE),
+    (NORMAL, "held, 0, want, Acquire", "held, 0, want, Relaxed", ["mutex2"], WRITE),
+    (NORMAL, "held, 0, Release", "held, 0, Relaxed", ["mutex2"], WRITE),
+    (ROBUST, "if kind == 1 {\n        m.recurse.store(0, SeqCst);", "if kind == 2 {\n        m.recurse.store(0, SeqCst);", ["robust2"],
+     "assertion `left == right` failed: stale recursion depth"),
+    (ROBUST, "compare_exchange(old, new, SeqCst, SeqCst)", "compare_exchange(old, new, Relaxed, Relaxed)", ["robust2"], READ),
+    (SYNC, "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed", ["shared2"], READ),
+    (SYNC, "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed", ["shared2"], READ),
+    (EXTRA, "seen::exchange(a, 0, TAKEN, Acquire", "seen::exchange(a, 0, TAKEN, Relaxed", ["spin2"], WRITE),
+    (EXTRA, "exchange_weak(a, 0, TAKEN, Acquire", "exchange_weak(a, 0, TAKEN, Relaxed", ["spin2"], WRITE),
+    (EXTRA, "write(a, 0, Release", "write(a, 0, Relaxed", ["spin2"], WRITE),
+    (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"], READ),
     (WORD, """p.past().contains(r as int),
                 opens_invariants none
                 no_unwind
@@ -63,35 +69,36 @@ ROWS = [
                 opens_invariants none
                 no_unwind
             {
-                a.load(Ordering::Relaxed)""", ["once2"]),
+                a.load(Ordering::Relaxed)""", ["once2"], READ),
     # All three stores of the last thread release, so this test needs all three wrong. Verus refuses each alone.
     (EXTRA, ("&b.leaving, leaving, Release", "&b.entering, leaving, Release", "&b.phase, turned, Release"),
-            ("&b.leaving, leaving, Relaxed", "&b.entering, leaving, Relaxed", "&b.phase, turned, Relaxed"), ["barrier2"]),
-    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2", "burst2"]),
-    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2", "burst2"]),
-    (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"]),
-    (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"]),
+            ("&b.leaving, leaving, Relaxed", "&b.entering, leaving, Relaxed", "&b.phase, turned, Relaxed"), ["barrier2"], READ),
+    (ALLOC, "swap(ptr::null_mut(), Ordering::Acquire)", "swap(ptr::null_mut(), Ordering::Relaxed)", ["drawer2", "burst2"], WRITE),
+    (ALLOC, "base, Ordering::Release, Ordering::Relaxed", "base, Ordering::Relaxed, Ordering::Relaxed", ["drawer2", "burst2"], WRITE),
+    (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"], READ),
+    (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"], READ),
     # The last thread ends the barrier although others still use it.
-    (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"]),
+    (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"], "assertion failed: extra::untouched(&b.0)"),
     # A thread returns from a shared barrier and unmaps it before the others are done.
-    (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"]),
-    (EXTRA, "vm::enter(Tracked(call), Tracked(eyes))", "Tracked::<Present>::assume_new()", ["unmap2"]),
-    (VM, "n = latest(waiting, Tracked(&mut c.waiting), Tracked(eyes));", "n = 0;", ["unmap2"]),
+    (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"], "assertion: still used"),
+    (EXTRA, "vm::enter(Tracked(call), Tracked(eyes))", "Tracked::<Present>::assume_new()", ["unmap2"], DEADLOCK),
+    (VM, "n = latest(waiting, Tracked(&mut c.waiting), Tracked(eyes));", "n = 0;", ["unmap2"], DEADLOCK),
     # The process whose thread owes the wake has unmapped the lock.
-    (SYNC, "if wake || more {", "if wake {", ["gone3"]),
-    (GATE, "let order = Acquire;", "let order = Relaxed;", ["timed3"]),
-    (GATE, "let order = Release;", "let order = Relaxed;", ["timed3"]),
+    (SYNC, "if wake || more {", "if wake {", ["gone3"], DEADLOCK),
+    (GATE, "let order = Acquire;", "let order = Relaxed;", ["timed3"], LOAD),
+    (GATE, "let order = Release;", "let order = Relaxed;", ["timed3"], LOAD),
     # A signal does not wait for a thread that gives up, or it is not told.
-    (COND, "leaving = true;", "", ["quit2"]),
-    (COND, "if old == 1 {", "if old == 0 {", ["quit2"]),
-    (COND, "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,", ["cond2"]),
+    (COND, "leaving = true;", "", ["quit2"], DEADLOCK),
+    (COND, "if old == 1 {", "if old == 0 {", ["quit2"], DEADLOCK),
+    (COND, "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,", ["cond2"], DEADLOCK),
     # A thread that gives up drops the signal that it got.
-    (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(false, end.wait, relock", ["timed3"]),
+    (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(false, end.wait, relock", ["timed3"], DEADLOCK),
     # The new owner can release and retire the mutex before the old owner returns.
     (NORMAL, "let wake = if exit_wakes(unlock_wakes(old), waiting)",
-     "if unlock_wakes(old) { super::still_live(&m.waiters); } let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"]),
+     "if unlock_wakes(old) { super::still_live(&m.waiters); } let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"],
+     "assertion `left != right` failed: assertion: access after handoff"),
     # The mark alone does not tell about every sleeping thread.
-    (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
+    (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"], DEADLOCK),
 ]
 
 
@@ -297,7 +304,7 @@ pub fn owner_death(m: &Mutex, id: u32, inside: &dyn Fn()) {
         let new = claim(old, id, false);
         if """ + take + """.is_ok() {
             reset_depth(m, kind);
-            assert_eq!(m.recurse.load(SeqCst), 0);
+            assert_eq!(m.recurse.load(SeqCst), 0, "stale recursion depth");
             inside();
         }
     }
@@ -436,10 +443,15 @@ def main():
     def check(program, test, wrong):
         bound = [] if TESTS[test] is None else [str(TESTS[test])]
         run = subprocess.run([program, test, *bound], text=True, capture_output=True)
-        found = re.search(r"deadlock|Causality violation|Concurrent (?:read|write)|assertion", run.stderr)
+        status = f"exit {run.returncode}: {run.stderr[:1500]}"
         if wrong is None:
-            return test, None if run.returncode == 0 else run.stderr[-1500:]
-        return f"{wrong[1]!r} -> {wrong[2]!r}", None if run.returncode and found else "accepted: " + run.stderr[-500:]
+            return test, None if run.returncode == 0 else status
+        # Loom may abort during unwinding. A secondary panic is not evidence.
+        expected = wrong[4]
+        panic = re.search(r"panicked at [^\n]+:\n([^\n]+)", run.stderr)
+        found = panic and (panic[1].startswith(DEADLOCK) if expected == DEADLOCK else panic[1] == expected)
+        rejected = run.returncode in (101, -signal.SIGABRT) and found
+        return f"{test}: {wrong[1]!r} -> {wrong[2]!r}", None if rejected else f"expected {expected}; {status}"
 
     good = build("shipped")
     todo = [(good, t, None) for t in args.tests or TESTS]
