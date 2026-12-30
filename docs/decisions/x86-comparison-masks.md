@@ -24,8 +24,10 @@ bit and swapped AVX2 halves must fail their named contract assertions.
 
 Also compare each model with the original instructions on a native x86-64
 runner for every pair of bytes in each single lane, with other lanes equal.
-A wrong model flips bit zero and must fail on both instruction sets. The
-AVX2 native test requires the CPU and OS to enable that feature.
+A wrong model flips bit zero and must fail on both instruction sets when
+run natively. Always run the SSE2 and symbolic checks. Run the native AVX2
+pair only if CPUID and XCR0 pass the same CPU/OS gate as the library; if
+not, log that the pair was not run. A skip does not supply AVX2 evidence.
 
 ## What this can establish
 

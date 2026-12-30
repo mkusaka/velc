@@ -33,6 +33,13 @@ fn sse2() {
 
 #[test]
 fn avx2() {
-    assert!(std::is_x86_feature_detected!("avx2"), "native model comparison needs AVX2");
+    // Match the library's capability gate, including OS support for XGETBV
+    // and saving both the XMM and YMM state.
+    let usable = raw::cpuid(0).0 >= 7 && raw::cpuid(1).2 & 0x1c00_0000 == 0x1c00_0000
+        && unsafe { raw::xcr0() } & 6 == 6 && raw::cpuid(7).1 & 0x20 != 0;
+    if !usable {
+        println!("\nNative AVX2 pair not run: CPU/OS AVX2 unavailable");
+        return;
+    }
     single_lane::<_, 64>(raw::ymm_same64, model::ymm_same64);
 }

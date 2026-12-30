@@ -11,11 +11,13 @@ The byte operations use four initialized bytes per object with every byte
 symbolic, all fitting offsets and lengths 0–4, and every target byte.
 `buffer::copy` uses disjoint objects; `copy_within` exercises all fitting
 source and destination windows in one object, including overlap, against
-a before-image. `lent` checks content and length. Unwind limit is 6.
+a before-image. `lent` checks content and length. `set_bytes` also checks
+that the tail beyond `k+n` is unchanged, more than its Verus ensures.
+The byte checks use an unwind limit of 6.
 `refuse` uses one borrowed descriptor stream (no I/O), arbitrary i32
 error and descriptor, and one modeled errno cell. `error_text` uses
 arbitrary i32 errno and maps its sign to one of two live constant strings.
-These two checks have no loop bound.
+These two checks have no explicit unwind limit.
 
 Shortened copies and slice, a changed zero byte and changed fill byte,
 wrong return from `refuse`, and null from `error_text` are the controls.

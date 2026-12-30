@@ -40,12 +40,18 @@ jobs:
       - name: Compare the mask model with the native instructions
         if: ${{ !cancelled() && steps.pins.outcome == 'success' && matrix.arch == 'x86_64' && env.SUITE == 'core' }}
         run: |
+          set -o pipefail
           rustc=$RUNNER_TEMP/trusted-refs/kani/toolchain/bin/rustc
           fixture=verification/bounded/trusted/native_x86_masks.rs
+          native_log=$RUNNER_TEMP/trusted/native-masks.log
+          mkdir -p "$RUNNER_TEMP/trusted"
           "$rustc" --edition 2024 --test -O "$fixture" -o "$RUNNER_TEMP/native-masks"
-          time "$RUNNER_TEMP/native-masks"
+          time "$RUNNER_TEMP/native-masks" --nocapture | tee "$native_log"
           "$rustc" --edition 2024 --test -O --cfg wrong_mask "$fixture" -o "$RUNNER_TEMP/wrong-masks"
           for check in sse2 avx2; do
+            if [[ $check == avx2 ]] && grep -Fxq 'Native AVX2 pair not run: CPU/OS AVX2 unavailable' "$native_log"; then
+              continue
+            fi
             log=$RUNNER_TEMP/trusted/native-$check-wrong.log
             if "$RUNNER_TEMP/wrong-masks" --exact "$check" > "$log" 2>&1; then exit 1; fi
             grep -F 'model mask differs from native instructions' "$log"
