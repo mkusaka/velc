@@ -1,6 +1,8 @@
-# Run the pinned Gappa check in the full AArch64 numbers job
+# 0057: Run the pinned Gappa check in the full AArch64 numbers job
 
-The accepted roundoff trial (`0048-gappa-kernel-roundoff.md`) checks the
+**2026-12-31 · Adopted**
+
+The accepted roundoff trial ([0048](0048-gappa-kernel-roundoff.md)) checks the
 binary64 evaluation bounds of seven selected arithmetic graphs and rejects
 a deliberately false bound for each. Its self-pinning Ubuntu ARM64 run
 52859215538 took 2.196 seconds including fetch and extraction. A change to a
