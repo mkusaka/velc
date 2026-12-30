@@ -928,42 +928,41 @@ pub unsafe extern "C" fn wcswcs(s: *const i32, t: *const i32) -> *mut i32 {
     unsafe { wcsstr(s, t) }
 }
 
+verus! {
 /// # Safety
-/// `s` and `t` are wide strings as for wcslen. They may overlap.
+/// The caller lends two initialized wide strings through zero. They may overlap.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 #[unsafe(link_section = ".text.velc.wcscoll")]
-pub unsafe extern "C" fn wcscoll(s: *const i32, t: *const i32) -> i32 {
-    unsafe {
-        collate(
-            s,
-            t,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn wcscoll(s: *const i32, t: *const i32,
+    Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>,
+    Tracked(mb): Tracked<&Extent<i32>>, Ghost(b): Ghost<Seq<i32>>) -> (r: i32)
+    requires ma.shows(s,a), mb.shows(t,b), z(a,usize::MAX), z(b,usize::MAX),
+    ensures lex_answer(a,b,usize::MAX,r),
+{
+    unsafe { collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) }
 }
 
 /// # Safety
-/// As wcscoll, with a valid locale.
+/// As wcscoll, with a valid locale. The built-in ordering does not read the locale.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__wcscoll_l"))]
-pub unsafe extern "C" fn wcscoll_l(
-    s: *const i32,
-    t: *const i32,
-    _locale: *mut core::ffi::c_void,
-) -> i32 {
-    unsafe {
-        collate(
-            s,
-            t,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn wcscoll_l(s: *const i32, t: *const i32, _locale: *mut u8,
+    Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>,
+    Tracked(mb): Tracked<&Extent<i32>>, Ghost(b): Ghost<Seq<i32>>) -> (r: i32)
+    requires ma.shows(s,a), mb.shows(t,b), z(a,usize::MAX), z(b,usize::MAX),
+    ensures lex_answer(a,b,usize::MAX,r),
+{
+    unsafe { collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) }
 }
+}
+
+const _: () = {
+    assert!(core::mem::size_of::<Tracked<&Extent<i32>>>() == 0);
+    assert!(core::mem::size_of::<Ghost<Seq<i32>>>() == 0);
+};
 
 /// # Safety
 /// `s` is a wide string. `d` is aligned and writable for cap elements, and does not overlap

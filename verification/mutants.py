@@ -2159,6 +2159,8 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
+    ("core", STRING + "wide.rs", "wcscoll", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
+    ("core", STRING + "wide.rs", "wcscoll_l", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a))", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "if n == 0 { return 0; }", "if n == 0 { return 1; }"),
     ("core", STRING + "lib.rs", "strcpy", "\n    d\n", "\n    s as *mut c_char\n"),

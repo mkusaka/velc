@@ -8074,21 +8074,32 @@
     "remaining": "No musl robust-list VM lock synchronization, cross-thread relocation safety or actual virtual-address layout proof. Non-FIXED does not read an absent C optional argument."
   },
   {
-    "symbols": [
-      "wcscoll",
-      "wcscoll_l",
-      "__wcscoll_l"
-    ],
+    "symbols": ["wcscoll"],
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::cmp",
       "strings::wide::order",
       "strings::wide::compare",
-      "strings::wide::no_earlier_stop"
+      "strings::wide::no_earlier_stop",
+      "strings::wide::wcscoll"
     ],
-    "property": "Pinned signed wchar_t lexical collation uses the native checked comparator. The actual returned signed order equals the order at the unique stopping position (first unequal wchar, NUL, or bound).",
-    "trust": "Valid terminated wide pointer regions and explicit locale handle. Only pinned C/POSIX/C.UTF-8 ordering.",
-    "remaining": "Full C pointer and arbitrary locale collation are not claimed."
+    "property": "The entry proves signed wchar_t lexical order at the first unequal character or zero, using the two initialized prefixes lent by the C caller.",
+    "trust": "Both wide pointer regions remain readable and unchanged through their zeros.",
+    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
+  },
+  {
+    "symbols": ["wcscoll_l", "__wcscoll_l"],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::wide::cmp",
+      "strings::wide::order",
+      "strings::wide::compare",
+      "strings::wide::no_earlier_stop",
+      "strings::wide::wcscoll_l"
+    ],
+    "property": "The shared locale entry proves signed wchar_t lexical order at the first unequal character or zero, using the two initialized prefixes lent by the C caller.",
+    "trust": "Both wide pointer regions remain readable and unchanged through their zeros; the locale handle is not dereferenced. The linker supplies the locale alias.",
+    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
   },
   {
     "symbols": [
@@ -8625,10 +8636,9 @@
     "remaining": "Verify the entry pointer loans and the other stores into the C handle."
   },
   {
-    "symbols": ["ns_parserr", "ns_skiprr", "_ns_flagdata"],
+    "symbols": ["ns_parserr"],
     "classification": "checked-logic",
     "anchors": [
-      "net_unit::wire_records::flags",
       "net_unit::wire_records::choose_index",
       "net_unit::wire_records::record_start",
       "net_unit::wire_records::next_record",
@@ -8639,9 +8649,25 @@
       "net_unit::wire_records::parse",
       "net_unit::wire_records::tail"
     ],
-    "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits, bounded repeated skip progress and constant flag projections.",
+    "property": "Exact section/index admission, big-endian field extraction, enclosing record header/payload cursor limits and bounded repeated skip progress.",
     "trust": "The C caller's message, handle and record; ordinary Rust stores the results field by field.",
     "remaining": "Verify the entry pointer loans and the record stores into the C structures."
+  },
+  {
+    "symbols": ["ns_skiprr"],
+    "classification": "checked-logic",
+    "anchors": ["net_unit::wire_records::skip", "net_unit::wire_records::record_start", "net_unit::wire_records::next_record", "net_unit::wire::decode16"],
+    "property": "Bounds each header and payload skip, with progress on each successful record and the exact 16-bit payload length.",
+    "trust": "The C caller supplies a readable record extent.",
+    "remaining": "Verify the entry pointer loan and errno on failure."
+  },
+  {
+    "symbols": ["_ns_flagdata"],
+    "classification": "checked-logic",
+    "anchors": ["net_unit::wire_records::flags"],
+    "property": "Constant flag projections.",
+    "trust": "The native layout and linker placement of the constant array.",
+    "remaining": "No claim about interposition of the data symbol."
   },
   {
     "symbols": [
