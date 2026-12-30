@@ -9334,7 +9334,7 @@
     "sha256": "ca3d3b21cc2b836af98cebb80626a1185e2c81f0de1bb27493649304709fb3f5"
   },
   "verification/entries.py": {
-    "sha256": "a5b4a66ab7f0d016568e8565f34bcffb8ab577181752cd8ed08acd58debf9770"
+    "sha256": "39ad411570f8c7edc3eca1d9562b19d88c7c9f3d24296c84fd7a45ba6f4a6026"
   },
   "verification/liveness.py": {
     "sha256": "dbc61de562a1f2d6f3aa3cc43ef71a97e299b8cd67e33f808cbeccfcd633d75b"
@@ -9385,7 +9385,7 @@
     "sha256": "8547653322427007045661e0050ebd568216fd0f5f9cc45f098796c26c47c102"
   },
   "verification/proof_map.py": {
-    "sha256": "ef2847324614ec7e266bf80326a480ebdd750f4535036ee4d17a043f606c20de"
+    "sha256": "bbd85c5a69848deb80bfc323fadab1458b1808b8710bd1522ea68c95500728bc"
   },
   "verification/real-math/README.md": {
     "sha256": "d7029c4f144b5ad2f22dd28052f8930b6d884c4161e82c3a56ae06def3896eb6"
