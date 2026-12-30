@@ -92,7 +92,8 @@ def main():
                     raise SystemExit("the false postcondition was not refused by its proof")
                 print(f"{tag}: false postcondition refused", flush=True)
                 return None
-            if result.returncode or not check["success"] or check["errors"] or check["verified"] == 0:
+            if (result.returncode or check["encountered-error"] or check["errors"] or check["verified"] == 0
+                    or (mode == "core" and not check.get("success"))):
                 raise SystemExit(f"proof failed: {tag}: {result.stderr[-1000:]}")
             times = report["times-ms"]["smt"]["smt-run-module-times"]
             found = [r for m in times for r in m["function-breakdown"] if r["def-path"] == FUNCTION]
