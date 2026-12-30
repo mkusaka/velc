@@ -23,7 +23,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HERE = ROOT / "verification/orders"
 # Name with the number of threads: the most preemptions, or None for all orders.
-TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "robust2": None, "shared2": None,
+TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "mutex2": None, "mutex3": 3, "retire2": None, "robust2": None, "shared2": None,
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
@@ -87,6 +87,9 @@ ROWS = [
     (COND, "kernel_wake(at, 129, 1,", "kernel_wake(at, 129, 0,", ["cond2"]),
     # A thread that gives up drops the signal that it got.
     (WAIT, "condition_result(!end.gave_up, end.wait, relock", "condition_result(false, end.wait, relock", ["timed3"]),
+    # The new owner can release and retire the mutex before the old owner returns.
+    (NORMAL, "let wake = if exit_wakes(unlock_wakes(old), waiting)",
+     "if unlock_wakes(old) { super::still_live(&m.waiters); } let wake = if exit_wakes(unlock_wakes(old), waiting)", ["retire2"]),
     # The mark alone does not tell about every sleeping thread.
     (NORMAL, "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)", ["mutex3"]),
 ]
@@ -266,6 +269,18 @@ fn pause() { loom::thread::yield_now(); }
 fn wait_word(a: &AtomicU32, value: u32, _: *const Timespec, _: u32, _: bool) -> i32 { crate::kernel::wait(a, value) }
 fn wake_at(address: usize, count: u32, _: bool) { crate::kernel::wake(address, count as usize) }
 pub fn new() -> Mutex { new_mutex() }
+/// Only the first owner has the waiter mark. The second can retire the object before the wake.
+pub fn taken() -> Mutex { Mutex { held: AtomicU32::new(mark(claim_word(0, 0))), ..new_mutex() } }
+pub fn retire(m: &Mutex, id: u32) {
+    if id == 2 { assert_eq!(mutex_lock(m, false, ptr::null(), unsafe { seen::comer() }), 0); }
+    assert_eq!(normal::unlock_entry(m, Tracked::assume_new(), Tracked::assume_new()), 0);
+    if id == 2 { m.waiters.store(u32::MAX, SeqCst); }
+}
+fn still_live(waiters: &AtomicU32) {
+    // Let the next owner run between the releasing exchange and the planted read.
+    loom::thread::yield_now();
+    assert_ne!(waiters.load(SeqCst), u32::MAX, "assertion: access after handoff");
+}
 """ + functions(robust, "claim reset_depth") + """
 pub fn listed(kind: u32) -> Mutex {
     Mutex { kind: kind | 4, held: AtomicU32::new(1), ..new_mutex() }
