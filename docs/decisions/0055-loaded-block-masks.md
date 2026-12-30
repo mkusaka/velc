@@ -1,4 +1,6 @@
-# Cross-check two loaded-block masks against scalar predicates
+# 0055: Cross-check two loaded-block masks against scalar predicates
+
+**2026-12-31 · Adopted**
 
 Alive2 treats inline assembly as opaque. The separate mask trial checks
 hand-lifted integer instruction graphs for the two 16-byte operations that
@@ -14,6 +16,12 @@ unsigned minimum and `shrn` packing. The SSE2 lift models comparison, AND and
 ask for any difference from the scalar predicates on all 16 byte positions
 and all possible byte values (and all 256 keys). The queries are unsatisfiable;
 this is not a bounded random or input-value sample.
+
+Record [0045](0045-x86-comparison-masks.md) is a neighbour: both share x86
+comparison-mask operations and hand modeling. It checks `raw::odd16` and
+`raw::ymm_same64` of the memory comparison through Kani and against native
+instructions, not the key-search and string-stop leaves here. No Kani or native
+evidence of that record carries over to these.
 
 Dropping the ARM string difference test and replacing the SSE2 memory key by
 zero each made a difference satisfiable. Run 52861704577 took 0.103 s for the

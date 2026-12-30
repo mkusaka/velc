@@ -9579,6 +9579,9 @@
   "verification/liveness/vm.rs": {
     "sha256": "165fd564c80e83daca7789a307d69c2a38be10d81cdedf1f331068c1b78154ee"
   },
+  "verification/mask-refinement.py": {
+    "sha256": "4327158b5df84178d1a2df05f3ebeb341613b7e97fcefcadc54ad411d445067a"
+  },
   "verification/mutants.py": {
     "sha256": "0bf8543078c8c8b69dcb4a70288a82a426099b0d55121cd77a6504ebae8968d8"
   },
