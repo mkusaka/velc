@@ -352,6 +352,7 @@ impl Class {
             slots == slab / (capacity + 32), 0 < slots <= 2730, slots * (capacity + 32) <= slab,
         ensures r.capacity() == capacity,
     {
+        let _ = (capacity, slots, slab);
         assert(capacity + 32 <= slab) by (nonlinear_arith) requires 0 < slots, slots * (capacity + 32) <= slab;
         let tracked (deeds, _) = GhostMapAuth::new(Map::<usize, *mut u8>::empty());
         let ghost shape = Shape { capacity: capacity as int, slots: slots as int, slab: slab as int, id: deeds.id() };
