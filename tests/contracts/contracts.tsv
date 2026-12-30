@@ -317,7 +317,6 @@ crates/velc-sort/src/lib.rs:answers	common	feedaead0045		ghost: it returns only 
 crates/velc-sort/src/lib.rs:raw_compare	common	d692a5f130a8	core/sort_callback	
 crates/velc-sort/src/lib.rs:raw_search_compare	common	d6cd359147b6	core/search_callback	
 crates/velc-sort/src/lib.rs:swap_bytes	common	3c64b67051c9	core/swap_window	
-crates/velc-spawn/src/actions.rs:field	common	a403019257d2	spawn/action_field	
 crates/velc-spawn/src/actions.rs:kept	common	779bd67b9d44	spawn/action_field	
 crates/velc-spawn/src/actions.rs:lent	common	40dec6e97ee9	spawn/action_field	
 crates/velc-spawn/src/actions.rs:obtain	common	986cd217f159	spawn/action_blocks	
