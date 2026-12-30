@@ -37,8 +37,10 @@ unsafe fn store(p: *mut u8, b: u8) {
 
 verus! {
 // The C caller lends the view and the right to read it together. Both are erased (U3).
+// c_char is already u8 on AArch64, but the same verified casts are needed on x86-64.
 /// # Safety
 /// Source points to a readable nul-terminated string, wholly in one allocation.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -51,6 +53,7 @@ unsafe extern "C" fn strlen(s: *const c_char, Tracked(m): Tracked<&Extent<u8>>, 
 
 /// # Safety
 /// Source is readable through its first nul or for n bytes, whichever comes first.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -64,6 +67,7 @@ unsafe extern "C" fn strnlen(s: *const c_char, n: usize, Tracked(m): Tracked<&Ex
 
 /// # Safety
 /// Both sources point to readable nul-terminated strings.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -77,6 +81,7 @@ unsafe extern "C" fn strcmp(a: *const c_char, b: *const c_char,
 
 /// # Safety
 /// Both sources must be readable through the first nul or for n bytes.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -93,6 +98,7 @@ spec fn first(s: *const c_char, v: Seq<u8>, c: c_int, end: bool, r: *mut c_char)
         verified_scan::selected(s as *mut u8, verified_scan::ByPointer { ptr: r as *mut u8, found: Ghost(hit) })
 }
 
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[inline(always)]
 unsafe fn find(s: *const c_char, c: c_int, end: bool, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
     requires m.shows(s as *const u8, v), verified_scan::terminated(v),
