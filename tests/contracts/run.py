@@ -136,10 +136,9 @@ def checks_of(unit, expected, args):
     done = run([str(program), f"seed={args.seed}", f"times={args.times}", f"most={args.most}", *wanted], cwd=args.out / unit, stdin=subprocess.DEVNULL)
     lines = done.stdout.splitlines()
     ran = {l.split()[1] for l in lines if l.startswith(("ok ", "FAIL "))}
-    if unit == "sequences":
-        expected[unit] = set(re.findall(r"^check!\((\w+),", (HERE / "sequences.rs").read_text(), re.M))
-    if not wanted and ran != expected[unit]:
-        lines.append(f"FAIL {unit}: not in the table {sorted(ran - expected[unit])}, not run {sorted(expected[unit] - ran)}")
+    required = expected[unit].intersection(wanted) if wanted else expected[unit]
+    if ran != required:
+        lines.append(f"FAIL {unit}: unexpected {sorted(ran - required)}, not run {sorted(required - ran)}")
     if done.returncode and not any(l.startswith("FAIL") for l in lines):
         lines.append(f"FAIL {unit}: status {done.returncode}")
     return unit, lines, len(ran)
@@ -201,10 +200,15 @@ def main():
         summary(f"{len(rows)} wrong versions, {len(rows) - len(bad)} noticed", bad)
         return bool(bad) or not rows
     expected = collections.defaultdict(set)
+    expected["sequences"] = set(re.findall(r"^check!\((\w+),", (HERE / "sequences.rs").read_text(), re.M))
+    known = set(HOOKS) | {f"sequences/{name}" for name in expected["sequences"]}
     for (_, target), (_, check, _) in table.read().items():
+        known.update(check.split())
         if target in ("common", ARCH):
             for name in check.split():
                 expected[name.split("/")[0]].add(name.split("/")[1])
+    if unknown := set(args.only) - known:
+        parser.error(f"unknown checks: {sorted(unknown)}")
     chosen = [u for u in HOOKS if not args.only or u in {n.split("/")[0] for n in args.only}]
     for unit in [u for u in chosen if HOOKS[u] and all(foreign(file) for file, _ in HOOKS[u])]:
         print(f"{unit}: every check is about code of another architecture")
