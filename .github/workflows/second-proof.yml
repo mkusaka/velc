@@ -1,0 +1,26 @@
+name: second-proof
+on:
+  push:
+    branches: [main, 'work/pv-second-first']
+    paths:
+      - 'crates/velc-mb/src/**'
+      - 'verification/second/**'
+      - '.github/workflows/second-proof.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/velc-mb/src/**'
+      - 'verification/second/**'
+      - '.github/workflows/second-proof.yml'
+permissions:
+  contents: read
+jobs:
+  prusti:
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify multibyte leaves independently
+        run: time bash verification/second/prove-mb.sh
