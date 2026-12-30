@@ -107,7 +107,7 @@ units = {
         "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close"}),
-    "termios": (30, {"": "errno_from speed_get patch speed_set raw_flags cfgetispeed cfgetospeed cfmakeraw attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
+    "termios": (31, {"": "grantpt errno_from speed_get patch speed_set raw_flags cfgetispeed cfgetospeed cfmakeraw attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
     "bessel0": (5, {"":"bessel0_band bessel1_signed bessel0_band32 bessel1f_phase"}),
@@ -970,7 +970,7 @@ def check_file(owner, path, prefix):
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",
-            "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
+            "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",

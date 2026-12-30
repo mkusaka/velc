@@ -143,6 +143,8 @@ def validate(known):
                 module = "velc_wait::c11" if symbol == "mtx_init" else "velc_wait"
                 if f"{module}::{symbol}" in known:
                     direct.append(f"{module}::{symbol}")
+            if symbol == "grantpt" and "velc_termios::grantpt" in known:
+                direct.append("velc_termios::grantpt")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             # The byte entries themselves; their other names are aliases in the ELF.
@@ -169,7 +171,7 @@ def main():
                            ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
-                           ("velc_aio", "aio_error"), ("velc_aio", "aio_return"),
+                           ("velc_aio", "aio_error"), ("velc_aio", "aio_return"), ("velc_termios", "grantpt"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
                            ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
