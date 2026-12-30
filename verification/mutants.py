@@ -2166,6 +2166,7 @@ ROWS = [
     ("core", STRING + "wide.rs", "wcsxfrm", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest))", "write(d,payload,1,Tracked(&mut *dest))"),
+    ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest));", "write(d,payload,0,Tracked(&mut *dest));\n        if len + 1 < cap { write(d,len+1,0,Tracked(&mut *dest)); }"),
     ("core", STRING + "wide.rs", "wcscoll", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "wide.rs", "wcscoll_l", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a))", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) ^ 1"),

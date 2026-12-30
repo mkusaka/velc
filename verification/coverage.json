@@ -8200,7 +8200,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm"],
     "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "The caller lends the unchanged initialized source and an exclusive disjoint destination only for positive capacity.",
+    "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity the disjoint exclusive aligned output covers only min(capacity, source length + 1) words.",
     "remaining": "No validation of raw C pointer loans. Truncation describes the implementation, not a portable result when the destination is too small."
   },
   {
@@ -8208,7 +8208,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l"],
     "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "The caller lends the unchanged initialized source and an exclusive disjoint destination only for positive capacity. The alias reaches the same entry, which does not read the locale.",
+    "trust": "The caller lends the aligned initialized source through its first zero, unchanged; for positive capacity a disjoint exclusive aligned output covers only min(capacity, source length + 1) words. The aliases share one entry, which does not read the locale.",
     "remaining": "No validation of raw C pointer loans or proof of non-built-in locale keys; truncation is implementation-specific."
   },
   {

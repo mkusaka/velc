@@ -717,6 +717,12 @@ fn key_plan(len:usize,cap:usize)->(p:Option<usize>)
     if cap==0 {None} else if len<cap {Some(len)} else {Some(cap-1)}
 }
 
+/// The actual output extent, including the terminator when a word is written.
+spec fn key_room(a:Seq<i32>,cap:usize,room:nat)->bool {
+    forall|len:int| #[trigger] first_nul(a,len) ==>
+        (if len<cap {len+1} else {cap as int}) <= room
+}
+
 /// The key: as much of the string as fits, and a zero. Nothing is written if cap is zero.
 spec fn keyed(a:Seq<i32>,old:Seq<Option<i32>>,new:Seq<Option<i32>>,len:usize,cap:usize)->bool {
     if cap==0 {new==old} else {
@@ -727,19 +733,20 @@ spec fn keyed(a:Seq<i32>,old:Seq<Option<i32>>,new:Seq<Option<i32>>,len:usize,cap
 unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut Option<Extent<i32>>>,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
     requires ma.shows(s,a), z(a,usize::MAX),
-        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && cap<=old(md)->0.image().len(),
+        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && key_room(a,cap,old(md)->0.image().len()),
     ensures r<=ceiling(),first_nul(a,r as int),
         cap==0 ==> *final(md)==*old(md),
         cap>0 ==> *final(md) is Some && final(md)->0.start()==d &&
             keyed(a,old(md)->0.image(),final(md)->0.image(),r,cap),
 {
     let len=unsafe{width(s,usize::MAX,Tracked(ma),Ghost(a))};
+    assert(first_nul(a,len as int));
     if let Some(payload)=key_plan(len,cap) {
         let tracked dest = md.tracked_borrow_mut();
         let ghost before = dest.image();
         let mut i=0;
         while i<payload
-            invariant i<=payload<=len<=a.len(),payload<cap<=dest.image().len(),ma.shows(s,a),dest.start()==d,
+            invariant i<=payload<=len<=a.len(),payload<dest.image().len(),ma.shows(s,a),dest.start()==d,
                 moved(a,before,dest.image(),i as int)
             decreases payload-i,
         {
@@ -972,8 +979,9 @@ const _: () = {
 
 verus! {
 /// # Safety
-/// Lend the initialized source through zero and, for positive `cap`, a
-/// disjoint exclusive writable destination. For zero no destination is used.
+/// Lend an aligned initialized source through its first zero, unchanged
+/// during the call. For positive `cap`, lend an aligned, disjoint exclusive
+/// writable destination for `min(cap, length + 1)` words. For zero, `d` is unused.
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -981,7 +989,7 @@ unsafe extern "C" fn wcsxfrm(d: *mut i32, s: *const i32, cap: usize,
     Tracked(md): Tracked<&mut Option<Extent<i32>>>, Tracked(ma): Tracked<&Extent<i32>>,
     Ghost(a): Ghost<Seq<i32>>) -> (r: usize)
     requires ma.shows(s,a), z(a,usize::MAX),
-        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && cap<=old(md)->0.image().len(),
+        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && key_room(a,cap,old(md)->0.image().len()),
     ensures r<=ceiling(), first_nul(a,r as int),
         cap==0 ==> *final(md)==*old(md),
         cap>0 ==> *final(md) is Some && final(md)->0.start()==d &&
@@ -999,7 +1007,7 @@ unsafe extern "C" fn wcsxfrm_l(d: *mut i32, s: *const i32, cap: usize, _locale: 
     Tracked(md): Tracked<&mut Option<Extent<i32>>>, Tracked(ma): Tracked<&Extent<i32>>,
     Ghost(a): Ghost<Seq<i32>>) -> (r: usize)
     requires ma.shows(s,a), z(a,usize::MAX),
-        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && cap<=old(md)->0.image().len(),
+        cap>0 ==> *old(md) is Some && old(md)->0.start()==d && key_room(a,cap,old(md)->0.image().len()),
     ensures r<=ceiling(), first_nul(a,r as int),
         cap==0 ==> *final(md)==*old(md),
         cap>0 ==> *final(md) is Some && final(md)->0.start()==d &&
