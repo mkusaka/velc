@@ -2780,9 +2780,9 @@ crates/velc-base/src/vdso.rs:load:external-body:2a1f34a2c5	2a1f34a2c5	A+D	bounda
 crates/velc-base/src/vdso.rs:load:unsafe-block:95947e9abe	2a1f34a2c5	A+D	boundary: Linux	vDSO		high	reading	the byte is proven to be in the image; that the kernel mapped the image is its promise about AT_SYSINFO_EHDR
 crates/velc-base/src/vdso.rs:get:unsafe-fn:90a28237c6	4d4efd43c9	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
 crates/velc-base/src/vdso.rs:get:unsafe-block:821e1d1bd0	4d4efd43c9	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
-crates/velc-base/src/vdso.rs:same:unsafe-fn:28618c3ee4	1e6f7c9a2d	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
-crates/velc-base/src/vdso.rs:same:unsafe-block:821e1d1bd0	1e6f7c9a2d	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
-crates/velc-base/src/vdso.rs:same:unsafe-block:478c991884	1e6f7c9a2d	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
+crates/velc-base/src/vdso.rs:same:unsafe-fn:28618c3ee4	60549e4282	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
+crates/velc-base/src/vdso.rs:same:unsafe-block:821e1d1bd0	60549e4282	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
+crates/velc-base/src/vdso.rs:same:unsafe-block:478c991884	60549e4282	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
 crates/velc-base/src/vdso.rs:gnu_count:unsafe-fn:49ddc02953	00475c1251	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
 crates/velc-base/src/vdso.rs:gnu_count:unsafe-block:651e13ff75	00475c1251	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
 crates/velc-base/src/vdso.rs:gnu_count:unsafe-block:df2d2cb582	00475c1251	A	verus: the offset is a requires clause, proven at each call	vDSO		high	reading	verified; `load` alone trusts that the image is mapped
