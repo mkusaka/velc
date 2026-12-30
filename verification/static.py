@@ -53,7 +53,7 @@ units = {
     "namedsem": (17, {"": "error flags mode_for initial span shared retry_publish retry_existing paired released shm_flags shm_result"}),
     "iconv": (42, {"": "scalar utf8_start continuation second decode_utf8 encode_u8 first_byte word16 pair split_pair budget substituted ucs_scalar page_slot bom16 bom32",
                    "cells": "grid sjis_cell sjis_bytes shift_set kana half_kana big5_column hkscs_cell hangul gb_column gb_linear"}),
-    "random": (31, {"": "load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
+    "random": (32, {"": "enter load store ring save seed first srandom initstate setstate random degree pack unpack seed_origin advance64 upper_word first_odd seed_image saved_header lcg31 ring_update payload_at"}),
     "ipc": (12, {"": "error sem_uses_arg sem_count shm_size message_type key_bits"}),
     "avl": (57, {"": ("side depth balanced node_height local_rotation rotate_plan turn twist regrouped measured "
                      "rotate repair insert joined find detach_max thinned thinner erase walk destroy search delete look"),
@@ -80,7 +80,7 @@ units = {
     "ifaddr": (29, {
         "": "aligned extent mask_byte",
         "lists": "fit part Last::tie Chain::append Named::text grows table cut give"}),
-    "resolver": (217, {"": "Address::new Address::empty Address::wide",
+    "resolver": (218, {"": "Address::new Address::empty Address::wide",
         "transport": ("interval tcp_complete verdict reply_head asks split tcp_step be_bytes all_sent put encode some_server "
                       "open start_tcp waiting asked same_address sender move_answer receive_all transfer all_answered "
                       "send_all run exchange"),
@@ -93,7 +93,7 @@ units = {
                    "source"),
         "query": ("classify count_down after_name Answers::new Answers::next send reply send_from send_raw ask join query "
                   "query_domain make_from make"),
-        "hostent": "growing put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
+        "hostent": "growing forward put hex reverse_query same_bytes reverse_hosts reverse reverse_name"}),
     "aio": (22, {"": "clamped deadline operation waits_for_writes", "list": "finished gather discard wait attend submit"}),
     "mqnotify": (1, {"": "message_arrived"}),
     "netdb": (110, {
@@ -347,7 +347,7 @@ trust = {
     # The vectors that the kernel puts on the first stack, and the environment of the program.
     ("base", "auxv"): {"Slots", "Pairs", "slots", "pairs", "present", "read_pair"},
     ("base", "environment"): {"Text", "Vector", "string", "environ", "read_byte", "record"},
-    ("lock", "locked"): {"Inside", "new", "open"},
+    ("lock", "locked"): {"Inside", "new", "open", "if_alone"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
     ("thread", "keys"): {"Place", "place", "value", "set_value", "forget"},
@@ -512,7 +512,7 @@ trust = {
 
 # All functions of velc-lock with a proof, but no `spec fn` and nothing that is trusted.
 LOCKS = (
-    "locked::Held::leave locked::Held::state_mut locked::Locked::enter seen::bare "
+    "locked::Held::leave locked::Held::state_mut locked::Locked::enter locked::Locked::enter_leaf seen::bare "
     "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
     "sleeping::give_back sleeping::park sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
     "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
@@ -626,7 +626,7 @@ crate_words = {
     # the line of the kernel and its two calls, which a unit makes with a macro
     "velc-lock/src/futex.rs": {"verifier::external_body": 3, "uninterp": 3, "verifier::atomic": 1, "verifier::loop_isolation": 3},
     # the state behind a lock
-    "velc-lock/src/locked.rs": {"verifier::external_body": 3, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 4},
+    "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 8},
     # the one state of a word that is a lock
     "velc-lock/src/proof.rs": {"verifier::external_body": 2, "assume_new": 2},
     # what a thread has seen, the thread itself, and the atomic operations that say so
@@ -724,7 +724,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (163, ERRNO + " auxv::get auxv::find alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (161, ERRNO + " auxv::get auxv::find alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
-                ("velc-lock", "aarch64"): (83, LOCKS), ("velc-lock", "x86_64"): (83, LOCKS),
+                ("velc-lock", "aarch64"): (84, LOCKS), ("velc-lock", "x86_64"): (84, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
@@ -779,7 +779,7 @@ COMERS = {("thread_unit", "release")}
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
 # trusted functions. The crate has to export them, so every place in the units and crates that names one is recorded.
 # A function of the same name in another file is there too: nobody has to know which one is meant.
-MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "from_word", "recalled", "kernel_calls")
+MAKERS = ("comer", "live_signed", "live_marked", "claim", "reopen", "enter_leaf", "from_word", "recalled", "kernel_calls")
 makers = {
     "velc-alloc/src/guarded.rs": {"reopen": 1},
     "velc-alloc/src/pool.rs": {"reopen": 2},
@@ -796,7 +796,7 @@ makers = {
     "velc-namedsem/src/standalone.rs": {"reopen": 1},
     "velc-process/src/atfork.rs": {"reopen": 1},
     "velc-process/src/standalone.rs": {"reopen": 1},
-    "velc-random/src/standalone.rs": {"reopen": 1},
+    "velc-random/src/standalone.rs": {"reopen": 1, "enter_leaf": 1},
     "velc-rt/src/lib.rs": {"claim": 3},
     "velc-rt/src/loaded.rs": {"claim": 4},
     "velc-scan/src/text.rs": {"claim": 2},

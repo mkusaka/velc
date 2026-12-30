@@ -2091,6 +2091,8 @@ ROWS = [
     ("core", STRING + "lib.rs", "strnlen", "n, Tracked(m)", "usize::MAX, Tracked(m)"),
     ("core", STRING + "lib.rs", "strchr", "find(s, c, false", "find(s, c, true"),
     ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true", "find(s, c, false"),
+    ("core", STRING + "lib.rs", "strrchr", "s as *const u8, c as u8, Tracked(m)", "s as *const u8, 0, Tracked(m)"),
+    ("core", STRING + "compatibility.rs", "rindex", "strrchr(s, c, Tracked(m)", "strrchr(s, 0, Tracked(m)"),
     ("core", STRING + "lib.rs", "strcmp", "usize::MAX, false, Tracked(ma)", "usize::MAX, true, Tracked(ma)"),
     ("core", STRING + "lib.rs", "strncmp", "n, false, Tracked(ma)", "0, false, Tracked(ma)"),
     ("core", MEM + "extra.rs", "memchr", "searching(&span, x, false)", "searching(&span, x, true)"),
@@ -3045,6 +3047,9 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "verified_scan.rs", "find_last/2", "if r == 16 {", "if r >= 15 {"),
+    ("core", STRING + "verified_scan.rs", "find_last/2", "if c == 0 {", "if c == 1 {"),
+    ("core", STRING + "verified_scan.rs", "find_last/2", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),
     ("core", STRING + "verified_copy.rs", "copy_string", "if i < first { return i; }", "if i <= first { return i; }"),
     ("core", STRING + "verified_copy.rs", "copy_string", "if r == 16 {", "if r >= 15 {"),
     ("core", STRING + "verified_copy.rs", "copy_string", "wrapping_add(i) % 16 == 0", "wrapping_add(i) % 16 <= 1"),

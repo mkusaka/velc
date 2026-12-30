@@ -52,6 +52,7 @@ crypt/crypt_answers	crates/velc-crypt/src/common.rs	if star { c"x" }	if !star { 
 crypt/crypt_block_key	crates/velc-crypt/src/des.rs	(&raw mut BLOCK_KEY).write(key)	(&raw mut BLOCK_KEY).write(Schedule { l: key.l, r: key.l })	both
 crypt/crypt_elsewhere	crates/velc-crypt/src/standalone.rs	Kind::Md5 => __crypt_md5(key, setting, data),	Kind::Md5 => __crypt_sha256(key, setting, data),	both
 velc-base/entry_errno	crates/velc-base/src/errno.rs	unsafe { at.write(code) }	unsafe { at.write(code | 1) }	both
+velc-lock/locked_state	crates/velc-lock/src/locked.rs	if crate::threads::MODE.threaded() {	if !crate::threads::MODE.threaded() {	both
 velc-lock/locked_state	crates/velc-lock/src/locked.rs	seat.at.lock.release(seat.key);	let _ = seat.key;	both
 velc-base/settled_value	crates/velc-base/src/alone.rs	unsafe { *self.0.get() = value }	drop(value)	both
 random/first_ring	crates/velc-random/src/standalone.rs	n: 31, i: 3, j: 0 }	n: 31, i: 31, j: 0 }	both
