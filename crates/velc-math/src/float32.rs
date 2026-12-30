@@ -164,12 +164,22 @@ fn divf(x: f32, y: f32) -> f32 {
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-fn widen(x: f32) -> f64 {
+fn widen_sse<const CLEAR: u8>(x: f32) -> f64 {
     let out;
+    // As in the musl build of expf, clear the destination that cvtss2sd otherwise reads.
+    // SAFETY: SSE2 is baseline; the early output cannot overlap the input.
     unsafe {
-        asm!("cvtss2sd {a}, {b}",a=out(xmm_reg)out,b=in(xmm_reg)x,options(nomem,nostack));
+        asm!(".if {clear}", "pxor {a}, {a}", ".endif", "cvtss2sd {a}, {b}",
+            a=out(xmm_reg)out, b=in(xmm_reg)x, clear=const CLEAR,
+            options(nomem,nostack));
     }
     out
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn widen(x: f32) -> f64 {
+    widen_sse::<0>(x)
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -222,16 +232,7 @@ fn exp_finite(x: f32, coefficients: &'static [f64; 4]) -> f32 {
     #[cfg(target_arch = "aarch64")]
     let wide = widen(x);
     #[cfg(target_arch = "x86_64")]
-    let wide = {
-        let out: f64;
-        // As in the musl build, clear the destination that cvtss2sd otherwise reads.
-        // SAFETY: SSE2 is baseline; the early output cannot overlap the input.
-        unsafe {
-            asm!("pxor {a}, {a}", "cvtss2sd {a}, {b}",
-                a=out(xmm_reg)out, b=in(xmm_reg)x, options(nomem,nostack,preserves_flags));
-        }
-        out
-    };
+    let wide = widen_sse::<1>(x);
     let z = mul(inverse, wide);
     let biased = add(z, T);
     let residual = sub(z, sub(biased, T));
