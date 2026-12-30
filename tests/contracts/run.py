@@ -134,7 +134,7 @@ def checks_of(unit, expected, args):
     program, log = make(unit, args.out / unit, args)
     if not program:
         return unit, [f"FAIL {unit}: not built\n{log[-6000:]}"], 0
-    wanted = [n.split("/")[1] for n in args.only if n.startswith(f"{unit}/")]
+    wanted = [] if unit in args.only else [n.split("/")[1] for n in args.only if n.startswith(f"{unit}/")]
     done = run([str(program), f"seed={args.seed}", f"times={args.times}", f"most={args.most}", *wanted], cwd=args.out / unit, stdin=subprocess.DEVNULL)
     lines = done.stdout.splitlines()
     ran = {l.split()[1] for l in lines if l.startswith(("ok ", "FAIL "))}
