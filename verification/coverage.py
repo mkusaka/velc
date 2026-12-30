@@ -97,9 +97,8 @@ def full_name(raw):
     return ("velc::" if raw.startswith(("memory::", "strings::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
 
 
-# Verified entries whose name in the ELF is not that of the function; the plain name is a weak alias.
-EXPORTED = {"velc::strings::stpcpy": "__stpcpy", "velc::strings::strchrnul": "__strchrnul",
-            "velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::strings::wide::wcscoll_l": "__wcscoll_l"}
+# Verified entries whose name in the ABI is not that of the function; the plain name is a weak alias.
+EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::strings::wide::wcscoll_l": "__wcscoll_l"}
 
 
 def validate(known):
