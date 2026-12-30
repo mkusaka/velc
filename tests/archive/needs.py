@@ -10,7 +10,8 @@ case of needs.c is linked with musl, with the archive and with an archive of the
 where each use of a unit loads all of it. All three have to print the same and end in the same way.
 
 --wrong cuts the objects without the rule for hooks, and without the reference from the code that finds
-a locale to the function that translates. For each hook a case must then differ.
+a locale to the function that translates. Each tagged hook must then cause a difference.
+The kernel can recover a robust mutex even without the drain; wrong.py checks that edge structurally.
 """
 import argparse
 import concurrent.futures as futures
@@ -57,6 +58,10 @@ def main():
     p.add_argument("units", nargs="*")
     p.add_argument("--wrong", action="store_true")
     a = p.parse_args()
+    tagged = {h for h, _ in CASES if h}
+    expected = set(check.NEEDS) - {"__velc_robust_cleanup"}
+    if tagged != expected:
+        raise SystemExit(f"hook tags disagree with NEEDS: {sorted(tagged ^ expected)}")
     units = a.units or sorted(q.stem for q in a.objects.glob("*.o") if q.stem != "ldso")
     objects = {u: (a.objects / f"{u}.o").read_bytes() for u in units}
     archive = next(q for q in (a.lib / "libc.a", a.lib / "libvelc.a") if q.exists())
@@ -112,8 +117,8 @@ def main():
                     bad += [name]
                     noticed.add("whole units")
     if a.wrong:
-        missed = {h for h, _ in CASES if h} - noticed
-        print(f"{len(CASES)} programs; without the rule each hook is missed by one of them" if not missed else f"nothing notices that these are lost: {sorted(missed)}")
+        missed = tagged - noticed
+        print(f"{len(CASES)} programs; without the rule each tagged hook is missed by one of them" if not missed else f"nothing notices that these are lost: {sorted(missed)}")
         return bool(missed or "whole units" in noticed)
     print(f"{len(CASES)} programs, {len(set(bad))} different")
     return bool(bad)

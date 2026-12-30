@@ -19,4 +19,4 @@ PY
  if verus --compile --crate-name velc_alloc --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/bad.o" "$s/lib.rs" >"$d/$mode" 2>&1;then exit 1;fi
  test ! -e "$d/bad.o";grep -Fq 'postcondition not satisfied' "$d/$mode"
 done
-echo 'PASS medium map publication offset, original drawer and burst bound mutations'
+echo 'PASS medium map executable publication offset, original drawer and burst bound mutations'

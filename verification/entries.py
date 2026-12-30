@@ -123,7 +123,7 @@ def read(path):
         return found - set(places.get((section, at), ()))
     rust = {s[5]: s[:2] for s in symbols if s[5].startswith("_R") and s[0] in code}
     rows = []
-    for section, at, kind, _, _, name in mine:
+    for section, at, kind, binding, _, name in mine:
         same = sorted(set(places[section, at]) - {name})
         inside = names(section, at)
         todo, seen = [n for n in inside if n in rust], set()
@@ -133,12 +133,13 @@ def read(path):
                 more = names(*one)
                 todo += [n for n in more if n in rust]
                 inside |= {n for n in more if n.startswith("!")}
-        rows.append((name, "code" if section in code else "data", same, sorted(n for n in inside if not n.startswith("."))))
+        rows.append((name, binding, "code" if section in code else "data", same, sorted(n for n in inside if not n.startswith("."))))
     return rows
 
 
 def rows(arch, files):
     found = {}
+    priority = {"GLOBAL": 0, "WEAK": 1, "LOCAL": 2}
     with tempfile.TemporaryDirectory() as scratch:
         objects = []
         for file in map(pathlib.Path, files):
@@ -148,12 +149,14 @@ def rows(arch, files):
             else:
                 objects.append(file)
         for path in objects:
-            for name, *rest in read(path):
-                found.setdefault(name, ("core" if path.stem == "velc" else path.stem, *rest))
-    names = sorted({n for _, _, a, b in found.values() for n in (*a, *b)})
+            for name, binding, *rest in read(path):
+                # Follow the real hook even if the archive presents its default first.
+                row = (priority[binding], "core" if path.stem == "velc" else path.stem, *rest)
+                found[name] = min(row, found.get(name, row))
+    names = sorted({n for _, _, _, a, b in found.values() for n in (*a, *b)})
     short = plain(names) if names else {}
     return [(name, arch, unit, kind, " ".join(sorted({short[n] for n in same})) or "-", " ".join(sorted({short[n] for n in code})) or "-")
-            for name, (unit, kind, same, code) in sorted(found.items())]
+            for name, (_, unit, kind, same, code) in sorted(found.items())]
 
 
 def known(arch):
@@ -185,7 +188,14 @@ def known(arch):
         source, made = pathlib.Path(scratch, "known.s"), pathlib.Path(scratch, "known.o")
         source.write_text(text)
         subprocess.run(["cc", "-c", str(source), "-o", str(made)], check=True)
-        found = {name: names for name, _, _, names in read(made)}
+        found = {name: names for name, _, _, _, names in read(made)}
+        weak = pathlib.Path(scratch, "default.o")
+        source.write_text(".text\n.weak tail\n.type tail,%function\ntail: ret\n")
+        subprocess.run(["cc", "-c", str(source), "-o", str(weak)], check=True)
+        strong = rows(arch, [made])
+        for order in ([weak, made], [made, weak]):
+            if rows(arch, order) != strong:
+                raise SystemExit("the weak default hid the strong definition of tail")
     if found != expected:
         raise SystemExit(f"the object with known rows gives others: {found}")
 

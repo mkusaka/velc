@@ -7,8 +7,8 @@ to hand the word to a kernel-selected waiter. Private/shared operation codes,
 deadline/error routing, valid cached TID and self/errorcheck decisions are
 machine checked; Linux scheduling and memory-order refinement are not.
 This does not claim a measured priority latency improvement. No scheduler
-configuration or other process is touched. Combining PI with robust mutexes
-and PRIO_PROTECT remain unsupported and fail at initialization.
+configuration or other process is touched. Robust PI mutexes are supported;
+PRIO_PROTECT remains unsupported.
 
 Four local threads compete on each of three PI types, actually observe the
 kernel WAITERS bit before releasing the first hold, and verify 8,400 protected
