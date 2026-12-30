@@ -349,7 +349,7 @@ impl Class {
         requires
             16 <= capacity <= 4096, capacity % 16 == 0, (capacity + 32) % 4096 != 0,
             slab == (if capacity == 512 { BURST_SLAB } else { SMALL_SLAB }),
-            slots == slab / (capacity + 32), 0 < slots <= 2730, slots * (capacity + 32) <= slab,
+            slots == slab as int / (capacity + 32), 0 < slots <= 2730, slots * (capacity + 32) <= slab,
         ensures r.capacity() == capacity,
     {
         let _ = (capacity, slots, slab);
