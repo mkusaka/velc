@@ -120,7 +120,6 @@ fn utf_bytes(c:u32)->(r:([u8;4],usize))
 }
 
 /// The character of two bytes, as start() and feed() give it.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 fn two(a:u8,b:u8)->(r:Option<u32>)
     requires 194<=a<=223
@@ -128,7 +127,6 @@ fn two(a:u8,b:u8)->(r:Option<u32>)
 {if b>=128&&b<=191 {Some((a-192) as u32*64+(b-128) as u32)} else {None}}
 /// The character of three bytes, as start() and feed() give it: neither too
 /// long an encoding nor a surrogate.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 fn three(a:u8,b:u8,c:u8)->(r:Option<u32>)
     requires 224<=a<=239
@@ -327,7 +325,6 @@ spec fn filled(now:Seq<MemContents<i32>>,old:Seq<MemContents<i32>>,at:int,n:int)
 /// The run ends before a zero byte, before anything that is not a complete and
 /// valid character within the bytes, and when room is used up; the caller
 /// passes that position to decode, which alone sets errors and states.
-#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize,utf:bool)->(r:(usize,usize))
     requires reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
@@ -348,7 +345,11 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             break;
         }
         if c<128||!utf {
+            #[cfg(target_arch = "x86_64")]
+            let plain=1;
+            #[cfg(target_arch = "aarch64")]
             let mut plain=1;
+            #[cfg(target_arch = "aarch64")]
             if bytes-used>=16&&room-made>=16&&src.address(used).addr()%4096<=4080 {
                 plain=if utf {wide16::ascii(src,used)} else {wide16::text(src,used)};
                 if plain==16 {
@@ -360,6 +361,7 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
                     continue;
                 }
             }
+            #[cfg(target_arch = "aarch64")]
             if plain>=4 {
                 if !COUNTING {
                     wide16::widen_part(to,from+made,src,used,plain);
@@ -371,7 +373,9 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             if !COUNTING {
                 let place=from+made;
                 to.set(place,unit(c) as i32);
+                #[cfg(target_arch = "aarch64")]
                 if plain>1 {to.set(place+1,unit(src.item(used+1)) as i32);}
+                #[cfg(target_arch = "aarch64")]
                 if plain>2 {to.set(place+2,unit(src.item(used+2)) as i32);}
             }
             used+=plain;
@@ -575,7 +579,6 @@ fn widen<const COUNTING:bool>(mut to:Room<'_,i32>,src:Text<'_,u8>,n:usize,state:
             i<=most-p.rest().len(),most<usize::MAX,p.rest().len()<p.left(),COUNTING ==> *next==*old(next),
         decreases p.rest().len(),
     {
-        #[cfg(target_arch = "aarch64")]
         if *state==0 {
             let (used,made)=run::<COUNTING>(&mut to,i,&p,usize::MAX,if COUNTING {usize::MAX} else {n-i},utf);
             p.advance(used);
@@ -635,7 +638,6 @@ fn widen_part<const COUNTING:bool>(mut to:Room<'_,i32>,src:Span<'_,u8>,bytes:usi
             i<=most-bytes,COUNTING ==> *next==*old(next),
         decreases bytes,
     {
-        #[cfg(target_arch = "aarch64")]
         if *state==0 {
             let (used,made)=run::<COUNTING>(&mut to,i,&p,bytes,if COUNTING {usize::MAX} else {wide-i},utf);
             p.advance(used);
