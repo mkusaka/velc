@@ -11,7 +11,7 @@ use errno::set_errno;
 use velc_base::caller;
 use velc_base::errno;
 use velc_lock::alone::Raw;
-use velc_lock::locked::{Locked, Rule};
+use velc_lock::locked::{Held, Locked, Rule};
 use vstd::prelude::*;
 const A: u64 = 6364136223846793005;
 const fn default_words() -> [u32; 32] {
@@ -190,6 +190,15 @@ exec static LIVE: Locked<State>
 }
 
 #[inline(always)]
+fn enter() -> (r: Held<'static, State>)
+    ensures r.state().good(),
+{
+    // SAFETY: no callbacks while held. B13 covers compiler copies. These
+    // entries are not signal-safe; normal fork still closes the gate.
+    unsafe { LIVE.enter_leaf() }
+}
+
+#[inline(always)]
 fn load(ring: &[u8], k: usize) -> u32
     requires k + 4 <= ring.len(),
 {
@@ -215,7 +224,7 @@ fn ring(s: &State) -> (r: &'static mut [u8])
     proof { layouts(); }
     let n = if s.n == 0 { 1 } else { s.n };
     // SAFETY: who selected it keeps it alive and leaves it alone until another one is
-    // selected, and the lock is ours.
+    // selected, and we have exclusive access (M10).
     unsafe { filled(s.base.0, payload_at(n - 1) + 4) }
 }
 fn save(s: &State)
@@ -248,7 +257,7 @@ fn seed(s: &mut State, v: u32)
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn srandom(v: u32) {
-    let mut live = LIVE.enter();
+    let mut live = enter();
     seed(live.state_mut(), v);
     live.leave();
 }
@@ -266,7 +275,7 @@ pub unsafe extern "C" fn initstate(v: u32, p: *mut c_char, bytes: usize) -> *mut
         set_errno(22);
         return ptr::null_mut();
     }
-    let mut live = LIVE.enter();
+    let mut live = enter();
     let s = live.state_mut();
     let old = s.base.0;
     save(s);
@@ -289,7 +298,7 @@ pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char
         set_errno(22);
         return ptr::null_mut();
     }
-    let mut live = LIVE.enter();
+    let mut live = enter();
     let s = live.state_mut();
     let old = s.base.0;
     if p.addr() == old.addr() {
@@ -314,7 +323,7 @@ pub unsafe extern "C" fn setstate(p: *mut c_char) -> *mut c_char
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn random() -> i64 {
-    let mut live = LIVE.enter();
+    let mut live = enter();
     let s = live.state_mut();
     let words = ring(s);
     let k = if s.n == 0 {
