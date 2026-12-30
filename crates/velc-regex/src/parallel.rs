@@ -73,8 +73,15 @@ pub fn run(
         .and_then(|n| n.checked_add(1))
         .and_then(|n| n.checked_mul(width))
         .ok_or(SPACE)?;
-    let mut offsets = Buf::filled(rows, UNSET)?;
-    let mut rest: Row<'_> = Cell::from_mut(&mut *offsets).as_slice_of_cells();
+    let mut local = [UNSET; 16];
+    let mut heap;
+    let offsets = if let Some(small) = local.get_mut(..rows) {
+        small
+    } else {
+        heap = Buf::filled(rows, UNSET)?;
+        &mut *heap
+    };
+    let mut rest: Row<'_> = Cell::from_mut(offsets).as_slice_of_cells();
     let mut row = || {
         let (row, after) = rest.split_at_checked(width).ok_or(SPACE)?;
         rest = after;
@@ -90,7 +97,15 @@ pub fn run(
         path.row = row()?;
     }
     let (mut paths, mut next) = both.split_at_mut_checked(states).ok_or(SPACE)?;
-    let mut marks = Buf::filled(states, Mark { pos: -1, path: 0 })?;
+    let empty = Mark { pos: -1, path: 0 };
+    let mut local_marks = [empty; 8];
+    let mut heap_marks;
+    let marks = if let Some(small) = local_marks.get_mut(..states) {
+        small
+    } else {
+        heap_marks = Buf::filled(states, empty)?;
+        &mut *heap_marks
+    };
     let maximize = &*tnfa.layout.maximize;
     let first_is_least = maximize.first() == Some(&false);
 
