@@ -2976,7 +2976,16 @@ fn compact_binary80_plan(src:CompactSource<'_>,strict:bool,track:bool,min_scale:
         vstd::arithmetic::power::lemma_pow0(5);
         let a=v*vstd::arithmetic::power::pow(5,if scale>0 {scale as nat}else{0});
         let d=vstd::arithmetic::power::pow(5,if scale<0 {(-scale) as nat}else{0});
-        assert(words_value(n@.take(used as int))==a);
+        assert(words_value(n@.take(used as int))==a) by {
+            if scale>0 {
+                assert(a==v*vstd::arithmetic::power::pow(5,scale as nat));
+                assert(words_value(n@.take(used as int))==v*vstd::arithmetic::power::pow(5,scale as nat));
+            }else{
+                assert(used==digits.used && words_value(n@.take(used as int))==v);
+                assert(vstd::arithmetic::power::pow(5,0)==1) by(compute);
+                assert(a==v);
+            }
+        }
         assert(words_value(den@.take(dn as int))==d);
         assert(e as int==_floor as int+scale as int);
         assert(cells.is_some());
