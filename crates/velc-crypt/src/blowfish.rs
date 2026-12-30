@@ -295,8 +295,6 @@ fn healthy(letter: u8) -> bool {
     wrong == 0 && other == 0
 }
 
-core::arch::global_asm!(".hidden __crypt_blowfish");
-
 /// # Safety
 /// `key` and `setting` are strings and `output` has room for 61 bytes. It may be the memory of
 /// the setting, which is not read any more when the result is written. A refused setting
@@ -323,3 +321,5 @@ pub unsafe extern "C" fn __crypt_blowfish(key: *const u8, setting: *const u8, ou
 }
 
 }
+
+core::arch::global_asm!(".hidden __crypt_blowfish");

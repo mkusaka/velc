@@ -38,7 +38,7 @@ timeout 45 "$t/oracle-velc" >"$t/oracle-velc.txt"
 cmp "$t/oracle-musl.txt" "$t/oracle-velc.txt"
 python3 tests/math-csqrt/oracle.py "$t/oracle-velc.txt"
 
-python3 verification/real-math/csqrt-real.py crates/velc-csqrt/src/standalone.rs
+python3 verification/real-math/csqrt-real.py crates/velc-math/src/csqrt.rs
 # Original pinned libc-test assignments, with just the enclosing fixture added.
 src="$VELC_REFS/libc-test/src/api/complex.c"
 s64=$(grep -E '\) = csqrt;\}' "$src")

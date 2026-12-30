@@ -18,7 +18,7 @@ verified parser combinators and a compiler from a format language to them.
 | shipped objects | The object of the trial calls functions in the object of `vest_lib`, which contains calls of `slice_index_fail` and other panics. A second object, or a copy of the sources, would have to be shipped. |
 | format | We found no combinator for a reference to an earlier part of the message. That is the part of DNS that can loop. musl's rules for damaged names, which velc must match, would need parsers of our own as well. |
 
-The proof in `crates/velc-net/src/wire_names.rs` is short, needs none of this
+The proof in `crates/velc-net_unit/src/wire_names.rs` is short, needs none of this
 trust, and states the count of steps of musl. Look at Vest again for a format
 without references that needs both a parser and a serializer.
 

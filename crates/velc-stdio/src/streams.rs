@@ -30,12 +30,15 @@ use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
+use vstd::prelude::*;
 
 const EBUSY: i64 = 16;
 const EINVAL: i32 = 22;
 const ENOMEM: i32 = 12;
 const EBADF: i32 = 9;
+verus! {
 const EOVERFLOW: i32 = 75;
+}
 
 unsafe extern "C" {
     #[cfg_attr(not(test), link_name = "__velc_close_plain")]
@@ -220,8 +223,8 @@ impl File {
     pub(super) fn failed(&self) -> bool {
         self.has(F_ERR)
     }
-    pub(super) fn by_lines(&self) -> bool {
-        self.line_byte.get() >= 0
+    pub(super) fn line_byte(&self) -> i32 {
+        self.line_byte.get()
     }
     pub(super) fn writes(&self) -> bool {
         // SAFETY: the reference is gone at the return.
@@ -243,11 +246,6 @@ impl File {
         unsafe { self.buffer() }.pending()
     }
     #[inline(always)]
-    fn room(&self) -> usize {
-        // SAFETY: the reference is gone at the return.
-        unsafe { self.buffer() }.room()
-    }
-    #[inline(always)]
     fn capacity(&self) -> usize {
         // SAFETY: the reference is gone at the return.
         unsafe { self.buffer() }.capacity()
@@ -261,11 +259,6 @@ impl File {
     fn next_byte(&self) -> Option<u8> {
         // SAFETY: the reference is gone at the return.
         unsafe { self.buffer() }.next()
-    }
-    #[inline(always)]
-    fn put(&self, c: u8) -> bool {
-        // SAFETY: the reference is gone at the return.
-        unsafe { self.buffer() }.put(c)
     }
     #[inline(always)]
     fn skip(&self, n: usize) {
@@ -357,6 +350,44 @@ pub(super) unsafe fn locked<'a>(p: *const c_void) -> (&'a File, Guard<'a>) {
     let f = unsafe { file(p) };
     (f, f.lock.hold())
 }
+/// Keep the lock and its FILE together. The output borrow ends before drop,
+/// including when this thread already owned the recursive lock.
+struct HeldFile<'a> {
+    file: &'a File,
+    _guard: Guard<'a>,
+}
+impl<'a> HeldFile<'a> {
+    #[inline(always)]
+    fn new(file: &'a File) -> Self {
+        Self {
+            file,
+            _guard: file.lock.hold(),
+        }
+    }
+    #[inline(always)]
+    fn borrow(&mut self) -> &File {
+        self.file
+    }
+}
+
+/// Output entries take a shared FILE reference, not a mutable reference:
+/// only its interior cells change. A caller of an unlocked entry supplies B8.
+macro_rules! with_output {
+    ($stream:ident, $raw:ident($($arg:ident: $type:ty),*) -> $result:ty) => {{
+        #[inline(never)]
+        unsafe extern "C" fn shared($($arg: $type,)* f: &File) -> $result {
+            let mut held = HeldFile::new(f);
+            unsafe { $raw($($arg,)* held.borrow()) }
+        }
+        let f = unsafe { file($stream) };
+        if alone() {
+            unsafe { $raw($($arg,)* f) }
+        } else {
+            unsafe { shared($($arg,)* f) }
+        }
+    }};
+}
+
 /// Call the unlocked function with the stream locked. Without threads this is
 /// only the call, and nothing is saved for the other case.
 macro_rules! with_lock {
@@ -408,19 +439,15 @@ fn underflow(f: &File) -> i32 {
         -1
     }
 }
+verus! {
+// Keep the slow path out of each byte entry. Transfer the stream borrow,
+// not a pointer from which another operation could be started.
 #[inline(never)]
-fn overflow(f: &File, c: u8) -> i32 {
-    if !f.writes() && !to_write(f) {
-        return -1;
-    }
-    if i32::from(c) != f.line_byte.get() && f.put(c) {
-        return i32::from(c);
-    }
-    if f.write(&raw const c, 1) == 1 {
-        i32::from(c)
-    } else {
-        -1
-    }
+pub(super) fn overflow(mut f: Stream<'_>, c: u8) -> (r: i32)
+    ensures r == c as i32 || r == -1,
+{
+    f.send_byte(c)
+}
 }
 #[inline(always)]
 fn get_byte(f: &File) -> i32 {
@@ -431,11 +458,8 @@ fn get_byte(f: &File) -> i32 {
 }
 #[inline(always)]
 fn put_byte(f: &File, c: u8) -> i32 {
-    // `put` tests the room again, which the compiler drops.
-    if f.room() == 0 || i32::from(c) == f.line_byte.get() || !f.put(c) {
-        return overflow(f, c);
-    }
-    i32::from(c)
+    // SAFETY: the caller has exclusive access until the byte is stored.
+    unsafe { Stream::new(f) }.put_byte(c)
 }
 /// Put bytes back in front of the read window: all of them or none.
 pub(super) fn push_back(f: &File, text: &[u8]) -> bool {
@@ -454,11 +478,9 @@ pub(super) fn output(f: &File, p: *const u8, n: usize) -> usize {
     unsafe { Stream::new(f).output(p, n, given(p, n)) }
 }
 fn flush(f: &File) -> c_int {
-    if f.pending() != 0 {
-        f.write_pending();
-        if !f.writes() {
-            return -1;
-        }
+    // SAFETY: the caller holds the stream or serializes access to it.
+    if !unsafe { Stream::new(f) }.flush_pending() {
+        return -1;
     }
     f.return_unread();
     f.stop_writing();
@@ -730,11 +752,20 @@ pub unsafe extern "C" fn getline(
 }
 core::arch::global_asm!(".weak __getdelim", ".set __getdelim, getdelim");
 
+verus! {
 /// Whole items in the first `done` of `n = size * count` bytes.
 #[inline(always)]
-fn items(done: usize, n: usize, size: usize, count: usize) -> usize {
+fn items(done: usize, n: usize, size: usize, count: usize) -> (r: usize)
+    requires n == size as int * count,
+    ensures r == if size == 0 { 0int } else { done as int / size as int },
+{
     // Out of line, or the compiler computes the count with the division too.
     if done == n && n != 0 {
+        proof {
+            assert(size != 0) by (nonlinear_arith) requires n != 0, n == size as int * count;
+            assert(n == count as int * size) by (nonlinear_arith) requires n == size as int * count;
+            vstd::arithmetic::div_mod::lemma_div_by_multiple(count as int, size as int);
+        }
         count
     } else {
         partial(done, size)
@@ -742,28 +773,50 @@ fn items(done: usize, n: usize, size: usize, count: usize) -> usize {
 }
 #[cold]
 #[inline(never)]
-fn partial(done: usize, size: usize) -> usize {
+fn partial(done: usize, size: usize) -> (r: usize)
+    ensures r == if size == 0 { 0int } else { done as int / size as int },
+{
     done.checked_div(size).unwrap_or(0)
 }
-/// Inlined into both entries of `fwrite`.
-///
-/// # Safety
-/// As `fwrite`, with the lock of the stream.
+
+/// Reject a product that cannot be a single object before borrowing any bytes.
 #[inline(always)]
-unsafe fn write_items(p: *const c_void, size: usize, count: usize, stream: *const c_void) -> usize {
-    let Some(n) = io_count(size, count) else {
-        return fail(EOVERFLOW, 0);
-    };
-    items(output(unsafe { file(stream) }, p.cast(), n), n, size, count)
+fn write_count(size: usize, count: usize) -> (n: Option<usize>)
+    ensures n.is_some() <==> size as int * count <= isize::MAX,
+        n.is_some() ==> n.unwrap() as int == size as int * count,
+{
+    let n = io_count(size, count);
+    if n.is_none() { velc_base::errno::set_errno(EOVERFLOW); }
+    n
 }
+
+/// # Safety
+/// The caller lends `n` readable bytes outside the buffer. The backend's
+/// count is not constrained by Stream::output, so keep it in the result.
+#[inline(always)]
+unsafe fn write_block(mut f: Stream<'_>, p: *const u8, n: usize, size: usize, count: usize)
+    -> (r: (usize, Ghost<usize>))
+    requires n == size as int * count, super::buffer::reachable(p as *mut u8, 0, n as int),
+    ensures r.0 == if size == 0 { 0int } else { r.1@ as int / size as int },
+{
+    let done = f.output(p, n, unsafe { given(p, n) });
+    (items(done, n, size, count), Ghost(done))
+}
+
+/// # Safety
+/// The caller serializes this live FILE. For a product that fits, the bytes
+/// are readable and separate from the buffer. Overflow needs no input bytes.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fwrite(
-    p: *const c_void,
-    size: usize,
-    count: usize,
-    stream: *const c_void,
-) -> usize {
-    unsafe { write_items(p, size, count, stream) }
+pub unsafe extern "C" fn __velc_raw_fwrite(p: *const u8, size: usize, count: usize, stream: &File) -> (r: usize)
+    requires size as int * count <= isize::MAX ==>
+        super::buffer::reachable(p as *mut u8, 0, size as int * count),
+    ensures (size == 0 || size as int * count > isize::MAX) ==> r == 0,
+{
+    let Some(n) = write_count(size, count) else { return 0; };
+    // SAFETY: the product fits, and the caller supplies the bytes and the stream.
+    unsafe { write_block(Stream::new(stream), p, n, size, count) }.0
+}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fwrite(
@@ -772,9 +825,10 @@ pub unsafe extern "C" fn fwrite(
     count: usize,
     stream: *const c_void,
 ) -> usize {
-    with_lock!(
+    let p = p.cast::<u8>();
+    with_output!(
         stream,
-        write_items(p: *const c_void, size: usize, count: usize, stream: *const c_void) -> usize
+        __velc_raw_fwrite(p: *const u8, size: usize, count: usize) -> usize
     )
 }
 
@@ -902,43 +956,44 @@ pub unsafe extern "C" fn fileno(stream: *const c_void) -> c_int {
     unsafe { __velc_raw_fileno(stream) }
 }
 
+verus! {
+/// # Safety
+/// The caller serializes access to this live FILE and supplies one readable
+/// string through its first zero, disjoint from the buffer, as for strlen.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int {
-    let n = unsafe { str_len(s, usize::MAX) };
-    if output(unsafe { file(stream) }, s, n) == n {
-        0
-    } else {
-        -1
-    }
+pub unsafe extern "C" fn __velc_raw_fputs(s: *const u8, stream: &File) -> (r: c_int)
+    requires super::caller::pointing(s as *mut u8),
+    ensures r == 0 || r == -1,
+{
+    unsafe { Stream::new(stream).put_string(s) }
+}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputs(s: *const u8, stream: *const c_void) -> c_int {
-    with_lock!(
-        stream,
-        __velc_raw_fputs(s: *const u8, stream: *const c_void) -> c_int
-    )
+    with_output!(stream, __velc_raw_fputs(s: *const u8) -> c_int)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn puts(s: *const u8) -> c_int {
-    let f = &OUTPUT;
-    let _guard = f.lock.hold();
-    if unsafe { __velc_raw_fputs(s, ptr::from_ref(f).cast()) } < 0 || put_byte(f, b'\n') < 0 {
-        -1
-    } else {
-        0
-    }
+    let mut held = HeldFile::new(&OUTPUT);
+    // SAFETY: one guard covers the string and its newline.
+    unsafe { Stream::new(held.borrow()).put_line(s) }
 }
 
+verus! {
+/// # Safety
+/// The caller serializes access to this live FILE until the call returns.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: *const c_void) -> c_int {
-    put_byte(unsafe { file(stream) }, c as u8)
+pub unsafe extern "C" fn __velc_raw_fputc(c: c_int, stream: &File) -> (r: c_int)
+    ensures r == (c as u8) as i32 || r == -1,
+{
+    unsafe { Stream::new(stream) }.put_byte(c as u8)
+}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fputc(c: c_int, stream: *const c_void) -> c_int {
-    with_lock!(
-        stream,
-        __velc_raw_fputc(c: c_int, stream: *const c_void) -> c_int
-    )
+    with_output!(stream, __velc_raw_fputc(c: c_int) -> c_int)
 }
 #[unsafe(no_mangle)]
 extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
@@ -948,9 +1003,16 @@ extern "C" fn __velc_raw_putchar(c: c_int) -> c_int {
 pub extern "C" fn putchar(c: c_int) -> c_int {
     unsafe { fputc(c, ptr::from_ref(&OUTPUT).cast()) }
 }
+verus! {
+/// # Safety
+/// As for __velc_raw_fputc, the caller serializes this live FILE.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: *const c_void) -> c_int {
+pub unsafe extern "C" fn __velc_raw_putc(c: c_int, stream: &File) -> (r: c_int)
+    ensures r == (c as u8) as i32 || r == -1,
+{
     unsafe { __velc_raw_fputc(c, stream) }
+}
 }
 // A section of its own: the compiler would merge it with fputc, and a program
 // could no longer replace one without the other.
@@ -1443,9 +1505,16 @@ core::arch::global_asm!(".protected __uflow, __overflow");
 unsafe extern "C" fn __uflow(stream: *const c_void) -> c_int {
     underflow(unsafe { file(stream) })
 }
+verus! {
+/// # Safety
+/// The caller holds the stream for the entire operation.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __overflow(stream: *const c_void, c: c_int) -> c_int {
-    overflow(unsafe { file(stream) }, c as u8)
+pub unsafe extern "C" fn __overflow(stream: &File, c: c_int) -> (r: c_int)
+    ensures r == (c as u8) as i32 || r == -1,
+{
+    overflow(unsafe { Stream::new(stream) }, c as u8)
+}
 }
 
 /// # Safety

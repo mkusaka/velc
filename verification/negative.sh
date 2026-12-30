@@ -72,7 +72,8 @@ done
 for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mremap procfd strftime accounts sqrt trig32 float32 trig exp fmod event stdio_perror stdio_popen stdio_wprintf stdio_wprintf_ptr stdio_wide80 stdio_wide_positional stdio_default_readv stdio_fast_waiter stdio_ungetwc accounts_align accounts_colon tmpfile wctype atan pow log netdb termios fsstat search_probe avl pow_mask legacyip ipc random scandir namedsem glob atfork; do
     src_unit="$unit"
     if [[ $unit == signal || $unit == jump || $unit == sync ]]; then src_unit=thread; fi
-    if [[ $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
+    if [[ $unit == rng ]]; then src_unit=os; fi
+    if [[ $unit == atan || $unit == trig || $unit == trig32 || $unit == fmod || $unit == sqrt || $unit == exp || $unit == float32 || $unit == log || $unit == pow ]]; then src_unit=math; fi
     if [[ $unit == mremap ]]; then src_unit=linux; fi
     if [[ $unit == stdio_wide_positional || $unit == stdio_default_readv || $unit == stdio_fast_waiter ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_wide80 ]]; then src_unit=stdio; fi
@@ -82,7 +83,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
     if [[ $unit == stdio_wprintf || $unit == stdio_wprintf_ptr ]]; then src_unit=stdio; fi
     if [[ $unit == stdio_popen ]]; then src_unit=stdio; fi
     if [[ $unit == accounts_align || $unit == accounts_colon ]]; then src_unit=accounts; fi
-    case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=math;; legacyip) src_unit=net;; esac
+    case "$unit" in atfork) src_unit=process;; scandir) src_unit=dirfd;; search_probe) src_unit=search;; pow_mask) src_unit=math;; legacyip) src_unit=net_unit;; esac
     work=$(stage_verifier_sources "$temp/$unit" "$src_unit")
     crate=$src_unit
     case "$unit" in
@@ -181,11 +182,11 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/if e<969 {1}/if e<969 {0}/' "$work/$source_file"
             ;;
         atan)
-            source_file=standalone.rs
+            source_file=atan.rs
             sed -i 's/else if mag>=0x4410000000000000{6}/else if mag>=0x4410000000000000{5}/' "$work/$source_file"
             ;;
         trig)
-            source_file=standalone.rs
+            source_file=trig.rs
             sed -i 's/else {j>=2})/else {j>2})/' "$work/$source_file"
             ;;
         float32)
@@ -193,7 +194,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/if a>=0x42b00000 {3}/if a>=0x42b00000 {4}/' "$work/$source_file"
             ;;
         trig32)
-            source_file=standalone.rs
+            source_file=trig32.rs
             sed -i 's/if z<=4 {Some(z+k)}/if z<=3 {Some(z+k)}/' "$work/$source_file"
             ;;
         sqrt)
@@ -201,7 +202,7 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
             sed -i 's/bits << 1 == 0 || bits == 0x7ff0000000000000/bits << 1 == 0 || bits == 0xfff0000000000000/' "$work/$source_file"
             ;;
         rng)
-            source_file=standalone.rs
+            source_file=rng.rs
             sed -i '0,/x.wrapping_add(1)/s//if s == 0 {0} else {x.wrapping_add(1)}/' "$work/$source_file"
             ;;
         procfd)
@@ -340,11 +341,11 @@ test ! -e "$temp/wctype-gap.o"
 grep -Fq 'E0080' "$temp/wctype-gap.log"
 echo 'PASS wide table partition: gap rejected during constant evaluation; no emitted object'
 
-python3 verification/trig32_certificate.py crates/velc-trig32/src/standalone.rs
+python3 verification/trig32_certificate.py crates/velc-math/src/trig32.rs
 
-python3 verification/trig_certificate.py crates/velc-trig/src/standalone.rs
-sed 's/0xA2F983/0xA2F982/' crates/velc-trig/src/standalone.rs >"$temp/corrupt-trig.rs"
-! cmp -s "$temp/corrupt-trig.rs" crates/velc-trig/src/standalone.rs
+python3 verification/trig_certificate.py crates/velc-math/src/trig.rs
+sed 's/0xA2F983/0xA2F982/' crates/velc-math/src/trig.rs >"$temp/corrupt-trig.rs"
+! cmp -s "$temp/corrupt-trig.rs" crates/velc-math/src/trig.rs
 if python3 verification/trig_certificate.py "$temp/corrupt-trig.rs" >"$temp/corrupt-trig.log" 2>&1; then exit 1; fi
 grep -q AssertionError "$temp/corrupt-trig.log"; echo 'PASS corrupt binary64 table rejected'
 
@@ -449,10 +450,10 @@ echo 'PASS logbase intentional proof failure, no emitted object'
 for unit in lua_tan lua_inverse; do
     mkdir -p "$temp/$unit"
     if [[ $unit == lua_tan ]]; then
-        cp crates/velc-trig/src/standalone.rs "$temp/$unit/"
+        cp crates/velc-math/src/trig.rs "$temp/$unit/standalone.rs"
         sed -i 's/^ n&1!=0$/ n\&2!=0/' "$temp/$unit/standalone.rs"
         sed -i 's/^    n \& 1 != 0$/    n \& 2 != 0/' "$temp/$unit/standalone.rs"
-        ! cmp -s crates/velc-trig/src/standalone.rs "$temp/$unit/standalone.rs"
+        ! cmp -s crates/velc-math/src/trig.rs "$temp/$unit/standalone.rs"
     else
         cp crates/velc-math/src/inverse.rs "$temp/$unit/"
         printf '#![no_std]\nmod inverse;\n' >"$temp/$unit/standalone.rs"
@@ -497,26 +498,24 @@ grep -q 'postcondition not satisfied' "$temp/near.stderr"
 echo 'PASS near intentional proof failure, no emitted object'
 
 # Reject a changed native tanh route, specifically bypassing expm1 in one zone.
-mkdir -p "$temp/hyper"
-cp crates/velc-hyper/src/standalone.rs "$temp/hyper/"
-sed -i 's/else if h>c {3}/else if h>c {4}/' "$temp/hyper/standalone.rs"
-! cmp -s crates/velc-hyper/src/standalone.rs "$temp/hyper/standalone.rs"
-if verus --output-json --compile --crate-name velc_hyper --crate-type lib \
+work=$(stage_verifier_sources "$temp/hyper" math)
+sed -i 's/else if h>c {3}/else if h>c {4}/' "$work/hyper.rs"
+! cmp -s crates/velc-math/src/hyper.rs "$work/hyper.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/hyper.o" "$temp/hyper/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/hyper.o" "$work/lib.rs" \
     >"$temp/hyper.json" 2>"$temp/hyper.stderr"; then exit 1; fi
 test ! -e "$temp/hyper.o"
 grep -q 'postcondition not satisfied' "$temp/hyper.stderr"
 echo 'PASS hyper intentional proof failure, no emitted object'
 
 # The pinned libc has a distinct binary32 negative acosh domain route.
-mkdir -p "$temp/invhyper"
-cp crates/velc-invhyper/src/standalone.rs "$temp/invhyper/"
-sed -i 's/else if h<c \&\& (!f || !neg) {1}/else if h<c {1}/' "$temp/invhyper/standalone.rs"
-! cmp -s crates/velc-invhyper/src/standalone.rs "$temp/invhyper/standalone.rs"
-if verus --output-json --compile --crate-name velc_invhyper --crate-type lib \
+work=$(stage_verifier_sources "$temp/invhyper" math)
+sed -i 's/else if h<c \&\& (!f || !neg) {1}/else if h<c {1}/' "$work/invhyper.rs"
+! cmp -s crates/velc-math/src/invhyper.rs "$work/invhyper.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/invhyper.o" "$temp/invhyper/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/invhyper.o" "$work/lib.rs" \
     >"$temp/invhyper.json" 2>"$temp/invhyper.stderr"; then exit 1; fi
 test ! -e "$temp/invhyper.o"
 grep -q 'postcondition not satisfied' "$temp/invhyper.stderr"
@@ -561,13 +560,12 @@ grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "
 echo 'PASS powf intentional proof failure, no emitted object'
 
 # Move the actual atan2f small-ratio optimization to the wrong sign quadrant.
-mkdir -p "$temp/atan32"
-cp crates/velc-atan/src/{standalone.rs,atan32.rs} "$temp/atan32/"
-sed -i 's/else if sx \&\& b+0x0d000000 < a {6}/else if !sx \&\& b+0x0d000000 < a {6}/' "$temp/atan32/atan32.rs"
-! cmp -s crates/velc-atan/src/atan32.rs "$temp/atan32/atan32.rs"
-if verus --output-json --compile --crate-name velc_atan --crate-type lib \
+work=$(stage_verifier_sources "$temp/atan32" math)
+sed -i 's/else if sx \&\& b+0x0d000000 < a {6}/else if !sx \&\& b+0x0d000000 < a {6}/' "$work/atan32.rs"
+! cmp -s crates/velc-math/src/atan32.rs "$work/atan32.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/atan32.o" "$temp/atan32/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/atan32.o" "$work/lib.rs" \
     >"$temp/atan32.json" 2>"$temp/atan32.stderr"; then exit 1; fi
 test ! -e "$temp/atan32.o"
 grep -q 'postcondition not satisfied' "$temp/atan32.stderr"
@@ -589,9 +587,10 @@ echo 'PASS inverse32 intentional proof failure, no emitted object'
 
 # Check the actual parity decision for the tanf reciprocal path.
 mkdir -p "$temp/tanf"
-cp crates/velc-trig32/src/{standalone.rs,tanf.rs} "$temp/tanf/"
+cp crates/velc-math/src/trig32.rs "$temp/tanf/standalone.rs"
+cp crates/velc-math/src/trig32/tanf.rs "$temp/tanf/"
 sed -i 's/^    n\&1!=0$/    n\&2!=0/;s/^    n \& 1 != 0$/    n \& 2 != 0/' "$temp/tanf/tanf.rs"
-! cmp -s crates/velc-trig32/src/tanf.rs "$temp/tanf/tanf.rs"
+! cmp -s crates/velc-math/src/trig32/tanf.rs "$temp/tanf/tanf.rs"
 if verus --output-json --compile --crate-name velc_trig32 --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
     -Ccodegen-units=1 --emit obj -o "$temp/tanf.o" "$temp/tanf/standalone.rs" \
@@ -619,12 +618,12 @@ test ! -e "$temp/x87round.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/x87round.stderr"
 echo 'PASS x87round intentional proof failure, no emitted object'
 # A projected binary80 imaginary zero must preserve the input sign.
-stage_suffix_owner complex complex
-sed -i 's/{1|(ye\&0x8000)}else{0}/{1}else{0}/' "$temp/complex/standalone.rs"
-! cmp -s crates/velc-complex/src/standalone.rs "$temp/complex/standalone.rs"
-if verus --output-json --compile --crate-name velc_complex --crate-type lib \
+work=$(stage_verifier_sources "$temp/complex" math)
+sed -i 's/{1|(ye\&0x8000)}else{0}/{1}else{0}/' "$work/complex.rs"
+! cmp -s crates/velc-math/src/complex.rs "$work/complex.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    --emit obj -o "$temp/complex.o" "$temp/complex/standalone.rs" \
+    --emit obj -o "$temp/complex.o" "$work/lib.rs" \
     >"$temp/complex.json" 2>"$temp/complex.stderr"; then exit 1; fi
 test ! -e "$temp/complex.o"
 grep -q 'postcondition not satisfied' "$temp/complex.stderr"
@@ -699,13 +698,15 @@ echo 'PASS hypot80 intentional proof failure, no emitted object'
 
 # The executable paired tiny paths must retain their own reference cutoffs.
 for leaf in trig trig32; do
-    stage_suffix_owner "sincos-$leaf" "$leaf"
+    mkdir -p "$temp/sincos-$leaf"
+    cp "crates/velc-math/src/$leaf.rs" "$temp/sincos-$leaf/standalone.rs"
     if [[ $leaf == trig ]]; then
         sed -i '/^ if ix<0x00100000 {0}/s/0x3e46a09e/0x3e500000/' "$temp/sincos-$leaf/standalone.rs"
     else
+        cp crates/velc-math/src/trig32/tanf.rs "$temp/sincos-$leaf/"
         sed -i 's/^{ a<0x00100000 }$/{ a<0x00800000 }/' "$temp/sincos-$leaf/standalone.rs"
     fi
-    ! cmp -s "crates/velc-$leaf/src/standalone.rs" "$temp/sincos-$leaf/standalone.rs"
+    ! cmp -s "crates/velc-math/src/$leaf.rs" "$temp/sincos-$leaf/standalone.rs"
     if verus --output-json --compile --crate-name "velc_$leaf" --crate-type lib \
         --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
         -Ccodegen-units=1 --emit obj -o "$temp/sincos-$leaf.o" "$temp/sincos-$leaf/standalone.rs" \
@@ -734,12 +735,12 @@ done
 echo 'PASS exp2 intentional proof failure, no emitted object'
 
 # Replacing the imaginary sign source by the magnitude sign changes complex bits.
-stage_suffix_owner csqrt csqrt
-sed -i '/^ let r=(a\&0x7fff_ffff)|(b\&0x8000_0000);$/s/(b\&0x8000_0000)/(a\&0x8000_0000)/' "$temp/csqrt/standalone.rs"
-! cmp -s crates/velc-csqrt/src/standalone.rs "$temp/csqrt/standalone.rs"
-if verus --output-json --compile --crate-name velc_csqrt --crate-type lib \
+work=$(stage_verifier_sources "$temp/csqrt" math)
+sed -i '/^ let r=(a\&0x7fff_ffff)|(b\&0x8000_0000);$/s/(b\&0x8000_0000)/(a\&0x8000_0000)/' "$work/csqrt.rs"
+! cmp -s crates/velc-math/src/csqrt.rs "$work/csqrt.rs"
+if verus --output-json --compile --crate-name velc_math --crate-type lib \
     --edition 2024 -Cpanic=abort -Copt-level=3 -Crelocation-model=pic \
-    -Ccodegen-units=1 --emit obj -o "$temp/csqrt.o" "$temp/csqrt/standalone.rs" \
+    -Ccodegen-units=1 --emit obj -o "$temp/csqrt.o" "$work/lib.rs" \
     >"$temp/csqrt.json" 2>"$temp/csqrt.stderr"; then exit 1; fi
 test ! -e "$temp/csqrt.o"
 grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/csqrt.stderr"

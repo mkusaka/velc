@@ -1,46 +1,61 @@
 // Pinned musl 1.2.6 reference dispositions, not a record store.
 use super::__errno_location;
-use core::{
-    arch::global_asm,
-    ffi::{c_char, c_void},
-    ptr,
-};
+use core::{arch::global_asm, ffi::c_char, ptr};
+use vstd::prelude::*;
 
+// The opaque record pointers are never dereferenced.
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.endutxent")]
 pub extern "C" fn endutxent() {}
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.setutxent")]
 pub extern "C" fn setutxent() {}
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getutxent")]
-pub extern "C" fn getutxent() -> *mut c_void {
+pub extern "C" fn getutxent() -> (r: *mut u8)
+    ensures r.addr() == 0,
+{
     ptr::null_mut()
 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getutxid")]
-pub extern "C" fn getutxid(_record: *const c_void) -> *mut c_void {
+pub extern "C" fn getutxid(_record: *const u8) -> (r: *mut u8)
+    ensures r.addr() == 0,
+{
     ptr::null_mut()
 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getutxline")]
-pub extern "C" fn getutxline(_record: *const c_void) -> *mut c_void {
+pub extern "C" fn getutxline(_record: *const u8) -> (r: *mut u8)
+    ensures r.addr() == 0,
+{
     ptr::null_mut()
 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pututxline")]
-pub extern "C" fn pututxline(_record: *const c_void) -> *mut c_void {
+pub extern "C" fn pututxline(_record: *const u8) -> (r: *mut u8)
+    ensures r.addr() == 0,
+{
     ptr::null_mut()
 }
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.updwtmpx")]
-pub extern "C" fn updwtmpx(_file: *const c_char, _record: *const c_void) {}
+pub extern "C" fn updwtmpx(_file: *const c_char, _record: *const u8) {}
+}
 
 // Linux x86-64 ENOTSUP equals EOPNOTSUPP (95).
 #[inline(never)]

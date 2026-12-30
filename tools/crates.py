@@ -31,8 +31,10 @@ While files move into crates, some folders have files that units still include a
 `shared` of crates.tsv names these folders, and they count as files of the crate. It may be the crate's own folder.
 """
 import argparse
+import concurrent.futures
 import csv
 import functools
+import graphlib
 import hashlib
 import json
 import os
@@ -45,7 +47,7 @@ import time
 
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PIN = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+PIN = "fb5279106582f89d3b3124a4650f55c31780443c"
 # Everything else in the environment is left out: a flag or a path in it could change the result.
 KEPT = ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME", "TMPDIR")
 
@@ -319,8 +321,8 @@ class Crates:
         if not names:
             # A release starts from nothing, so no seal of an earlier build counts.
             shutil.rmtree(self.out, ignore_errors=True)
-        failed = 0
-        for crate in names or self.uses:
+
+        def build(crate):
             start, verified = time.monotonic(), 0
             wrong = None if plain else self.trusted(crate)
             wrong = wrong or self.compile(crate, lint)
@@ -331,9 +333,21 @@ class Crates:
                 wrong = wrong or self.trusted(crate, proved=True)
                 if wrong:
                     self.seal(crate, "verus").unlink(missing_ok=True)
-            failed += bool(wrong)
             state = "failed" if wrong else "compiled" if plain else f"{verified} verified, the same object"
             print(f"{crate}: {state}, {time.monotonic() - start:.1f} s" + (f"\n{wrong[-9000:]}" if wrong else ""), flush=True)
+            return bool(wrong)
+
+        if names:
+            return sum(map(build, names))
+        # A wave finishes both chains before any importer checks its seals.
+        graph = graphlib.TopologicalSorter(self.uses)
+        graph.prepare()
+        failed = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            while graph.is_active():
+                ready = graph.get_ready()
+                failed += sum(pool.map(build, ready))
+                graph.done(*ready)
         return failed
 
 

@@ -149,7 +149,10 @@ def main():
                 if start[0] != place[0] or name.startswith(("_R", "_ZN")) or name in library.hooks:
                     continue
                 reached = library.reach(start)
-                if hook == "__velc_robust_cleanup" and name in {"pthread_mutex_destroy", "pthread_mutex_unlock", "__pthread_mutex_unlock", "mtx_unlock"}:
+                if hook == "__velc_run_exit_hooks" and name in ("__velc_exit_fork_gate", "at_quick_exit", "quick_exit"):
+                    # They share the gate alone. None must pull the ordinary drain.
+                    jobs.append((hook, name, False))
+                elif hook == "__velc_robust_cleanup" and name in {"pthread_mutex_destroy", "pthread_mutex_unlock", "__pthread_mutex_unlock", "mtx_unlock"}:
                     # They share the VM gate, but never register a list. Verify that no drain is linked.
                     jobs.append((hook, name, False))
                 elif reached & own or (hook == "__velc_robust_cleanup" and place in reached):

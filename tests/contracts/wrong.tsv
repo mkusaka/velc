@@ -22,7 +22,7 @@ strftime/date_seconds	strftime.rs	- y.div_euclid(100)	- y.div_euclid(200)	both
 cat/translation_is_inside	cat_mo.rs	end < size && all[end] == 0	end < size && all[end] == 0 && x.is_empty()	both
 sequences/allocator_steps	crates/velc-alloc/src/resize_tx.rs	copy(p, next, n, Tracked(&block.room)	copy(p, next, n - n / 4096, Tracked(&block.room)	both
 sequences/tree_steps	crates/velc-avl/src/standalone.rs	tree::set_height(z, nz, Tracked(&mut zc));	tree::set_height(z, nx, Tracked(&mut zc));	both
-sequences/queue_steps	crates/velc-search/src/standalone.rs	            (*prev).next = next;	            (*prev).next = item;	both
+sequences/queue_steps	crates/velc-search/src/standalone.rs	        ptr_mut_ref(prev, Tracked(nodes.tracked_borrow_mut(prev))).next = next;	        ptr_mut_ref(prev, Tracked(nodes.tracked_borrow_mut(prev))).next = item;	both
 sequences/environment_steps	sequences.rs	if overwrite || model[k].is_none()	if true	both
 sequences/table_steps	sequences.rs	model[k].get_or_insert(step + 1);	model[k] = Some(step + 1);	both
 avl/caller_order	crates/velc-avl/src/order.rs	(self.0)(a.cast(), b.cast())	(self.0)(b.cast(), a.cast())	both
@@ -49,10 +49,10 @@ velc-base/entry_errno	crates/velc-base/src/errno.rs	unsafe { at.write(code) }	un
 velc-lock/locked_state	crates/velc-lock/src/locked.rs	seat.at.lock.release(seat.key);	let _ = seat.key;	both
 velc-base/settled_value	crates/velc-base/src/alone.rs	unsafe { *self.0.get() = value }	drop(value)	both
 random/first_ring	crates/velc-random/src/standalone.rs	n: 31, i: 3, j: 0 }	n: 31, i: 31, j: 0 }	both
-runtime/own_errno_word	crates/velc-rt/src/lib.rs	tc.wrapping_add(checks::ERRNO_OFFSET).cast()	{ static mut ONE: c_int = 0; let _ = tc; &raw mut ONE }	both
-runtime/open_named_file	crates/velc-rt/src/lib.rs	syscall3(call.nr, path as usize, call.b, call.c)	syscall3(call.nr, path as usize, call.b, 0)	both
-runtime/open_named_file	crates/velc-rt/src/lib.rs	let _ = syscall3(72, fd, 2, 1);	let _ = syscall3(72, fd, 2, 0);	both
-runtime/own_errno_word	crates/velc-rt/src/lib.rs	unsafe { errno_pointer().write(error) };\n}\n#[inline(always)]\nfn failed	unsafe { errno_pointer().write(error | 1) };\n}\n#[inline(always)]\nfn failed	both
+velc-base/own_errno_word	crates/velc-base/src/raw.rs	tc.wrapping_add(checks::ERRNO_OFFSET).cast()	{ static mut ONE: c_int = 0; let _ = tc; &raw mut ONE }	both
+velc-base/open_named_file	crates/velc-base/src/plain.rs	unsafe { syscall3(call.nr, path as usize, call.b, call.c) }	unsafe { syscall3(call.nr, path as usize, call.b, 0) }	both
+velc-base/open_named_file	crates/velc-base/src/plain.rs	let _ = unsafe { syscall3(72, fd, 2, 1) };	let _ = unsafe { syscall3(72, fd, 2, 0) };	both
+velc-base/own_errno_word	crates/velc-base/src/raw.rs	unsafe { errno_pointer().write(error) };	unsafe { errno_pointer().write(error | 1) };	both
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
 scan/scanned_reals	crates/velc-scan/src/real.rs	text.len,double,assigned,&mut bits	text.len,double,true,&mut bits	both

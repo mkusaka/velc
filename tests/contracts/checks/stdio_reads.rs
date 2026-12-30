@@ -89,6 +89,7 @@ check!(stream_output, 2000, |d| {
     let mode = d.pick(&[0, 1, 2]);
     let (p, fd) = writer(mode);
     let mut f = Stream::new(&*p.cast::<File>());
+    ensure!(f.line_byte() == if mode == 1 { 10 } else { -1 });
     ensure!(f.by_lines() == (mode == 1));
     let (n, m) = (d.size(0, 1200), d.size(0, 300));
     let text = core::slice::from_raw_parts(d.place(0, n + m, 1), n + m);
@@ -98,6 +99,15 @@ check!(stream_output, 2000, |d| {
     ensure!(f.text(&text[..n]) == n);
     ensure!(f.send(text[n..].as_ptr(), m, tracked()) == m);
     ensure!(wrote(p, fd, text));
+    let (p, fd) = writer(mode);
+    let bytes = [d.byte(), 0, 255, 10];
+    for b in bytes {
+        ensure!(Stream::new(&*p.cast::<File>()).put_byte(b) == i32::from(b));
+    }
+    ensure!(wrote(p, fd, &bytes));
+    let p = full();
+    ensure!(Stream::new(&*p.cast::<File>()).put_byte(10) == -1);
+    fclose(p);
     let p = full();
     ensure!(Stream::new(&*p.cast::<File>()).text(b"x") == 0);
     fclose(p);

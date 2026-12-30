@@ -363,6 +363,22 @@ def main():
     attempt("changed literal", pools, units=literals(data=bytes(15) + b"x"))
     attempt("wrong equal literal", pools, units=literals(second="a"))
     attempt("reference past a literal", pools, units=literals(addend=4), about="not a PC32 literal")
+    # Arm names equal records by the addend of a section relocation.
+    def arm_pool(second=8, load=286):
+        text = split_unit.Section(".text.sample", 1, 6, 0, 0, 16, 0, 0, 4, 0, bytes(16))
+        pool = split_unit.Section(".rodata.cst8", 1, 18, 0, 0, 16, 0, 0, 8, 8, bytes(16))
+        labels = {"p": split_unit.Symbol("", 0, 3, 0, 2, 0, 0),
+                  "sample": split_unit.Symbol("sample", 1, 2, 0, 1, 0, 16)}
+        refs = [split_unit.Rela(at, "p", kind, offset) for at, kind, offset in
+                ((0, 275, 0), (4, 286, 0), (8, 275, 8), (12, load, second))]
+        return {"velc_c": split_unit.emit(183, 0, [(text, refs), (pool, [])], labels)}
+    arm = split_unit.archive(arm_pool())
+    [(name, blob)] = arm
+    assert {".rodata.cst8.0", ".rodata.cst8.8"} <= {s.name for s in check.Elf(blob, name).sections}
+    attempt("Arm literals", arm, good=True, units=arm_pool())
+    attempt("wrong equal Arm literal", arm, units=arm_pool(0))
+    attempt("unaligned Arm literal", arm, units=arm_pool(7), about="invalid Arm literal reference")
+    attempt("unexpected Arm literal load", arm, units=arm_pool(load=277), about="invalid Arm literal reference")
     good = write(rows)
     k = good.index(b"\0puts\0")
     stale = good[:k] + b"\0outs\0" + good[k + 6:]

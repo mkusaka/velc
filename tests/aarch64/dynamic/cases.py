@@ -136,9 +136,16 @@ def case_constructor_effects(b):
         say("%s", dlerror()); }""")
     b.so("liblate.so", tagged("late"))
     b.so("libleave.so", '__attribute__((constructor)) static void c(void) { say("leave"); exit(9); }')
+    # Only the object opened after main registers callbacks. Both must run before its finalizer.
+    b.so("libregister.so", """extern int __cxa_atexit(void (*)(void *), void *, void *);
+        static void one(void) { say("one"); }
+        static void two(void *s) { say("%s", (char *)s); }
+        __attribute__((constructor)) static void c(void) {
+            if (atexit(one) || __cxa_atexit(two, "two", 0)) _exit(8); }
+        __attribute__((destructor)) static void d(void) { say("final"); }""")
     b.exe("""int main(int c, char **v) { void *h = dlopen(v[1], RTLD_NOW); say("%d", h != 0);
         say("%d", h == dlopen(v[1], RTLD_NOW)); say("close %d", dlclose(h)); return 0; }""")
-    return [(["./main", "./libouter.so"], {}), (["./main", "./libleave.so"], {})]
+    return [(["./main", "./libouter.so"], {}), (["./main", "./libleave.so"], {}), (["./main", "./libregister.so"], {})]
 
 
 TLS = """

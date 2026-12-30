@@ -29,6 +29,18 @@ core::arch::global_asm!(
     "b __velc_ld_images",
     ".size __velc_tls_images,.-__velc_tls_images",
     ".popsection",
+    // Every shared program needs the startup TLS table, also for later threads.
+    ".pushsection .text.__velc_startup_images,\"ax\",@progbits",
+    ".globl __velc_startup_images",
+    ".hidden __velc_startup_images, __velc_ld_startup_images",
+    ".type __velc_startup_images,@function",
+    "__velc_startup_images:",
+    #[cfg(target_arch = "x86_64")]
+    "jmp __velc_ld_startup_images",
+    #[cfg(target_arch = "aarch64")]
+    "b __velc_ld_startup_images",
+    ".size __velc_startup_images,.-__velc_startup_images",
+    ".popsection",
 );
 
 type Main = unsafe extern "C" fn(c_int, *mut *mut c_char, *mut *mut c_char) -> c_int;

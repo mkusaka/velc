@@ -74,6 +74,14 @@ int main(int argc, char **argv)
 	return 0;
 }
 
+#elif defined ATEXIT
+extern int __cxa_atexit(void (*)(void *), void *, void *);
+static void last(void) { say("last"); }
+static void first(void *s) { say(s); }
+__attribute__((constructor)) static void install(void)
+{
+	if (atexit(last) || __cxa_atexit(first, "first", 0)) _Exit(1);
+}
 #elif defined DOMAIN /* the domain that textdomain() chose */
 int main(int argc, char **argv)
 {

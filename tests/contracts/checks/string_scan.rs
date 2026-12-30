@@ -6,7 +6,7 @@ check!(loaded_byte, 20000, |d| {
     d.fill(0);
     let n = d.size(1, 40);
     let (i, p) = (d.size(0, n - 1), d.place(0, n, 1));
-    ensure!(observe(p, i, tracked(), ghost()) == *p.add(i));
+    ensure!(scan::observe(p, i, tracked(), ghost()) == *p.add(i));
 });
 
 /// `loadable`: where 16 bytes that hold byte 0 <= `first` + j < n of the array at p start, in one page.
@@ -36,8 +36,8 @@ check!(zero_or_key, 20000, |d| {
     let i = (first + left as isize) as usize;
     given!(i < n);
     let at = p.wrapping_add(i);
-    let keyed = quiet_marks::<true>(at, left, c, ghost(), ghost(), tracked(), ghost());
-    let plain = quiet_marks::<false>(at, left, c, ghost(), ghost(), tracked(), ghost());
+    let keyed = scan::quiet_marks::<true>(at, left, c, ghost(), ghost(), tracked(), ghost());
+    let plain = scan::quiet_marks::<false>(at, left, c, ghost(), ghost(), tracked(), ghost());
     for j in 0..16 {
         let k = (first + j) as usize;
         ensure!(k >= n || (keyed >> (4 * j) & 0xf != 0) == (*p.add(k) == 0 || *p.add(k) == c));

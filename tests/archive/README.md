@@ -39,6 +39,7 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | hook | default in | what gives it something to do | can it arrive in another way? |
 |---|---|---|---|
 | `__velc_lctrans` (mb) | core, regex, getopt, netdb, strftime | a locale with a file, made by `newlocale` or `setlocale` | **Yes.** `strerror_l` gets the locale as an argument, `strerror` after `uselocale` from the thread. The state of the hook is only the global locale. So `locale_map::find`, the one place that maps a file, refers to the hook. musl has both in one file |
+| `__velc_run_exit_hooks` (runtime) | velc_thread | a callback from `atexit` or `__cxa_atexit` | No. Both push on the same stack, even in constructors. Quick exit and fork share only its gate, in velc_thread. The shared library always has the drain, including for later loads |
 | `__velc_stdio_exit` (stdio) | runtime | a stream with text to write, or to give back | A stream is an argument, but each stream comes from a function that puts it into the list of streams, or is `stdin`, `stdout` or `stderr`. The hook uses this list and these three |
 | `__velc_stdio_fork_gate` (stdio) | process | a lock that another thread has: of the list or of a stream | As above. The gate finds the streams by the list |
 | `__velc_robust_cleanup` (wait) | thread | acquisition, including relocking after a condition wait | The list is in the thread record. All lock entries reach registration, which refers to the drain even if Linux refuses registration. Private recursive and error-checking mutexes can also be listed: it is not enough to look for robust attribute setters. |
@@ -53,6 +54,10 @@ to do has to refer to the hook, and a hook without any state has to have such a 
 | `__velc_timezone_fork_gate` (timezone) | process | the lock of the rules | No. `localtime_r` writes to its argument, but the rules are in the unit |
 | `__velc_alloc_fork_gate` (velc_alloc) | process | the locks of the allocator | No. A block is an argument, but it comes from a function that uses the same table of classes |
 | `__velc_abort_fork_gate` (velc_thread, signal module) | process | the lock of `abort` and `sigaction` | No |
+
+The interpreter is not in the archive. It supplies `__velc_startup_images` in every shared link,
+so each thread copies the initial modules. Static and static PIE use a zero return and still copy
+PT_TLS from the program itself.
 
 A reference to a hook by its name is not enough. If the linker already has a default from
 another member, for instance with `strerror`, it is content with that and does not look for

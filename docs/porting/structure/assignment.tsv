@@ -1,7 +1,6 @@
 what	crate	layer	step	module	reason
 unit accounts	velc-misc	3	20		users and groups are read from files, through streams; nothing below needs them
 unit aio	velc-os	2	10		
-unit atan	velc-math	3	13		
 unit avl	velc-misc	3	21		trees of the caller; only programs use it
 unit bessel0	velc-math	3	14		
 unit besseln	velc-math	3	14		
@@ -9,7 +8,6 @@ unit cat	velc-text	3	17
 unit cexp	velc-math	3	14		
 unit civil	velc-text	3	17		
 unit clone	velc-os	2	7		
-unit complex	velc-math	3	13		
 unit confquery	velc-os	2	10		
 unit core	velc-c	4	16		its own files are only the C entries; the functions are in the shared folders
 unit cpow	velc-math	3	14		
@@ -18,7 +16,6 @@ unit crypt	velc-misc	3	21		password hashes; only programs use them
 unit cryptmd5	velc-misc	3	21		as crypt
 unit cryptsha256	velc-misc	3	21		as crypt
 unit cryptsha512	velc-misc	3	21		as crypt
-unit csqrt	velc-math	3	13		
 unit dirfd	velc-os	2	9		
 unit dl	velc-misc	3	21		dlerror and the small dlopen of libc.a; velc-ldso stands above
 unit dup	velc-bytes	1	3		
@@ -35,15 +32,12 @@ unit gamma	velc-math	3	14
 unit gamma80	velc-math	3	15		
 unit getopt	velc-misc	3	20		options of a program, and it prints
 unit glob	velc-misc	3	20		patterns over directories; needs users for ~
-unit hyper	velc-math	3	13		
-unit hyper80	velc-math	3	13		
 unit hypot80	velc-math	3	14		
 unit iconv	velc-misc	3	21		nothing below uses it
 unit identity	velc-os	2	10		
 unit ifaddr	velc-net	3	19		
 unit inotify	velc-os	2	8		
 unit intparse	velc-text	3	16		
-unit invhyper	velc-math	3	13		
 unit invhyper80	velc-math	3	15		
 unit ipc	velc-os	2	9		
 unit ldso	velc-ldso	3	22		
@@ -55,7 +49,6 @@ unit makeshim	velc-os	2	9
 unit mb	velc-text	3	16		
 unit memadvice	velc-os	2	8		
 unit mntent	velc-misc	3	20		a table in a file, read through a stream
-unit mo	velc-text	3	16		
 unit mqnotify	velc-os	2	10		
 unit msg	velc-os	2	9		
 unit namedsem	velc-os	2	7		
@@ -68,12 +61,10 @@ unit postimer	velc-os	2	10
 unit pow80	velc-math	3	15		
 unit process	velc-os	2	7		
 unit procfd	velc-os	2	9		
-unit protocol	velc-net	3	19		
 unit quad	velc-math	3	15		
 unit random	velc-os	2	7		
 unit regex	velc-misc	3	21		nothing below uses it, except four files in velc-base
 unit resolver	velc-net	3	19		
-unit rng	velc-os	2	7		
 unit round80	velc-math	3	14		
 unit runtime	velc-thread	2	5	process	start and exit of the process set up and end the first thread; most of the rest is TLS
 unit scan	velc-stdio	3	18		
@@ -86,7 +77,6 @@ unit stdio	velc-stdio	3	18
 unit strftime	velc-text	3	17		
 unit strptime	velc-text	3	17		
 unit strtod	velc-text	3	16		
-unit subopt	velc-misc	3	21		as getopt
 unit sysadmin	velc-os	2	10		
 unit temp	velc-os	2	9		
 unit termios	velc-os	2	9		
@@ -97,9 +87,6 @@ unit thread_sync_extra	velc-thread	2	6	once
 unit timezone	velc-text	3	17		
 unit tmpfile	velc-os	2	9		
 unit tmpname	velc-os	2	9		
-unit trig	velc-math	3	13		
-unit trig32	velc-math	3	13		
-unit trig80	velc-math	3	13		
 unit vector	velc-os	2	8		
 unit wait	velc-thread	2	6	mutex	condition waits release and reacquire mutexes; acquisition loads the thread exit hook
 unit wctype	velc-text	3	16		
@@ -119,29 +106,6 @@ shared sort	velc-bytes	1	3
 shared fnmatch	velc-text	3	16		
 file crates/velc-ffi/src/lanes.rs	velc-bytes	1	3		read by mb too
 file crates/velc-ffi/src/extent.rs	velc-bytes	1	3		arithmetic of lengths
-file crates/velc-rt/src/program_name.rs	velc-base	1	1		data of the process, no code above needed
-name crates/velc-rt/src/lib.rs:syscall3	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:syscall6	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:failed	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:wrap	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:set_errno	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:open_call	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:close_on_exec	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:closed	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:opened	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:errno_pointer	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__errno_location	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__h_errno_location	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:h_errno	velc-base	1	1		the result of a system call; every crate needs it
-name crates/velc-rt/src/lib.rs:__velc_read_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_write_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_close_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__velc_open_plain	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:open_path	velc-base	1	1		no cancellation; used below the threads
-name crates/velc-rt/src/lib.rs:__getauxval	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:__environ	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:getenv	velc-base	1	1		data of the process
-name crates/velc-rt/src/lib.rs:secure_getenv	velc-base	1	1		data of the process
 name crates/velc-rt/src/lib.rs:read	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:write	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:pread	velc-os	2	8		plain calls of the kernel; the start code does not use them
@@ -159,9 +123,8 @@ name crates/velc-rt/src/lib.rs:pipe2	velc-os	2	8		plain calls of the kernel; the
 name crates/velc-rt/src/lib.rs:fsync	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_open	velc-os	2	8		plain calls of the kernel; the start code does not use them
 name crates/velc-rt/src/lib.rs:__velc_openat	velc-os	2	8		plain calls of the kernel; the start code does not use them
-name crates/velc-rt/src/lib.rs:current_tp	velc-base	1	1		errno is at a place from the thread pointer
-file crates/velc-net/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
-file crates/velc-net/src/sockmark.rs	velc-os	2	9		as sockets.rs
+file crates/velc-net_unit/src/sockets.rs	velc-os	2	9		calls of the kernel; mq_notify and syslog use them, which are below the resolver
+file crates/velc-net_unit/src/sockmark.rs	velc-os	2	9		as sockets.rs
 file crates/velc-thread_meta/src/nice.rs	velc-os	2	9		a call for the process, beside getpriority
 name crates/velc-tmpfile/src/standalone.rs:tmpfile	velc-stdio	3	18		makes a stream
 name crates/velc-stdio/src/err.rs:herror	velc-net	3	19		the only use of the resolver in stdio
@@ -178,12 +141,14 @@ name crates/velc-setxid/src/standalone.rs:ask_array	velc-misc	3	20		reads the da
 name crates/velc-setxid/src/standalone.rs:assign_array	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:larger	velc-misc	3	20		reads the database of groups
 name crates/velc-setxid/src/standalone.rs:grow	velc-misc	3	20		reads the database of groups
+hook __velc_run_exit_hooks	velc-thread	2			only ordinary callback registration needs the drain
 hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are any
 hook __velc_robust_cleanup	velc-thread	2			mutex acquisition can register a list that thread exit must drain
 hook __velc_tsd_destructors	velc-thread	2			the key table brings its thread exit callbacks
 hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
 hook __velc_tls_images	velc-ldso	3			only the interpreter can publish dynamic thread images
+hook __velc_startup_images	velc-ldso	3			only the interpreter publishes startup TLS modules
 hook __velc_loader_start	velc-ldso	3			only libc.so has the interpreter
 hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter
 hook __velc_fini_optional	velc-ldso	3			only libc.so has the interpreter

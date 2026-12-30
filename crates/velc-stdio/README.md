@@ -19,7 +19,7 @@ buffer and the caller's data.
 Deliberate differences from musl:
 
 - `fread` and `fwrite` refuse a `size * count` that overflows (`EOVERFLOW`).
-- A cookie callback that claims more bytes than it was given is an error.
+- A cookie read callback that reports more bytes than requested is an error.
 - `setvbuf` on a stream in use does not let later calls leave the buffer.
 - `__freadptrinc` stops at the end of the read window.
 - Offsets that overflow `off_t` fail instead of wrapping.

@@ -7,9 +7,9 @@ Results of the x86-64 build are never counted for this target.
 ## Build and check
 
 The host is AArch64 Linux with GCC, G++, binutils, Python 3.11 or later and
-Rust 1.100.1. Verus is release 0.2026.12.13.c2ee748 with Z3 4.16.0. It has no
-release for AArch64 Linux, so `verus.sh` builds the pinned source; a build of
-velc without proofs only needs its `libvstd.rlib`.
+Rust 1.100.1. `verus.sh` downloads and checks the official AArch64 Linux
+release of Verus 0.2026.12.27.fb52791 with Z3 4.16.0. `refs.sh` also fetches
+the matching source for the bounded checks.
 
 ```sh
 VERUS=$(tools/aarch64/verus.sh DIR | tail -n 1)
@@ -18,10 +18,13 @@ tools/aarch64/check.sh WORK REFS VERUS      # build, prove and compare everythin
 tools/aarch64/check.sh WORK REFS VERUS build        # only WORK/objs and WORK/sdk
 ```
 
-GitHub Actions runs all of this for every pushed commit, together with `make check`
-and the applications on x86-64 (`.github/workflows/ci.yml`). The job `passed`
-succeeds only if every other job did. `MUTANTS=K/N` makes the group `mutants` try
-every Nth wrong version from the Kth on, so that several machines share them.
+Full CI runs all of this together with `make check` and the applications on x86-64
+(`.github/workflows/ci.yml`). One job builds the SDK; the others audit and test those
+same files. The bounded checks need only Kani and the pinned sources. The musl
+bug cases run without concurrent suites on their machine. `MUTANTS=K/N`
+selects part K of N, keeping each function with its positive control and balancing
+versions per unit as well as across the full list. `passed` requires all jobs except for unchecked prose
+or a commit on main with successful full evidence on a check branch.
 
 `refs.sh` produces musl with these hashes (GCC 14.2.0, binutils 2.44):
 

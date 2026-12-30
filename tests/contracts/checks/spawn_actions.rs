@@ -40,5 +40,5 @@ check!(action_field, 5000, |d| {
     d.remember();
     let head = &raw mut (*a).head;
     ensure!(head as usize == a as usize + 8);
-    ensure!(field(a).0 == head && kept(a).0 == head && lent(a).0 == head.cast_const() && d.kept(a.cast(), 0));
+    ensure!(field(a) == head && kept(a).0 == head && lent(a).0 == head.cast_const() && d.kept(a.cast(), 0));
 });
