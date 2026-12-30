@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,6 +8,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 struct api {
@@ -18,6 +20,7 @@ struct api {
   char *(*cat)(char *,const char *), *(*ncat)(char *,const char *,size_t);
   size_t (*spn)(const char *,const char *), (*cspn)(const char *,const char *);
   char *(*pbrk)(const char *,const char *);
+  void *(*mem)(const void *,int,size_t);
 };
 
 static size_t checks, pg;
@@ -41,7 +44,7 @@ static struct api bind(const char *path) {
   #define SYM(s) owned(h,#s,path)
   return (struct api){SYM(strlen),SYM(strnlen),SYM(strcmp),SYM(strncmp),
     SYM(strchr),SYM(strchrnul),SYM(strrchr),SYM(strcpy),SYM(stpcpy),SYM(strncpy),SYM(stpncpy),
-    SYM(strcat),SYM(strncat),SYM(strspn),SYM(strcspn),SYM(strpbrk)};
+    SYM(strcat),SYM(strncat),SYM(strspn),SYM(strcspn),SYM(strpbrk),SYM(memchr)};
   #undef SYM
 }
 
@@ -74,6 +77,64 @@ static void verify_copy(char *l,char *r,size_t cap,char *p,char *q,size_t n,size
 static void reset(char *l,char *r,char **la,char **ra,size_t cap,unsigned skew) {
   memset(l,0xa5,pg); memset(r,0xa5,pg);
   *la=at(l,cap,skew); *ra=at(r,cap,skew^1);
+}
+// Vary the ignored prefix and suffix independently of the live bytes. The
+// final offset zero puts the last promised byte directly against PROT_NONE.
+static int scan_edges(const struct api *f) {
+  pid_t child=fork();
+  if(child<0) fail("fork");
+  if(!child) {
+    char *a=page()+pg, *b=page()+pg;
+    for(size_t n=0;n<=128;n++) for(size_t off=0;off<16;off++) {
+      char *s=a-off-n-1;
+      for(size_t other=0;other<16;other++) {
+        char *t=b-other-n-1;
+        for(int poison=0;poison<2;poison++) {
+          memset(s-16,poison?0xff:0,16+n+1+off);
+          memset(t-16,poison?0:0xff,16+n+1+other);
+          memset(s,'x',n); memset(t,'x',n);
+          s[n]=t[n]=0;
+          errno=EDOM;
+          CHECK(f->cmp(s,t)==0 && errno==EDOM,n,off);
+          CHECK(f->ncmp(s,t,SIZE_MAX)==0 && errno==EDOM,n,off);
+          if(n) {
+            t[n-1]=(char)0xff;
+            CHECK(f->cmp(s,t)=='x'-255 && errno==EDOM,n,off);
+            CHECK(f->ncmp(s,t,n)=='x'-255 && errno==EDOM,n,off);
+            CHECK(f->ncmp(s,t,n-1)==0 && errno==EDOM,n,off);
+            t[n-1]='x';
+          }
+          if(other!=off) continue;
+          CHECK(f->len(s)==n && errno==EDOM,n,off);
+          CHECK(f->nlen(s,SIZE_MAX)==n && errno==EDOM,n,off);
+          CHECK(f->mem(s,0,SIZE_MAX)==s+n && errno==EDOM,n,off);
+          CHECK(f->chr(s,0)==s+n && errno==EDOM,n,off);
+          CHECK(f->chr(s,-1)==NULL && errno==EDOM,n,off);
+          CHECK(f->chrnul(s,255)==s+n && errno==EDOM,n,off);
+          for(size_t k=0;k<=n+1;k++) {
+            CHECK(f->nlen(s,k)==(k<n?k:n) && errno==EDOM,n,k);
+            CHECK(f->mem(s,0,k)==(k>n?s+n:NULL) && errno==EDOM,n,k);
+            CHECK(f->ncmp(s,t,k)==0 && errno==EDOM,n,k);
+          }
+          if(n) {
+            s[n-1]=(char)0xff;
+            CHECK(f->chr(s,-1)==s+n-1 && errno==EDOM,n,off);
+            CHECK(f->chrnul(s,255)==s+n-1 && errno==EDOM,n,off);
+            s[n-1]='x';
+          }
+          s[n]=t[n]=(char)0xff;
+          CHECK(f->mem(s,-1,SIZE_MAX)==s+n && errno==EDOM,n,off);
+          CHECK(f->nlen(s,n+1)==n+1 && errno==EDOM,n,off);
+          CHECK(f->ncmp(s,t,n+1)==0 && errno==EDOM,n,off);
+          CHECK(f->mem(s,0,n+1)==NULL && errno==EDOM,n,off);
+        }
+      }
+    }
+    _exit(0);
+  }
+  int status;
+  if(waitpid(child,&status,0)!=child) fail("waitpid");
+  return status;
 }
 static void exercise(void) {
   char *a=page(),*b=page(),*l=page(),*r=page();
@@ -147,7 +208,13 @@ int main(int argc, char **argv) {
   if(argc!=3) fail("usage: test DSO reference/libc.so (under exact musl loader)");
   pg=(size_t)sysconf(_SC_PAGESIZE);
   if(pg<4096) fail("unexpected page size");
-  candidate=bind(argv[1]); ref=bind(argv[2]); exercise();
-  printf("PASS: %zu checks; 16 candidate bindings owned by exact ELF; comparison exact numerically\n",checks);
+  candidate=bind(argv[1]); ref=bind(argv[2]);
+  int musl=scan_edges(&ref), velc=scan_edges(&candidate);
+  if(musl || velc) {
+    fprintf(stderr,"guarded scans: musl status %d, velc status %d\n",musl,velc);
+    return 1;
+  }
+  exercise();
+  printf("PASS: %zu checks; 17 candidate bindings owned by exact ELF; comparison exact numerically\n",checks);
   return 0;
 }

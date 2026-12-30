@@ -112,17 +112,17 @@ spec fn alike(a: Seq<u8>, b: Seq<u8>, from: int, to: int) -> bool {
 }
 
 /// The bytes without a mark are in both views and equal.
-proof fn equal_marked(av: Seq<u8>, bv: Seq<u8>, n: usize, mask: u64, i: int, r: int)
-    requires covers(av, n), covers(bv, n), 0 <= i < av.len(), i < bv.len(), i + 16 <= n, 0 <= r <= 16,
-        nonnul_prefix(av, i), nonnul_prefix(bv, i),
-        forall |j: int| 0 <= j < 16 && 0 <= i + j < av.len() && i + j < bv.len() ==>
-            #[trigger] byte_mark(mask, j) == (av[i + j] != bv[i + j] || av[i + j] == 0),
-        forall |j: int| 0 <= j < r ==> !#[trigger] byte_mark(mask, j),
+proof fn equal_marked(av: Seq<u8>, bv: Seq<u8>, n: usize, mask: u64, i: int, left: int, r: int)
+    requires covers(av, n), covers(bv, n), 0 <= i < av.len(), i < bv.len(), i + r <= n,
+        0 <= left < 16, 0 <= r <= 16 - left, nonnul_prefix(av, i), nonnul_prefix(bv, i),
+        forall |j: int| 0 <= j < 16 && 0 <= i - left + j < av.len() && i - left + j < bv.len() ==>
+            #[trigger] byte_mark(mask, j) == (av[i - left + j] != bv[i - left + j] || av[i - left + j] == 0),
+        forall |j: int| left <= j < left + r ==> !#[trigger] byte_mark(mask, j),
     ensures i + r <= av.len(), i + r <= bv.len(),
         alike(av, bv, i, i + r)
 {
     assert forall |k: int| i <= k < i + r && k < av.len() && k < bv.len() implies #[trigger] av[k] == bv[k] && av[k] != 0 by {
-        assert(!byte_mark(mask, k - i));
+        assert(!byte_mark(mask, k - i + left));
     }
     assert forall |k: int| i <= k < i + r && k < av.len() && k < bv.len() implies av[k] == #[trigger] bv[k] && bv[k] != 0 by {
         assert(av[k] == bv[k]);
@@ -151,20 +151,43 @@ unsafe fn equal16(a: *const u8, b: *const u8, i: usize, _n: usize,
             Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv))
     };
     let r = first_byte(mask);
-    proof { equal_marked(av, bv, _n, mask, i as int, r as int); }
+    proof { equal_marked(av, bv, _n, mask, i as int, 0, r as int); }
     r
 }
 
 #[inline(always)]
+#[allow(clippy::manual_is_multiple_of)] // Verus reasons about the remainder directly.
 unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
     requires ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n)
     ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
         nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
 {
-    #[cfg(target_arch = "x86_64")]
-    if a.addr() % 16 != b.addr() % 16 { return 0; }
     let mut i = 0usize;
+    #[cfg(target_arch = "x86_64")]
+    {
+        let left = a.addr() % 16;
+        if n == 0 || left != b.addr() % 16 { return 0; }
+        let p = a.with_addr(a.addr() - left);
+        let q = b.with_addr(b.addr() - left);
+        proof {
+            within(av, n, 0);
+            within(bv, n, 0);
+            assert((p@.addr % 4096) % 16 == 0);
+            assert((q@.addr % 4096) % 16 == 0);
+        }
+        // SAFETY: each aligned block contains byte zero of its view.
+        let mask = unsafe { stop_marks(p, q, Ghost(a), Ghost(b), Ghost(0 - left),
+            Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) };
+        let first = crate::lanes::first_byte_from(mask, left);
+        let r = if first < n { first } else { n };
+        proof {
+            equal_marked(av, bv, n, mask, 0, left as int, r as int);
+            assert(same_prefix(av, bv, r as int, false));
+        }
+        if r < 16 - left { return r; }
+        i += 16 - left;
+    }
     while n - i >= 16
         invariant ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
             same_prefix(av, bv, i as int, false),
