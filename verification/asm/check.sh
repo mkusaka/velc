@@ -11,9 +11,11 @@ case "$arch" in
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile
             time -p python3 -B verification/asm/sigreturn.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/cancel_gate.py "$arch" "$out/libvelc.a" --z3 "$z3"
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
         done ;;
     aarch64)
-        time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
+        time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/cancel_gate.py "$arch" "$lib/libc.a" --z3 "$z3" ;;
     *) exit 2 ;;
 esac

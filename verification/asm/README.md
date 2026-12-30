@@ -97,6 +97,73 @@ named query; the prefix-mask mutant also invalidates loop initialization.
 A same-size artifact mutation must independently fail SHA-256. This is not
 an independent check of the decoder/ISA model or of the compiler in general.
 
+## Cancellable syscall assembly gate
+
+```sh
+python3 verification/asm/cancel_gate.py x86_64 target/velc/libvelc.a --z3 "$VERUS_DIR/z3"
+python3 verification/asm/cancel_gate.py aarch64 "$SDK/lib/libc.a" --z3 "$VERUS/z3"
+```
+
+`__velc_cp_gate` is in `crates/velc-thread/src/gate_{x86_64,aarch64}.S`.
+The comparison is with musl 1.2.6 `src/thread/{x86_64,aarch64}/syscall_cp.s`.
+The names differ (`__cp_*`, `__syscall_cp_asm`, `__cancel` in musl).
+
+| x86-64 musl | x86-64 velc | Contract effect |
+|---|---|---|
+| `mov (%rdi),%eax` | same | read pending word |
+| `test %eax,%eax` | same | flags, including zero flag, from pending word |
+| `jnz __cp_cancel` | `jnz __velc_cp_cancel` | nonzero takes the cancellation tail |
+| `mov %rdi,%r11` | absent | velc needs no copy of pending pointer |
+| `mov %rsi,%rax` | same | kernel number |
+| `mov %rdx,%rdi` | same | kernel argument 1 |
+| `mov %rcx,%rsi` | same | kernel argument 2 |
+| `mov %r8,%rdx` | same | kernel argument 3 |
+| `mov %r9,%r10` | same | kernel argument 4 |
+| `mov 8(%rsp),%r8` | same | kernel argument 5 |
+| `mov 16(%rsp),%r9` | same | kernel argument 6 |
+| `mov %r11,8(%rsp)` | absent | velc does not write the caller's argument slot |
+| `syscall` | same | end label is at its successor |
+| `ret` | same | keep the result and return to original caller |
+| `jmp __cancel` | `jmp __velc_cancel` | tail transfer, with the original return slot |
+
+| AArch64 musl | AArch64 velc | Contract effect |
+|---|---|---|
+| `ldr w0,[x0]` | same | read pending word |
+| `cbnz w0,__cp_cancel` | `cbnz w0,__velc_cp_cancel` | nonzero takes cancellation tail, without changing NZCV |
+| `mov x8,x1` | same | kernel number |
+| `mov x0,x2` | same | kernel argument 1 |
+| `mov x1,x3` | same | kernel argument 2 |
+| `mov x2,x4` | same | kernel argument 3 |
+| `mov x3,x5` | same | kernel argument 4 |
+| `mov x4,x6` | same | kernel argument 5 |
+| `mov x5,x7` | same | kernel argument 6 |
+| `svc 0` | same | end label is at its successor |
+| `ret` | same | keep the result and return through x30 |
+| `b __cancel` | `b __velc_cancel` | tail transfer, with original x30 |
+
+Exactly 43 x86-64 or 48 AArch64 bytes in the archive. The decoder models the
+pending-word branch and syscall argument moves for every pending value and
+all seven 64-bit input words. The ELF check binds the two branch relocations
+and the three labels to the instructions; it does not attempt to prove a
+linker, or check the linked gate in the DSO. For any relative PC in the input
+domain, the cancellation window begins at the pending load and ends
+*before* the return at the syscall's successor; redirecting to the cancel
+label lands at the tail branch. The decoder's whitelist leaves all
+callee-saved registers, SP and its alignment unchanged at either transfer.
+On AArch64 it leaves NZCV unchanged up to SVC. On x86-64 TEST changes
+arithmetic flags, not DF, and the kernel-entry instruction may clobber
+RCX/R11. The gate itself makes no memory writes. Reads are the pending word,
+x86-64's two incoming stack arguments, and its return slot when returning.
+The caller and Linux provide access to those locations (and the syscall's
+own buffers). The check does not prove signal delivery, the signal handler's
+compiled frame access, restart semantics, the separate cancellation restorer,
+or effects of `__velc_cancel`. It does not establish S3 of `docs/assumptions.md`.
+
+Wrong versions reverse the pending branch, pass the wrong syscall argument,
+or move the end label one instruction later (each SAT). A wrong relocation
+and a changed branch byte sequence also fail the structural and hash gates,
+respectively.
+
 ## `rt_sigreturn` on x86-64 and AArch64
 
 ```sh

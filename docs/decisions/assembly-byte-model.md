@@ -36,5 +36,8 @@ Evidence: `aacdb41a4a2ad81c632374149bfbbff560287a84d5af4c434ea6d5ae45e7aea8`
 contains the source and controls in [`verification/asm`](../../verification/asm).
 Public work run [52848999125](https://github.com/mkusaka/velc/actions/runs/52848999125)
 checked the x86-64 archive and DSO for all four rustc build profiles in
-0.07–0.08 s per pair. The comparison and exact scope are in
-[the machine-code readme](../../verification/asm/README.md).
+0.07–0.08 s per pair. The AArch64 job of
+[52848602379](https://github.com/mkusaka/velc/actions/runs/52848602379) checked
+its archive/DSO pair in 0.23 s. The existing tool bundle reported Z3 4.16.0
+on both architectures in [52849476077](https://github.com/mkusaka/velc/actions/runs/52849476077).
+The comparison and exact scope are in [the machine-code readme](../../verification/asm/README.md).
