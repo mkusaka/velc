@@ -3444,8 +3444,8 @@ strsignal	aarch64	makeshim	code	-	__velc_lctrans
 strsignal	x86_64	makeshim	code	-	__velc_lctrans
 strspn	aarch64	core	code	-	-
 strspn	x86_64	core	code	-	-
-strstr	aarch64	core	code	-	velc::strings::verified_find::short_string
-strstr	x86_64	core	code	-	velc::strings::verified_find::short_string
+strstr	aarch64	core	code	-	velc::strings::verified_find::long_string
+strstr	x86_64	core	code	-	velc::strings::verified_find::long_string
 strtod	aarch64	strtod	code	-	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::text
 strtod	x86_64	strtod	code	-	velc_strtod::float_parse::convert
 strtod_l	aarch64	strtod	code	__strtod_l	<velc_strtod::soft::Q>::narrow velc_strtod::floatscan::text
