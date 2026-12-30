@@ -2491,7 +2491,7 @@ crates/velc-stdio/src/streams.rs:setbuf:unsafe-block:5b5961af7e	5079fd3d5f	D	bou
 crates/velc-stdio/src/streams.rs:__velc_raw_fileno:unsafe-block:ec43320a66	efbac4c914	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fileno:unsafe-block:e459827b11	60e7bf9674	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fileno:unsafe-block:6a52a81afa	60e7bf9674	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:__velc_raw_fputs:unsafe-block:99dbdb0613	08a5daa7bd	C1+D	boundary: C caller and exclusive stream access; B2 and B8 of docs/assumptions.md	stream data		high	reading	the live FILE and a readable string outside its buffer
+crates/velc-stdio/src/streams.rs:__velc_raw_fputs:unsafe-block:99dbdb0613	91f08a34d8	C1+D	boundary: C caller and exclusive stream access; B2 and B8 of docs/assumptions.md	stream data		high	reading	the live FILE and a readable string outside its buffer
 crates/velc-stdio/src/reads.rs:Stream::put_string:unsafe-block:d91f58ce9f	4fd4ec9fbe	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the string is readable through its first zero
 crates/velc-stdio/src/reads.rs:Stream::put_string:unsafe-block:dbe45f3306	4fd4ec9fbe	D	boundary: C caller; B2 of docs/assumptions.md	stream data		high	reading	the measured bytes do not overlap the stream buffer
 crates/velc-stdio/src/streams.rs:put_byte:unsafe-block:9fbb503f8a	dc91a4ddf1	C1	boundary: exclusive stream access; B8 of docs/assumptions.md	stream data		high	reading	the stream is held until the byte has been handled
