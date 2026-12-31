@@ -103,6 +103,7 @@ PY
     fi
     cat wrong.log
     line=$(awk '/have lo : b.val < 192 := by scalar_tac/ {print NR}' Check.lean)
+    [[ $line =~ ^[0-9]+$ ]]
     grep -Eq "Check\.lean:$line:[0-9]+: error: scalar_tac failed to prove" wrong.log
     echo 'PASS source and Lean refused the changed DNS pointer threshold'
     exit
