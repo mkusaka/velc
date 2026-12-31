@@ -96,13 +96,20 @@ unsafe extern "C" fn __fbufsize(p: *const u8, Tracked(buffer): Tracked<&PointsTo
 {
     borrow_buffer(p, Tracked(buffer)).capacity()
 }
+
+/// # Safety
+/// Borrow the initialized buffer metadata of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __fpending(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: usize)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures r == buffer.value()@.pending.len(),
+{
+    borrow_buffer(p, Tracked(buffer)).pending()
+}
 }
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __fpending(p: *const c_void) -> usize {
-    unsafe { file(p) }.pending()
-}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __freadahead(p: *const c_void) -> usize {
     unsafe { file(p) }.unread()

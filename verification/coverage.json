@@ -9203,7 +9203,6 @@
   },
   {
     "symbols": [
-      "__fpending",
       "__fseterr",
       "__fpurge",
       "fpurge",
@@ -9223,6 +9222,14 @@
     "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
     "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
     "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
+    "symbols": ["__fpending"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fpending", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::pending"],
+    "property": "Returns the number of buffered output bytes that have not been sent, without accessing those bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not predict whether those bytes will be sent successfully."
   },
   {
     "symbols": ["__fbufsize"],
