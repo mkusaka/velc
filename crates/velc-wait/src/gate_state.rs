@@ -152,6 +152,7 @@ pub proof fn on_exit(tracked s: &mut GateState, tracked share: Share, tracked co
         GateRule::inv(k, *final(s)), out.id() == share.id(),
         out.has(k.lock.book, if (k.lock.view)(before.lock.word.value()) == awaited() { shared::owing() } else { nothing() }),
 {
+    hide(super::proof::history::history);
     s.content = Some(At::record_release(content, eyes, s.lock.word));
     shared::on_release(&mut s.lock, share, k.lock, before.lock)
 }
