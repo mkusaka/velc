@@ -21,12 +21,9 @@ failed to derive the two always-predicates in the good case
 Using the established parking pattern and deriving both predicates from
 quiet steps passed 16 items and all five controls in 37 seconds
 ([52865514657](https://github.com/mkusaka/velc/actions/runs/52865514657)).
-The native trust inventory rejected a duplicate standalone wake contract
-([52865514421](https://github.com/mkusaka/velc/actions/runs/52865514421)).
-Reuse the existing kernel-wake macro contract for the raw address instead.
-The first replay of that wrapper rejected a private `open spec` declaration
-([52866157124](https://github.com/mkusaka/velc/actions/runs/52866157124));
-its address-name helper only needs a local spec. The full temporal suite
+Reused the kernel-wake macro after the trust audit rejected a duplicate
+([52865514421](https://github.com/mkusaka/velc/actions/runs/52865514421)); the
+raw-address helper needs only a local spec ([52866157124](https://github.com/mkusaka/velc/actions/runs/52866157124)). The full temporal suite
 passed nine models and 40 controls in 87 seconds on four workers
 ([52866156435](https://github.com/mkusaka/velc/actions/runs/52866156435)).
 Native parity first matched the bytes but failed the linker inventory
@@ -38,8 +35,12 @@ The review repaired Loom's macro lookup, named return and destroy control.
 The three barrier cases and five controls passed in 40 seconds
 ([x86-64](https://github.com/mkusaka/velc/actions/runs/52874254084));
 the [AArch64 replay](https://github.com/mkusaka/velc/actions/runs/52873193956) also passed. The preemption bounds are 4, 2 and 4 for `barrier2`, `barrier3` and `unmap2`.
-The atomic inventory retains both Acquire load sites (rustc and Verus).
-The pin must be a separate tracked argument: bundling it with the address changed AArch64's object ([52874566456](https://github.com/mkusaka/velc/actions/runs/52874566456)).
+The atomic inventory retains both Acquire loads; the contract check refuses an offset wake address.
+Pass the pin separately from the raw address. The first two variants failed
+AArch64 parity ([tuple](https://github.com/mkusaka/velc/actions/runs/52874566456),
+[separate](https://github.com/mkusaka/velc/actions/runs/52876313559)); computing
+the single-party guard without the futex route restored identical objects
+on both targets ([52877383359](https://github.com/mkusaka/velc/actions/runs/52877383359)).
 
 ## Scope and comparison
 
@@ -54,7 +55,6 @@ further wait; the shared VM wait is not proved. There is no trace bound.
 
 musl 1.2.6's private destroy returns without waiting; the serial return
 of its private barrier waits for everyone to leave its stack instance.
-Shared destroy waits for the lock count to drain if needed (the last
-decrement wakes it) and always calls `__vm_wait`. A missing participant can keep the round
-from filling in either library. Overlapping VM pins can delay a zero of the
-VM count, independently of the zero read on the barrier.
+Shared destroy waits for the lock count to drain if needed and always calls
+`__vm_wait`. A missing participant can prevent a fill in either library.
+Overlapping VM pins can delay VM-count zero independently of the barrier read.

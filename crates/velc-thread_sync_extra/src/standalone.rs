@@ -1207,12 +1207,13 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
     requires turns(b, rounds, inv), holds(share, inv, nothing()), calls(call), moored(*old(eyes)),
     ensures moored(*final(eyes)), r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
 {
-    // Before the route, so that both compilers make the same code.
+    // Decide the single-party path before computing the futex operation.
     let word = b.limit_minus_one;
-    if barrier_route(word).0 == 0 {
+    let limit = word % 0x8000_0000;
+    if limit == 0 {
         return (true, Tracked(share));
     }
-    let (limit, op) = barrier_route(word);
+    let (_, op) = barrier_route(word);
     let ghost (k, me) = (rounds.constant(), share.id());
     let tracked mut mine = Some(share);
     let tracked mut desk = None;

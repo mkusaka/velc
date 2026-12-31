@@ -14,8 +14,8 @@ check!(extra_objects, 5000, |d| {
     ensure!(core::ptr::from_ref(live_once(p.cast()).0) == p.cast_const().cast());
     ensure!(core::ptr::from_ref(live_spin(p.cast()).0) == p.cast_const().cast());
     let (b, ..) = live_barrier(p.cast());
-    ensure!(core::ptr::from_ref(b) == p.cast_const().cast() && name_of(&b.gate) == p.cast_const().cast());
     ensure!(name_of(&b.leaving).addr() == p.addr() + core::mem::offset_of!(Barrier, leaving));
+    ensure!(core::ptr::from_ref(b) == p.cast_const().cast() && name_of(&b.gate) == p.cast_const().cast());
     // The word is another one, so nobody sleeps; nobody sleeps there to be woken.
     let now = b.gate.load(core::sync::atomic::Ordering::Relaxed);
     let op = d.pick(&[0, 128]);

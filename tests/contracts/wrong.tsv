@@ -9,6 +9,7 @@ velc-base/copy_into	crates/velc-base/src/caller.rs	to.add(k), from.len())	to.add
 velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_sub(2, order)	both
 velc-lock/signed_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both
 velc-lock/unsigned_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both
+thread_sync_extra/extra_objects	crates/velc-thread_sync_extra/src/standalone.rs	{\n    a.as_ptr()\n}\n\n/// The phase word	{\n    a.as_ptr().wrapping_add(1)\n}\n\n/// The phase word	both
 glob/glob_status	crates/velc-glob/src/system.rs	unsafe {lstat(path.start(),&mut s)==0}	unsafe {stat(path.start(),&mut s)==0}	both
 resolver/expanded_name	crates/velc-resolver/src/name.rs	range.start.add(at), to.	range.start, to.	both
 procfd/descriptor_facts	crates/velc-procfd/src/standalone.rs	Some((a.dev,a.ino,b.dev,b.ino))	Some((a.dev,a.ino,b.dev,a.ino))	both
