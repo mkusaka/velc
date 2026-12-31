@@ -1,6 +1,27 @@
 //! Queries of a stream and direct access to its buffer. As in the reference
 //! only fgetln locks: the caller serializes the others.
 use super::*;
+use vstd::raw_ptr::{PointsTo, ptr_ref};
+
+verus! {
+const FLAG_OFFSET: usize = 16;
+const NO_READ: u32 = 4;
+
+spec fn field_at<T>(p: *const u8, off: usize, field: &PointsTo<T>) -> bool {
+    p@.addr + off <= usize::MAX && field.is_init() &&
+        field.ptr() == p.with_addr((p@.addr + off) as usize) as *mut T
+}
+
+#[inline(always)]
+fn read_field<T: Copy>(p: *const u8, off: usize, Tracked(field): Tracked<&PointsTo<T>>) -> (r: T)
+    requires field_at(p, off, field),
+    ensures r == field.value(),
+{
+    *ptr_ref(p.with_addr(p.addr() + off) as *const T, Tracked(field))
+}
+}
+const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags) && NO_READ == F_NORD);
+const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __freading(p: *const c_void) -> i32 {
@@ -12,9 +33,18 @@ unsafe extern "C" fn __fwriting(p: *const c_void) -> i32 {
     let f = unsafe { file(p) };
     i32::from(f.has(F_NORD) || f.writes())
 }
+verus! {
+/// # Safety
+/// Borrow only the aligned initialized flags word of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __freadable(p: *const c_void) -> i32 {
-    i32::from(!unsafe { file(p) }.has(F_NORD))
+unsafe extern "C" fn __freadable(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>) -> (r: i32)
+    requires field_at(p, FLAG_OFFSET, flags),
+    ensures r == if flags.value() & NO_READ == 0 { 1i32 } else { 0i32 },
+{
+    (read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32) as i32
+}
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fwritable(p: *const c_void) -> i32 {
@@ -64,9 +94,15 @@ unsafe extern "C" fn __fpurge(p: *const c_void) -> i32 {
     0
 }
 core::arch::global_asm!(".weak fpurge", ".set fpurge,__fpurge");
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-extern "C" fn __fsetlocking(_stream: *const c_void, _mode: i32) -> i32 {
+pub extern "C" fn __fsetlocking(_stream: *const u8, _mode: i32) -> (r: i32)
+    ensures r == 0,
+{
+    // As in pinned musl, this compatibility entry does not change locking.
     0
+}
 }
 #[unsafe(no_mangle)]
 extern "C" fn _flushlbf() {

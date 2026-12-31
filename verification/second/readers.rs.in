@@ -1,0 +1,40 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+#[prusti_contracts::requires(i < p.len())]
+#[prusti_contracts::ensures(result == p[i])]
+// shipped observed
+
+// Musl pat_next and POSIX fnmatch: inside a class, collating symbol, or
+// equivalence expression, look for the marker followed by ']'. The C caller
+// has already dropped the terminal NUL from the byte slice.
+#[prusti_contracts::requires(start <= p.len())]
+#[prusti_contracts::ensures(start <= result && result <= p.len())]
+#[prusti_contracts::ensures(result < p.len() ==> p.len()-result >= 2 && p[result] == k && p[result+1] == b']')]
+#[prusti_contracts::ensures(forall(|q: usize| start <= q && q < result && q < p.len() && p.len()-q >= 2 ==> !(p[q] == k && p[q+1] == b']')))]
+// shipped find_closing
+
+// Musl's getname/getoff inspect the next byte or reach the terminating NUL;
+// optional punctuation is consumed only when a byte remains in this model.
+#[prusti_contracts::ensures(result == if i < s.len() { s[i] } else { 0 })]
+// shipped peek
+
+#[prusti_contracts::requires(i <= s.len())]
+#[prusti_contracts::ensures(result == if i == s.len() { s.len() } else { i+1 })]
+// shipped skip
+
+// RFC 9636 section 3.2: one unsigned type-index octet per transition,
+// following the transition times. The table geometry is a premise, not proved here.
+// shipped Layout
+#[prusti_contracts::requires(k < l.events && l.ids0 as u128 + l.events as u128 <= b.len() as u128)]
+#[prusti_contracts::ensures(result == b[l.ids0+k] as usize)]
+// shipped event_kind
+
+// Musl catopen uses the byte count in the header after the 20-byte prefix.
+#[prusti_contracts::ensures(result == (n as u128 == body as u128 + 20))]
+// shipped header_size
+
+// Musl catgets searches 12-byte set/message entries. Count zero and exact
+// fits are allowed, but an empty table still starts within the mapping.
+#[prusti_contracts::ensures(result == (start as u128 + 12 * count as u128 <= n as u128))]
+// shipped records

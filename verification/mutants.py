@@ -210,6 +210,8 @@ ROWS = [
 {
     live_marked(a)
 }"""),
+    ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
+    ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()),
 {
@@ -1919,6 +1921,7 @@ ROWS = [
     ("wctype", "fnlocale.rs", "special", "== b']' { return Some((k, j)); }", "== b'[' { return Some((k, j)); }"),
     ("wctype", "fnlocale.rs", "set_end", "i == 1 && kind == b':'", "i == 1 && kind == b'.'"),
     ("wctype", "fnlocale.rs", "set_end", "} else {\n            i += 1;\n        }", "} else {\n            i += 0;\n        }"),
+    ("velc-c", "stdlib.rs", "rand", "rng::rand(velc_lock::threads::MODE.threaded())", "!rng::rand(velc_lock::threads::MODE.threaded())"),
     ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
     ("velc-misc", "subopt.rs", "match_key", "b.char_at(m)==61", "b.char_at(m)==44"),
     ("velc-misc", "subopt.rs", "getsubopt", "if found {", "if !found {"),
@@ -2868,6 +2871,8 @@ spec"""),
     ("net_unit", "ip.rs", "write_text", "            to.set(n,0);\n            true", "            to.set(n+1,0);\n            true"),
     ("net_unit", "ip.rs", "read_address", "Room::new(dst,16)", "Room::new(dst,15)"),
     ("net_unit", "query.rs", "question", "else {dest.len() as i32}", "else {dest.len() as i32+1}"),
+    ("mb", "locale_ext.rs", "const", "decimal_point: &[b'.', 0]", "decimal_point: &[b',', 0]"),
+    ("mb", "locale_ext.rs", "const", "flags: C_POSIX_FLAGS }", "flags: [C_POSIX_FLAGS[0] - 1; 14] }"),
     ("mb", "uchar.rs", "save_high", "Some((c as u32-0xd7c0)*1024)", "Some((c as u32-0xd7c0)*1023)"),
     ("mb", "lib.rs", "length_tag", "{0x030c0000} else", "{0x03000000} else"),
     # A byte behind the bound or the zero, a character behind the room, and wrong counts.
@@ -3272,6 +3277,7 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),
     ("strtod", "lib.rs", "scale_coefficient", "let sticky=more || (i!=0 && cut_words(d,skipped).1);", "let sticky=more;"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
