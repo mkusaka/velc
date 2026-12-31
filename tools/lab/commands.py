@@ -34,6 +34,8 @@ def run(c):
         r = subprocess.run(["bash", "-euo", "pipefail", "-c", c], cwd=tree, capture_output=True, text=True, errors="replace",
                            stdin=subprocess.DEVNULL, timeout=float(os.environ.get("LIMIT", 600)))
         code, tail = r.returncode, (r.stdout[-1500:] + r.stderr[-2500:])
+        if c == 'bash tests/strtod/paired.sh':
+            print(r.stdout, flush=True)
         same = [x for x in r.stdout.splitlines() if x.startswith("same failure as musl:")]
         # What a command that passes left out must be seen.
         left = [x for x in r.stdout.splitlines() if x.startswith("not run ")]
