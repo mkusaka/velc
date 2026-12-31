@@ -276,10 +276,10 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share)
         }
         if waiting {
             if s == 1 {
-                let tracked mut transfer = Transfer::<()>::prepare(None);
+                let tracked mut transfer = Transfer::<Storage>::prepare(None);
                 open_atomic_invariant!(inv => c => {
                     let ghost before = c;
-                    let _set = unsigned::exchange::<()>(a, 1, 3, Relaxed, Tracked(&mut c.word), Tracked(&mut transfer));
+                    let _set = unsigned::exchange(a, 1, 3, Relaxed, Tracked(&mut c.word), Tracked(&mut transfer));
                     proof {
                         if _set is Ok {
                             mine = on_announce(&mut c, mine, inv.constant(), before);
@@ -289,11 +289,11 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share)
             }
             let _ = wait_in_crowd(a, 128, 3, core::ptr::null::<u8>(), Tracked(inv));
         } else if s == 0 {
-            let tracked mut transfer = Transfer::<()>::prepare(None);
+            let tracked mut transfer = Transfer::<Storage>::prepare(None);
             let got;
             open_atomic_invariant!(inv => c => {
                 let ghost before = c;
-                got = unsigned::exchange::<()>(a, 0, 1, Acquire, Tracked(&mut c.word), Tracked(&mut transfer));
+                got = unsigned::exchange(a, 0, 1, Acquire, Tracked(&mut c.word), Tracked(&mut transfer));
                 proof {
                     if got is Ok {
                         mine = on_enter(&mut c, mine, inv.constant(), before, true);
@@ -329,11 +329,11 @@ fn leave_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd
     let tracked mut share = share;
     let tracked past;
     let new = once_restore(completed);
-    let tracked mut transfer = Transfer::<()>::prepare(None);
+    let tracked mut transfer = Transfer::<Storage>::prepare(None);
     let old;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
-        old = unsigned::swap::<()>(a, new, Release, Tracked(&mut c.word), Tracked(&mut transfer));
+        old = unsigned::swap(a, new, Release, Tracked(&mut c.word), Tracked(&mut transfer));
         proof {
             share = on_exit(&mut c, share, inv.constant(), before, true);
             past = recall(&c, inv.constant(), new as int);

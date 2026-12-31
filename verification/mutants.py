@@ -704,8 +704,8 @@ ROWS = [
     ("wait", "normal.rs", None, "", """fn wrap(a: &AtomicU32, Tracked(p): Tracked<&mut Permission>, Tracked(eyes): Tracked<&mut Eyes>)
     requires old(p).id() == unsigned::id(a),
 {
-    let tracked mut transfer = super::proof::view::Transfer::<()>::prepare(None);
-    unsigned::swap::<()>(a, 0xffff_ffff, SeqCst, Tracked(p), Tracked(&mut transfer));
+    let tracked mut transfer = super::proof::view::Transfer::<super::proof::Storage>::prepare(None);
+    unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p), Tracked(&mut transfer));
     add_one(a, Tracked(p), Tracked(eyes));
 }"""),
     ("wait", "normal.rs", "count_in", "        proof { on_come(&c, &mut who, inv.constant()); }\n", ""),

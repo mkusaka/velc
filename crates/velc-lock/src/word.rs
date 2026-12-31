@@ -24,7 +24,7 @@ use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use vstd::prelude::*;
 
 macro_rules! word {
-    ($module:ident, $atomic:ident, $value:ident $(; $resource:ident, $transfer:ident)?) => {
+    ($module:ident, $atomic:ident, $value:ident; $resource:ty $(, $param:ident)?) => {
         pub mod $module {
             use super::*;
             #[allow(unused_imports)]
@@ -40,15 +40,15 @@ macro_rules! word {
             #[verifier::external_body]
             #[verifier::atomic]
             #[inline(always)]
-            pub fn exchange $(<$resource>)?(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>
-                $(, Tracked($transfer): Tracked<&mut Transfer<$resource>>)?) -> (r: Result<$value, $value>)
+            pub fn exchange $(<$param>)?(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+                Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: Result<$value, $value>)
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(),
                     r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int) && noted(*old(p), *final(p), order),
                     r is Err ==> *final(p) == *old(p) && r->Err_0 != from,
-                    $(r is Ok ==> transferred(*old($transfer), *final($transfer), *old(p), *final(p), order),
-                      r is Err ==> *final($transfer) == *old($transfer),)?
+                    r is Ok ==> transferred(*old(transfer), *final(transfer), *old(p), *final(p), order),
+                    r is Err ==> *final(transfer) == *old(transfer),
                 opens_invariants none
                 no_unwind
             {
@@ -75,13 +75,13 @@ macro_rules! word {
             #[verifier::external_body]
             #[verifier::atomic]
             #[inline(always)]
-            pub fn swap $(<$resource>)?(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>
-                $(, Tracked($transfer): Tracked<&mut Transfer<$resource>>)?) -> (r: $value)
+            pub fn swap $(<$param>)?(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+                Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: $value)
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
                     noted(*old(p), *final(p), order),
-                    $(transferred(*old($transfer), *final($transfer), *old(p), *final(p), order),)?
+                    transferred(*old(transfer), *final(transfer), *old(p), *final(p), order),
                 opens_invariants none
                 no_unwind
             {
@@ -123,8 +123,8 @@ macro_rules! word {
         }
     };
 }
-word!(signed, AtomicI32, i32; R, transfer);
-word!(unsigned, AtomicU32, u32; R, transfer);
+word!(signed, AtomicI32, i32; R, R);
+word!(unsigned, AtomicU32, u32; super::super::Storage);
 
 verus! {
 
