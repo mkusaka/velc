@@ -14,7 +14,11 @@ The bounded binary80 reader builds the first 16 significant hex digits
 in one word. `hex_word` proves the exact append for a prefix below 2^60
 and a digit below 16. The parser, outside this proof, counts significant
 digits rather than bytes. Starting with digit 17 it uses the limb loop;
-the 300-digit limit and the discarded tail are unchanged.
+the 300-digit limit and the discarded tail are unchanged. For the bounded
+coefficient, the cursor after the radix point gives the fractional count
+when the digits end. Advancing the end by one has the same checked
+wrapping effect as the per-digit counter; counting the point fails the
+contract.
 
 Dropping lower-word sticky contribution was accepted by the former
 unchecked implementation and is rejected by the actual new postcondition.

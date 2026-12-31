@@ -2458,6 +2458,19 @@ fn lexer_fraction_digit(fraction:i64,after_radix:bool)->(r:i64)
     if after_radix { fraction.wrapping_add(1) } else { fraction }
 }
 
+// The bounded reader keeps the cursor just after the dot, or zero if absent.
+#[inline(always)]
+fn lexer_fraction_from_cursor(end:usize,after:usize)->(r:i64)
+    ensures r==if after==0 {0} else {end.wrapping_sub(after) as i64},
+        after!=0 ==> (end.wrapping_add(1).wrapping_sub(after) as i64)==r.wrapping_add(1)
+{
+    if after==0 {return 0;}
+    let fraction=end.wrapping_sub(after) as i64;
+    assert((end.wrapping_add(1).wrapping_sub(after) as i64)==fraction.wrapping_add(1))
+        by(bit_vector) requires fraction==end.wrapping_sub(after) as i64;
+    fraction
+}
+
 // Both mantissa paths select the current cursor at the first retained
 // nonzero digit. This is a transition contract, not a proof about raw
 // input reads or the generic mantissa loop as a whole.
@@ -3537,6 +3550,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     let mut decimal = false;
     let mut got = false;
     let mut fraction = 0i64;
+    let mut after = 0;
     let mut kept = 0;
     let mut removed = 0i64;
     let mut sticky = false;
@@ -3558,13 +3572,18 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
             if c == b'.' && !decimal {
                 decimal = true;
                 p += 1;
+                if !BUILD_DECIMAL {
+                    after = p;
+                }
                 continue;
             }
             if d >= base {
                 break;
             }
             got = true;
-            fraction = lexer_fraction_digit(fraction, decimal);
+            if BUILD_DECIMAL {
+                fraction = lexer_fraction_digit(fraction, decimal);
+            }
             if kept != 0 || d != 0 {
                 if kept < max {
                     if kept == 0 {
@@ -3592,6 +3611,9 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                 }
             }
             p += 1;
+        }
+        if !BUILD_DECIMAL {
+            fraction = lexer_fraction_from_cursor(p, after);
         }
     }
     if !got {
