@@ -18,7 +18,7 @@ case $scope in
         module=SecondMarker
         input=$tmp/rust/src/lib.rs
         ;;
-    dns-name|dns-exact|dns-record-translate)
+    dns-name|dns-exact|dns-record-translate|dns-record-lean)
         shipped=../../crates/velc-net_unit/src/wire_names.rs
         items=(octets skip)
         crate=dns_name
@@ -57,7 +57,7 @@ case $scope in
 esac
 "$exporter" "$shipped" "${items[@]}" > "$tmp/original.rs"
 printf '#![no_std]\n#![forbid(unsafe_code)]\n' > "$tmp/rust/src/lib.rs"
-if [[ $scope == dns-name || $scope == dns-exact || $scope == dns-record-translate ]]; then
+if [[ $module == DnsName ]]; then
     printf 'mod wire_names;\n' >> "$tmp/rust/src/lib.rs"
 fi
 if [[ $scope == scanf-translate ]]; then
@@ -75,7 +75,7 @@ else
 fi
 "$exporter" "$input" "${items[@]}" > "$tmp/input.rs"
 cmp "$tmp/original.rs" "$tmp/input.rs"
-if [[ $scope == dns-record-translate ]]; then
+if [[ $scope == dns-record-* ]]; then
     record_items=(get16 advance header_len record_start next_record skip)
     records=../../crates/velc-net_unit/src/wire_records.rs
     "$exporter" "$records" "${record_items[@]}" > "$tmp/records.rs"
@@ -182,6 +182,38 @@ wrong() {
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate
+if [[ $scope == dns-record-lean ]]; then
+    cat "$here/dns-name.lean" "$here/dns-name-grammar.lean" "$here/dns-records.lean" > Check.lean
+    prove "$tmp/Check.lean" | tee axioms.log
+    for theorem in name_exact read_network_pair read_length advance_exact header_extent payload_extent; do
+        grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+    done
+    python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/wire.rs')
+s = p.read_text()
+assert s.count('256*(a as u32)') == 1
+p.write_text(s.replace('256*(a as u32)', '255*(a as u32)'))
+PY
+    "$exporter" "$tmp/rust/src/wire.rs" decode16 > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/wire.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed network word' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    translate
+    if prove "$tmp/Check.lean" > wrong.log 2>&1; then
+        echo 'Lean accepted a changed network word' >&2
+        exit 1
+    fi
+    cat wrong.log
+    line=$(awk '/scalar_tac -- word significance control/ {print NR}' Check.lean)
+    [[ $line =~ ^[0-9]+$ ]]
+    grep -Eq "Check\.lean:$line:[0-9]+: error: scalar_tac failed to prove" wrong.log
+    echo 'PASS source and Lean refused the changed network word significance'
+    exit
+fi
 if [[ $scope == tz-lean-number ]]; then
     cp "$here/tz-number.lean" Check.lean
     prove "$tmp/Check.lean" | tee axioms.log
