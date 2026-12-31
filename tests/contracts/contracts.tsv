@@ -452,7 +452,7 @@ crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	95ebc929f848	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	thread_sync_extra/extra_objects	
-crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	5ee303bed5fc	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-wait/src/cond.rs:store_at	common	ad6e40220042	wait/words_of_a_waiter	
