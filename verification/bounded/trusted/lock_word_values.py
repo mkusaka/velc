@@ -32,7 +32,7 @@ ROWS = {
         "r == before && after == before", "a.load(Ordering::Acquire)", "a.load(Ordering::Acquire) ^ 1"),
     ("velc-lock", "locked", "new"): (
         "requires state.good(),", "!lock.lock.held() && present == value",
-        "UnsafeCell::new(state)", "UnsafeCell::new(unsafe { core::mem::zeroed() })"),
+        "UnsafeCell::new(state)", "UnsafeCell::new({ core::mem::forget(state); unsafe { core::mem::zeroed() } })"),
     ("velc-lock", "vm", "words"): (
         "ensures\n        r.2@.constant() == names(), names().inside == unsigned::id(r.0), names().waiting == unsigned::id(r.1),",
         "core::ptr::eq(one, &WORDS[0]) && core::ptr::eq(two, &WORDS[1]) "
