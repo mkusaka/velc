@@ -1,5 +1,6 @@
 """Public ELF entries and dispatch references for x86-64 memory functions."""
 import hashlib
+import re
 import struct
 
 from elf import (HEADER, MACHINE, SECTION, SEGMENT, SYMBOL, defined_export, extra_index_entry,
@@ -8,15 +9,18 @@ from archive_check import Elf
 
 X86 = MACHINE['x86_64']
 CACHE, DETECT = range(2)
-TARGETS = ((2, '__velc_velc_section_324', b'6memory3raw5LEVEL.0'),
-           (4, '__velc_velc_section_17', b'6memory6detect'))
+TARGETS = ((2, b'6memory3raw5LEVEL.0'), (4, b'6memory6detect'))
+# The archive splitter numbers these aliases, so the number changes with any new section.
+ALIAS = re.compile(r'__velc_velc_section_\d+')
 
 
-def archive(image, symbol, fields):
+def archive(image, symbol, fields, targets=TARGETS):
     files, index = members(image)
-    relevant = [symbol.encode()+b'\0', *(alias.encode()+b'\0' for _, alias, _ in TARGETS if fields)]
-    objects = [Elf(blob, label) for label, blob in files if any(name in blob for name in relevant)]
-    (obj, sym), = [(obj, s) for obj in objects for s in obj.symbols if s.name == symbol and s.shndx]
+
+    def objects(name):
+        return [Elf(blob, label) for label, blob in files if name.encode()+b'\0' in blob]
+
+    (obj, sym), = [(obj, s) for obj in objects(symbol) for s in obj.symbols if s.name == symbol and s.shndx]
     if obj.machine != X86 or sym.type != 2 or sym.bind not in (1, 2) or sym.visibility not in (0, 3):
         raise ValueError(f'not a public x86-64 {symbol} definition')
 
@@ -35,12 +39,16 @@ def archive(image, symbol, fields):
     if len(fixes) != len(fields):
         raise ValueError(f'wrong {symbol} dispatch relocation count')
     for (at, kind, ref, add), (off, which) in zip(fixes, fields, strict=True):
-        expected, alias, suffix = TARGETS[which]
-        if (at, kind, ref.name, add, ref.bind, ref.shndx, ref.visibility) != (off, expected, alias, -4, 1, 0, 2):
+        expected, suffix = targets[which]
+        alias = ref.name
+        if not ALIAS.fullmatch(alias) or (at, kind, add, ref.bind, ref.shndx, ref.visibility) != (off, expected, -4, 1, 0, 2):
             raise ValueError(f'wrong {symbol} dispatch relocation at +{off:#x}')
-        (owner, target), = [(obj, s) for obj in objects for s in obj.symbols if s.name == alias and s.shndx]
+        (owner, target), = [(obj, s) for obj in objects(alias) for s in obj.symbols if s.name == alias and s.shndx]
         indexed(alias, owner.label)
-        named, = [s for s in owner.symbols if s.shndx and s.name.encode().endswith(suffix)]
+        found = [s for s in owner.symbols if s.shndx and s.name.encode().endswith(suffix)]
+        if len(found) != 1:
+            raise ValueError(f'{symbol} archive relocation does not select the named dispatch target')
+        named, = found
         dest = owner.sections[named.shndx]
         if (owner.machine != X86 or target.bind != 1 or target.visibility != 2 or named.bind != 0
                 or (target.shndx, target.value) != (named.shndx, named.value)
@@ -65,7 +73,7 @@ def linked_targets(image):
     pool = image[strings[4]:strings[4]+strings[5]]
     entries = [(pool[n:pool.index(0,n)], info, sh, va, size)
                for n,info,_,sh,va,size in struct.iter_unpack(SYMBOL, image[symtab[4]:symtab[4]+symtab[5]]) if sh]
-    (_, info, sh, va, size), = [r for r in entries if r[0].endswith(TARGETS[CACHE][2])]
+    (_, info, sh, va, size), = [r for r in entries if r[0].endswith(TARGETS[CACHE][1])]
     _, typ, flags, base, offset, length, *_ = sections[sh]
     pos = offset + va - base
     loads = [row for row in segments if row[0] == 1 and row[3] <= va < row[3]+row[6]]
@@ -73,7 +81,7 @@ def linked_targets(image):
             or len(loads) != 1 or not loads[0][1] & 2 or va >= loads[0][3]+loads[0][5]
             or pos != loads[0][2]+va-loads[0][3] or image[pos:pos+1] != b'\xff'):
         raise ValueError('linked cache is not an initialized writable byte')
-    (detect, info, *_), = [r for r in entries if r[0].endswith(TARGETS[DETECT][2])]
+    (detect, info, *_), = [r for r in entries if r[0].endswith(TARGETS[DETECT][1])]
     if info != 2:
         raise ValueError('linked detection helper is not local')
     (_, _, call, _), = function(image, X86, detect)
@@ -126,6 +134,10 @@ def checked_bytes(path, symbol, expected, fields, controls):
             wrong = extra_index_entry(image, symbol)
             refuse(lambda: archive(wrong, symbol, fields),
                    f'archive index does not name only {symbol} in its defining member')
+            if fields:
+                other = tuple((kind, TARGETS[1-which][1]) for which, (kind, _) in enumerate(TARGETS))
+                refuse(lambda: archive(image, symbol, fields, other),
+                       f'{symbol} archive relocation does not select the named dispatch target')
     else:
         code, pc, targets = linked(image, symbol, fields)
         if controls:
