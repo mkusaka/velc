@@ -4086,11 +4086,14 @@
       "stdio::stream_lock::remaining_depth",
       "stdio::stream_lock::owner_id",
       "stdio::stream_lock::mark_waiter",
-      "stdio::stream_lock::wake_needed"
+      "stdio::stream_lock::wake_needed",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::give_back"
     ],
-    "property": "Recursive owner depth transitions, owner decoding, waiter mark and release wake. The nonrecursive blocking path of flockfile uses the shared ticket history: after its last bypass, the named call reaches admission under the lock_calls fairness premises.",
-    "trust": "Live FILE and shared invariant, atomic and futex contracts, valid TID, timely release, wake, woken retry and the named exchange while free without sleepers.",
-    "remaining": "No guarantee of admission under repeated bypass, progress at recursive saturation or after owner death, continuation across fork reset, or cross-stream lock ordering."
+    "property": "Recursive owner depth transitions, owner decoding, waiter mark and release wake. Fresh acquisitions take the exact owner-word publication slot, and the last automatic release deposits it. The nonrecursive blocking path of flockfile uses the shared ticket history: after its last bypass, the named call reaches admission under the lock_calls fairness premises.",
+    "trust": "Initialized live FILE and shared invariant, the C caller's original share and slot across calls, atomic and futex contracts, valid TID, timely release, wake, woken retry and the named exchange while free without sleepers.",
+    "remaining": "No right to raw FILE contents or guarantee of admission under repeated bypass, progress at recursive saturation or after owner death, continuation across fork reset, or cross-stream lock ordering."
   },
   {
     "symbols": [

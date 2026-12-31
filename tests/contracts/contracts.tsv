@@ -172,7 +172,7 @@ crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		it
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	9237ee50d839	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/locked_state	
-crates/velc-lock/src/proof.rs:live_marked	common	ed31b25e52df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/proof.rs:live_marked	common	4f2671237709		ghost: returns the marked word's live invariant with its initial slot; no executable value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	7893dade7622		only ghost state: there is no code
 crates/velc-lock/src/seen.rs:exchange	common	8907c9dce3a1	velc-lock/seen_word	
