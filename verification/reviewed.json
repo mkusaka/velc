@@ -2391,7 +2391,7 @@
     ],
     "external_type": "pub tracked struct Queue",
     "open_loops": 3,
-    "sha256": "a06e27db3778f304402a2786f8d7f4535f8b9b0404c275ff0b96208ccb3353af"
+    "sha256": "94c6baa2658c32c738950788d46c40e4b48cd15404f8fba5889f1c450001cad0"
   },
   "crates/velc-lock/src/guests.rs": {
     "sha256": "5c26e123f9d68010b93b89fba9cff8e6cd83b61d60ae945c19d95eb6d80a965f"
@@ -2425,7 +2425,7 @@
     "external_bodies": [
       "live_marked"
     ],
-    "sha256": "02fac1c1d678506eea77c39e15d525c8cb78ea103dbe46d10b899853e7831481"
+    "sha256": "219f1e626adefe9e5136c04f900007a4437d00b461c028207af8d4d5f1bae674"
   },
   "crates/velc-lock/src/seen.rs": {
     "atomic_steps": [
@@ -2454,7 +2454,7 @@
     "sha256": "12f000545805299b635b72ec846b160d54a6a8f658941dd33809dc2538f38a1f"
   },
   "crates/velc-lock/src/shared.rs": {
-    "sha256": "b2e405695c59efd2084df1480137fd5a1301fd5e93e001797361505166b89750"
+    "sha256": "536e3ccaa34f8d2bb256e02f4813c3f0a67a0b7913595a8a3d1c425f2edae785"
   },
   "crates/velc-lock/src/sleeping.rs": {
     "erased_view_construction_sites": 2,
@@ -2464,7 +2464,7 @@
       "pack",
       "pause"
     ],
-    "sha256": "c356c5382e8159c4a47139130b818b4c1e3c332ebff6b1c2b92db6b74f98085b",
+    "sha256": "dd13099f53713ff8bc5367f287e1adcd72da40a13703fcf136f06184ea7f1de7",
     "termination_not_claimed": [
       "queue"
     ]
@@ -3929,7 +3929,7 @@
       "kernel_tid",
       "leave"
     ],
-    "sha256": "3d0502f2e930172d776fff3656c0ee95cab782fab06a199ad4b15907bfe85eb9",
+    "sha256": "0c8c2149238a77c63cd2c09962d5e52ac995e4541dc4bd81eb465474028ee383",
     "termination_not_claimed": [
       "contend"
     ]
@@ -4389,7 +4389,7 @@
       "pthread_spin_unlock"
     ],
     "open_loops": 1,
-    "sha256": "8d105effb5017935459ced95905c437a87f813f32012a4a6b81c4a7c914c2b12",
+    "sha256": "a7dd43bd7cbb5b063ef163c6faf7b9e4e53009f0fe250560e0a45ef8a278a3a5",
     "termination_not_claimed": [
       "await_turn",
       "begin_once",
@@ -4482,7 +4482,7 @@
     "prophetic": [
       "fixed"
     ],
-    "sha256": "6556baafe7219e321ab9f9973ff915a611ccee47a58cba25d988347f270ca018"
+    "sha256": "eeb79768ca3ffd2e4259b3862736d4185e09b1042b4773a7b21181b74c8704f6"
   },
   "crates/velc-wait/src/gate_state.rs": {
     "sha256": "760cd35a05d8ff103ddfc440fe30def58faec4e78ae94dcea9bfda91ad3a713f"
@@ -9773,7 +9773,7 @@
     "sha256": "4327158b5df84178d1a2df05f3ebeb341613b7e97fcefcadc54ad411d445067a"
   },
   "verification/mutants.py": {
-    "sha256": "092020154e5da65a785976e3a4f347c8d6462419f1291563253d6fd6c908b8e4"
+    "sha256": "94705fe3d6ef4430ef46d7286c11447f4afd8d071a57c90b0183aacf3edf656d"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
@@ -9788,7 +9788,7 @@
     "sha256": "285116e171c982c3c02fe010fce0be7b60445e1428dfbec1a3a8ddfc8c0d28ee"
   },
   "verification/orders.py": {
-    "sha256": "37c650748a4ed7362237dbfcfbdd686a69c2444ccf650c6da3dabd39601e1037"
+    "sha256": "65d611c2cc309461364c5a2cb6558ab0bb9f31fc77dc474239f73bcb79346cfb"
   },
   "verification/orders/Cargo.lock": {
     "sha256": "cfc4c907e22478e0799de5a865ee71f25c776d7ada367d8b282395a14b1f63f2"
