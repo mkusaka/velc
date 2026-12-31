@@ -124,6 +124,7 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
     ensures r@.0.id() == share.id(), signed_has(r@.0, inv, owner()), ready(r@.1, inv),
 {
     let tracked mut mine = share;
+    hide(proof::history::history);
     let tracked mut call = Some(call);
     let mut spins = SPINS;
     while spins != 0
@@ -163,6 +164,7 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
             }
         });
         if old == FREE {
+            assert(old == FREE);
             return Tracked((mine, right.tracked_unwrap()));
         }
         let (_, Tracked(after)) = park(a, 128, AWAITED, core::ptr::null::<u8>(), Tracked(inv), Tracked(mine));
@@ -191,6 +193,7 @@ fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(held): Track
     requires of_signed(a, inv), signed_has(held.0, inv, owner()), ready(held.1, inv),
     ensures r@.id() == held.0.id(), signed_has(r@, inv, nothing()),
 {
+    hide(proof::history::history);
     let tracked (mut share, right) = held;
     let tracked mut transfer = Transfer::prepare(Some(right));
     let old;

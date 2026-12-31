@@ -165,6 +165,7 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, befo
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Room { v: owned(), held: a.held + 1, taken: a.taken + 1, ..a };
+    assert(next.asleep == a.asleep) by (compute_only);
     assert(take_step(a, next));
     advance(s, share, done, k, nothing(), owner(), Counts { held: t.held + 1, ..t }, next)
 }
