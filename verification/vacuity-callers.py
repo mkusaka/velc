@@ -99,7 +99,7 @@ def check(root, source, verus, opts, text, selector, dest, module='', failure=No
         errors = [e for s in run.stderr.splitlines() if s.startswith('{')
                   if (e := json.loads(s)).get('level') == 'error' and e.get('spans')]
         if not (run.returncode and v['errors'] and errors and all(e['message'] == message and any(
-            s['is_primary'] and s['file_name'] == str(source) and s['line_start'] == line
+            s['is_primary'] and os.path.normpath(s['file_name']) == str(source) and s['line_start'] == line
             for s in e['spans']) for e in errors)):
             raise ValueError(f'{dest.name}: {message} not at expected span: {run.stderr[-2000:]}')
 

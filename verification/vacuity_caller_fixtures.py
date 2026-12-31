@@ -1,9 +1,12 @@
 """Tracked storage and scalar fixtures for the remaining vacuity witness gaps."""
 
 
-def cell(tag, typ, width, align, offset=0, extent=None):
+def cell(tag, typ, width, align, offset=0, extent=None, backing=None):
     extent = width if extent is None else extent
-    source = f'''    let ({tag}_base, Tracked({tag}_raw), Tracked({tag}_free)) = vstd::raw_ptr::allocate({extent}, {align});
+    layout = f'    vstd::layout::layout_for_type_is_valid::<{backing}>();\n' if backing else ''
+    size = f'core::mem::size_of::<{backing}>()' if backing else extent
+    alignment = f'core::mem::align_of::<{backing}>()' if backing else align
+    source = layout + f'''    let ({tag}_base, Tracked({tag}_raw), Tracked({tag}_free)) = vstd::raw_ptr::allocate({size}, {alignment});
     let {tag}_addr = {tag}_base.addr() + {offset};
     let {tag}_ptr = {tag}_base.with_addr({tag}_addr) as *mut {typ};
 '''
@@ -62,7 +65,7 @@ def gaps(arch):
                   '    let tracked mut node_slot = nodes.tracked_remove(node_ptr);\n' + cleanup)
     yield 'search', None, '', 'global layout Node is size == 16, align == 8;', dict((insert, remove))
 
-    words, cleanup = optional('bar', *cell('bar', 'VacuityBarrier', 32, 8))
+    words, cleanup = optional('bar', *cell('bar', 'VacuityBarrier', 32, 8, backing='VacuityBarrierMemory'))
     barrier = make('pthread_barrier_init', words, 'pthread_barrier_init(bar_ptr, None, 1, Tracked(&mut opt))', cleanup,
                    'pthread_barrier_init(core::ptr::null_mut(), None, 1, Tracked(&mut opt))')
     entries = [barrier]
@@ -72,11 +75,14 @@ def gaps(arch):
                             'unsafe { pthread_spin_trylock(spin_ptr) }', cleanup))
     yield ('thread_sync_extra', None, '',
            'type VacuityBarrier = [u32; 8];\nglobal layout VacuityBarrier is size == 32, align == 4;\n'
+           '#[repr(C, align(8))]\nstruct VacuityBarrierMemory { _words: VacuityBarrier }\n'
+           'global layout VacuityBarrierMemory is size == 32, align == 8;\n'
            'global layout AtomicU32 is size == 4, align == 4;', dict(entries))
 
-    tid, untid = cell('tid', 'AtomicI32', 4, 8, 48, 320)
+    tid, untid = cell('tid', 'AtomicI32', 4, 8, 48, 320, backing='Thread')
     out, unout = cell('out', 'i32', 4, 4)
-    yield ('thread_meta', None, '', 'global layout AtomicI32 is size == 4, align == 4;\n'
+    yield ('thread_meta', None, '', 'global layout Thread is size == 320, align == 8;\n'
+           'global layout AtomicI32 is size == 4, align == 4;\n'
            'global layout i32 is size == 4, align == 4;', dict([make('pthread_getcpuclockid', tid + out +
            write('tid', 'AtomicI32::new(1)'),
            'unsafe { pthread_getcpuclockid(tid_base as *const u8, out_ptr, Tracked(&tid_slot), Tracked(&mut out_slot)) }',
