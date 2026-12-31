@@ -207,7 +207,7 @@ crates/velc-lock/src/locked.rs:Inside	pbt		not-executable	a type: it has no body
 crates/velc-lock/src/locked.rs:Locked::new	pbt	velc-lock/locked_state	ok	no ensures; the check follows the words beside the function
 crates/velc-lock/src/locked.rs:Locked::open	pbt	velc-lock/locked_state	ok	
 crates/velc-lock/src/locked.rs:Locked::open_alone	pbt	velc-lock/locked_state	ok	
-crates/velc-lock/src/proof.rs:live_marked	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/proof.rs:live_marked	pbt		not-executable	ghost: returns the marked word's live invariant with its initial slot; no executable value to compare
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:Hand	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:add_one	pbt	velc-lock/seen_word	ok	

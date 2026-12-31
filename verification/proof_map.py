@@ -312,7 +312,9 @@ class Unit:
             ty = None
             if word := FIELD_AT_END.search(prefix):
                 param, *fields = word[1].split(".")
-                if param in params and not re.search(rf"\b(?:let|for|match)\b[^;{{}}]*\b{param}\b|\|[^|\n]*\b{param}\b[^|\n]*\||\b{param}\b[^;{{}}]*=>", prefix):
+                if param in params and not re.search(rf"\b(?:let|for|match)\b[^;{{}}]*\b{param}\b|\|[^|\n]*\b{param}\b[^|\n]*\||\b{param}\b[^;{{}}]*=>"
+                        # Rebound by a pattern in braces, or a function inside this one.
+                        rf"|\{{[^;{{}}]*\b{param}\b[^;{{}}]*\}}[\s),|]*(?:=(?!=)|=>|if\b|\|)|\bfn\s+\w+\s*[(<]", prefix):
                     ty = params[param]
                     for field in fields:
                         owner = self.type_owner(ty)
@@ -862,6 +864,10 @@ fn attribution_mixed(known: &AttributionReceiver) {
     known.attribution_in_both();
     other.attribution_in_both();
 }
+struct AttributionHolder { known: AttributionOther }
+fn attribution_let(known: &AttributionReceiver, d: AttributionHolder) { let AttributionHolder { known } = d; known.attribution_in_both(); }
+fn attribution_match(known: &AttributionReceiver, d: AttributionHolder) { match d { AttributionHolder { known } => known.attribution_in_both() } }
+fn attribution_nested(known: &AttributionReceiver) { fn attribution_inner(known: &AttributionOther) { known.attribution_in_both(); } attribution_inner(&AttributionOther); }
 fn attribution_end(end: usize) -> usize { end }
 fn attribution_range(n: usize) { for _ in 0..attribution_end(n) {} }
 verus! {
@@ -896,6 +902,8 @@ verus! {
         one, other = "AttributionReceiver::attribution_in_both", "AttributionOther::attribution_in_both"
         if calls("attribution_known") != {one} or not {one, other} <= calls("attribution_mixed"):
             raise SystemExit(f"--test: a receiver without a stated type should keep every candidate on {arch}")
+        if any(not {one, other} <= calls(f"attribution_{form}") for form in ("let", "match", "nested")):
+            raise SystemExit(f"--test: a rebound parameter should keep every candidate on {arch}")
         if "attribution_end" not in calls("attribution_range"):
             raise SystemExit(f"--test: the call at the end of a range is lost on {arch}")
 

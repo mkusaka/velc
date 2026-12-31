@@ -30,11 +30,14 @@ receivers, generic and dynamic dispatch, ambiguous names and unsupported cfg
 expressions may still over-approximate the graph. Other loops inside core or
 the compiler's copies, such as `copy_nonoverlapping` as a call of `memcpy`
 and slice iterators, are still not counted under `by form`. These changes never
-use the absence of a machine call to erase an inlined source callee. The machine
+use the absence of a machine call to erase an inlined source callee. Every verdict
+speaks of the source: a proven entry may still call `strlen` or `memset` where
+the compiler put one in place of a verified loop, as in `getsubopt`. The machine
 cross-check complements but does not replace source review.
 
 `verification/proof_map.py --test` retains an executable call spelled like a
 proof call, an inlined helper, a function pointer, a trait-object call, an
 architecture-specific call, a method whose receiver has no stated type, and a
-call at the end of a range. A resolver that drops any one of them is refused.
+call at the end of a range, and a parameter rebound by a pattern in braces or
+in a function inside. A resolver that drops any one of them is refused.
 `WHOLE` and the trust pins are unchanged.

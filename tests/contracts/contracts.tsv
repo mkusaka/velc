@@ -362,7 +362,7 @@ crates/velc-stdio/src/float_fmt.rs:wide_signaling_load	x86_64	0dbeb901588c	stdio
 crates/velc-stdio/src/memstream.rs:allocate	common	5b59323619a4	stdio/memstream_blocks	
 crates/velc-stdio/src/memstream.rs:resize	common	62d760a9d640	stdio/memstream_blocks	
 crates/velc-stdio/src/narrow_wide.rs:last_error	common	2d1046d110f0	stdio/narrow_character	
-crates/velc-stdio/src/narrow_wide.rs:letters	common	44e0627fb905		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/narrow_wide.rs:letters	common	69258d412414		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:locale	common	b42be9c31b08		proof only: the promise that the locale stays; no value to compare
 crates/velc-stdio/src/narrow_wide.rs:write_char	common	444440d38305	stdio/narrow_character	
 crates/velc-stdio/src/pos_printf.rs:has_dollar	common	e0d3113fb00d	stdio/narrow_dollar	
@@ -380,11 +380,11 @@ crates/velc-stdio/src/reads.rs:to_read	common	4eecfd2fa7ab	stdio/stream_underflo
 crates/velc-stdio/src/sink.rs:broken	common	e16c31ec0394	stdio/sink_stream	
 crates/velc-stdio/src/sink.rs:grant	common	313aac099b1c		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/sink.rs:last_error	common	2d1046d110f0	stdio/sink_stream	
-crates/velc-stdio/src/sink.rs:printed	common	7d1aa3162f2c		proof only: the promise of the C caller that its array has a place for the next piece; no instructions
+crates/velc-stdio/src/sink.rs:printed	common	2997306416d6		proof only: the promise of the C caller that its array has a place for the next piece; no instructions
 crates/velc-stdio/src/sink.rs:send_wide	common	9ae7708575c6	stdio/sink_stream	
 crates/velc-stdio/src/sink.rs:set_bytes	common	dc0561281870	stdio/sink_set_bytes	
 crates/velc-stdio/src/sink.rs:started	common	6d522ba8ae40	stdio/sink_stream	
-crates/velc-stdio/src/sink.rs:whole	common	7ea759581311	stdio/sink_over	
+crates/velc-stdio/src/sink.rs:whole	common	23b21c780920	stdio/sink_over	
 crates/velc-stdio/src/stdio.rs:decimal	common	cf8f587655dc	stdio/printed_float	
 crates/velc-stdio/src/stdio.rs:long_decimal	common	be6285ee3076	stdio/printed_float	
 crates/velc-stdio/src/stream_lock.rs:cached_tid	common	485ebf114993		F8: native thread-record lookup; the current Hand is proof-only, and the existing layout check does not compare the slot value against it
@@ -394,7 +394,7 @@ crates/velc-stdio/src/wide_positional.rs:has_dollar	common	0d570dba1f1a	stdio/wi
 crates/velc-stdio/src/wide_print.rs:collected	common	e14eeb4758cf	stdio/wide_collected	
 crates/velc-stdio/src/wide_print.rs:decode	common	1e8d4fc56c73	stdio/wide_decode	
 crates/velc-stdio/src/wide_print.rs:encodable	common	5c0dfe12f049	stdio/wide_encodable	
-crates/velc-stdio/src/wide_print.rs:letter	common	b42f699527dd		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-stdio/src/wide_print.rs:letter	common	973ea477e3c9		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:letters	common	21ee428ffcd8		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/wide_print.rs:no_pointer	common	bfd043130b25	stdio/wide_constants	
 crates/velc-stdio/src/wide_print.rs:single	common	04f2291f7bbe	stdio/wide_decode	
