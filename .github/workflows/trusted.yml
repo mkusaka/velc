@@ -8,7 +8,7 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, owners, mem-scalar, mem-wide]
+        options: [core, stdio, owners, mem-scalar, mem-wide, mem-store]
         default: core
 # A work branch ending in -stdio runs stdio. The other sweeps are dispatch-only.
 permissions:
@@ -59,24 +59,32 @@ jobs:
               grep -F "$reason" "$log"
             done
           done
-      - name: Compare the wide models with the native instructions
-        if: ${{ !cancelled() && steps.pins.outcome == 'success' && env.SUITE == 'mem-wide' }}
+      - name: Compare the manual models with the native instructions
+        if: ${{ !cancelled() && steps.pins.outcome == 'success' && (env.SUITE == 'mem-wide' || env.SUITE == 'mem-store') }}
         run: |
           set -o pipefail
           rustc=$RUNNER_TEMP/trusted-refs/kani/toolchain/bin/rustc
-          fixture=verification/bounded/trusted/native_wide_masks.rs
+          if [[ $SUITE == mem-wide ]]; then
+            fixture=verification/bounded/trusted/native_wide_masks.rs
+            control=wrong_wide_mask
+            reason='wide model differs from native instructions'
+          else
+            fixture=verification/bounded/trusted/native_store.rs
+            control=wrong_store_model
+            reason='store model differs from native instructions'
+          fi
           out=$RUNNER_TEMP/trusted
           mkdir -p "$out"
-          "$rustc" --edition 2024 --test -O "$fixture" -o "$RUNNER_TEMP/native-wide"
-          time "$RUNNER_TEMP/native-wide" --nocapture | tee "$out/native-wide.log"
-          checks=$("$RUNNER_TEMP/native-wide" --list | awk -F ': ' '$2 == "test" {print $1}')
+          "$rustc" --edition 2024 --test -O "$fixture" -o "$RUNNER_TEMP/native-model"
+          time "$RUNNER_TEMP/native-model" --nocapture | tee "$out/native-$SUITE.log"
+          checks=$("$RUNNER_TEMP/native-model" --list | awk -F ': ' '$2 == "test" {print $1}')
           [[ -n $checks ]]
-          "$rustc" --edition 2024 --test -O --cfg wrong_wide_mask "$fixture" -o "$RUNNER_TEMP/wrong-wide"
+          "$rustc" --edition 2024 --test -O --cfg "$control" "$fixture" -o "$RUNNER_TEMP/wrong-model"
           for check in $checks; do
-            if grep -Fq "SKIP $check: " "$out/native-wide.log"; then continue; fi
+            if grep -Fq "SKIP $check: " "$out/native-$SUITE.log"; then continue; fi
             log=$out/native-$check-wrong.log
-            if "$RUNNER_TEMP/wrong-wide" --exact "$check" > "$log" 2>&1; then exit 1; fi
-            grep -F 'wide model differs from native instructions' "$log"
+            if "$RUNNER_TEMP/wrong-model" --exact "$check" > "$log" 2>&1; then exit 1; fi
+            grep -F "$reason" "$log"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
