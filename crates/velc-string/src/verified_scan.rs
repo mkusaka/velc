@@ -667,9 +667,9 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
 }
 
 
-// Only inline the dispatch; both scan bodies are shared on x86-64.
-#[inline(always)]
-#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+// Keep the scalar accept and general-set scans out of the one-byte dispatch.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always), allow(clippy::unnecessary_cast))]
 pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
     requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
