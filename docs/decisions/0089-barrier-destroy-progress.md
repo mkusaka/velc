@@ -15,24 +15,15 @@ uses the word's address as a name even after its storage is gone. A shared
 wake must resolve the backing mapping, so it borrows the caller's VM pin
 through the syscall (F7). Neither wake dereferences the word in Rust.
 
-The first native trial rejected the atomic waits without the existing
-park-loop context ([52864913271](https://github.com/mkusaka/velc/actions/runs/52864913271)).
-The first temporal trial reached the intended five fairness failures but
-failed to derive the two always-predicates in the good case
-([52864914363](https://github.com/mkusaka/velc/actions/runs/52864914363)).
-Using the established parking pattern and deriving both predicates from
-quiet steps passed 16 items and all five controls in 37 seconds
-([52865514657](https://github.com/mkusaka/velc/actions/runs/52865514657)).
-Reused the kernel-wake macro after the trust audit rejected a duplicate
-([52865514421](https://github.com/mkusaka/velc/actions/runs/52865514421)); the
-raw-address helper needs only a local spec ([52866157124](https://github.com/mkusaka/velc/actions/runs/52866157124)). The full temporal suite
-passed nine models and 40 controls in 87 seconds on four workers
-([52866156435](https://github.com/mkusaka/velc/actions/runs/52866156435)).
-Native parity first matched the bytes but failed the linker inventory
-([52867213125](https://github.com/mkusaka/velc/actions/runs/52867213125)).
-Recording the exact call sites and linker attribute, without relaxing the
-scan, passed native verification and baseline object comparisons on both
-CPUs ([52868854550](https://github.com/mkusaka/velc/actions/runs/52868854550)).
+Failed trials: atomic waits without the park-loop context (52864913271); a
+temporal model that did not derive its two always-predicates (52864914363);
+a second copy of the kernel-wake macro, refused by the trust audit
+(52865514421); equal bytes with call sites missing from the linker inventory
+(52867213125). Deriving both predicates from quiet steps passed 16 items and
+all five controls in 37 seconds (52865514657); the full temporal suite passed
+nine models and 40 controls in 87 seconds (52866156435). With the exact call
+sites recorded and the scan unchanged, native verification and the object
+comparisons passed on both CPUs (52868854550).
 The review repaired Loom's macro lookup, named return and destroy control.
 The three barrier cases and five controls passed in 40 seconds
 ([x86-64](https://github.com/mkusaka/velc/actions/runs/52874254084));
@@ -48,8 +39,7 @@ inside the acquisition loop ([52912916746](https://github.com/mkusaka/velc/actio
 Check the same command in `park_gate`: both CPUs refused all 85 wrong versions
 at `--rlimit 50` ([52913980324](https://github.com/mkusaka/velc/actions/runs/52913980324)).
 The native comparisons matched the baseline objects on both CPUs
-([52914306911](https://github.com/mkusaka/velc/actions/runs/52914306911));
-that run then found the missing `park_gate` in the Loom extraction list.
+(52914306911); that run then found `park_gate` missing in the Loom list.
 
 ## Scope and comparison
 
