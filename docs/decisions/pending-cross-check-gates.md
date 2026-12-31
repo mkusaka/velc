@@ -1,0 +1,23 @@
+# Gate inexpensive drift checks in the jobs that already build their inputs
+
+Run scalar locale, wide locale, legacy database and thread-equality ELF
+identity checks in the existing assembly check, against the native archive
+and DSOs (default x86-64 profile). This tests whether the public names still
+select the exact audited definitions. A deliberately different body must
+not match. On Arm also repeat the symbolic 16-byte mask checks with the
+pinned Z3; swapped comparison operands and a missed terminator must fail.
+Neither kind of check assumes extra permissions at a C boundary.
+
+Run the exact arithmetic companions and the direct cosh input model alongside
+pinned Gappa in the existing AArch64 numbers job. The six public functions'
+differential checks still run independently. The arithmetic checks refuse
+understated analytic bounds or a dropped coefficient and the Gappa driver
+refuses bad rounded expressions at the claimed bound. Keep the package hash
+and explicit verified executable path; missing tools must fail the check.
+The reduced-domain bounds are not a proof of whole libm entries.
+
+The existing trials measured these checks in seconds, not minutes. No new
+runner or shipped dependency is needed. Keep the large native Verus caller
+suites, the cvc5 sweep, Alive2 and the overlapping bulk-copy cross-check on
+demand. The assembly and numbers runs build the same library objects as
+before; these gates do not alter any shipped sources or compiler flags.

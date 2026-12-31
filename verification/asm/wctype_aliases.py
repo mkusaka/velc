@@ -44,6 +44,13 @@ def entry(symbols, name, pairs):
 
 
 def check(path, dynamic, pairs):
+    with path.open('rb') as f:
+        head = f.read(18)
+    if dynamic:
+        if head[:7] != b'\x7fELF\x02\x01\x01' or head[16:18] != b'\x03\x00':
+            raise ValueError(f'{path}: expected an ELF64 DSO')
+    elif not head.startswith(b'!<arch>\n'):
+        raise ValueError(f'{path}: expected an archive')
     names = set(pairs) | set(pairs.values())
     static = read_symbols(path, '.symtab', names)
     dyn = read_symbols(path, '.dynsym', names) if dynamic else None
@@ -68,7 +75,7 @@ def main():
     check(args.archive, False, pairs)
     for dso in args.dsos:
         check(dso, True, pairs)
-    print(f'wide ELF identity checks took {time.monotonic()-start:.3f}s')
+    print(f'ELF alias identity checks took {time.monotonic()-start:.3f}s')
 
 
 if __name__ == '__main__':

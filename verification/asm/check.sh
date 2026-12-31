@@ -8,6 +8,11 @@ time -p python3 -B verification/asm/inventory.py "$arch" --wrong >/dev/null
 time -p python3 -B verification/asm/pages.py --z3 "$z3"
 case "$arch" in
     x86_64)
+        archive=$lib/velc/libvelc.a
+        dsos=("$lib/velc/libc.so" "$lib/velc/libvelc.so")
+        time -p python3 -B verification/asm/ctype_aliases.py "$arch" "$archive" "${dsos[@]}"
+        time -p python3 -B verification/asm/wctype_aliases.py "$archive" "${dsos[@]}"
+        time -p python3 -B verification/asm/wctype_aliases.py --legacy "$archive" "${dsos[@]}"
         memset=()
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile
@@ -29,6 +34,10 @@ case "$arch" in
         time -p python3 -B verification/asm/memcmp_x86.py "$lib" --z3 "$z3"
         time -p python3 -B verification/asm/memcpy_x86.py "$lib" --z3 "$z3" ;;
     aarch64)
+        time -p python3 -B verification/mask-refinement.py --z3 "$z3"
+        time -p python3 -B verification/asm/ctype_aliases.py "$arch" "$lib/libc.a" "$lib/libc.so"
+        time -p python3 -B verification/asm/wctype_aliases.py "$lib/libc.a" "$lib/libc.so"
+        time -p python3 -B verification/asm/wctype_aliases.py --legacy "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/startup.py "$arch" "$lib" --z3 "$z3"
         time -p python3 -B verification/asm/ld_start.py "$arch" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
