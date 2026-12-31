@@ -23,8 +23,8 @@ same_mb_source() {
 }
 case $scope in
     decode)
-        # The sole trusted Prusti contract is proved from this same Rust source by
-        # Aeneas/Lean. Failure of the theorem or either control stops this run.
+        # Aeneas/Lean checks the imported contracts on the same Rust input.
+        # Failure of a theorem or a control stops this run.
         marker_source=$(sha256sum "$shipped")
         bash prove-marker.sh
         printf '%s\n' "$marker_source" | sha256sum --check
@@ -36,7 +36,13 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
-    formats|readers|exponent)
+    dns-traversal)
+        names_source=$(sha256sum ../../crates/velc-net_unit/src/wire_names.rs)
+        bash prove-marker.sh dns-name
+        printf '%s\n' "$names_source" | sha256sum --check
+        python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs" traversal
+        ;;
+    formats|readers|exponent|regex-count|catalogue|tzif|scanf-spec|tz-number)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
@@ -73,7 +79,7 @@ if [[ $scope == decode ]]; then
 fi
 check checked.rs
 if [[ $scope == decode ]]; then
-    echo 'PASS decoder bounds and status contracts, using the Lean-checked pack contract'
+    echo 'PASS decoder contracts, using Lean-checked pack and push contracts'
 else
     echo "PASS verified $scope"
 fi
@@ -140,6 +146,7 @@ case $scope in
         wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
         wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
         wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
+        wrong decode_payload 'return (4,last.v);' 'return (4,0);' '#[prusti_contracts::ensures(4 <= src.0.len()'
         ;;
     dns-windows)
         wrong dns_name_body 'k<=n-p' 'k<n-p' '#[prusti_contracts::ensures(result == (p as u128'
@@ -148,6 +155,9 @@ case $scope in
     dns-fields)
         wrong dns_header_body 'Header{id,flags,counts:[a,b,c,d]}' 'Header{id:flags,flags:id,counts:[a,b,c,d]}' '#[prusti_contracts::ensures(match result { Some(h)'
         wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
+        ;;
+    dns-traversal)
+        wrong dns_records_body $'\n    Some(at)\n}' $'\n    Some(start)\n}' '#[prusti_contracts::ensures(match result { Some(end) => (count'
         ;;
     formats)
         wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" 'body_invariant!(forall(|k: usize| k < i' 'loop invariant'
@@ -161,6 +171,22 @@ case $scope in
         ;;
     exponent)
         wrong exponent_value_body $'    (v,p)\n}' $'    (v+1,p)\n}' '#[prusti_contracts::ensures(result.0 == magnitude'
+        ;;
+    scanf-spec)
+        wrong scanf_plain_body "code=if code==b'S' {b's'} else {b'c'};" "code=if code==b'S' {b'c'} else {b's'};" '#[prusti_contracts::ensures(plain(old(f.peek()))'
+        ;;
+    tz-number)
+        wrong tz_number_body '(j,n as i64)' '(j,n as i64 + 1)' '#[prusti_contracts::ensures(result.1 == residue'
+        ;;
+    tzif)
+        wrong tzif_word_spec 'result as u128 == network_word(b, offset, n)' 'result as u128 == network_word(b, offset, n) + 1' '#[prusti_contracts::ensures(result as u128 == network_word'
+        ;;
+    catalogue)
+        wrong catalog_find_body 'if id==key{' 'if id!=key{' '#[prusti_contracts::ensures(match result { Some(at) =>'
+        wrong catalog_nul_body 'return Some(i);' 'return Some(start);' '#[prusti_contracts::ensures(match result { Some(end) =>'
+        ;;
+    regex-count)
+        wrong repeat_count_body 'n.map(|n| n as i32)' 'n.map(|n| n as i32 + 1)' '#[prusti_contracts::ensures(match result { Ok((value, end))'
         ;;
     regex-digit)
         wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'

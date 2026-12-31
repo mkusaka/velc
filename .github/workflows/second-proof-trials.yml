@@ -1,0 +1,28 @@
+name: second-proof-trials
+on:
+  push:
+    branches: ['work/pv-second-next-*']
+    paths: ['verification/second/**', '.github/workflows/second-proof-trials.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the provisional proof and its controls
+        env:
+          PRUSTI_ASSERT_TIMEOUT: '2000'
+        run: |
+          scope=${GITHUB_REF_NAME#work/pv-second-next-}
+          case $scope in
+            marker|dns-name|dns-exact|tzif-lean|decimal-steps) runner=prove-marker.sh ;;
+            *) runner=prove-mb.sh ;;
+          esac
+          status=0
+          { time bash "verification/second/$runner" "$scope"; } > "$RUNNER_TEMP/proof.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/proof.log"
+          exit "$status"

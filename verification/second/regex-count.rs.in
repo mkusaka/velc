@@ -1,0 +1,42 @@
+#![no_std]
+#![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
+
+// model slice.get(usize)
+
+// musl 1.2.6 parse_dup_count and parse_dup, POSIX BRE/ERE intervals.
+// A capped decimal fold needs only one sentinel above RE_DUP_MAX; arbitrary
+// input sizes need no machine-sized bound on the mathematical decimal numeral.
+#[pure]
+#[prusti_contracts::requires(first <= end && end <= text.len())]
+#[prusti_contracts::ensures(result <= 256)]
+fn repeat_value(text: &[u8], first: usize, end: usize) -> u32 {
+    if end == first { return 0; }
+    let c = text[end-1];
+    let d = if b'0' <= c && c <= b'9' { (c-b'0') as u32 } else { 0 };
+    let prev = repeat_value(text, first, end-1);
+    if prev > (255-d)/10 { 256 } else { 10*prev+d }
+}
+
+// shipped BADBR
+
+#[prusti_contracts::ensures(result == if i < text.len() { text[i] } else { 0 })]
+// shipped byte_at
+
+// repeat-digit contract
+// shipped accum
+
+#[prusti_contracts::requires(at <= text.len())]
+#[prusti_contracts::ensures(match result { Ok((value, end)) =>
+        old(at) <= end && end <= text.len() &&
+        (end == text.len() || text[end] < b'0' || text[end] > b'9') &&
+        forall(|q: usize| old(at) <= q && q < end && q < text.len() ==> b'0' <= text[q] && text[q] <= b'9') &&
+        (match value {
+            None => end == old(at),
+            Some(v) => old(at) < end && v >= 0 && v <= 255 && v as u32 == repeat_value(text, old(at), end),
+        }),
+    Err(e) => e == BADBR && exists(|end: usize| old(at) < end && end <= text.len() &&
+        repeat_value(text, old(at), end) == 256 &&
+        forall(|q: usize| old(at) <= q && q < end && q < text.len() ==> b'0' <= text[q] && text[q] <= b'9')),
+})]
+// shipped count

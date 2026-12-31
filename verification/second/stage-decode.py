@@ -31,20 +31,23 @@ invariant = (
 # No new trivia in the Rust body: erasing the proof statements must recover
 # the executable body byte for byte, including in the loop.
 proof = head.sub(lambda m: m[1] + ''.join(invariant), proof)
-pack = '\nfn pack ('
-trusted_pack = '\n#[prusti_contracts::trusted]' + pack
-if proof.count(pack) != 1:
-    raise SystemExit('pack declaration anchor changed')
-proof = proof.replace(pack, trusted_pack)
+lean = {f'\nfn {name} (': f'\n#[prusti_contracts::trusted]\nfn {name} ('
+        for name in ('pack', 'push')}
+for body, imported in lean.items():
+    if proof.count(body) != 1:
+        raise SystemExit(f'Lean contract declaration anchor changed: {body}')
+    proof = proof.replace(body, imported)
 Path(output).write_text(proof)
 
 original = emit(shipped, names)
 comparison = Path(output).with_suffix('.comparison.rs')
 
 def checked_items(text):
-    if text.count(trusted_pack) != 1:
-        raise SystemExit('expected precisely the separately verified pack boundary')
-    comparison.write_text(text.replace(trusted_pack, pack))
+    for body, imported in lean.items():
+        if text.count(imported) != 1:
+            raise SystemExit(f'expected one independently proved contract: {body}')
+        text = text.replace(imported, body)
+    comparison.write_text(text)
     return emit(comparison, names, '--prusti')
 
 

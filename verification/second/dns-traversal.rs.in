@@ -1,0 +1,21 @@
+#![no_std]
+#![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
+
+mod wire;
+mod wire_names;
+use wire::decode16;
+
+// model slice.get(usize)
+// include get16
+// include record windows
+
+// musl 1.2.6 ns_skiprr: at least the root terminator, type and class in a
+// question; also TTL, RDLENGTH and any payload in another section. A count of
+// zero consumes nothing, even if the caller's starting cursor is past eom.
+#[prusti_contracts::ensures(match result { Some(end) => (count == 0 && end == start) ||
+    (count > 0 && end <= s.len() &&
+        end as u128 >= start as u128 + count as u128 * (if question { 5 } else { 11 })),
+    None => count > 0,
+})]
+// shipped skip
