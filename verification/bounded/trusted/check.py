@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import float_values
 import lane_values
 import owners
 
@@ -154,6 +155,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **lane_values.ROWS,
+    **float_values.ROWS,
     **owners.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
@@ -182,7 +184,7 @@ SPEC_HELPERS = {
     **owners.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
-          "owners": ("velc-search", "velc-alloc", "velc-lock"), "lanes": ("velc-ffi",)}
+          "owners": ("velc-search", "velc-alloc", "velc-lock"), "lanes": ("velc-ffi",), "float-bits": ("velc-math",)}
 STANDALONE = {"velc-stdio": ("velc-base", "velc-lock"), "velc-search": ("velc-base",)}
 
 
@@ -193,7 +195,7 @@ def source(root, unit, module):
 def declaration(text, row):
     unit, _, leaf = row
     cfg = '#[cfg(target_arch = "x86_64")]\n' if unit == "velc-mem" else ""
-    attribute = "" if row in lane_values.ROWS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    attribute = "" if row in lane_values.ROWS or row in float_values.ROWS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
     qualifier = r'(?:pub(?:\([^()]+\))?|const|unsafe|extern "C")'
     pattern = (rf"(?ms)^{re.escape(cfg)}( *){attribute} *(?:{qualifier} +)*fn {leaf}\b"
                r"(?:(?!\b(?:requires|ensures)\b)[^{])*(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
@@ -321,11 +323,11 @@ def run(row, control, kani, vstd, out):
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
-    elif row in lane_values.ROWS:
-        root = place / "lanes.rs"
-        root.write_text(f'#![no_std]\n#[path = "{file.relative_to(place).as_posix()}"]\nmod lanes;\n')
+    elif row in lane_values.ROWS or row in float_values.ROWS:
+        scope = "lanes" if row in lane_values.ROWS else "complex"
+        root = place / f"{scope}.rs"
+        root.write_text(f'#![no_std]\n#[path = "{file.relative_to(place).as_posix()}"]\nmod {scope};\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
-        scope = "lanes"
     elif unit in STANDALONE:
         below = {name.replace("-", "_"): out / "below" / name for name in STANDALONE[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")

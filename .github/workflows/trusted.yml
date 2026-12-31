@@ -8,9 +8,9 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, owners, lanes]
+        options: [core, stdio, owners, lanes, float-bits]
         default: core
-# A work branch ending in -stdio runs stdio. Owners and lanes are dispatch-only.
+# A work branch ending in -stdio runs stdio. The other sweeps are dispatch-only.
 permissions:
   contents: read
 jobs:
