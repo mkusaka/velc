@@ -30,11 +30,6 @@ const _: () = assert!(BUFFER_OFFSET == core::mem::offset_of!(File, buffer));
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __fwriting(p: *const c_void) -> i32 {
-    let f = unsafe { file(p) };
-    i32::from(f.has(F_NORD) || f.writes())
-}
 verus! {
 /// # Safety
 /// Borrow only the aligned initialized flags word of a live stream, unchanged during the call.
@@ -101,6 +96,29 @@ unsafe extern "C" fn __freading(p: *const u8, Tracked(flags): Tracked<&PointsTo<
         borrow_buffer(p, Tracked(field)).reading()
     };
     reading as i32
+}
+
+/// # Safety
+/// Borrow the initialized flags word and, if it permits reading, the initialized
+/// buffer metadata of a live stream. Neither borrowed field changes during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __fwriting(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>,
+    Tracked(buffer): Tracked<Option<&PointsTo<Buffer>>>) -> (r: i32)
+    requires
+        field_at(p, FLAG_OFFSET, flags),
+        flags.value() & NO_READ == 0 ==> buffer is Some && field_at(p, BUFFER_OFFSET, buffer->0),
+    ensures
+        r == if flags.value() & NO_READ != 0 || buffer->0.value()@.writing { 1i32 } else { 0i32 },
+{
+    let writing = if read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32 {
+        true
+    } else {
+        let tracked field = buffer.tracked_unwrap();
+        borrow_buffer(p, Tracked(field)).writing()
+    };
+    writing as i32
 }
 
 /// # Safety
