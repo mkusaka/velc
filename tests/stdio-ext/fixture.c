@@ -12,6 +12,7 @@ static void state(const char *tag,FILE *f){
  printf("%s %d %d %d %zu %zu %zu %d %d %ld\n",tag,__freadable(f),__fwritable(f),__flbf(f),__fbufsize(f),__fpending(f),__freadahead(f),!!feof(f),!!ferror(f),bytes(f));
 }
 int main(void){
+ ck(__flbf(stdin));
  printf("standard input %d %d\n",__freadable(stdin),__fwritable(stdin));
  printf("standard output %d %d\n",__freadable(stdout),__fwritable(stdout));
  FILE *f=tmpfile();ck(f!=NULL);

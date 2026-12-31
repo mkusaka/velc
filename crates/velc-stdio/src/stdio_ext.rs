@@ -5,6 +5,7 @@ use vstd::raw_ptr::{PointsTo, ptr_ref};
 
 verus! {
 const FLAG_OFFSET: usize = 16;
+const LINE_OFFSET: usize = 36;
 const NO_READ: u32 = 4;
 const NO_WRITE: u32 = 8;
 
@@ -23,7 +24,9 @@ fn read_field<T: Copy>(p: *const u8, off: usize, Tracked(field): Tracked<&Points
 }
 const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
 const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR);
+const _: () = assert!(LINE_OFFSET == core::mem::offset_of!(File, line_byte));
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __freading(p: *const c_void) -> i32 {
@@ -59,10 +62,18 @@ unsafe extern "C" fn __fwritable(p: *const u8, Tracked(flags): Tracked<&PointsTo
 {
     (read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_WRITE == 0u32) as i32
 }
-}
+
+/// # Safety
+/// Borrow only the aligned initialized line-buffering word of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __flbf(p: *const c_void) -> i32 {
-    i32::from(unsafe { file(p) }.line_byte.get() >= 0)
+unsafe extern "C" fn __flbf(p: *const u8, Tracked(line): Tracked<&PointsTo<i32>>) -> (r: i32)
+    requires field_at(p, LINE_OFFSET, line),
+    ensures r == if line.value() >= 0 { 1i32 } else { 0i32 },
+{
+    (read_field::<i32>(p, LINE_OFFSET, Tracked(line)) >= 0i32) as i32
+}
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fbufsize(p: *const c_void) -> usize {

@@ -9203,7 +9203,6 @@
   },
   {
     "symbols": [
-      "__flbf",
       "__fbufsize",
       "__fpending",
       "__fseterr",
@@ -9225,6 +9224,14 @@
     "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
     "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
     "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
+    "symbols": ["__flbf"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__flbf", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the stream's line-buffering word is nonnegative; reads only that word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not check when buffered bytes are flushed."
   },
   {
     "symbols": ["__fwritable"],
