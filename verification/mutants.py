@@ -3253,6 +3253,9 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "verified_scan.rs", "small_reject", "c as core::ffi::c_int,", "(c ^ 1) as core::ffi::c_int,"),
+    ("core", STRING + "verified_scan.rs", "tiny_span", "(b == c || b == d) != ACCEPT", "(b == c) != ACCEPT"),
+    ("core", STRING + "verified_scan.rs", "scan_set", "tiny_span::<false>(s, c, d,", "tiny_span::<true>(s, c, d,"),
     ("core", STRING + "verified_scan.rs", "scan_set", "bits.record(0);", "bits.record(1);"),
     ("core", STRING + "verified_find.rs", "first_start", "if binary { n } else { usize::MAX }", "if binary { usize::MAX } else { n }"),
     ("core", STRING + "verified_find.rs", "matches", "if binary && pos>n-m", "if binary && pos>=n-m"),
