@@ -100,12 +100,18 @@ def checked_item(marker):
                    'v <= 255 && v == repeat_value(text, old(at), at)});')
         item = item.replace(anchor, witness + anchor)
     if name == 'special':
+        read = 'let kind = *p.get(i + 1)?;'
+        if item.count(read) != 1:
+            raise SystemExit('special marker read anchor changed')
+        item = item.replace(read, 'prusti_contracts::prusti_assert!(!begins(p, i) || '
+                                  'matches!(p.get(i + 1), Some(_)));' + read)
         for anchor, fact in (
             ("if p.get(i) != Some(&b'[') {", '!begins(p, i)'),
             ("if !matches!(kind, b':' | b'.' | b'=') {", '!begins(p, i)'),
             ('if start > p.len() {', '!begins(p, i)'),
-            ('} else {\n        None', 'forall(|q: usize| start <= q && q < p.len() && p.len()-q >= 2 ==> '
-             "!(p[q] == kind && p[q+1] == b']'))"),
+            ('} else {\n        None', '!begins(p, i) || '
+             'forall(|q: usize| i+2 <= q && q < p.len() && p.len()-q >= 2 ==> '
+             "!(p[q] == p[i+1] && p[q+1] == b']'))"),
         ):
             if item.count(anchor) != 1:
                 raise SystemExit('special reject anchor changed')

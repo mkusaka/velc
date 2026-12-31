@@ -92,7 +92,7 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
         have intent (r : Option U32) (hr : r = o) :
             unsigned r = if want ≤ 255 then some want else none := by
           rw [hr]
-          simpa [want, previous] using ho
+          simpa [want, previous, hd] using ho
         have can_read : p.val < s.length := in_range
         have dec : 48 ≤ b.val ∧ b.val ≤ 57 := by scalar_tac
         cases o with
@@ -101,7 +101,11 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
             have h := intent none rfl
             by_contra good
             simp [good, unsigned] at h
-          simp [core.option.Option.ok_or, step_answer, answer, front, expected, dec, want, over, BADBR]
+          simp only [core.option.Option.ok_or, bind_ok]
+          step as ⟨cf, hcf⟩
+          rw [hcf]
+          step as ⟨r, hr⟩
+          simp [hr, step_answer, answer, front, expected, dec, want, over, BADBR]
         | some x =>
           have eq : x.val = want := by
             have h := intent (some x) rfl
@@ -111,13 +115,15 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
             by_contra bad
             simp [bad, unsigned] at h
           simp only [core.option.Option.ok_or, bind_ok]
+          step as ⟨cf, hcf⟩
+          rw [hcf]
           step as ⟨q, hq⟩
           have shift : q.val = p.val + 1 := by scalar_tac
           have next_fit : bounded (some x) := by simpa [bounded, unsigned, eq] using limit
           have falls : s.length - q.val < s.length - p.val := by omega
           simp [step_answer, next_fit, falls, shift, unsigned, eq, front, expected, dec, want, limit]
-    · have no : ¬(48 ≤ b.val ∧ b.val ≤ 57) := by scalar_tac
-      simp [mapped, mapped_value n fit, step_answer, answer, front, expected, no]
+      · have no : ¬(48 ≤ b.val ∧ b.val ≤ 57) := by scalar_tac
+        simp [mapped, mapped_value n fit, step_answer, answer, front, expected, no]
     · have no : ¬(48 ≤ b.val ∧ b.val ≤ 57) := by scalar_tac
       simp [mapped, mapped_value n fit, step_answer, answer, front, expected, no]
 
@@ -139,6 +145,6 @@ decreasing_by exact falls
 
 theorem count_exact (s : Slice U8) (p : Usize) :
     count s p ⦃ r => answer (expected p.val none (s.val.drop p.val)) r ⦄ := by
-  simpa only [count] using loop_exact s p none (by simp [bounded, unsigned])
+  simpa [count, unsigned] using loop_exact s p none (by simp [bounded, unsigned])
 
 #print axioms count_exact
