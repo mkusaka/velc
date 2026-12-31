@@ -116,7 +116,12 @@ def checked_item(marker):
             if item.count(anchor) != 1:
                 raise SystemExit('special reject anchor changed')
             end = anchor.index('{') + 1
-            item = item.replace(anchor, anchor[:end] + f'prusti_contracts::prusti_assert!({fact});' + anchor[end:])
+            checks = ''
+            if anchor.startswith('} else'):
+                checks = ('prusti_contracts::prusti_assert!(i < p.len() && p.len()-i >= 2 && kind == p[i+1]);'
+                          'prusti_contracts::prusti_assert!(forall(|q: usize| start <= q && q < p.len() '
+                          "&& p.len()-q >= 2 ==> !(p[q] == kind && p[q+1] == b']')));")
+            item = item.replace(anchor, anchor[:end] + checks + f'prusti_contracts::prusti_assert!({fact});' + anchor[end:])
     return item
 
 
