@@ -279,7 +279,7 @@ impl<'ast> Visit<'ast> for Erased {
 
     fn visit_expr(&mut self, expr: &'ast Expr) {
         let erased = match expr {
-            Expr::Assert(_) | Expr::AssertForall(_) | Expr::Assume(_) => true,
+            Expr::Assert(_) | Expr::AssertForall(_) | Expr::Assume(_) | Expr::RevealHide(_) => true,
             Expr::Unary(u) => matches!(u.op, UnOp::Proof(_)),
             Expr::Call(c) => {
                 matches!(&*c.func, Expr::Path(p) if p.path.is_ident("Ghost") || p.path.is_ident("Tracked"))
