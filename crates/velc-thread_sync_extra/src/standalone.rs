@@ -892,9 +892,11 @@ fn count_left(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracke
         moored(*final(eyes)),
         rests(*final(desk), rounds.constant(), seen_by(*final(eyes), rounds.constant())), r == 0 ==> final(desk).stage@.clear,
 {
+    hide(rounds_sound);
     let n;
     open_atomic_invariant!(rounds => s => {
         let ghost (k, saw) = (rounds.constant(), *eyes);
+        proof { settled(&s, &*desk, k, seen_by(saw, k)); }
         let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
         n = value;
         proof { on_look(&mut s, desk, k, place, seen_by(saw, k), seen_by(*eyes, k)); }
