@@ -220,3 +220,12 @@ for mode, n, busy in plans:
         rate = statistics.median(g[0] / max(g[3], 1) for g in ok)
         print("ROW values/dtor", mode, "cpus", n, "busy", busy, f"{e:6}", "most", sorted(g[1] for g in ok), "mean", sorted(g[2] for g in ok),
               f"made/ms {rate:.1f}", "pairs/ms", f"{statistics.median(g[5] / max(g[3], 1) for g in ok):.1f}", "failed", sum(g[6] for g in ok), "lost", len(got) - len(ok), last.get(e, ""), flush=True)
+
+got = {e: [] for e in exes}
+for r in range(12):
+    order = list(exes); order = order[r % len(order):] + order[:r % len(order)]
+    for e in order:
+        out = subprocess.run([exes[e]], stdout=subprocess.PIPE, text=True, preexec_fn=lambda: os.sched_setaffinity(0, set(cpus[-1:])), check=True).stdout.split()
+        got[e].append([float(x) for x in out[1:5]])
+for e, x in got.items():
+    print("ROW COST one processor, ns: pair of keys, thread, thread with a value, pair of keys with a list", e, [statistics.median(col) for col in zip(*x)])

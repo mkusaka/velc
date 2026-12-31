@@ -51,7 +51,25 @@ static void sample(void) {
 	}
 	if (d) closedir(d);
 }
+static void *plain(void *p) { return p; }
+static int cost(void) {
+	pthread_t t; pthread_key_t k; int n = 200000;
+	double a = now();
+	for (int i = 0; i < n; i++) { pthread_key_create(&k, called); pthread_setspecific(k, &one); pthread_key_delete(k); }
+	double b = now();
+	for (int i = 0; i < 20000; i++) { pthread_create(&t, 0, plain, 0); pthread_join(t, 0); }
+	double c = now();
+	pthread_key_create(own, called);
+	values = 1;
+	for (int i = 0; i < 20000; i++) { pthread_create(&t, 0, brief, 0); pthread_join(t, 0); }
+	double d = now();
+	for (int i = 0; i < n; i++) { pthread_key_create(&k, called); pthread_setspecific(k, &one); pthread_key_delete(k); }
+	double e = now();
+	printf("cost %.1f %.1f %.1f %.1f %d\n", (b - a) * 1e6 / n, (c - b) * 1e6 / 20000, (d - c) * 1e6 / 20000, (e - d) * 1e6 / n, ran);
+	return ran != 20000;
+}
 int main(int argc, char **argv) {
+	if (argc == 1) return cost();
 	pthread_t t[2], u;
 	pthread_attr_t detached;
 	int most = 0, failed = 0, i, sampled = 0, n;
