@@ -158,7 +158,10 @@ def flow():
     LOCK.write_text(clean[LOCK]); hold(); LOCK.write_text(keep)
     sub(LOCK, ("128, 1, 0, 0, 0]", "0, 1, 0, 0, 0]"), ("129, 1, 0, 0, 0]", "1, 1, 0, 0, 0]"),
         ("impl List {\n", "impl List {\n    pub fn address(&self) -> usize { self.word.as_ptr().expose_provenance() }\n"))
-variants = {"all": all, "count": count, "free": free, "both": both, "flow": flow, "base": lambda: None, "masks": masks, "spin": spin, "hold": hold, "late": late, "once": once}
+def base():
+    here = pathlib.Path(__file__).parent
+    LOCK.write_text((here / "threads.rs.base").read_text()); KEYS.write_text((here / "keys.rs.base").read_text())
+variants = {"new": lambda: None, "old": base, "all": all, "count": count, "free": free, "both": both, "flow": flow, "base": lambda: None, "masks": masks, "spin": spin, "hold": hold, "late": late, "once": once}
 def build(name):
     for p, t in clean.items(): p.write_text(t)
     variants[name]()
