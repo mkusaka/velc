@@ -106,11 +106,22 @@ fn near64(x: f64) -> f64 {
     #[cfg(target_arch = "aarch64")]
     let coefficients = velc_base::arch::fp::together(coefficients);
     let &[p0, p1, p2, p3, p4, q1, q2, q3, q4, q5] = coefficients;
-    let p = a(p0, m(z, a(p1, m(z, a(p2, m(z, a(p3, m(z, p4))))))));
-    let q = a(
-        1.0,
-        m(z, a(q1, m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, q5))))))))),
-    );
+    #[cfg(target_arch = "x86_64")]
+    let (p, q) = {
+        let step = |acc, coefficient| a(m(acc, z), coefficient);
+        let p = step(step(step(step(p4, p3), p2), p1), p0);
+        let q = step(step(step(step(step(q5, q4), q3), q2), q1), 1.0);
+        (p, q)
+    };
+    #[cfg(target_arch = "aarch64")]
+    let (p, q) = {
+        let p = a(p0, m(z, a(p1, m(z, a(p2, m(z, a(p3, m(z, p4))))))));
+        let q = a(
+            1.0,
+            m(z, a(q1, m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, q5))))))))),
+        );
+        (p, q)
+    };
     d(p, q)
 }
 // Outline the x86-64 tail to save size without adding a call on Arm's faster tails.
