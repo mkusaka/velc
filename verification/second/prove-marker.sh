@@ -204,7 +204,7 @@ if [[ $scope == dns-record-lean ]]; then
     cat "$here/dns-name.lean" "$here/dns-name-grammar.lean" "$here/dns-records.lean" > Check.lean
     prove "$tmp/Check.lean" | tee axioms.log
     for theorem in name_exact read_network_pair read_length advance_exact header_extent payload_extent; do
-        grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+        grep -Ex "'(_private\.Check\.[0-9]+\.)?$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
     done
     python3 - <<'PY'
 from pathlib import Path

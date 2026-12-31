@@ -27,7 +27,7 @@ private theorem word_at_fits {s : Slice U8} {p w : Nat} (h : WordAt s p w) :
 @[step]
 private theorem read_length (s : Slice U8) (p : Usize) :
     wire_records.get16 s p ⦃ r => ∀ w, WordAt s p.val w ↔ some w = r.map (fun x => x.val) ⦄ := by
-  unfold wire_records.get16
+  simp only [wire_records.get16]
   split
   · simp only [spec_ok]
     intro w
