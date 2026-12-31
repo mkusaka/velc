@@ -3595,7 +3595,8 @@ def refused(run, path, row, first, last):
 
 
 def proved(key, run):
-    """The function as it is passes the same command, asked once. Without this a
+    """The unchanged function passes isolated verification at the default resource
+    limit, checked once. Without this a
     function that never passes alone would seem to refuse every wrong version."""
     with LOCK:
         lock = RIGHT.setdefault(key, [threading.Lock(), None])
