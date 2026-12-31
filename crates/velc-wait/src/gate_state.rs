@@ -183,6 +183,7 @@ pub proof fn on_return(tracked s: &mut GateState, tracked share: Share, k: GateN
         ended(before.lock.queue@, old(s).lock.queue@, end),
     ensures GateRule::inv(k, *final(s)), out.id() == share.id(), awaits(out, k),
 {
+    hide(super::proof::history::history);
     shared::on_return(&mut s.lock, share, k.lock, before.lock, end)
 }
 
