@@ -531,7 +531,7 @@ crates/velc-thread_sync_extra/src/standalone.rs:doze	pbt	thread_sync_extra/extra
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	pbt	thread_sync_extra/extra_objects	ok	
 crates/velc-thread_sync_extra/src/standalone.rs:live_once	pbt	thread_sync_extra/extra_objects	ok	
 crates/velc-thread_sync_extra/src/standalone.rs:live_spin	pbt	thread_sync_extra/extra_objects	ok	
-crates/velc-thread_sync_extra/src/standalone.rs:name_of	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_sync_extra/src/standalone.rs:name_of	pbt	thread_sync_extra/extra_objects	ok	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function

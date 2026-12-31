@@ -4364,19 +4364,32 @@
   {
     "symbols": [
       "call_once",
-      "pthread_barrier_destroy",
       "pthread_once"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread_sync_extra::once_state",
-      "thread_sync_extra::barrier_route",
       "thread_sync_extra::begin_once",
       "thread_sync_extra::end_once"
     ],
-    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again. pthread_barrier_destroy uses the checked private/shared operation selection.",
-    "trust": "The call of the C function and its cleanup handler, the destruction path, a live object and the futex contracts of docs/assumptions.md.",
-    "remaining": "No end-to-end proof of barrier destruction or individual once-call return."
+    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again.",
+    "trust": "The call of the C function and its cleanup handler, a live object and the futex contracts of docs/assumptions.md.",
+    "remaining": "No proof of individual once-call return."
+  },
+  {
+    "symbols": [
+      "pthread_barrier_destroy"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::pthread_barrier_destroy",
+      "thread_sync_extra::barrier_route",
+      "thread_sync_extra::destroy_count",
+      "thread_sync_extra::park_leaving"
+    ],
+    "property": "P11 gives progress to the sole destroyer's successful leaving-count observation. The real leaving queue, last departure's wake obligation and zero observation are steps of the model. The private path has no further wait.",
+    "trust": "The sole valid destroyer supplies a live initialized barrier with no blocked participants, excludes new users and still needs its first zero observation. The runtime futex, mapping and memory premises and temporal fairness are in docs/assumptions.md.",
+    "remaining": "The observed zero may be older than the final drain. No proof of shared destroyer's VM-wait completion or memory reclamation."
   },
   {
     "symbols": [
@@ -4395,9 +4408,9 @@
       "thread_sync_extra::park_phase",
       "thread_sync_extra::wake_phase"
     ],
-    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9 and P10. Count one returns the serial result without these steps.",
-    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, and the weak fairness of P9 and P10 for phase progress.",
-    "remaining": "The phase result is not an individual return guarantee. No progress proof for the shared-entry or leaving futex waits, a missing or dead participant, or destruction."
+    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9 alone. Count one returns the serial result without these steps. P10 gives count drainage after publication.",
+    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, P9 for phase progress and P10 for actual departures.",
+    "remaining": "The pthread_barrier_destroy row covers the modeled leaving queue and the destroyer's first successful zero observation under P11. No proof of general admission to a round, individual waiter return, shared-entry futex progress, or completion of the shared destroyer's VM wait."
   },
   {
     "symbols": [

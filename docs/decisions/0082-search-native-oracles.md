@@ -18,8 +18,8 @@ view of a clobbered key must not define its own expected bytes.
 
 These are native property tests, not exhaustive searches or new Verus
 verdicts. The staged controls must fail the corresponding check. No
-library source or `reviewed.json` pin changes; `check.py` pins the new
-contract and helper texts.
+library source changes. `reviewed.json` pins the changed Kani fixture and
+driver, and `check.py` pins the new contract and helper texts.
 
 The owners Kani suite also stages a local `calloc` for `zeroed`. It tries
 counts 1–4, failure or success, and every index of a 16-byte-aligned
