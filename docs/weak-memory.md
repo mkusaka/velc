@@ -273,6 +273,15 @@ back. The raw bridge relates the right to the actual cell and the value left
 behind by an exclusive Rust reference. `Locked` does not yet tie its data to
 the slot.
 
+The default-domain cell uses a second typed pocket in the same signed-lock
+protocol. The catalog unit exports the gate with the domain initially absent.
+`textdomain` checks out that ticket and returns it before the RAII unlock on
+every path. The ticket records the stable published address and the current
+terminated bytes, with a raw C string and copy boundary. Under the acquired
+slot a relaxed reload of the address uses write-read coherence (M4); the
+unguarded accessor does not grant a right to read the bytes concurrently.
+The catalog's other state does not use the domain pocket.
+
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with
 its specified reads-from chain. The first release reads initialization, the

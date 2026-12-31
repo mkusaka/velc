@@ -761,9 +761,13 @@ def wrong():
     for name in ("__gettextdomain", "gai_strerror"):
         if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):
             raise SystemExit(f"--test: {name} lost the assembly of the weak default")
-    for name, arch, want in (("dladdr", "aarch64", (ENTRY, OTHER, TRUST)), ("dladdr", "x86_64", (ENTRY, OTHER, TRUST)), ("__gettextdomain", "x86_64", (CODE, ENTRY))):
-        if not all(gap in right.verdicts(name, arch)[1] for gap in want):
-            raise SystemExit(f"--test: {name} should name the gaps of every implementation on {arch}")
+    for arch in ("aarch64", "x86_64"):
+        if not all(gap in right.verdicts("dladdr", arch)[1] for gap in (ENTRY, OTHER, TRUST)):
+            raise SystemExit(f"--test: dladdr should name the gaps of every implementation on {arch}")
+        domain = right.verdicts("__gettextdomain", arch)[1]
+        if not domain.startswith(f"{NOT}: {CODE}") or ENTRY in domain or not all(
+                gap in domain for gap in (TRUST, "messages", "published")):
+            raise SystemExit(f"--test: __gettextdomain should name weak assembly and the strong entry's trusted loads on {arch}: {domain}")
     # `linked!` and a macro whose grammar the scanner does not know hide these two.
     for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):
