@@ -2,6 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 use caller::{Room, head};
 use core::ffi::c_char;
+use velc_base::errno::set_errno;
 use vstd::prelude::*;
 #[repr(C)]
 struct Limit {
@@ -10,15 +11,20 @@ struct Limit {
 }
 unsafe extern "C" {
     fn getrlimit(resource: i32, out: *mut Limit) -> i32;
-    fn __errno_location() -> *mut i32;
 }
 verus! {
 const PATH:[u8;14]=*b"/bin:/usr/bin\0";
-fn path_value(k:i32)->(r:Option<i64>)
- ensures r==match k{
+spec fn path_limit(k:i32)->Option<i64> {
+ match k {
   0=>Some(8i64),1|2|3=>Some(255i64),4|5|14|15|16|17|18=>Some(4096i64),
   6|7|9|20=>Some(1i64),8=>Some(0i64),10|11|12|19=>Some(-1i64),13=>Some(64i64),_=>None
  }
+}
+spec fn path_result(k:i32)->i64 {
+ match path_limit(k) { Some(value) => value, None => -1 }
+}
+fn path_value(k:i32)->(r:Option<i64>)
+ ensures r==path_limit(k),
 {match k{
  0=>Some(8),1..=3=>Some(255),4|5|14..=18=>Some(4096),
  6|7|9|20=>Some(1),8=>Some(0),10|11|12|19=>Some(-1),13=>Some(64),_=>None
@@ -52,14 +58,9 @@ fn answer(mut out:Room<'_,u8>,copied:usize)
  out.copy(head(&path,copied));
  out.set(copied,0);
 }
-}
-#[inline]
-fn set_errno(value: i32) {
-    unsafe {
-        __errno_location().write(value);
-    }
-}
-fn path_query(k: i32) -> i64 {
+fn path_query(k: i32) -> (r: i64)
+    ensures r == path_result(k),
+{
     match path_value(k) {
         Some(r) => r,
         None => {
@@ -68,14 +69,18 @@ fn path_query(k: i32) -> i64 {
         }
     }
 }
+// Pinned musl intentionally does not consult the path.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
+    ensures r == path_result(k),
+{
+    path_query(k)
+}
+}
 // Pinned musl intentionally does not consult the file descriptor.
 #[unsafe(no_mangle)]
 pub extern "C" fn fpathconf(_fd: i32, k: i32) -> i64 {
-    path_query(k)
-}
-// Pinned musl intentionally does not consult the path.
-#[unsafe(no_mangle)]
-pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> i64 {
     path_query(k)
 }
 /// # Safety
