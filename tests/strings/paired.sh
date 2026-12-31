@@ -83,22 +83,22 @@ extra = '''    static char buf[8193];
     RUN("strcasestr/miss",65536,p=strcasestr(buf+7998,"ABQZ"),!p);
     RUN("strcasestr/first",65536,p=strcasestr(buf+8000,"ABCDEFGH"),p==buf+8000);
     RUN("strcasestr/empty",65536,p=strcasestr(buf,""),p==buf);
-    static char prose[4097], dst[16500];
+    static char prose[4097], cat_dst[16500];
     for (int i=0;i<4096;i++) prose[i]="the Quick brown fox jumps over The lazy dog. "[i%45];
     RUN("strcasestr/prose-miss",512,p=strcasestr(prose,"The lazy cat"),!p);
     RUN("strcasestr/prose-one",512,p=strcasestr(prose,"9"),!p);
     RUN("strcasestr/prose-hit",16384,p=strcasestr(prose,"OVER the"),p==prose+26);
     static const int lens[]={0,3,8,15,16,31,64,250,1000,4000};
     for (int i=0;i<10;i++) for (int j=0;j<10;j++) if (i==j || i==2 || j==2) {
-        size_t dl=lens[i], sl=lens[j]; const char *src=buf+8192-sl; memset(dst,'x',dl);
+        size_t dl=lens[i], sl=lens[j]; const char *src=buf+8192-sl; memset(cat_dst,'x',dl);
         char label[40]; snprintf(label,sizeof label,"strlcat/%zu+%zu",dl,sl);
-        RUN(label,8192,dst[dl]=0; r=strlcat(dst,src,sizeof dst),r==dl+sl && !memcmp(dst+dl,src,sl+1));
+        RUN(label,8192,cat_dst[dl]=0; r=strlcat(cat_dst,src,sizeof cat_dst),r==dl+sl && !memcmp(cat_dst+dl,src,sl+1));
         snprintf(label,sizeof label,"strlcat/cut%zu+%zu",dl,sl);
-        RUN(label,8192,dst[dl]=0; r=strlcat(dst,src,dl+sl/2+1),r==dl+sl && !dst[dl+sl/2]);
+        RUN(label,8192,cat_dst[dl]=0; r=strlcat(cat_dst,src,dl+sl/2+1),r==dl+sl && !cat_dst[dl+sl/2]);
     }
-    memset(dst,'x',16400);
-    RUN("strlcat/full8",65536,r=strlcat(dst,"ab",8),r==10);
-    RUN("strlcat/full1000",16384,r=strlcat(dst,buf+7192,1000),r==2000);
+    memset(cat_dst,'x',16400);
+    RUN("strlcat/full8",65536,r=strlcat(cat_dst,"ab",8),r==10);
+    RUN("strlcat/full1000",16384,r=strlcat(cat_dst,buf+7192,1000),r==2000);
 '''
 marker = '    static wchar_t wide['
 bench = source.read_text()
