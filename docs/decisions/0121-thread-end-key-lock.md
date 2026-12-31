@@ -58,5 +58,6 @@ failure (52977393117).
 
 ## What would change it
 
-A thread with values takes the lock once for each value, musl once in a round. If that
-piles threads up, do so here. On a busy machine more threads wait for the list than in musl.
+Both distances named here, the lock for each value and more threads that wait for the
+list on a busy machine, are gone with
+[a wakeup at each release](0126-thread-end-wakeups.md), which replaces `take`.

@@ -71,7 +71,7 @@ WRITES = {
         "velc-lock/src/sleeping.rs": {"attempt": ["signed::exchange(a) Acquire"], "queue": ["signed::swap(a) Acquire"], "give_back": ["signed::swap(a) Release"],
                                  "acquire": ["attempt(self.0)"], "try_acquire": ["attempt(self.0)"],
                                  "release": ["give_back(self.0)"]},
-        "velc-lock/src/threads.rs": {"lock": ["self.word.compare_exchange Acquire Relaxed", "self.word.swap Acquire"], "drop": ["self.0.word.swap Release"],
+        "velc-lock/src/threads.rs": {"lock": ["self.word.fetch_add Relaxed", "self.word.fetch_or Acquire", "self.word.fetch_or Acquire", "self.word.fetch_sub Relaxed"], "drop": ["self.0.word.fetch_sub Release"],
                                      "insert": ["self.0.first.store Relaxed"], "remove": ["self.0.first.store Relaxed"]},
         EXTRA: {"begin_once": ["unsigned::exchange(a) Acquire", "unsigned::exchange(a) Relaxed"], "leave_once": ["unsigned::swap(a) Release"]},
     },

@@ -2,7 +2,8 @@
  * code creates, sets and deletes them, reuse of a key, other threads, values that
  * no function gets, fork while other threads create keys, values that a delete
  * makes null in every thread, a key that is not in use, handlers that fork while
- * the interrupted code deletes keys, and setuid meanwhile. */
+ * the interrupted code deletes keys, setuid meanwhile, and a key that gets another
+ * function while a thread with a value of the old one ends. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <pthread.h>
@@ -102,6 +103,31 @@ static void again(void) {
 		pthread_key_delete(k);
 	}
 	printf("again good=%d destroyed=%d\n", good, destroyed);
+}
+static int mixed;
+static void only_a(void *p) { if (p != &a) __atomic_fetch_add(&mixed, 1, __ATOMIC_SEQ_CST); }
+static void only_b(void *p) { if (p != &b) __atomic_fetch_add(&mixed, 1, __ATOMIC_SEQ_CST); }
+static void *with_a(void *k) {
+	pthread_setspecific(*(pthread_key_t *)k, &a);
+	pthread_barrier_wait(&turn);
+	return 0;
+}
+/* The thread may call the old function, or none. */
+static void exchanged(void) {
+	int failed = 0;
+	pthread_barrier_init(&turn, 0, 2);
+	for (int i = 0; i < 2000; i++) {
+		pthread_key_t old, k;
+		pthread_t t;
+		failed += pthread_key_create(&old, only_a) || pthread_create(&t, 0, with_a, &old);
+		pthread_barrier_wait(&turn);
+		pthread_key_delete(old);
+		failed += pthread_key_create(&k, only_b) || k != old || pthread_setspecific(k, &b);
+		pthread_join(t, 0);
+		failed += pthread_getspecific(k) != &b;
+		pthread_key_delete(k);
+	}
+	printf("another function: failed %d mixed %d\n", failed, mixed);
 }
 static void *late(void *k) { static int one = 1; printf("set %d\n", pthread_setspecific(*(pthread_key_t *)k, &one)); return 0; }
 /* What a key that is not in use does is undefined in POSIX. musl does not look. */
@@ -236,6 +262,7 @@ int main(void) {
 	pthread_key_create(&k, 0);
 	printf("the next key is another %d\n", k != emptied);
 	again();
+	exchanged();
 	unused();
 	fflush(stdout);
 	identities();

@@ -772,6 +772,8 @@ ROWS = [
     # The count is what tells a thread that took the mutex without the mark.
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
+    # The end of a thread calls a function that the key does not have.
+    ("velc-thread", "keys.rs", "take", "value.addr() == 0 || dtor.addr() == 0 ||", "value.addr() == 0 ||"),
     ("velc-lock", "crowd.rs", "on_exit", "s.published = transfer.publication();", "s.published = None;"),
     ("velc-thread", "rwlock.rs", "enter", "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed"),
     ("velc-thread", "rwlock.rs", "leave", "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed"),
