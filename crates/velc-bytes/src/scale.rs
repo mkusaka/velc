@@ -162,13 +162,23 @@ exec const QUIET32: f32 = 0.0f32 / 0.0f32;
 
 // Pinned musl ignores the tag and returns a positive quiet NaN.
 #[inline]
-pub fn nan(_tag: *const core::ffi::c_char) -> f64 {
-    QUIET64
+pub fn nan(_tag: *const core::ffi::c_char) -> (r: f64)
+    ensures r.ieee_is_nan(),
+{
+    let value = QUIET64;
+    assert(value.ieee_is_nan()) by (bit_vector)
+        requires value == 0.0f64 / 0.0f64;
+    value
 }
 
 #[inline]
-pub fn nanf(_tag: *const core::ffi::c_char) -> f32 {
-    QUIET32
+pub fn nanf(_tag: *const core::ffi::c_char) -> (r: f32)
+    ensures r.ieee_is_nan(),
+{
+    let value = QUIET32;
+    assert(value.ieee_is_nan()) by (bit_vector)
+        requires value == 0.0f32 / 0.0f32;
+    value
 }
 }
 

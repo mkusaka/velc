@@ -56,12 +56,16 @@ pub extern "C" fn scalblnf(x: f32, n: i64) -> f32 {
 verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn nan(tag: *const c_char) -> f64 {
+pub extern "C" fn nan(tag: *const c_char) -> (r: f64)
+    ensures r.ieee_is_nan(),
+{
     scale::nan(tag)
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn nanf(tag: *const c_char) -> f32 {
+pub extern "C" fn nanf(tag: *const c_char) -> (r: f32)
+    ensures r.ieee_is_nan(),
+{
     scale::nanf(tag)
 }
 }

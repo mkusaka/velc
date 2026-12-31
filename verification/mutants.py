@@ -73,6 +73,8 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("velc-c", "math.rs", "nan", "scale::nan(tag)", "{ let _ = tag; 1.0f64 }"),
+    ("velc-c", "math.rs", "nanf", "scale::nanf(tag)", "{ let _ = tag; 1.0f32 }"),
     ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
