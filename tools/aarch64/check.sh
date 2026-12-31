@@ -108,7 +108,8 @@ for group in "${groups[@]}"; do
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
-        suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;
+        suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1))
+        suite shuttle python3 verification/orders.py --shuttle --verus "$verus" --out "$work/shuttle" --jobs 4 ;;
     mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
     bounded)
         suite bounded python3 verification/bounded.py --kani "$refs/kani" --vstd "$refs/verus/source/vstd" --out "$work/bounded" --jobs $((jobs / 2 + 1)) ;;
