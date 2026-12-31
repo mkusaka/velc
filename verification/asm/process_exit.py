@@ -6,7 +6,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import (HEADER, MACHINE, SECTION, defined_export, extra_index_entry, function,
+from elf import (HEADER, MACHINE, SECTION, SYMBOL, defined_export, extra_index_entry, function,
                  locate, members, public_control, require_index)
 from archive_check import Wrong
 from exec_variadic import flip, refuse, signed
@@ -152,11 +152,23 @@ def alias_controls(image, arch, member, archive, at):
         stridx, = struct.unpack_from('<I', image, row)
         h = struct.unpack_from(HEADER, image)
         tables = [struct.unpack_from(SECTION, image, h[6]+i*h[11]) for i in range(h[12])]
-        dynsym, = [s for s in tables if s[1] == 11]
+        (i, dynsym), = [(i, s) for i, s in enumerate(tables) if s[1] == 11]
         start = tables[dynsym[6]][4] + stridx
         require(image[start:start+len(old)+1] == old+b'\0')
         wrong = image[:start] + LOCAL.encode().ljust(len(old), b'\0') + image[start+len(old):]
         refuse(lambda: crash_alias(wrong, arch, member, False), f'{LOCAL} has a dynamic symbol')
+        # Keep all loader mappings and hash entries intact while hiding the
+        # alias-named row from a section-size-only scan.
+        size_at = h[6]+i*h[11]+32
+        short = wrong[:size_at] + struct.pack('<Q', row-dynsym[4]) + wrong[size_at+8:]
+        refuse(lambda: crash_alias(short, arch, member, False),
+               'dynamic symbol extent disagrees with DT_HASH nchain')
+        gnu, = [s for s in tables if s[1] == 0x6ffffff6]  # SHT_GNU_HASH
+        bloom, = struct.unpack_from('<I', image, gnu[4]+8)
+        bucket = gnu[4]+16+8*bloom
+        out = image[:bucket] + struct.pack('<I', dynsym[5]//struct.calcsize(SYMBOL)) + image[bucket+4:]
+        refuse(lambda: crash_alias(out, arch, member, False),
+               'GNU hash bucket is outside the dynamic symbol table')
 
 
 def main():

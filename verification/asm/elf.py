@@ -179,7 +179,7 @@ def defined_export(image, name, *, absent=False):
     for tag, value in struct.iter_unpack("<QQ", take(at, size)):
         if tag == 0:
             break
-        if tag in (5, 6, 10, 11, 0x6ffffff0):
+        if tag in (4, 5, 6, 10, 11, 0x6ffffef5, 0x6ffffff0):
             if tag in tags:
                 raise ValueError("duplicate dynamic table tag")
             tags[tag] = value
@@ -192,6 +192,33 @@ def defined_export(image, name, *, absent=False):
             or tags[10] != strings_len or mapped(tags[5], strings_len) != strings_at
             or mapped(tags[6], syms_len) != syms_at):
         raise ValueError("dynamic symbol and string tables disagree with PT_DYNAMIC")
+    if absent:
+        if 4 not in tags or 0x6ffffef5 not in tags:
+            raise ValueError('absence requires mapped SysV and GNU hash tables')
+        buckets, count = struct.unpack_from('<II', image, mapped(tags[4], 8))
+        if not buckets or not count or count*tags[11] != syms_len:
+            raise ValueError('dynamic symbol extent disagrees with DT_HASH nchain')
+        sysv = mapped(tags[4], 8+4*(buckets+count))
+        if any(row >= count for row, in struct.iter_unpack('<I', take(sysv+8, 4*(buckets+count)))):
+            raise ValueError('SysV hash index is outside the dynamic symbol table')
+
+        base = tags[0x6ffffef5]
+        buckets, first, bloom, shift = struct.unpack_from('<IIII', image, mapped(base, 16))
+        if not buckets or not 0 < first <= count or not bloom or bloom & (bloom-1) or shift >= 32:
+            raise ValueError('unsupported GNU hash header')
+        bucket_offset = 16+8*bloom
+        chain_offset = bucket_offset+4*buckets
+        gnu = mapped(base, chain_offset+4*(count-first))
+        rows = [row for row, in struct.iter_unpack('<I', take(gnu+bucket_offset, 4*buckets)) if row]
+        if any(not first <= row < count for row in rows):
+            raise ValueError('GNU hash bucket is outside the dynamic symbol table')
+        # Every walk increments the index until a chain word's low bit is
+        # set. A terminator reachable from the greatest start bounds them all.
+        if rows:
+            greatest = max(rows)
+            chain_at = gnu+chain_offset+4*(greatest-first)
+            if not any(word & 1 for word, in struct.iter_unpack('<I', take(chain_at, 4*(count-greatest)))):
+                raise ValueError('GNU hash walk can leave the dynamic symbol table')
     pool = take(strings_at, strings_len)
     hits = [(i, row) for i, row in enumerate(struct.iter_unpack(SYMBOL, take(syms_at, syms_len)))
             if pool[row[0]:pool.index(0, row[0])] == name]

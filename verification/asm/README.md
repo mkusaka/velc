@@ -26,6 +26,16 @@ GOTPC32_TLSDESC; linkers can rewrite beyond their nominal displacement
 For a DSO the build must supply relocation sections that correspond to the
 loader's relocation tables; the reader does not establish that correspondence.
 
+A dynamic-symbol absence check requires the `PT_DYNAMIC` symbol and
+string tables to match their file-backed sections. It also requires the
+scanned symbol count to equal `DT_HASH.nchain`, bounds all SysV indices,
+and requires every nonempty GNU hash bucket to start and terminate in that
+same range. A row cannot be hidden by shortening only `sh_size`. The
+reader assumes ordinary non-overlapping linker mappings without loader
+rewrites to this metadata. It does not check the hash values, bloom hits,
+or that a particular positive export is reachable by name through a hash
+lookup.
+
 ## Source inventory
 
 ```sh
@@ -993,7 +1003,9 @@ clauses. A wrong Arm fallback source also changes the raw status.
 Replacing x86-64 `hlt` with a NOP or moving the Arm byte store to address
 one must likewise give SAT and fail the hash. Moved public exports, extra
 index entries, a moved alias, a public static alias and an unwanted
-alias-named dynamic row fail independently with unchanged code.
+alias-named dynamic row fail independently with unchanged code. Truncating
+the dynamic symbol section before that row, or injecting a GNU bucket
+outside the verified symbol count, also fails with unchanged code.
 
 ## Timer callback stack handoff
 

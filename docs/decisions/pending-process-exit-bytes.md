@@ -7,7 +7,9 @@ musl's fallback. Check the first crash operation and the fallthrough trap,
 not Linux signal delivery. Bind the weak hidden archive alias to its
 indexed crash entry by member, section, value and size, and require the
 interpreter alias to remain private and absent from its dynamic symbol
-table. Reuse the pinned CI Z3 and ELF binding checks.
+table, using a symbol extent corroborated by mapped SysV and GNU hash
+metadata instead of the section size alone. Reuse the pinned CI Z3 and
+ELF binding checks.
 
 **Trial.** Native work run 52923227011 supplied the instruction bytes.
 Local ELF/archive fixtures reproduced the symbol spans and rejected wrong
