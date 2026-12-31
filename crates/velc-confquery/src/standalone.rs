@@ -14,13 +14,15 @@ unsafe extern "C" {
 }
 verus! {
 const PATH:[u8;14]=*b"/bin:/usr/bin\0";
-spec fn path_limit(k:i32)->Option<i64> {
+#[inline(always)]
+pub open spec fn path_limit(k:i32)->Option<i64> {
  match k {
   0=>Some(8i64),1|2|3=>Some(255i64),4|5|14|15|16|17|18=>Some(4096i64),
   6|7|9|20=>Some(1i64),8=>Some(0i64),10|11|12|19=>Some(-1i64),13=>Some(64i64),_=>None
  }
 }
-spec fn path_result(k:i32)->i64 {
+#[inline(always)]
+pub open spec fn path_result(k:i32)->i64 {
  match path_limit(k) { Some(value) => value, None => -1i64 }
 }
 fn path_value(k:i32)->(r:Option<i64>)
@@ -29,10 +31,12 @@ fn path_value(k:i32)->(r:Option<i64>)
  0=>Some(8),1..=3=>Some(255),4|5|14..=18=>Some(4096),
  6|7|9|20=>Some(1),8=>Some(0),10|11|12|19=>Some(-1),13=>Some(64),_=>None
 }}
-spec fn conf_selector(k:i32)->Option<bool> {
+#[inline(always)]
+pub open spec fn conf_selector(k:i32)->Option<bool> {
  if k==0{Some(true)}else if k==1 || k==5 || 1116<=k<=1151{Some(false)}else{None}
 }
-spec fn conf_length(k:i32)->int {
+#[inline(always)]
+pub open spec fn conf_length(k:i32)->int {
  match conf_selector(k) { Some(true) => 14, Some(false) => 1, None => 0 }
 }
 #[allow(clippy::manual_range_contains)]
