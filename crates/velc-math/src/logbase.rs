@@ -16,6 +16,21 @@ use core::arch::asm;
 use vstd::prelude::*;
 verus! {
 #[cfg(target_arch = "aarch64")]
+const LOG2_GRID: i64 = 4_398_046_511_104; // 2^42
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn log2_center_units(k: i64, logc: i64) -> (units: i64)
+    requires -1074 <= k <= 1024, -LOG2_GRID < logc < LOG2_GRID, logc != 0,
+    ensures units as int == (k as int) * (LOG2_GRID as int) + logc as int,
+        -0x20_0000_0000_0000 < units < 0x20_0000_0000_0000, units != 0,
+{
+    assert(LOG2_GRID == 4_398_046_511_104);
+    let whole = k * LOG2_GRID;
+    whole + logc
+}
+
+#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 fn log2_normal(i:u64)->(r:bool)
  ensures r==(0x0010_0000_0000_0000<=i<0x7ff0_0000_0000_0000)
@@ -205,6 +220,22 @@ fn scaled(r: f64, ih: f64, il: f64) -> (f64, f64) {
     (hi, a(m(r, il), fma64(r, ih, -hi)))
 }
 
+#[cfg(target_arch = "aarch64")]
+const ARM_LOG2_CENTERS: [u64; 128] = {
+    let mut centers = table::T64;
+    let scale = LOG2_GRID as f64;
+    let mut j = 1;
+    while j < centers.len() {
+        let logc = f64::from_bits(centers[j]);
+        let units = (logc * scale) as i64;
+        assert!(units != 0 && -LOG2_GRID < units && units < LOG2_GRID);
+        assert!((units as f64 / scale).to_bits() == centers[j]);
+        centers[j] = units as u64;
+        j += 2;
+    }
+    centers
+};
+
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn log2(x: f64) -> f64 {
     let mut i = bk(x);
@@ -223,7 +254,7 @@ pub extern "C" fn log2(x: f64) -> f64 {
         table::R64,
         table::NEAR,
         #[cfg(target_arch = "aarch64")]
-        table::T64,
+        ARM_LOG2_CENTERS,
     );
     #[cfg(target_arch = "aarch64")]
     let data = together(data);
@@ -275,7 +306,10 @@ pub extern "C" fn log2(x: f64) -> f64 {
     let centers = &data.4;
     #[cfg(target_arch = "x86_64")]
     let centers = &table::T64;
+    #[cfg(target_arch = "x86_64")]
     let [iv, la] = [b(centers[j]), b(centers[j + 1])];
+    #[cfg(target_arch = "aarch64")]
+    let (iv, logc) = (b(centers[j]), centers[j + 1] as i64);
     #[cfg(target_arch = "x86_64")]
     let ch = b(table::T264[j]);
     #[cfg(target_arch = "x86_64")]
@@ -295,7 +329,11 @@ pub extern "C" fn log2(x: f64) -> f64 {
     let r = fma64(b(z), iv, -1.);
     #[cfg(target_arch = "aarch64")]
     let (t1, t2) = scaled(r, ih, il);
+    #[cfg(target_arch = "x86_64")]
     let t3 = a(k as f64, la);
+    // Normalization bounds k to -1074..1024. The fixed sum and its scaling are exact.
+    #[cfg(target_arch = "aarch64")]
+    let t3 = log2_center_units(k, logc) as f64 * (1.0 / LOG2_GRID as f64);
     let hi = a(t3, t1);
     let lo = a(a(s(t3, hi), t1), t2);
     let r2 = q(r);
