@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, function, members
+from elf import MACHINE, function, members, relocation_overlaps
 from archive_check import Elf, Wrong
 
 SYMBOL = "vfork"
@@ -37,7 +37,7 @@ def archive_span(image, arch):
                 raise ValueError("misaligned AArch64 vfork")
             fixups = [(at - s.value, kind, obj.symbols[n].name, addend)
                       for at, n, kind, addend in obj.relocations[s.shndx]
-                      if s.value - 15 <= at < s.value + s.size]
+                      if relocation_overlaps(obj.machine, s.value, s.value + s.size, at, kind)]
             code = section.data[s.value:s.value + s.size]
             found.append((label, code, fixups))
     if len(found) != 1:

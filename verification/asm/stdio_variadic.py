@@ -6,10 +6,11 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, defined_export, extra_index_entry, function, members, require_index
+from elf import MACHINE, defined_export, extra_index_entry, function, members, relocation_overlaps, require_index
 from archive_check import Elf, Wrong
 from exec_variadic import flip, refuse, transition
 from stdio_variadic_model import query
+from thread_launch import symbol_record
 
 # The C prototypes, independent of the entry macro invocations.
 ENTRIES = {
@@ -57,13 +58,15 @@ def pin(arch, name, code):
 
 
 def archive(arch, image):
-    files, index = members(image)
+    files, index = members(image, with_offsets=True)
+    locations = {}
     names = {*ENTRIES, *ALIASES.values(), *(helper for helper, _ in ENTRIES.values())}
     tokens = tuple(name.encode()+b'\0' for name in names)
     defs = {}
-    for label, blob in files:
+    for label, blob, origin in files:
         if any(token in blob for token in tokens):
             obj = Elf(blob, label)
+            locations[obj] = blob, origin
             for sym in obj.symbols:
                 if sym.name in names and sym.shndx and sym.bind:
                     if sym.name in defs:
@@ -77,7 +80,7 @@ def archive(arch, image):
         end = sym.value+sym.size
         if (obj.machine != MACHINE[arch] or sym.type != 2 or sym.bind != bind
                 or sym.visibility != (2 if name.startswith('__velc_') else 0)
-                or sum(label == obj.label for label, _ in files) != 1
+                or sum(label == obj.label for label, _, _ in files) != 1
                 or sec.type != 1 or sec.flags & 6 != 6 or not 0 <= sym.value < end <= len(sec.data)
                 or arch == 'aarch64' and (sec.align < 4 or (sym.value | sym.size) & 3)):
             raise ValueError(f'not a valid variadic definition of {name}')
@@ -91,7 +94,8 @@ def archive(arch, image):
             owner, alias, _ = definition(ALIASES[name], 2)
             if owner is not obj or (alias.shndx, alias.value, alias.size) != (sym.shndx, sym.value, sym.size):
                 raise ValueError(f'wrong variadic archive alias of {name}')
-        rows = [r for r in obj.relocations[sym.shndx] if sym.value-15 <= r[0] < sym.value+len(code)]
+        rows = [r for r in obj.relocations[sym.shndx]
+                if relocation_overlaps(obj.machine, sym.value, sym.value+len(code), r[0], r[2])]
         if len(rows) != 1:
             raise ValueError(f'wrong {name} archive call relocation count')
         at, ndx, kind, addend = rows[0]
@@ -101,8 +105,11 @@ def archive(arch, image):
                 call_offset(arch, name), 4 if x else 283, -4 if x else 0,
                 helper, 1, 0, 2 if helper.startswith('__velc_') else 0):
             raise ValueError(f'wrong {name} archive call relocation')
+        if name == 'fprintf':
+            blob, origin = locations[obj]
+            reference = symbol_record(blob, origin, ndx) + 4
         out[name] = code
-    return out
+    return out, reference
 
 
 def canonical(arch, name, code, va, helper_va):
@@ -131,28 +138,58 @@ def linked(arch, image):
     return out
 
 
+def control_bindings(arch, ar, so, reference):
+    refuse(lambda: archive(arch, extra_index_entry(ar, 'fprintf')),
+           'archive index does not name only fprintf in its defining member')
+    refuse(lambda: archive(arch, flip(ar, reference, 0x30)), 'wrong fprintf archive call relocation')
+
+    def relocate(image, row, address):
+        return image[:row+8]+struct.pack('<Q', address)+image[row+16:]
+
+    addr, _, at = defined_export(so, b'fprintf')
+    refuse(lambda: linked(arch, relocate(so, at, addr+4)), 'wrong dynamic variadic export of fprintf')
+    alias = b'__isoc99_fscanf'
+    _, _, dynamic = defined_export(so, alias)
+    (_, _, _, [(_, static)]), = function(so, MACHINE[arch], alias, labels=(alias,), public=True)
+    sscanf, _, _ = defined_export(so, b'sscanf')
+    wrong = relocate(relocate(so, dynamic, sscanf), static, sscanf)
+    refuse(lambda: linked(arch, wrong), 'wrong dynamic variadic alias of fscanf')
+
+
 def prove(arch, codes, z3):
     cases = {(body_kind(arch, name), ENTRIES[name][1]): (name, code) for name, code in codes.items()}
-    def model(name, code):
-        return query(arch, code, ENTRIES[name][1], body_kind(arch, name) == 'narrow')
+    def model(name, code, clause=None):
+        return query(arch, code, ENTRIES[name][1], body_kind(arch, name) == 'narrow', clause)
 
     positives = [model(name, code) for name, code in cases.values()]
+    witnesses = [model(name, code, 'entry') for name, code in cases.values()]
     # Cursor offset, save register, overflow address, argument register, frame alignment.
     edits = {'x86_64': ((0x5c, 8), (0x26, 8), (0x6f, 8), (0x85, 8), (0x03, 8)),
-             'narrow': ((0x1c, 8), (0x06, 8), (0x2c, 8), (0x39, 8), (0x03, 8)),
+             'narrow': ((0x1c, 8), (0x06, 8), (0x2c, 8), (0x39, 8), (0x03, 8), (0x24, 8)),
              'aarch64': ((0x34, 32), (0x18, 1), (0x29, 32), (0x44, 1), (0x01, 128))}
     controls = ('fprintf', 'fscanf') if arch == 'x86_64' else ('fprintf',)
-    negatives = []
+    negatives, labels = [], []
     for name in controls:
-        for at, mask in edits[body_kind(arch, name)]:
+        spill = 'GP spill' if name == 'fscanf' else 'vector spill'
+        clauses = ('GP offset', spill, 'overflow pointer', 'cursor argument', 'call alignment')
+        if name == 'fscanf':
+            clauses += ('implementation FP literal',)
+        for (at, mask), clause in zip(edits[body_kind(arch, name)], clauses, strict=True):
             wrong = flip(codes[name], at, mask)
-            negatives.append(model(name, wrong))
+            negatives.append(model(name, wrong, clause))
+            labels.append(f'{name}: {clause}')
             refuse(lambda: pin(arch, name, wrong), f'{name} variadic canonical byte hash changed')
-    run = subprocess.run([z3, '-in', '-smt2'], input='\n(reset)\n'.join(positives+negatives),
+    run = subprocess.run([z3, '-in', '-smt2'], input='\n(reset)\n'.join(positives+witnesses+negatives),
                          capture_output=True, text=True, check=True, timeout=10)
-    if run.stdout.splitlines() != ['unsat']*len(positives)+['sat']*len(negatives) or run.stderr:
-        raise ValueError(f'wrong stdio variadic verdict: {run.stdout.strip()} {run.stderr.strip()}')
-    print(f'{arch}: {len(positives)} va_list frame queries UNSAT, {len(negatives)} wrong versions SAT')
+    answers = run.stdout.splitlines()
+    fixed = len(positives)+len(witnesses)
+    if answers[:fixed] != ['unsat']*len(positives)+['sat']*len(witnesses) or run.stderr:
+        raise ValueError(f'wrong stdio variadic frame or entry witness: {run.stdout.strip()} {run.stderr.strip()}')
+    for label, verdict in zip(labels, answers[fixed:], strict=True):
+        if verdict != 'sat':
+            raise ValueError(f'wrong stdio variadic control verdict for {label}: {verdict}')
+    print(f'{arch}: {len(positives)} va_list frames UNSAT and {len(witnesses)} entry premises SAT; SAT controls: '
+          + '; '.join(labels))
 
 
 def main():
@@ -162,24 +199,15 @@ def main():
     p.add_argument('--z3', required=True)
     args = p.parse_args()
     try:
-        ar_control = dso_control = False
-        for path in args.artifacts:
-            image = path.read_bytes()
-            is_archive = path.suffix == '.a'
-            read = archive if is_archive else linked
-            codes = read(args.arch, image)
-            for name, code in codes.items():
-                pin(args.arch, name, code)
-            if is_archive and not ar_control:
-                refuse(lambda: read(args.arch, extra_index_entry(image, 'fprintf')),
-                       'archive index does not name only fprintf in its defining member')
-                ar_control = True
-            elif not is_archive and not dso_control:
-                addr, _, at = defined_export(image, b'fprintf')
-                wrong = image[:at+8]+struct.pack('<Q', addr+4)+image[at+16:]
-                refuse(lambda: read(args.arch, wrong), 'wrong dynamic variadic export of fprintf')
-                dso_control = True
-            print(f'{path.name}: {len(codes)} variadic entries, six aliases and all v-entry calls checked')
+        for i, (ar, so) in enumerate(zip(args.artifacts[::2], args.artifacts[1::2], strict=True)):
+            a, s = ar.read_bytes(), so.read_bytes()
+            codes, ref = archive(args.arch, a)
+            for path, rows in ((ar, codes), (so, linked(args.arch, s))):
+                for name, code in rows.items():
+                    pin(args.arch, name, code)
+                print(f'{path.name}: {len(rows)} variadic entries, six aliases and all v-entry calls checked')
+            if i == 0:
+                control_bindings(args.arch, a, s, ref)
         prove(args.arch, codes, args.z3)
     except (OSError, ValueError, KeyError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'stdio variadic: {exc}\n')

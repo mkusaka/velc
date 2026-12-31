@@ -306,7 +306,7 @@ proof fn counter_finishes(e: Execution<Notification>, n: nat, k: nat, t: nat)
 
 /// Every index in the finite selection has the same guarantee; no bound on
 /// the number of leavers or the number of chosen waiters is used by the proof.
-pub proof fn selection_reclaims(n: nat, k: nat, i: int)
+proof fn selection_reclaims(n: nat, k: nat, i: int)
     requires 0 <= i < n,
     ensures notifying(n).entails(watching(counter_view(), lift_state(sealed(k)))
         .leads_to(watching(ready_view(i), lift_state(reclaimed())))),
@@ -378,7 +378,7 @@ proof fn completion_is_stable(n: nat, p: TempPred<Notification>, view: spec_fn(N
 
 /// All selected doors can be observed reclaimed at the same time, because
 /// reclamation is permanent and the selection is finite (including empty).
-pub proof fn every_selected_door_reclaims(n: nat, k: nat, take: nat)
+proof fn every_selected_door_reclaims(n: nat, k: nat, take: nat)
     requires take <= n,
     ensures notifying(n).entails(watching(counter_view(), lift_state(sealed(k))).leads_to(always(finished_prefix(take)))),
     decreases take,

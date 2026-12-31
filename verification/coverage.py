@@ -99,10 +99,15 @@ def full_name(raw):
     return ("velc::" if raw.startswith(("memory::", "strings::", "extent::", "ctype::", "sort::", "integer::", "path::", "math::", "fnmatch::")) else "velc_") + raw
 
 
+CONFQUERY_ADAPTERS = ("getpagesize", "pathconf", "fpathconf", "confstr")
+
 # Verified entries whose name in the ABI is not that of the function; the plain name is a weak alias.
 EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::strings::wide::wcscoll_l": "__wcscoll_l",
             "velc::strings::wide::wcsxfrm_l": "__wcsxfrm_l",
             "velc::strings::compatibility::strxfrm_l": "__strxfrm_l"}
+STDIO_EXT_MODULE = "velc_stdio::streams::stdio_ext"
+STDIO_EXT_ADAPTERS = ("__fsetlocking", "__freadable", "__fwritable", "__flbf", "__fbufsize",
+                      "__fpending", "__freadahead", "__freading", "__fwriting")
 
 
 def validate(known):
@@ -137,16 +142,19 @@ def validate(known):
                       and k.removeprefix("velc::").split("::")[:-1] in
                       (["velc_runtime", "runtime"], ["velc_c", "complex"], ["velc_c", "signal"], ["memory"], ["memory", "extra"],
                        ["strings"], ["strings", "compatibility"], ["strings", "extended"], ["strings", "wide"], ["ctype"], ["integer"], ["path"], ["velc_c", "setjmp"], ["velc_c", "string"], ["velc_c", "wchar"], ["velc_c", "pthread"], ["velc_c", "stdlib"], ["velc_intparse"], ["velc_wintparse"],
-                       ["strings", "wide", "column_width"], ["velc_confquery"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"], ["velc_avl"], ["velc_aio"],
+                       ["strings", "wide", "column_width"], ["velc_sysadmin"], ["velc_thread_sync_extra"], ["velc_thread_meta"], ["velc_avl"], ["velc_aio"],
                        ["velc_thread_meta", "reference_disposition"])]
+            confquery = f"velc_confquery::{symbol}"
+            if symbol in CONFQUERY_ADAPTERS and confquery in known:
+                direct.append(confquery)
             if symbol in ("pthread_mutex_init", "mtx_init"):
                 module = "velc_wait::c11" if symbol == "mtx_init" else "velc_wait"
                 if f"{module}::{symbol}" in known:
                     direct.append(f"{module}::{symbol}")
             if symbol == "grantpt" and "velc_termios::grantpt" in known:
                 direct.append("velc_termios::grantpt")
-            stream_query = f"velc_stdio::streams::stdio_ext::{symbol}"
-            if symbol in ("__fsetlocking", "__freadable") and stream_query in known:
+            stream_query = f"{STDIO_EXT_MODULE}::{symbol}"
+            if symbol in STDIO_EXT_ADAPTERS and stream_query in known:
                 direct.append(stream_query)
             if symbol == "localeconv" and "velc_mb::multibyte::locale_ext::localeconv" in known:
                 direct.append("velc_mb::multibyte::locale_ext::localeconv")
@@ -173,16 +181,16 @@ def main():
     # An entry of a module that the list of adapters does not name would show none.
     for module, symbol in (("velc::strings", "strrchr"), ("velc::strings::compatibility", "rindex"), ("velc::strings::extended", "strstr"),
                            ("velc::strings::wide", "wcslen"), ("velc::strings::wide::column_width", "wcswidth"),
-                           ("velc_confquery", "getpagesize"), ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
+                           *(("velc_confquery", name) for name in CONFQUERY_ADAPTERS),
+                           ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
                            ("velc_aio", "aio_error"), ("velc_aio", "aio_return"), ("velc_termios", "grantpt"),
                            ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
-                           ("velc_stdio::streams::stdio_ext", "__fsetlocking"),
-                           ("velc_stdio::streams::stdio_ext", "__freadable"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
-                           ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
+                           ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch"),
+                           *((STDIO_EXT_MODULE, symbol) for symbol in STDIO_EXT_ADAPTERS)):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
     for name, symbol in EXPORTED.items():
         alias = name.split("::")[-1]

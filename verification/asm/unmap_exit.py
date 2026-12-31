@@ -88,11 +88,12 @@ def model(arch, code, alias, z3):
 
 
 def pinned(image, arch):
-    files = members(image, with_offsets=True)[0] if image.startswith(b"!<arch>\n") else [("ELF", image, 0)]
+    ar = image.startswith(b"!<arch>\n")
+    files = members(image, with_offsets=True)[0] if ar else [("ELF", image, 0)]
     (member, at, code, alias, alias_value), = [
         (label, origin + at, code, offset, origin + symbol_at + 8)
         for label, blob, origin in files if NAME + b"\0" in blob
-        for at, code, _, ((offset, symbol_at),) in function(blob, MACHINE[arch], NAME, labels=(ALIAS,))
+        for at, code, _, ((offset, symbol_at),) in function(blob, MACHINE[arch], NAME, labels=(ALIAS,), relocatable=ar)
     ]
     if hashlib.sha256(code).hexdigest() != PINS[arch]:
         raise ValueError("unmap byte hash changed")

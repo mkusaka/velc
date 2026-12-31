@@ -63,6 +63,8 @@ pub proof fn progress_on_view<T, U>(e: Execution<T>, view: spec_fn(T) -> U, spec
     ensures eventually(watching(view, q)).satisfied_by(e),
 {
     let v = view_of(e, view);
+    assert(spec.satisfied_by(v));
+    assert(spec.implies(p.leads_to(q)).satisfied_by(v));
     assert(p.leads_to(q).satisfied_by(v));
     execution_equality(v.suffix(0), v);
     assert(p.implies(eventually(q)).satisfied_by(v.suffix(0)));

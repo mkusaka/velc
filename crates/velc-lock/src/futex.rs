@@ -362,6 +362,7 @@ macro_rules! dozing {
                 awaits(share, inv.constant()),
             ensures r.1@.id() == share.id(), awaits(r.1@, inv.constant()),
         {
+            hide($crate::proof::history::history);
             let ghost id = share.id();
             // An option, and no name for the constant: the verifier fails on others.
             let tracked mut mine = Some(share);

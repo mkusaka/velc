@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, extra_index_entry, function, members, require_index
+from elf import MACHINE, extra_index_entry, function, members, relocation_overlaps, require_index
 from archive_check import Elf, Wrong
 from jump_frame import LAYOUT, PINS as PLAIN, SET, arm as plain_arm, pinned as plain_pinned, x86 as plain_x86
 from strlen_x86 import bv
@@ -111,7 +111,7 @@ class Archive:
             raise ValueError("misaligned AArch64 signal-jump extent")
         fixups = sorted((at - sym.value, kind, obj.symbols[number], addend)
                         for at, number, kind, addend in obj.relocations[sym.shndx]
-                        if sym.value - 15 <= at < sym.value + n)
+                        if relocation_overlaps(obj.machine, sym.value, sym.value + n, at, kind))
         wanted = BRANCHES[arch][name]
         if len(fixups) != len(wanted):
             raise ValueError(f"wrong relocation count for {name}")

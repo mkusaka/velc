@@ -8215,17 +8215,20 @@
     "remaining": "No independent kernel/accounting trace proof."
   },
   {
-    "symbols": [
-      "pathconf",
-      "fpathconf"
-    ],
+    "symbols": ["pathconf"],
     "classification": "checked-logic",
-    "anchors": [
-      "confquery::path_value"
-    ],
-    "property": "Verified exact pinned path/fd selector map, unsupported versus indefinite values.",
-    "trust": "Pinned musl constants and errno TLS write.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl."
+    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname.",
+    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+  },
+  {
+    "symbols": ["fpathconf"],
+    "classification": "checked-logic",
+    "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor.",
+    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
   },
   {
     "symbols": [
@@ -8233,13 +8236,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "confquery::confstr",
       "confquery::conf_kind",
       "confquery::conf_budget",
       "confquery::answer"
     ],
-    "property": "Selector and length; every store is in the part of the buffer that the length allows, with a zero at the end.",
-    "trust": "The C caller's buffer.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "Returns the full length including NUL for a supported selector or zero otherwise. Writes only within the selected output prefix, and calls no writer for zero length or an unsupported selector.",
+    "trust": "The caller's writable, exclusive output prefix when used; the existing room and thread errno bridges.",
+    "remaining": "The entry does not expose a postcondition for each stored byte or the TLS errno value."
   },
   {
     "symbols": [
@@ -9218,9 +9222,6 @@
   },
   {
     "symbols": [
-      "__flbf",
-      "__fbufsize",
-      "__fpending",
       "__fseterr",
       "__fpurge",
       "fpurge",
@@ -9240,6 +9241,62 @@
     "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
     "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
     "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
+    "symbols": ["__fwriting"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fwriting", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::writing"],
+    "property": "Returns one for a stream marked nonreadable or with an active write window, and zero otherwise. The nonreadable path reads only the flags.",
+    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
+    "remaining": "Does not prove the transitions that set the access flags or activate the write window."
+  },
+  {
+    "symbols": ["__freading"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freading", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::reading"],
+    "property": "Returns one for a stream marked nonwritable or with an active read window, and zero otherwise. The nonwritable path reads only the flags.",
+    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
+    "remaining": "Does not prove the transitions that set the access flags or activate the read window."
+  },
+  {
+    "symbols": ["__freadahead"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadahead", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::unread"],
+    "property": "Returns the number of unread bytes in the buffer, including pushed-back bytes, without accessing those bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not predict how much the underlying stream can supply."
+  },
+  {
+    "symbols": ["__fpending"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fpending", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::pending"],
+    "property": "Returns the number of buffered output bytes that have not been sent, without accessing those bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not predict whether those bytes will be sent successfully."
+  },
+  {
+    "symbols": ["__fbufsize"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fbufsize", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::capacity"],
+    "property": "Returns the current buffer capacity, without reading or writing the buffered bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not establish when buffer configuration may be changed."
+  },
+  {
+    "symbols": ["__flbf"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__flbf", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the stream's line-buffering word is nonnegative; reads only that word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not check when buffered bytes are flushed."
+  },
+  {
+    "symbols": ["__fwritable"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fwritable", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the no-write flag is clear; reads only the initialized flags word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not test the underlying descriptor or predict future write success."
   },
   {
     "symbols": ["__fsetlocking"],
@@ -11383,11 +11440,7 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadahead",
-      "__freading",
       "__freadptr",
-      "__fwritable",
-      "__fwriting",
       "clearerr",
       "clearerr_unlocked",
       "dprintf",

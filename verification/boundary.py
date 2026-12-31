@@ -60,7 +60,7 @@ EXPECTED_LINKER_ATTRS = {
                                      "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
                                      "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared "
                                      "pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
-    "crates/velc-confquery/src/standalone.rs": "getpagesize",
+    "crates/velc-confquery/src/standalone.rs": "getpagesize pathconf fpathconf confstr",
     "crates/velc-sysadmin/src/standalone.rs": "issetugid",
     "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
     "crates/velc-thread_meta/src/standalone.rs": "pthread_getcpuclockid",
@@ -70,7 +70,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stdio.rs": "vsnprintf vsprintf",
-    "crates/velc-stdio/src/stdio_ext.rs": "__fsetlocking __freadable",
+    "crates/velc-stdio/src/stdio_ext.rs": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting",
     "crates/velc-textdomain/src/standalone.rs": "__gettextdomain textdomain",
     "crates/velc-stdio/src/stream_lock.rs": "contended enter kernel_tid leave",
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",

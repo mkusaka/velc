@@ -109,8 +109,10 @@ substitute for current proofs.
   holder of the lock reaches it is trusted.
 * The search of `execvp`, `ttyname_r`, `confstr`, `wmemset` and the walk of `sendmsg`
   over control messages are proved for every input and size: each store is in the
-  buffer, and each path that goes to the kernel ends in it. The argument lists of
-  `execl` and its kin come from assembly and are not proved, only their copy.
+  buffer, and each path that goes to the kernel ends in it. The [machine-code
+  check](asm/README.md#variadic-execl-execle-and-execlp-entry-adapters) checks
+  the assembly handoff to the `execl` family helper on both CPUs; it does not
+  check the raw sentinel scan that supplies the arguments to the verified copy.
 * `strftime` and `wcsftime` are proved from the C entry on, for every format, every
   value in `struct tm` and every text of a locale: no element outside the size
   given is written, there is a zero in it unless the size is zero or `wcsftime`
@@ -184,8 +186,12 @@ whose meaning is argued by hand, the count of a mutex, is explained in
 
 `verification/orders.py` tests that argument, and that an owner sees what the
 last one wrote. The proof of private conditions takes the latter for granted (M3
-in the list). The allocator's class lock checks the handoff through its slot;
-the other lock proofs do not claim it. The search runs the shipped functions with
+in the list). Two signed locks check the handoff through a pocket of their own:
+the class lock of the allocator and the gettext lock. The word of the lock passes
+on the permit that says the pocket is filled; the ticket for the contents (the
+cell of the class, the default domain) is taken out after the lock is owned. The
+raw bytes that the ticket speaks of are outside the result, and the other lock
+proofs do not claim the handoff. The search runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The

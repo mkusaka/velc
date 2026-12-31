@@ -8,6 +8,9 @@ exporter, output, scope = sys.argv[1:]
 files = {
     'formats': {'scan_literal': 'stdio/format_grammar', 'width_digit': 'stdio/wide_scan'},
     'exponent': dict.fromkeys(('digit', 'observed', 'exponent_digits'), 'strtod/lib'),
+    'scanf-set': dict.fromkeys(('Source::accept', 'Set', 'Set::parse'), 'stdio/wide_scan'),
+    'decimal-small': dict.fromkeys(('digit', 'observed', 'plain_end', 'small_decimal'), 'strtod/lib'),
+    'catalogue': dict.fromkeys(('room', 'word', 'records', 'bound', 'find', 'nul'), 'cat/standalone'),
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -28,6 +31,27 @@ loops = {
         'start <= p && p < s.len()',
         'forall(|q: usize| start <= q && q < p && q < s.len() ==> b\'0\' <= s[q] && s[q] <= b\'9\')',
         '0 <= v && v <= CAP && v == magnitude(s, start, p)',
+    ),
+    'Set::parse': (
+        r'(\bloop\s*\{)',
+        'f.full === old(f.full) && f.at <= f.full.len() && search(f.full, old(f.at)) <= f.at',
+        'match &set { Set::Listed(s, invert) => s.full === f.full && s.at == members(f.full, old(f.at)) && *invert == (word(f.full, old(f.at)) == 94), _ => false }',
+        'forall(|j: usize| search(f.full, old(f.at)) <= j && j < f.at && j < f.full.len() ==> f.full[j] != 93 && f.full[j] != 0)',
+    ),
+    'small_decimal': (
+        r'(while i<s.len\(\) && i-start<8\s*\{)',
+        'start <= i && i < s.len() && i - start < 8',
+        "forall(|q: usize| start <= q && q < i && q < s.len() ==> b'0' <= s[q] && s[q] <= b'9')",
+        'value <= MAX_SMALL && value as i64 == magnitude(s, start, i)',
+    ),
+    'find': (
+        r'(while lo<hi\s*\{)',
+        'lo < hi && hi <= count && start as u128 + count as u128 * 12 <= b.len() as u128',
+    ),
+    'nul': (
+        r'(while i<b.len\(\)\s*\{)',
+        'start <= i && i < b.len()',
+        'forall(|j: usize| start <= j && j < i && j < b.len() ==> b[j] != 0)',
     ),
     'find_closing': (
         r'(while j<n && n-j>=2\s*\{)',
@@ -60,9 +84,15 @@ def checked_item(marker):
 
 
 template = Path(__file__).with_name(f'{scope}.rs.in').read_text()
-if scope == 'exponent':
+if '// include decimal digit and slice contracts' in template:
+    template = template.replace('// include decimal digit and slice contracts', Path(__file__).with_name('decimal-digits.rs.in').read_text())
+if '// model slice.get(usize)' in template:
     template = template.replace('// model slice.get(usize)', Path(__file__).with_name('slice-get.rs.in').read_text())
-proof = re.sub(r'^// shipped (\w+)$', checked_item, template, flags=re.M)
+if '// model Option::copied' in template:
+    template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
+if '// include scanf cursor model' in template:
+    template = template.replace('// include scanf cursor model', Path(__file__).with_name('scanf-cursor.rs.in').read_text())
+proof = re.sub(r'^[ \t]*// shipped (\w+(?:::\w+)?)$', checked_item, template, flags=re.M)
 path = Path(output)
 path.write_text(proof)
 expected = ''.join(original.values())
@@ -72,12 +102,15 @@ mutant = path.with_suffix('.wrong.rs')
 old, new = {
     'formats': ('i+=1;', 'i+=2;'),
     'readers': ('j+=1;', 'j+=2;'),
+    'scanf-set': ('if c==93 {return Some(set);}', 'if c==94 {return Some(set);}'),
+    'decimal-small': ('i-start<8', 'i-start<9'),
+    'catalogue': ('i+=1;', 'i+=2;'),
     'exponent': ('p+=1;', 'p+=2;'),
 }[scope]
 if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')
 mutant.write_text(proof.replace(old, new))
 if emit(mutant, files, '--prusti') == expected:
-    raise SystemExit(f'source comparison accepted a changed {scope} loop step')
+    raise SystemExit(f'source comparison accepted {scope} mutation {old!r} to {new!r}')
 mutant.unlink()
-print(f'PASS {scope} match shipped Rust; changed loop step refused')
+print(f'PASS {scope} matches shipped Rust; mutation {old!r} to {new!r} refused')

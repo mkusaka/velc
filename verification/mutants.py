@@ -75,6 +75,16 @@ FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_ta
 POST_ONLY = [
     ("wait", "cond_state.rs", "on_open", "s.history.remember(s.history.all().len() - 1)",
      "s.history.remember(s.history.all().len() - 2)"),
+    ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
+    ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
+    ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
+    ("stdio", "stdio_ext.rs", "__fpending", ".pending()", ".unread()"),
+    ("stdio", "stdio_ext.rs", "__fbufsize", ".capacity()", ".pending()"),
+    ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
+    ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
+    ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
+    ("confquery", "standalone.rs", "fpathconf", "path_query(k)", "path_query(0)"),
+    ("confquery", "standalone.rs", "pathconf", "path_query(k)", "path_query(0)"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "proof{let i=choose|i:int| stop(a,b,usize::MAX,i); assert(stop(b,a,usize::MAX,i));} "
      "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
