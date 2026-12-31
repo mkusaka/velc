@@ -25,8 +25,8 @@ jobs:
     with:
       scope: >-
         ${{ github.ref_name == 'work/pv-second-decoder' && 'decode'
-        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-dns-sections') && 'dns-sections'
-        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-mb-resume') && 'mb-resume'
+        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-dns-sections') && 'lean-readers-dns-sections'
+        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-mb-resume') && 'lean-readers-mb-resume'
         || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage') && 'lean-readers'
         || startsWith(github.ref_name, 'work/pv-second-scanners-stage-sections') && 'section-readers'
         || startsWith(github.ref_name, 'work/pv-second-scanners-stage') && 'scanner-readers'

@@ -60,6 +60,8 @@ jobs:
           case $SCOPE in
             all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}" "${scanner[@]}" "${sections[@]}") ;;
             lean-readers) scopes=("${lean[@]}") ;;
+            lean-readers-dns-sections) scopes=("${lean[@]}" dns-sections) ;;
+            lean-readers-mb-resume) scopes=("${lean[@]}" mb-resume) ;;
             scanner-readers) scopes=("${scanner[@]}") ;;
             section-readers) scopes=("${scanner[@]}" "${sections[@]}") ;;
             *) scopes=("$SCOPE") ;;

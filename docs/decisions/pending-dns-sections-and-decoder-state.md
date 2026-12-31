@@ -13,17 +13,21 @@ Charon/Aeneas and Lean remain proof tools, not release inputs.
   cursors and `u32` counts with no unrolling limit. Count zero returns the
   input cursor, even past the end. It does not follow name pointers, validate
   RDATA, prove `ns_initparse` or `ns_parserr`, or model raw C memory or errno.
-- `mb-resume`: C11 `mbrtowc` and musl 1.2.6 carry an accumulated UTF-8 prefix
-  across calls. Prove that saving and restoring preserves the logical payload
-  whenever it fits in 15 bits, for every value of the other fields. This is a
-  theorem on `unpack` after `pack`, not equality of the opaque state bytes with
-  musl. It does not prove that every caller supplies such a prefix, that the
-  length and class round-trip, or that the complete decoder is equivalent.
+- `mb-resume`: C11 §7.29.6.3.2 permits resumption from conversion state.
+  For UTF-8, musl 1.2.6 carries an accumulated prefix across calls. Velc's
+  private representation stores its payload in 15 bits. Prove that saving and
+  restoring preserves the payload whenever it fits in those bits, for every
+  value of the other fields. This is a theorem on `unpack` after `pack`, not
+  equality of the opaque state bytes with musl. It does not prove that every
+  caller supplies such a prefix, that the length and class round-trip, or that
+  the complete decoder is equivalent.
 
 For DNS the comparison includes `wire_names::{octets, skip}`,
 `wire::decode16` and `wire_records::{get16, advance, header_len, record_start,
-next_record, skip}` with their module binding. The pinned pretty-printer
-misaligns two branches; the driver changes only their layout and checks the
+next_record, skip}`. The proof harness reproduces the `mod` and `use`
+bindings by hand; review checks them against the shipped modules, not the
+source comparison. The pinned pretty-printer misaligns two branches;
+the driver changes only their layout and checks the
 non-whitespace tokens. For the decoder the comparison includes `Pending`,
 `tag`, `length_tag`, `pack` and `unpack`. Neither scope introduces a stub for a
 shipped routine. Both proofs use only Lean's standard axioms.
