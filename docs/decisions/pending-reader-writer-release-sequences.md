@@ -31,3 +31,8 @@ is needed; the RMW contracts gain the suffix effect. The code-generation
 passes do not execute any operation on these receipts. Keep weak CAS
 monomorphic: the trial's signed type parameter lost its only inference site
 after erasure, so neither native Kani runner could compile the value harness.
+
+The wrong version of `contend` in `stream_lock.rs` that omits the waiter
+mark was refused on AArch64 only after an attempt that ran out of the solver
+limit. As in [0118](0118-mutant-margin-option.md), that function hides the
+history now.
