@@ -410,6 +410,17 @@ unsafe fn critical(s:*const u8, m:usize, fold:bool, rev:bool,
 }
 
 
+/// Both orders share one copy of the loop with case folding.
+#[inline(never)]
+unsafe fn fold_critical(s:*const u8, m:usize, rev:bool,
+                        Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (out:Counted<(usize,usize)>)
+    requires mn.shows(s, raw), m == raw.len(), m > 0
+    ensures factor(orient(text(raw,true),rev),out.value.0 as int,out.value.1 as int),
+            0 <= out.pairs@ <= 2*(m as int)
+{
+    unsafe { critical(s,m,true,rev,Tracked(mn),Ghost(raw)) }
+}
+
 // A pivot carries only the split and period at runtime. The two logical
 // witnesses are the maxima of the ordered keys in opposite alphabet orders.
 #[allow(dead_code)] // The two ghost witnesses are erased after verification.
@@ -433,8 +444,11 @@ unsafe fn choose_pivot(s:*const u8, m:usize, fold:bool, Tracked(mn):Tracked<&Ext
     requires mn.shows(s, raw), m==raw.len(), m>0
     ensures chosen(text(raw,fold),w), 0 <= w.pairs@ <= 4*(m as int)
 {
-    let fwd=unsafe { critical(s,m,fold,false,Tracked(mn), Ghost(raw)) };
-    let back=unsafe { critical(s,m,fold,true,Tracked(mn), Ghost(raw)) };
+    let (fwd,back)=if fold {
+        unsafe { (fold_critical(s,m,false,Tracked(mn), Ghost(raw)),fold_critical(s,m,true,Tracked(mn), Ghost(raw))) }
+    } else {
+        unsafe { (critical(s,m,false,false,Tracked(mn), Ghost(raw)),critical(s,m,false,true,Tracked(mn), Ghost(raw))) }
+    };
     let (a,p)=fwd.value;
     let (b,q)=back.value;
     let ghost pairs=fwd.pairs@+back.pairs@;
@@ -691,6 +705,49 @@ proof fn remember(h:Seq<int>,v:Seq<int>,pos:int,w:Pivot)
 }
 
 
+spec fn agreed(a:Seq<int>,b:Seq<int>,i:int,j:int,n:int) -> bool {
+    forall |x:int| 0<=x<n ==> #[trigger] a[i+x] == #[trigger] b[j+x]
+}
+
+/// How many of the next n symbols are equal without case. On x86-64 the steps of
+/// the folded search share this one loop; on AArch64 the calls cost too much time.
+#[inline(never)]
+unsafe fn agree(a:*const u8,i:usize,b:*const u8,j:usize,n:usize,
+                Tracked(ma):Tracked<&Extent<u8>>, Ghost(av):Ghost<Seq<u8>>,
+                Tracked(mb):Tracked<&Extent<u8>>, Ghost(bv):Ghost<Seq<u8>>) -> (r:Counted<usize>)
+    requires ma.shows(a, av), mb.shows(b, bv), i+n<=av.len()<=usize::MAX, j+n<=bv.len()<=usize::MAX
+    ensures r.value<=n, agreed(text(av,true),text(bv,true),i as int,j as int,r.value as int),
+        r.value<n ==> text(av,true)[i+r.value]!=text(bv,true)[j+r.value],
+        r.pairs@ == (r.value as int) + (if r.value<n { 1int } else { 0int })
+{
+    let mut t=0usize;
+    let ghost mut pairs=0int;
+    while t<n
+        invariant ma.shows(a, av), mb.shows(b, bv), t<=n, pairs==t,
+            i+n<=av.len()<=usize::MAX, j+n<=bv.len()<=usize::MAX,
+            agreed(text(av,true),text(bv,true),i as int,j as int,t as int)
+        decreases n-t
+    {
+        let x=unsafe { symbol(a,i+t,true,false,Tracked(ma), Ghost(av)) };
+        let y=unsafe { symbol(b,j+t,true,false,Tracked(mb), Ghost(bv)) };
+        proof { pairs = pairs+1; }
+        if x!=y { return Counted { value:t, pairs:Ghost(pairs) }; }
+        t+=1;
+    }
+    Counted { value:t, pairs:Ghost(pairs) }
+}
+
+/// The step after a mismatch when the needle is not periodic.
+#[inline(always)]
+fn far_step(m:usize,k:usize,p:usize) -> (r:usize)
+    requires p>0, k+p<=m
+    ensures r==k+1 || r==p || r==m-k-p+1, r>=k+1, r>=p, r>=m-k-p+1
+{
+    let other=m-k-p+1;
+    let best=if k+1>p { k+1 } else { p };
+    if best>other { best } else { other }
+}
+
 #[inline(always)]
 unsafe fn plan_step(needle:*const u8,m:usize,fold:bool,w:&Pivot,
                     Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (pair:Counted<(usize,bool)>)
@@ -699,6 +756,19 @@ unsafe fn plan_step(needle:*const u8,m:usize,fold:bool,w:&Pivot,
             pair.value.1 == full(text(raw,fold),*w), 0 <= pair.pairs@ <= w.k
 {
     let ghost v=text(raw,fold);
+    if fold && cfg!(target_arch="x86_64") {
+        let run=unsafe { agree(needle,0,needle,w.p,w.k,Tracked(mn), Ghost(raw),Tracked(mn), Ghost(raw)) };
+        if run.value==w.k {
+            proof {
+                assert forall |i:int| 0<=i<w.k implies #[trigger] v[0+i]==#[trigger] v[w.p+i] by {}
+            }
+            return Counted { value:(w.p,true), pairs:run.pairs };
+        }
+        proof {
+            if full(v,*w) { assert(v[0+run.value]==v[w.p+run.value]); }
+        }
+        return Counted { value:(far_step(m,w.k,w.p),false), pairs:run.pairs };
+    }
     let mut t=0usize;
     let ghost mut pairs=0int;
     while t<w.k
@@ -713,9 +783,7 @@ unsafe fn plan_step(needle:*const u8,m:usize,fold:bool,w:&Pivot,
             proof {
                 if full(v,*w) { assert(v[0+t]==v[w.p+t]); }
             }
-            let other=m-w.k-w.p+1;
-            let best=if w.k+1>w.p { w.k+1 } else { w.p };
-            return Counted { value:(if best>other { best } else { other },false), pairs:Ghost(pairs) };
+            return Counted { value:(far_step(m,w.k,w.p),false), pairs:Ghost(pairs) };
         }
         proof { match_more(v,0,w.p as int,t as int); }
         t+=1;
@@ -770,6 +838,20 @@ unsafe fn right(hay:*const u8, needle:*const u8, pos:usize, m:usize, fold:bool,
     let ghost h=text(hraw,fold);
     let ghost v=text(raw,fold);
     let mut j=if memo>k {memo} else {k};
+    if fold && cfg!(target_arch="x86_64") {
+        let run=unsafe { agree(hay,pos+j,needle,j,m-j,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
+        proof {
+            let end=j+run.value;
+            assert forall |i:int| k<=i<end implies #[trigger] h[pos+i]==#[trigger] v[i] by {
+                if i>=j {
+                    let x=i-j;
+                    assert(h[(pos+j)+x]==v[j+x]);
+                }
+            }
+            if run.value<m-j { assert(h[(pos+j)+run.value]!=v[j+run.value]); }
+        }
+        return Counted { value:j+run.value, pairs:run.pairs };
+    }
     let ghost start=j as int;
     let ghost mut pairs=0int;
     while j<m
@@ -801,6 +883,25 @@ unsafe fn left(hay:*const u8, needle:*const u8, pos:usize, _m:usize,fold:bool,
 {
     let ghost h=text(hraw,fold);
     let ghost v=text(raw,fold);
+    if fold && cfg!(target_arch="x86_64") && k>memo {
+        let run=unsafe { agree(hay,pos+memo,needle,memo,k-memo,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
+        let all=run.value==k-memo;
+        proof {
+            if all {
+                assert forall |i:int| 0<=i<_m implies #[trigger] h[pos+i]==#[trigger] v[i] by {
+                    if memo<=i<k {
+                        let x=i-memo;
+                        assert(h[(pos+memo)+x]==v[memo+x]);
+                    }
+                }
+            } else if occurs(h,v,pos as int) {
+                let i=memo+run.value;
+                assert(h[pos+i]==v[i as int]);
+                assert(h[(pos+memo)+run.value]!=v[memo+run.value]);
+            }
+        }
+        return Counted { value:all, pairs:run.pairs };
+    }
     let mut j=k;
     let ghost mut pairs=0int;
     while j>memo
@@ -1305,6 +1406,7 @@ unsafe fn short_length(needle:*const u8,Tracked(mn):Tracked<&Extent<u8>>,Ghost(r
 /// For strings, the logical haystack includes the first NUL (which cannot
 /// match a pattern byte). The logical needle excludes its terminator.
 #[inline(always)]
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
                           fold:bool, binary:bool, Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>)
     -> (result:super::verified_scan::ByPointer)
@@ -1318,7 +1420,7 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
 {
     let ghost content=payload(raw,binary);
     // SAFETY: even an empty C string has a readable terminator.
-    if !binary && !fold && unsafe { observe(needle,0,Tracked(mn),Ghost(raw)) }==0 {
+    if !binary && unsafe { observe(needle,0,Tracked(mn),Ghost(raw)) }==0 {
         proof { if raw.len()>1 { assert(raw[0]!=0); } }
         return super::verified_scan::materialize(hay as *mut u8,Some(0));
     }
@@ -1327,10 +1429,14 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
             assert(raw[raw.len()-1]==0);
             assert(super::verified_scan::covers(raw,usize::MAX));
         }
-        let short=if fold { 5usize } else { unsafe { short_length(needle,Tracked(mn),Ghost(raw)) } };
-        let len=if short<=4 { short } else {
-            // The block scan reaches the NUL; it needs no scalar tail.
-            unsafe { super::verified_scan::skip_quiet::<false>(needle,0,usize::MAX,0,Tracked(mn), Ghost(raw)) }
+        let len=if fold {
+            unsafe { super::strlen(needle as *const core::ffi::c_char,Tracked(mn),Ghost(raw)) }
+        } else {
+            let short=unsafe { short_length(needle,Tracked(mn),Ghost(raw)) };
+            if short<=4 { short } else {
+                // The block scan reaches the NUL; it needs no scalar tail.
+                unsafe { super::verified_scan::skip_quiet::<false>(needle,0,usize::MAX,0,Tracked(mn), Ghost(raw)) }
+            }
         };
         proof {
             if len>=raw.len() {

@@ -81,7 +81,7 @@ missing = ["velc::memory::" + name for name in required
            if "velc::memory::" + name not in data["func-details"]]
 missing.extend("velc::strings::verified_scan::"+name for name in ("length","compare","find_first","find_last","scan_set","compare_versions")
                if "velc::strings::verified_scan::"+name not in data["func-details"])
-missing.extend("velc::strings::verified_copy::"+name for name in ("copy","copy_fit","cat_fit","cat_bound","place_known","mark_token")
+missing.extend("velc::strings::verified_copy::"+name for name in ("copy","copy_fit","quiet_end","cat_fit","cat_bound","place_known","mark_token")
                if "velc::strings::verified_copy::"+name not in data["func-details"])
 missing.extend("velc::memory::"+name for name in ("platform","moving","setting","comparing")
                if "velc::memory::"+name not in data["func-details"])
@@ -90,7 +90,7 @@ missing.extend("velc::memory::extra::"+name for name in
                if "velc::memory::extra::"+name not in data["func-details"])
 for mod, funcs in {
     "errors": "text_index render",
-    "verified_find": "critical choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
+    "verified_find": "critical fold_critical agree far_step choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
     "verified_scan": "materialize pointer_first pointer_last pointer_set",
     "verified_copy": "copy_return token_pointers token_slot",
 }.items():
