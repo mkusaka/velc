@@ -9227,6 +9227,14 @@
     "remaining": "Does not test the underlying descriptor or predict future read success."
   },
   {
+    "symbols": ["__fwritable"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fwritable", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the no-write flag is clear; reads only the initialized flags word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not test the underlying descriptor or predict future write success."
+  },
+  {
     "symbols": ["__fsetlocking"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
@@ -11357,7 +11365,6 @@
       "__freadahead",
       "__freading",
       "__freadptr",
-      "__fwritable",
       "__fwriting",
       "clearerr",
       "clearerr_unlocked",

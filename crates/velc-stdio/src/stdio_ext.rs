@@ -6,6 +6,7 @@ use vstd::raw_ptr::{PointsTo, ptr_ref};
 verus! {
 const FLAG_OFFSET: usize = 16;
 const NO_READ: u32 = 4;
+const NO_WRITE: u32 = 8;
 
 spec fn field_at<T>(p: *const u8, off: usize, field: &PointsTo<T>) -> bool {
     p@.addr + off <= usize::MAX && field.is_init() &&
@@ -20,7 +21,8 @@ fn read_field<T: Copy>(p: *const u8, off: usize, Tracked(field): Tracked<&Points
     *ptr_ref(p.with_addr(p.addr() + off) as *const T, Tracked(field))
 }
 }
-const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags) && NO_READ == F_NORD);
+const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
+const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 
 #[unsafe(no_mangle)]
@@ -45,10 +47,18 @@ unsafe extern "C" fn __freadable(p: *const u8, Tracked(flags): Tracked<&PointsTo
 {
     (read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32) as i32
 }
-}
+
+/// # Safety
+/// Borrow only the aligned initialized flags word of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fwritable(p: *const c_void) -> i32 {
-    i32::from(!unsafe { file(p) }.has(F_NOWR))
+unsafe extern "C" fn __fwritable(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>) -> (r: i32)
+    requires field_at(p, FLAG_OFFSET, flags),
+    ensures r == if flags.value() & NO_WRITE == 0 { 1i32 } else { 0i32 },
+{
+    (read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_WRITE == 0u32) as i32
+}
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __flbf(p: *const c_void) -> i32 {

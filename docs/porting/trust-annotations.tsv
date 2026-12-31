@@ -2872,7 +2872,8 @@ crates/velc-stdio/src/stdio.rs:VaList::pointer:unsafe-block:c0228eb6e4	83b4702ba
 crates/velc-stdio/src/stdio_ext.rs:__fsetlocking:unchecked-attribute:76ad9e9a17	76ad9e9a17	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__freading:unsafe-block:6c5b7153c1	6556906105	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fwriting:unsafe-block:6c5b7153c1	dd2758936c	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/stdio_ext.rs:__fwritable:unsafe-block:6c5b7153c1	cf5ddb12a9	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/stdio_ext.rs:__fwritable:unchecked-attribute:b501ad9379	b501ad9379	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/stdio_ext.rs:__fwritable:unsafe-fn:e7cb4c36ae	b501ad9379	D	boundary: C caller; I29 of docs/assumptions.md	C caller		high	reading	loans only the initialized flags word of a live serialized stream
 crates/velc-stdio/src/stdio_ext.rs:__flbf:unsafe-block:6c5b7153c1	a24fbf8d84	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fbufsize:unsafe-block:6c5b7153c1	ab61a758a2	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fpending:unsafe-block:6c5b7153c1	e4559b7e6e	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
