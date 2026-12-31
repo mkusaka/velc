@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import lock_word_values
 import mem_probe
 import mem_scalar
 import mem_wide
@@ -186,6 +187,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **lock_word_values.ROWS,
     **stdio_vectors.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
@@ -232,6 +234,10 @@ SPEC_HELPERS = {
     ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
     ("velc-stdio", "sink"): ("good", "426c133bacf3e69c5eff85dc4eb701a925b7baad938d8791d3fdf02c18faf658"),
     **owners.HELPERS,
+    ("velc-lock", "word"): ("gives gets changed value id log noted past relaxed",
+                            "b2ae535db997ad39d2a72622ccde4735d44a9eb86535a8e341e06185722cd8b2"),
+    ("velc-lock", "view"): ("transferred", "687cac1937e17616a40be46b418b0bb6349fdfee327c27f91eb7cbe91b2d0570"),
+    ("velc-lock", "vm"): ("names", "301df7331baf25b1745cd92e2b082d313ba4e7a683d69e0c871b5172bc98a728"),
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
           "owners": ("velc-search", "velc-alloc", "velc-lock")}
@@ -262,7 +268,7 @@ def fixture(unit, module):
 
 
 def property_name(row, contract):
-    return "ensures" if row != WHOLE and re.search(r"\bensures\b", contract) else "effect"
+    return "ensures" if row not in (WHOLE, ("velc-lock", "vm", "words")) and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -390,7 +396,7 @@ def run(row, control, kani, vstd, out):
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
-    scope = module
+    scope = "sleeping::proof::word" if (unit, module) == ("velc-lock", "word") else module
     if unit == "velc-mem":
         x86 = platform.machine() == "x86_64"
         raw = source(place, unit, "raw" if x86 else "raw_aarch64")
