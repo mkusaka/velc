@@ -187,8 +187,10 @@ spec fn quiet(seen: nat) -> ActionPred<Cycle> {
         && a.pending == 0 && barrier_steps::leaving_sound(a) && a.destroy_reads >= seen
 }
 
-/// The caller is destroying after the final publication. No further round fills.
-/// There is a single destroy call, with continued demand until a successful read.
+/// The caller supplies the sole valid destroyer and continued demand until a
+/// successful read. `quiet` excludes a new fill, not every registration or
+/// concurrent caller; the C entry excludes new users. Start after publication
+/// or at an unused barrier.
 pub closed spec fn fair_destroy(seen: nat) -> TempPred<Cycle> {
     drain_runs().and(always(lift_action(quiet(seen))))
         .and(wake_leaving().weak_fairness(()))
