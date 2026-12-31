@@ -90,8 +90,8 @@ private theorem get_word (b : Slice U8) (start stop : Usize)
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice U8) b
       {start := start, «end» := stop} ⦃ o =>
         ∃ word, o = some word ∧ word.val = b.val.slice start.val stop.val ⦄ := by
-  simp [core.slice.Slice.get, core.slice.index.SliceIndexRangeUsizeSlice,
-    core.slice.index.SliceIndexRangeUsizeSlice.get, UScalar.le_equiv, h, endFits]
+  simp [core.slice.Slice.get, core.slice.index.SliceIndexRangeUsizeSlice.get,
+    UScalar.le_equiv, h, endFits]
 
 theorem decode_network_word (b : Slice U8) (offset n : Usize)
     (width : n = 4#usize ∨ n = 8#usize) (endFits : offset.val + n.val ≤ b.length) :
@@ -99,17 +99,27 @@ theorem decode_network_word (b : Slice U8) (offset n : Usize)
   unfold read_be
   step as ⟨stop, hstop⟩
   step as ⟨o, word, heq, hword⟩
-  have exactSize : word.val.length = n.val := by
-    simp [hword, List.slice, hstop]
-    omega
   have sliceEq : word.val = (b.val.drop offset.val).take n.val := by
     simp [hword, List.slice, hstop]
+  have spanFits : offset.val + n.val ≤ b.val.length := endFits
+  have exactSize : word.val.length = n.val := by
+    rw [sliceEq]
+    simp only [List.length_take, List.length_drop]
+    omega
+  have room : word.length ≤ 8 := by
+    change word.val.length ≤ 8
+    rw [exactSize]
+    rcases width with four | eight <;> simp [*]
+  have initial : (0#u64).val = networkValue (word.val.take (0#usize).val) := by
+    simp [networkValue]
   simp only [heq]
-  step as ⟨a, ha⟩
+  apply spec_bind (word_loop word 0#u64 0#usize room initial)
+  intro a ha
   rcases width with four | eight
   · have capacity : a.val ≤ 4294967295 := by
       have bound := value_bound word.val
       rw [exactSize, four] at bound
+      rw [ha]
       scalar_tac
     rw [four]
     apply spec_mono (guard_four a capacity)
