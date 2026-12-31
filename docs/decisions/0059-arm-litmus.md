@@ -1,4 +1,6 @@
-# Check the Arm litmus with upstream herd7
+# 0059: Check the Arm litmus with upstream herd7
+
+**2026-12-31 · Adopted**
 
 **Context.** The Python model tests M8 with a deliberately small subset of
 Arm. We want different model code to check the same outcomes and to match

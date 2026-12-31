@@ -1,4 +1,6 @@
-# Sample longer schedules with Shuttle
+# 0060: Sample longer schedules with Shuttle
+
+**2026-12-31 · Adopted**
 
 **Context.** Loom's weak-memory searches are small. Shuttle schedules the
 same extracted Rust functions with four to eight threads without trying to
