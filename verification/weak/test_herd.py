@@ -25,6 +25,18 @@ class Observations(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, message):
                     run(["herd7"], [Path("velc0.litmus")], ".")
 
+    def test_normal_listings_require_valid_counts(self):
+        for line in ("Never 0 0", "Always 1 1", "Sometimes 1 0"):
+            with self.subTest(line=line), patch("herd.subprocess.run", return_value=CompletedProcess([], 0, f"Observation velc0 {line}\n", "")):
+                with self.assertRaisesRegex(SystemExit, "bad herd observation"):
+                    run(["herd7"], [Path("velc0.litmus")], ".")
+
+    def test_malformed_observation_is_not_ignored(self):
+        stdout = "Observation velc0 Always 1 0\nObservation velc99 Never unexpected 0\n"
+        with patch("herd.subprocess.run", return_value=CompletedProcess([], 0, stdout, "")):
+            with self.assertRaisesRegex(SystemExit, "bad herd observation: Observation velc99"):
+                run(["herd7"], [Path("velc0.litmus")], ".")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -199,11 +199,17 @@ def run(herd, files, directory, *, condition_only=False):
     if result.returncode or result.stderr:
         raise SystemExit(f"herd exit {result.returncode}: {result.stderr}\n{result.stdout[-2000:]}")
     observations = {}
-    for m in re.finditer(r"^Observation (\S+) (Never|Sometimes|Always) (\d+) (\d+)$", result.stdout, re.M):
+    for line in result.stdout.splitlines():
+        if not re.match(r"^\s*Observation\b", line):
+            continue
+        m = re.fullmatch(r"Observation (\S+) (Never|Sometimes|Always) ([0-9]+) ([0-9]+)", line)
+        if not m:
+            raise SystemExit(f"bad herd observation: {line}")
         name, verdict, yes, no = m.groups()
         yes, no = int(yes), int(no)
-        if name in observations or (not condition_only and yes + no == 0) or (verdict == "Never") != (yes == 0):
-            raise SystemExit(f"bad herd observation: {m[0]}")
+        wrong_listing = yes + no == 0 or (verdict == "Always") != (no == 0)
+        if name in observations or (not condition_only and wrong_listing) or (verdict == "Never") != (yes == 0):
+            raise SystemExit(f"bad herd observation: {line}")
         observations[name] = (yes, no)
     requested = {file.stem for file in files}
     if len(requested) != len(files) or observations.keys() != requested:

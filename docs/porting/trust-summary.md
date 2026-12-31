@@ -16,13 +16,13 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | global-asm | 137 | 23 | 72 | 160 | 209 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 45 | 0 | 0 | 45 | 45 |
-| tracked-assume-new | 165 | 0 | 1 | 165 | 166 |
+| tracked-assume-new | 166 | 0 | 1 | 166 | 167 |
 | unchecked-attribute | 308 | 0 | 0 | 308 | 308 |
 | unsafe-block | 2949 | 179 | 311 | 3128 | 3260 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
 | unsafe-fn | 1606 | 96 | 68 | 1702 | 1674 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5956 | 393 | 750 | 6349 | 6706 |
+| **all** | 5957 | 393 | 750 | 6350 | 6707 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |

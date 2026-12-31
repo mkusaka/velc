@@ -145,7 +145,7 @@ state for which the invariant does not hold.
 |---|---|---|
 | `sem` | every change of the semaphore is a step of the model below, and the futex calls are part of that; tokens are neither made nor lost; a wait that returns 0 took one and a post that returns 0 added one; a sleeping thread beside a token always has a wakeup or a woken thread on its way; the count of waiters is exact modulo 2^32, whatever ends a wait; `sem_getvalue` stores a value that the semaphore had | that the calls end; `errno` |
 | `velc-lock`, the lock inside 14 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads; who releases the lock has the key that it got with it | the contents of protected memory; unconditional termination |
-| `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
+| `stdio`, the lock of a `FILE` | exclusive ownership and wake obligations; a fresh acquisition takes the slot from the exact release that published it, or from initialization; an automatic last release deposits that slot | typed access to stream contents, recursive depth, and the same-slot premise across separate C calls and after fork (C3, C5) |
 | `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
 | `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
 | `thread_sync_extra`, barriers | the gate and round counts have a safety proof. On the registered, multi-party path, a filled round publishes its phase and wakes everyone still sleeping on that futex under P9 alone. Count one returns the serial result without registration, publication or wake. Drainage after publication needs only P10, weak fairness of actual departures. Under P11 the sole destroyer reaches a successful zero observation and the private path has no further wait | shared-entry futex progress and individual waiter return; an observation ordered after the final drain; passing the shared destroyer's VM wait |
@@ -185,8 +185,10 @@ in the list). Two signed locks check the handoff through a pocket of their own:
 the class lock of the allocator and the gettext lock. The word of the lock passes
 on the permit that says the pocket is filled; the ticket for the contents (the
 cell of the class, the default domain) is taken out after the lock is owned. The
-raw bytes that the ticket speaks of are outside the result, and the other lock
-proofs do not claim the handoff. The search runs the shipped functions with
+raw bytes that the ticket speaks of are outside the result. The FILE owner
+word also checks a slot handoff, without a right to the FILE contents. The
+other lock proofs do not make this handoff claim. The search runs the shipped
+functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The

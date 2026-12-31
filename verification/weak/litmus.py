@@ -263,6 +263,21 @@ LITMUS = [
     ("coherence of two loads", ([W("x")], [R("x"), R("x")]), {1: 0, 2: START}, (0, 0, 0)),
     ("coherence, own write", ([W("x"), R("x")],), {1: START}, (0, 0, 0)),
 ]
+# The middle reader's acquire-only RMW does not itself release. An overlapping
+# reader must nevertheless see the writer's release through that RMW. The same
+# release-sequence rule covers an earlier reader's release before a later writer.
+for middle in ("acq", "rel"):
+    for release, acquire, stale in (("rel", "acq", 0), ("rlx", "acq", 1), ("rel", "rlx", 1)):
+        chain = ([W("data"), X("lock", release)], [X("lock", middle)], [X("lock", acquire), R("data")])
+        reads = {1: START, 2: 1, 3: 2}
+        name = f"rw release sequence {release}/{middle}/{acquire}"
+        LITMUS += [(f"{name}, current", chain, {**reads, 4: 0}, (1, 1, 1)),
+                   (f"{name}, stale", chain, {**reads, 4: START}, (stale,) * 3)]
+# A foreign store breaks the C11 release sequence. Arm still orders these
+# two particular writes by external coherence; do not rely on that in C11.
+LITMUS.append(("rw release sequence broken by a foreign store",
+               ([W("data"), X("lock", "rel")], [R("lock"), W("lock")], [X("lock", "acq"), R("data")]),
+               {1: START, 2: 1, 4: 3, 5: START}, (1, 1, 0)))
 LAST_OWNER_ORDERS = (("rel", "acq", False), ("rlx", "acq", True), ("rel", "rlx", True))
 LOCK_READS_FROM = {1: START, 2: 1, 4: 2, 5: 4}
 

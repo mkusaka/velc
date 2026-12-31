@@ -3,6 +3,7 @@
 # On Ubuntu 24.04: apt install ocaml ocaml-dune menhir libmenhir-ocaml-dev libzarith-ocaml-dev liblogs-ocaml-dev
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+PYTHONDONTWRITEBYTECODE=1 python3 "$root/test_herd.py"
 mkdir -p "${1:?directory for herd7}"
 work=$(realpath -- "$1")
 shift

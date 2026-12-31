@@ -687,7 +687,7 @@ crate_words = {
     "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
-    "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4},
+    "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4, "assume_new": 1},
 }
 # Of each crate and machine: how many items are proved at least, and some of them.
 # The memory of a C caller, which the entries of most units use.
@@ -914,7 +914,14 @@ def check_file(owner, path, prefix):
     if (len(names) != source.count("verifier::external_body") or
             set(names) != trust.get((owner, path.stem), set())):
         raise SystemExit(f"review trust boundary {path}: {names}")
-    if source.count("Tracked::assume_new") != conjured.get((owner, path.stem), 0):
+    conjuring = source.count("Tracked::assume_new")
+    if (owner, path.stem) == ("lock", "word"):
+        # This stub preserves Verus metadata but must not exist during proof.
+        stub = r"#\[cfg\(not\(verus_keep_ghost_body\)\)\]\s*\{\s*vstd::prelude::Tracked::assume_new\(\)\s*\}"
+        if len(re.findall(stub, source)) != 1:
+            raise SystemExit(f"review the code-generation-only word transfer stub: {path}")
+        conjuring -= 1
+    if conjuring != conjured.get((owner, path.stem), 0):
         raise SystemExit(f"review ghost state from nothing: {path}")
     check_comers(owner, path, source)
     marker = "verifier::assume_unsupported_attributes"

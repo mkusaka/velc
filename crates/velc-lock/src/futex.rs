@@ -203,11 +203,11 @@ macro_rules! parking {
         /// woken, and then has to look at the word again.
         #[inline(always)]
         #[verifier::loop_isolation(false)]
-        fn park(a: &$atomic, op: usize, value: $value, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
+        fn park(a: &$atomic, op: usize, value: $value, Tracked(inv): Tracked<&Marked>, Tracked(share): Tracked<Share>)
             -> (r: Tracked<Share>)
             requires
-                inv.constant().word == $module::id(a), op == inv.constant().flag,
-                (inv.constant().view)(value as int) == awaited(), value != 0, may_owe(share, inv),
+                inv.constant().lock.word == $module::id(a), op == inv.constant().lock.flag,
+                (inv.constant().lock.view)(value as int) == awaited(), value != 0, may_owe(share, inv),
             ensures r@.id() == share.id(), may_owe(r@, inv),
         {
             let ghost id = share.id();
@@ -223,21 +223,21 @@ macro_rules! parking {
             {
                 let tracked mut more = None;
                 open_atomic_invariant!(credit => inv => c => {
-                    let ghost before = c;
-                    let tracked next = update((c.word, c.queue, place.tracked_take()));
+                    let ghost before = c.lock;
+                    let tracked next = update((c.lock.word, c.lock.queue, place.tracked_take()));
                     let tracked m = mine.tracked_take();
                     match next {
                         Ok((word, queue, end)) => {
-                            c.word = word;
-                            c.queue = queue;
-                            mine = Some(if end@ is Out { m } else { on_return(&mut c, m, inv.constant(), before, end@) });
+                            c.lock.word = word;
+                            c.lock.queue = queue;
+                            mine = Some(if end@ is Out { m } else { on_return(&mut c.lock, m, inv.constant().lock, before, end@) });
                         }
                         Err((word, queue, ticket, another)) => {
-                            c.word = word;
-                            c.queue = queue;
+                            c.lock.word = word;
+                            c.lock.queue = queue;
                             place = Some(ticket);
-                            mine = Some(if place->0.inside() { on_sleep(&mut c, m, inv.constant(), before) }
-                                else { on_return(&mut c, m, inv.constant(), before, End::Left) });
+                            mine = Some(if place->0.inside() { on_sleep(&mut c.lock, m, inv.constant().lock, before) }
+                                else { on_return(&mut c.lock, m, inv.constant().lock, before, End::Left) });
                             more = Some(another);
                         }
                     }
@@ -252,17 +252,17 @@ macro_rules! parking {
 
         /// Wakes one thread. The memory of the lock may be gone already.
         #[inline(always)]
-        fn unpark(a: &$atomic, $act: usize, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+        fn unpark(a: &$atomic, $act: usize, Tracked(inv): Tracked<&Marked>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
             requires
-                inv.constant().word == $module::id(a), $act == inv.constant().flag + 1, has(share, inv, owing()),
+                inv.constant().lock.word == $module::id(a), $act == inv.constant().lock.flag + 1, has(share, inv, owing()),
                 $given,
             ensures r@.id() == share.id(), has(r@, inv, nothing()),
         {
             let tracked mut share = share;
             open_atomic_invariant!(inv => c => {
-                let ghost before = c;
-                kernel_wake(a, $act, 1, Tracked(&mut c.queue));
-                proof { share = on_wake(&mut c, share, inv.constant(), before); }
+                let ghost before = c.lock;
+                kernel_wake(a, $act, 1, Tracked(&mut c.lock.queue));
+                proof { share = on_wake(&mut c.lock, share, inv.constant().lock, before); }
             });
             Tracked(share)
         }

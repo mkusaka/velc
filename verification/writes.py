@@ -131,7 +131,7 @@ READS = {
 NAMES = re.compile(r"\s*(?:\.(?:hidden|weak|set|globl) [\w, ]+\s*)*")
 METHOD = re.compile(r"\.\s*(store|swap|compare_exchange(?:_weak)?|compare_and_swap|fetch_\w+|try_update|update(?=\s*\(\s*(?:Ordering::)?(?:Relaxed|Acquire|Release|AcqRel|SeqCst)\b)|as_ptr|get_mut)\s*\(")
 PATH = re.compile(r"\bP?Atomic\w+(?:::<[^>]*>)?\s*::\s*(store|swap|compare_exchange(?:_weak)?|compare_and_swap|fetch_\w+|try_update|update|as_ptr|get_mut|from_ptr|from_mut)\b\s*(\(?)")
-TYPE_ARGS = r"(?:\s*::\s*<[^<>()]*>)?"
+TYPE_ARGS = r"(?:\s*::\s*<(?:[^<>()]|\(\s*\))*>)?"
 BY_WORD = re.compile(rf"\b(unsigned|signed)::(exchange|exchange_weak|swap){TYPE_ARGS}\s*\(\s*&?([\w.]+)")
 ORDER = re.compile(r"\b(?:Relaxed|Acquire|Release|AcqRel|SeqCst|order)\b")
 WITH_CONTRACT = "exchange|exchange_weak|swap|add_one|subtract_one|latest|write|store_at|subtract_at|swap_at"
@@ -247,7 +247,8 @@ def writes_of(text, free, tied, takers):
         # Also the bare name, which can be called later.
         found[function(text, m.start())].append(f"Atomic::{m[1]}{orders(text, m.start(2)) if m[2] else ' as a value'}")
     for m in BY_WORD.finditer(text):
-        found[function(text, m.start())].append(f"{m[1]}::{m[2]}({m[3]}){orders(text, text.index('(', m.start()))}")
+        call = text.rindex("(", m.start(), m.start(3))
+        found[function(text, m.start())].append(f"{m[1]}::{m[2]}({m[3]}){orders(text, call)}")
     for m in CONTRACT.finditer(text):
         path, head = m[1].split("::")[:-1], around(text, m.start())
         line = text[text.rfind(";", 0, m.start()) + 1:m.start()]
@@ -357,14 +358,15 @@ WRONG = [
     (EXTRA, DESTROY, "        let _ = b.arrived.try_update(Relaxed, Relaxed, |n| Some(n + 1));\n" + DESTROY),
     (EXTRA, DESTROY, "        let a = &b.arrived;\n        a.store(0, Relaxed);\n" + DESTROY),
     (EXTRA, DESTROY, "        unsafe { b.arrived.as_ptr().write(0) };\n" + DESTROY),
-    (EXTRA, DESTROY, "        let _ = unsigned::swap(&b.arrived, 0, Relaxed, Tracked::assume_new());\n" + DESTROY),
+    (EXTRA, DESTROY, "        let _ = unsigned::swap(&b.arrived, 0, Relaxed, Tracked::assume_new(), Tracked::assume_new());\n" + DESTROY),
+    (EXTRA, "unsigned::exchange(a, 1, 3, Relaxed,", "unsigned::exchange(a, 1, 3, Acquire,"),
     (EXTRA, DESTROY, "        AtomicU32::store(&b.arrived, 0, Relaxed);\n" + DESTROY),
     (EXTRA, DESTROY, "        let put = AtomicU32::store;\n        put(&b.arrived, 0, Relaxed);\n" + DESTROY),
     (EXTRA, DESTROY, "        unsafe { core::ptr::from_ref(&b.arrived).cast::<u32>().cast_mut().write(0) };\n" + DESTROY),
     (EXTRA, DESTROY, "        unsafe { (&raw const b.arrived).cast_mut().cast::<u32>().write_volatile(0) };\n" + DESTROY),
     (EXTRA, DESTROY, "        let _ = seen::swap(&b.arrived, 0, Relaxed, Tracked::assume_new(), Tracked::assume_new());\n" + DESTROY),
     (EXTRA, DESTROY, "        write(&b.arrived, 0, Relaxed, Tracked::assume_new(), Tracked::assume_new());\n" + DESTROY),
-    (EXTRA, DESTROY, "        use unsigned::swap as other;\n        let _ = other(a, 0, Relaxed, Tracked::assume_new());\n" + DESTROY),
+    (EXTRA, DESTROY, "        use unsigned::swap as other;\n        let _ = other(a, 0, Relaxed, Tracked::assume_new(), Tracked::assume_new());\n" + DESTROY),
     (EXTRA, DESTROY, "        let other = unsigned::swap;\n        let _ = other(a, 0, Relaxed, Tracked::assume_new());\n" + DESTROY),
     (EXTRA, "use seen::{Comer, Eyes, Present, read, subtract_one, write};", "use seen::{Comer, Eyes, Present, read, subtract_one, write, write as put};"),
     (EXTRA, "use proof::{word::unsigned, *};", "use proof::{word::unsigned::{self, swap}, *};"),
