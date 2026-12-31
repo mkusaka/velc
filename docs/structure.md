@@ -274,7 +274,8 @@ library would have two, and two threads could take two different locks for one. 
 five words of `velc-lock` moved after that. A `Lock` of a unit and one of the crate are two types; no proof about one speaks of
 the other.
 
-A function that makes a right from nothing, such as `live_signed`, is `pub` in `velc-lock` because units call it.
+A function that makes a right from nothing, such as `live_marked`, may be `pub` in `velc-lock` because units call it.
+`live_signed` is private to the signed lock and supplies its live invariant, including the slot binding when present.
 `static.py --makers` lists the files that name one and refuses any other.
 
 `tools/structure/moved.py source REVISION` lists every item that a commit moved, marked, changed, added or removed.

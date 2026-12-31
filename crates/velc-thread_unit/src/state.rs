@@ -41,11 +41,17 @@ impl Plan {
                     self.size<=isize::MAX && self.guard%PAGE==0 && self.accessible%PAGE==0
     }
 }
+pub open spec fn round_page(n:int,unit:int)->int {
+    if n%unit==0 {n} else {n-n%unit+unit}
+}
+
 #[allow(clippy::manual_is_multiple_of)]
 fn page(n:usize,unit:usize)->(r:Option<usize>)
     requires unit>=PAGE,unit%PAGE==0
     ensures
-        r.is_some() ==> n<=r.unwrap() && r.unwrap()%unit==0 && r.unwrap()%PAGE==0 &&
+        r.is_some() == (n as int+unit-1<=usize::MAX),
+        r.is_some() ==> r.unwrap() as int==round_page(n as int,unit as int) &&
+                         n<=r.unwrap() && r.unwrap()%unit==0 && r.unwrap()%PAGE==0 &&
                          (r.unwrap() as int)<n as int+unit,
         r.is_none() ==> n as int+unit>usize::MAX
 {
@@ -74,6 +80,14 @@ fn page(n:usize,unit:usize)->(r:Option<usize>)
 pub fn plan(size:usize,guard:usize,top:usize,unit:usize)->(r:Option<Plan>)
     requires unit>=PAGE,unit%PAGE==0
     ensures
+        r.is_some() == if top!=0 {
+            top>=size && size as int-top as int%16>=STACK_MIN
+        } else {
+            &&& size>=STACK_MIN
+            &&& size as int+unit-1<=usize::MAX
+            &&& guard as int+unit-1<=usize::MAX
+            &&& round_page(size as int,unit as int)+round_page(guard as int,unit as int)<=isize::MAX
+        },
         r.is_some() ==> {
             let p=r.unwrap();
             &&& p.valid() && size>=STACK_MIN

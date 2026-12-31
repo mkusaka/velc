@@ -80,14 +80,17 @@ pub extern "C" fn srand(seed: u32) {
     rng::srand(seed)
 }
 
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn rand() -> i32 {
+pub extern "C" fn rand() -> (r: i32)
+    ensures 0 <= r <= i32::MAX,
+{
     // No callbacks between this test and the store. Creation sets MODE before
     // the first peer runs; fork resets it in the child. Not signal-safe.
     rng::rand(velc_lock::threads::MODE.threaded())
 }
 
-verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn rand_r(seed: &mut u32) -> (r: i32)

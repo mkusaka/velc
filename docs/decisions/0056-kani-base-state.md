@@ -1,4 +1,6 @@
-# Check ranked single-thread memory effects
+# 0056: Check ranked single-thread memory effects
+
+**2026-12-31 · Adopted**
 
 `errno::load` and `Settled::get` are among the first executable leaves
 in the proven-entry name ranking. Test them and the adjacent writes

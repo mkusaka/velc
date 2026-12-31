@@ -1,4 +1,6 @@
-# Check executable ownership projections
+# 0054: Check executable ownership projections
+
+**2026-12-31 · Adopted**
 
 Keep the existing memory and uninitialized-read checks on. Run the
 shipped Rust leaves, bind their full clauses and named spec helpers, and
@@ -35,6 +37,7 @@ Revisit if Kani supports this case.
 Trial 52856678615 passed all eight supported body/control pairs in
 55 s on AArch64 and 38 s on x86-64 with four workers. Revised run
 52862400337, including the three clobber controls, passed in 61 s and
-36 s respectively. Owners is manual, so it does not replace core on push.
+36 s respectively. A push to a branch that begins with `work/pv-kani-` and
+ends in `-owners` runs this suite.
 Use `python3 verification/bounded/trusted/check.py --suite owners` with
 the pinned Kani and vstd arguments from `.github/workflows/trusted.yml`.

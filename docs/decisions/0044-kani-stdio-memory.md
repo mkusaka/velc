@@ -26,6 +26,7 @@ resolver and was not adopted here; [0051](0051-kani-stream-refuse.md) repaired i
 and added it to the suite. Run this bounded sweep from the
 [workflow](../../.github/workflows/trusted.yml) by hand with the choice `stdio`,
 or by a push to a branch that begins with `work/pv-kani-` and ends in `-stdio`;
-a run that starts otherwise takes the core suite unless `stdio` is chosen.
+a run that starts otherwise takes the core suite unless the name of the
+branch or the choice selects another one.
 Locally: `python3 verification/bounded/trusted/check.py --suite stdio` with the
 paths `--kani`, `--vstd` and `--out`.

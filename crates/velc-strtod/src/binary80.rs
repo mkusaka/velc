@@ -190,16 +190,7 @@ fn reference_hex<const W: usize>(
         return far(a.negative, early_over, mode, true, true);
     }
     let bits = a.n.bits() as usize;
-    let width = 1 + (bits - 1) % 4;
-    // Preserve the first seventeen hex digits and a half last-place
-    // tail marker. The first digit can contribute one to four bits.
-    let digits = 64 + width;
-    let cut = bits.saturating_sub(digits);
-    let mut front = 0u128;
-    for i in (cut..bits).rev() {
-        front = front * 2 + ((a.n.word(i / 64) >> (i % 64)) & 1) as u128;
-    }
-    front <<= digits.saturating_sub(bits);
+    let (front, width, cut) = super::hex_window(&a.n.d, bits);
     let sticky = a.sticky || a.n.cut_bits(cut).1;
     let norm = (front * 2 + u128::from(sticky)) << (4 - width);
     let first = (norm >> 37) as u64;

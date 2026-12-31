@@ -9,7 +9,9 @@
 //! says what was promised. Verified code cannot call such an entry. The functions
 //! that call the kernel are in the components.
 #![allow(dead_code)]
-use core::sync::atomic::{AtomicI32, AtomicU32};
+#[cfg(verus_keep_ghost)]
+use core::sync::atomic::AtomicI32;
+use core::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 
 #[cfg(verus_keep_ghost)]
@@ -25,6 +27,7 @@ pub mod ledger;
 pub mod shared;
 #[cfg(verus_keep_ghost)]
 pub mod steps;
+pub mod view;
 pub mod word;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
@@ -39,6 +42,13 @@ pub mod shared {
 // Not every component needs all.
 #[allow(unused_imports)]
 pub use futex::{crowd_parking, dozing, kernel_calls, parking};
+#[cfg(verus_keep_ghost)]
+use view::{At, last};
+#[cfg(verus_keep_ghost)]
+use vstd::{
+    invariant::{AtomicInvariant, InvariantPredicate},
+    resource::{Loc, ghost_var::GhostVar},
+};
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
 // Two of these have steps of the same name, which nobody calls through here.
@@ -84,11 +94,52 @@ pub open spec fn marked() -> spec_fn(int) -> int {
     |v: int| if v == 0 { free() } else if v >= 0x8000_0000 { awaited() } else { owned() }
 }
 
-#[inline(always)]
-pub open spec fn of_signed(a: &AtomicI32, inv: &Shared) -> bool {
-    &&& inv.constant().word == signed::id(a)
-    &&& inv.constant().view == plain() && inv.constant().flag == 128
+} // verus!
+
+#[cfg(not(verus_keep_ghost))]
+pub struct Signed;
+#[cfg(not(verus_keep_ghost))]
+pub struct Storage;
+
+#[cfg(verus_keep_ghost)]
+verus! {
+
+/// The protected storage is represented by its unique slot token. Clients can
+/// link a typed resource to this token without putting its type in `Lock`.
+pub type Storage = GhostVar<bool>;
+pub ghost struct SignedNames { pub lock: Names, pub slot: Loc }
+
+pub tracked struct SignedState {
+    pub lock: State,
+    pub available: Option<At<Storage>>,
 }
+
+pub struct SignedRule;
+
+impl InvariantPredicate<SignedNames, SignedState> for SignedRule {
+    #[inline(always)]
+    open spec fn inv(k: SignedNames, s: SignedState) -> bool {
+        &&& Rule::inv(k.lock, s.lock)
+        &&& (s.lock.word.value() == free() <==> s.available is Some)
+        &&& s.available is Some ==> s.available->0.right().id() == k.slot
+            && s.available->0.right()@ && s.available->0.write() == last(s.lock.word)
+    }
+}
+
+pub type Signed = AtomicInvariant<SignedNames, SignedState, SignedRule>;
+
+#[inline(always)]
+pub open spec fn of_signed(a: &AtomicI32, inv: &Signed) -> bool {
+    let k = inv.constant().lock;
+    &&& k.word == signed::id(a) && k.view == plain() && k.flag == 128
+}
+
+#[inline(always)]
+pub open spec fn signed_has(share: Share, inv: &Signed, c: Counts) -> bool { share.has(inv.constant().lock.book, c) }
+
+} // verus!
+
+verus! {
 
 #[inline(always)]
 pub open spec fn of_unsigned(a: &AtomicU32, inv: &Shared, view: spec_fn(int) -> int, flag: int) -> bool {
@@ -118,14 +169,6 @@ pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Shared>, Tracked(
     ensures r == got,
 {
     got
-}
-
-#[verifier::external_body]
-#[inline(always)]
-pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&'static Shared>)
-    ensures of_signed(_a, r@),
-{
-    Tracked::assume_new()
 }
 
 /// There is one meaning for the words of this type, so two threads that come to the same

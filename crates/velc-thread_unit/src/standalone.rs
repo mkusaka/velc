@@ -487,15 +487,11 @@ unsafe fn create_held(
             &raw mut (*p).alive,
             p,
         );
-        if error(id) != 0 {
-            drop(list);
-            LIVE.undo();
-            abandon(p);
-            restore(mask);
-            return 11;
-        }
-        if attr.inherit != 0 {
-            let status = error(raw(
+        let launched = error(id) == 0;
+        let status = if !launched {
+            11
+        } else if attr.inherit != 0 {
+            error(raw(
                 144,
                 [
                     id,
@@ -505,18 +501,22 @@ unsafe fn create_held(
                     0,
                     0,
                 ],
-            ));
-            if status != 0 {
-                drop(list);
+            ))
+        } else {
+            0
+        };
+        if status != 0 {
+            drop(list);
+            if launched {
                 open_gate(p, false);
                 if wait_kernel(&(*p).alive, ptr::null(), false) != 0 {
                     _Exit(127);
                 }
-                LIVE.undo();
-                abandon(p);
-                restore(mask);
-                return status;
             }
+            LIVE.undo();
+            abandon(p);
+            restore(mask);
+            return status;
         }
         list.insert(p.expose_provenance());
         drop(list);
@@ -858,6 +858,7 @@ extern "C" fn thrd_yield() {
 // A successful launch is the last parent access to the thread object.
 // FUTEX_WAKE uses only the captured numerical key; a detached target
 // is allowed to finish before the syscall. Spurious wakes are harmless.
+#[cfg_attr(target_arch = "aarch64", inline(never))]
 unsafe fn open_gate(p: *mut Thread, success: bool) {
     unsafe {
         let key = (&raw mut (*p).gate).expose_provenance();

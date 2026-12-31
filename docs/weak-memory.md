@@ -55,7 +55,10 @@ store to another word is enough to lose the order. `litmus.py` finds the example
 
 The rule: a write *releases*, or it is an exchange with an acquire that finds a 0 while no
 other word is *adrift*. A word is adrift for a thread that loaded it without an acquire, until
-the thread makes a write with a release. And nobody asks the kernel to sleep while a word is 0.
+the thread makes a write with a release. A futex wait must expect a nonzero value
+unless its caller explicitly opts in and proves `Permission.relaxed()` is empty.
+The barrier phase is such a word: all its writes are Release stores. The exception
+does not apply to a word used with acquire-only exchanges.
 
 - A thread needs the second kind as soon as its calls and the parts of a call share one
   pair of `Eyes`: it gives a mutex back with a release and takes the next one with an acquire.
@@ -88,9 +91,11 @@ a step of another one, and end with a step `b`, which comes before one. If in ea
 - `a` is an exchange with an acquire only, and comes after a write of another thread. Take the write whose
   value `a` found. If it is of another thread, that comes before the load of `a`. If it is of this one, the
   piece begins at that write: it released, or was an exchange, and the load of `a` is after both.
-- `a` is such an exchange and comes after a compare of the kernel in another thread. The compare
-  did not find the value that `a` found, which is 0. So there is a write between the two, the one that
-  `a` read or an earlier one, and the case is the one before.
+- `a` is such an exchange and comes after a compare of the kernel in another thread on the
+  exchange's word. A compare that enqueues there cannot expect 0, so it did not find
+  the 0 that `a` found. There is a write between them, the one that `a` read or an
+  earlier one, and the case is the one before. For the opt-in barrier phase this case
+  cannot arise: there is no acquire-only exchange on that word.
 
 A relaxed store would not do in the last two cases: an acquire of the same word may
 take the value from it while no other thread has it. So `write` asks for a release.
@@ -167,7 +172,9 @@ it never sleeps (`late_sleep.rs`). It may, by the table above. Again no shipped 
 free lock, for which nobody sleeps, but for the mark at the gate of a barrier, whose thread writes
 nothing before it sleeps itself. Now:
 
-- `ready` in `seen.rs` is the rule above, and `kernel_wait` asks for a value that is not 0.
+- `ready` in `seen.rs` is the rule above. `kernel_wait` normally requires a nonzero expected
+  value. The phase futex now explicitly opts in to waiting on 0 with an empty
+  `Permission.relaxed()` set, which rules out the delayed exchange in this example.
 - The door of a waiter at a condition was closed at 0 and open at 1. It is the other way around now.
 - The mark at the gate of a barrier releases. On AArch64 with 4 cores a round of 2 to 4 threads takes as
   long as before (medians of 41 runs each: between 0.1 % less and 0.2 % more, inside the noise).
@@ -247,16 +254,44 @@ to find the record as its parent wrote it.
   proof holds only as far as a reader checks that every right goes in as an `At`. A type
   of our own for rights could close this, but it would be one more trusted thing.
 
+## A storage slot in the signed lock
+
+`velc-lock/src/view.rs` specializes the trial to a direct handoff on one word.
+The existing atomic contracts now attach a resource to the specific release
+write and record the modification read by a successful acquire. `sleeping.rs`
+uses this to put the storage slot back on unlock and to take it on both the
+fast and the contended acquisition. For `Lock::with_storage`, the live-lock
+boundary (C1) supplies the invariant for the particular slot named at
+initialization; the initialized free word starts with that slot full. The
+atomic contracts govern the steady-state release and reads-from step, not
+that initial binding or the close/reopen boundary across fork (C9). No
+fresh per-thread view or order across words is assumed for this handoff.
+
+Allocator classes bind the slot to a typed pocket: the owner takes the cell
+right out only with the slot, and unlock needs the slot with the right put
+back. The raw bridge relates the right to the actual cell and the value left
+behind by an exclusive Rust reference. `Locked` does not yet tie its data to
+the slot.
+
+The successive-release litmus in `verification/weak/litmus.py` enumerates the
+executions of one program (three threads, two words, seven operations) with
+its specified reads-from chain. The first release reads initialization, the
+second owner acquires from that release and releases again, and the final
+owner acquires from the second release. The reduced C11 and Arm models forbid
+an old payload along that chain with both orders intact; weakening either
+admits it. The Verus controls
+weaken the fast or contended acquire or the release, skip depositing the slot,
+try an older release's right, and try to share a thread's receipt.
+
 ## What follows
 
 - Trial 1 is worth keeping, and is in all proofs with several words now. It adds no trusted
   item and costs under 3 % of the work of the prover.
-- Trial 2 stays a trial. In the library it could replace the part of `open` in
-  `locked.rs` and `guarded.rs` (M10, A3), of `Drawer` and `Berth` (A4, A5), and of the
-  memory of waiters (M3) that speaks about orders. For that the proof of the lock has to
-  take `Eyes` along, in the 14 units that include it, to replace a
-  statement that `orders.py` already tests by an axiom of the same kind. That is little
-  gain for the work. It pays for new code with plain memory behind a word.
+- The general mark-based trial stays separate. The direct handoff above does
+  not need `Eyes`; joining observations across words would. `Guarded` uses the
+  slot for its typed state (A3); `Locked` still needs that link (M10). `Drawer`,
+  `Berth` and the memory of waiters have their own handoff
+  paths (A4, A5 and M3).
 - A full view library with an invariant for each word (as in iRC11) is not worth it. Its
   rules rest on RC11, which AArch64 and rustc do not keep for relaxed operations, so one
   order would again be an axiom, and a false one.

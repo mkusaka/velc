@@ -8,6 +8,7 @@ use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
 use velc_base::auxv;
 use velc_base::caller;
+use velc_base::errno::{errno, set_errno};
 use velc_base::files;
 use velc_lock::sleeping;
 use vstd::prelude::*;
@@ -44,7 +45,6 @@ const _: () = assert!(
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
-    fn __errno_location() -> *mut c_int;
     fn __gmtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
     fn asctime(tm: *const Tm) -> *mut c_char;
@@ -202,21 +202,23 @@ fn alpha(b:u8)->(r:bool) ensures r==alpha_spec(b) {
 }
 spec fn name_spec(b:u8,bracketed:bool)->bool { if bracketed {b!=62} else {alpha_spec(b)} }
 
+spec fn designation_at(s:Seq<u8>,i:int,j:int,name:Seq<u8>)->bool {
+    let bracket=i<s.len() && s[i]==60;
+    let begin=if bracket {i+1} else {i};
+    let end=if bracket && j>begin && s[j-1]==62 {j-1} else {j};
+    &&& i<=j<=s.len() && begin<=end
+    &&& name[6]==0
+    &&& forall|k:int| begin<=k<end ==> name_spec(#[trigger] s[k],bracket)
+    &&& end<s.len() ==> !name_spec(s[end],bracket)
+    &&& bracket && end<s.len() ==> j==end+1
+    &&& forall|k:int| 0<=k<6 ==> #[trigger] name[k] == if begin+k<end {s[begin+k]} else {0}
+}
+
 /// A name is a run of letters or anything between < and >. It can be empty
 /// or unclosed. Six bytes are kept.
 fn designation(s:&[u8],i:usize)->(o:(usize,[u8;7]))
     requires i<=s.len(), s.len()<=TEXT,
-    ensures ({
-        let (j,name)=o;
-        let bracket=i<s.len() && s@[i as int]==60;
-        let begin=if bracket {i as int+1} else {i as int};
-        let end=if bracket && j>begin && s@[j as int-1]==62 {j as int-1} else {j as int};
-        &&& i<=j<=s.len() && begin<=end
-        &&& name@[6]==0
-        &&& forall|k:int| begin<=k<end ==> name_spec(#[trigger] s@[k],bracket)
-        &&& end<s.len() ==> !name_spec(s@[end],bracket)
-        &&& forall|k:int| 0<=k<6 ==> #[trigger] name@[k] == if begin+k<end {s@[begin+k]} else {0}
-      }),
+    ensures designation_at(s@,i as int,o.0 as int,o.1@),
 {
     let bracketed=peek(s,i)==60;
     let start=if i<s.len() && bracketed {i+1} else {i};
@@ -309,15 +311,32 @@ fn parse(s:&[u8])->(z:Tz)
     z
 }
 
+spec fn rule_after_name(s:Seq<u8>,j:int,name:Seq<u8>)->bool {
+    let b=if j<s.len() {s[j]} else {0u8};
+    j>0 && (b==43 || b==45 || digit_spec(b)
+        || name.take(4)==seq![85u8,84u8,67u8,0u8]
+        || name.take(4)==seq![71u8,77u8,84u8,0u8])
+}
+
 /// Whether TZ is a rule string and not the name of a file.
 fn rule_text(s:&[u8])->(r:bool)
     requires s.len()<=TEXT,
+    ensures
+        s.len()>0 && s@[0]==58 ==> !r,
+        !(s.len()>0 && s@[0]==58) ==> exists|j:int,name:Seq<u8>|
+            #[trigger] designation_at(s@,0,j,name) && name.len()==7
+            && r==rule_after_name(s@,j,name),
 {
     if peek(s,0)==58 {return false;}
     let (j,name)=designation(s,0);
     let b=peek(s,j);
     let utc=name[0]==85 && name[1]==84 && name[2]==67 && name[3]==0;
     let gmt=name[0]==71 && name[1]==77 && name[2]==84 && name[3]==0;
+    proof {
+        assert(name@.take(4).len()==4);
+        assert(utc==(name@.take(4) =~= seq![85u8,84u8,67u8,0u8]));
+        assert(gmt==(name@.take(4) =~= seq![71u8,77u8,84u8,0u8]));
+    }
     j>0 && (b==43 || b==45 || digit(b) || utc || gmt)
 }
 
@@ -629,15 +648,9 @@ extern "C" fn __velc_timezone_fork_gate(phase: i32) {
 }
 core::arch::global_asm!(".hidden __velc_timezone_fork_gate");
 
-fn set_errno(e: c_int) {
-    // SAFETY: the runtime owns one slot for each thread.
-    unsafe { __errno_location().write(e) };
-}
-
 /// One mapped zone file. The bytes stay valid until TZ changes.
-#[derive(Clone, Copy)]
 struct ZoneFile {
-    bytes: &'static [u8],
+    mapping: Mapping,
     layout: tzif::Layout,
     /// First type without daylight saving time, or the first type.
     standard: usize,
@@ -695,14 +708,14 @@ fn file_name(buf:&mut[u8],prefix:&[u8],path:&[u8])->(fits:bool)
 
 /// Map a whole file. Failures leave their errno, as in the reference.
 #[inline(never)]
-fn map_file(prefix: &[u8], path: &[u8]) -> Option<&'static [u8]> {
+fn map_file(prefix: &[u8], path: &[u8]) -> Option<Mapping> {
     const FLAGS: c_int = 0x80000 | 0x800; // O_CLOEXEC | O_NONBLOCK | O_RDONLY
     let mut name = [0u8; TEXT + 32];
     if !file_name(&mut name, prefix, path) {
         return None;
     }
     let fd = open_file(&name, FLAGS)?;
-    let found = size_of_file(fd).and_then(|size| map(fd, size));
+    let found = size_of_file(fd).and_then(|size| Mapping::map(fd, size));
     // SAFETY: this function opened the descriptor.
     unsafe { close(fd) };
     found
@@ -721,27 +734,46 @@ fn size_of_file(fd: c_int) -> Option<usize> {
     let [_, _, _, _, _, _, size, ..] = stat;
     (r == 0).then_some(size as usize)
 }
-fn map(fd: c_int, size: usize) -> Option<&'static [u8]> {
-    // SAFETY: a new mapping, at a place that the kernel chooses.
-    let at = unsafe { mmap(null_mut(), size, 1, 1, fd, 0) };
-    if at.addr() == usize::MAX {
-        return None;
+mod mapping {
+    use super::{c_int, mmap, munmap, null_mut};
+    use core::ptr::NonNull;
+
+    /// A live mapping. Slice borrows cannot outlive its owner.
+    pub(super) struct Mapping {
+        at: NonNull<u8>,
+        len: usize,
     }
-    // SAFETY: the kernel mapped so many bytes, and only `unmap` takes them away.
-    Some(unsafe { core::slice::from_raw_parts(at.cast_const().cast(), size) })
+
+    impl Mapping {
+        pub(super) fn map(fd: c_int, size: usize) -> Option<Self> {
+            // SAFETY: a new mapping, at a place that the kernel chooses.
+            let at = unsafe { mmap(null_mut(), size, 1, 1, fd, 0) };
+            if at.addr() == usize::MAX {
+                return None;
+            }
+            Some(Self {
+                at: NonNull::new(at.cast())?,
+                len: size,
+            })
+        }
+
+        pub(super) fn bytes(&self) -> &[u8] {
+            // SAFETY: the kernel mapped these bytes, and unmap needs ownership.
+            unsafe { core::slice::from_raw_parts(self.at.as_ptr().cast_const(), self.len) }
+        }
+
+        /// Old tm names can still point here, as in the reference.
+        pub(super) fn unmap(self) {
+            // SAFETY: the whole mapping is owned, and there are no slice borrows.
+            unsafe { munmap(self.at.as_ptr().cast(), self.len) };
+        }
+    }
 }
-/// Give a mapping back. Old names of a tm may point there, as in the reference.
-///
-/// # Safety
-/// `bytes` came from `map`, and no reference to them is used any more.
-unsafe fn unmap(bytes: &'static [u8]) {
-    // SAFETY: the contract.
-    unsafe { munmap(bytes.as_ptr().cast_mut().cast(), bytes.len()) };
-}
+use mapping::Mapping;
 
 /// The file that a TZ value names. Only the standard places are searched for
 /// a relative name, and only they are read by a privileged process.
-fn find_file(name: &[u8]) -> Option<&'static [u8]> {
+fn find_file(name: &[u8]) -> Option<Mapping> {
     match name.first() {
         Some(b'/' | b'.') => {
             if auxv::value(23) != 0 && name != b"/etc/localtime" {
@@ -762,12 +794,12 @@ fn find_file(name: &[u8]) -> Option<&'static [u8]> {
     }
 }
 
-fn abbreviation(bytes: &'static [u8], l: tzif::Layout, at: usize) -> *const c_char {
+fn abbreviation(bytes: &[u8], l: tzif::Layout, at: usize) -> *const c_char {
     bytes.as_ptr().wrapping_add(l.char0 + at).cast()
 }
 
 /// The rule and the two names that a file gives, and its reader state.
-fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])> {
+fn read_file(bytes: &[u8]) -> Option<(tzif::Layout, usize, Tz, [*const c_char; 2])> {
     if bytes.len() > tzif::MAX_BYTES {
         return None;
     }
@@ -784,17 +816,18 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
             *place = Some((i, kind));
         }
     }
-    let file = ZoneFile {
-        bytes,
-        layout: l,
-        standard: standard.map_or(0, |(i, _)| i),
-    };
+    let first_standard = standard.map_or(0, |(i, _)| i);
     if l.width == 8 && bytes.last() == Some(&b'\n') {
         let tail = bytes.get(l.end..bytes.len() - 1)?;
         let start = tail.iter().rposition(|&b| b == b'\n')? + 1;
         let text = tail.get(start..)?;
         let text = text.split(|&b| b == 0).next()?;
-        return Some((file, parse(text.get(..text.len().min(TEXT))?), [null(); 2]));
+        return Some((
+            l,
+            first_standard,
+            parse(text.get(..text.len().min(TEXT))?),
+            [null(); 2],
+        ));
     }
     // Without a rule the reference takes the first type of each kind. It
     // reads the standard offset as an unsigned word; that is kept for files
@@ -818,13 +851,54 @@ fn read_file(bytes: &'static [u8]) -> Option<(ZoneFile, Tz, [*const c_char; 2])>
         start: ABSENT_RULE,
         end: ABSENT_RULE,
     };
-    Some((file, rule, [first, name(summer).unwrap_or(first)]))
+    Some((
+        l,
+        first_standard,
+        rule,
+        [first, name(summer).unwrap_or(first)],
+    ))
 }
 
 verus! {
 spec fn cache_hit(key:Seq<u8>,text:Seq<u8>)->bool {
     0<text.len()<key.len() && key[text.len() as int]==0
     && (forall|k:int| 0<=k<text.len() ==> #[trigger] key[k]==text[k])
+}
+
+const UTC_KEY:[u8;3]=[85,84,67]; // UTC
+
+spec fn normalized_tz(text:Seq<u8>)->Seq<u8> {
+    if text.len()==0 {UTC_KEY@} else {text}
+}
+
+/// Keep an exact cache hit; otherwise return the text whose state will be installed.
+#[inline(always)]
+fn refresh_text<'a>(key:&[u8],known:bool,raw:&'a[u8])->(r:Option<&'a[u8]>)
+    ensures
+        r.is_none()==(known && cache_hit(key@,normalized_tz(raw@))),
+        r matches Some(text) ==> 0<text.len()<=TEXT
+            && text@==if normalized_tz(raw@).len()>TEXT {normalized_tz(seq![])} else {normalized_tz(raw@)},
+{
+    let text=if raw.is_empty() {&UTC_KEY} else {raw};
+    let n=text.len();
+    proof {
+        assert(text@ =~= normalized_tz(raw@));
+        assert(n>0);
+        if n<key.len() {
+            assert((key@.take(n as int)==text@) <==>
+                (forall|k:int| 0<=k<n ==> #[trigger] key@[k]==text@[k])) by {
+                if forall|k:int| 0<=k<n ==> #[trigger] key@[k]==text@[k] {
+                    assert(key@.take(n as int) =~= text@);
+                }
+            }
+        }
+    }
+    if known && match key.get(..n) {Some(prefix)=>same_tz(prefix,text),None=>false}
+        && matches!(key.get(n),Some(&0))
+    {
+        return None;
+    }
+    Some(if n>TEXT {&UTC_KEY} else {text})
 }
 
 // Both cache checks stop at the first NUL; the old suffix is unused.
@@ -905,30 +979,17 @@ fn current(locked: &mut Lock) -> &Zone {
 
 #[inline(never)]
 fn follow(zone: &mut Zone, raw: *const c_char) {
-    let mut text = if raw.is_null() {
+    let observed = if raw.is_null() {
         b"/etc/localtime"
     } else {
         // SAFETY: as in `current`.
         unsafe { measured(raw.cast()) }
     };
-    if text.is_empty() {
-        text = b"UTC";
-    }
-    if zone.known
-        && zone
-            .key
-            .get(..text.len())
-            .is_some_and(|key| same_tz(key, text))
-        && zone.key.get(text.len()) == Some(&0)
-    {
+    let Some(text) = refresh_text(&zone.key, zone.known, observed) else {
         return;
-    }
-    if text.len() > TEXT {
-        text = b"UTC";
-    }
+    };
     if let Some(old) = zone.file.take() {
-        // SAFETY: the zone had the only reference.
-        unsafe { unmap(old.bytes) };
+        old.mapping.unmap();
     }
     write_cache_key(&mut zone.key, text);
     zone.known = true;
@@ -938,14 +999,17 @@ fn follow(zone: &mut Zone, raw: *const c_char) {
     } else {
         let name = text.strip_prefix(b":").unwrap_or(text);
         zone.rule = parse(b"UTC");
-        if let Some(bytes) = find_file(name) {
-            if let Some((file, rule, labels)) = read_file(bytes) {
-                zone.file = Some(file);
+        if let Some(mapping) = find_file(name) {
+            if let Some((layout, standard, rule, labels)) = read_file(mapping.bytes()) {
+                zone.file = Some(ZoneFile {
+                    mapping,
+                    layout,
+                    standard,
+                });
                 zone.rule = rule;
                 names = labels;
             } else {
-                // SAFETY: nothing of it was kept.
-                unsafe { unmap(bytes) };
+                mapping.unmap();
             }
         }
     }
@@ -996,7 +1060,7 @@ fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
 }
 
 fn from_file(f: &ZoneFile, rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
-    let (b, l) = (f.bytes, f.layout);
+    let (b, l) = (f.mapping.bytes(), f.layout);
     let choose = |i: usize| {
         if i >= l.kinds {
             return Err(22);
@@ -1115,12 +1179,30 @@ unsafe extern "C" fn __localtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm
     }
 }
 
+verus! {
+/// Commit the caller's date only after conversion and choose the errno to write.
+#[inline(always)]
+fn commit_time(tm:&mut Tm,temp:Tm,t:i64,saved:c_int,status:Result<(),c_int>)->(r:(i64,c_int))
+    ensures match status {
+        Ok(()) => *final(tm)==temp && r==(t,saved),
+        Err(e) => *final(tm)==*old(tm) && r==(-1i64,e),
+    },
+{
+    match status {
+        Ok(()) => {
+            *tm=temp;
+            (t,saved)
+        },
+        Err(e)=>(-1,e),
+    }
+}
+}
+
 /// # Safety
 /// Input valid writable tm with initialized C clock, calendar and DST fields.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
-    // SAFETY: the runtime owns one slot for each thread.
-    let saved = unsafe { __errno_location().read() };
+    let saved = errno();
     // SAFETY: the contract.
     let tm = unsafe { &mut *tm };
     // SAFETY: the contract.
@@ -1139,17 +1221,10 @@ unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
         }
     };
     let t = wall_to_utc(naive, isdst, rule.now.dst, rule.now.east, rule.opposite);
-    match convert(t, &mut temp) {
-        Ok(()) => {
-            *tm = temp;
-            set_errno(saved);
-            t
-        }
-        Err(e) => {
-            set_errno(e);
-            -1
-        }
-    }
+    let status = convert(t, &mut temp);
+    let (seconds, error) = commit_time(tm, temp, t, saved, status);
+    set_errno(error);
+    seconds
 }
 
 /// # Safety
@@ -1205,9 +1280,9 @@ extern "C" fn __velc_current_zone_name(p: *const c_char) -> *const c_char {
     let mut lock = Lock::take();
     let zone = current(&mut lock);
     let names = public_names();
-    let own = zone.file.is_some_and(|f| {
+    let own = zone.file.as_ref().is_some_and(|f| {
         p.addr()
-            .wrapping_sub(abbreviation(f.bytes, f.layout, 0).addr())
+            .wrapping_sub(abbreviation(f.mapping.bytes(), f.layout, 0).addr())
             < f.layout.chars
     });
     if own || names.contains(&p) || p == __velc_civil_utc_name() {

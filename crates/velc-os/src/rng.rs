@@ -4,9 +4,9 @@ use core::sync::atomic::{AtomicU64, Ordering};
 use velc_base::arch;
 use vstd::prelude::*;
 
-static STATE: AtomicU64 = AtomicU64::new(0);
-
 verus! {
+exec static STATE: AtomicU64 = AtomicU64::new(0);
+
 spec fn reseeded(seed: u32) -> int { (seed as int - 1) % 0x100000000 }
 spec fn next64(state: u64) -> int {
     (6364136223846793005int * state as int + 1) % 0x10000000000000000
@@ -69,8 +69,12 @@ pub fn srand(seed: u32) {
     STATE.store(initial(seed), Ordering::Relaxed);
 }
 
+verus! {
 #[inline]
-pub fn rand(threaded: bool) -> i32 {
+#[verifier::exec_allows_no_decreases_clause]
+pub fn rand(threaded: bool) -> (r: i32)
+    ensures 0 <= r <= i32::MAX,
+{
     let mut state = STATE.load(Ordering::Relaxed);
     if !threaded {
         let next = advance(state);
@@ -87,7 +91,6 @@ pub fn rand(threaded: bool) -> i32 {
     }
 }
 
-verus! {
 #[inline]
 pub fn rand_r(seed: &mut u32) -> (r: i32)
     ensures *final(seed) == next32(*old(seed)), r == tempered(*final(seed)) as int / 2,
