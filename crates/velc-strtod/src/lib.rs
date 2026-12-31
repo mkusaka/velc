@@ -3492,42 +3492,6 @@ struct Num<const N: usize = LIMBS> {
     first: usize,
     last: usize,
 }
-enum Keyword {
-    Invalid,
-    Inf(usize),
-    Nan(usize),
-}
-
-// Only a keyword can start with i or n; share this path across coefficient widths.
-#[inline(never)]
-#[cold]
-fn keyword(s: &(impl Units + ?Sized), p: usize, infinity: bool, strict: bool) -> Keyword {
-    if infinity {
-        let n = s.match_prefix(p, b"infinity");
-        if n < 3 || strict_infinity(strict, n) {
-            return Keyword::Invalid;
-        }
-        return Keyword::Inf(p + if n == 8 { 8 } else { 3 });
-    }
-    if s.match_prefix(p, b"nan") == 3 {
-        let mut end = p + 3;
-        if at(s, end) == b'(' {
-            let mut j = end + 1;
-            while at(s, j).is_ascii_alphanumeric() || at(s, j) == b'_' {
-                j += 1;
-            }
-            if at(s, j) == b')' {
-                end = j + 1;
-            } else if strict {
-                return Keyword::Invalid;
-            }
-        }
-        Keyword::Nan(end)
-    } else {
-        Keyword::Invalid
-    }
-}
-
 fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     s: &(impl Units + ?Sized),
     strict: bool,
@@ -3540,13 +3504,31 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     if matches!(at(s, p), b'+' | b'-') {
         p += 1;
     }
-    let first = lc(at(s, p));
-    if matches!(first, b'i' | b'n') {
-        return match keyword(s, p, first == b'i', strict) {
-            Keyword::Invalid => Parsed::Invalid(22),
-            Keyword::Inf(end) => Parsed::Inf(negative, end),
-            Keyword::Nan(end) => Parsed::Nan(end),
-        };
+    // The bounded reader can rule out both keywords before calling the matcher.
+    let first = at(s, p);
+    if BUILD_DECIMAL || lc(first) == b'i' {
+        let n = s.match_prefix(p, b"infinity");
+        if strict_infinity(strict, n) {
+            return Parsed::Invalid(22);
+        }
+        if n >= 3 {
+            return Parsed::Inf(negative, p + if n == 8 { 8 } else { 3 });
+        }
+    }
+    if (BUILD_DECIMAL || lc(first) == b'n') && s.match_prefix(p, b"nan") == 3 {
+        let mut end = p + 3;
+        if at(s, end) == b'(' {
+            let mut j = end + 1;
+            while at(s, j).is_ascii_alphanumeric() || at(s, j) == b'_' {
+                j += 1;
+            }
+            if at(s, j) == b')' {
+                end = j + 1;
+            } else if strict {
+                return Parsed::Invalid(22);
+            }
+        }
+        return Parsed::Nan(end);
     }
     let hex = first == b'0' && lc(at(s, p + 1)) == b'x';
     let start = p;
