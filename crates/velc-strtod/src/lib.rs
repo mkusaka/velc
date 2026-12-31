@@ -28,6 +28,21 @@ fn digit(x:u8)->(r:u32)
     if x>=48&&x<=57 {(x-48) as u32}else if x>=65&&x<=70 {(x-55) as u32}
       else if x>=97&&x<=102 {(x-87) as u32}else{16}
 }
+// The bounded reader gets the same digit with only one alphabetic range.
+#[inline(always)]
+fn bounded_digit(x:u8)->(r:u32)
+    ensures r==if 48<=x<=57 {(x-48) as u32}else if 65<=x<=70 {(x-55) as u32}
+      else if 97<=x<=102 {(x-87) as u32}else{16u32}
+{
+    let decimal=x.wrapping_sub(48);
+    let letter=(x|32).wrapping_sub(97);
+    let digit=if decimal<10 {decimal}else if letter<6 {letter+10}else{16};
+    assert(digit==if 48<=x<=57 {x.wrapping_sub(48)}else if 65<=x<=70 {x.wrapping_sub(55)}
+        else if 97<=x<=102 {x.wrapping_sub(87)}else{16}) by(bit_vector)
+        requires decimal==x.wrapping_sub(48),letter==(x|32).wrapping_sub(97),
+            digit==(if decimal<10 {decimal}else if letter<6 {letter.wrapping_add(10)}else{16});
+    digit as u32
+}
 #[inline(always)]
 fn limb(a:u64,base:u64,carry:u64)->(r:u128)
     ensures r==(a as int)*(base as int)+carry
@@ -3554,7 +3569,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     } else {
         loop {
             let c = at(s, p);
-            let d = digit(c);
+            let d = if BUILD_DECIMAL { digit(c) } else { bounded_digit(c) };
             if c == b'.' && !decimal {
                 decimal = true;
                 p += 1;
