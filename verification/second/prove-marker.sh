@@ -18,7 +18,7 @@ case $scope in
         module=SecondMarker
         input=$tmp/rust/src/lib.rs
         ;;
-    dns-name|dns-exact)
+    dns-name|dns-exact|dns-record-translate)
         shipped=../../crates/velc-net_unit/src/wire_names.rs
         items=(octets skip)
         crate=dns_name
@@ -57,7 +57,7 @@ case $scope in
 esac
 "$exporter" "$shipped" "${items[@]}" > "$tmp/original.rs"
 printf '#![no_std]\n#![forbid(unsafe_code)]\n' > "$tmp/rust/src/lib.rs"
-if [[ $scope == dns-name || $scope == dns-exact ]]; then
+if [[ $scope == dns-name || $scope == dns-exact || $scope == dns-record-translate ]]; then
     printf 'mod wire_names;\n' >> "$tmp/rust/src/lib.rs"
 fi
 if [[ $scope == scanf-translate ]]; then
@@ -75,6 +75,19 @@ else
 fi
 "$exporter" "$input" "${items[@]}" > "$tmp/input.rs"
 cmp "$tmp/original.rs" "$tmp/input.rs"
+if [[ $scope == dns-record-translate ]]; then
+    record_items=(get16 advance header_len record_start next_record skip)
+    records=../../crates/velc-net_unit/src/wire_records.rs
+    "$exporter" "$records" "${record_items[@]}" > "$tmp/records.rs"
+    printf 'mod wire;\nmod wire_records;\n' >> "$tmp/rust/src/lib.rs"
+    "$exporter" ../../crates/velc-net_unit/src/wire.rs decode16 > "$tmp/wire.rs"
+    cp "$tmp/wire.rs" "$tmp/rust/src/wire.rs"
+    "$exporter" "$tmp/rust/src/wire.rs" decode16 > "$tmp/checked.rs"
+    cmp "$tmp/wire.rs" "$tmp/checked.rs"
+    { printf 'use super::{wire::decode16, wire_names};\n'; cat "$tmp/records.rs"; } > "$tmp/rust/src/wire_records.rs"
+    "$exporter" "$tmp/rust/src/wire_records.rs" "${record_items[@]}" > "$tmp/checked.rs"
+    cmp "$tmp/records.rs" "$tmp/checked.rs"
+fi
 printf '[package]\nname = "%s"\nversion = "0.0.0"\nedition = "2024"\n' "$crate" > "$tmp/rust/Cargo.toml"
 cd "$tmp"
 fetch() {
@@ -94,11 +107,17 @@ if [[ $scope == *-translate ]]; then
         aeneas/aeneas -backend lean "$crate.llbc"
         cat "$module.lean"
     fi
+    if [[ $scope == dns-record-translate ]]; then
+        input=$tmp/rust/src/wire_records.rs
+        items=("${record_items[@]}")
+        cp "$tmp/records.rs" "$tmp/original.rs"
+    fi
     python3 - "$input" "$scope" <<'PY'
 from pathlib import Path
 from sys import argv
 p = Path(argv[1])
 old, new = {
+    'dns-record-translate': ('if question {at=data;}', 'if question {at=name;}'),
     'scanf-translate': ('width=width_digit(width,d);', 'width=0;'),
     'tz-translate': ('48..=57', '48..=56'),
 }[argv[2]]
