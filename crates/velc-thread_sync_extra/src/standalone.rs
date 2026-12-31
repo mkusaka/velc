@@ -334,7 +334,7 @@ fn begin_once(a: &AtomicU32, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share)
                 got = unsigned::exchange(a, 0, 1, Acquire, Tracked(&mut c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
                 proof {
                     if got is Ok {
-                        mine = on_enter(&mut c, mine, inv.constant(), before, true);
+                        mine = on_enter(&mut c, mine, transfer, inv.constant(), before, true);
                     }
                 }
             });
@@ -373,7 +373,7 @@ fn leave_once(a: &AtomicU32, completed: bool, Tracked(inv): Tracked<&SharedCrowd
         let ghost before = c;
         old = unsigned::swap(a, new, Release, Tracked(&mut c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
         proof {
-            share = on_exit(&mut c, share, inv.constant(), before, true);
+            share = on_exit(&mut c, share, transfer, inv.constant(), before, true);
             past = recall(&c, inv.constant(), new as int);
         }
     });
