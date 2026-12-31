@@ -205,6 +205,9 @@ def run(herd, files, directory, *, condition_only=False):
         if name in observations or (not condition_only and yes + no == 0) or (verdict == "Never") != (yes == 0):
             raise SystemExit(f"bad herd observation: {m[0]}")
         observations[name] = (yes, no)
+    requested = {file.stem for file in files}
+    if len(requested) != len(files) or observations.keys() != requested:
+        raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ requested}")
     return observations
 
 
