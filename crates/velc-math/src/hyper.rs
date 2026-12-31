@@ -278,7 +278,12 @@ pub fn sinhf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> 
 pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m};
     let (b, w, _) = split32(bits32(x));
-    let x = f32::from_bits(b);
+    let x = if cfg!(target_arch = "x86_64") {
+        // Clear the sign in XMM independently of the integer route test.
+        f32::from_bits(x.to_bits() & 0x7fff_ffff)
+    } else {
+        f32::from_bits(b)
+    };
     match cosh_route(w, true) {
         0 => {
             let _ = a(x, f32::from_bits(0x7b800000));

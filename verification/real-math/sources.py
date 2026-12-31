@@ -12,7 +12,7 @@ REVIEWED = {
     'math/src/logbase.rs': '83b048090718b093726712d7dfb38ccebf26642bbac7cebde2a832334d966c8c',
     'math/src/logbase/table.rs': 'cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c',
     'math/src/exp.rs': '1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205',
-    'math/src/hyper.rs': 'b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226',
+    'math/src/hyper.rs': 'ce74e277fdff8a32ec213db5faadc84ca448d62574e4bb865acfc0672a4e0a3d',
     'math/src/near.rs': 'abe2f01e568b1ea8714412913212e834eaaee933d4c945f9f27bfd25a92a2524',
     'math/src/trig.rs': '91f10acb4cbe1f11ecca30848456ad94a3c977a9c14f3f62a2bda5984c56346a',
     'base/src/arch/fp.rs': 'f221e4d396da6401806f3d2645746ab10f355a62319b2849d0b10c6efd16dab8',
