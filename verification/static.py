@@ -37,7 +37,7 @@ units = {
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
     "cat": (71, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
-    "confquery": (8, {"": "pathconf fpathconf path_query path_value conf_kind conf_budget page_size getpagesize table_limit answer"}),
+    "confquery": (8, {"": "pathconf fpathconf path_query path_value confstr conf_kind conf_budget page_size getpagesize table_limit answer"}),
     "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
     "ftw": (54, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
@@ -960,7 +960,7 @@ def check_file(owner, path, prefix):
             "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
                       "res_state": "res_init"}.get(path.stem, ""),
             "civil": "__month_to_secs __year_to_secs",
-            "confquery": "getpagesize pathconf fpathconf",
+            "confquery": "getpagesize pathconf fpathconf confstr",
             "sysadmin": "issetugid",
             "thread_meta": {"reference_disposition": "pthread_setconcurrency pthread_getconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
                             "standalone": "pthread_getcpuclockid"}.get(path.stem, ""),

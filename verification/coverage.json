@@ -8222,13 +8222,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "confquery::confstr",
       "confquery::conf_kind",
       "confquery::conf_budget",
       "confquery::answer"
     ],
-    "property": "Selector and length; every store is in the part of the buffer that the length allows, with a zero at the end.",
-    "trust": "The C caller's buffer.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "Returns the full length including NUL for a supported selector or zero otherwise. Writes only within the selected output prefix, and calls no writer for zero length or an unsupported selector.",
+    "trust": "The caller's writable, exclusive output prefix when used; the existing room and thread errno bridges.",
+    "remaining": "The entry does not expose a postcondition for each stored byte or the TLS errno value."
   },
   {
     "symbols": [
