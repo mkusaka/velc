@@ -585,14 +585,14 @@ ROWS = [
         let ghost before = c;
         store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
         proof {
-            share = on_part(&mut c, share, inv.constant(), before, Some(given.publish(""", """    let tracked mut open = None;
+            let tracked opened""", """    let tracked mut open = None;
     open_atomic_invariant!(inv => c => {
         proof { share = on_use(&mut c, share, inv.constant(), part()); }
         let ghost before = c;
         store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
         proof {
             let tracked given = Staged::stage(given, &*eyes);
-            share = on_part(&mut c, share, inv.constant(), before, Some(given.publish("""),
+            let tracked opened"""),
     ("wait", "cond_state.rs", "on_open", "receipt.found()->0.index == 1", "receipt.found()->0.index == 0"),
     ("wait", "cond.rs", "ring", "store_at(ready, 0,", "store_at(ready, 1,"),
     # A waiter begins with an open door.

@@ -254,7 +254,8 @@ fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(sha
         let ghost before = c;
         store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
         proof {
-            share = on_part(&mut c, share, inv.constant(), before, Some(given.publish(&*eyes, c.word)));
+            let tracked opened = given.publish(&*eyes, c.word);
+            share = on_part(&mut c, share, inv.constant(), before, Some(opened));
             open = Some(c.history.remember(c.history.all().len() - 1));
         }
     });
