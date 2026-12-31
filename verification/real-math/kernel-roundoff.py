@@ -25,7 +25,7 @@ SOURCES = {
     "math/src/hyper.rs": "b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226",
     "math/src/trig.rs": "91f10acb4cbe1f11ecca30848456ad94a3c977a9c14f3f62a2bda5984c56346a",
     "c/src/math.rs": "f6ab9c71d86f88a0cda3123bfffc26290265afe01b250d3b3cb14d508d054319",
-    "erf/src/standalone.rs": "6780372bee27e63e1dbd6ec94d0614268fa78b00e5f01697273ebab32a0d101f",
+    "erf/src/standalone.rs": "8701858529f928d880f04ebcde26f3033084414f855f516c79f8f30f4268c9d5",
     "gamma/src/standalone.rs": "0d06c6dec5a923788043a1985794c461a0af9cd0541a030af4f011f8994b1da6",
 }
 
