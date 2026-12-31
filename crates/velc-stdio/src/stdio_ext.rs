@@ -1,7 +1,9 @@
 //! Queries of a stream and direct access to its buffer. As in the reference
 //! only fgetln locks: the caller serializes the others.
 use super::*;
-use vstd::raw_ptr::{PointsTo, ptr_ref};
+use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_ref};
+#[cfg(verus_keep_ghost)]
+use super::super::buffer::Contents;
 
 verus! {
 const FLAG_OFFSET: usize = 16;
@@ -181,21 +183,60 @@ unsafe extern "C" fn __freadptr(p: *const c_void, size: *mut usize) -> *const u8
     unsafe { size.write(f.unread()) };
     f.front()
 }
-/// Skip bytes of the window. More than it has only empty it.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __freadptrinc(p: *const c_void, n: usize) {
-    unsafe { file(p) }.skip(n);
+verus! {
+#[inline(always)]
+fn borrow_buffer_mut(p: *const u8, Tracked(buffer): Tracked<&mut PointsTo<Buffer>>) -> (r: &mut Buffer)
+    requires field_at(p, BUFFER_OFFSET, old(buffer)),
+    ensures field_at(p, BUFFER_OFFSET, final(buffer)),
+        *r == old(buffer).value(), *final(r) == final(buffer).value(),
+{
+    ptr_mut_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer))
 }
+
+/// Skip at most `n` bytes of the current read window.
+///
+/// # Safety
+/// The caller borrows the live stream's initialized, valid and aligned buffer
+/// metadata exclusively for this call. No buffered bytes are read or overwritten.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __freadptrinc(p: *const u8, n: usize, Tracked(buffer): Tracked<&mut PointsTo<Buffer>>)
+    requires field_at(p, BUFFER_OFFSET, old(buffer)),
+    ensures field_at(p, BUFFER_OFFSET, final(buffer)), ({
+        let before = old(buffer).value()@;
+        let k = if n < before.unread.len() { n as int } else { before.unread.len() as int };
+        final(buffer).value()@ == (Contents { unread: before.unread.skip(k), spare: before.spare + k, ..before })
+    }),
+{
+    borrow_buffer_mut(p, Tracked(buffer)).skip(n);
+}
+}
+const _: () = assert!(core::mem::size_of::<Tracked<&mut PointsTo<Buffer>>>() == 0);
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fseterr(p: *const c_void) {
     unsafe { file(p) }.raise(F_ERR);
 }
+verus! {
+/// Discard the stream's pending output and unread input without flushing.
+///
+/// # Safety
+/// The caller borrows the live stream's initialized, valid and aligned buffer
+/// metadata exclusively for this call. No buffered bytes are read or overwritten.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fpurge(p: *const c_void) -> i32 {
-    let f = unsafe { file(p) };
-    f.stop_writing();
-    f.stop_reading();
+unsafe extern "C" fn __fpurge(p: *const u8, Tracked(buffer): Tracked<&mut PointsTo<Buffer>>) -> (r: i32)
+    requires field_at(p, BUFFER_OFFSET, old(buffer)),
+    ensures r == 0, field_at(p, BUFFER_OFFSET, final(buffer)),
+        final(buffer).value()@ == (Contents { reading: false, unread: Seq::empty(), spare: 0,
+            writing: false, pending: Seq::empty(), room: 0, ..old(buffer).value()@ }),
+{
+    let buffer = borrow_buffer_mut(p, Tracked(buffer));
+    buffer.stop_writing();
+    buffer.stop_reading();
     0
+}
 }
 core::arch::global_asm!(".weak fpurge", ".set fpurge,__fpurge");
 verus! {

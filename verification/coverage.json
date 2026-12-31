@@ -9223,8 +9223,6 @@
   {
     "symbols": [
       "__fseterr",
-      "__fpurge",
-      "fpurge",
       "_flushlbf",
       "setlinebuf"
     ],
@@ -9233,6 +9231,22 @@
     "property": "Native buffer/status query, reset or dispatch.",
     "trust": "Caller supplies a live FILE and valid custom buffer when applicable; FILE locking, raw storage and native I/O.",
     "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
+  },
+  {
+    "symbols": ["__freadptrinc"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadptrinc", "stdio::streams::stdio_ext::borrow_buffer_mut", "stdio::buffer::Buffer::skip"],
+    "property": "Drops at most the requested number of unread bytes and increases pushback room by that count. Other buffer state is unchanged.",
+    "trust": "Exclusive access to live, initialized buffer metadata as required by the unlocked entry.",
+    "remaining": "Does not extend the lifetime of pointers to the previous read window."
+  },
+  {
+    "symbols": ["__fpurge", "fpurge"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fpurge", "stdio::streams::stdio_ext::borrow_buffer_mut", "stdio::buffer::Buffer::stop_writing", "stdio::buffer::Buffer::stop_reading"],
+    "property": "Returns zero and discards pending output and unread input, closing both windows without flushing and without changing the configured capacity. fpurge is a weak alias.",
+    "trust": "Exclusive access to live, initialized buffer metadata; native alias identity is checked separately.",
+    "remaining": "Does not prove subsequent I/O or allow outstanding buffer borrows."
   },
   {
     "symbols": ["__freadable"],
@@ -11894,7 +11908,6 @@
   },
   {
     "symbols": [
-      "__freadptrinc",
       "fread",
       "fread_unlocked",
       "getw"
