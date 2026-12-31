@@ -301,6 +301,16 @@ try an older release's right, and try to share a thread's receipt.
 
 ## What follows
 
+The reader-writer word needs release sequences as well as direct handoff.
+The litmus tests fix one reads-from chain through three threads and two
+words: one releasing RMW, an intervening acquire-only or release-only RMW,
+and a final acquiring RMW. In each five-operation case, a relaxed payload
+read can see the publication, but cannot see initialization unless the
+release or final acquire is weakened. A separate six-operation control
+replaces the middle RMW with a foreign relaxed load and store: C11 permits
+the old payload in that case, though Arm forbids it for this chain. These
+checks do not yet carry a right through the shipped reader-writer lock.
+
 - Trial 1 is worth keeping, and is in all proofs with several words now. It adds no trusted
   item and costs under 3 % of the work of the prover.
 - The general mark-based trial stays separate. The direct handoff above does
