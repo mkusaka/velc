@@ -173,7 +173,10 @@ def check_overlap(code, flavor, expected_pin, z3):
     early_forward = (code[:first]+code[last:loaded]+code[front_store:front_end]
                      +code[first:last]+code[loaded:front_store]+code[front_end:])
     wrong_route = xor_byte(code,0x9a if m.sse2 else 0xa0,1)
-    controls = ((0,wrong_route,None), (back_cut,xor_byte(code,stride,1),None),
+    # A one-byte short rewind can still copy correctly. With -126 and
+    # dst = src + 1 the final prefix rereads the overwritten source byte 2.
+    rewind = (back_cut,xor_byte(code,stride,2),'(and (= n 129) (= cur 129) (= (- p q) 1))')
+    controls = ((0,wrong_route,None), rewind,
                 (back_cut,early_back,'(and (= n 129) (= cur 129) (= (- p q) 16))'),
                 (front_cut,early_forward,'(and (= n 129) (= cur 0) (= (- q p) 112))'))
     for at,bad,witness in controls:
