@@ -8,7 +8,7 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, owners]
+        options: [core, stdio, owners, base-io]
         default: core
 # Work branch suffixes -stdio and -owners select a separate suite.
 permissions:

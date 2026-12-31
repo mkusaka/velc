@@ -15,6 +15,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
+import base_io
 import bounded
 import owners
 
@@ -153,6 +154,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **base_io.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -171,6 +173,7 @@ SPEC_HELPERS = {
     ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
     ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
     ("velc-base", "errno"): ("at", "d1f8757d7a6274683da92f9f2c1c64cc3462f66d0e7e5ae64a5aba18d1266ab2"),
+    ("velc-base", "words"): ("own_errno terminated", "4ddb822777cc5dde2e3e1aae816486edc750938b973d5f7aa929d43ae2e5d03a"),
     ("velc-mem", "compare"): ("eq", "77291847ed0b359213dc55fd3ede6db17f3aa6bb347893665726ae4cac83efb6"),
     ("velc-mem", "lib"): ("compares reads image d s supported avx2 processor",
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
@@ -200,8 +203,8 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def property_name(contract):
-    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+def property_name(contract, row):
+    return "ensures" if row not in base_io.EFFECTS and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -213,7 +216,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract, row)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -248,6 +251,10 @@ def compare():
     raw = source(bounded.ROOT, "velc-mem", "raw").read_text()
     for leaf in X86_MASKS:
         raw_mask(raw, leaf)
+    for module, leaf in base_io.NATIVE:
+        base_io.pinned_body(source(bounded.ROOT, "velc-base", module).read_text(), module, leaf, bounded.closed)
+    if source(bounded.ROOT, "velc-base", "raw").read_text().count(base_io.TLS) != 1:
+        raise SystemExit("base/raw::errno_pointer: register-read model needs review")
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
@@ -259,7 +266,7 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
         if original[2]:
             start, end = original.span(2)
-            clause = "ensures" if property_name(expected) == "ensures" else "requires"
+            clause = "ensures" if re.search(r"\bensures\b", expected) else "requires"
             changed = text[:start] + expected.replace(clause, clause + " false,", 1) + text[end:]
         else:
             start = original.end() - 1
@@ -277,7 +284,7 @@ def compare():
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} {property_name(contract)}"}
+    reasons = {f"{leaf} {property_name(contract, row)}"}
     if control == "clobber":
         bad = owners.CLOBBER[row]
     if control == "uninit":
@@ -294,12 +301,17 @@ def run(row, control, kani, vstd, out):
     copied = place / trial.relative_to(bounded.ROOT)
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if control:
+    if control and control != "model-wrong":
         start = declaration(data, leaf, unit == "velc-mem").end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
     scope = module
+    if row in base_io.ROWS:
+        base_io.prepare(place, row, control == "model-wrong", source, bounded.closed, platform.machine() == "x86_64")
+        root = source(place, unit, "lib")
+        with root.open("a") as out_file:
+            out_file.write('\n#[path = "../../../verification/bounded/trusted/io_model.rs"]\nmod io_model;\n')
     if unit == "velc-mem":
         # Kani 0.69's internal MIR conversion rejects InlineAsm even when
         # the harness asks it to stub that function. Model just those two
@@ -379,7 +391,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=SUITES, default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "base-io"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -398,10 +410,13 @@ def main():
         if args.suite == "stdio":
             bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
-                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        rows = list(base_io.ROWS) if args.suite == "base-io" else [
+            row for row in ROWS if row not in base_io.ROWS and row != CSTR and row[0] in SUITES[args.suite]
+            and (row[0] != "velc-mem" or platform.machine() == "x86_64")
+        ]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in owners.CLOBBER]
+        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in base_io.MODEL_CONTROLS]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
