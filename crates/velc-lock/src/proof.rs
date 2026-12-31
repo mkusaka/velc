@@ -136,8 +136,7 @@ impl CallLedger {
 
     // Atomic clients carry this fact without instantiating the admission history.
     #[inline(always)]
-    #[verifier::opaque]
-    pub open spec fn valid(self, id: Loc, lock: Room) -> bool {
+    pub closed spec fn valid(self, id: Loc, lock: Room) -> bool {
         let s = self.trace.now();
         &&& self.seats.id() == id && history(self.trace.all()) && s.lock == lock
         &&& forall|i: nat| #[trigger] self.seats@.contains_key(i) ==> steps::pending(s, i)
