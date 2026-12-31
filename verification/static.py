@@ -107,7 +107,7 @@ units = {
         "hostent": ("forward_width layout translate reverse_width reverse_layout reverse_name_fits numeric_name_end same "
                     "put_string put_addresses pack reverse_pack reverse_store"),
         "local": "services Table::next Table::close"}),
-    "termios": (30, {"": "errno_from speed_get patch speed_set raw_flags cfgetispeed cfgetospeed cfmakeraw attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
+    "termios": (31, {"": "grantpt errno_from speed_get patch speed_set raw_flags cfgetispeed cfgetospeed cfmakeraw attr_req pty_open_error digit name_copy child_message name_bytes __ptsname_r give"}),
     "pow80": (1, {"":"pow80_split"}),
     "besseln": (5, {"":"besseln_nm1 besseln_phase besselnf_tiny besselnf_sign"}),
     "bessel0": (5, {"":"bessel0_band bessel1_signed bessel0_band32 bessel1f_phase"}),
@@ -152,8 +152,8 @@ units = {
     "spawn": (63, {"": "flags_valid wants valid_fd allocation err preserve_pipe dup_kind inherit_flags set_has mask_value read_result " + SPAWN_ENTRIES,
                     "actions": "Held::whole plain field init destroy block add Walk::new Walk::next Step::order Step::path",
                     "child": "close sig_defaults move_pipe act prepare run"}),
-    "thread_unit": (47, {"": "reclaim_range owned_stack_base __velc_equal", "cancel_lease":"issue eligible find retire_slot can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
-    "wait": (192, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry destroy", "mutex_steps": "step_is_sound", "mutex_state": "open_mutex on_take record_end retire on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_any unlock_special mutex_unlock unlock_and_stay passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_destroy mtx_unlock"}),
+    "thread_unit": (49, {"": "reclaim_range owned_stack_base __velc_equal", "cancel_lease":"issue eligible find retire_slot retire_entries can_lock", "cancel_modes": "update explicit_pending implicit_pending checkpoint_result post_word", "state": "plan placement join_status release_owner detach_route cleanup_route"}),
+    "wait": (195, {"queue": "enqueue unlink set_left take_first", "gate": "arrive Entrance::turn lock unpark unlock", "cond": "Visitor::turn wake ring count_out end_alone join withdraw wait_in_list choose_waiters await_leavers ring_all notify", "cond_steps": "step_is_sound", "normal": "park unpark attempt count_in uncount sleep wait_for count let_go give_back get private_normal lock keeps unlock finish unlock_entry destroy", "mutex_steps": "step_is_sound", "mutex_state": "open_mutex on_take record_end retire on_come on_count on_uncount on_mark on_sleep on_sure on_release", "": "pthread_mutex_init init_mutex pthread_mutex_destroy __pthread_mutex_unlock acquire_private checked_kind acquire_plain enter unlock_answer unlock_any unlock_special mutex_unlock unlock_and_stay passed cond_entry_preflight local_owner mutex_type cond_fields waiter_admission last_destroy_waiter exit_wakes futex_op mutex_kind time_left lock_handoff owned recurse_update recurse_release condition_result futex_wait_op", "pi": "command lock_result abandoned self_action unlock", "robust": "decision claim reset_depth release_word consistency consistent_word object_from_node boundary_offset tell depart release_listed unlock unlock_inheriting", "owner": "give leave_free leave_plain spoil keep waiting settle", "c11": "flavor mtx_init mtx_destroy mtx_unlock"}),
     "thread_sync_extra": (81, {"spin": "open_spin on_got on_hold on_free", "gate": "on_pass on_mark on_leave on_sleep on_return on_wake open_gate", "rounds": "open_rounds farther settled on_look on_come on_full on_count on_turn mark on_notice counted inside on_inside on_go", "": "pthread_spin_init pthread_spin_destroy pthread_spin_unlock spin_try spin_wait spin_give_back told_spin park unpark gate_lock gate_unlock count_left current register await_turn depart meet wait_in_crowd wake_crowd look begin_once wake_waiters leave_once end_once give_up_once run_once __pthread_once enter give_back once_state once_restore registered told next_phase last_leaver pthread_barrier_init barrier_limit barrier_route barrier_wake"}),
     "sem": (74, {"": ("initial count take publish wait_op deadline_error retry make try_take post wait_for_token wait_once park wake leave read hold_cancellation allow_cancellation malformed "
                       "marked post_answer try_answer wait_answer tokens_now sem_init sem_destroy sem_post sem_trywait sem_getvalue "
@@ -517,7 +517,8 @@ LOCKS = (
     "locked::Held::leave locked::Held::state_mut locked::Locked::enter locked::Locked::enter_leaf locked::Locked::if_alone "
     "threads::Mode::sample threads::Mode::threaded seen::bare "
     "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
-    "sleeping::give_back sleeping::park sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
+    "sleeping::for_all_threads sleeping::give_back sleeping::on_return sleeping::on_sleep sleeping::park "
+    "sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
     "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
     "sleeping::proof::crowd::on_crowd_return sleeping::proof::crowd::on_crowd_sleep "
     "sleeping::proof::crowd::on_crowd_wake sleeping::proof::crowd::on_enter sleeping::proof::crowd::on_exit "
@@ -532,6 +533,7 @@ LOCKS = (
     "sleeping::proof::shared::on_release sleeping::proof::shared::on_return sleeping::proof::shared::on_sleep "
     "sleeping::proof::shared::on_take sleeping::proof::shared::on_wake sleeping::proof::shared::open_lock "
     "sleeping::proof::shared::restock sleeping::proof::steps::step_is_sound sleeping::proof::told "
+    "sleeping::proof::view::Transfer::prepare sleeping::proof::view::Transfer::open sleeping::proof::view::Transfer::sent_right "
     "sleeping::proof::word::signed::glance sleeping::proof::word::signed::observe "
     "sleeping::proof::word::unsigned::glance sleeping::proof::word::unsigned::observe sleeping::queue "
     "sleeping::unpark sleeping::wait vm::enter vm::guests::for_all_threads vm::guests::on_come vm::guests::on_count "
@@ -913,7 +915,7 @@ def check_file(owner, path, prefix):
         if owner in ("accounts", "intparse", "wintparse", "wait") or (prefix, path.stem) in (
                 ("velc-c", "pthread"), ("netdb", "reference_empty")):
             pairs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*(pub )?(?:unsafe )?extern "C" fn (\w+)', source)
-            private = {"mtx_destroy", "mtx_unlock", "pthread_mutex_destroy", "__pthread_mutex_unlock"} if owner == "wait" else set()
+            private = {"mtx_destroy", "mtx_init", "mtx_unlock", "pthread_mutex_destroy", "pthread_mutex_init", "__pthread_mutex_unlock"} if owner == "wait" else set()
             if any(label != name or (not public) != (name in private) for label, public, name in pairs):
                 raise SystemExit(f"entry section/name or visibility mismatch: {path}")
             plain = [name for name in funcs if name in PLAIN_ATTR.split()] if prefix == "velc-c" else []
@@ -970,15 +972,15 @@ def check_file(owner, path, prefix):
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
             "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
             "setxid": "initgroups",
-            "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
+            "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",
             "cryptsha512": "__crypt_sha512",
             "crypt": {"standalone": "__crypt_r crypt", "des": "__crypt_des setkey encrypt",
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
-            "wait": {"c11": "mtx_destroy cnd_destroy mtx_unlock",
-                     "standalone": "pthread_mutex_destroy __pthread_mutex_unlock"}.get(path.stem, ""),
+            "wait": {"c11": "mtx_destroy cnd_destroy mtx_init mtx_unlock",
+                     "standalone": "pthread_mutex_destroy pthread_mutex_init __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stdio": "vsnprintf vsprintf", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
             "aio": "aio_error aio_return",

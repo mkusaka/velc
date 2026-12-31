@@ -141,30 +141,40 @@ ROWS = [
     to.set(&mut two, 2);
 }"""),
     ("velc-lock", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
-    ("velc-lock", LOCK, "queue", "if old == FREE {", "if old != AWAITED {"),
+    ("velc-lock", LOCK, "queue", "if old == FREE {\n            return", "if old != AWAITED {\n            return"),
     ("velc-lock", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
     ("velc-lock", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
     ("velc-lock", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
+    # The right to storage is usable only at the release write the owner acquired.
+    ("velc-lock", LOCK, "attempt", "HELD, Ordering::Acquire", "HELD, Ordering::Relaxed"),
+    ("velc-lock", LOCK, "queue", "AWAITED, Ordering::Acquire", "AWAITED, Ordering::Relaxed"),
+    ("velc-lock", LOCK, "give_back", "FREE, Ordering::Release", "FREE, Ordering::Relaxed"),
+    ("velc-lock", LOCK, "give_back", "c.available = Some(transfer.sent_right());", ""),
+    ("velc-lock", "view.rs", None, "", """proof fn old_write<R>(tracked t: Transfer<R>, tracked right: At<R>)
+    requires t.read() == Some(Write { index: right.write().index + 1, ..right.write() }),
+{ t.open(right); }"""),
+    ("velc-lock", "view.rs", None, "", "proof fn shared_receipt() { crate::seen::everywhere::<Transfer<()>>(); }"),
     # A thread forgets that it has to wake another one, or that it was woken.
-    ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
-    ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().book); }"),
+    ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", "Tracked(no_share(inv.constant().lock.book))"),
+    ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().lock.book); }"),
     # A wakeup and a sleep that do not meet, and a sleep whatever the value is.
     ("velc-lock", LOCK, "give_back", "unpark(a, 129,", "unpark(a, 1,"),
     ("velc-lock", LOCK, "queue", "park(a, 128,", "park(a, 0,"),
     ("velc-lock", LOCK, "queue", "128, AWAITED,", "128, HELD,"),
     # A signal took the thread out of the line of the kernel, and its call goes on:
     # nobody counts that.
-    ("velc-lock", "futex.rs", "park/1", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
-    ("wait", "velc-lock/src/futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
+    ("wait", "gate_state.rs", "on_return", "shared::on_return(&mut s.lock, share, k.lock, before.lock, end)",
+     "if end is Left { share } else { shared::on_return(&mut s.lock, share, k.lock, before.lock, end) }"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("sem", "standalone.rs", "wait_once", "if leaves(before.queue@, c.queue@) {", "if false {"),
     # No thread sleeps any more, says a thread that gets the lock.
     ("velc-lock", "shared.rs", "on_take", "taken: a.taken + 1, ..a };", "taken: a.taken + 1, asleep: 0, ..a };"),
     # The caller hears that it owns the lock, although it does not.
     ("velc-lock", LOCK, "try_acquire", "if got {", "if !got {"),
-    ("velc-lock", LOCK, "acquire", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
-    ("velc-lock", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked(share));",
+    ("velc-lock", LOCK, "acquire", "if got { Tracked((rest, right.tracked_unwrap())) }", "if !got { Tracked((rest, right.tracked_unwrap())) }"),
+    ("velc-lock", LOCK, "release", "let Tracked(_share) = give_back(&self.0, Tracked(inv), Tracked((share, storage)));",
      "let Tracked(_share): Tracked<Share> = Tracked(share);"),
     # A thread releases the lock twice, or another one than it got.
     ("velc-lock", LOCK, None, "", """fn twice(lock: &Lock) {
@@ -566,6 +576,9 @@ ROWS = [
     ("wait", "normal.rs", "keeps", "return Some(1);", "return Some(0);"),
     ("wait", "normal.rs", "keeps", "return Some(1);", "return None;"),
     ("wait", "standalone.rs", "__pthread_mutex_unlock", ".value().kind == 0 ==> r == 0,", ".value().kind == 0 ==> r != 0,"),
+    ("wait", "standalone.rs", "pthread_mutex_init", "return e;", "return 0;"),
+    ("wait", "standalone.rs", "init_mutex", "[kind, 0, 0, 0, 0, 0, 0, 0, 0, 0]", "[kind, 1, 0, 0, 0, 0, 0, 0, 0, 0]"),
+    ("wait", "c11.rs", "mtx_init", "super::init_mutex(m, flavor(flags),", "super::init_mutex(m, flavor(flags) ^ 1,"),
     ("wait", "standalone.rs", "pthread_mutex_destroy", "ensures r == 0,", "ensures r != 0,"),
     ("wait", "standalone.rs", "pthread_mutex_destroy", "normal::destroy(Tracked(end));", ""),
     ("wait", "c11.rs", "mtx_destroy", "super::normal::destroy(Tracked(end));", ""),
@@ -1336,6 +1349,8 @@ ROWS = [
     ("scan", "lib.rs", "directive", "at(f,*p+1)==36", "at(f,*p)!=36"),
     ("scan", "lib.rs", "directive", "if *p<f.len() {at(f,*p+1)} else {0}", "107"),
     ("scan", "lib.rs", "scan", "p=end+1;", "p=end+2;"),
+    ("scan", "lib.rs", "scan", "*matches=matches.wrapping_add(1);", "*matches=matches.wrapping_add(2);"),
+    ("scan", "lib.rs", "scan", "if got!=b as i32 {", "if p>=2 { *matches=1; } if got!=b as i32 {"),
     # An ordinary character of the format is read for ever.
     ("scan", "lib.rs", "scan", "        p+=1;\n        if b!=37", "        if b!=37"),
     ("scan", "lib.rs", "scan", "if p<f.len() {p+=1;}", "p+=1;"),
@@ -2183,6 +2198,7 @@ ROWS = [
     ("posix", "checks.rs", "rename_plan", "newfd as usize,new,flags as usize)", "newfd as usize,old,flags as usize)"),
     # The entry must pass the actual bound, lookup mode and operands to the scanner.
     ("core", STRING + "compatibility.rs", "strxfrm", "place_known(d, s, 0, len,", "place_known(d, s, 1, len,"),
+    ("core", STRING + "compatibility.rs", "strxfrm", "copy_prefix(d, s, len + 1,", "copy_prefix(d, s, len,"),
     ("core", STRING + "compatibility.rs", "strxfrm_l", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src))", "strxfrm(d, s, n, Tracked(md), Tracked(ms), Ghost(src)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
@@ -2303,6 +2319,7 @@ spec"""),
 }
 """ + PUT),
     ("core", STRING + "wide.rs", "copying", "write(d,i,0,", "write(d,i,1,"),
+    ("core", STRING + "wide.rs", "transform", "copy_prefix(d,s,payload,", "copy_prefix(d,s,payload.saturating_sub(1),"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,", "write(d,cap,0,"),
     ("core", STRING + "wide_ops.rs", "materialize", "put(p,search.end,0,", "put(p,search.start,0,"),
     ("core", STRING + "wide.rs", "ptr", "(i as u128)*4u128", "(i as u128)*2u128"),
@@ -2554,6 +2571,7 @@ spec"""),
      "tls.wrapping_sub(stack.guard)"),
     ("thread_unit", "state.rs", "cleanup_route", "if route==2 && unregister_error!=0{3}",
      "if route==2 && unregister_error!=0{2}"),
+    ("thread_unit", "cancel_lease.rs", "retire_entries", "while i < entries.len()", "while i < entries.len().saturating_sub(1)"),
     ("thread_unit", "cancel_modes.rs", "update", "let max = if is_type { 1 } else { 2 };", "let max = 1;"),
     ("thread_unit", "cancel_modes.rs", "update", "Some((old as i32,", "Some((old as i32 + 1,"),
     ("thread_unit", "cancel_modes.rs", "explicit_pending", "{ disable == 0 &&", "{ disable != 1 &&"),
@@ -2859,6 +2877,7 @@ spec"""),
     ("velc-base", "caller.rs", "advance", "        requires k <= old(self).rest().len(),\n", ""),
     ("velc-base", "caller.rs", "advance", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "span", "most: Ghost(usize::MAX + self.from@)", "most: Ghost(self.n@)"),
+    ("termios", "standalone.rs", "grantpt", "\n    0\n", "\n    -1\n"),
     ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
     ("termios", "standalone.rs", "cfgetospeed", "p.addr() + 8", "p.addr() + 4"),
     ("termios", "standalone.rs", "cfmakeraw", "Tracked(cc), [0, 1]", "Tracked(cc), [1, 0]"),
@@ -3345,6 +3364,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),
     ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
     ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
     ("stdio", "float128.rs", "render128_into", "digits=rounded(digits,shift,out.negative)<<shift;", "digits=rounded(digits,shift,out.negative);"),

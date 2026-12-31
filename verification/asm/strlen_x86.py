@@ -155,17 +155,17 @@ def solve(code, z3):
 
 
 def pinned(image):
-    member, body, at, code = locate(image, "x86_64", "strlen")
+    member, at, code = locate(image, "x86_64", "strlen")
     got = hashlib.sha256(code).hexdigest()
     if got != PIN:
         raise ValueError(f"strlen hash changed: expected {PIN}, got {got}")
-    return member, body, at, code
+    return member, at, code
 
 
 def check(z3, files):
     for path in files:
         image = path.read_bytes()
-        member, body, at, code = pinned(image)
+        member, offset, code = pinned(image)
         if solve(code, z3) != ["unsat"] * 3:
             raise ValueError("strlen differs from its bytewise contract")
         fields = decode(code)
@@ -182,7 +182,6 @@ def check(z3, files):
                 want[1] = "sat"
             if solve(wrong, z3) != want:
                 raise ValueError(f"wrong version was not rejected for {failing}: {field}")
-        offset = image.index(body) + at
         modified = image[:offset] + wrong + image[offset+len(code):]
         try:
             pinned(modified)

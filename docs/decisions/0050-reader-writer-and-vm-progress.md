@@ -1,4 +1,6 @@
-# Aggregate progress for reader-writer locks and the VM gate
+# 0050: Aggregate progress for reader-writer locks and the VM gate
+
+**2026-12-31 · Adopted**
 
 The shared `Crowd` history records reader-writer acquisitions and releases,
 so a separate transition system is unnecessary. The word view makes the

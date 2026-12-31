@@ -29,7 +29,7 @@ on both CPUs.
 [Paired base/head measurements](https://github.com/mkusaka/velc/actions/runs/52851233427)
 used `benches/stdio-calls`: 12 rounds over three layouts, same C object,
 noncontending lock path with a second thread asleep. Timings are sampled
-median ns/call of the second of the three layouts, not pooled; each instruction delta is for one traced call, not a bound.
+median ns/call pooled across the three layouts, with two threads; each instruction delta is for one traced call, not a bound.
 
 | target | `stdio.o` bytes | `getc` | `putc` | `fread/16` | extra instructions in each trace |
 |---|---:|---:|---:|---:|---:|

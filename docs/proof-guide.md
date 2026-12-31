@@ -11,8 +11,8 @@ and the [assumptions](assumptions.md).
 | Tool | Ask it | Limit in this tree |
 |---|---|---|
 | Verus | Does this body meet its contract for every permitted input? Are accesses, writes and termination justified? Does an atomic step preserve the invariant? | Only participating code; caller rights, external bodies, the machine and kernel model remain premises. |
-| verus-tla | Does a modeled protocol make progress under stated fairness? | The five models reuse shipped transition definitions; progress of the model is not termination of the C call. |
-| Kani | Do the shipped Rust and an independent oracle agree over the harness domain, including paths outside Verus? | AArch64 jobs today. State input sizes, unwind bounds, stubs and target; do not generalize a bounded result. |
+| verus-tla | Does a modeled protocol make progress under stated fairness? | The eight models use shipped transition definitions ([0049](decisions/0049-verus-tla-progress.md), [0050](decisions/0050-reader-writer-and-vm-progress.md)); progress of the model is not termination of the C call. |
+| Kani | Do the shipped Rust and an independent oracle agree over the harness domain, including paths outside Verus? | The larger harnesses run on AArch64 in the full workflow; [trusted leaves](../.github/workflows/trusted.yml) run on both CPUs ([0043](decisions/0043-kani-trusted-leaves.md), [0045](decisions/0045-x86-comparison-masks.md)), those of stdio and the ownership leaves on demand ([0044](decisions/0044-kani-stdio-memory.md), [0054](decisions/0054-kani-ownership-leaves.md)). State input sizes, unwind bounds, stubs and target; do not generalize a bounded result. |
 | loom | Can the modeled threads violate an ordering or handoff property? | Two or three threads, often with preemption bounds; it treats `SeqCst` as `AcqRel` here. No claim that every shipped order is necessary. |
 | Python litmus search | Does a small memory-model program contradict an ordering assumption? | Enumerates the documented programs and executions, not arbitrary programs or the Linux implementation. |
 
@@ -21,12 +21,15 @@ their controls and costs.
 
 | Tool | Ask it | Entry point and scope | When it runs |
 |---|---|---|---|
-| TLC (TLA+) | Can a composition over several objects and the kernel break a protocol invariant? | [`verification/protocols/`](../verification/protocols/check.py): fork across the gates of the library, and the life of a condition across a broadcast, with native replays of their schedules; hand-written models, not refinements ([0037](decisions/0037-protocol-model-checkers.md)) | Every push to `main` and `check/**`, and pull requests |
-| Stateright | Can a protocol with typed phases and payloads reach a bad state? | [`thread-life/`](../verification/protocols/thread-life/README.md): creator, worker, disposer and kernel exit over two generations; same limits ([0042](decisions/0042-thread-lifetime-state-search.md)) | With TLC |
-| Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)) | Pushes to `main` and pull requests that change them |
+| TLC (TLA+) | Can a composition over several objects and the kernel break a protocol invariant? | [`check.py`](../verification/protocols/check.py): fork across the gates of the library, and the life of a condition across a broadcast; hand-written models, not refinements ([0037](decisions/0037-protocol-model-checkers.md)). The [replay of fork](../tests/protocol/replay.py) and the [replay of the condition](../tests/protocol/condition-trace.py) run selected witnesses, not the whole search, against the built library | Models: pushes to `main`, `check/**` and work branches of the models, and pull requests ([workflow](../.github/workflows/protocols.yml)). Replays: in the test jobs of both CPUs |
+| Stateright | Can a protocol with typed phases and payloads reach a bad state? | [`thread-life/`](../verification/protocols/thread-life/README.md): creator, worker, disposer and kernel exit over two generations; one schedule is [replayed](../tests/protocol/replay.py); same limits ([0042](decisions/0042-thread-lifetime-state-search.md)) | As TLC |
+| Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)), and the bounds and status of its decoder; the bound of the packed state is imported from Lean ([0053](decisions/0053-decoder-proof-split.md)) | Pushes to `main` and a work branch, and pull requests to `main`, that touch the paths listed in the [workflow](../.github/workflows/second-proof.yml) (the crate, the proof, the toolchain): the leaves. The decoder: by hand with the choice `decoder` |
+| Aeneas and Lean | Does a function translated from the same Rust satisfy a theorem stated apart? | [`prove-marker.sh`](../verification/second/prove-marker.sh): the high bit of a pending decoder state, run before Prusti, which relies on it ([0053](decisions/0053-decoder-proof-split.md)) | With the decoder, by hand |
+| Z3 on masks | Does a mask over a loaded block mark exactly the bytes that the scalar rule names? | [`mask-refinement.py`](../verification/mask-refinement.py): key search and string stop on 16 bytes, lifted by hand on both CPUs ([0055](decisions/0055-loaded-block-masks.md)) | On demand |
 | Alive2 | Does LLVM's optimized IR refine its input? | [`verification/alive2-arm.sh`](../verification/alive2-arm.sh): three loop-free ctype functions on AArch64; not MIR, not the assembly ([0040](decisions/0040-alive2-ctype.md)) | On demand |
-| Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): the two `rt_sigreturn` restorers and `strlen` on x86-64 ([0036](decisions/0036-assembly-byte-model.md)) | On demand |
-| Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)) | On demand |
+| Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): `rt_sigreturn`, the cancellation gate, `vfork` and `strlen` on both CPUs, `memset` on AArch64, each within the premises that its section names ([0036](decisions/0036-assembly-byte-model.md)) | [Full workflow](../.github/workflows/ci.yml), on the libraries that it built |
+| Gappa | Does the rounded evaluation of a kernel stay within a stated error of its exact value? | [`kernel-roundoff.py`](../verification/real-math/kernel-roundoff.py): seven graphs of binary64 kernels over selected domains; not approximation, reduction or full dispatch ([0048](decisions/0048-gappa-kernel-roundoff.md)) | [Full workflow](../.github/workflows/ci.yml), on AArch64 ([0057](decisions/0057-gappa-ci.md)) |
+| Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)). [`vacuity-pthread.py`](../verification/vacuity-pthread.py): 41 pthread attribute entries, each with a concrete witness ([0052](decisions/0052-pthread-vacuity.md)) | On demand |
 
 The following are still trial questions, not checks of this tree. When a trial
 lands, move its row up with a checked-in entry point, scope, negative control
@@ -41,9 +44,8 @@ are historical evidence, not a repository herd7 runner.
 | GenMC | Does bounded exploration under the selected weak-memory model find an execution missed by loom? |
 | herd7 | Does the chosen architecture model allow this litmus outcome for the emitted instruction sequence? |
 | Miri | Does executed unsafe Rust violate the interpreter's aliasing, provenance, initialization or race rules? |
-| Aeneas and Lean | Can a larger kernel than Prusti takes be extracted and proved? An extraction alone proves nothing. |
+| Aeneas and Lean | Can larger kernels than the marker be extracted and proved? An extraction alone proves nothing. |
 | cvc5 | Can a second solver discharge the same obligations? This does not independently validate their encoding. |
-| Gappa | Does a numeric kernel meet a stated rounding-error bound under the chosen domains and rounding model? |
 
 ## Order of work
 

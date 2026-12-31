@@ -9,7 +9,7 @@ sees what the last one wrote. The sources are those that ship; the only
 changes are in `sources` below: loom's atomics, a model of the futex calls and
 fewer spins. It is an exhaustive search for the given threads, complete for
 most tests with two and with a bound on the preemptions (TESTS) otherwise, and not a proof for any number.
-Each wrong version in ROWS must be found out.
+Each wrong version in ROWS for the selected tests must be found out.
 """
 import argparse
 import concurrent.futures as futures
@@ -159,7 +159,7 @@ def sources(tree, row=None):
             text = replace(text, *([row[1:3]] if isinstance(row[1], str) else zip(row[1], row[2])))
         return text.replace("core::sync::atomic", "loom::sync::atomic")
     tree.mkdir(parents=True)
-    for name in ("proof", "word", "futex"):
+    for name in ("proof", "word", "view", "futex"):
         # Several modules have a copy, and a crate exports a macro once.
         text = re.sub(r"^#\[macro_export\]\n", "", read(f"velc-lock/src/{name}.rs"), flags=re.M)
         (tree / f"{name}.rs").write_text(re.sub(r"^pub use (\w+;|futex::\{crowd_parking)", r"pub(crate) use \1", text, flags=re.M))
@@ -498,17 +498,22 @@ def main():
         rejected = run.returncode in (101, -signal.SIGABRT) and found
         return f"{test}: {wrong[1]!r} -> {wrong[2]!r}", None if rejected else f"expected {expected}; {status}"
 
+    tests = args.tests or list(TESTS)
+    if unknown := set(tests) - TESTS.keys():
+        cli.error(f"unknown tests: {sorted(unknown)}")
     good = build("shipped")
-    todo = [(good, t, None) for t in args.tests or TESTS]
-    if not args.tests:
-        todo += [(build(f"wrong{i}", row), t, row) for i, row in enumerate(ROWS) for t in row[3]]
+    todo = [(good, t, None) for t in tests]
+    for i, row in enumerate(ROWS):
+        if selected := [t for t in row[3] if t in tests]:
+            wrong = build(f"wrong{i}", row)
+            todo.extend((wrong, t, row) for t in selected)
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         for what, problem in pool.map(lambda t: check(*t), todo):
             bad += bool(problem)
             if problem:
                 print(f"FAIL {what}: {problem}")
-    print(f"{len(args.tests or TESTS)} tests, {len(todo) - len(args.tests or TESTS)} wrong versions, {bad} failed")
+    print(f"{len(tests)} tests, {len(todo) - len(tests)} wrong versions, {bad} failed")
     return bool(bad)
 
 

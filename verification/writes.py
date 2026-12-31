@@ -131,10 +131,11 @@ READS = {
 NAMES = re.compile(r"\s*(?:\.(?:hidden|weak|set|globl) [\w, ]+\s*)*")
 METHOD = re.compile(r"\.\s*(store|swap|compare_exchange(?:_weak)?|compare_and_swap|fetch_\w+|try_update|update(?=\s*\(\s*(?:Ordering::)?(?:Relaxed|Acquire|Release|AcqRel|SeqCst)\b)|as_ptr|get_mut)\s*\(")
 PATH = re.compile(r"\bP?Atomic\w+(?:::<[^>]*>)?\s*::\s*(store|swap|compare_exchange(?:_weak)?|compare_and_swap|fetch_\w+|try_update|update|as_ptr|get_mut|from_ptr|from_mut)\b\s*(\(?)")
-BY_WORD = re.compile(r"\b(unsigned|signed)::(exchange|exchange_weak|swap)\s*\(\s*&?([\w.]+)")
+TYPE_ARGS = r"(?:\s*::\s*<[^<>()]*>)?"
+BY_WORD = re.compile(rf"\b(unsigned|signed)::(exchange|exchange_weak|swap){TYPE_ARGS}\s*\(\s*&?([\w.]+)")
 ORDER = re.compile(r"\b(?:Relaxed|Acquire|Release|AcqRel|SeqCst|order)\b")
 WITH_CONTRACT = "exchange|exchange_weak|swap|add_one|subtract_one|latest|write|store_at|subtract_at|swap_at"
-CONTRACT = re.compile(rf"(?<![\w.])((?:\w+::)*)({WITH_CONTRACT})\b(?!\s*:)")
+CONTRACT = re.compile(rf"(?<![\w.])((?:\w+::)*)({WITH_CONTRACT})\b{TYPE_ARGS}(?!\s*:)")
 ATOMIC = re.compile(r"\bP?Atomic(?:[UI](?:8|16|32|64|size)|Bool|Ptr)\b")
 MACHINE = re.compile(r"\b(?:stl?x[rp][bh]?|stll?r[bh]?|stlur[bh]?|swpa?l?[bh]?|swpp\w*|casp?a?l?[bh]?|"
                      r"(?:ld|st)(?:add|clr|set|eor|smax|smin|umax|umin)a?l?[bh]?|lock|xchg[bwlq]?|cmpxchg\w*|xadd[bwlq]?)\b(?!\s*:)")
@@ -378,6 +379,10 @@ WRONG = [
     (WAIT, "struct Waiter {", "struct Other {\n    word: AtomicU32,\n}\nstruct Waiter {"),
     (SEM, "    waiters: PAtomicU32,", "    waiters: PAtomicU32,\n    other: AtomicU32,"),
     ("velc-lock/src/vm.rs", "static WORDS: ", "fn other() {\n    let _ = &WORDS;\n}\nstatic WORDS: "),
+    ("velc-lock/src/sleeping.rs", "signed::swap::<Storage>(a, FREE, Ordering::Release,",
+     "signed::swap::<Storage>(a, FREE, Ordering::Relaxed,"),
+    ("velc-lock/src/sleeping.rs", "fn wake(word: *const AtomicI32) {",
+     "fn wake(word: *const AtomicI32) {\n    let _ = unsafe { signed::swap::<Storage>((&*word), FREE, Ordering::Release, Tracked::assume_new(), Tracked::assume_new()) };"),
     ("velc-thread/src/gate_x86_64.S", ".text", ".text\n    lock incl (%rdi)"),
 ]
 

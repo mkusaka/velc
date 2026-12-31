@@ -1,7 +1,41 @@
-//! Export safe leaves from their original source. Nothing inside a body is rewritten.
+//! Export executable Rust from the original source. Only recognized proof syntax is erased.
+mod erase;
+
 use quote::quote;
 use std::{env, fs, process::ExitCode};
 use verus_syn::{Attribute, File, Item, ItemFn, ReturnType};
+
+fn item_name(item: &Item) -> Option<&verus_syn::Ident> {
+    match item {
+        Item::Fn(f) => Some(&f.sig.ident),
+        Item::Const(c) => Some(&c.ident),
+        Item::Struct(s) => Some(&s.ident),
+        _ => None,
+    }
+}
+
+fn render_item(source: &str, item: Item, verus: bool, prusti: bool) -> Result<String, String> {
+    if verus && prusti {
+        return Err("the Prusti input must be ordinary Rust with Prusti annotations".into());
+    }
+    match item {
+        Item::Fn(fun) => render(source, fun, verus, prusti),
+        Item::Const(ref c)
+            if c.attrs.is_empty()
+                && c.ensures.is_none()
+                && matches!(c.mode, verus_syn::FnMode::Default) =>
+        {
+            Ok(format!("{}\n", quote!(#item)))
+        }
+        Item::Struct(ref s)
+            if matches!(s.mode, verus_syn::DataMode::Default)
+                && s.attrs.iter().all(|a| a.path().is_ident("derive")) =>
+        {
+            Ok(format!("{}\n", quote!(#item)))
+        }
+        _ => Err("unsupported context item".into()),
+    }
+}
 
 fn leaf_attrs(attrs: &[Attribute], prusti: bool) -> bool {
     attrs.iter().all(|a| {
@@ -20,7 +54,7 @@ fn leaf_attrs(attrs: &[Attribute], prusti: bool) -> bool {
     })
 }
 
-fn render(source: &str, mut fun: ItemFn, prusti: bool) -> Result<String, String> {
+fn render(source: &str, mut fun: ItemFn, verus: bool, prusti: bool) -> Result<String, String> {
     let name = fun.sig.ident.to_string();
     if !leaf_attrs(&fun.attrs, prusti)
         || fun.sig.unsafety.is_some()
@@ -31,10 +65,7 @@ fn render(source: &str, mut fun: ItemFn, prusti: bool) -> Result<String, String>
     {
         return Err(format!("unsupported function header: {name}"));
     }
-    let body = &source[fun.block.brace_token.span.join().byte_range()];
-    if !body.starts_with('{') || !body.ends_with('}') {
-        return Err(format!("unusable body span: {name}"));
-    }
+    let body = erase::body(source, &fun.block, verus, prusti)?;
     fun.sig.erase_spec_fields();
     if let ReturnType::Type(_, tracked, name, _) = &mut fun.sig.output {
         if tracked.is_some() {
@@ -59,34 +90,32 @@ fn run() -> Result<(), String> {
     }
     let source = fs::read_to_string(path).map_err(|e| e.to_string())?;
     let file = verus_syn::parse_file(&source).map_err(|e| e.to_string())?;
-    let mut functions = Vec::new();
+    let mut items = Vec::new();
     for item in file.items {
         match item {
-            Item::Fn(fun) => functions.push(fun),
             Item::Macro(mac) if mac.mac.path.is_ident("verus") => {
                 let block = verus_syn::parse2::<File>(mac.mac.tokens).map_err(|e| e.to_string())?;
                 for item in block.items {
-                    if let Item::Fn(fun) = item {
-                        if !mac.attrs.is_empty() && names.iter().any(|name| fun.sig.ident == name) {
-                            return Err("attributes on the enclosing verus! block".into());
-                        }
-                        functions.push(fun);
+                    if !mac.attrs.is_empty()
+                        && item_name(&item).is_some_and(|id| names.iter().any(|name| id == name))
+                    {
+                        return Err("attributes on the enclosing verus! block".into());
                     }
+                    items.push((item, true));
                 }
             }
-            _ => {}
+            _ => items.push((item, false)),
         }
     }
     let mut output = String::new();
     for name in names {
-        if functions.iter().filter(|fun| fun.sig.ident == name).count() != 1 {
+        let named = |(item, _): &&(Item, bool)| item_name(item).is_some_and(|id| id == &name);
+        if items.iter().filter(named).count() != 1 {
             return Err(format!("expected one top-level definition of {name}"));
         }
-        let slot = functions
-            .iter()
-            .position(|fun| fun.sig.ident == name)
-            .unwrap();
-        output.push_str(&render(&source, functions.swap_remove(slot), prusti)?);
+        let slot = items.iter().position(|item| named(&item)).unwrap();
+        let (item, verus) = items.swap_remove(slot);
+        output.push_str(&render_item(&source, item, verus, prusti)?);
     }
     print!("{output}");
     Ok(())

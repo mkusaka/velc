@@ -17,8 +17,9 @@ Its versioned documentation and `Model`/`Checker` examples describe state
 fingerprints, `Property`, breadth-first checking and discovery paths.
 [`thread-life`](../../verification/protocols/thread-life/README.md) contains
 one transition relation, reachable controls, and a deterministic checked
-projection for the native test. The early-reap control changes only the
-predicate for a waiter to proceed after noticing `EXITED`.
+projection for the native test. The only transition that the
+early-reap control changes is the one of a waiter that noticed `EXITED`. Its
+run checks the safety properties and leaves out the four on reachability.
 
 ## Decision
 
