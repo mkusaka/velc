@@ -464,7 +464,8 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strspn",
-      "strings::verified_scan::scan_set"
+      "strings::verified_scan::scan_set",
+      "strings::verified_scan::set_tail"
     ],
     "property": "Membership bitmap and length of the maximal prefix of accepted bytes.",
     "trust": "Input and set validity, byte observations and erased arguments.",
@@ -477,7 +478,9 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strcspn",
-      "strings::verified_scan::scan_set"
+      "strings::verified_scan::scan_reject",
+      "strings::verified_scan::scan_set",
+      "strings::verified_scan::set_tail"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
     "trust": "Input and set validity, byte observations and erased arguments.",
@@ -490,7 +493,9 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strpbrk",
+      "strings::verified_scan::scan_reject",
       "strings::verified_scan::scan_set",
+      "strings::verified_scan::set_tail",
       "strings::verified_scan::pointer_set",
       "strings::verified_scan::byte_position"
     ],
