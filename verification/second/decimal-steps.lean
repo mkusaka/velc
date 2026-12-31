@@ -9,7 +9,7 @@ open decimal_steps
 theorem after_radix (f : I64) (radix : Bool) :
     lexer_fraction_digit f radix ⦃ out =>
       out.val = if radix then Int.bmod (f.val + 1) (2^64) else f.val ⦄ := by
-  cases radix <;> simp [lexer_fraction_digit, lift]
+  cases radix <;> simp [lexer_fraction_digit]
 
 theorem kept_digit (n limit : Usize) (h : n.val < limit.val) :
     lexer_keep_digit n limit ⦃ out => out.val = n.val + 1 ∧ out.val ≤ limit.val ⦄ := by

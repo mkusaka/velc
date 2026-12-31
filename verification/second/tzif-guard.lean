@@ -124,11 +124,13 @@ theorem decode_network_word (b : Slice U8) (offset n : Usize)
     rw [four]
     apply spec_mono (guard_four a capacity)
     intro out e
-    simpa [e, sliceEq] using ha
+    subst out
+    simpa [sliceEq, four] using ha
   · rw [eight]
     apply spec_mono (guard_eight a)
     intro out e
-    simpa [e, sliceEq] using ha
+    subst out
+    simpa [sliceEq, eight] using ha
 
 #print axioms guard_four
 #print axioms guard_eight
