@@ -3547,7 +3547,6 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         p += 2;
     }
     let mut n = Big::zero();
-    let mut decimal = false;
     let mut got = false;
     let mut fraction = 0i64;
     let mut after = 0;
@@ -3569,12 +3568,9 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         loop {
             let c = at(s, p);
             let d = digit(c);
-            if c == b'.' && !decimal {
-                decimal = true;
+            if c == b'.' && after == 0 {
                 p += 1;
-                if !BUILD_DECIMAL {
-                    after = p;
-                }
+                after = if BUILD_DECIMAL { 1 } else { p };
                 continue;
             }
             if d >= base {
@@ -3582,7 +3578,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
             }
             got = true;
             if BUILD_DECIMAL {
-                fraction = lexer_fraction_digit(fraction, decimal);
+                fraction = lexer_fraction_digit(fraction, after != 0);
             }
             if kept != 0 || d != 0 {
                 if kept < max {
