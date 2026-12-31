@@ -9,7 +9,7 @@ static int window(FILE *f, const char *tag, const char *expected, size_t n) {
     size_t extent=101;
     const char *p=__freadptr(f,&extent);
     if (!n) {
-        if(p || extent!=101 || __freadahead(f))return 1;
+        if(p || extent!=101 || __freadahead(f) || __freadptr(f,NULL))return 1;
     } else if(!p || extent!=n || __freadahead(f)!=n || memcmp(p,expected,n)) {
         return 2;
     }

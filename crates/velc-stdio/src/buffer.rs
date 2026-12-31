@@ -724,8 +724,16 @@ impl Buffer {
         self.c.wend.addr() - self.c.wpos.addr()
     }
 
+    #[inline(always)]
+    pub closed spec fn front_ptr(self) -> *mut u8 {
+        self.c.rpos
+    }
+
     /// Where the unread bytes start, for a C program that looks at them.
-    pub fn front(&self) -> *mut u8 {
+    pub fn front(&self) -> (r: *mut u8)
+        ensures r == self.front_ptr(), self@.unread.len() > 0 ==> r@.addr != 0,
+    {
+        proof { use_type_invariant(self); }
         self.c.rpos
     }
 

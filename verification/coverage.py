@@ -107,7 +107,7 @@ EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::str
             "velc::strings::compatibility::strxfrm_l": "__strxfrm_l"}
 STDIO_EXT_MODULE = "velc_stdio::streams::stdio_ext"
 STDIO_EXT_ADAPTERS = ("__fsetlocking", "__freadable", "__fwritable", "__flbf", "__fbufsize",
-                      "__fpending", "__freadahead", "__freading", "__fwriting", "__freadptrinc", "__fpurge")
+                      "__fpending", "__freadahead", "__freading", "__fwriting", "__freadptr", "__freadptrinc", "__fpurge")
 
 
 def validate(known):

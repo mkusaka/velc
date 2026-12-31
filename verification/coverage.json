@@ -9233,6 +9233,14 @@
     "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
   },
   {
+    "symbols": ["__freadptr"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadptr", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::front", "stdio::buffer::Buffer::unread"],
+    "property": "For a nonempty read window, returns its starting address and writes its exact length. An empty window returns null without accessing the size slot.",
+    "trust": "Caller supplies the live buffer metadata and, only for a nonempty window, a separate writable size slot.",
+    "remaining": "No lifetime claim beyond use before the next operation on the stream."
+  },
+  {
     "symbols": ["__freadptrinc"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadptrinc", "stdio::streams::stdio_ext::borrow_buffer_mut", "stdio::buffer::Buffer::skip"],
@@ -11454,7 +11462,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadptr",
       "clearerr",
       "clearerr_unlocked",
       "dprintf",

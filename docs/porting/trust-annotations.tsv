@@ -2892,7 +2892,8 @@ crates/velc-stdio/src/stdio_ext.rs:__fpending:unchecked-attribute:c66409b104	c66
 crates/velc-stdio/src/stdio_ext.rs:__fpending:unsafe-fn:601a398c8f	c66409b104	D	boundary: C caller; I31 of docs/assumptions.md	C caller		high	reading	loans only the initialized buffer metadata of a live serialized stream
 crates/velc-stdio/src/stdio_ext.rs:__freadahead:unchecked-attribute:0679dab11a	0679dab11a	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__freadahead:unsafe-fn:5f2501f78e	0679dab11a	D	boundary: C caller; I31 of docs/assumptions.md	C caller		high	reading	loans only the initialized buffer metadata of a live serialized stream
-crates/velc-stdio/src/stdio_ext.rs:__freadptr:unsafe-block:6c5b7153c1	49b643d009	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/stdio_ext.rs:__freadptr:unchecked-attribute:7d4e2acff5	7d4e2acff5	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/stdio_ext.rs:__freadptr:unsafe-fn:d149755fae	7d4e2acff5	D	boundary: C caller; I34 of docs/assumptions.md	C caller		high	reading	loans the live stream's metadata and a size slot only when the window is nonempty
 crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unchecked-attribute:2bf81c29c6	2bf81c29c6	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unsafe-fn:6e9cfe0f7b	2bf81c29c6	D	boundary: C caller; I33 of docs/assumptions.md	C caller		high	reading	loans only the live stream's initialized buffer metadata exclusively
 crates/velc-stdio/src/stdio_ext.rs:__fseterr:unsafe-block:6c5b7153c1	8506a44943	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call

@@ -1,7 +1,7 @@
 //! Queries of a stream and direct access to its buffer. As in the reference
 //! only fgetln locks: the caller serializes the others.
 use super::*;
-use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_ref};
+use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 #[cfg(verus_keep_ghost)]
 use super::super::buffer::Contents;
 
@@ -172,18 +172,36 @@ unsafe extern "C" fn __freadahead(p: *const u8, Tracked(buffer): Tracked<&Points
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<Option<&PointsTo<Buffer>>>>() == 0);
 
+verus! {
 /// The unread bytes in the buffer, valid until the next operation. `size` is
 /// left alone if there are none.
+///
+/// # Safety
+/// Borrow the live stream's aligned, initialized and valid buffer metadata for
+/// this call. If the window is nonempty, lend a separate aligned writable `size`
+/// slot. Neither the buffer nor the slot may be changed concurrently.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __freadptr(p: *const c_void, size: *mut usize) -> *const u8 {
-    let f = unsafe { file(p) };
-    if f.unread() == 0 {
+unsafe extern "C" fn __freadptr(p: *const u8, size: *mut usize, Tracked(buffer): Tracked<&PointsTo<Buffer>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<usize>>>) -> (r: *const u8)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+        buffer.value()@.unread.len() > 0 ==> *old(slot) is Some && old(slot)->0.ptr() == size,
+    ensures
+        buffer.value()@.unread.len() == 0 ==> r@.addr == 0 && *final(slot) == *old(slot),
+        buffer.value()@.unread.len() > 0 ==> r == buffer.value().front_ptr() as *const u8 && r@.addr != 0 &&
+            *final(slot) is Some && final(slot)->0.ptr() == size && final(slot)->0.is_init() &&
+            final(slot)->0.value() == buffer.value()@.unread.len(),
+{
+    let buffer = borrow_buffer(p, Tracked(buffer));
+    let n = buffer.unread();
+    if n == 0 {
         return ptr::null();
     }
-    unsafe { size.write(f.unread()) };
-    f.front()
+    ptr_mut_write(size, Tracked(slot.tracked_borrow_mut()), n);
+    buffer.front() as *const u8
 }
-verus! {
+
 #[inline(always)]
 fn borrow_buffer_mut(p: *const u8, Tracked(buffer): Tracked<&mut PointsTo<Buffer>>) -> (r: &mut Buffer)
     requires field_at(p, BUFFER_OFFSET, old(buffer)),
@@ -213,6 +231,7 @@ unsafe extern "C" fn __freadptrinc(p: *const u8, n: usize, Tracked(buffer): Trac
 }
 }
 const _: () = assert!(core::mem::size_of::<Tracked<&mut PointsTo<Buffer>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Tracked<&mut Option<PointsTo<usize>>>>() == 0);
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fseterr(p: *const c_void) {
     unsafe { file(p) }.raise(F_ERR);
