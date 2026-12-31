@@ -26,6 +26,16 @@ GOTPC32_TLSDESC; linkers can rewrite beyond their nominal displacement
 For a DSO the build must supply relocation sections that correspond to the
 loader's relocation tables; the reader does not establish that correspondence.
 
+A dynamic-symbol absence check requires the `PT_DYNAMIC` symbol and
+string tables to match their file-backed sections. It also requires the
+scanned symbol count to equal `DT_HASH.nchain`, bounds all SysV indices,
+and requires every nonempty GNU hash bucket to start and terminate in that
+same range. A row cannot be hidden by shortening only `sh_size`. The
+reader assumes ordinary non-overlapping linker mappings without loader
+rewrites to this metadata. It does not check the hash values, bloom hits,
+or that a particular positive export is reachable by name through a hash
+lookup.
+
 ## Source inventory
 
 ```sh
@@ -932,6 +942,70 @@ of the scratch argument registers, signal blocking, ownership, the input
 mapping ranges, and effects of the system calls themselves are premises.
 Wrong branch displacements and unmap number must give SAT and fail the byte
 pin; moving the actual private-entry symbol gives SAT with bytes unchanged.
+
+## Immediate process exit and stack-check failure
+
+`process_exit.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the complete
+`_Exit` and `__stack_chk_fail` spans and their public bindings in the split
+archive and interpreter. `__stack_chk_fail_local` must have the same
+member, section, ELF value and size as the checked crash entry. Its
+archive symbol must be weak and hidden, with exactly one index entry;
+its interpreter symbol must be private (linker localization is allowed)
+and absent from the dynamic symbol table. The separate `_exit` wrapper,
+which calls `_Exit`, is not modeled here.
+
+Musl 1.2.6's `src/exit/_Exit.c` makes `exit_group` with the original
+`int`, then repeats `exit` with that same status if `exit_group` returns.
+The emitted velc steps refine `exit_plan::exit_requests` and that loop:
+
+| Step | x86-64 | AArch64 |
+|---|---|---|
+| Keep the status | `movsxd rdi,edi` | `sxtw x9,w0` |
+| Group request | `mov eax,231`; five `xor` register clears; `syscall` | `mov w8,94`; clear X1–X4; `mov x0,x9`; clear X5; `svc 0` |
+| First fallback | alignment NOP; `mov eax,60`; five `xor` register clears; `syscall` | clear X1–X5; `mov x0,x9`; `mov w8,93`; `svc 0` |
+| Further fallthrough | short jump back to `mov eax,60` | `b` back to `mov x0,x9` |
+
+The SMT queries check the sign extension for arbitrary incoming register
+bits, the two native syscall numbers and the back-edge target. A returning
+Linux `syscall` leaves the status in RDI; on Arm a returning `svc` can
+replace X0 but preserves X9 and the unused argument registers. Thus the
+same proof applies on every fallback step, not just for a finite number
+of syscall results. Successful Linux `exit_group` ends the thread group;
+successful raw `exit` ends only the calling thread, and ends the process
+only if that thread was the last one. If both requests keep returning to
+the next instruction, the body retries without returning to its caller;
+process termination is not then established. The checked bodies do not
+change SP or its alignment, write callee-saved registers or access user
+data memory. x86-64 XOR changes
+arithmetic flags; `syscall` can clobber RCX and R11. Arm's user-mode
+instructions do not change NZCV. There is no deferred cancellation point.
+
+Musl's stack-check failure calls `a_crash`. Its x86-64 instruction is `hlt`;
+velc executes `hlt` then `ud2` (plus the emitted trailing `ud2`). The first
+instruction raises #GP in user mode. On Arm musl uses the generic
+volatile byte store to address zero.
+Velc sets X8 to zero, issues `strb wzr,[x8]`, then has two `brk #1` instructions.
+The SMT check verifies that the only attempted write is a zero byte at
+address zero. If zero is unmapped the store faults; if it is mapped and the
+store succeeds, the next instruction traps instead. These exceptions
+are not a proof of signal delivery, fatal default disposition or process
+death, for example when a handler or tracer intervenes. Neither crash
+body accesses the stack, changes its alignment, writes a callee-saved
+register, changes condition flags before the exception or adds a
+cancellation point.
+
+Wrong group or thread number and wrong status extension must give SAT
+and fail SHA-256. The MOV-RDI and UXTW mutants change only the upper 32
+bits of the raw request; they need not change Linux's exit status. The
+wrong x86-64 edge fails the exact-target clause; the wrong Arm edge skips
+the X0 restore at +56 and fails both exact-target and retry-status
+clauses. A wrong Arm fallback source also changes the raw status.
+Replacing x86-64 `hlt` with a NOP or moving the Arm byte store to address
+one must likewise give SAT and fail the hash. Moved public exports, extra
+index entries, a moved alias, a public static alias and an unwanted
+alias-named dynamic row fail independently with unchanged code. Truncating
+the dynamic symbol section before that row, or injecting a GNU bucket
+outside the verified symbol count, also fails with unchanged code.
 
 ## Timer callback stack handoff
 
