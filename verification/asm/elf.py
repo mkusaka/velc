@@ -1,4 +1,5 @@
 """Read sized, relocation-free ELF64 function bytes from the actual library."""
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -254,6 +255,31 @@ def locate(image, arch, symbol, *, span=None, public=False):
     if public and not ar and defined_export(image, name)[:2] != (va, len(code)):
         raise ValueError("dynamic export does not point to checked function span")
     return label, at, code
+
+
+def require_pin(symbol, code, expected):
+    if hashlib.sha256(code).hexdigest() != expected:
+        raise ValueError(f'{symbol} instruction byte hash changed')
+
+
+def pinned_public_pairs(arch, paths, pins, *, controls):
+    """Bind fixed public spans in all archive/DSO pairs to one table of pins."""
+    if not paths:
+        raise ValueError('expected at least one archive/interpreter pair')
+    for i, pair in enumerate(zip(paths[::2], paths[1::2], strict=True)):
+        for archive, path in zip((True, False), pair, strict=True):
+            image = path.read_bytes()
+            if image.startswith(b'!<arch>\n') != archive:
+                raise ValueError('expected an archive followed by an ELF interpreter')
+            bodies = {}
+            for name, digest in pins.items():
+                if i == 0 and name in controls:
+                    public_control(image, arch, name)
+                _, _, code = locate(image, arch, name, public=True)
+                require_pin(name, code, digest)
+                bodies[name] = code
+    # The decoded bytes are the same in all pairs after the pins above pass.
+    return bodies
 
 
 def extra_index_entry(image, symbol):

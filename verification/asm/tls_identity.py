@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Check the emitted errno address and no-argument identity syscall leaves."""
 import argparse
-import hashlib
 import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, locate, public_control
+from elf import MACHINE, pinned_public_pairs, require_pin
 from archive_check import Wrong
 from exec_variadic import flip, refuse
 from strlen_x86 import bv
@@ -104,12 +103,7 @@ def identity_contract(arch, code, i):
                       f'(assert (or {" ".join(violations)}))', '(check-sat)'])
 
 
-def pin(arch, name, code):
-    if hashlib.sha256(code).hexdigest() != PINS[arch][NAMES.index(name)]:
-        raise ValueError(f'{name} instruction byte hash changed')
-
-
-def prove(arch, entries, z3):
+def prove(arch, entries, pins, z3):
     errno, *ids = entries
     good = [errno_contract(arch, errno), *(identity_contract(arch, code, i) for i, code in enumerate(ids))]
     if arch == 'x86_64':
@@ -129,7 +123,7 @@ def prove(arch, entries, z3):
         raise ValueError(f'wrong TLS/identity verdict: {run.stdout.strip()} {run.stderr.strip()}')
     for name, wrong in [*((ERRNO, code) for code in errno_mutants),
                         *((NAMES[1+i], code) for i, code in id_mutants)]:
-        refuse(lambda: pin(arch, name, wrong), f'{name} instruction byte hash changed')
+        refuse(lambda: require_pin(name, wrong, pins[name]), f'{name} instruction byte hash changed')
 
 
 def main():
@@ -139,17 +133,9 @@ def main():
     p.add_argument('--z3', required=True)
     a = p.parse_args()
     try:
-        for i, pair in enumerate(zip(a.artifacts[::2], a.artifacts[1::2], strict=True)):
-            for archive, path in zip((True, False), pair, strict=True):
-                image = path.read_bytes()
-                if image.startswith(b'!<arch>\n') != archive:
-                    raise ValueError('expected an archive followed by an ELF interpreter')
-                if i == 0:
-                    public_control(image, a.arch, ERRNO)
-                entries = [locate(image, a.arch, name, public=True)[2] for name in NAMES]
-                for name, code in zip(NAMES, entries, strict=True):
-                    pin(a.arch, name, code)
-        prove(a.arch, entries, a.z3)
+        pins = dict(zip(NAMES, PINS[a.arch], strict=True))
+        bodies = pinned_public_pairs(a.arch, a.artifacts, pins, controls=(ERRNO,))
+        prove(a.arch, [bodies[name] for name in NAMES], pins, a.z3)
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'TLS/identity: {exc}\n')
     print(f'{a.arch}: errno address and six syscall entries UNSAT; wrong offset, number and argument SAT; '
