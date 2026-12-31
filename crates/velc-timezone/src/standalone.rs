@@ -1061,59 +1061,17 @@ fn from_rule(rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
 
 fn from_file(f: &ZoneFile, rule: &Tz, t: i64, local: bool) -> Result<ZoneChoice, c_int> {
     let (b, l) = (f.mapping.bytes(), f.layout);
-    let choose = |i: usize| {
-        if i >= l.kinds {
-            return Err(22);
-        }
-        let kind = tzif::kind(b, l, i).ok_or(22)?;
-        Ok(Choice {
-            dst: kind.dst,
-            east: kind.east,
-            name: abbreviation(b, l, kind.abbr),
-        })
-    };
-    let event = |i: usize| {
-        if i >= l.events {
-            return Err(22);
-        }
-        choose(tzif::event_kind(b, l, i))
-    };
-    if l.events == 0 {
-        let now = choose(0)?;
-        return Ok(ZoneChoice {
-            now,
-            opposite: now.east,
-        });
-    }
-    let after = if !local {
-        tzif::upper_bound(b, l, t)
-    } else {
-        tzif::historical_wall_band(b, l, t, choose(f.standard)?.east).ok_or(22)?
-    };
-    let index = after.saturating_sub(1);
-    // The rule also applies before the only transition of a file.
-    if index + 1 == l.events {
+    let Some((ty, opposite)) = tzif::file_type(b, l, f.standard, t, local).map_err(|_| 22)? else {
         return from_rule(rule, t, local);
-    }
-    if after == 0 {
-        return Ok(ZoneChoice {
-            now: choose(f.standard)?,
-            opposite: event(0)?.east,
-        });
-    }
-    let now = event(index)?;
-    let mut opposite = now.east;
-    let right = event(index + 1)?;
-    if right.dst != now.dst {
-        opposite = right.east;
-    }
-    if index > 0 {
-        let left = event(index - 1)?;
-        if left.dst != now.dst {
-            opposite = left.east;
-        }
-    }
-    Ok(ZoneChoice { now, opposite })
+    };
+    Ok(ZoneChoice {
+        now: Choice {
+            dst: ty.dst,
+            east: ty.east,
+            name: abbreviation(b, l, ty.abbr),
+        },
+        opposite,
+    })
 }
 
 fn resolve(t: i64, local: bool) -> Result<ZoneChoice, c_int> {

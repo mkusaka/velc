@@ -173,9 +173,16 @@ pub open spec fn kind_valid(b:&[u8],l:Layout,k:int)->bool {
     b@[p+4]<=1 && b@[p+5]<l.chars
 }
 
+pub open spec fn type_at(b:&[u8],l:Layout,k:int)->Option<TypeInfo> {
+    let p=l.type0 as int+k*6;
+    if 0<=k<l.kinds && kind_valid(b,l,k) {
+        Some(TypeInfo{east:as_signed(be_spec(b@,p,4),4) as i64,dst:b@[p+4]==1,abbr:b@[p+5] as usize})
+    } else {None}
+}
+
 pub fn kind(b:&[u8],l:Layout,k:usize)->(r:Option<TypeInfo>)
     requires layout_at(b,l), k<l.kinds,
-    ensures r.is_some()==kind_valid(b,l,k as int),
+    ensures r==type_at(b,l,k as int), r.is_some()==kind_valid(b,l,k as int),
         r matches Some(v) ==> {
             let p=l.type0 as int+k as int*6;
             -2147483648<=v.east<=2147483647 && v.abbr<l.chars
@@ -316,6 +323,111 @@ pub fn historical_wall_band(b:&[u8],l:Layout,t:i64,first_east:i64)->(o:Option<us
         else {a=m;n-=n/2;}
     }
     if a==0 && t-first_east<time_at(b,l,0){Some(0)}else{Some(a+1)}
+}
+
+pub open spec fn transition_type(b:&[u8],l:Layout,i:int)->Option<TypeInfo> {
+    type_at(b,l,b@[l.ids0 as int+i] as int)
+}
+
+#[inline(always)]
+fn event_type(b:&[u8],l:Layout,i:usize)->(r:Option<TypeInfo>)
+    requires layout_at(b,l),i<l.events,
+    ensures r==transition_type(b,l,i as int),
+        r matches Some(v) ==> v.abbr<l.chars && -2147483648<=v.east<=2147483647,
+{
+    let k=event_kind(b,l,i);
+    if k>=l.kinds {None} else {kind(b,l,k)}
+}
+
+pub type FileChoice = Result<Option<(TypeInfo,i64)>,()>;
+
+pub open spec fn band_value(b:&[u8],l:Layout,standard:int,after:int)->FileChoice {
+    let index=if after>0 {after-1} else {0};
+    if l.events==0 {
+        match type_at(b,l,0) { Some(now)=>Ok(Some((now,now.east))), None=>Err(()) }
+    } else if index+1==l.events {
+        Ok(None)
+    } else if after==0 {
+        match (type_at(b,l,standard),transition_type(b,l,0)) {
+            (Some(now),Some(next))=>Ok(Some((now,next.east))), _=>Err(()),
+        }
+    } else {
+        match (transition_type(b,l,index),transition_type(b,l,index+1)) {
+            (Some(now),Some(next))=> {
+                let prev=if index>0 {transition_type(b,l,index-1)} else {Some(now)};
+                match prev {
+                    Some(prev)=>Ok(Some((now,if prev.dst!=now.dst {prev.east}
+                        else if next.dst!=now.dst {next.east} else {now.east}))),
+                    None=>Err(()),
+                }
+            },
+            _=>Err(()),
+        }
+    }
+}
+
+#[inline(always)]
+fn band_type(b:&[u8],l:Layout,standard:usize,after:usize)->(r:FileChoice)
+    requires layout_at(b,l),standard<l.kinds,after<=l.events,
+    ensures r==band_value(b,l,standard as int,after as int),
+        r matches Ok(Some((ty,east))) ==> ty.abbr<l.chars && -2147483648<=ty.east<=2147483647
+            && -2147483648<=east<=2147483647,
+{
+    if l.events==0 {
+        let Some(now)=kind(b,l,0) else {return Err(());};
+        return Ok(Some((now,now.east)));
+    }
+    let index=after.saturating_sub(1);
+    // The rule also applies before the only transition of a file.
+    if index+1==l.events {return Ok(None);}
+    if after==0 {
+        let Some(now)=kind(b,l,standard) else {return Err(());};
+        let Some(next)=event_type(b,l,0) else {return Err(());};
+        return Ok(Some((now,next.east)));
+    }
+    let Some(now)=event_type(b,l,index) else {return Err(());};
+    let Some(next)=event_type(b,l,index+1) else {return Err(());};
+    let mut east=if next.dst!=now.dst {next.east} else {now.east};
+    if index>0 {
+        let Some(prev)=event_type(b,l,index-1) else {return Err(());};
+        if prev.dst!=now.dst {east=prev.east;}
+    }
+    Ok(Some((now,east)))
+}
+
+pub open spec fn file_value(b:&[u8],l:Layout,standard:int,t:int,local:bool)->FileChoice {
+    if l.events==0 {band_value(b,l,standard,0)}
+    else if !local {band_value(b,l,standard,utc_search(b,l,t,0,l.events as int))}
+    else {
+        match type_at(b,l,standard) {
+            Some(first)=>match wall_search(b,l,t,first.east as int,0,l.events as int) {
+                Some(after)=>band_value(b,l,standard,after), None=>Err(()),
+            },
+            None=>Err(()),
+        }
+    }
+}
+
+/// Select from the table before observing the public rule state.
+#[inline(always)]
+pub fn file_type(b:&[u8],l:Layout,standard:usize,t:i64,local:bool)->(r:FileChoice)
+    requires layout_at(b,l),standard<l.kinds,
+        -71_000_000_000_000_000<=t<=71_000_000_000_000_000,
+    ensures r==file_value(b,l,standard as int,t as int,local),
+        r matches Ok(Some((ty,east))) ==> ty.abbr<l.chars && -2147483648<=ty.east<=2147483647
+            && -2147483648<=east<=2147483647,
+{
+    hide(wall_search);
+    hide(utc_search);
+    if l.events==0 {return band_type(b,l,standard,0);}
+    let after=if !local {
+        upper_bound(b,l,t)
+    } else {
+        let Some(first)=kind(b,l,standard) else {return Err(());};
+        let Some(after)=historical_wall_band(b,l,t,first.east) else {return Err(());};
+        after
+    };
+    band_type(b,l,standard,after)
 }
 
 }
