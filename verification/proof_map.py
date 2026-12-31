@@ -251,6 +251,9 @@ class Unit:
                     choices = source.meant(self.by_name, path, word)
                     if "::" in word:
                         choices = self.qualified_choices(path, word, choices)
+                    elif not word.startswith(".") and any(k[0] == path and self.all.function(k)["path"] == word for k in choices):
+                        # A bare local name with a free definition cannot call an inherent method.
+                        choices = [k for k in choices if not self.types.get(self.all.function(k)["path"].rpartition("::")[0])]
                     if word.startswith(".") and choices and short not in macro_methods:
                         found.update(self.method_choices(key, text, short, choices, calls[short]))
                     else:
@@ -843,6 +846,7 @@ fn attribution_inline() { attribution_in_both(); }
 trait AttributionCall { fn attribution_method(&self); }
 struct AttributionReceiver;
 impl AttributionCall for AttributionReceiver { fn attribution_method(&self) {} }
+impl AttributionReceiver { fn attribution_in_both(&self) {} }
 fn attribution_indirect(indirect: fn()) { indirect(); }
 fn attribution_dynamic(receiver: &dyn AttributionCall) { receiver.attribution_method(); }
 verus! {
