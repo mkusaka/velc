@@ -3794,7 +3794,9 @@ def main():
         return test()
     rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
-    command = [str(verus / "verus")]
+    # A wrong version can need a longer search than the right one until the failed
+    # claim is found. A search that ends without an answer is still no refusal.
+    command = [str(verus / "verus"), "--rlimit", "50"]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
         if not 0 <= first < parts:
