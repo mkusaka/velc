@@ -3534,6 +3534,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         p += 2;
     }
     let mut n = Big::zero();
+    let mut head = 0;
     let mut decimal = false;
     let mut got = false;
     let mut fraction = 0i64;
@@ -3572,11 +3573,14 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                     }
                     last = p + 1;
                     if !BUILD_DECIMAL && hex {
-                        // Before the sixteenth significant hex digit at most 60 bits are occupied.
+                        // Keep the first word local until the limb loop needs it.
                         if kept < 16 {
-                            n.set(0, hex_word(n.word(0), d));
-                            n.n = 1;
+                            head = hex_word(head, d);
                         } else {
+                            if kept == 16 {
+                                n.set(0, head);
+                                n.n = 1;
+                            }
                             n.append(16, d as u64);
                         }
                     } else if BUILD_DECIMAL {
@@ -3593,6 +3597,10 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
             }
             p += 1;
         }
+    }
+    if !BUILD_DECIMAL && hex && kept != 0 && kept <= 16 {
+        n.set(0, head);
+        n.n = 1;
     }
     if !got {
         if !hex {
