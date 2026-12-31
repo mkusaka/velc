@@ -17,6 +17,10 @@ stage() {
         "$exporter" "$shipped" "$name"
     done
 }
+same_mb_source() {
+    "$exporter" --prusti "$1" two three > "$tmp/proof-fns.rs" || return 2
+    cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+}
 case $scope in
     decode)
         # Aeneas/Lean checks the imported contracts on the same Rust input.
@@ -51,8 +55,7 @@ case $scope in
     leaves)
         stage > "$tmp/checked.rs"
         "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
-        "$exporter" --prusti "$tmp/checked.rs" two three > "$tmp/proof-fns.rs"
-        cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+        same_mb_source "$tmp/checked.rs"
         echo 'PASS checked Rust matches shipped two and three'
         ;;
     *) echo "unknown proof scope: $scope" >&2; exit 2 ;;
@@ -93,6 +96,16 @@ if text.count(old) != 1:
     raise SystemExit(f'stale proof control: {name}')
 Path(f'{name}.rs').write_text(text.replace(old, new))
 PY
+    if [[ $name == two_body ]]; then
+        if same_mb_source "$name.rs"; then
+            echo 'source check accepted a changed annotated body' >&2
+            return 1
+        else
+            # Only a real byte difference counts; exporter and I/O errors do not.
+            [[ $? == 1 ]]
+        fi
+        echo 'PASS annotated source comparison refused the changed body'
+    fi
     if [[ $name == regex_digit_body ]]; then
         "$exporter" --prusti "$name.rs" accum > "$tmp/proof-fns.rs"
         if cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"; then
@@ -108,22 +121,25 @@ PY
         return 1
     fi
     cat "$name.log"
-    if [[ -n $anchor ]]; then
-        local line suffix=' might not hold'
-        if [[ $condition == 'loop invariant' ]]; then
-            suffix+=' after a loop iteration that preserves the loop condition'
-        fi
-        line=$(awk -v clause="$anchor" 'index($0, clause) { print NR }' "$name.rs")
-        [[ $line =~ ^[0-9]+$ ]]
-        awk -v span="$name.rs:$line:" -v condition="$condition$suffix" '
-            index($0, "error: [Prusti: verification error] " condition) == 1 { post = 1; next }
-            post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
-            END { exit !found }
-        ' "$name.log"
-    else
-        grep -Ei 'Prusti: verification error.*postcondition' "$name.log"
+    local line suffix=' might not hold'
+    if [[ $condition == 'loop invariant' ]]; then
+        suffix+=' after a loop iteration that preserves the loop condition'
     fi
-    echo "PASS proof refused: $name"
+    if [[ -n $anchor ]]; then
+        line=$(awk -v clause="$anchor" 'index($0, clause) { print NR }' "$name.rs")
+    else
+        line=$(awk -v fn="${name%_*}" '
+            /^#\[prusti_contracts::ensures\(/ { post = NR }
+            $1 == "fn" && $2 == fn { print post; exit }
+        ' "$name.rs")
+    fi
+    [[ $line =~ ^[0-9]+$ ]]
+    awk -v span="$name.rs:$line:" -v condition="$condition$suffix" '
+        index($0, "error: [Prusti: verification error] " condition) == 1 { post = 1; next }
+        post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
+        END { exit !found }
+    ' "$name.log"
+    echo "PASS proof refused at its $condition: $name"
 }
 case $scope in
     decode)

@@ -2,8 +2,9 @@
 
 Context: the shipped readers already have Verus contracts. We checked original
 Rust bodies against separately derived rules before trying broader parser proofs.
-The executable-source comparison erases proof syntax only. Neither verifier,
-its models, nor its annotations are inputs to release builds.
+The executable-source comparison erases proof syntax only. The new independent
+provers, models, and annotations are not used by release builds. The existing
+Verus build and its rustc object checks are unchanged.
 
 | Scope | Experiment and evidence | Refused control |
 | --- | --- | --- |
@@ -21,11 +22,13 @@ Oversized
 scanf widths and strtod's exponent cap are velc policies, not promises from
 C or POSIX and not claims about the result of signed overflow in musl.
 The DNS field and exponent checks trust a functional contract for immutable
-Rust `slice.get(usize)`; the printf proof models the admitted C input with a
-slice. None of the checks establish validity of foreign pointers or cover C ABI.
+Rust `slice.get(usize)`; the printf proof substitutes a checked slice for
+`Text::look` (`crates/velc-base/src/caller.rs:602`). None of the checks
+establish validity of foreign pointers or cover C ABI.
 
-Decision: use Prusti for these proof obligations and keep the long DNS field
-suite manual. Aeneas/Lean provides a separate kernel for translated functions
+Decision: run the Prusti leaves and repeat-digit check routinely. Run the
+other scopes manually, with the decoder run automatic on its stage branch.
+The reviewed sweep (52867288024) took 14m12s beyond the routine 86 s. Aeneas/Lean provides a separate kernel for translated functions
 and loops; prefer it where a compositional result or a completeness proof is
 difficult to express in Prusti. Candidate tools refused and why are recorded
 in `independent-rust-provers.md`. Reconsider the split if field-verification
