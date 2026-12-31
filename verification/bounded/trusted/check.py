@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE.parent.parent))
 import alloc_mapping
 import base_io
 import bounded
+import lock_word_values
 import mem_probe
 import mem_scalar
 import mem_wide
@@ -188,6 +189,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **lock_word_values.ROWS,
     **stdio_vectors.ROWS,
     **alloc_mapping.ROWS,
     **base_io.ROWS,
@@ -204,6 +206,8 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+CALLOC = ("velc-search", "table", "zeroed")
+CALLOC_LOOP = "for i in 0..n {"
 # The whole() clause refers to its erased Places, not a concrete input pointer.
 WHOLE = ("velc-stdio", "sink", "whole")
 CLOBBER = {
@@ -238,6 +242,10 @@ SPEC_HELPERS = {
     ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
     ("velc-stdio", "sink"): ("good", "426c133bacf3e69c5eff85dc4eb701a925b7baad938d8791d3fdf02c18faf658"),
     **owners.HELPERS,
+    ("velc-lock", "word"): ("gives gets changed value id log noted past relaxed",
+                            "b2ae535db997ad39d2a72622ccde4735d44a9eb86535a8e341e06185722cd8b2"),
+    ("velc-lock", "view"): ("transferred", "687cac1937e17616a40be46b418b0bb6349fdfee327c27f91eb7cbe91b2d0570"),
+    ("velc-lock", "vm"): ("names", "301df7331baf25b1745cd92e2b082d313ba4e7a683d69e0c871b5172bc98a728"),
     ("velc-alloc", "memory"): ("provenance has byte whole zero sound is base len", "37fe58f29e73d789fa60284639cf6afefc27e02c8dbf747f9850b40af2565d77"),
     ("velc-alloc", "block"): ("valid header capacity start byte", "bbc8888307f5bf425928e5737a7f2dff5d33e86165d7c88efb6c7cf844e6e3da"),
     ("velc-alloc", "pool"): ("serves", "9c673ab38452954b8efbc9a0c63537f2f4c55abd26caf5e44092eaaebebc2909"),
@@ -271,7 +279,7 @@ def fixture(unit, module):
 
 
 def property_name(row, contract):
-    if row == WHOLE or row in alloc_mapping.ROWS or row in base_io.EFFECTS:
+    if row in (WHOLE, ("velc-lock", "vm", "words")) or row in alloc_mapping.ROWS or row in base_io.EFFECTS:
         return "effect"
     return "ensures" if re.search(r"\bensures\b", contract) else "effect"
 
@@ -355,6 +363,8 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
         raise SystemExit("read_pair: the uninitialized-load control changed")
+    if fixture(*CALLOC[:2]).read_text().count(CALLOC_LOOP) != 1:
+        raise SystemExit("zeroed: short calloc model control changed")
     for unit, module in {(unit, module) for unit, module, _ in ROWS}:
         instrument(unit, module, fixture(unit, module).read_text())
     instrument(*CSTR[:2], CSTR_FIXTURE.read_text(), native=True)
@@ -400,7 +410,10 @@ def run(row, control, kani, vstd, out):
     file = source(place, unit, module)
     trial = fixture(unit, module)
     copied = place / trial.relative_to(bounded.ROOT)
-    copied.write_text(instrument(unit, module, trial.read_text()))
+    harness = instrument(unit, module, trial.read_text())
+    if row == CALLOC and control == "model-wrong":
+        harness = harness.replace(CALLOC_LOOP, "for i in 0..n.saturating_sub(1) {")
+    copied.write_text(harness)
     data = file.read_text()
     body_control = control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS)
     stage_mapping = row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES
@@ -415,7 +428,7 @@ def run(row, control, kani, vstd, out):
         with source(place, unit, "lib").open("a") as root:
             root.write('\n#[path = "../../../verification/bounded/trusted/alloc_model.rs"]\nmod alloc_model;\n')
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
-    scope = module
+    scope = "sleeping::proof::word" if (unit, module) == ("velc-lock", "word") else module
     if row in base_io.ROWS:
         base_io.prepare(place, row, control == "model-wrong", source, bounded.closed, platform.machine() == "x86_64")
         with source(place, unit, "lib").open("a") as root:
@@ -544,7 +557,7 @@ def main():
                     and (row[0] != "velc-mem" or x86)]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
-        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS
+        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS or row == CALLOC
                    or row in base_io.MODEL_CONTROLS or (row in alloc_mapping.ROWS and row[2] in alloc_mapping.SITES)]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))

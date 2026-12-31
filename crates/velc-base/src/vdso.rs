@@ -42,7 +42,13 @@ unsafe fn load(image: Image, at: usize) -> (r: u8)
 unsafe fn get(image: Image, at: usize, n: usize) -> (r: usize)
     requires image.valid(), n <= 8
 {
-    if at > image.size || image.size - at < n { return 0; }
+    let outside = if n == 4 {
+        n > image.size || at > image.size - n
+    } else {
+        at > image.size || image.size - at < n
+    };
+    assert(outside == (at + n > image.size));
+    if outside { return 0; }
     let mut value = 0usize;
     let mut i = n;
     while i > 0

@@ -182,6 +182,8 @@ crates/velc-lock/src/seen.rs:read	common	6281f70f316b	velc-lock/seen_word
 crates/velc-lock/src/seen.rs:subtract_one	common	7a7ffdc8a5d1	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:swap	common	4009847d658e	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:write	common	02d5071edf74	velc-lock/seen_word	
+crates/velc-lock/src/sleeping.rs:Guard::borrow_guard_key	common	f2aa9d70d949		ghost: the key has no executable value to compare
+crates/velc-lock/src/sleeping.rs:Guard::pack	common	881439384123	textdomain/domain_cell	
 crates/velc-lock/src/sleeping.rs:live_signed	common	36aaf3d65795		ghost: it returns only the invariant linking the live word and its slot; no value to compare
 crates/velc-lock/src/sleeping.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/vm.rs:words	common	683dd5e67095	velc-lock/vm_words	
@@ -438,6 +440,14 @@ crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
 crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal_number	
 crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
+crates/velc-textdomain/src/standalone.rs:allocate	common	73fe5c77a10c	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:current	common	b66507614918	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:install	common	7a56572c51da	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:long_name	common	50f4cb55e7e0	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:messages	common	b2cfc04f4bef	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:published	common	98963a7174a5	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:registered_domain	common	e6c79a70803f	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:source	common	05096c072983	textdomain/domain_cell	
 crates/velc-thread/src/jump.rs:kernel_mask	common	555e11068c84	velc-thread/jump_mask	
 crates/velc-thread/src/jump.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/own_slots	
