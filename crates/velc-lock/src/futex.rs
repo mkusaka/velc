@@ -169,6 +169,9 @@ macro_rules! kernel_calls {
         $wait
         }
 
+        $crate::kernel_calls! { @wake $value; wake($at: $place => $id, $act, $n) if $given => $wake }
+    };
+    (@wake $value:ident; wake($at:ident: $place:ty => $id:path, $act:ident, $n:ident) if $given:expr => $wake:block) => {
         verus! {
         #[verifier::external_body]
         #[verifier::atomic]

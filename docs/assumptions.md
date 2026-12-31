@@ -50,8 +50,10 @@ What "forced" does not cover for the locks:
 - The rounds of a barrier: that no count goes below zero, that a round begins when all
   have left the last one, and that nobody leaves before it is full are proved
   (`rounds.rs`). The phase futex queue is checked and the wake for a filled
-  round follows under P9. The entering and leaving futex waits (`doze`, `rouse`)
-  and `pthread_barrier_destroy` remain outside this proof.
+  round follows under P9. The leaving futex and the destroyer's zero
+  observation are checked steps; P10 supplies their scheduling premises.
+  The entering futex (`doze`, `rouse`)
+  and individual progress through the shared destroyer's VM wait remain outside this proof.
 - The calls of `pthread_rwlock_*` and `pthread_mutex_*` share the ghost state by the promise C1 only, so
   a proof does not see that an unlock gives back what a lock got.
 - `pthread_once` calls a function of the caller. The proof has the thread that ran
@@ -100,6 +102,7 @@ These are used for progress only, never for the claims about counts and owners.
 | P7 | With continuous demand for a reader-writer lock, if it stays held there is eventually a release, and if it stays free there is eventually an admission. These are weak fairness of the aggregate actions, not of a particular caller. A timed-out caller does not keep demand alive | reader-writer admission | finite contention tests exercise admission; they do not establish fairness |
 | P8 | On a suffix with no new VM pins, a counted pin eventually leaves if the count stays nonzero, and an owed wake eventually runs. An outstanding demand for a VM wait starts at its current successful-observation count and lasts until the first new successful observation. Only during that episode, if the gate stays empty with no sleepers, some waiter eventually succeeds. These are weak fairness of aggregate actions, not a guarantee about a particular waiter, the order of its observation relative to the drain, or the following system call | VM gate | `unmap2` exercises finite runs; it does not establish fairness |
 | P9 | Once all participants register, the last arrival eventually takes each of its remaining publication and phase-wake steps if that step stays enabled. Count drainage separately assumes that some participant can depart if the published round stays occupied. This does not assume arrival of a missing participant, nor establish that a participant can observe the phase or leave the shared-entry wait | barrier round | `tests/aarch64/threads/barrier.c` exercises finite rounds, not these fairness premises |
+| P10 | The one valid destroyer waits after final publication or at an unused barrier, with no next round and with P9's departure progress. A leaving wake that stays owed eventually runs. While the gate stays drained with no leaving sleepers and the destroy call still needs its first successful observation, the caller takes that observation. The conclusion is a zero read, not an observation ordered after the final drain; a shared destroyer must also pass the VM gate | barrier destruction | `tests/pshared-barrier/smoke.c` exercises finite destruction, not these fairness premises |
 
 That the shipped code reaches the moments of P1 and P2 without waiting for
 anything else is read from the source. Verus does not prove that these

@@ -74,7 +74,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
     "crates/velc-thread_unit/src/standalone.rs": "__velc_equal",
     "crates/velc-aio/src/standalone.rs": "aio_error aio_return",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
     "crates/velc-cryptsha512/src/standalone.rs": "__crypt_sha512",
@@ -130,7 +130,7 @@ ENDLESS = {
     "crates/velc-stdio/src/wide_streams.rs": "next",
     "crates/velc-thread/src/rwlock.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart destroy_count",
     "crates/velc-wait/src/normal.rs": "wait_for",
     "crates/velc-wait/src/standalone.rs": "enter",
     # A trial, no part of the library: a lock and a gate that wait for another thread.
@@ -198,7 +198,7 @@ NAMED_TYPES = {
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
               "crates/velc-lock/src/vm.rs": "rest",
-              "crates/velc-thread_sync_extra/src/standalone.rs": "park_phase",
+              "crates/velc-thread_sync_extra/src/standalone.rs": "park_phase|park_leaving",
               "crates/velc-wait/src/normal.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|const|unsafe|proof|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(

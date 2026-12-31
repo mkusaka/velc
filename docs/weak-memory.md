@@ -167,7 +167,9 @@ it never sleeps (`late_sleep.rs`). It may, by the table above. Again no shipped 
 free lock, for which nobody sleeps, but for the mark at the gate of a barrier, whose thread writes
 nothing before it sleeps itself. Now:
 
-- `ready` in `seen.rs` is the rule above, and `kernel_wait` asks for a value that is not 0.
+- `ready` in `seen.rs` is the rule above, and `kernel_wait` normally asks for a nonzero
+  value. The barrier can expect phase 0 only through an explicit opt-in that proves
+  the phase word has no delayed writes: its stores all release.
 - The door of a waiter at a condition was closed at 0 and open at 1. It is the other way around now.
 - The mark at the gate of a barrier releases. On AArch64 with 4 cores a round of 2 to 4 threads takes as
   long as before (medians of 41 runs each: between 0.1 % less and 0.2 % more, inside the noise).
