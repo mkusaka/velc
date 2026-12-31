@@ -162,6 +162,10 @@ ROWS = [
         assert(guard.guard_key().slot_ready());
         return __gettextdomain();""", """        assert(guard.guard_key().slot_ready());
         return __gettextdomain();"""),
+    ("textdomain", "standalone.rs", "textdomain", """        long_name();
+        put_back(gate, &mut guard, Tracked(ticket));""", "        long_name();"),
+    ("textdomain", "standalone.rs", "textdomain", """    if dest.addr() == 0 {
+        put_back(gate, &mut guard, Tracked(ticket));""", "    if dest.addr() == 0 {"),
     ("textdomain", "standalone.rs", "textdomain", "install(src, dest, n, fresh,", "install(src, dest, n - 1, fresh,"),
     ("textdomain", "standalone.rs", "textdomain", "install(src, dest, n, fresh,", "install(dest as *const c_char, dest, n, fresh,"),
     ("textdomain", "standalone.rs", None, "", """fn safe_loan(guard: &mut Guard<'_>) {

@@ -150,9 +150,10 @@ fn put_back(gate: &DomainGate, guard: &mut Guard<'_>, Tracked(ticket): Tracked<T
 }
 
 /// # Safety
-/// A nonnull name is a readable terminated C string. Mutation is internally
-/// serialized. Callers must synchronize reads of the returned string and must
-/// not write or free it.
+/// A nonnull name is a readable C string that stays unchanged through its
+/// last read, including across allocation (I1). It may overlap the destination.
+/// Mutation is internally serialized. Callers must synchronize reads of the
+/// returned string and must not write or free it.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn textdomain(name: *const c_char) -> *mut c_char {
