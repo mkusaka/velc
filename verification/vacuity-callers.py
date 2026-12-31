@@ -27,6 +27,17 @@ CASES = {
                for name in ('wctype', 'wctrans', '__wctype_l', '__wctrans_l')},
     'intparse': {'a64l': ' as *const core::ffi::c_char, Ghost(0int)'},
 }
+# Replace only the value returned by each newly proved entry, not its effects
+# or its contract. False clauses alone would also fail for tautological posts.
+ZERO_RESULT = {'mtx_init', 'pthread_spin_destroy', 'pthread_spin_init', 'grantpt'}
+FIELD_RESULT = {
+    'aio_error': ('0 <= r', 'visible_status(field.load(Acquire))',
+                  '{ let _ = visible_status(field.load(Acquire)); -1 }'),
+    'aio_return': ('r == result.value()',
+                   '*ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result))',
+                   'ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result)).wrapping_add(1)'),
+    'pthread_mutex_init': ('r == mutex_disposition(attr_kind(a))', '0', '-1'),
+}
 
 
 def witness(name, args, wrong=False):
@@ -94,7 +105,8 @@ def check(root, source, verus, opts, text, selector, dest, module='', failure=No
     if failure is None:
         entries = {f['def-path'] for g in report['times-ms']['smt']['smt-run-module-times']
                    for f in g['function-breakdown'] if f['success'] and f['def-path'].rsplit('::', 1)[-1].startswith('vacuity_')}
-        if run.returncode or v['encountered-error'] or v['errors'] or not expected or entries != set(expected):
+        if (run.returncode or v['encountered-error'] or v['errors'] or not expected
+                or v['verified'] != len(expected) or entries != set(expected)):
             raise ValueError(f'{dest.name}: witness inventory mismatch: {entries} {run.stderr[-2000:]}')
     else:
         message, line = failure
@@ -128,23 +140,44 @@ def audit(work, unit, source, module, layout, entries, opts, verus, out):
             check(work, source, verus, opts, prelude + bad + '}\n', 'vacuity_' + name.lstrip('_'),
                   out / f'{name}-wrong-caller', module=module, failure=('precondition not satisfied', line))
 
+    results = entries.keys() & (ZERO_RESULT | FIELD_RESULT.keys())
+
     def refuse(n):
         mutant, line = false_post(text, n)
         check(work, source, verus, opts, mutant, n, out / n, module=module,
               failure=('postcondition not satisfied', line))
+        if n in results:
+            mutant, line = wrong_result(text, n)
+            check(work, source, verus, opts, mutant, n, out / f'{n}-wrong-result', module=module,
+                  failure=('postcondition not satisfied', line))
 
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(refuse, entries))
     print(f'{tag}: {len(entries)} witnesses and false postconditions refused; '
-          f'{sum(bool(bad) for _, bad in entries.values())} wrong callers refused', flush=True)
+          f'{sum(bool(bad) for _, bad in entries.values())} wrong callers refused; '
+          f'{len(results)} wrong results refused', flush=True)
 
 
-def false_post(text, name):
+def header_bounds(text, name):
     decl, = re.finditer(rf'(?m)^\s*(?:pub(?:\([^\n)]*\))?\s+)?(?:unsafe\s+)?extern "C" fn {re.escape(name)}\(', text)
     tail = decl.end()
     same_line = text[tail:text.index('\n', tail)]
     brace = same_line.find('{')
-    body = tail + brace if brace >= 0 else text.index('\n{', tail)
+    return tail, tail + brace if brace >= 0 else text.index('\n{', tail)
+
+
+def wrong_result(text, name):
+    post, good, bad = FIELD_RESULT.get(name, ('r == 0', '0', '-1'))
+    tail, body = header_bounds(text, name)
+    line = 1 + text[:text.index(post, tail, body)].count('\n')
+    end = text.index('\n}', body)
+    if not text[body:end].endswith('\n    ' + good):
+        raise ValueError(f'{name}: unexpected terminal result')
+    return text[:end-len(good)] + bad + text[end:], line
+
+
+def false_post(text, name):
+    tail, body = header_bounds(text, name)
     header = text[tail:body]
     spec = re.search(r'(?m)^ *(?:[^\n]+ )?ensures\b', header)
     if spec and name not in NO_POST:
