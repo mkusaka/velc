@@ -352,7 +352,7 @@ trust = {
     ("lock", "locked"): {"Inside", "new", "open", "open_alone"},
     ("random", "standalone"): {"first"},  # the address of a static object
     # An array of atomics with an index in the record of a thread: this one, and all threads.
-    ("thread", "keys"): {"Place", "place", "value", "set_value", "empty", "forget", "End", "end", "deletions", "function", "open", "close"},
+    ("thread", "keys"): {"Place", "place", "value", "set_value", "empty", "mark", "marked", "forget", "End", "end", "deletions", "function", "open", "close"},
     ("thread_sync_extra", "standalone"): {"live_once", "Init", "call", "relax", "live_spin", "live_barrier", "doze", "rouse", "name_of"},
     ("thread", "rwlock"): {"live", "address", "deadline_of", "pause"},
     ("wait", "normal"): {"live", "address", "relax", "thread", "swap_at", "forget"},
@@ -559,7 +559,7 @@ crate_words = {
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
-    "velc-thread/src/keys.rs": {"verifier::external_body": 12, "unsafe": 12, "transmute": 1, "extern": 2, "asm!": 1, "global_asm!": 1, "no_mangle": 1},
+    "velc-thread/src/keys.rs": {"verifier::external_body": 14, "unsafe": 16, "transmute": 1, "extern": 2, "asm!": 1, "global_asm!": 1, "no_mangle": 1},
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},

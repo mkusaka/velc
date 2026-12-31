@@ -46,6 +46,8 @@ thread had not seen, and those in which a load without an acquire was no news.
 """
 import itertools
 import multiprocessing
+import pathlib
+import re
 import sys
 
 GETS, GIVES = ("acq", "sc"), ("rel", "sc")
@@ -278,6 +280,43 @@ for middle in ("acq", "rel"):
 LITMUS.append(("rw release sequence broken by a foreign store",
                ([W("data"), X("lock", "rel")], [R("lock"), W("lock")], [X("lock", "acq"), R("data")]),
                {1: START, 2: 1, 4: 3, 5: START}, (1, 1, 0)))
+# The end of a thread reads the table of the keys without the lock (take in velc-thread/src/keys.rs).
+# The orders below are the ones written there, so that a weaker one there fails here.
+KEYS = (pathlib.Path(__file__).resolve().parents[2] / "crates/velc-thread/src/keys.rs").read_text()
+
+
+def shipped(function, operation):
+    order = re.search(rf"fn {function}\(.*?\.{operation}\([^;]*?(Relaxed|Acquire|Release)\)", KEYS, re.S)[1]
+    return {"Relaxed": "rlx", "Acquire": "acq", "Release": "rel"}[order]
+
+
+ENDING = {"deletions": shipped("deletions", "load"), "function": shipped("function", "load"),
+          "empty": shipped("empty", "swap"), "open": shipped("open", "store"), "close": shipped("close", "fetch_add")}
+
+
+def ending(o):
+    look, call = R("deleted", o["deletions"]), R("dtor", o["function"])
+    empty = X("slot", o["empty"])
+    # A thread that has the lock deletes the key and makes it again, while another one ends
+    # with a value of the old key. Wrong: it takes that value with the new function, and no
+    # deletion is between its two looks.
+    remade = ([W("slot"), W("dtor"), X("deleted", o["close"]), W("dtor", o["open"])], [look, call, empty, look])
+    yield "new function for an old value", remade, {4: START, 5: 3, 6: START, 7: START}
+    # A handler of the ending thread sets a value of the new key after the function was read,
+    # and the thread takes it with the old one. The handler is in the order of its thread, so
+    # the processor needs no order for this; the compiler must not look again before the
+    # exchange. The models have no handlers: here it is a thread of its own, which releases
+    # its store, and the acquire of the exchange stands for its return.
+    late = ([X("deleted", o["close"]), W("made", "rel")], [R("made", "acq"), W("slot", "rel")], [look, call, empty, look])
+    yield "old function for a handler's value", late, {2: 1, 4: START, 5: START, 6: 3, 7: START}
+
+
+for name, threads, wanted in ending(ENDING):
+    LITMUS.append((f"end of a thread, no {name}", threads, wanted, (0, 0, 0)))
+for part, name in (("function", "new function for an old value"), ("open", "new function for an old value"),
+                   ("empty", "old function for a handler's value")):
+    LITMUS += [(f"end of a thread, {part} relaxed: {name}", threads, wanted, (1, 1, 1))
+               for found, threads, wanted in ending({**ENDING, part: "rlx"}) if found == name]
 LAST_OWNER_ORDERS = (("rel", "acq", False), ("rlx", "acq", True), ("rel", "rlx", True))
 LOCK_READS_FROM = {1: START, 2: 1, 4: 2, 5: 4}
 

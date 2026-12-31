@@ -61,9 +61,9 @@ fn slot_offset(index: usize) -> (r: usize)
 { assert((index * 8) % 8 == 0) by (nonlinear_arith);
   index * 8 }
 
-fn keep_round(round: usize, made_call: bool) -> (r: bool)
-    ensures r <==> round < 4 && made_call
-{ round < 4 && made_call }
+fn keep_round(round: usize, used: bool) -> (r: bool)
+    ensures r <==> round < 4 && used
+{ round < 4 && used }
 
 /// The keys of the process.
 struct Table {
@@ -103,6 +103,25 @@ impl Place {
     #[verifier::external_body]
     #[inline(always)]
     fn empty(&self) -> *mut u8 { self.0.swap(ptr::null_mut(), Acquire) }
+}
+
+/// The word of the record that musl calls tsd_used: `pthread_setspecific` put a value
+/// into a slot of this thread since the last round began. Only the thread and its signal
+/// handlers use it, and a new record has zero there.
+#[verifier::external_body]
+#[inline(always)]
+fn mark() {
+    // SAFETY: a thread has its own record.
+    unsafe { used(record()) }.store(1, Relaxed)
+}
+
+/// Whether the mark was there, which it is not from now on. The slots are read later:
+/// a handler that sets a value after this look leaves a new mark.
+#[verifier::external_body]
+#[inline(always)]
+fn marked() -> bool {
+    // SAFETY: a thread has its own record.
+    unsafe { used(record()) }.swap(0, Acquire) != 0
 }
 
 /// What the end of a thread needs of a key and reads without the lock: the function for its
@@ -203,7 +222,11 @@ fn keep(key: Key, value: *mut u8) -> (r: i32)
     let Some(i) = key_index(key) else {
         return EINVAL;
     };
-    place(i).set_value(value);
+    // As musl, which does not write the value that is there already.
+    if place(i).value().addr() != value.addr() {
+        place(i).set_value(value);
+        mark();
+    }
     0
 }
 
@@ -246,6 +269,17 @@ static ENDS: [End; KEYS] = [const {
 }; KEYS];
 /// The value of `key_table` in velc-rt.
 const SLOTS_OFFSET: usize = 320;
+
+/// The value of `tsd_used` in verification/thread-record.tsv.
+const USED_OFFSET: usize = 180;
+
+/// # Safety
+/// The record belongs to a thread, which stays while the result is in use.
+#[inline(always)]
+unsafe fn used<'a>(record: *mut u8) -> &'a AtomicU32 {
+    // SAFETY: a record has a word there, which only this file uses.
+    unsafe { &*record.add(USED_OFFSET).cast() }
+}
 
 /// The record of this thread, without a call.
 #[inline(always)]
@@ -324,18 +358,19 @@ extern "C" fn __velc_tsd_destructors() {
 
 #[inline]
 fn destructors() {
-    for round in 1..=ROUNDS {
-        let mut called = false;
+    // As musl: a round begins only if a value was set since the one before, so a thread
+    // without values reads no slot, and a value that a handler puts into a slot which the
+    // round has passed gets its function in the next one.
+    for round in 0..ROUNDS {
+        if !keep_round(round, marked()) {
+            break;
+        }
         for i in 0..KEYS {
             if let Some((dtor, value)) = take(i) {
-                called = true;
                 // SAFETY: `key_create` made this pointer of a function. The C caller gave
                 // that for the values of this key, and it may use keys again.
                 unsafe { mem::transmute::<*mut u8, Dtor>(dtor)(value.cast()) };
             }
-        }
-        if !keep_round(round, called) {
-            break;
         }
     }
 }
