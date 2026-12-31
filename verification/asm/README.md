@@ -377,13 +377,49 @@ NZCV in these entry ranges and saves only the low 64 bits of V8–V15, as AAPCS
 requires. No cancellation window is in these ranges.
 
 A same-thread live context and valid (including disjoint) buffer and return
-slot are premises. The Rust `longjmp` call to the shim, emitted argument
-normalization, `sigsetjmp`/`siglongjmp`, signal-mask handling, and unwind
-metadata are not checked here. The wrong slot mutations must give SAT in
+slot are premises. Emitted `longjmp`, `sigsetjmp` and `siglongjmp` have
+separate checks below. Signal-mask effects and unwind metadata are outside
+this raw-shim check. The wrong slot mutations must give SAT in
 capture and resume and fail the SHA-256 gate on the changed artifact. On
 x86-64 an additional capture mutant stores raw RSP at offset 48 instead of the
 LEA result RSP+8. Raw entry RSP and the post-return value are tracked
 separately, so that mutant must give SAT independently of the hash.
+
+## Emitted public `longjmp`
+
+```sh
+python3 verification/asm/longjmp.py ARCH ARCHIVE DSO --z3 "$VERUS_DIR/z3"
+```
+
+Checks the compiled 13-byte x86-64 or 20-byte AArch64 wrapper (separate
+from raw resume). Musl 1.2.6 combines normalization and context restore
+in `src/setjmp/{x86_64,aarch64}/longjmp.s`, whose restore instructions are
+compared above. Velc's wrapper adds a temporary ABI call frame:
+
+| CPU | Musl normalization | Velc before raw resume |
+|---|---|---|
+| x86-64 | `xor eax,eax; cmp esi,1; adc eax,esi` | `push rax; cmp esi,1; adc esi,0; call [rip+GOT displacement]` |
+| AArch64 | `cmp w1,#0; csinc w0,w1,wzr,ne` | `stp x29,x30,[sp,#-16]!; cmp w1,#1; mov x29,sp; csinc w1,w1,wzr,hi; bl` |
+
+Both wrappers forward the original context pointer. For every 32-bit
+input, including negative values, they pass 1 for zero and otherwise the
+input unchanged. The two x86-64 pushes write just the 16 bytes below the
+wrapper's original RSP and leave the resume entry at RSP ≡ 8 (mod 16).
+AArch64 writes the same 16-byte interval with STP, passes aligned SP, and
+BL writes LR. NZCV or arithmetic flags are scratch, and there is no
+cancellation window. The raw shim, not the wrapper, restores the saved
+callee-saved registers, SP and continuation; it does not return to this
+frame. The live buffer is disjoint from the ABI scratch stack.
+
+The archive call relocation names the uniquely indexed, pinned resume
+function; the interpreter's public export names the checked wrapper.
+On AArch64 the linked BL must resolve to the resume entry. On x86-64 the
+load must reach a file-backed GOT word with exactly one matching
+`R_X86_64_RELATIVE` relocation in the dynamic tables, with the resume
+address as its addend. Runtime relocation and a stable GOT are premises.
+Only those checked instruction fields are cleared before hashing. Wrong
+comparison and frame instructions give SAT and fail the byte pin; a
+wrong archive index, linked displacement, or GOT addend also fails.
 
 ## Signal-jump entries
 
@@ -436,9 +472,8 @@ The nonzero path uses a different capture sequence:
 
 Musl's `src/signal/siglongjmp.c` simply forwards its two arguments to
 `longjmp`. The velc assembly is one `jmp` or `b` that forwards them without
-making another stack frame. The emitted `longjmp` normalization itself is
-not within these spans; the raw resume's normalized input comes from that
-separate contract.
+making another stack frame. The emitted `longjmp` normalization and call
+are checked separately above.
 
 The queries cover every 32-bit save flag and nonzero resume value, and all
 word values and addresses subject to a live nonwrapping context and ABI

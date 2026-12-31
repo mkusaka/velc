@@ -95,38 +95,48 @@ def require_index(index, symbol, member):
         raise ValueError(f"archive index does not name only {symbol} in its defining member")
 
 
-def defined_export(image, name):
-    """Return the public dynamic row, with its table tied to PT_DYNAMIC."""
-    def take(at, size):
-        if not 0 <= at <= at + size <= len(image):
-            raise ValueError("dynamic ELF range outside file")
-        return image[at:at + size]
+def file_bytes(image, at, size):
+    if not 0 <= at <= at + size <= len(image):
+        raise ValueError("dynamic ELF range outside file")
+    return image[at:at + size]
 
-    _, kind, _, _, _, phoff, shoff, _, _, stride, phnum, shsize, shnum, _ = struct.unpack_from(HEADER, image)
-    if kind != 3 or stride != 56 or shsize != 64:
-        raise ValueError("expected an ELF DSO for the public export")
-    segments = list(struct.iter_unpack(SEGMENT, take(phoff, phnum * stride)))
-    sections = list(struct.iter_unpack(SECTION, take(shoff, shnum * shsize)))
+
+def dynamic_tables(image, wanted):
+    """Read singleton tags in the mapped PT_DYNAMIC and resolve mapped ranges."""
+    _, kind, _, _, _, phoff, _, _, _, stride, phnum, _, _, _ = struct.unpack_from(HEADER, image)
+    if kind != 3 or stride != struct.calcsize(SEGMENT):
+        raise ValueError("expected an ELF DSO for dynamic tables")
+    segments = list(struct.iter_unpack(SEGMENT, file_bytes(image, phoff, phnum * stride)))
 
     def mapped(addr, size):
         at, = [origin + addr - va for typ, _, origin, va, _, filesz, _, _ in segments
                if typ == 1 and va <= addr <= addr + size <= va + filesz]
-        take(at, size)
+        file_bytes(image, at, size)
         return at
 
     (_, _, at, va, _, size, _, _), = [h for h in segments if h[0] == 2]
     if mapped(va, size) != at:
         raise ValueError("PT_DYNAMIC disagrees with file-backed PT_LOAD")
     tags = {}
-    for tag, value in struct.iter_unpack("<QQ", take(at, size)):
+    for tag, value in struct.iter_unpack("<QQ", file_bytes(image, at, size)):
         if tag == 0:
             break
-        if tag in (5, 6, 10, 11, 0x6ffffff0):
+        if tag in wanted:
             if tag in tags:
                 raise ValueError("duplicate dynamic table tag")
             tags[tag] = value
     else:
         raise ValueError("unterminated dynamic table")
+    return tags, mapped
+
+
+def defined_export(image, name):
+    """Return the public dynamic row, with its table tied to PT_DYNAMIC."""
+    tags, mapped = dynamic_tables(image, (5, 6, 10, 11, 0x6ffffff0))
+    _, _, _, _, _, _, shoff, _, _, _, _, shsize, shnum, _ = struct.unpack_from(HEADER, image)
+    if shsize != struct.calcsize(SECTION):
+        raise ValueError("unexpected dynamic ELF section header stride")
+    sections = list(struct.iter_unpack(SECTION, file_bytes(image, shoff, shnum * shsize)))
     table, = [h for h in sections if h[1] == 11]
     strings = sections[table[6]]
     syms_at, syms_len, strings_at, strings_len = table[4], table[5], strings[4], strings[5]
@@ -134,8 +144,8 @@ def defined_export(image, name):
             or tags[10] != strings_len or mapped(tags[5], strings_len) != strings_at
             or mapped(tags[6], syms_len) != syms_at):
         raise ValueError("dynamic symbol and string tables disagree with PT_DYNAMIC")
-    pool = take(strings_at, strings_len)
-    (i, row), = [(i, row) for i, row in enumerate(struct.iter_unpack(SYMBOL, take(syms_at, syms_len)))
+    pool = file_bytes(image, strings_at, strings_len)
+    (i, row), = [(i, row) for i, row in enumerate(struct.iter_unpack(SYMBOL, file_bytes(image, syms_at, syms_len)))
                  if pool[row[0]:pool.index(0, row[0])] == name]
     _, info, visibility, index, addr, size = row
     if (not 0 < index < len(sections) or sections[index][2] & 6 != 6 or info & 15 != 2
