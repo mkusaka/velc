@@ -4,7 +4,7 @@
 
 **Context.** On x86-64 `strcspn`, `strpbrk`, `strsep`, `strtok_r` and
 `strtok` looked up every byte in a bitmap. With a one-byte set and 8 KiB of
-text they took 3.8 to 6.8 times as long as musl 1.2.6, which calls its word
+text they took 3.8 to 6.7 times as long as musl 1.2.6, which calls its word
 scan there. AArch64 already uses a block scan for this case.
 
 **Decision.** A small out-of-line function sends an empty or one-byte reject
@@ -31,7 +31,10 @@ objects are identical, and a timing run on a Neoverse-N1 shows no difference.
 times the base (0.37 to 0.49 of musl) for the extra call. Functions whose code
 is unchanged moved in the linked program: `wcrtomb` takes 1.13 to 1.15 times
 the base (1.57 to 1.63 of musl, from 1.39 to 1.43), `setenv` 1.10 to 1.14,
-and `strcpy` up to 1.33 on the Xeon; the last two stay below musl.
+and `strcpy` up to 1.33 on the Xeon; the last two stay below musl. Smaller ones
+of the one Xeon run: `getc` 1.14 (at most 1.06 of musl), `strtol` 1.15. A small
+program that links one of the five functions grows by 200 to 216 bytes, about
+5%: `strcspn` from 3921 to 4137, against 2445 to 2763 for the five in musl.
 
 **Refused.** The dispatch inlined in each caller moved the bitmap loop: long
 two- and three-byte sets took up to 1.32 times the base on AMD, and a short
