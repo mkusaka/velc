@@ -31,10 +31,11 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
   int, which wraps, as the reference is compiled: from day 24856 or about week
   3552 on.
 
-On load, velc checks the layout and validates strictly increasing transition
-times and in-range type indices in the selected data block. It does not
-validate the contents of the 32-bit compatibility block when it selects the
-64-bit block. A mapped file can still be rewritten between lookups. The UTC
+On load, velc checks the layout. Strictly increasing transition times,
+in-range type indices and the type records are validated only in the selected
+data block; when that is the 64-bit block, the 32-bit compatibility block
+still has to pass the checks of its layout and of the terminator of its
+abbreviations. A mapped file can still be rewritten between lookups. The UTC
 lookup proof models velc's own search on those bytes; agreement with musl's
 partition is guaranteed on ordered transitions in files supported by both.
 
