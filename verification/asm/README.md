@@ -980,6 +980,50 @@ SHA-256. Replacing x86-64 `hlt` with a NOP or moving the Arm byte store to
 address one must likewise give SAT and fail the hash. Moved exports and
 extra archive indexes fail independently.
 
+## Non-cancelling read, write and close
+
+`plain_io.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the complete spans of
+`__velc_read_plain`, `__velc_write_plain` and `__velc_close_plain`. Each
+span is SHA-256-pinned, and each archive index must select only the checked
+provider. The DSO functions are internal, not public dynamic exports.
+This checks their bodies, not each caller's choice of entry point.
+
+These hidden bridges are not literal ports of musl's public `read`,
+`write` and `close`, which use the cancellation gate. The comparable
+pieces are musl 1.2.6's plain `syscall` sites (e.g. `__stdio_read.c`,
+`__stdio_close.c`, `faccessat.c`), `arch/*/syscall_arch.h` and
+`src/internal/syscall_ret.c`; the `close.c` EINTR normalization is shared
+with the public close path. The boundary correspondence is:
+
+| Step | x86-64 velc | AArch64 velc |
+|---|---|---|
+| Number and arguments | XOR EAX for read or MOV EAX for write/close; MOVSXD RDI; zero unused registers | MOV W8; SXTW X0; zero unused registers |
+| Kernel transfer | SYSCALL, same ABI as musl | SVC #0, same ABI as musl |
+| Close EINTR | CMP RAX,-4; JE to zero result | CMN X0,4; B.NE past zero result |
+| Error range | CMP RAX,-4095; JB to unchanged result | CMN X0,4095; B.LO to unchanged result |
+| Error result | NEG EAX, read FS:0, store EAX at +52, set RAX to -1 | MRS TPIDR_EL0, NEG W9,W0, set X0 to -1, SUB 2588, STR W9 |
+
+Like musl's plain syscall ABI, the length and buffer stay in the second
+and third argument registers for read/write. Musl's helper takes the same
+unsigned error-range branch and writes `-r` through `__errno_location()`;
+velc computes its own thread-record address inline. The full decoded
+paths are compared with `plain.rs` and `raw_checks::wrap_result` for all
+64-bit kernel return words and all initial errno values. Linux's transfer
+and buffer-access behavior, the live matching TLS record, and a valid
+ABI stack are premises. There is one raw syscall, no retry and no deferred
+cancellation point in these bodies. No data write is made by user-mode
+instructions except the four-byte errno word on the error path and the
+x86-64 close's eight-byte RBX spill. Close restores RBX and the entry SP
+before RET; other bodies keep SP at entry alignment until RET. There are
+no nested calls. x86-64 XOR/CMP/NEG change arithmetic flags and SYSCALL
+clobbers RCX/R11; AArch64 CMN changes NZCV. No other callee-saved state is
+modified. Read's possible kernel write to the caller's buffer is not
+modeled as a user-mode instruction.
+
+Wrong syscall number, error cutoff, errno offset or EINTR decoding must
+give SAT and fail the pin. An off-target error branch is refused by the
+decoder; an extra archive index entry is refused by the binding check.
+
 ## Timer callback stack handoff
 
 `timer_context.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the two
