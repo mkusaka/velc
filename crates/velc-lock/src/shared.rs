@@ -118,7 +118,7 @@ proof fn advance(tracked s: &mut State, tracked share: Share, k: Names, had: Cou
         *final(s) == (State { book: final(s).book, history: final(s).history, ..*old(s) }),
         kept(final(s).book, k.book), totals(final(s).book) == total,
         final(s).history.id() == old(s).history.id(), history(final(s).history.all()),
-        final(s).history.now() == next, sound(next),
+        final(s).history.now() == next, sound(next), step(old(s).history.now(), next),
 {
     let tracked out = settle(&mut s.book, share, k.book, had, total, gets);
     step_is_sound(s.history.now(), next);
@@ -150,6 +150,7 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, befo
         Rule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, nothing()),
         (k.view)(before.word.value()) == free(), (k.view)(old(s).word.value()) == owned(),
     ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, owner()),
+        step(before.history.now(), final(s).history.now()), final(s).history.now().taken == before.history.now().taken + 1,
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Room { v: owned(), held: a.held + 1, taken: a.taken + 1, ..a };
@@ -167,6 +168,8 @@ pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, bef
     ensures
         Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(),
         out.has(k.book, if (k.view)(before.word.value()) == free() { owner() } else { nothing() }),
+        step(before.history.now(), final(s).history.now()),
+        (k.view)(before.word.value()) == free() ==> final(s).history.now().taken == before.history.now().taken + 1,
 {
     let (t, a) = (totals(s.book), s.history.now());
     let used = if share.has(k.book, nothing()) { 0nat } else { 1 };
@@ -186,6 +189,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, b
     ensures
         Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(),
         out.has(k.book, if (k.view)(before.word.value()) == awaited() { owing() } else { nothing() }),
+        step(before.history.now(), final(s).history.now()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let debt = if (k.view)(before.word.value()) == awaited() { 1nat } else { 0 };
@@ -203,6 +207,7 @@ pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, bef
         (k.view)(before.word.value()) == awaited(), understood(k.flag),
         old(s).queue@ == (Line { asleep: before.queue@.asleep + 1, ..before.queue@ }),
     ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, nothing()),
+        step(before.history.now(), final(s).history.now()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let used = if share.has(k.book, nothing()) { 0nat } else { 1 };
@@ -218,6 +223,7 @@ pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, be
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, nothing()),
         ended(before.queue@, old(s).queue@, end),
     ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), duty(out, k),
+        step(before.history.now(), final(s).history.now()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     match end {
@@ -243,6 +249,7 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
         Rule::inv(k, before), same_but_queue(before, *old(s)), share.has(k.book, owing()),
         woke(before.queue@, old(s).queue@, 1),
     ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, nothing()),
+        step(before.history.now(), final(s).history.now()),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let n = before.queue@.woken;
