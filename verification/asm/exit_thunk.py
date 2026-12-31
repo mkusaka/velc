@@ -4,7 +4,7 @@ import argparse
 import struct
 from pathlib import Path
 
-from elf import (HEADER, MACHINE, SEGMENT, defined_export, function, locate, members,
+from elf import (HEADER, MACHINE, SEGMENT, defined_export, extra_index_entry, function, locate, members,
                  public_control, relocation_overlaps, require_index, require_pin)
 from exec_variadic import flip, refuse, signed
 from archive_check import Elf, Wrong
@@ -50,10 +50,8 @@ def check_ref(obj, sym, code, rows, arch):
     pin(arch, code)
 
 
-def archive(image, arch):
+def archive_entry(image, arch):
     lane = MACHINE[arch]
-    _, _, exit_code = locate(image, arch, EXIT, public=True)
-    pin_exit(arch, EXIT, exit_code)
     rows, index = members(image)
     entries = []
     for label, blob in rows:
@@ -72,6 +70,16 @@ def archive(image, arch):
     code = sec.data[sym.value:sym.value+sym.size]
     relocs = [r for r in obj.relocations[sym.shndx]
               if relocation_overlaps(lane, sym.value, sym.value+sym.size, r[0], r[2])]
+    return obj, sym, code, relocs
+
+
+def archive(image, arch):
+    _, _, exit_code = locate(image, arch, EXIT, public=True)
+    pin_exit(arch, EXIT, exit_code)
+    obj, sym, code, relocs = archive_entry(image, arch)
+    # A relocation is part of this body, so public_control cannot read it here.
+    refuse(lambda: archive_entry(extra_index_entry(image, NAME), arch),
+           f'archive index does not name only {NAME} in its defining member')
     check_ref(obj, sym, code, relocs, arch)
     wrong = [(at, ref, kind, addend+4) for at, ref, kind, addend in relocs]
     refuse(lambda: check_ref(obj, sym, code, wrong, arch), '_exit archive call does not reference _Exit')

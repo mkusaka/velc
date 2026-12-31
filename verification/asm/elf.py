@@ -59,7 +59,7 @@ def relocation_overlaps(machine, start, end, at, kind):
     return lo < hi and at+lo < end and start < at+hi
 
 
-def function(image, machine, name, *, labels=(), aliases=(), span=None, public=False, relocatable=False):
+def function(image, machine, name, *, labels=(), aliases=(), span=None, public=False, private=False, relocatable=False):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
@@ -92,6 +92,9 @@ def function(image, machine, name, *, labels=(), aliases=(), span=None, public=F
             continue
         if public and (info >> 4 not in (1, 2) or visibility not in (0, 3)):
             raise ValueError("checked entry is not externally visible")
+        # The linker may make a hidden symbol of the archive local in the DSO.
+        if private and (info >> 4, visibility) not in (((1, 2),) if relocatable else ((0, 0), (0, 2), (1, 2))):
+            raise ValueError("checked entry is not private")
         _, typ, flags, base, offset, length, _, _, alignment, _ = sections[index]
         # A few assembly entry symbols have st_size=0. Only a caller with a
         # fixed decoded terminal instruction may supply an explicit span.
@@ -239,22 +242,34 @@ def defined_export(image, name, *, absent=False):
     return addr, size, syms_at + i*struct.calcsize(SYMBOL)
 
 
-def locate(image, arch, symbol, *, span=None, public=False):
+def locate(image, arch, symbol, *, span=None, public=False, private=False):
     name = symbol.encode("ascii")
     ar = image.startswith(b"!<arch>\n")
     files, index = members(image, with_offsets=True) if ar else ([("ELF", image, 0)], None)
     hits = [(label, origin + at, code, va) for label, body, origin in files if name + b"\0" in body
-            for at, code, va, _ in function(body, MACHINE[arch], name, span=span, public=public, relocatable=ar)]
+            for at, code, va, _ in function(body, MACHINE[arch], name, span=span, public=public, private=private, relocatable=ar)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
     label, at, code, va = hits[0]
-    if public and ar:
+    if (public or private) and ar:
         if sum(member == label for member, _, _ in files) != 1:
             raise ValueError("duplicate archive defining member name")
         require_index(index, symbol, label)
     if public and not ar and defined_export(image, name)[:2] != (va, len(code)):
         raise ValueError("dynamic export does not point to checked function span")
+    if private and not ar:
+        defined_export(image, name, absent=True)
     return label, at, code
+
+
+def refuse(run, reason):
+    try:
+        run()
+    except ValueError as err:
+        if str(err) != reason:
+            raise
+    else:
+        raise ValueError(f'wrong version accepted: {reason}')
 
 
 def require_pin(symbol, code, expected):
@@ -262,8 +277,8 @@ def require_pin(symbol, code, expected):
         raise ValueError(f'{symbol} instruction byte hash changed')
 
 
-def pinned_public_pairs(arch, paths, pins, *, controls):
-    """Bind fixed public spans in all archive/DSO pairs to one table of pins."""
+def pinned_pairs(arch, paths, pins, *, controls, private=False):
+    """Bind fixed public or private spans in all archive/DSO pairs to one table of pins."""
     if not paths:
         raise ValueError('expected at least one archive/interpreter pair')
     for i, pair in enumerate(zip(paths[::2], paths[1::2], strict=True)):
@@ -274,8 +289,8 @@ def pinned_public_pairs(arch, paths, pins, *, controls):
             bodies = {}
             for name, digest in pins.items():
                 if i == 0 and name in controls:
-                    public_control(image, arch, name)
-                _, _, code = locate(image, arch, name, public=True)
+                    (private_control if private else public_control)(image, arch, name)
+                _, _, code = locate(image, arch, name, public=not private, private=private)
                 require_pin(name, code, digest)
                 bodies[name] = code
     # The decoded bytes are the same in all pairs after the pins above pass.
@@ -312,13 +327,44 @@ def public_control(image, arch, symbol):
         addr, _, at = defined_export(image, symbol.encode("ascii"))
         wrong = image[:at+8] + struct.pack("<Q", addr+1) + image[at+16:]
         reason = "dynamic export does not point to checked function span"
-    try:
-        locate(wrong, arch, symbol, public=True)
-    except ValueError as error:
-        if str(error) != reason:
-            raise
+    refuse(lambda: locate(wrong, arch, symbol, public=True), reason)
+
+
+def renamed_export(image, symbol):
+    """Give an unrelated dynamic export this name; the static rows and all code stay.
+
+    Return the image, the file offset of the renamed row, and the section header
+    offset, table and index of .dynsym for further controls."""
+    old = b'pthread_condattr_destroy'
+    _, _, row = defined_export(image, old)
+    stridx, = struct.unpack_from('<I', image, row)
+    h = struct.unpack_from(HEADER, image)
+    tables = [struct.unpack_from(SECTION, image, h[6]+i*h[11]) for i in range(h[12])]
+    (i, dynsym), = [(i, s) for i, s in enumerate(tables) if s[1] == 11]
+    start = tables[dynsym[6]][4] + stridx
+    name = symbol.encode('ascii')
+    if image[start:start+len(old)+1] != old+b'\0' or len(name) > len(old):
+        raise ValueError('expected room for the name of the absence control')
+    wrong = image[:start] + name.ljust(len(old), b'\0') + image[start+len(old):]
+    return wrong, row, h[6]+i*h[11], tables, i
+
+
+def private_control(image, arch, symbol):
+    """Expose a private entry without a change to its code; each way must be refused."""
+    archive = image.startswith(b"!<arch>\n")
+    name = symbol.encode("ascii")
+    files = members(image, with_offsets=True)[0] if archive else [("ELF", image, 0)]
+    row, = [origin + points[0][1] for _, body, origin in files if name + b"\0" in body
+            for _, _, _, points in function(body, MACHINE[arch], name, labels=(name,), relocatable=archive)]
+    wrong = image[:row+4] + b'\x12\x00' + image[row+6:]  # GLOBAL FUNC DEFAULT
+    refuse(lambda: locate(wrong, arch, symbol, private=True), 'checked entry is not private')
+    if archive:
+        wrong = extra_index_entry(image, symbol)
+        reason = f'archive index does not name only {symbol} in its defining member'
     else:
-        raise ValueError(f"wrong public entry accepted: {reason}")
+        wrong = renamed_export(image, symbol)[0]
+        reason = f'{symbol} has a dynamic symbol'
+    refuse(lambda: locate(wrong, arch, symbol, private=True), reason)
 
 
 def layout_controls():

@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from elf import (HEADER, MACHINE, SECTION, SEGMENT, defined_export, extra_index_entry,
-                 function, members, relocation_overlaps, require_index)
+                 function, members, refuse, relocation_overlaps, require_index)
 from archive_check import Elf, Wrong
 from strlen_x86 import bv
 from thread_launch import symbol_record
@@ -249,16 +249,6 @@ def query(arch, insns, expected):
 
 def flip(image, at, mask=1):
     return image[:at] + bytes([image[at] ^ mask]) + image[at+1:]
-
-
-def refuse(run, reason):
-    try:
-        run()
-    except ValueError as err:
-        if str(err) != reason:
-            raise
-    else:
-        raise ValueError(f'wrong variadic fixture accepted: {reason}')
 
 
 def pinned(spans, arch):

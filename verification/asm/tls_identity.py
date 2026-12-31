@@ -5,7 +5,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, pinned_public_pairs, require_pin
+from elf import MACHINE, pinned_pairs, require_pin
 from archive_check import Wrong
 from exec_variadic import flip, refuse
 from strlen_x86 import bv
@@ -134,7 +134,7 @@ def main():
     a = p.parse_args()
     try:
         pins = dict(zip(NAMES, PINS[a.arch], strict=True))
-        bodies = pinned_public_pairs(a.arch, a.artifacts, pins, controls=(ERRNO,))
+        bodies = pinned_pairs(a.arch, a.artifacts, pins, controls=(ERRNO,))
         prove(a.arch, [bodies[name] for name in NAMES], pins, a.z3)
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'TLS/identity: {exc}\n')

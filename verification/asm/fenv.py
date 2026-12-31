@@ -5,7 +5,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, pinned_public_pairs, require_pin
+from elf import MACHINE, pinned_pairs, require_pin
 from exec_variadic import flip, refuse, signed
 from archive_check import Wrong
 from strlen_arm import logical_immediate
@@ -151,7 +151,7 @@ def main():
     a = p.parse_args()
     try:
         pins = dict(zip(NAMES, PINS[a.arch], strict=True))
-        bodies = pinned_public_pairs(a.arch, a.artifacts, pins, controls=NAMES)
+        bodies = pinned_pairs(a.arch, a.artifacts, pins, controls=NAMES)
         check_model(a.arch, bodies, pins, a.z3)
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'floating environment: {exc}\n')

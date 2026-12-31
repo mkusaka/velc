@@ -1074,7 +1074,12 @@ pin. Archive index and interpreter export controls run independently.
 `plain_io.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the complete spans of
 `__velc_read_plain`, `__velc_write_plain` and `__velc_close_plain`. Each
 span is SHA-256-pinned, and each archive index must select only the checked
-provider. The DSO functions are internal, not public dynamic exports.
+provider. The archive symbols must be strong and hidden. In the interpreter
+their static symbols must be local or hidden, and no dynamic symbol may have
+their name; the extent of that scan is tied to the hash tables as for the
+crash alias above. Unchanged code is refused when the static symbol becomes
+global and default, when the archive index names a second provider, and when
+an unrelated dynamic export takes the name.
 This checks their bodies, not each caller's choice of entry point.
 
 These hidden bridges are not literal ports of musl's public `read`,
@@ -1111,7 +1116,7 @@ modeled as a user-mode instruction.
 
 Wrong syscall number, error cutoff, errno offset or EINTR decoding must
 give SAT and fail the pin. An off-target error branch is refused by the
-decoder; an extra archive index entry is refused by the binding check.
+decoder.
 
 ## AArch64 binary128 tail forwards
 

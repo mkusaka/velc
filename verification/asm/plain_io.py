@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Check the non-cancelling read, write and close bridges in the library."""
 import argparse
-import hashlib
 import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, extra_index_entry, locate, members, require_index
+from elf import MACHINE, pinned_pairs, require_pin
 from exec_variadic import flip, refuse, signed
 from archive_check import Wrong
 from strlen_x86 import bv
@@ -24,6 +23,7 @@ PINS = {
     ),
 }
 OPS = ('read', 'write', 'close')
+NAMES = tuple(f'__velc_{op}_plain' for op in OPS)
 
 
 def require(ok):
@@ -134,12 +134,7 @@ def query(arch, code, op):
         '(declare-const old-errno (_ BitVec 32))', f'(assert (or {" ".join(bad)}))', '(check-sat)'])
 
 
-def pin(arch, op, code):
-    if hashlib.sha256(code).hexdigest() != PINS[arch][OPS.index(op)]:
-        raise ValueError(f'{op} instruction byte hash changed')
-
-
-def prove(arch, bodies, z3):
+def prove(arch, bodies, pins, z3):
     if arch == 'x86_64':
         mutants = [('write', 4, 1), ('read', 18, 1), ('read', 37, 1), ('close', 29, 1)]
         branch = ('read', 23, 1)
@@ -151,23 +146,14 @@ def prove(arch, bodies, z3):
     for op, at, mask in mutants:
         mutant = flip(bodies[op], at, mask)
         bad.append(query(arch, mutant, op))
-        refuse(lambda: pin(arch, op, mutant), f'{op} instruction byte hash changed')
+        name = NAMES[OPS.index(op)]
+        refuse(lambda: require_pin(name, mutant, pins[name]), f'{name} instruction byte hash changed')
     op, at, mask = branch
     refuse(lambda: query(arch, flip(bodies[op], at, mask), op), 'unsupported plain I/O instruction or branch target')
     run = subprocess.run([z3, '-in', '-smt2'], input='\n(reset)\n'.join(good+bad),
                          capture_output=True, text=True, check=True, timeout=10)
     if run.stdout.splitlines() != ['unsat']*len(good)+['sat']*len(bad) or run.stderr:
         raise ValueError(f'wrong plain I/O verdict: {run.stdout.strip()} {run.stderr.strip()}')
-
-
-def bound(image, arch, name, archive):
-    member, _, code = locate(image, arch, name)
-    if archive:
-        rows, index = members(image)
-        require_index(index, name, member)
-        if sum(label == member for label, _ in rows) != 1:
-            raise ValueError('duplicate plain I/O defining member')
-    return code
 
 
 def main():
@@ -177,25 +163,13 @@ def main():
     p.add_argument('--z3', required=True)
     a = p.parse_args()
     try:
-        bodies = {}
-        for i, pair in enumerate(zip(a.artifacts[::2], a.artifacts[1::2], strict=True)):
-            for archive, path in zip((True, False), pair, strict=True):
-                image = path.read_bytes()
-                if image.startswith(b'!<arch>\n') != archive:
-                    raise ValueError('expected an archive followed by an ELF interpreter')
-                for op in OPS:
-                    name = f'__velc_{op}_plain'
-                    code = bound(image, a.arch, name, archive)
-                    pin(a.arch, op, code)
-                    bodies[op] = code
-                    if i == 0 and archive:
-                        wrong = extra_index_entry(image, name)
-                        refuse(lambda: bound(wrong, a.arch, name, True),
-                               f'archive index does not name only {name} in its defining member')
-        prove(a.arch, bodies, a.z3)
+        pins = dict(zip(NAMES, PINS[a.arch], strict=True))
+        found = pinned_pairs(a.arch, a.artifacts, pins, controls=NAMES, private=True)
+        bodies = {op: found[name] for op, name in zip(OPS, NAMES, strict=True)}
+        prove(a.arch, bodies, pins, a.z3)
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'plain I/O: {exc}\n')
-    print(f'{a.arch}: read/write/close UNSAT; syscall, cutoff, TLS and EINTR mutants SAT; branch, hash and index controls refused')
+    print(f'{a.arch}: read/write/close UNSAT; syscall, cutoff, TLS and EINTR mutants SAT; branch, hash, index, visibility and dynamic symbol controls refused')
 
 
 if __name__ == '__main__':
