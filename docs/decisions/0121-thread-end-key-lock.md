@@ -37,7 +37,7 @@ thread itself and its signal handlers put values into its slots; another thread 
 only make one null, in `pthread_key_delete`. So an empty slot has nothing for a
 destructor, and a slot with a value is read again under the lock, as before. A flag
 like `tsd_used` would need a word in the thread record and a store in each
-`pthread_setspecific`. ([0126](0126-thread-end-wakeups.md) added it later.)
+`pthread_setspecific`. ([A later change](pending-thread-end-rounds-by-mark.md) added it.)
 
 With the change velc had at most 22 threads and musl 34, in 67 runs of each without a
 failure (52977393117).
