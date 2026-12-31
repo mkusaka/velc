@@ -1,4 +1,6 @@
-# Use integer residues for the AArch64 copy cursor
+# 0066: Use integer residues for the AArch64 copy cursor
+
+**2026-12-31 · Adopted**
 
 `memcpy` requires stable, disjoint, non-wrapping ranges. Check the entry and
 64-byte loop step of the built AArch64 implementation. Keep the entire byte
