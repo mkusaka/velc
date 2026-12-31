@@ -25,7 +25,7 @@ case $scope in
         module=DnsName
         input=$tmp/rust/src/wire_names.rs
         ;;
-    mb-resume)
+    mb-resume|mb-resume-fields)
         shipped=../../crates/velc-mb/src/lib.rs
         items=(Pending tag length_tag pack unpack)
         crate=second_marker
@@ -144,13 +144,17 @@ wrong() {
     echo "PASS Lean rejected a false marker obligation: ${1##*/}"
 }
 translate
-if [[ $scope == dns-sections || $scope == mb-resume ]]; then
+if [[ $scope == dns-sections || $scope == mb-resume* ]]; then
     if [[ $scope == dns-sections ]]; then
         cat "$here/dns-name.lean" "$here/dns-name-grammar.lean" "$here/dns-records.lean" "$here/dns-sections.lean" > Check.lean
         theorems=(name_exact read_network_pair read_length advance_exact header_extent payload_extent section_exact)
     else
         cat "$here/mb-marker.lean" "$here/mb-resume.lean" > Check.lean
         theorems=(packed_marker packed_value packed_payload unpacked_payload resume_payload)
+        if [[ $scope == mb-resume-fields ]]; then
+            cat "$here/mb-resume-fields.lean" >> Check.lean
+            theorems+=(resume_pending)
+        fi
     fi
     prove "$tmp/Check.lean" | tee axioms.log
     for theorem in "${theorems[@]}"; do
@@ -197,6 +201,10 @@ PY
             'pack payload' 'unsolved goals' "${items[@]}"
         wrong_body "$input" original.rs 'v:w&0x7fff' 'v:w&0x3fff' \
             'unpack mask' 'unsolved goals' "${items[@]}"
+        if [[ $scope == mb-resume-fields ]]; then
+            wrong_body "$input" original.rs '0xb0000000=>1,' '0xb0000000=>2,' \
+                'state fields' 'unsolved goals' "${items[@]}"
+        fi
     fi
     exit
 fi

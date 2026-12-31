@@ -68,7 +68,7 @@ jobs:
             echo "::group::$scope"
             case $scope in
               decode) time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope" ;;
-              dns-exact|dns-sections|mb-resume|tzif-lean|decimal-steps|tz-lean-number) time bash verification/second/prove-marker.sh "$scope" ;;
+              dns-exact|dns-sections|mb-resume|mb-resume-fields|tzif-lean|decimal-steps|tz-lean-number) time bash verification/second/prove-marker.sh "$scope" ;;
               *) time bash verification/second/prove-mb.sh "$scope" ;;
             esac
             echo "::endgroup::"
