@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
 	double a = now();
 	pthread_create(t, 0, maker, 0);
 	pthread_create(t + 1, 0, maker, 0);
-	for (i = 0; i < 20000 && most < 3000 && !failed; i++) {
+	for (i = 0; i < 20000 && most < 3000 && !failed && (i % 50 || now() - a < 2500); i++) {
 		failed = pthread_create(&u, &detached, brief, 0) != 0;
 		if (i % 50) continue;
 		n = count(); sum += n; looks++;

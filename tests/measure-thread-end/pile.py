@@ -150,6 +150,7 @@ fn take(i: usize) -> Option<(Dtor, *mut u8)> {
         ("        table.dtors[i] = dtor;\n", "        table.dtors[i] = dtor;\n        f(i);\n"),
         ("    // SAFETY: a thread has its own record.\n    unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);\n", "    // SAFETY: a thread has its own record.\n    unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);\n    ENDS[i].made.fetch_add(1, core::sync::atomic::Ordering::Release);\n"))
 def both(): count(); free()
+def all(): free(); flow()
 def flow():
     """base, count and hold together"""
     count()
@@ -157,7 +158,7 @@ def flow():
     LOCK.write_text(clean[LOCK]); hold(); LOCK.write_text(keep)
     sub(LOCK, ("128, 1, 0, 0, 0]", "0, 1, 0, 0, 0]"), ("129, 1, 0, 0, 0]", "1, 1, 0, 0, 0]"),
         ("impl List {\n", "impl List {\n    pub fn address(&self) -> usize { self.word.as_ptr().expose_provenance() }\n"))
-variants = {"count": count, "free": free, "both": both, "flow": flow, "base": lambda: None, "masks": masks, "spin": spin, "hold": hold, "late": late, "once": once}
+variants = {"all": all, "count": count, "free": free, "both": both, "flow": flow, "base": lambda: None, "masks": masks, "spin": spin, "hold": hold, "late": late, "once": once}
 def build(name):
     for p, t in clean.items(): p.write_text(t)
     variants[name]()
