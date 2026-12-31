@@ -316,7 +316,7 @@ unsafe extern "C" fn strcspn(s: *const c_char, reject: *const c_char,
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures verified_scan::span_result(v, set, false, r),
 {
-    unsafe { verified_scan::scan_reject(s as *const u8, reject as *const u8,
+    unsafe { verified_scan::scan_set(s as *const u8, reject as *const u8, false,
         Tracked(ms), Ghost(v), Tracked(mr), Ghost(set)) }
 }
 

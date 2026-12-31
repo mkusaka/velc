@@ -477,7 +477,6 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strcspn",
-      "strings::verified_scan::scan_reject",
       "strings::verified_scan::scan_set"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
@@ -491,7 +490,6 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strpbrk",
-      "strings::verified_scan::scan_reject",
       "strings::verified_scan::scan_set",
       "strings::verified_scan::pointer_set",
       "strings::verified_scan::byte_position"
