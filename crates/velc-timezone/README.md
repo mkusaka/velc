@@ -31,10 +31,21 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
   int, which wraps, as the reference is compiled: from day 24856 or about week
   3552 on.
 
-Deliberate differences, all where musl reads outside its data: a file whose
-counts or indices do not fit its size, or whose times are not increasing, is
-not used; a version 1 file with the version byte zero is read as RFC 9636
-defines it; a month outside 1 to 12 in a rule counts as January.
+On load, velc checks the layout and validates strictly increasing transition
+times and in-range type indices in the selected data block. It does not
+validate the contents of the 32-bit compatibility block when it selects the
+64-bit block. A mapped file can still be rewritten between lookups. The UTC
+lookup proof models velc's own search on those bytes; agreement with musl's
+partition is guaranteed on ordered transitions in files supported by both.
+
+Counts or indices that do not fit the checked layout or selected block are
+rejected, and a month outside 1 to 12 in a rule counts as January. These
+malformed cases can lead musl to read outside its data.
+
+RFC 9636 uses a NUL version byte for version 1, which contains only one
+32-bit block. Velc uses that block and the signed standard offset in its
+fallback rule. Musl 1.2.6 recognizes ASCII `1` for its single-block path and
+looks for a second block after a NUL version byte.
 
 mktime normalizes clock, month and day fields through the civil module, picks
 the offset for the local time, and applies tm_isdst before it computes the UTC
