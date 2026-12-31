@@ -99,11 +99,19 @@ These are used for progress only, never for the claims about counts and owners.
 | P3 | An owner releases the lock at some time | lock, mutex | none; it is a condition on the caller |
 | P5 | A thread that has a part of a door gives it back at some time (weak fairness of `part`) | the model `door`. In the code these threads first have to get the gate, or have it | `threads/signals.c` |
 | P6 | For `pthread_once`, demand persists: some caller can retry while the control is idle. If the control stays running, the initializer eventually finishes (weak fairness of `start` and `end(true)`). The completion theorem starts after the last cancellation; it does not assume that the next initializer has returned already. Infinitely cancelled attempts can prevent completion in velc and musl 1.2.6. No per-thread observation or C return follows just from emptying the kernel queue | once | `tests/thread/once.c`, orders `once2`, `once3`; the fairness premises themselves are not tested |
-| P4 | Nothing is assumed about which thread runs or gets the token. No proof promises one to a particular thread, and a writer may wait for ever | all | none |
+| P4 | The aggregate proofs do not assume which thread runs or gets the token; they do not promise one to a particular thread, and a writer may wait for ever. Named blocking admission has the additional premises below | aggregate progress | none |
 | P7 | With continuous demand for a reader-writer lock, if it stays held there is eventually a release, and if it stays free there is eventually an admission. These are weak fairness of the aggregate actions, not of a particular caller. A timed-out caller does not keep demand alive | reader-writer admission | finite contention tests exercise admission; they do not establish fairness |
 | P8 | On a suffix with no new VM pins, a counted pin eventually leaves if the count stays nonzero, and an owed wake eventually runs. An outstanding demand for a VM wait starts at its current successful-observation count and lasts until the first new successful observation. Only during that episode, if the gate stays empty with no sleepers, some waiter eventually succeeds. These are weak fairness of aggregate actions, not a guarantee about a particular waiter, the order of its observation relative to the drain, or the following system call | VM gate | `unmap2` exercises finite runs; it does not establish fairness |
 | P9 | On the multi-party path, once all participants register, the last arrival eventually takes each of its remaining publication and phase-wake steps if that step stays enabled. No premise forces a missing participant to register | barrier publication and phase wake | `tests/aarch64/threads/barrier.c` exercises finite rounds, not these fairness premises |
 | P10 | Whenever a published round remains occupied, some participant eventually decrements its leaving count (weak fairness of the aggregate departure action). This is an actual departure, not merely the ability to depart. P9 does not establish that a participant observes the phase or leaves the shared-entry wait | barrier count drainage | finite rounds exercise departures, not this fairness premise |
+
+For a named signed-lock call, take a suffix on which no other acquisition
+bypasses it while pending. Assume weak fairness of release while held, owed
+wake while a debt remains, woken retry while free with a woken contender,
+and the named exchange while that call is pending and the lock stays free
+with no kernel sleepers. No premise limits the preceding bypasses or forces
+such a suffix to exist. An owner that keeps retaking the lock can starve a
+sleeper in both velc and musl 1.2.6.
 
 That the shipped code reaches the moments of P1 and P2 without waiting for
 anything else is read from the source. Verus does not prove that these
