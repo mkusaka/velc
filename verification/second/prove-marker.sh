@@ -89,7 +89,7 @@ if [[ $scope == *-translate ]]; then
     (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/$crate.llbc")
     if [[ $scope == tz-translate ]]; then
         aeneas/aeneas -backend lean -split-files "$crate.llbc"
-        find "$tmp/$module" -type f -name '*.lean' -print -exec cat {} \;
+        cat Types.lean FunsExternal_Template.lean Funs.lean
     else
         aeneas/aeneas -backend lean "$crate.llbc"
         cat "$module.lean"

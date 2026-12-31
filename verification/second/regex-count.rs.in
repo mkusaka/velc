@@ -5,6 +5,15 @@
 // model slice.get(usize)
 // model Option::copied
 
+// core returns its contained value, or the already evaluated fallback.
+#[extern_spec]
+impl<T> Option<T> {
+    #[trusted]
+    #[pure]
+    #[ensures(result === match self { Some(value) => value, None => default })]
+    fn unwrap_or(self, default: T) -> T;
+}
+
 // musl 1.2.6 parse_dup_count and parse_dup, POSIX BRE/ERE intervals.
 // A capped decimal fold needs only one sentinel above RE_DUP_MAX; arbitrary
 // input sizes need no machine-sized bound on the mathematical decimal numeral.
