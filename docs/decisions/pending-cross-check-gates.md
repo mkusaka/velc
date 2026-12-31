@@ -24,7 +24,12 @@ checks, including their controls. The independent musl comparison matched
 309,936 calls across the six entries and four rounding modes in 4.441 s.
 The dispatch subsequently failed on two unrelated scratch witness copies;
 the checked numerics and artifact controls had already passed. No new
-runner or shipped dependency is needed. Keep the large native Verus caller
+runner or shipped dependency is needed. The focused land-102 dispatch
+52918653021 repeated the controls and comparison on the same runtime sources.
+Its Gappa step took 2.374 s and the arithmetic companions 0.077 s and 5.118 s.
+The full assembly work runs 52918265572 and 52918277081 instead stopped
+before these gates at the inherited stale assembly-site inventory; it was
+not regenerated or bypassed in the wrapper. Keep the large native Verus caller
 suites, the cvc5 sweep, Alive2 and the overlapping bulk-copy cross-check on
 demand. In run 52917003903 both native SDKs were rebuilt from the tested
 candidate and its land-101 base in fresh output directories. Every regular

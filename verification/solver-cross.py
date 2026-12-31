@@ -93,8 +93,8 @@ def primary_queries(directory):
                 sats.append((smt.name, i + 1, kind, name))
             if kind in PRIMARY and name and first:
                 queries[name].append(result)
-            elif kind is None:
-                errors.append(f"{smt.name}: check without a Verus header ({result})")
+            elif not name and (kind is None or kind in PRIMARY or result != "not submitted"):
+                errors.append(f"{smt.name}: {kind or 'unattributed'} check {i + 1} without a Verus name ({result})")
     for transcript in directory.glob("*.smt_transcript"):
         if not transcript.with_suffix(".smt2").exists() and query_results(transcript):
             errors.append(f"{transcript.name}: submitted checks without SMT log")
@@ -133,7 +133,23 @@ def trial(verus, cvc5, options, seconds, logs):
         return False, {}, f"exit {run.returncode}: {run.stderr[-2000:]}", run.returncode
 
 
+def trace_control():
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "control.smt2"
+        log.write_text(";; Function-Def test::copy\n(push)\n(check-sat)\n(pop)\n"
+                       ";; Function-Def\n(push)\n(check-sat)\n(pop)\n")
+        log.with_suffix(".smt_transcript").write_text("".join(
+            f";;;>>> QUERY\n(check-sat)\n;;;<<<\n;;;>>> RESPONSE\n{reply}\n;;;<<<\n"
+            for reply in ("unsat", "unknown")))
+        queries, errors, sats = primary_queries(log.parent)
+    if (queries != {"test::copy": ["unsat"]} or sats
+            or errors != ["control.smt2: Function-Def check 2 without a Verus name (unknown)"]):
+        raise SystemExit(f"unnamed trace control was not refused: {queries=}, {errors=}, {sats=}")
+    print("trace control: named UNSAT retained; unnamed UNKNOWN refused", flush=True)
+
+
 def controls(verus, cvc5):
+    trace_control()
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp, "solver_control.rs")
         for expr, expected in (("x", "unsat"), ("x ^ 1u8", "sat")):
