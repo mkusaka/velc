@@ -194,7 +194,7 @@ establish zero-source reachability or exclusion for the other functions.
 ## Emitted AArch64 `memcmp`
 
 ```sh
-python3 verification/asm/memcmp_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS_DIR/z3"
+python3 verification/asm/memcmp_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
 ```
 
 Checks all 1116 emitted bytes from the archive and interpreter against the

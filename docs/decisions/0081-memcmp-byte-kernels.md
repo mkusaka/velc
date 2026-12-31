@@ -1,4 +1,6 @@
-# Separate AArch64 comparison masks from the cursor proof
+# 0081: Separate AArch64 comparison masks from the cursor proof
+
+**2026-12-31 · Adopted**
 
 The built `memcmp` uses three different vector comparison blocks as well as
 scalar tails. A mask can be correct while an emitted load or branch uses the

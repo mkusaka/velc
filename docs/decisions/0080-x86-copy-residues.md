@@ -1,4 +1,6 @@
-# Check the x86-64 disjoint copy with word residues
+# 0080: Check the x86-64 disjoint copy with word residues
+
+**2026-12-31 · Adopted**
 
 **Decision.** Use the pinned CI Z3 and the same integer-residue method as
 record 0066. Decode the positive copy graph, with separate entry and
