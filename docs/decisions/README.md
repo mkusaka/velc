@@ -67,7 +67,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0051 Check the return of a refused stream with Kani](0051-kani-stream-refuse.md) | Adopted | The shipped body returns −1 for any descriptor and error; the errno slot is modeled. |
 | 2026-12-31 | [0052 Keep concrete witnesses for the pthread attribute contracts](0052-pthread-vacuity.md) | Adopted | 41 entries are called with real values that meet their preconditions, and each refuses `ensures false`. |
 | 2026-12-31 | [0053 Compose two provers at the packed decoder state](0053-decoder-proof-split.md) | Adopted | Lean proves the pending marker, Prusti the bounds and status of the multibyte decoder. |
-| 2026-12-31 | [0054 Check executable ownership projections with Kani](0054-kani-ownership-leaves.md) | Adopted | Eight bodies of search, alloc and lock, compared with snapshots taken before the call. |
+| 2026-12-31 | [0054 Check executable ownership projections with Kani](0054-kani-ownership-leaves.md) | Adopted | Eight executable projections of search, alloc and lock, three of them with byte snapshots from before the call. |
 | 2026-12-31 | [0055 Compare two loaded-block masks with scalar predicates](0055-loaded-block-masks.md) | Adopted | Z3 finds no difference over all bytes and keys; the instruction lift is by hand. |
 | 2026-12-31 | [0056 Check ranked single-thread memory effects with Kani](0056-kani-base-state.md) | Adopted | Five leaves of `velc-base` that read or write one cell; part of the core suite. |
 | 2026-12-31 | [0057 Run the pinned Gappa check in the full AArch64 job](0057-gappa-ci.md) | Adopted | About two seconds; a changed kernel source stops the job until its model is read again. |
