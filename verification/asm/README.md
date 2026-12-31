@@ -295,6 +295,51 @@ Wrong small-tail address, overlap branch, paired store source and aligned
 loop stride each give SAT and fail the artifact pin. Separately, changing
 only the archive index or the DSO export location is refused.
 
+## Emitted AArch64 `memmove`
+
+```sh
+python3 verification/asm/memmove_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The public `memmove` is a separate symbol with the same 1212 bytes as
+`memcpy`; both the archive index and the linked export are checked for
+`memmove` itself. This check additionally permits overlap. The reference is
+`transfer::moved`: each destination byte takes its corresponding value
+from the single pre-call memory image, all other bytes are unchanged,
+and the return is the original destination. The caller supplies valid,
+non-wrapping ordinary regions and excludes concurrent changes to the source
+and observation of destination writes. Source and destination may coincide.
+
+Musl 1.2.6's Arm path is `src/string/memmove.c`, not a handwritten entry.
+It returns for equal addresses, calls `memcpy` when its disjoint test holds,
+and otherwise copies using alignment-dependent word loops and byte tails.
+Velc's emitted route uses `CMP`/`SUBS`/`CCMP` to select equality, direction
+and disjoint paths. Short copies load both head and tail before storing;
+the directional loops stage all eight Q-register loads before paired
+stores, then adjust the cursor by 128 toward the remaining data. The
+separate aligned loop for disjoint ranges advances by 64 and finishes with
+an end-anchored block; the scalar and paired vector tails use exact widths.
+
+Four counterexample queries check the entry fragments, aligned loop, and
+each overlap direction. Every issued load and store stays inside its own
+region. An access takes its bytes from the original source snapshot: for
+an overlap loop, a load must lie in the unprocessed band, beyond any
+prior copied bytes in that direction and clear of any earlier store in the
+fragment. At a back edge the stores extend the processed prefix or suffix,
+leaving the next unprocessed band intact. At every return the union covers
+any chosen destination offset; on the equality path the original image
+already has the desired values. The invariant advances at each back edge,
+not an unroll over selected lengths or overlap distances. SP, LR and
+callee-saved registers stay unchanged; condition instructions may change
+NZCV. There is no cancellation window or stack write.
+
+The wrong direction test and the aligned stride must give SAT. Wrong
+store order must also give SAT for an actual overlap with a later load:
+length 129, destination one byte higher on the backward path, or source
+96 bytes higher on the forward path. These concrete negative witnesses
+are not bounds on the positive queries. Every changed artifact fails the
+hash, and the moved export and extra index are refused.
+
 ## Emitted x86-64 `memset`
 
 ```sh
