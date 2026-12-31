@@ -758,8 +758,9 @@ mod mapping {
         }
 
         pub(super) fn bytes(&self) -> &[u8] {
-            // SAFETY: the file is not shortened or changed during the borrow (I3),
-            // and unmap needs ownership.
+            // SAFETY: I3 requires the saved extent to be live, initialized and
+            // readable when borrowed, even if the file changes between fstat and
+            // mmap. Its bytes cannot change during this borrow; unmap needs ownership.
             unsafe { core::slice::from_raw_parts(self.at.as_ptr().cast_const(), self.len) }
         }
 
