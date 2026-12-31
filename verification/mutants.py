@@ -735,7 +735,7 @@ ROWS = [
     ("velc-thread", "rwlock.rs", "tell", "if wake || more {", "if more {"),
     ("velc-thread", "rwlock.rs", "leave", "word, old, next,", "word, old, old,"),
     ("velc-thread", "rwlock.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
-    ("velc-thread", "rwlock.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
+    ("velc-thread", "rwlock.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, false, more,"),
     ("velc-thread", "rwlock.rs", "leave", "state::command(rw.shared, true)", "129"),
     ("velc-thread", "rwlock.rs", "enter", "state::command(shared, false)", "128"),
     ("velc-thread", "rwlock.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
