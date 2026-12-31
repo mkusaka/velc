@@ -111,6 +111,6 @@ if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')
 mutant.write_text(proof.replace(old, new))
 if emit(mutant, files, '--prusti') == expected:
-    raise SystemExit(f'source comparison accepted a changed {scope} loop step')
+    raise SystemExit(f'source comparison accepted {scope} mutation {old!r} to {new!r}')
 mutant.unlink()
-print(f'PASS {scope} match shipped Rust; changed loop step refused')
+print(f'PASS {scope} matches shipped Rust; mutation {old!r} to {new!r} refused')

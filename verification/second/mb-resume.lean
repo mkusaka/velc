@@ -6,25 +6,26 @@
 -- those bits independent of the continuation length and class.
 theorem packed_payload (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32) :
     ∃ w, pack p = .ok w ∧ w.bv &&& 0x7fff#32 = p.v.bv := by
+  have keep : p.v.bv &&& 0x7fff#32 = p.v.bv := calc
+    _ = (p.v.bv &&& 0x7fff#32) ||| (p.v.bv &&& 0xffff8000#32) := by rw [fit, BitVec.or_zero]
+    _ = p.v.bv := by
+      rw [← BitVec.and_or_distrib_left]
+      exact BitVec.and_allOnes
   simp only [pack, tag, length_tag]
   repeat' split
-  all_goals simp [lift] <;> bv_decide -- payload control
+  all_goals (simp [lift, BitVec.and_or_distrib_right, keep]; done) -- pack payload control
 
 theorem unpacked_payload (w : U32) :
     ∃ p, unpack w = .ok p ∧ p.v.bv = w.bv &&& 0x7fff#32 := by
   unfold unpack
-  repeat' split
-  all_goals simp [lift] -- unpack mask control
+  repeat' first | progress simp only [lift] | split
+  all_goals exact ⟨_, rfl, rfl⟩ -- unpack mask control
 
 theorem resume_payload (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32) :
     ∃ w q, pack p = .ok w ∧ unpack w = .ok q ∧ q.v = p.v := by
   obtain ⟨w, hp, hw⟩ := packed_payload p fit
   obtain ⟨q, hu, hq⟩ := unpacked_payload w
-  refine ⟨w, q, hp, hu, ?_⟩
-  cases q.v
-  cases p.v
-  congr
-  exact hq.trans hw
+  exact ⟨w, q, hp, hu, UScalar.eq_of_val_eq (congrArg BitVec.toNat (hq.trans hw))⟩
 
 #print axioms packed_payload
 #print axioms unpacked_payload

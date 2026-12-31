@@ -42,11 +42,16 @@ private theorem read_length (s : Slice U8) (p : Usize) :
     · have room : p.val + 2 ≤ s.length := by scalar_tac
       have h0 : p.val < s.val.length := by scalar_tac
       have h1 : p.val + 1 < s.val.length := by scalar_tac
-      simp only [core.slice.Slice.get, lift]
+      have get_at (idx : Usize) (h : idx.val < s.val.length) :
+          core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U8) s idx =
+            .ok (some s.val[idx.val]) := by
+        change Result.ok s.val[idx.val]? = _
+        rw [List.getElem?_eq_getElem h]
+      simp only [get_at p h0, lift]
       step as ⟨q, hq⟩
-      have next : s.val[q.val]? = some s.val[p.val+1] := by
-        rw [show q.val = p.val + 1 by scalar_tac, List.getElem?_eq_getElem h1]
-      try simp only [next]
+      have q_val : q.val = p.val + 1 := by scalar_tac
+      have fits_q : q.val < s.val.length := by omega
+      simp only [get_at q fits_q, q_val, lift]
       step as ⟨n, hn⟩
       step as ⟨out⟩
       have exact_word : out.val = 256 * s.val[p.val].val + s.val[p.val+1].val := by scalar_tac

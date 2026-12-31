@@ -194,9 +194,9 @@ PY
             'question step' 'type mismatch' "${record_items[@]}"
     else
         wrong_body "$input" original.rs 'let w=c|n|v;' 'let w=c|n|(v & 0x3fff);' \
-            'payload' '.*(bv_decide|counterexample|unsolved goals)' "${items[@]}"
+            'pack payload' 'unsolved goals' "${items[@]}"
         wrong_body "$input" original.rs 'v:w&0x7fff' 'v:w&0x3fff' \
-            'unpack mask' 'unsolved goals' "${items[@]}"
+            'unpack mask' '(type mismatch|tactic .*rfl.*failed|application type mismatch)' "${items[@]}"
     fi
     exit
 fi

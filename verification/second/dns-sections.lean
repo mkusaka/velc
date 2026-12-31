@@ -37,8 +37,8 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
   split
   · rename_i hi
     apply spec_bind (name_exact s p)
-    intro name hn
-    cases name with
+    intro endpoint hn
+    cases endpoint with
     | none => simpa [SectionStep, EntryEnds, Answers] using And.intro hi hn
     | some n =>
       have names : ∀ e, NameEnds s p.val e ↔ e = n.val := fun e => by simpa [Answers] using hn e
@@ -123,7 +123,7 @@ private theorem section_loop (s : Slice U8) (question : Bool) (p : Usize) (i cou
     | some q =>
       obtain ⟨hi, rfl⟩ := hf
       have zero : count.val - i.val = 0 := by omega
-      simp [SectionAnswer, zero, section_zero]
+      simp [SectionAnswer, zero, section_zero, eq_comm]
   | cont state =>
     obtain ⟨q, j⟩ := state
     obtain ⟨hi, hj, next⟩ := hf

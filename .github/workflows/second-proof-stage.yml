@@ -7,6 +7,7 @@ on:
       - 'crates/velc-net_unit/src/wire*.rs'
       - 'crates/velc-regex/src/bounds.rs'
       - 'crates/velc-stdio/src/format_grammar.rs'
+      - 'crates/velc-stdio/src/wide_print.rs'
       - 'crates/velc-stdio/src/wide_scan.rs'
       - 'crates/velc-strtod/src/lib.rs'
       - 'crates/velc-fnmatch/src/lib.rs'
