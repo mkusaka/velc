@@ -9281,28 +9281,43 @@
     "sha256": "9331e666891ead0cb5b7232bdbe2f29f15f0c0ddbb0d605548f74cfe6701a29c"
   },
   "verification/asm/check.sh": {
-    "sha256": "ab5ff9ef1e8a49e88363139924a99119421dd865607a1592a90fe47779b42f0e"
+    "sha256": "086a34ef0c63365f23ebb4357cc322cd4145baa075792ad26b0ae6169e003094"
   },
   "verification/asm/elf.py": {
-    "sha256": "210458471eaff813434ce76cd7a7a3cf41444ea8bceb9c679369c5933fb7d150"
+    "sha256": "14ae0aeb00473c1961db5cfb88d12864190aec3d56900410aa00c887441e1a90"
   },
   "verification/asm/inventory.py": {
     "sha256": "e1d6105a7dcafb4b57216a7bda46a8feac58abe7ec0d84b12fcac7517d6798d4"
   },
+  "verification/asm/jump_frame.py": {
+    "sha256": "7cdc5ede4a0d54287d1e48c0b55519853e837a9778fb4d6b6df43e82d58abfaa"
+  },
   "verification/asm/memset_arm.py": {
     "sha256": "b5fe25b5da525bbae507dfb23db7ee50ca2cceb859fe708002ebf28bbb3c9d9c"
+  },
+  "verification/asm/memset_x86.py": {
+    "sha256": "2de368632081595b1e7db4f16bff82c7096b78be6c8b8ceae5fc2fbcddc9fe74"
   },
   "verification/asm/pages.py": {
     "sha256": "68b3e0dcd101c856376434399b3aa96148fdd85ef8ff3003e17f59049792d6bc"
   },
+  "verification/asm/sigjump.py": {
+    "sha256": "a970e39b213ddbd658c6129eb493dd4f6c0e3de5d39be74af3a3a95c03171649"
+  },
   "verification/asm/sigreturn.py": {
     "sha256": "f2ba0ff7da3a33e72baaa8b490b7b25ddc17d93cb8cc7f730295f2cd39b10887"
+  },
+  "verification/asm/startup.py": {
+    "sha256": "4942094e157a014ac0db5fed876e6b455a782224911a2859488fe8cf4e2f921a"
   },
   "verification/asm/strlen_arm.py": {
     "sha256": "b0be499547e5db05ad5219421c74d50cd4bdbc4e06b5e9a32673580516d620b7"
   },
   "verification/asm/strlen_x86.py": {
     "sha256": "a035b6c7634d4f9a56427a7a9553769dd9c5fc0c11b042e5cb2f3124b5eec02d"
+  },
+  "verification/asm/tlsdesc.py": {
+    "sha256": "d3c75611c0e55934c9d5bf39950eecf9cdf7ab45d3633e3febd7923d970d6bd3"
   },
   "verification/asm/vfork.py": {
     "sha256": "59a4f9919af6215fb22480222c7cf2e4d89579a535ddd9e946791cdf165c396b"
