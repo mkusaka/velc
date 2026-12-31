@@ -35,7 +35,10 @@ The independent Arm replay also checks the seven last-owner predicates with
 pinned herd7 7.59 (record 0059). The full final-state listing in run
 52874521276 timed out. For these cases use herd's `-speedcheck fast`: it
 checks the same existential predicates instead of listing unrelated final
-states. The normal cases still use the original listing mode.
+states. Run 52875658041 built in 63.73 s and reached a forbidden predicate in
+9.19 s, but the old listing parser rejected `Never 0 0`. Keep its nonempty
+listing check for normal cases. The last-owner checks instead require a
+newest-value witness for each fixed chain, including the relaxed controls.
 
 Revisit if the exact object comparison, weak/strong archive extraction, or
 wrong-version controls fail. The proof must not require a stronger order

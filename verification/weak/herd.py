@@ -192,16 +192,19 @@ def build_cases(args, directory):
         yield tag, render(tag, init, code, "0:W3=0 /\\ 1:W3=0"), allowed
 
 
-def run(herd, files, directory):
+def run(herd, files, directory, *, condition_only=False):
+    if condition_only:
+        herd = [*herd, "-speedcheck", "fast"]
     result = subprocess.run([*herd, *(str(file) for file in files)], cwd=directory, capture_output=True, text=True)
     if result.returncode or result.stderr:
         raise SystemExit(f"herd exit {result.returncode}: {result.stderr}\n{result.stdout[-2000:]}")
     observations = {}
     for m in re.finditer(r"^Observation (\S+) (Never|Sometimes|Always) (\d+) (\d+)$", result.stdout, re.M):
         name, verdict, yes, no = m.groups()
-        if name in observations or int(yes) + int(no) == 0 or (verdict == "Never") != (int(yes) == 0):
+        yes, no = int(yes), int(no)
+        if name in observations or (not condition_only and yes + no == 0) or (verdict == "Never") != (yes == 0):
             raise SystemExit(f"bad herd observation: {m[0]}")
-        observations[name] = (int(yes), int(no))
+        observations[name] = (yes, no)
     return observations
 
 
@@ -253,8 +256,9 @@ def main():
         # herd searches its current directory before -I for included CAT
         # files. This private directory contains only generated test data.
         observations = run(command, files, directory)
-        # Ask herd to check the same exists predicate without enumerating unrelated final states.
-        observations.update(run([*command, "-speedcheck", "fast"], last_owner, directory))
+        # Each fixed chain has a required newest-value witness. In predicate
+        # mode a forbidden outcome can report Never 0 0 without listing other states.
+        observations.update(run(command, last_owner, directory, condition_only=True))
     if observations.keys() != expected.keys():
         raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ expected.keys()}")
     good = True
