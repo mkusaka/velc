@@ -559,7 +559,7 @@ crate_words = {
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
-    "velc-thread/src/keys.rs": {"verifier::external_body": 12, "unsafe": 12, "extern": 2, "asm!": 1, "global_asm!": 1, "no_mangle": 1},
+    "velc-thread/src/keys.rs": {"verifier::external_body": 12, "unsafe": 12, "transmute": 1, "extern": 2, "asm!": 1, "global_asm!": 1, "no_mangle": 1},
     "velc-thread/src/attributes.rs": {"unsafe": 2, "asm!": 1},
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
