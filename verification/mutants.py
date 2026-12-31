@@ -49,7 +49,7 @@ PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
 QUIET = "/// Which of the 16 bytes at `p` differ from those at `q` or are zero.\n"
 WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
-NOTHING_OWED = "Tracked(no_share(inv.constant().book))"
+NOTHING_OWED = "Tracked(no_share(inv.constant().lock.book))"
 # Knowledge of one thread where every thread finds it.
 EYES_IN_INVARIANT = """pub struct Any;
 impl vstd::invariant::InvariantPredicate<int, Option<Eyes>> for Any {
