@@ -63,6 +63,10 @@ fn tanh_route(h:u32,f:bool)->(r:u8)
 {
     let (a,b,c,d)=if f {(0x00800000u32,0x3e82c578u32,0x3f0c9f54u32,0x41200000u32)}
                   else {(0x00100000,0x3fd058ae,0x3fe193ea,0x40340000)};
+    #[cfg(target_arch = "x86_64")]
+    if !f && h<=c {
+        return if h>b {2} else if h>=a {1} else {0};
+    }
     if h>d {4} else if h>c {3} else if h>b {2} else if h>=a {1} else {0}
 }
 // The two positive-multiplier tanh routes supply finite normal magnitudes below 21.
