@@ -21,7 +21,7 @@ spec fn path_limit(k:i32)->Option<i64> {
  }
 }
 spec fn path_result(k:i32)->i64 {
- match path_limit(k) { Some(value) => value, None => -1 }
+ match path_limit(k) { Some(value) => value, None => -1i64 }
 }
 fn path_value(k:i32)->(r:Option<i64>)
  ensures r==path_limit(k),
@@ -98,10 +98,10 @@ pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
 /// prefix that is filled, including room for its terminating zero.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> (r: usize)
+pub unsafe extern "C" fn confstr(k: i32, out: *mut u8, len: usize) -> (r: usize)
     requires
         len != 0 && conf_length(k) != 0 ==>
-            caller::lendable(out as *mut u8, if len < conf_length(k) { len as int } else { conf_length(k) }),
+            caller::lendable(out, if len < conf_length(k) { len as int } else { conf_length(k) }),
     ensures r == conf_length(k),
 {
     let Some(path) = conf_kind(k) else {
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> (r: us
     let (total, copied) = conf_budget(path, len);
     if len != 0 {
         // SAFETY: the contract.
-        answer(unsafe { Room::new(out as *mut u8, copied + 1) }, copied);
+        answer(unsafe { Room::new(out, copied + 1) }, copied);
     }
     total
 }

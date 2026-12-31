@@ -201,9 +201,9 @@ crates/velc-cat/src/standalone.rs:str_at:unsafe-block:62c7e23c27	2f9438fe01	D	bo
 crates/velc-cat/src/standalone.rs:catclose:unsafe-block:246ddd30b5	cb1713982c	D	boundary: C caller	C caller		high	reading	the handle came from catopen; the place in it is proven
 crates/velc-confquery/src/standalone.rs:pathconf:unchecked-attribute:d310317906	d310317906	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-confquery/src/standalone.rs:fpathconf:unchecked-attribute:4226305b16	4226305b16	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-confquery/src/standalone.rs:confstr:unchecked-attribute:27f64afb1c	27f64afb1c	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-confquery/src/standalone.rs:confstr:unsafe-fn:b5066b1098	27f64afb1c	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	loans only the output prefix when the entry writes it
-crates/velc-confquery/src/standalone.rs:confstr:unsafe-block:3ef7eb8b95	27f64afb1c	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the proof supplies the exact output extent at the existing room boundary
+crates/velc-confquery/src/standalone.rs:confstr:unchecked-attribute:488dfadb50	488dfadb50	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-confquery/src/standalone.rs:confstr:unsafe-fn:25c37163bf	488dfadb50	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	loans only the output prefix when the entry writes it
+crates/velc-confquery/src/standalone.rs:confstr:unsafe-block:d5eaede6a3	488dfadb50	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the proof supplies the exact output extent at the existing room boundary
 crates/velc-confquery/src/standalone.rs:getdtablesize:unsafe-block:c9c2b8e44e	cbfb07cd70	D	verus: live local buffers and their sizes; what the call then does is the promise of the kernel	none		high	reading	a live structure
 crates/velc-execpath/src/standalone.rs:getrlimit:unsafe-block:9dea204db1	bebae0906e	D	boundary: C caller	C caller		high	reading	a structure of the C caller, which the kernel uses
 crates/velc-execpath/src/standalone.rs:attempt:unsafe-fn:84de329ce1	69965fff99	D	boundary: C caller	C caller		high	reading	the contract of the C caller; the positions are proven
