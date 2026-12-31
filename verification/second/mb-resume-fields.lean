@@ -38,6 +38,7 @@ theorem resume_pending (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32)
   obtain ⟨w, hw, marker⟩ := packed_value p
   rw [hw]
   obtain ⟨v, l, c⟩ := p
+  change v.bv &&& 0xffff8000#32 = 0#32 at fit
   change 1 ≤ l.val ∧ l.val ≤ 3 at length
   change c.val ≤ 4 at kind
   have lengths : l = 1#u8 ∨ l = 2#u8 ∨ l = 3#u8 := by
@@ -54,14 +55,13 @@ theorem resume_pending (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32)
     · exact Or.inr (Or.inr (Or.inr (Or.inr (UScalar.eq_of_val_eq h))))
   have high_part (a m : U32) := high_field v a m fit
   have low_part (a : U32) := low_field v a fit
-  have fit_nat : v.val &&& 0xffff8000 = 0 := by
-    simpa [UScalar.val] using congrArg BitVec.toNat fit
+  have fit_nat : v.val &&& 0xffff8000 = 0 := congrArg BitVec.toNat fit
   have high_nat_part (a m : Nat) := high_nat a v.val m fit_nat
   rcases lengths with rfl | rfl | rfl <;> rcases classes with rfl | rfl | rfl | rfl | rfl
   all_goals
     simp [pack, tags.1, tags.2.1, tags.2.2.1, tags.2.2.2.1, tags.2.2.2.2, length_tag, lift] at hw
     subst w
-    simp at marker
+    simp only [UScalar.val_or] at marker
     have active := Nat.not_lt.mpr marker
     simp (disch := decide) [unpack, lift, active, high_part, low_part, high_nat_part]
   all_goals try rfl
