@@ -142,7 +142,7 @@ ROWS = [
     to.set(&mut two, 2);
 }"""),
     ("velc-lock", LOCK, "queue", "a, AWAITED, Ordering", "a, HELD, Ordering"),
-    ("velc-lock", LOCK, "queue", "if old == FREE {\n            return", "if old != AWAITED {\n            return"),
+    ("velc-lock", LOCK, "queue", "if old == FREE {\n            assert(old == FREE);", "if old != AWAITED {\n            assert(old == FREE);"),
     ("velc-lock", LOCK, "give_back", "if old == AWAITED {", "if old == HELD {"),
     ("velc-lock", LOCK, "attempt", "a, FREE, HELD,", "a, HELD, HELD,"),
     ("velc-lock", LOCK, "give_back", "a, FREE, Ordering", "a, HELD, Ordering"),
