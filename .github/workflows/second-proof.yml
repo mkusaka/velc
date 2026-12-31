@@ -1,9 +1,10 @@
 name: second-proof
 on:
   push:
-    branches: [main, 'work/pv-second-first', 'work/pv-second-decoder']
+    branches: [main, 'work/pv-second-readers-stage']
     paths:
       - 'crates/velc-mb/src/**'
+      - 'crates/velc-regex/src/bounds.rs'
       - 'verification/second/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
@@ -11,29 +12,48 @@ on:
     branches: [main]
     paths:
       - 'crates/velc-mb/src/**'
+      - 'crates/velc-regex/src/bounds.rs'
       - 'verification/second/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
   workflow_dispatch:
     inputs:
-      decoder:
-        description: Include the composed multibyte decoder proof
-        type: boolean
-        default: false
+      scope:
+        description: Independent proof or whole sweep
+        type: choice
+        default: all
+        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers]
 permissions:
   contents: read
 jobs:
-  prusti:
+  independent:
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ (inputs.decoder || github.ref_name == 'work/pv-second-decoder') && 15 || 5 }}
+    timeout-minutes: ${{ (inputs.scope || github.ref_name == 'work/pv-second-readers-stage') && 30 || 5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify multibyte leaves independently
-        run: time bash verification/second/prove-mb.sh
-      - name: Verify decoder bounds and status independently
-        if: inputs.decoder || github.ref_name == 'work/pv-second-decoder'
+      - name: Routine independent proofs
+        timeout-minutes: 5
+        run: |
+          time bash verification/second/prove-mb.sh leaves
+          time bash verification/second/prove-mb.sh regex-digit
+      - name: Extended independent proofs
+        if: inputs.scope || github.ref_name == 'work/pv-second-readers-stage'
         env:
-          PRUSTI_ASSERT_TIMEOUT: '2000'
-        run: time bash verification/second/prove-mb.sh decode
+          SCOPE: ${{ inputs.scope || 'all' }}
+        run: |
+          if [[ $SCOPE == all ]]; then
+            scopes=(decode dns-windows dns-fields formats exponent readers)
+          else
+            scopes=("$SCOPE")
+          fi
+          for scope in "${scopes[@]}"; do
+            echo "::group::$scope"
+            if [[ $scope == decode ]]; then
+              time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope"
+            else
+              time bash verification/second/prove-mb.sh "$scope"
+            fi
+            echo "::endgroup::"
+          done
