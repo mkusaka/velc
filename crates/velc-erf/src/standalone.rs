@@ -27,12 +27,17 @@ fn regions(h:u32,sg:bool,short:bool,complement:bool)->(r:u8)
    if complement && !short && h>=end {
       return if h>=inf {0} else {5};
    }
-   if h>=inf {0}
+   #[cfg(target_arch = "aarch64")]
+   let small_first = complement && !short;
+   #[cfg(target_arch = "x86_64")]
+   let small_first = false;
+   if !small_first && h>=inf {0}
    else if h<small {
       if h<(if complement{tinyc}else{tiny}) {1}
       else if complement && !sg && h>=quarter {3}
       else {2}
-   } else if h<(if complement{end}else{mid}) {4}else{5}
+   } else if small_first && h>=inf {0}
+   else if h<(if complement{end}else{mid}) {4}else{5}
 }
 fn tail_region(h:u32,short:bool)->(r:u8)
  ensures r==if h<(if short{0x3fa00000u32}else{0x3ff40000}){0u8}
