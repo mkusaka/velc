@@ -2870,7 +2870,8 @@ crates/velc-stdio/src/stdio.rs:VaList::int:unsafe-block:beb69f5867	b212e8f8dd	D	
 crates/velc-stdio/src/stdio.rs:VaList::word:unsafe-block:06748e9e02	e6e3666d96	D	boundary: C caller; the arguments are of the kinds that the format names	format string, C caller		high	reading	the register area and the stack of the call, which the ABI describes; the cursors are proven
 crates/velc-stdio/src/stdio.rs:VaList::pointer:unsafe-block:c0228eb6e4	83b4702ba8	D	boundary: C caller; the arguments are of the kinds that the format names	format string, C caller		high	reading	the register area and the stack of the call, which the ABI describes; the cursors are proven
 crates/velc-stdio/src/stdio_ext.rs:__fsetlocking:unchecked-attribute:76ad9e9a17	76ad9e9a17	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-stdio/src/stdio_ext.rs:__freading:unsafe-block:6c5b7153c1	6556906105	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
+crates/velc-stdio/src/stdio_ext.rs:__freading:unchecked-attribute:f2a1b16020	f2a1b16020	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/stdio_ext.rs:__freading:unsafe-fn:f1dafb1a70	f2a1b16020	D	boundary: C caller; I32 of docs/assumptions.md	C caller		high	reading	loans only the initialized flags word and the buffer metadata on the branch that reads it
 crates/velc-stdio/src/stdio_ext.rs:__fwriting:unsafe-block:6c5b7153c1	dd2758936c	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fwritable:unchecked-attribute:b501ad9379	b501ad9379	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__fwritable:unsafe-fn:e7cb4c36ae	b501ad9379	D	boundary: C caller; I29 of docs/assumptions.md	C caller		high	reading	loans only the initialized flags word of a live serialized stream

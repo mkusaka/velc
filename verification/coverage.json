@@ -9224,6 +9224,14 @@
     "remaining": "Does not test the underlying descriptor or predict future read success."
   },
   {
+    "symbols": ["__freading"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freading", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::reading"],
+    "property": "Returns one for a stream marked nonwritable or with an active read window, and zero otherwise. The nonwritable path reads only the flags.",
+    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
+    "remaining": "Does not prove the transitions that set the access flags or activate the read window."
+  },
+  {
     "symbols": ["__freadahead"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadahead", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::unread"],
@@ -11391,7 +11399,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freading",
       "__freadptr",
       "__fwriting",
       "clearerr",

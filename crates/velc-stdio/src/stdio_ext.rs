@@ -31,11 +31,6 @@ const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __freading(p: *const c_void) -> i32 {
-    let f = unsafe { file(p) };
-    i32::from(f.has(F_NOWR) || f.reads())
-}
-#[unsafe(no_mangle)]
 unsafe extern "C" fn __fwriting(p: *const c_void) -> i32 {
     let f = unsafe { file(p) };
     i32::from(f.has(F_NORD) || f.writes())
@@ -78,11 +73,34 @@ unsafe extern "C" fn __flbf(p: *const u8, Tracked(line): Tracked<&PointsTo<i32>>
 }
 
 #[inline(always)]
-fn borrow_buffer<'a>(p: *const u8, Tracked(buffer): Tracked<&'a PointsTo<Buffer>>) -> (r: &'a Buffer)
+fn borrow_buffer(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: &Buffer)
     requires field_at(p, BUFFER_OFFSET, buffer),
     ensures *r == buffer.value(),
 {
     ptr_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *const Buffer, Tracked(buffer))
+}
+
+/// # Safety
+/// Borrow the initialized flags word and, if it permits writing, the initialized
+/// buffer metadata of a live stream. Neither borrowed field changes during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __freading(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>,
+    Tracked(buffer): Tracked<Option<&PointsTo<Buffer>>>) -> (r: i32)
+    requires
+        field_at(p, FLAG_OFFSET, flags),
+        flags.value() & NO_WRITE == 0 ==> buffer is Some && field_at(p, BUFFER_OFFSET, buffer->0),
+    ensures
+        r == if flags.value() & NO_WRITE != 0 || buffer->0.value()@.reading { 1i32 } else { 0i32 },
+{
+    let reading = if read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_WRITE != 0u32 {
+        true
+    } else {
+        let tracked field = buffer.tracked_unwrap();
+        borrow_buffer(p, Tracked(field)).reading()
+    };
+    reading as i32
 }
 
 /// # Safety
@@ -122,6 +140,7 @@ unsafe extern "C" fn __freadahead(p: *const u8, Tracked(buffer): Tracked<&Points
 }
 }
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Tracked<Option<&PointsTo<Buffer>>>>() == 0);
 
 /// The unread bytes in the buffer, valid until the next operation. `size` is
 /// left alone if there are none.
