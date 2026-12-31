@@ -314,11 +314,11 @@ units = {
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
     ("base", "errno"): 1,
-    ("sem", "standalone"): 3, ("lock", "proof"): 2, ("lock", "sleeping"): 1, ("wait", "standalone"): 6, ("lock", "vm"): 1, ("lock", "seen"): 1,
+    ("sem", "standalone"): 3, ("lock", "proof"): 1, ("lock", "sleeping"): 2, ("wait", "standalone"): 6, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("thread", "rwlock"): 2,
     ("stdio", "stream_lock"): 1, ("thread_sync_extra", "standalone"): 5,
     ("base", "heap"): 1, ("regex", "chars"): 1, ("regex", "object"): 4, ("regex", "room"): 1,
-    ("alloc", "allocator"): 1, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
+    ("alloc", "allocator"): 1, ("iconv", "standalone"): 1, ("alloc", "block"): 1, ("alloc", "guarded"): 3, ("alloc", "memory"): 1, ("alloc", "pool"): 1, ("env", "decisions"): 3,
     ("stdio", "buffer"): 2, ("base", "caller"): 7, ("base", "auxv"): 2, ("base", "environment"): 2, ("scan", "text"): 2, ("bytes", "dup"): 1,
     ("stdio", "memstream"): 1, ("stdio", "sink"): 2, ("stdio", "reads"): 1, ("stdio", "narrow_wide"): 2, ("stdio", "wide_print"): 2,
     ("cat", "standalone"): 2, ("accounts", "records"): 1,
@@ -340,8 +340,8 @@ trust = {
     # `Queue` is the kernel's list of the threads that sleep on it.
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
     ("lock", "word"): {"exchange", "exchange_weak", "swap", "recalled", "Permission"},
-    ("lock", "proof"): {"live_signed", "live_marked"},
-    ("lock", "sleeping"): {"pause"},
+    ("lock", "proof"): {"live_marked"},
+    ("lock", "sleeping"): {"pause", "live_signed"},
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.
     ("base", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
@@ -368,7 +368,7 @@ trust = {
     # the state in `guarded.rs` behind its lock, `Drawer` and `Berth`.
     ("alloc", "allocator"): {"Drawer", "empty", "take", "put"},
     ("alloc", "block"): {"remap"},
-    ("alloc", "guarded"): {"Cell", "new", "open"},
+    ("alloc", "guarded"): {"Cell", "new", "borrow", "join"},
     ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
     ("alloc", "pool"): {"new", "address", "Berth", "look", "fill", "task"},
     # A live condition of the C caller, whose promise is used up for the right to use it until the wait lets the mutex go.
@@ -517,7 +517,9 @@ trust = {
 LOCKS = (
     "locked::Held::leave locked::Held::state_mut locked::Locked::enter locked::Locked::enter_leaf locked::Locked::if_alone "
     "threads::Mode::sample threads::Mode::threaded seen::bare "
+    "pocket::Pocket::new pocket::Pocket::take pocket::Pocket::put "
     "seen::everywhere sleeping::Lock::acquire sleeping::Lock::release sleeping::Lock::try_acquire sleeping::attempt "
+    "sleeping::Lock::with_storage sleeping::Key::take_storage sleeping::Key::put_storage "
     "sleeping::for_all_threads sleeping::give_back sleeping::on_return sleeping::on_sleep sleeping::park "
     "sleeping::proof::arrive sleeping::proof::arrive_in_crowd "
     "sleeping::proof::crowd::follow_crowd sleeping::proof::crowd::on_announce "
@@ -618,7 +620,7 @@ crate_words = {
     "velc-alloc/src/allocator.rs": {"unsafe": 28, "extern": 12, "verifier::external_body": 4, "uninterp": 1, "assume_new": 1,
                                     "verifier::assume_unsupported_attributes": 4, "export_name": 10, "link_section": 1},
     "velc-alloc/src/block.rs": {"verifier::external_body": 1, "unsafe": 1, "asm!": 1, "assume_new": 1},  # mremap
-    "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 3, "uninterp": 1},  # the state behind a lock
+    "velc-alloc/src/guarded.rs": {"unsafe": 6, "extern": 1, "verifier::external_body": 4, "verifier::type_invariant": 1, "uninterp": 2, "assume_new": 3},
     "velc-alloc/src/lib.rs": {"global_asm!": 1, "unsafe": 1, "extern": 1, "link_name": 3},  # includes test-only realloc
     # the memory of a mapping, the two calls for it, and two instructions that fill and copy
     "velc-alloc/src/memory.rs": {"verifier::external_body": 5, "uninterp": 2, "unsafe": 4, "asm!": 2, "assume_new": 1},
@@ -634,11 +636,12 @@ crate_words = {
     # the state behind a lock
     "velc-lock/src/locked.rs": {"verifier::external_body": 4, "verifier::reject_recursive_types": 4, "verifier::type_invariant": 1, "unsafe": 10},
     # the one state of a word that is a lock
-    "velc-lock/src/proof.rs": {"verifier::external_body": 2, "assume_new": 2},
+    "velc-lock/src/pocket.rs": {"verifier::reject_recursive_types": 1},
+    "velc-lock/src/proof.rs": {"verifier::external_body": 1, "assume_new": 1},
     # what a thread has seen, the thread itself, and the atomic operations that say so
     "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 6, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
     # a pause, the futex call, and a lock that stays closed beyond a call
-    "velc-lock/src/sleeping.rs": {"verifier::external_body": 1, "verifier::exec_allows_no_decreases_clause": 1, "unsafe": 4, "assume_new": 1, "asm!": 2},
+    "velc-lock/src/sleeping.rs": {"verifier::external_body": 2, "verifier::exec_allows_no_decreases_clause": 1, "unsafe": 4, "assume_new": 2, "asm!": 2},
     # the list of the threads, their number and the mode, which no proof has
     "velc-lock/src/threads.rs": {"unsafe": 8},
     # the two words and the futex call
@@ -707,7 +710,8 @@ PLAIN_ATTR = SETTERS + " " + GETTERS + " pthread_rwlockattr_init"
 ATTR_ENTRIES = PLAIN_ATTR + " pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init"
 ENTRIES = "complex::crealf complex::creal complex::cimagf complex::cimag fcntl::__velc_open_plain fcntl::__velc_open_plain::as_agreed errno::__errno_location errno::__errno_location::as_agreed pthread::pthread_rwlockattr_destroy pthread::pthread_rwlock_destroy setjmp::__sigsetjmp_tail setjmp::longjmp signal::__libc_current_sigrtmin signal::__libc_current_sigrtmax pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
 ENTRIES += " math::nan math::nanf" + "".join(f" pthread::{name}" for name in ATTR_ENTRIES.split())
-ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::contended usable::lookup memory::Bytes::split "
+ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::Guarded::new guarded::Guarded::open "
+         "guarded::contended usable::lookup memory::Bytes::split "
          "memory::Bytes::join memory::Bytes::apart memory::Bytes::into_header memory::Bytes::of_header memory::Bytes::into_value "
          "block::Block::class block::Block::whole block::apart block::header_of block::describe block::owner block::carve block::hand_out "
          "allocator::eight allocator::row allocator::obtain allocator::allocate allocator::allocate_zeroed allocator::retire allocator::block_for allocator::zeros "
@@ -811,6 +815,7 @@ makers = {
     "velc-stdio/src/streams.rs": {"comer": 1, "reopen": 1},
     "velc-thread/src/rwlock.rs": {"kernel_calls": 1},
     "velc-sysadmin/src/standalone.rs": {"from_word": 1},
+    "velc-textdomain/src/standalone.rs": {"from_word": 1},
     "velc-thread_unit/src/standalone.rs": {"comer": 2, "from_word": 2},
     "velc-thread_meta/src/standalone.rs": {"from_word": 1},
     "velc-thread_sync_extra/src/standalone.rs": {"comer": 4, "recalled": 1, "kernel_calls": 1},

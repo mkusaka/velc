@@ -142,7 +142,7 @@ state for which the invariant does not hold.
 | unit | proved for every interleaving | not proved |
 |---|---|---|
 | `sem` | every change of the semaphore is a step of the model below, and the futex calls are part of that; tokens are neither made nor lost; a wait that returns 0 took one and a post that returns 0 added one; a sleeping thread beside a token always has a wakeup or a woken thread on its way; the count of waiters is exact modulo 2^32, whatever ends a wait; `sem_getvalue` stores a value that the semaphore had | that the calls end; `errno` |
-| `velc-lock`, the lock inside 14 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads; who releases the lock has the key that it got with it | what the lock protects; that the calls end |
+| `velc-lock`, the lock inside 14 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads; who releases the lock has the key that it got with it | the contents of protected memory; that the calls end |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
 | `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
@@ -151,6 +151,7 @@ state for which the invariant does not hold.
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
 | `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them; under continuous demand and P7, some reader or writer gets in | individual admission: a writer may wait forever while overlapping readers keep the lock nonempty, as with musl 1.2.6 |
 | `velc-lock`, VM gate | the history records pin counts, futex sleeps and wakes, wake obligations, and successful observations; after new pins stop under P8, a demand episode reaches a successful observation, which can be of an earlier zero | per-caller termination under contention or completion of the subsequent mapping syscall; overlapping pins can delay the wait forever, as with musl 1.2.6 |
+| `velc-alloc`, class cell | the owning slot checks out the typed class cell right, returns the final value before unlock, and passes the slot through the release and next acquire | the live invariant's binding to the initially full slot (C1), the raw cell bridge (A3), and the fork close/reopen boundary (C9); `Drawer` and `Berth` have separate publication assumptions |
 
 `verification/liveness.py` checks progress theorems in the models
 `sem`, `lock`, `crowd`, `mutex`, `door`, `once`, `rwlock`, `vm` and `barrier_round`, with the
@@ -173,7 +174,8 @@ whose meaning is argued by hand, the count of a mutex, is explained in
 
 `verification/orders.py` tests that argument, and that an owner sees what the
 last one wrote. The proof of private conditions takes the latter for granted (M3
-in the list), the others do not say it. It runs the shipped functions with
+in the list). The allocator's class lock checks the handoff through its slot;
+the other lock proofs do not claim it. The search runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The
@@ -201,8 +203,9 @@ which they went in ([details](../crates/velc-stdio/README.md#what-is-proved)).
 The allocator owns the permissions for every byte that the kernel gave it. A
 block takes its part of them along to the C caller, who brings them back with
 `free` or `realloc`. So a block lies in its mapping, is aligned and long enough
-and shares no byte with another one, for every order of calls. That the lock of a
-class gives the right to its state is stated, not proved
+and shares no byte with another one, for every order of calls. The lock of a
+class passes the right to its state through a checked slot handoff; the raw
+bridge from the cell right to a reference remains trusted
 ([details](../crates/velc-alloc/README.md#memory)).
 
 ## Calls between units

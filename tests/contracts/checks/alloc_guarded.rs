@@ -8,8 +8,15 @@ check!(guarded_state, 2000, |d| {
     for _ in 0..d.size(1, 3) {
         let Some(key) = g.locked.try_acquire() else { return Outcome::Bad(line!()) };
         ensure!(g.locked.try_acquire().is_none());
-        let hold = g.open(key);
+        let raw = d.bool();
+        let hold = if raw { g.borrow(key, tracked()) } else { g.open(key) };
         ensure!(ptr::from_ref(&*hold.state) == g.state.0.get().cast_const());
-        g.leave(hold);
+        if raw {
+            let (key, _) = g.join(hold);
+            g.locked.release(key);
+        } else {
+            g.leave(hold);
+        }
+        ensure!(!g.locked.held());
     }
 });

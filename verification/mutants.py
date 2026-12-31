@@ -154,6 +154,16 @@ ROWS = [
     requires t.read() == Some(Write { index: right.write().index + 1, ..right.write() }),
 { t.open(right); }"""),
     ("velc-lock", "view.rs", None, "", "proof fn shared_receipt() { crate::seen::everywhere::<Transfer<()>>(); }"),
+    ("velc-alloc", "guarded.rs", "leave",
+     "        key.put_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()), Tracked(ticket));\n", ""),
+    ("velc-lock", "pocket.rs", None, "", """proof fn take_twice<R>(tracked p: &Pocket<R>, tracked permit: &mut GhostVar<bool>,
+    tracked first: OpenInvariantCredit, tracked second: OpenInvariantCredit)
+    requires old(permit).id() == p.pocket_name(), old(permit)@,
+    opens_invariants [p.namespace()],
+{
+    let tracked _one = p.take(permit, first);
+    let tracked _two = p.take(permit, second);
+}"""),
     # A thread forgets that it has to wake another one, or that it was woken.
     ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", "Tracked(no_share(inv.constant().lock.book))"),
     ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().lock.book); }"),

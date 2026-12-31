@@ -11,6 +11,7 @@
 //! has to show the `Key` that it got with it. The key includes the storage slot
 //! received from the preceding release (or from initialization).
 #![allow(dead_code)]
+use crate::pocket::{Pocket, Ticket as StorageTicket};
 use core::mem::ManuallyDrop;
 use core::sync::atomic::{AtomicI32, Ordering};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
@@ -22,7 +23,9 @@ pub mod proof;
 use proof::view::Transfer;
 use proof::{word::signed, *};
 #[cfg(verus_keep_ghost)]
-use vstd::invariant::InvariantPredicate;
+use vstd::{invariant::InvariantPredicate, resource::Loc as SlotId};
+#[cfg(not(verus_keep_ghost))]
+struct SlotId;
 
 kernel_calls! {
     signed, AtomicI32, i32;
@@ -198,8 +201,17 @@ fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(held): Track
 
 /// The lock, for code whose proofs do not know its ghost state. What a thread
 /// owes at the end of each call is asserted there.
-#[repr(transparent)]
-pub struct Lock(AtomicI32);
+#[repr(C)]
+pub struct Lock(AtomicI32, Ghost<Option<SlotId>>);
+
+/// The existing invariant of this live lock, now also naming its storage slot.
+#[verifier::external_body]
+#[inline(always)]
+fn live_signed(_lock: &Lock) -> (r: Tracked<&'static Signed>)
+    ensures of_signed(&_lock.0, r@), _lock.storage_slot() is Some ==> r@.constant().slot == _lock.storage_slot()->0,
+{
+    Tracked::assume_new()
+}
 
 tracked struct Opened { inv: &'static Signed, share: Share, storage: Storage }
 
@@ -211,8 +223,34 @@ pub struct Key(Tracked<Opened>);
 impl Key {
     #[inline(always)]
     pub closed spec fn opens(self, lock: &Lock) -> bool {
-        of_signed(&lock.0, self.0@.inv) && signed_has(self.0@.share, self.0@.inv, owner())
-            && ready(self.0@.storage, self.0@.inv)
+        &&& of_signed(&lock.0, self.0@.inv) && signed_has(self.0@.share, self.0@.inv, owner())
+        &&& self.0@.storage.id() == self.0@.inv.constant().slot
+        &&& lock.storage_slot() is Some ==> self.0@.storage.id() == lock.storage_slot()->0
+    }
+
+    #[inline(always)]
+    pub closed spec fn slot_ready(self) -> bool { self.0@.storage@ }
+
+    #[inline(always)]
+    pub fn take_storage<R>(&mut self, Ghost(lock): Ghost<&Lock>, Tracked(pocket): Tracked<&Pocket<R>>)
+        -> (r: Tracked<StorageTicket<R>>)
+        requires old(self).opens(lock), old(self).slot_ready(), lock.storage_slot() == Some(pocket.pocket_name()),
+        ensures final(self).opens(lock), !final(self).slot_ready(),
+            r@.ticket_name() == pocket.pocket_name(), (pocket.pocket_rule())(r@.stored_right()),
+    {
+        let tracked credit = vstd::invariant::create_open_invariant_credit();
+        Tracked(pocket.take(&mut self.0.borrow_mut().storage, credit))
+    }
+
+    #[inline(always)]
+    pub fn put_storage<R>(&mut self, Ghost(lock): Ghost<&Lock>, Tracked(pocket): Tracked<&Pocket<R>>,
+        Tracked(ticket): Tracked<StorageTicket<R>>)
+        requires old(self).opens(lock), !old(self).slot_ready(), lock.storage_slot() == Some(pocket.pocket_name()),
+            ticket.ticket_name() == pocket.pocket_name(), (pocket.pocket_rule())(ticket.stored_right()),
+        ensures final(self).opens(lock), final(self).slot_ready(),
+    {
+        let tracked credit = vstd::invariant::create_open_invariant_credit();
+        proof { pocket.put(&mut self.0.borrow_mut().storage, ticket, credit); }
     }
 }
 
@@ -231,14 +269,25 @@ impl Lock {
     /// No `Default`: a static needs a constant, and nobody asks for the other.
     #[allow(clippy::new_without_default)]
     pub const fn new() -> Self {
-        Self(AtomicI32::new(FREE))
+        Self(AtomicI32::new(FREE), Ghost(None))
     }
 
     #[inline(always)]
-    pub fn try_acquire(&self) -> (r: Option<Key>)
-        ensures r matches Some(key) ==> key.opens(self),
+    pub const fn with_storage(Tracked(slot): Tracked<Storage>) -> (r: Self)
+        requires slot@,
+        ensures r.storage_slot() == Some(slot.id()),
     {
-        let Tracked(inv) = live_signed(&self.0);
+        Self(AtomicI32::new(FREE), Ghost(Some(slot.id())))
+    }
+
+    #[inline(always)]
+    pub closed spec fn storage_slot(self) -> Option<SlotId> { self.1@ }
+
+    #[inline(always)]
+    pub fn try_acquire(&self) -> (r: Option<Key>)
+        ensures r matches Some(key) ==> key.opens(self) && key.slot_ready(),
+    {
+        let Tracked(inv) = live_signed(self);
         let tracked share = no_share(inv.constant().lock.book);
         let ghost id = share.id();
         let (got, Tracked(result)) = attempt(&self.0, Tracked(inv), Tracked(share));
@@ -253,9 +302,9 @@ impl Lock {
 
     #[inline(always)]
     pub fn acquire(&self) -> (r: Key)
-        ensures r.opens(self),
+        ensures r.opens(self), r.slot_ready(),
     {
-        let Tracked(inv) = live_signed(&self.0);
+        let Tracked(inv) = live_signed(self);
         let tracked share = no_share(inv.constant().lock.book);
         let ghost id = share.id();
         let (got, Tracked(result)) = attempt(&self.0, Tracked(inv), Tracked(share));
@@ -271,7 +320,7 @@ impl Lock {
     /// which uses only the address.
     #[inline(always)]
     pub fn release(&self, key: Key)
-        requires key.opens(self),
+        requires key.opens(self), key.slot_ready(),
     {
         let Key(Tracked(opened)) = key;
         let tracked Opened { inv, share, storage } = opened;
@@ -283,11 +332,16 @@ impl Lock {
 
 }
 
+const _: () = {
+    assert!(size_of::<Lock>() == size_of::<AtomicI32>());
+    assert!(align_of::<Lock>() == align_of::<AtomicI32>());
+};
+
 impl Lock {
     /// The lock in a word that several components know by its address.
     #[inline(always)]
     pub fn from_word(word: &AtomicI32) -> &Self {
-        // SAFETY: the representation is transparent.
+        // SAFETY: the first field is the entire word and the ghost field is empty.
         unsafe { &*core::ptr::from_ref(word).cast::<Self>() }
     }
     /// Get the lock and keep it beyond this call, as before a fork.
