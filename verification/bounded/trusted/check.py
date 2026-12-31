@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
 import owners
+import stdio_arg_values
 import stdio_vectors
 
 # Each row binds the complete clauses to the generated Rust assertion. An
@@ -162,6 +163,7 @@ ROWS = {
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
     **stdio_vectors.ROWS,
+    **stdio_arg_values.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -396,7 +398,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=SUITES, default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "stdio-args"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -409,14 +411,15 @@ def main():
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
-    if args.suite in ("stdio", "owners"):
+    if args.suite in ("stdio", "stdio-args", "owners"):
         base, lock = out / "below/velc-base", out / "below/velc-lock"
         bounded.package(base, "velc_base", source(bounded.ROOT, "velc-base", "lib"), {}, vstd)
-        if args.suite == "stdio":
+        if args.suite != "owners":
             bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
-                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        rows = list(stdio_arg_values.ROWS) if args.suite == "stdio-args" else [
+            row for row in ROWS if row not in stdio_arg_values.ROWS and row != CSTR and row[0] in SUITES[args.suite]
+            and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
         if args.suite == "core":
