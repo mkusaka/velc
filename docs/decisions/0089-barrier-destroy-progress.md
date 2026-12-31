@@ -1,4 +1,6 @@
-# Barrier destruction: follow the leaving futex to the destroyer's read
+# 0089: Barrier destruction: follow the leaving futex to the destroyer's read
+
+**2026-12-31 · Adopted**
 
 A destroyer can leave its futex queue after a signal. If it stays in the
 queue after the count drains, it needs a wake. Once out, it still needs
