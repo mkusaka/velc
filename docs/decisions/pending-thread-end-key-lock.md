@@ -3,7 +3,6 @@
 Date: 2026-12-31. State: adopted.
 
 ## What failed
-
 One run of `tests/aarch64/gaps/forks.c` on AArch64 (run 52959639097) printed
 `all: hung 0 failed 2 enough 1` where musl has `failed 0`; a repeat passed. The
 test did not say what had failed. It now prints the errno of a fork, or the signal,
@@ -24,8 +23,8 @@ threads and one reached 6000 and its alarm; musl had at most 29. The run of
 At its end a thread went through the 128 keys and took the lock for each, also if it
 had never set a value. While one thread creates and deletes keys, the end of a thread
 therefore waited up to 128 times for a lock that the busy thread takes again at once.
-`aio_read` starts a detached thread for each request and does not wait for its end,
-so the threads that were ending piled up.
+`aio_read` starts a detached thread for each request and does not wait for its end, so
+they piled up.
 
 musl 1.2.6 (`__pthread_tsd_run_dtors`) looks at `tsd_used` first and takes no lock
 for a thread without values; otherwise it takes a read lock once in a round and again
