@@ -9204,6 +9204,14 @@
     "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
   },
   {
+    "symbols": ["__freadable"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadable", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
     "symbols": ["__fsetlocking"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
@@ -11331,7 +11339,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadable",
       "__freadahead",
       "__freading",
       "__freadptr",

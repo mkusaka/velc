@@ -2870,7 +2870,6 @@ crates/velc-stdio/src/stdio.rs:VaList::pointer:unsafe-block:c0228eb6e4	83b4702ba
 crates/velc-stdio/src/stdio_ext.rs:__fsetlocking:unchecked-attribute:76ad9e9a17	76ad9e9a17	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__freading:unsafe-block:6c5b7153c1	6556906105	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fwriting:unsafe-block:6c5b7153c1	dd2758936c	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/stdio_ext.rs:__freadable:unsafe-block:6c5b7153c1	cdbd1be86a	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fwritable:unsafe-block:6c5b7153c1	cf5ddb12a9	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__flbf:unsafe-block:6c5b7153c1	a24fbf8d84	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:__fbufsize:unsafe-block:6c5b7153c1	ab61a758a2	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
@@ -4622,3 +4621,5 @@ crates/velc-c/src/fenv.rs:fegetexceptflag:unsafe-block:9639d62d07	a668429b2e	D	b
 crates/velc-c/src/fenv.rs:fesetexceptflag:unsafe-block:82096445da	5cdd76525f	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/math.rs:significand:unsafe-block:9e7ae0f87b	735ed5d778	B	other: reading; no contract crosses a C symbol	none		high	reading	the ilogb function accepts every number; only its declaration makes the call unsafe
 crates/velc-c/src/math.rs:significandf:unsafe-block:2ff1cb4a9c	4e3c6d0212	B	other: reading; no contract crosses a C symbol	none		high	reading	the ilogb function accepts every number; only its declaration makes the call unsafe
+crates/velc-stdio/src/stdio_ext.rs:__freadable:unchecked-attribute:97c35a41a7	97c35a41a7	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/stdio_ext.rs:__freadable:unsafe-fn:3ed7426fdc	97c35a41a7	D	boundary: C caller; I29 of docs/assumptions.md	C caller		high	reading	loans only the initialized flags word of a live serialized stream

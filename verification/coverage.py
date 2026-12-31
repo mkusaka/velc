@@ -143,8 +143,9 @@ def validate(known):
                 module = "velc_wait::c11" if symbol == "mtx_init" else "velc_wait"
                 if f"{module}::{symbol}" in known:
                     direct.append(f"{module}::{symbol}")
-            if symbol == "__fsetlocking" and "velc_stdio::streams::stdio_ext::__fsetlocking" in known:
-                direct.append("velc_stdio::streams::stdio_ext::__fsetlocking")
+            stream_query = f"velc_stdio::streams::stdio_ext::{symbol}"
+            if symbol in ("__fsetlocking", "__freadable") and stream_query in known:
+                direct.append(stream_query)
             if symbol == "localeconv" and "velc_mb::multibyte::locale_ext::localeconv" in known:
                 direct.append("velc_mb::multibyte::locale_ext::localeconv")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
@@ -177,6 +178,7 @@ def main():
                            ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
                            ("velc_stdio::streams::stdio_ext", "__fsetlocking"),
+                           ("velc_stdio::streams::stdio_ext", "__freadable"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
                            ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
