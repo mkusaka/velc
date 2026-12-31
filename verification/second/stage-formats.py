@@ -104,7 +104,9 @@ def checked_item(marker):
         if item.count(read) != 1:
             raise SystemExit('special marker read anchor changed')
         item = item.replace(read, 'prusti_contracts::prusti_assert!(!begins(p, i) || '
-                                  'matches!(p.get(i + 1), Some(_)));' + read)
+                                  'matches!(p.get(i + 1), Some(_)));' + read +
+                                  'prusti_contracts::prusti_assert!(i < p.len() && p.len()-i >= 2);'
+                                  'prusti_contracts::prusti_assert!(kind == p[i+1]);')
         for anchor, fact in (
             ("if p.get(i) != Some(&b'[') {", '!begins(p, i)'),
             ("if !matches!(kind, b':' | b'.' | b'=') {", '!begins(p, i)'),
@@ -118,8 +120,7 @@ def checked_item(marker):
             end = anchor.index('{') + 1
             checks = ''
             if anchor.startswith('} else'):
-                checks = ('prusti_contracts::prusti_assert!(i < p.len() && p.len()-i >= 2 && kind == p[i+1]);'
-                          'prusti_contracts::prusti_assert!(forall(|q: usize| start <= q && q < p.len() '
+                checks = ('prusti_contracts::prusti_assert!(forall(|q: usize| start <= q && q < p.len() '
                           "&& p.len()-q >= 2 ==> !(p[q] == kind && p[q+1] == b']')));")
             item = item.replace(anchor, anchor[:end] + checks + f'prusti_contracts::prusti_assert!({fact});' + anchor[end:])
     return item
