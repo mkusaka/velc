@@ -72,6 +72,7 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
 }"""
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("stdio", "stdio_ext.rs", "__fbufsize", ".capacity()", ".pending()"),
     ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
     ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",

@@ -6,6 +6,7 @@ use vstd::raw_ptr::{PointsTo, ptr_ref};
 verus! {
 const FLAG_OFFSET: usize = 16;
 const LINE_OFFSET: usize = 36;
+const BUFFER_OFFSET: usize = 40;
 const NO_READ: u32 = 4;
 const NO_WRITE: u32 = 8;
 
@@ -25,6 +26,7 @@ fn read_field<T: Copy>(p: *const u8, off: usize, Tracked(field): Tracked<&Points
 const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
 const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR);
 const _: () = assert!(LINE_OFFSET == core::mem::offset_of!(File, line_byte));
+const _: () = assert!(BUFFER_OFFSET == core::mem::offset_of!(File, buffer));
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 
@@ -74,11 +76,29 @@ unsafe extern "C" fn __flbf(p: *const u8, Tracked(line): Tracked<&PointsTo<i32>>
 {
     (read_field::<i32>(p, LINE_OFFSET, Tracked(line)) >= 0i32) as i32
 }
+
+#[inline(always)]
+fn borrow_buffer<'a>(p: *const u8, Tracked(buffer): Tracked<&'a PointsTo<Buffer>>) -> (r: &'a Buffer)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures *r == buffer.value(),
+{
+    ptr_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *const Buffer, Tracked(buffer))
 }
+
+/// # Safety
+/// Borrow the initialized buffer metadata of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fbufsize(p: *const c_void) -> usize {
-    unsafe { file(p) }.capacity()
+unsafe extern "C" fn __fbufsize(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: usize)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures r == buffer.value()@.capacity,
+{
+    borrow_buffer(p, Tracked(buffer)).capacity()
 }
+}
+const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
+
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __fpending(p: *const c_void) -> usize {
     unsafe { file(p) }.pending()
