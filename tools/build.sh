@@ -6,6 +6,7 @@ cd "$ROOT"
 review_start=$(sha256sum verification/reviewed.json | cut -d" " -f1)
 python3 verification/boundary.py
 python3 verification/static.py --makers
+python3 -B verification/real-math/sources.py
 test "$(uname -sm)" = 'Linux x86_64'
 # A matrix invocation has a private, freshly verified staging tree. sse2 and avx2
 # change only the PIC core, direct only the allocator. Reuse the other objects within

@@ -10,6 +10,8 @@ from pathlib import Path
 from runpy import run_path
 import time
 
+from sources import reviewed
+
 DOWN = Context(prec=48, rounding=ROUND_FLOOR)
 UP = Context(prec=48, rounding=ROUND_CEILING)
 NEAR = Context(prec=48, rounding=ROUND_HALF_EVEN)
@@ -90,14 +92,8 @@ BERNOULLI = [Q(1,12), Q(-1,360), Q(1,1260), Q(-1,1680), Q(1,1188), Q(-691,360360
 TAIL = Q(1, 156 * 9**13)
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = run_path(str(ROOT / 'verification/real-math/kernel-roundoff.py'))
-RAW = {f: (ROOT / 'crates' / ('velc-' + f)).read_bytes() for f in GRAPH['SOURCES']}
-for filename, blob in RAW.items():
-    if sha256(blob).hexdigest() != GRAPH['SOURCES'][filename]:
-        raise SystemExit(f'source drift: {filename}')
-gamma = RAW['gamma/src/standalone.rs']
-if sha256(gamma).hexdigest() != '3fb81264c4bf307cda94f11c15154e9ec091d7b9964e5d5ff88fa9d917222d64':
-    raise SystemExit('review the ideal Lanczos formula after gamma source drift')
-GAMMA = gamma.decode()
+SOURCE = {f: reviewed(f) for f in GRAPH['SOURCES']}
+GAMMA = SOURCE['gamma/src/standalone.rs']
 
 
 def constants(begin, end, names):
@@ -110,7 +106,7 @@ B = constants('const DEN:', '];', [f'b{j}' for j in range(13)])
 G, = constants('const GMHALF: f64 =', ';', ['g'])
 DOMAIN = 'x in [1,2]'
 DAG = 'e80e518e8433da60f4d11f894e576c371561ac2eb6c6a8ae60004f0ae3758a9f'
-(_, _, domain, power, code), = (m for m in GRAPH['models']({f: v.decode() for f,v in RAW.items()})
+(_, _, domain, power, code), = (m for m in GRAPH['models'](SOURCE)
                                if m[0] == 'tgamma-Lanczos-rational')
 if domain != DOMAIN or sha256(code.encode()).hexdigest() != DAG:
     raise SystemExit('review the analytic certificate after Lanczos DAG drift')

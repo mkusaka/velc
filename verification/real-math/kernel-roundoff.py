@@ -15,19 +15,14 @@ import subprocess
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[2]
+from sources import reviewed
+
 GAPPA_PACKAGE = "gappa_1.4.1-1_arm64.deb"
 GAPPA_SHA256 = "e42d37d450f8b51cec8c586c18b765ae4fd0ecd18383a989d0ee979f5a76e73e"
-SOURCES = {
-    "math/src/logbase.rs": "83b048090718b093726712d7dfb38ccebf26642bbac7cebde2a832334d966c8c",
-    "math/src/logbase/table.rs": "cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c",
-    "math/src/exp.rs": "1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205",
-    "math/src/hyper.rs": "b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226",
-    "math/src/trig.rs": "91f10acb4cbe1f11ecca30848456ad94a3c977a9c14f3f62a2bda5984c56346a",
-    "c/src/math.rs": "f6ab9c71d86f88a0cda3123bfffc26290265afe01b250d3b3cb14d508d054319",
-    "erf/src/standalone.rs": "6780372bee27e63e1dbd6ec94d0614268fa78b00e5f01697273ebab32a0d101f",
-    "gamma/src/standalone.rs": "3fb81264c4bf307cda94f11c15154e9ec091d7b9964e5d5ff88fa9d917222d64",
-}
+SOURCES = (
+    "math/src/logbase.rs", "math/src/logbase/table.rs", "math/src/exp.rs", "math/src/hyper.rs",
+    "math/src/trig.rs", "c/src/math.rs", "erf/src/standalone.rs", "gamma/src/standalone.rs",
+)
 
 
 def constants(text, begin, end, names):
@@ -139,19 +134,14 @@ def main():
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine() != "aarch64":
         parser.error("the pinned Gappa package requires native AArch64 Linux")
-    src = {}
-    for file, digest in SOURCES.items():
-        raw = (ROOT / "crates" / ("velc-" + file)).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != digest:
-            raise SystemExit(f"review the model after a change to {file}")
-        src[file] = raw.decode()
+    src = {file: reviewed(file) for file in SOURCES}
     trials = list(models(src))
     if args.cosh_input:
         from cosh_input import model
         if not any((name, pre, power) == ("cosh-expm1-combine", "x in [0,1]", 47)
                    for name, _, pre, power, _ in trials):
             raise SystemExit("cosh combine no longer supplies the required domain and bound")
-        trials.append(model(ROOT))
+        trials.append(model())
     args.out.mkdir(parents=True, exist_ok=True)
     failures = 0
     with tempfile.TemporaryDirectory(prefix="gappa-pinned-") as tmp:

@@ -1,17 +1,11 @@
 """Bound the direct binary64 expm1 branch on 2^-26 <= x <= 1/4."""
 from fractions import Fraction as Q
-import hashlib
 from math import factorial
 import re
 import struct
 
+from sources import reviewed
 
-HASHES = {
-    'math/src/near.rs': 'abe2f01e568b1ea8714412913212e834eaaee933d4c945f9f27bfd25a92a2524',
-    'math/src/hyper.rs': 'b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226',
-    'base/src/arch/fp.rs': 'f221e4d396da6401806f3d2645746ab10f355a62319b2849d0b10c6efd16dab8',
-    'c/src/math.rs': 'f6ab9c71d86f88a0cda3123bfffc26290265afe01b250d3b3cb14d508d054319',
-}
 LOW, HIGH = Q(1, 2**26), Q(1, 4)
 IDEAL, ROUNDING, COMBINE = Q(1, 2**60), Q(1, 2**53), Q(1, 2**47)
 
@@ -38,14 +32,10 @@ def residual(coeff):
     return envelope, at_end
 
 
-def model(root):
-    for name, digest in HASHES.items():
-        path = root / 'crates' / ('velc-' + name)
-        raw = path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != digest:
-            raise SystemExit(f'review the cosh composition after a change to {name}')
-        if name == 'math/src/near.rs':
-            source = raw.decode().split('pub extern "C" fn expm1(', 1)[1]
+def model():
+    # The composition also relies on the callers and on the FP helpers of these files.
+    near, *_ = map(reviewed, ('math/src/near.rs', 'math/src/hyper.rs', 'base/src/arch/fp.rs', 'c/src/math.rs'))
+    source = near.split('pub extern "C" fn expm1(', 1)[1]
     literals = re.findall(r'0x([0-9a-f]{16})\b', source.split('let r1 = a(', 1)[1].split('let t =', 1)[0])
     if len(literals) != 5:
         raise SystemExit('unexpected expm1 polynomial')

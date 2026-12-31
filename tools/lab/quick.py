@@ -15,6 +15,7 @@ def change(text, old, new):
 build = pathlib.Path("tools/build.sh").read_text()
 for old, new in (
         (r"python3 verification/boundary\.py\n", ""),
+        (r"python3 -B verification/real-math/sources\.py\n", ""),
         (r'verus --output-json.*runtime-verification\.json"\npython3 .*\nrustc', "rustc"),
         (r'-o "\$stage/runtime-rustc\.o"\ncmp "\$stage/runtime\.o" "\$stage/runtime-rustc\.o"', '-o "$stage/runtime.o"'),
         (r"    verus --output-json.*\n    python3 verification/check\.py.*\n", ""),
