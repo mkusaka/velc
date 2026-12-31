@@ -3593,7 +3593,9 @@ WHOLES = []
 # A wrong version can need a longer search than the right one until the failed
 # claim is found. A search that ends without an answer is still no refusal. The
 # right version keeps the limit of the ordinary proof.
-LONGER = ("--rlimit", "50")
+WRONG_LIMIT = 50
+LONGER = ("--rlimit", str(WRONG_LIMIT))
+Z3_COUNTS_PER_UNIT = 3_000_000  # RLIMIT_PER_SECOND_Z3 in the pinned Verus.
 LOCK, RIGHT = threading.Lock(), {}
 
 
@@ -3713,7 +3715,7 @@ def source_tree(cache, scratch, relative):
         tree.rename(saved)
 
 
-def check(row, command, below):
+def check(row, command, below, run_wrong=subprocess.run):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
     # A crate gets only what is below it.
@@ -3758,7 +3760,7 @@ def check(row, command, below):
         # counts; after anything else the whole unit decides.
         if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
             def alone(source, where, *more):
-                return subprocess.run(
+                return (run_wrong if more else subprocess.run)(
                     [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
@@ -3766,7 +3768,7 @@ def check(row, command, below):
                     and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
-        run = subprocess.run(
+        run = run_wrong(
             [*command, *LONGER, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
@@ -3796,6 +3798,31 @@ def check(row, command, below):
         elif not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
             return label, f"rejected elsewhere: {places or run.stderr[:300]}"
     return label, None
+
+
+def refusal_margin(runs):
+    """Largest failed function's total, not a sum across functions or attempts."""
+    if any("resource limit (rlimit) exceeded" in run.stderr for run in runs):
+        return f"exhausted at {WRONG_LIMIT}", True
+    counts = []
+    for run in runs:
+        if not REJECTED.search(run.stderr):
+            continue
+        try:
+            modules = json.loads(run.stdout)["times-ms"]["smt"]["smt-run-module-times"]
+            failed = [f["rlimit"] for m in modules for f in m["function-breakdown"] if not f["success"]]
+        except (ValueError, KeyError, TypeError):
+            failed = []
+        if not failed or any(type(n) is not int or n < 0 for n in failed):
+            return "missing Z3 resource counts", True
+        counts.extend(failed)
+    if not counts:
+        if any(MOVED.search(run.stderr) for run in runs):
+            return "not SMT (ownership)", False
+        return "missing refusal diagnostics", True
+    peak = max(counts)
+    units = f"{peak / Z3_COUNTS_PER_UNIT:.7f}/{WRONG_LIMIT}"
+    return units, 2 * peak > WRONG_LIMIT * Z3_COUNTS_PER_UNIT
 
 
 def asked(units, rows):
@@ -3858,15 +3885,39 @@ def test():
     return bool(bad)
 
 
+def test_margin():
+    def attempt(*funcs, diagnostic="error: precondition not satisfied\n --> test.rs:12:"):
+        stats = {"function-breakdown": [{"rlimit": cost, "success": success} for cost, success in funcs]}
+        result = {"times-ms": {"smt": {"smt-run-module-times": [stats]}}}
+        return subprocess.CompletedProcess([], 1, json.dumps(result), diagnostic)
+
+    half = WRONG_LIMIT * Z3_COUNTS_PER_UNIT // 2
+    small = attempt((0, False))
+    cases = [
+        ([attempt((half, False), (half + 1, True)), small], ("25.0000000/50", False)),
+        ([small, attempt((half + 1, False))], ("25.0000003/50", True)),
+        ([attempt(diagnostic="error: function body check: resource limit (rlimit) exceeded"), small], ("exhausted at 50", True)),
+        ([attempt((None, False)), small], ("missing Z3 resource counts", True)),
+        ([attempt(diagnostic="error[E0382]: use of moved value\n --> test.rs:12:")], ("not SMT (ownership)", False)),
+        ([attempt(diagnostic="error: unrelated failure")], ("missing refusal diagnostics", True)),
+    ]
+    for runs, expected in cases:
+        if (got := refusal_margin(runs)) != expected:
+            raise SystemExit(f"margin: {got}, expected {expected}")
+    print(f"{len(cases)} refusal margin checks")
+    return False
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
     cli.add_argument("--jobs", type=int, default=min(8, len(os.sched_getaffinity(0))) if hasattr(os, 'sched_getaffinity') else 4)
     cli.add_argument("units", nargs="*", help="only these; MUTANTS=K/N selects part K of N balanced by function")
-    cli.add_argument("--test", action="store_true", help="only try which names of units are refused")
+    cli.add_argument("--margin", action="store_true", help="measure each refusal; fail above half the Verus resource limit or without a reliable count")
+    cli.add_argument("--test", action="store_true", help="run the runner's self-checks without Verus")
     args = cli.parse_args()
     if args.test:
-        return test()
+        return test() or test_margin()
     rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
     command = [str(verus / "verus")]
@@ -3880,16 +3931,35 @@ def main():
     turn = collections.Counter()
     turns = [turn.update([group(r)]) or turn[group(r)] for r in rows]
     rows = [r for _, r in sorted(zip(turns, rows), key=lambda pair: pair[0])]
-    failed = 0
+    def measured(row):
+        if not args.margin:
+            return (*check(row, command, below), None)
+        runs = []
+
+        def timed(cmd, **kwargs):
+            result = subprocess.run([cmd[0], "--time-expanded", *cmd[1:]], **kwargs)
+            runs.append(result)
+            return result
+
+        label, problem = check(row, command, below, timed)
+        return label, problem, refusal_margin(runs) if runs else None
+
+    failed = margin_failed = 0
     with tempfile.TemporaryDirectory(prefix="crates-") as made, futures.ThreadPoolExecutor(args.jobs) as pool:
         below = crates.made(ROOT, made, verus, plain=False)
-        for label, problem in pool.map(lambda r: check(r, command, below), rows):
+        for label, problem, margin in pool.map(measured, rows):
             if problem:
                 failed += 1
                 print(f"FAIL {label}\n     {problem}")
+            if margin is not None:
+                units, over = margin
+                margin_failed += over
+                print(f"{'FAIL margin' if over else 'MARGIN'} {units} {label}")
     print(f"{len(WHOLES)} of them took the whole unit; {sum(v[1] is True for v in RIGHT.values())} of {len(RIGHT)} functions pass alone as they are")
     print(f"{len(rows) - failed} of {len(rows)} wrong versions rejected in the changed function")
-    return bool(failed) or not rows
+    if args.margin:
+        print(f"{margin_failed} over half the resource limit or without a reliable margin")
+    return bool(failed or margin_failed) or not rows
 
 
 if __name__ == "__main__":
