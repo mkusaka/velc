@@ -127,6 +127,7 @@ pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, tracked c
         GateRule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.lock.book, shared::owner()), out.1.wf(k),
         final(s).lock.calls.trace.now().admitted.contains(call.key()),
 {
+    hide(super::proof::history::history);
     let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock, Some(call)) }
         else { shared::on_claim(&mut s.lock, share, k.lock, before.lock, Some(call)) };
     (share, s.content.tracked_take())

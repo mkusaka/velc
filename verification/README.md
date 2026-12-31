@@ -170,9 +170,11 @@ beginnings of its runs. The progress itself is a theorem about the model. The
 library is a tool of the proof and is not part of any shipped object. Under
 P12 a sealed private-condition door eventually gives its stack loan back,
 for any number of outstanding parts. The model distinguishes a futex wake
-from return out of the kernel. This is not a theorem that an unselected
-waiter gets a signal, that `notify` and its leavers make progress end to
-end, or that the waiter reacquires its application mutex.
+from return out of the kernel. Once a notification has fixed its selection
+and sealed or reclaimed the count, the composed model reaches reclamation
+of that count and of every selected waiter's ready door. The selected
+doors need fairness only after the count is reclaimed. This does not prove
+selection of an unselected waiter or reacquisition of its application mutex.
 
 [The list of assumptions](../docs/assumptions.md) says what is taken for granted
 about futexes, scheduling, signals and memory, where, and which test covers it.

@@ -90,7 +90,9 @@ pub(super) struct Entrance<'a> {
     pub gate: &'a AtomicU32,
     pub inv: Tracked<&'static Gate>,
     pub id: Ghost<int>,
+    #[allow(dead_code)] // Only the proof reads it.
     pub call: Ghost<nat>,
+    #[allow(dead_code)] // Only the proof reads it.
     pub ticket: Tracked<&'a mut Option<CallSeat>>,
     /// Here and not in `Kept`: with another type there rustc makes other code for a wait.
     #[allow(dead_code)] // Only the proof reads it.
