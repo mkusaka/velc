@@ -145,6 +145,11 @@ def validate(known):
                     direct.append(f"{module}::{symbol}")
             if symbol == "grantpt" and "velc_termios::grantpt" in known:
                 direct.append("velc_termios::grantpt")
+            stream_query = f"velc_stdio::streams::stdio_ext::{symbol}"
+            if symbol in ("__fsetlocking", "__freadable") and stream_query in known:
+                direct.append(stream_query)
+            if symbol == "localeconv" and "velc_mb::multibyte::locale_ext::localeconv" in known:
+                direct.append("velc_mb::multibyte::locale_ext::localeconv")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             # The byte entries themselves; their other names are aliases in the ELF.
@@ -172,7 +177,10 @@ def main():
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
                            ("velc_aio", "aio_error"), ("velc_aio", "aio_return"), ("velc_termios", "grantpt"),
+                           ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
+                           ("velc_stdio::streams::stdio_ext", "__fsetlocking"),
+                           ("velc_stdio::streams::stdio_ext", "__freadable"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
                            ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch")):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")

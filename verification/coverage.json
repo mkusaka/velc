@@ -4041,8 +4041,15 @@
     "remaining": "Verify complete table contents, references and lifetimes."
   },
   {
+    "symbols": ["localeconv"],
+    "classification": "checked-logic",
+    "anchors": ["mb::multibyte::locale_ext::localeconv"],
+    "property": "Returns a permanent initialized POSIX lconv record: decimal point dot followed by NUL, nine empty strings, and fourteen native CHAR_MAX bytes.",
+    "trust": "Native LP64 layout and thin-reference ABI; C callers do not modify the returned record or strings.",
+    "remaining": "No locale-dependent data beyond the built-in profile."
+  },
+  {
     "symbols": [
-      "localeconv",
       "duplocale",
       "__duplocale",
       "freelocale",
@@ -4683,19 +4690,20 @@
     "remaining": "Prove pointer projections and lifecycle of opaque action list."
   },
   {
-    "symbols": [
-      "rand",
-      "srand"
-    ],
+    "symbols": ["rand"],
     "classification": "checked-logic",
-    "anchors": [
-      "os::rng::initial",
-      "os::rng::advance",
-      "os::rng::output"
-    ],
-    "property": "Exact 32-bit reseed, 64-bit congruence and 31-bit extraction.",
-    "trust": "Rust atomic lowering and integrated linearization argument; no whole-function proof or concurrency theorem.",
-    "remaining": "Machine-check CAS linearizability and C-call memory model."
+    "anchors": ["c::stdlib::rand", "os::rng::rand", "os::rng::advance", "os::rng::output"],
+    "property": "Every returned value is in [0, RAND_MAX]. Both draw paths apply the proved 64-bit recurrence and 31-bit extraction to the state used for the accepted draw.",
+    "trust": "The Rust atomic interface and thread-mode snapshot; hardware supplies the observed state and compare-exchange result.",
+    "remaining": "No concurrent sequence, CAS linearizability, or retry termination proof."
+  },
+  {
+    "symbols": ["srand"],
+    "classification": "checked-logic",
+    "anchors": ["os::rng::initial"],
+    "property": "The reseed arithmetic is exact for every 32-bit seed.",
+    "trust": "The ordinary entry stores the computed seed through a native atomic.",
+    "remaining": "No proof of the published value across C calls or concurrent reseeds."
   },
   {
     "symbols": [
@@ -9201,15 +9209,30 @@
       "__fseterr",
       "__fpurge",
       "fpurge",
-      "__fsetlocking",
       "_flushlbf",
       "setlinebuf"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native buffer/status query, reset or dispatch. Intentionally no locking policy change for __fsetlocking, as pinned musl.",
+    "property": "Native buffer/status query, reset or dispatch.",
     "trust": "Caller supplies a live FILE and valid custom buffer when applicable; FILE locking, raw storage and native I/O.",
     "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
+  },
+  {
+    "symbols": ["__freadable"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadable", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
+    "symbols": ["__fsetlocking"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
+    "property": "Returns zero for every mode without accessing the stream, changing locking policy, or touching errno.",
+    "trust": "Native C ABI and pinned musl compatibility behavior.",
+    "remaining": "Does not implement a locking-policy query or transition."
   },
   {
     "symbols": [
@@ -11331,7 +11354,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadable",
       "__freadahead",
       "__freading",
       "__freadptr",
