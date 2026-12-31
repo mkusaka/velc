@@ -22,7 +22,7 @@ SOURCES = {
     "math/src/logbase.rs": "e0a31b7a6870a65acb8ac535ad7bd9080a9332f5aa00de93d47c7a7a76f51b86",
     "math/src/logbase/table.rs": "cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c",
     "math/src/exp.rs": "1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205",
-    "math/src/hyper.rs": "b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226",
+    "math/src/hyper.rs": "ce74e277fdff8a32ec213db5faadc84ca448d62574e4bb865acfc0672a4e0a3d",
     "math/src/trig.rs": "91f10acb4cbe1f11ecca30848456ad94a3c977a9c14f3f62a2bda5984c56346a",
     "c/src/math.rs": "f6ab9c71d86f88a0cda3123bfffc26290265afe01b250d3b3cb14d508d054319",
     "erf/src/standalone.rs": "6780372bee27e63e1dbd6ec94d0614268fa78b00e5f01697273ebab32a0d101f",
