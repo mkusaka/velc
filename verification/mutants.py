@@ -3515,6 +3515,10 @@ MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|013
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
 WHOLE = os.environ.get("MUTANTS_WHOLE") == "1"
 WHOLES = []
+# A wrong version can need a longer search than the right one until the failed
+# claim is found. A search that ends without an answer is still no refusal. The
+# right version keeps the limit of the ordinary proof.
+LONGER = ("--rlimit", "50")
 LOCK, RIGHT = threading.Lock(), {}
 
 
@@ -3668,17 +3672,17 @@ def check(row, command, below):
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.
         if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
-            def alone(source, where):
+            def alone(source, where, *more):
                 return subprocess.run(
-                    [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
+                    [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
-            if (refused(alone(root, scratch), path, row, first, last)
+            if (refused(alone(root, scratch, *LONGER), path, row, first, last)
                     and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
         run = subprocess.run(
-            [*command, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
+            [*command, *LONGER, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
@@ -3778,9 +3782,7 @@ def main():
         return test()
     rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
-    # A wrong version can need a longer search than the right one until the failed
-    # claim is found. A search that ends without an answer is still no refusal.
-    command = [str(verus / "verus"), "--rlimit", "50"]
+    command = [str(verus / "verus")]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
         if not 0 <= first < parts:
