@@ -1,5 +1,44 @@
 use super::*;
 
+#[repr(align(16))]
+struct AlignedEntries([Entry; 4]);
+
+static mut BASE: *mut Entry = core::ptr::null_mut();
+static mut FAIL: bool = false;
+static mut SEEN: (usize, usize) = (0, 0);
+
+unsafe extern "C" fn local_calloc(n: usize, width: usize) -> *mut c_void {
+    unsafe {
+        SEEN = (n, width);
+        if FAIL || n > 4 || width != 16 { return null_mut(); }
+        let base = BASE;
+        for i in 0..n {
+            base.add(i).write(Entry { key: null_mut(), data: null_mut() });
+        }
+        base.cast()
+    }
+}
+
+#[kani::proof]
+#[kani::stub(calloc, local_calloc)]
+#[kani::unwind(6)]
+fn check_zeroed() {
+    let mut byte = 0u8;
+    let marker = (&raw mut byte).cast::<c_char>();
+    let mut entries = AlignedEntries([Entry { key: marker, data: marker.cast() }; 4]);
+    let base = entries.0.as_mut_ptr();
+    let fail = kani::any();
+    let n = kani::any_where(|n: &usize| *n > 0 && *n <= 4);
+    let i = kani::any_where(|i: &usize| *i < entries.0.len());
+    unsafe { BASE = base; FAIL = fail; }
+    let expected = if fail { null_mut() } else { base };
+    let want = if !fail && i < n { null_mut() } else { marker };
+    let (r, _) = zeroed(n);
+    let seen = unsafe { SEEN };
+    let entry = entries.0[i];
+    ensures!(zeroed);
+}
+
 #[kani::proof]
 fn check_field() {
     let mut slot = core::mem::MaybeUninit::<Hdata>::uninit();

@@ -199,6 +199,8 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+CALLOC = ("velc-search", "table", "zeroed")
+CALLOC_LOOP = "for i in 0..n {"
 # The whole() clause refers to its erased Places, not a concrete input pointer.
 WHOLE = ("velc-stdio", "sink", "whole")
 CLOBBER = {
@@ -338,6 +340,8 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
         raise SystemExit("read_pair: the uninitialized-load control changed")
+    if fixture(*CALLOC[:2]).read_text().count(CALLOC_LOOP) != 1:
+        raise SystemExit("zeroed: short calloc model control changed")
     for unit, module in {(unit, module) for unit, module, _ in ROWS}:
         instrument(unit, module, fixture(unit, module).read_text())
     instrument(*CSTR[:2], CSTR_FIXTURE.read_text(), native=True)
@@ -383,7 +387,10 @@ def run(row, control, kani, vstd, out):
     file = source(place, unit, module)
     trial = fixture(unit, module)
     copied = place / trial.relative_to(bounded.ROOT)
-    copied.write_text(instrument(unit, module, trial.read_text()))
+    harness = instrument(unit, module, trial.read_text())
+    if row == CALLOC and control == "model-wrong":
+        harness = harness.replace(CALLOC_LOOP, "for i in 0..n.saturating_sub(1) {")
+    copied.write_text(harness)
     data = file.read_text()
     if control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS):
         start = declaration(data, row).end() - 1
@@ -512,7 +519,7 @@ def main():
                     and row != CSTR and row[0] in SUITES[args.suite] and (row[0] != "velc-mem" or x86)]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
-        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS]
+        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS or row == CALLOC]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
