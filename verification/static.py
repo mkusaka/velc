@@ -799,7 +799,7 @@ makers = {
     "velc-cat/src/gettext.rs": {"reopen": 1},
     "velc-dl/src/standalone.rs": {"claim": 1},
     "velc-linux/src/linux.rs": {"comer": 3},
-    "velc-lock/src/futex.rs": {"kernel_calls": 1},
+    "velc-lock/src/futex.rs": {"kernel_calls": 2},
     "velc-lock/src/locked.rs": {"reopen": 1},
     "velc-lock/src/proof.rs": {"kernel_calls": 1},
     "velc-lock/src/sleeping.rs": {"live_signed": 2, "kernel_calls": 1},
@@ -820,7 +820,8 @@ makers = {
     "velc-sysadmin/src/standalone.rs": {"from_word": 1},
     "velc-thread_unit/src/standalone.rs": {"comer": 2, "from_word": 2},
     "velc-thread_meta/src/standalone.rs": {"from_word": 1},
-    "velc-thread_sync_extra/src/standalone.rs": {"comer": 4, "recalled": 1, "kernel_calls": 1},
+    # The two destroy definitions are mutually exclusive under cfg.
+    "velc-thread_sync_extra/src/standalone.rs": {"comer": 5, "recalled": 1, "kernel_calls": 2},
     "velc-timezone/src/standalone.rs": {"reopen": 1},
     "velc-thread/src/keys.rs": {"reopen": 1},
     "velc-wait/src/cond.rs": {"recalled": 1, "kernel_calls": 2},
@@ -999,7 +1000,7 @@ def check_file(owner, path, prefix):
             "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
             "aio": "aio_error aio_return",
-            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):

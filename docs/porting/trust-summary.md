@@ -32,7 +32,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
 | **all** | 4736 | 285 | 385 | 5021 | 5121 |
 
-Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; test, unsafe-block: 8.
+Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; ghost, no-decreases: 1; ghost, unchecked-attribute: 1; ghost, unsafe-block: 2; ghost, unsafe-fn: 1; test, unsafe-block: 8.
 
 ## aarch64: unsafe blocks, functions, implementations and extern blocks
 
@@ -86,7 +86,7 @@ Classes of shipped unsafe code: 1715 by machine (98 of them unknown), 3641 by re
 
 No safety condition is written: unsafe-block 972, unsafe-extern 177, unsafe-fn 378, unsafe-impl 3.
 
-Every `unsafe` keyword in `crates/`: attribute 1584, function type 56, unsafe-block 3455, unsafe-extern 179, unsafe-fn 1770, unsafe-impl 10; 7054 in all.
+Every `unsafe` keyword in `crates/`: attribute 1585, function type 56, unsafe-block 3457, unsafe-extern 179, unsafe-fn 1771, unsafe-impl 10; 7058 in all.
 
 Rust files in no unit: none.
 

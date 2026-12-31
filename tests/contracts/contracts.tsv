@@ -168,7 +168,7 @@ crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers
 crates/velc-linux/src/path.rs:read_link	common	bd2ee30dc0b2	linux/path_calls	
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	1ab58970d684		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
-crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	a0afeb23110a		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	9237ee50d839	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/locked_state	
@@ -463,7 +463,7 @@ crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	95ebc929f848	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	thread_sync_extra/extra_objects	
-crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	5ee303bed5fc	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-wait/src/cond.rs:store_at	common	ad6e40220042	wait/words_of_a_waiter	
