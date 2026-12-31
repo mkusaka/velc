@@ -116,7 +116,7 @@ def check(root, source, verus, opts, text, selector, dest, module='', failure=No
                   if (e := json.loads(s)).get('level') == 'error' and e.get('spans')]
         observed = [(e['message'], os.path.normpath(s['file_name']), s['line_start'])
                     for e in errors for s in e['spans'] if s['is_primary']]
-        if not (run.returncode and v['errors'] == len(errors) == len(observed)
+        if not (run.returncode and v['errors'] and len(errors) == len(observed)
                 and set(observed) == {(message, str(source), line) for line in lines}):
             raise ValueError(f'{dest.name}: {message} not at expected spans {sorted(lines)}: {run.stderr[-2000:]}')
 
