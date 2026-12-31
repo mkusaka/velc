@@ -1,8 +1,7 @@
 //! The histories that shipped code keeps are the beginnings of the runs that the
 //! models speak about. The models include this file; it is no model itself.
 use super::history::*;
-use verus_temporal_logic::{action::Action, defs::*, rules::{entails_apply_ex, eventually_choose_witness_ex,
-    eventually_intro_by_witness_ex, execution_equality, implies_apply_ex, leads_to_unfold_ex}};
+use verus_temporal_logic::{action::Action, defs::*, rules::execution_equality};
 use vstd::prelude::*;
 
 verus! {
@@ -52,17 +51,24 @@ pub proof fn view_suffix<T, U>(e: Execution<T>, view: spec_fn(T) -> U, i: nat)
     execution_equality(view_of(e.suffix(i), view), view_of(e, view).suffix(i));
 }
 
+pub proof fn eventual_index<T>(e: Execution<T>, p: TempPred<T>) -> (i: nat)
+    requires eventually(p).satisfied_by(e),
+    ensures p.satisfied_by(e.suffix(i)),
+{
+    choose|i: nat| #[trigger] p.satisfied_by(e.suffix(i))
+}
+
 pub proof fn progress_on_view<T, U>(e: Execution<T>, view: spec_fn(T) -> U, spec: TempPred<U>, p: TempPred<U>, q: TempPred<U>)
     requires watching(view, spec).satisfied_by(e), watching(view, p).satisfied_by(e), spec.entails(p.leads_to(q)),
     ensures eventually(watching(view, q)).satisfied_by(e),
 {
     let v = view_of(e, view);
-    entails_apply_ex(v, spec, p.leads_to(q));
-    leads_to_unfold_ex(v, p, q);
-    implies_apply_ex(v, p, eventually(q));
-    let at = eventually_choose_witness_ex(v, q);
+    assert(p.leads_to(q).satisfied_by(v));
+    execution_equality(v.suffix(0), v);
+    assert(p.implies(eventually(q)).satisfied_by(v.suffix(0)));
+    let at = eventual_index(v, q);
     view_suffix(e, view, at);
-    eventually_intro_by_witness_ex(e, watching(view, q), at);
+    assert(watching(view, q).satisfied_by(e.suffix(at)));
 }
 
 /// One scheduled occurrence can discharge weak fairness if the action then stays disabled.

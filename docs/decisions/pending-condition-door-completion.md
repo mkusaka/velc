@@ -43,4 +43,8 @@ preserve the clock of the parent execution. Reclamation is permanent, so
 finite conjunction combines the individual completion times into a point
 where the count and every selected door have been reclaimed. This includes
 an empty selection. The control that drops fairness for the selected doors
-must fail the composition, not the count theorem.
+must fail the composition, not the count theorem. In the [native trial](https://github.com/mkusaka/velc/actions/runs/52918827389)
+`wait.o` matched on both CPUs and the stale-receipt control failed at its
+postcondition. Four Loom cases and their three controls took 66 seconds.
+The same run exposed that the upstream execution-witness helpers are private;
+the local projection proof unfolds the public temporal predicates instead.

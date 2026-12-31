@@ -325,7 +325,7 @@ pub proof fn selection_reclaims(n: nat, k: nat, i: int)
             let s = e.suffix(t);
             if start.satisfied_by(s) {
                 counter_finishes(e, n, k, t);
-                let j = eventually_choose_witness_ex(s, counted());
+                let j = eventual_index(s, counted());
                 let after = s.suffix(j);
                 execution_equality(after, e.suffix(t + j));
                 assert(can_ring.satisfied_by(after));
@@ -337,9 +337,9 @@ pub proof fn selection_reclaims(n: nat, k: nat, i: int)
                 assert(!after.head().ready[i].collecting);
                 sealed_suffix_gives_back_its_memory(left);
                 progress_on_view(after, ready, completion_suffix(), lift_state(sealed(left)), lift_state(reclaimed()));
-                let r = eventually_choose_witness_ex(after, goal);
+                let r = eventual_index(after, goal);
                 execution_equality(after.suffix(r), s.suffix(j + r));
-                eventually_intro_by_witness_ex(s, goal, j + r);
+                assert(goal.satisfied_by(s.suffix(j + r)));
             }
         }
     }
