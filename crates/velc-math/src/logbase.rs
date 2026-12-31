@@ -74,7 +74,11 @@ fn reduce64(i:u64)->(r:(usize,i64,u64))
  let m=t&0x000fffffffffffff;
  assert(m<=0x000fffffffffffff && m>>46<=63 && m>>46==((t>>46)&63)) by(bit_vector) requires m==t&0x000fffffffffffff;
  assert(0x3fe6000000000000u64.wrapping_add(t&0x000fffffffffffff)==i.wrapping_sub(t&0xfff0000000000000)) by(bit_vector) requires t==i.wrapping_sub(0x3fe6000000000000);
- (2*(m>>46) as usize,(t as i64)>>52,0x3fe6000000000000+m)
+ #[cfg(target_arch = "aarch64")]
+ let z=i.wrapping_sub(t&0xfff0000000000000);
+ #[cfg(target_arch = "x86_64")]
+ let z=0x3fe6000000000000+m;
+ (2*(m>>46) as usize,(t as i64)>>52,z)
 }
 #[inline(always)]
 fn reduce32(i:u32)->(r:(usize,i32,u32))
