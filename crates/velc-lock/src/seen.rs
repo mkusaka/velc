@@ -55,6 +55,7 @@ pub struct Present;
 verus! {
 
 /// Direct reads-from and publication effects of one atomic operation.
+#[cfg(verus_keep_ghost)]
 pub ghost struct RmwReceipt { pub read: Option<Write>, pub publication: Option<Write> }
 
 #[inline(always)]
