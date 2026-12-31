@@ -37,8 +37,8 @@ their controls and costs.
 | Disjoint bulk copy | Do selected machine-code blocks agree with a portable byte snapshot? | [`copy_bulk.py`](../verification/asm/copy_bulk.py): hand-lifted AArch64 loop and x86-64 REP byte step with valid disjoint ranges and checked blocks; excludes dispatch and overlap | On demand |
 
 The elective `mb-resume-fields` scope checks the whole saved continuation
-state on the packer's domain, not just its payload or the raw C conversion
-entry ([decision](decisions/pending-decoder-continuation-state.md)).
+state on the packer's domain, not just its payload; the raw C conversion entry
+is outside this proof ([decision](decisions/0108-decoder-continuation-state.md)).
 
 The following are still trial questions, not checks of this tree. When a trial
 lands, move its row up with a checked-in entry point, scope, negative control

@@ -1,4 +1,6 @@
-# Check the process exit and stack-check bytes at the kernel boundary
+# 0109: Check the process exit and stack-check bytes at the kernel boundary
+
+**2026-12-31 · Adopted**
 
 **Decision.** Decode and pin `_Exit` and `__stack_chk_fail` in the split
 archive and native interpreter. Compare the exit syscall numbers, sign

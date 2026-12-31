@@ -1,4 +1,6 @@
-# Check all fields of the saved UTF-8 continuation state
+# 0108: Check all fields of the saved UTF-8 continuation state
+
+**2026-12-31 · Adopted**
 
 C11 §7.29.6.3.2 and POSIX permit resuming with the same conversion state.
 Musl 1.2.6 uses that state to retain the accumulated UTF-8 prefix and the
@@ -25,5 +27,7 @@ Lean's simplifier recursion limit (52918573385, 52919638677, 52920633847,
 52921328689, 52922221399). After resolving the logical obligations, run
 52923064075 was still refused for a deprecated lemma and an unused simp
 argument, and 52923934259 for an unnecessary `try`. These are proof
-development failures, not semantic controls or counterexamples. Keep `mb-resume-fields` elective by hand or on
-`work/pv-second-decoder-fields-stage*`; routine proof scopes are unchanged.
+development failures, not semantic controls or counterexamples. The check runs
+on pushes to `work/pv-second-decoder-fields-stage*`, as part of `all` on pushes
+to `work/pv-second-readers-stage*`, and by hand with `mb-resume-fields` or
+`all`; routine proof scopes are unchanged.
