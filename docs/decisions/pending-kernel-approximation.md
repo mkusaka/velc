@@ -41,6 +41,10 @@ The deliberately smaller gain 1/4 is false at the pair (1,1/2). The local
 run under Python `-O` took 0.078 s for the six bounds and their controls.
 
 Keep as a companion to Gappa; the proofs need no new CI machine or package.
+Separately, AArch64 run 52867113023 ran all seven Gappa controls and compared
+all six public functions against pinned musl 1.2.6. All 309,936 sampled calls
+agreed in result bits, stored results and flags across four rounding modes;
+the musl comparison took 4.245 s excluding the build. This is not a proof.
 The Lanczos rational evaluation bound alone does not bound its approximation
 to gamma. Revisit with an independently verified Lanczos residual and with
 input-error or range-reduction bounds that compose through complete dispatch.
