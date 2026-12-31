@@ -137,6 +137,7 @@ fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Shared>, Tracked(share): Trac
     requires of_unsigned(a, inv, marked(), 128), has(share, inv, owner()),
     ensures r@.id() == share.id(), has(r@, inv, nothing()),
 {
+    hide(velc_lock::proof::history::history);
     let tracked mut share = share;
     let old;
     open_atomic_invariant!(inv => c => {

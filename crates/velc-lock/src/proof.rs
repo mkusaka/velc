@@ -128,13 +128,15 @@ impl CallLedger {
         requires Model::start(lock),
         ensures out.valid(out.seats.id(), lock),
     {
+        reveal(CallLedger::valid);
         let tracked (seats, _) = GhostMapAuth::new(Map::empty());
         let tracked trace = History::begin(Calls { lock, issued: 0, admitted: Set::empty() });
         CallLedger { trace, seats }
     }
 
+    // Atomic clients carry this fact without instantiating the admission history.
     #[inline(always)]
-    pub open spec fn valid(self, id: Loc, lock: Room) -> bool {
+    pub closed spec fn valid(self, id: Loc, lock: Room) -> bool {
         let s = self.trace.now();
         &&& self.seats.id() == id && history(self.trace.all()) && s.lock == lock
         &&& forall|i: nat| #[trigger] self.seats@.contains_key(i) ==> steps::pending(s, i)
@@ -146,6 +148,7 @@ impl CallLedger {
         requires old(self).valid(id, lock),
         ensures final(self).valid(id, lock), out.id() == id,
     {
+        reveal(CallLedger::valid);
         let a = self.trace.now();
         assert(!self.seats@.contains_key(a.issued) && !a.admitted.contains(a.issued));
         let tracked out = self.seats.insert(a.issued, ());
@@ -165,6 +168,7 @@ impl CallLedger {
         ensures final(self).valid(id, b),
             done is Some ==> final(self).trace.now().admitted.contains(done->0.key()),
     {
+        reveal(CallLedger::valid);
         let before = self.trace.now();
         if let Some(ticket) = done {
             ticket.agree(&self.seats);
