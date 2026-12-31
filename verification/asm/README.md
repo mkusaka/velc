@@ -7,6 +7,12 @@ For a work run without the full release verification, request
 `bash tools/lab/run.sh x86_64 asm` or `bash tools/lab/run.sh aarch64 asm`.
 The work task builds its own library; x86-64 work builds are rustc-only.
 
+The shared ELF reader requires ET_DYN and executable file-backed mapping for
+linked code, and ET_REL inside an archive. Relocation checks use the range of
+bytes a relocation can write, including the preceding bytes of x86-64
+GOTPCRELX relaxation where applicable. Unknown widths and symbol-sized writes
+are refused rather than treated as displacement-sized writes.
+
 ## Source inventory
 
 ```sh
@@ -669,7 +675,8 @@ straight-line queries compare each reachable GP and vector-save slot with
 its ABI register, and compare the initial offsets, first overflow pointer
 and cursor argument with the ABI. The x86-64 narrow scans' FP field (304)
 is not the SysV `va_start` offset and their pointer-only helper does not
-read it; only the hash pins it. The SysV entry stack is 8 mod 16 and the
+read it. The model compares it independently as an implementation literal,
+and the hash also pins it. The SysV entry stack is 8 mod 16 and the
 first overflow word follows the return address. AAPCS64 starts aligned and
 uses the incoming SP for overflow. The only adapter writes are within the
 216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
@@ -681,9 +688,9 @@ may clobber it. The adapters introduce no deferred cancellation point.
 The helper must respect its ABI and leave the caller's save/return slots intact.
 
 The entry premise alone must be SAT for every template. The wrong initial
-GP offset, GP or vector spill, overflow pointer, cursor argument register
-and call alignment must each separately violate its named clause (SAT)
-and fail SHA-256. A duplicate archive index, weak archive call reference,
+GP offset, GP or vector spill, overflow pointer, cursor argument register,
+call alignment and narrow implementation literal must each separately violate
+its named clause (SAT) and fail SHA-256. A duplicate archive index, weak archive call reference,
 moved export, moved variadic alias and each redirected linked call must
 also be refused.
 
@@ -833,15 +840,20 @@ the timer argument is unchanged. The only data write is the one saved-SP
 word inside the owner frame, plus each x86-64 call's return word immediately
 below its pre-call RSP. There is no return to the relinquished cleanup frame.
 The tails leave the non-stack callee-saved registers and flags alone; BL
-sets LR for the new call. Neither tail has a cancellation window.
+sets LR for the new call. Neither tail introduces a deferred cancellation
+point. The thread entry and renewal establish deferred mode, not the byte model.
 
 The cutpoint assumes the emitted Rust prologues have established the owner
 frame (40 bytes on x86-64, 64 on Arm), X11 on Arm's first entry holds the
 timer, and RBX/X19 on restart holds the same live timer after renewal. The
 saved word survives until restart, and the owner stack has space for `serve`.
-The Rust cleanup, cancellation protocol, timer lifetime and `serve` are not
-modeled. Wrong save/reload slots and a bad stack switch must be SAT and
-fail SHA-256; each linked call displacement also has a refusal control.
+On restart, the old `serve`, exit and cleanup frames are abandoned below
+that owner frame. The caller must ensure no surviving access to those
+frames and no skipped required cleanup. The Rust cancellation protocol,
+timer lifetime, renewal and `serve` are not modeled. Wrong save/reload slots
+and a bad stack switch must be SAT and fail SHA-256. Each bad linked call,
+an ET_REL interpreter substitute and an eight-byte archive relocation
+straddling the first byte of the tail must be refused.
 
 ## Linked interpreter entry
 

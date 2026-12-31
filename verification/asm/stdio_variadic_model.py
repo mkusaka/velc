@@ -156,9 +156,11 @@ def query(arch, code, named, narrow, clause=None):
         spills = [(-8, 8, 'call-return'), *stores]
         for i, r in enumerate(X86_ARGS[named:]):
             value('GP spill', base+gp+8*i, 8, f'r{r}')
-        # The narrow scan helper ignores the shipped 304 field; only the hash pins it.
-        if not narrow:
-            vf = number(ap+4, 4)
+        vf = number(ap+4, 4)
+        # Narrow scanf ignores this implementation literal; it is not a SysV offset.
+        if narrow:
+            check('implementation FP literal', bv(vf), bv(304))
+        else:
             check('FP offset', bv(vf), bv(48))
             for i in range(8):
                 value('vector spill', base+vf+16*i, 16, f'v{i}')

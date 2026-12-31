@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, function, members
+from elf import MACHINE, function, members, relocation_overlaps
 from archive_check import Elf, Wrong
 
 NAME = "__velc_cp_gate"
@@ -41,7 +41,7 @@ def extract(image, arch):
                 points += offsets
             fixups = sorted((at - sym.value, typ, obj.symbols[target].name, addend)
                             for at, target, typ, addend in obj.relocations[sym.shndx]
-                            if sym.value - 15 <= at < sym.value + sym.size)
+                            if relocation_overlaps(obj.machine, sym.value, sym.value + sym.size, at, typ))
             hits.append((label, sec.data[sym.value:sym.value+sym.size], points, fixups))
     if len(hits) != 1:
         raise ValueError(f"expected one gate, found {len(hits)}")

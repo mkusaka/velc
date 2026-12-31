@@ -6,7 +6,8 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import HEADER, MACHINE, SECTION, SEGMENT, defined_export, extra_index_entry, function, members, require_index
+from elf import (HEADER, MACHINE, SECTION, SEGMENT, defined_export, extra_index_entry,
+                 function, members, relocation_overlaps, require_index)
 from archive_check import Elf, Wrong
 from strlen_x86 import bv
 from thread_launch import symbol_record
@@ -66,7 +67,8 @@ def archive(image, arch):
     references = []
 
     def reloc(obj, sym, length, off, arm_kind):
-        rows = [r for r in obj.relocations[sym.shndx] if sym.value-15 <= r[0] < sym.value+length]
+        rows = [r for r in obj.relocations[sym.shndx]
+                if relocation_overlaps(obj.machine, sym.value, sym.value+length, r[0], r[2])]
         if len(rows) != 1:
             raise ValueError('wrong variadic archive relocation count')
         at, ndx, kind, addend = rows[0]
@@ -130,7 +132,8 @@ def mapped_adapter(image, start):
             raise ValueError('packed variadic adapter relocations are not supported')
         if sec[1] in (4, 9):
             form = '<QQq' if sec[1] == 4 else '<QQ'
-            if any(start-15 <= r[0] < end for r in struct.iter_unpack(form, image[sec[4]:sec[4]+sec[5]])):
+            if any(relocation_overlaps(header[2], start, end, r[0], r[1] & 0xffffffff)
+                   for r in struct.iter_unpack(form, image[sec[4]:sec[4]+sec[5]])):
                 raise ValueError('relocation overlaps the variadic adapter')
     return off+start-va
 

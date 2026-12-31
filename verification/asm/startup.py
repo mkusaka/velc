@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, HEADER, SECTION
+from elf import MACHINE, HEADER, SECTION, relocation_overlaps
 from archive_check import Elf, Wrong
 from strlen_arm import logical_immediate
 
@@ -82,7 +82,8 @@ def locate(image, arch, name, case, optional):
     if name == "_start" and s.value != 0:
         raise ValueError("startup entry no longer begins its section")
     rows = sorted((at - s.value, kind, obj.symbols[n], addend)
-                  for at, n, kind, addend in obj.relocations[s.shndx] if s.value <= at < end)
+                  for at, n, kind, addend in obj.relocations[s.shndx]
+                  if relocation_overlaps(obj.machine, s.value, end, at, kind))
     expected = fixups(arch, case, optional)
     if len(rows) != len(expected):
         raise ValueError("wrong CRT relocation count")

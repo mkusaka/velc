@@ -140,8 +140,10 @@ def main():
     a = p.parse_args()
     try:
         for i, pair in enumerate(zip(a.artifacts[::2], a.artifacts[1::2], strict=True)):
-            for path in pair:
+            for archive, path in zip((True, False), pair, strict=True):
                 image = path.read_bytes()
+                if image.startswith(b'!<arch>\n') != archive:
+                    raise ValueError('expected an archive followed by an ELF interpreter')
                 if i == 0:
                     public_control(image, a.arch, ERRNO)
                 entries = [locate(image, a.arch, name, public=True)[2] for name in NAMES]

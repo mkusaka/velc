@@ -6,7 +6,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, defined_export, extra_index_entry, function, members, require_index
+from elf import MACHINE, defined_export, extra_index_entry, function, members, relocation_overlaps, require_index
 from archive_check import Elf, Wrong
 from exec_variadic import flip, refuse, transition
 from stdio_variadic_model import query
@@ -94,7 +94,8 @@ def archive(arch, image):
             owner, alias, _ = definition(ALIASES[name], 2)
             if owner is not obj or (alias.shndx, alias.value, alias.size) != (sym.shndx, sym.value, sym.size):
                 raise ValueError(f'wrong variadic archive alias of {name}')
-        rows = [r for r in obj.relocations[sym.shndx] if sym.value-15 <= r[0] < sym.value+len(code)]
+        rows = [r for r in obj.relocations[sym.shndx]
+                if relocation_overlaps(obj.machine, sym.value, sym.value+len(code), r[0], r[2])]
         if len(rows) != 1:
             raise ValueError(f'wrong {name} archive call relocation count')
         at, ndx, kind, addend = rows[0]
@@ -164,13 +165,15 @@ def prove(arch, codes, z3):
     witnesses = [model(name, code, 'entry') for name, code in cases.values()]
     # Cursor offset, save register, overflow address, argument register, frame alignment.
     edits = {'x86_64': ((0x5c, 8), (0x26, 8), (0x6f, 8), (0x85, 8), (0x03, 8)),
-             'narrow': ((0x1c, 8), (0x06, 8), (0x2c, 8), (0x39, 8), (0x03, 8)),
+             'narrow': ((0x1c, 8), (0x06, 8), (0x2c, 8), (0x39, 8), (0x03, 8), (0x24, 8)),
              'aarch64': ((0x34, 32), (0x18, 1), (0x29, 32), (0x44, 1), (0x01, 128))}
     controls = ('fprintf', 'fscanf') if arch == 'x86_64' else ('fprintf',)
     negatives, labels = [], []
     for name in controls:
         spill = 'GP spill' if name == 'fscanf' else 'vector spill'
         clauses = ('GP offset', spill, 'overflow pointer', 'cursor argument', 'call alignment')
+        if name == 'fscanf':
+            clauses += ('implementation FP literal',)
         for (at, mask), clause in zip(edits[body_kind(arch, name)], clauses, strict=True):
             wrong = flip(codes[name], at, mask)
             negatives.append(model(name, wrong, clause))

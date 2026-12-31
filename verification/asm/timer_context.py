@@ -6,7 +6,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, function, members, require_index
+from elf import HEADER, MACHINE, SECTION, function, members, relocation_overlaps, require_index
 from archive_check import Elf, Wrong
 from exec_variadic import flip, refuse, signed, transition
 from strlen_x86 import bv
@@ -26,9 +26,10 @@ def require(ok, why='unknown timer handoff instruction'):
         raise ValueError(why)
 
 
-def archive(arch, image):
-    files, index = members(image)
-    objects = [Elf(blob, name) for name, blob in files if any(s+b'\0' in blob for s in SUFFIXES)]
+def archive(arch, image, controls=False):
+    files, index = members(image, with_offsets=True)
+    objects = {Elf(blob, name): (blob, origin) for name, blob, origin in files
+               if any(s+b'\0' in blob for s in SUFFIXES)}
     symbols = []
     for suffix in SUFFIXES:
         (obj, sym), = [(o, s) for o in objects for s in o.symbols
@@ -42,27 +43,43 @@ def archive(arch, image):
 
     dest, serve = symbols[2]
     codes = []
-    for (obj, sym), (size, off, _) in zip(symbols[:2], SPANS[arch], strict=True):
+    for i, ((obj, sym), (size, off, _)) in enumerate(zip(symbols[:2], SPANS[arch], strict=True)):
         end = sym.value+sym.size
         start = end-size
         require(start >= sym.value, 'timer tail outside function')
         code = obj.sections[sym.shndx].data[start:end]
-        (at, ndx, kind, addend), = [r for r in obj.relocations[sym.shndx] if start-3 <= r[0] < end]
+        relocs = [r for r in obj.relocations[sym.shndx] if relocation_overlaps(obj.machine, start, end, r[0], r[2])]
+        require(len(relocs) == 1, 'expected only the call relocation overlapping the timer tail')
+        (at, ndx, kind, addend), = relocs
         ref = obj.symbols[ndx]
         x86 = arch == 'x86_64'
         bias = 4 if x86 else 0
         require(at == start+off and kind in ((2, 4) if x86 else (283,)), 'wrong timer call relocation')
         if ref.shndx:
+            # A section symbol or local/nonpreemptible definition binds within this object.
+            require(ref.bind == 0 or ref.visibility != 0, 'preemptible same-member timer call')
             owner, target = obj, ref
         else:
             (owner, target), = [(o, t) for o in objects for t in o.symbols if t.shndx and t.name == ref.name]
             require(ref.bind == 1 and target.bind == 1 and ref.visibility == target.visibility == 2,
                     'wrong archive timer target binding')
+            require(sum(label == owner.label for label, _, _ in files) == 1, 'duplicate timer defining member name')
             require_index(index, target.name, owner.label)
         require(owner is dest and target.shndx == serve.shndx and target.value+addend+bias == serve.value,
                 'archive timer call does not reach serve')
         require(transition(arch, code, off, 0, call=True)[1] == code, 'noncanonical archive timer call')
         codes.append(code)
+        if controls and i == 1:
+            # Widen the immediately preceding relocation, preserving its offset
+            # and all section bytes. Its last four bytes now cover the tail.
+            blob, origin = objects[obj]
+            header = struct.unpack_from(HEADER, blob)
+            sections = struct.iter_unpack(SECTION, blob[header[6]:header[6]+header[11]*header[12]])
+            field, = [origin+pos+8 for sec in sections if sec[1] == 4 and sec[7] == sym.shndx
+                      for pos in range(sec[4], sec[4]+sec[5], 24)
+                      if struct.unpack_from('<Q', blob, pos)[0] == start-4]
+            wrong = image[:field]+struct.pack('<I', 1 if x86 else 257)+image[field+4:]
+            refuse(lambda: archive(arch, wrong), 'expected only the call relocation overlapping the timer tail')
     return codes, [s.name.encode() for _, s in symbols]
 
 
@@ -163,15 +180,20 @@ def main():
     p.add_argument('--z3', required=True)
     a = p.parse_args()
     try:
-        for ar, so in zip(a.artifacts[::2], a.artifacts[1::2], strict=True):
-            codes, names = archive(a.arch, ar.read_bytes())
-            for artifact in (codes, linked(a.arch, so.read_bytes(), names)):
+        for i, (ar, so) in enumerate(zip(a.artifacts[::2], a.artifacts[1::2], strict=True)):
+            image = so.read_bytes()
+            codes, names = archive(a.arch, ar.read_bytes(), controls=(i == 0))
+            if i == 0:
+                wrong = image[:16]+struct.pack('<H', 1)+image[18:]
+                refuse(lambda: linked(a.arch, wrong, names), 'expected ELF ET_DYN interpreter')
+            for artifact in (codes, linked(a.arch, image, names)):
                 for i, code in enumerate(artifact):
                     pin(a.arch, i, code)
         prove(a.arch, codes, a.z3)
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'timer context: {exc}\n')
-    print(f'{a.arch}: timer context stack and frame UNSAT, wrong slots and resume SAT; hashes and linked call controls refused')
+    print(f'{a.arch}: timer context stack and frame UNSAT; wrong slots and resume SAT; '
+          'hash, linked call, overlapping relocation and ET_REL controls refused')
 
 
 if __name__ == '__main__':
