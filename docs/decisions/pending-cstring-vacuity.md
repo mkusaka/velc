@@ -9,7 +9,7 @@ returns the allocation using its original token. The `a64l` prefix length
 is zero; the wide lookup's chosen extent must be zero because the first
 byte is its terminator.
 
-Run `python3 verification/vacuity-cstring.py --verus VERUS_DIR --out SCRATCH`.
+Run `python3 verification/vacuity-callers.py --verus VERUS_DIR --out SCRATCH`.
 Native run 52870054545 proved all five Rust-contract witnesses and refused the
 five false postconditions and both wrong-pointer calls on each CPU, in
 38.0 s on x86-64 and 78.6 s on AArch64, including import setup. Run 52869463505

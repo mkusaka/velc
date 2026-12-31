@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Concrete NUL-string witnesses for wctype and a64l Rust contracts."""
+"""Concrete Rust caller witnesses for selected proved exports."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / 'tools/aarch64'), str(ROOT / 'tools')]
 import build  # noqa: E402
 import crates  # noqa: E402
+from vacuity_caller_fixtures import gaps  # noqa: E402
 
 PIN = 'fb5279106582f89d3b3124a4650f55c31780443c'
 CASES = {
@@ -67,26 +68,30 @@ def witness(name, args, wrong=False):
     return source + '}\n'
 
 
-def check(root, source, verus, opts, text, selector, dest, failure=None, expected=()):
-    target = source.parents[1]
+def check(root, source, verus, opts, text, selector, dest, module='', failure=None, expected=()):
+    target = source.parents[1] if Path(opts[-1]).parents[1] == source.parents[1] else Path('crates')
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         copy = Path(tmp)
         shutil.copyfile(ROOT / 'rust-toolchain.toml', copy / 'rust-toolchain.toml')
         shutil.copytree(ROOT / target, copy / target)
         (copy / source).write_text(text)
-        cmd = [str(verus / 'verus'), '--num-threads', '1', '--verify-root', '--verify-function', selector,
-               '--output-json', '--time-expanded', '--error-format=json', *opts, str(source)]
+        focus = ['--verify-only-module', module] if module else ['--verify-root']
+        cmd = [str(verus / 'verus'), '--num-threads', '1', *focus, '--verify-function', selector,
+               '--output-json', '--time-expanded', '--error-format=json', *opts]
         run = subprocess.run(cmd, cwd=copy, env={**os.environ, 'VERUS_Z3_PATH': str(verus / 'z3')},
                              capture_output=True, text=True, timeout=40)
     dest.with_suffix('.json').write_text(run.stdout)
     dest.with_suffix('.log').write_text(run.stderr)
-    report = json.loads(run.stdout)
-    v = report['verification-results']
+    try:
+        report = json.loads(run.stdout)
+        v = report['verification-results']
+    except (ValueError, KeyError) as error:
+        raise ValueError(f'{dest.name}: no Verus receipt: {run.stderr[-2500:]}') from error
     if report['verus']['commit'] != PIN or v['encountered-vir-error'] or v['is-verifying-entire-crate']:
-        raise ValueError(f'{dest.name}: wrong verifier or scope')
+        raise ValueError(f'{dest.name}: wrong verifier or scope: {run.stderr[-2500:]}')
     if failure is None:
         entries = {f['def-path'] for g in report['times-ms']['smt']['smt-run-module-times']
-                   for f in g['function-breakdown'] if f['success'] and f['def-path'].startswith('vacuity_')}
+                   for f in g['function-breakdown'] if f['success'] and f['def-path'].rsplit('::', 1)[-1].startswith('vacuity_')}
         if run.returncode or v['encountered-error'] or v['errors'] or not expected or entries != set(expected):
             raise ValueError(f'{dest.name}: witness inventory mismatch: {entries} {run.stderr[-2000:]}')
     else:
@@ -99,17 +104,57 @@ def check(root, source, verus, opts, text, selector, dest, failure=None, expecte
             raise ValueError(f'{dest.name}: {message} not at expected span: {run.stderr[-2000:]}')
 
 
+def string_groups():
+    for unit, entries in CASES.items():
+        control = 'a64l' if unit == 'intparse' else 'wctype'
+        yield unit, None, '', 'global layout u8 is size == 1, align == 1;', {
+            n: (witness(n, a), witness(n, a, wrong=True) if n == control else '') for n, a in entries.items()}
+
+
+def audit(work, unit, source, module, layout, entries, opts, verus, out):
+    text = (ROOT / source).read_text()
+    prelude = text + '\nverus! {\n' + layout + '\n'
+    prefix = module + '::' if module else ''
+    expected = [prefix + 'vacuity_' + n.lstrip('_') for n in entries]
+    body = ''.join(good for good, _ in entries.values())
+    check(work, source, verus, opts, prelude + body + '}\n', 'vacuity_*', out / f'{unit}-witnesses',
+          module=module, expected=expected)
+    for name, (_, bad) in entries.items():
+        if bad:
+            line = 1 + (prelude + bad[:bad.index('    let _ = ')]).count('\n')
+            check(work, source, verus, opts, prelude + bad + '}\n', 'vacuity_' + name.lstrip('_'),
+                  out / f'{name}-wrong-caller', module=module, failure=('precondition not satisfied', line))
+
+    def refuse(n):
+        decl, = re.finditer(rf'(?m)^\s*(?:pub\s+)?(?:unsafe\s+)?extern "C" fn {re.escape(n)}\(', text)
+        body_start = text.index('\n{', decl.end())
+        spec = re.search(r'(?m)^[ \t]+ensures\b', text[decl.end():body_start])
+        if not spec:
+            raise ValueError(f'no explicit ensures for {n}')
+        post = decl.end() + spec.end()
+        mutant = text[:post] + '\n        false,\n        ' + text[post:].lstrip()
+        check(work, source, verus, opts, mutant, n, out / n, module=module,
+              failure=('postcondition not satisfied', 2 + text[:post].count('\n')))
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(refuse, entries))
+    print(f'{unit}: {len(entries)} witnesses and false postconditions refused; '
+          f'{sum(bool(bad) for _, bad in entries.values())} wrong callers refused', flush=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--verus', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--gaps', action='store_true', help='check additional tracked and scalar callers instead of NUL strings')
     args = p.parse_args()
     arch = platform.machine()
     if platform.system() != 'Linux' or arch not in ('x86_64', 'aarch64'):
         raise SystemExit('native Linux required')
     verus, out = args.verus.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    wanted = {name: unit for unit, funcs in CASES.items() for name in funcs}
+    groups = list(gaps(arch) if args.gaps else string_groups())
+    wanted = {name: unit for unit, _, _, _, funcs in groups for name in funcs}
     with (ROOT / 'docs/porting/proof-map.tsv').open() as f:
         seen = {r['function']: r['unit'] for r in csv.DictReader(f, delimiter='\t') if r['arch'] == arch
                 and r['function'] in wanted and r['safety'] == 'proven by Verus'}
@@ -119,40 +164,29 @@ def main():
     units = {row[0]: row for row in build.units(None)}
     flags = [f for f in build.FLAGS if not f.startswith('--error-format=') and
              (arch == 'aarch64' or f not in ('-Ctarget-feature=-outline-atomics', '-Cforce-unwind-tables=no'))]
-    with tempfile.TemporaryDirectory(prefix='vacuity-cstring-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='vacuity-callers-') as tmp:
         work = Path(tmp)
         below = crates.of(ROOT, work / 'deps', verus)
         if below.make(lint=False):
             raise SystemExit('native imports did not verify')
-        for unit, entries in CASES.items():
-            _, src, crate, edition = units[unit]
-            source = Path(src)
-            text = (ROOT / source).read_text()
-            opts = ['--crate-name', crate, '--edition', edition, *flags, *below.imports('verus')]
-            prelude = text + '\nverus! {\n    global layout u8 is size == 1, align == 1;\n'
-            expected = ['vacuity_' + n.lstrip('_') for n in entries]
-            body = ''.join(witness(n, a) for n, a in entries.items())
-            check(work, source, verus, opts, prelude + body + '}\n', 'vacuity_*', out / f'{unit}-witnesses',
-                  expected=expected)
-            name = 'a64l' if unit == 'intparse' else 'wctype'
-            wrong = prelude + witness(name, entries[name], wrong=True) + '}\n'
-            badline = 1 + wrong[:wrong.index(f'{name}(core::ptr::null', len(prelude))].count('\n')
-            check(work, source, verus, opts, wrong, 'vacuity_' + name, out / f'{unit}-wrong-pointer',
-                  ('precondition not satisfied', badline))
-
-            def refuse(n):
-                decl, = re.finditer(rf'^pub unsafe extern "C" fn {n}\(', text, re.M)
-                body = text.index('\n{', decl.end())
-                post = text.index('\n    ensures ', decl.end(), body) + len('\n    ensures ')
-                mutant = text[:post] + '\n        false,\n        ' + text[post:]
-                check(work, source, verus, opts, mutant, n, out / n,
-                      ('postcondition not satisfied', 2 + text[:post].count('\n')))
-
-            with ThreadPoolExecutor(4) as pool:
-                list(pool.map(refuse, entries))
-            print(f'{unit}: {len(entries)} witnesses; each false postcondition refused; wrong pointer refused', flush=True)
-    print(f'{len(wanted)} concrete bodies audited in {time.monotonic()-started:.1f}s')
+        failed = []
+        for unit, source, module, layout, entries in groups:
+            local = unit.replace('_', '-')
+            if local in below.uses:
+                opts = [a for a in below.command(local, 'verus') if not a.startswith('--emit=')]
+            else:
+                _, src, crate, edition = units[unit]
+                opts = ['--crate-name', crate, '--edition', edition, *flags, *below.imports('verus'), src]
+            try:
+                audit(work, unit, Path(source or opts[-1]), module, layout, entries, opts, verus, out)
+            except (ValueError, subprocess.TimeoutExpired) as e:
+                print(f'{unit}: {e}', file=sys.stderr, flush=True)
+                failed.append(unit)
+        below.imports('verus')
+    print(f'{len(groups)-len(failed)}/{len(groups)} units audited (inventory: {len(wanted)} bodies) '
+          f'in {time.monotonic()-started:.1f}s')
+    return bool(failed)
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

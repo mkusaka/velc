@@ -1,0 +1,113 @@
+"""Tracked storage and scalar fixtures for the remaining vacuity witness gaps."""
+
+
+def cell(tag, typ, width, align, offset=0, extent=None):
+    extent = width if extent is None else extent
+    source = f'''    let ({tag}_base, Tracked({tag}_raw), Tracked({tag}_free)) = vstd::raw_ptr::allocate({extent}, {align});
+    let {tag}_addr = {tag}_base.addr() + {offset};
+    let {tag}_ptr = {tag}_base.with_addr({tag}_addr) as *mut {typ};
+'''
+    restore = f'    let tracked {tag}_raw = {tag}_slot.into_raw();\n'
+    if offset or width != extent:
+        source += f'''    let ghost {tag}_used = vstd::set::Set::range({tag}_addr as int, {tag}_addr as int + {width});
+    assert({tag}_used.subset_of({tag}_raw.dom()));
+    let tracked ({tag}_raw, {tag}_rest) = {tag}_raw.split({tag}_used);
+'''
+        restore = f'    let tracked {tag}_raw = {tag}_slot.into_raw().join({tag}_rest);\n'
+    source += f'''    let tracked mut {tag}_slot = {tag}_raw.into_typed::<{typ}>({tag}_addr);
+    proof {{ {tag}_slot.is_nonnull(); }}
+'''
+    cleanup = f'''    proof {{ {tag}_slot.leak_contents(); }}
+{restore}    vstd::raw_ptr::deallocate({tag}_base, {extent}, {align}, Tracked({tag}_raw), Tracked({tag}_free));
+'''
+    return source, cleanup
+
+
+def optional(tag, prefix, suffix):
+    return (prefix + f'    let tracked mut opt = Some({tag}_slot);\n',
+            f'    let tracked mut {tag}_slot = opt.tracked_unwrap();\n' + suffix)
+
+
+def write(tag, value):
+    return f'    vstd::raw_ptr::ptr_mut_write({tag}_ptr, Tracked(&mut {tag}_slot), {value});\n'
+
+
+def make(name, setup, call, cleanup='', wrong=''):
+    def witness(bad=False):
+        return (f'#[allow(dead_code, unused_mut, unused_variables)]\nfn vacuity_{name.lstrip("_")}() {{\n'
+                '    broadcast use vstd::set_lib::range_set_properties;\n' + setup
+                + '    let _ = ' + (wrong if bad else call) + ';\n' + ('' if bad else cleanup) + '}\n')
+
+    return name, (witness(), witness(True) if wrong else '')
+
+
+def gaps(arch):
+    # Each group names its native build unit, edited module (or crate root),
+    # verifier module, exact Rust layouts, and witness pairs.
+    signal, cleanup = cell('word', 'u32', 4, 4, 8, 60)
+    yield ('termios', None, '', 'global layout u32 is size == 4, align == 4;', dict(
+        make(name, signal + write('word', '0u32'),
+             f'unsafe {{ {name}(word_base as *const Termios, Tracked(&word_slot)) }}', cleanup,
+             f'unsafe {{ {name}(word_base.with_addr(word_base.addr() + 4) as *const Termios, Tracked(&word_slot)) }}'
+             if name == 'cfgetispeed' else '') for name in ('cfgetispeed', 'cfgetospeed')))
+
+    node, cleanup = cell('node', 'Node', 16, 8)
+    empty = '    let tracked mut nodes = Nodes::tracked_empty();\n'
+    insert = make('insque', node + empty,
+                  'unsafe { insque(node_ptr, ptr::null_mut(), Tracked(&mut node_slot), Tracked(&mut nodes)) }', cleanup,
+                  'unsafe { insque(ptr::null_mut(), ptr::null_mut(), Tracked(&mut node_slot), Tracked(&mut nodes)) }')
+    remove = make('remque', node + write('node', 'Node { next: ptr::null_mut(), prev: ptr::null_mut() }') + empty +
+                  '    proof { nodes.tracked_insert(node_ptr, node_slot); }\n',
+                  'unsafe { remque(node_ptr, Tracked(&mut nodes)) }',
+                  '    let tracked mut node_slot = nodes.tracked_remove(node_ptr);\n' + cleanup)
+    yield 'search', None, '', 'global layout Node is size == 16, align == 8;', dict((insert, remove))
+
+    words, cleanup = optional('bar', *cell('bar', 'VacuityBarrier', 32, 8))
+    barrier = make('pthread_barrier_init', words, 'pthread_barrier_init(bar_ptr, None, 1, Tracked(&mut opt))', cleanup,
+                   'pthread_barrier_init(core::ptr::null_mut(), None, 1, Tracked(&mut opt))')
+    entries = [barrier]
+    if arch == 'x86_64':
+        spin, cleanup = cell('spin', 'AtomicU32', 4, 4)
+        entries.append(make('pthread_spin_trylock', spin + write('spin', 'AtomicU32::new(0)'),
+                            'unsafe { pthread_spin_trylock(spin_ptr) }', cleanup))
+    yield ('thread_sync_extra', None, '',
+           'type VacuityBarrier = [u32; 8];\nglobal layout VacuityBarrier is size == 32, align == 4;\n'
+           'global layout AtomicU32 is size == 4, align == 4;', dict(entries))
+
+    tid, untid = cell('tid', 'AtomicI32', 4, 8, 48, 320)
+    out, unout = cell('out', 'i32', 4, 4)
+    yield ('thread_meta', None, '', 'global layout AtomicI32 is size == 4, align == 4;\n'
+           'global layout i32 is size == 4, align == 4;', dict([make('pthread_getcpuclockid', tid + out +
+           write('tid', 'AtomicI32::new(1)'),
+           'unsafe { pthread_getcpuclockid(tid_base as *const u8, out_ptr, Tracked(&tid_slot), Tracked(&mut out_slot)) }',
+           unout + untid, 'unsafe { pthread_getcpuclockid(tid_base as *const u8, core::ptr::null_mut(), '
+           'Tracked(&tid_slot), Tracked(&mut out_slot)) }')]))
+
+    byte, unbyte = cell('byte', 'u8', 1, 1, 0, 2)
+    field, unfield = cell('mnt', 'VacuityOptions', 8, 8, 24, 40)
+    setup = byte + field + write('byte', '0u8') + write('mnt', 'Raw(byte_ptr as *mut c_char)') + '''    let tracked mut map = vstd::map::Map::tracked_empty();
+    proof { map.tracked_insert(0int, byte_slot); }
+    let tracked mut cells = Cells { map };
+'''
+    cleanup = '    let tracked mut byte_slot = cells.map.tracked_remove(0int);\n' + unfield + unbyte
+    args = 'Tracked(&mnt_slot), Ghost(0int), Tracked(&cells), Ghost(0int), Tracked(&cells)'
+    yield ('mntent', None, '', 'type VacuityOptions = Raw<c_char>;\nglobal layout VacuityOptions is size == 8, align == 8;\n'
+           'global layout u8 is size == 1, align == 1;', dict([make('hasmntopt', setup,
+           f'unsafe {{ hasmntopt(mnt_base as *const Mnt, byte_ptr, {args}) }}', cleanup,
+           f'unsafe {{ hasmntopt(mnt_base as *const Mnt, ptr::null(), {args}) }}')]))
+
+    yield 'dirfd', 'crates/velc-dirfd/src/directory.rs', 'directory', '', dict(
+        make(name, '    let meta = state::initial(0);\n', f'{name}(&meta)') for name in ('dirfd', 'telldir'))
+    yield 'velc_c', 'crates/velc-c/src/stdlib.rs', 'stdlib', '', dict([
+        make('rand_r', '    let mut seed = 0u32;\n', 'rand_r(&mut seed)')])
+    yield 'wait', 'crates/velc-wait/src/c11.rs', 'c11', '', dict([
+        make('mtx_destroy', '    let tracked mut end = None;\n', 'mtx_destroy(ptr::null_mut(), Tracked(&mut end))')])
+
+    if arch == 'x86_64':
+        year, cleanup = optional('year', *cell('year', 'i32', 4, 4, 0, 8))
+        yield 'civil', None, '', 'global layout i32 is size == 4, align == 4;', dict([make('__year_to_secs', year,
+               'unsafe { __year_to_secs(70, year_ptr, Tracked(&mut opt)) }', cleanup,
+               'unsafe { __year_to_secs(70, year_ptr.with_addr(year_addr + 4), Tracked(&mut opt)) }')])
+        yield 'core', 'crates/velc-string/src/width.rs', 'strings::wide::column_width', '', dict([
+            make('wcswidth', '', 'unsafe { wcswidth(core::ptr::null(), 0, Tracked(None), Ghost(Seq::empty())) }', '',
+                 'unsafe { wcswidth(core::ptr::null(), 1, Tracked(None), Ghost(Seq::empty())) }')])
