@@ -2458,7 +2458,7 @@ fn lexer_fraction_digit(fraction:i64,after_radix:bool)->(r:i64)
     if after_radix { fraction.wrapping_add(1) } else { fraction }
 }
 
-// Both mantissa paths select the current cursor at the first retained
+// Both decimal span readers select the current cursor at the first retained
 // nonzero digit. This is a transition contract, not a proof about raw
 // input reads or the generic mantissa loop as a whole.
 #[inline(always)]
@@ -3489,6 +3489,7 @@ struct Num<const N: usize = LIMBS> {
     #[cfg(not(velc_fp_exact_ieee))]
     hex_early: bool,
     digits: usize,
+    // Only the bounded decimal workspace rereads this span.
     first: usize,
     last: usize,
 }
@@ -3548,8 +3549,10 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         p = compact.p;
         got = compact.got;
         kept = compact.kept;
-        first = compact.first;
-        last = compact.last;
+        if !BUILD_DECIMAL {
+            first = compact.first;
+            last = compact.last;
+        }
         fraction = compact.fraction;
     } else {
         loop {
@@ -3567,11 +3570,13 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
             fraction = lexer_fraction_digit(fraction, decimal);
             if kept != 0 || d != 0 {
                 if kept < max {
-                    if kept == 0 {
-                        first = lexer_first_nonzero(p, kept, d);
-                    }
-                    last = p + 1;
-                    if !BUILD_DECIMAL && hex {
+                    if BUILD_DECIMAL {
+                        if n.n <= 1 {
+                            n.n = append_words(&mut n.d, n.n, u64::from(base), d as u64).0;
+                        } else {
+                            n.append(u64::from(base), d as u64);
+                        }
+                    } else if hex {
                         // Before the sixteenth significant hex digit at most 60 bits are occupied.
                         if kept < 16 {
                             n.set(0, hex_word(n.word(0), d));
@@ -3579,12 +3584,11 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                         } else {
                             n.append(16, d as u64);
                         }
-                    } else if BUILD_DECIMAL {
-                        if n.n <= 1 {
-                            n.n = append_words(&mut n.d, n.n, u64::from(base), d as u64).0;
-                        } else {
-                            n.append(u64::from(base), d as u64);
+                    } else {
+                        if kept == 0 {
+                            first = lexer_first_nonzero(p, kept, d);
                         }
+                        last = p + 1;
                     }
                     kept = lexer_generic_keep(kept, max, removed);
                 } else {
