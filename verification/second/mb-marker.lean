@@ -25,7 +25,7 @@ theorem push_value (v : U32) (c : U8) (h : c.val / 64 = 2) :
     push v c ⦃ r => v.val ≤ 16777215 → r.val = 64 * v.val + c.val % 64 ⦄ := by
   simp only [push, lift]
   step as ⟨d⟩
-  have hsize : U32.size = 4294967296 := rfl
+  have hsize : U32.size = 4294967296 := by simp [U32.size, U32.numBits]
   simp [hsize]
   omega
 

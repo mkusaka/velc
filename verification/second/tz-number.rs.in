@@ -4,27 +4,15 @@
 use core::ops::RangeInclusive;
 use prusti_contracts::{extern_spec, pure};
 
-// The standard library's inclusive range, including the empty case. The
-// cursor helpers only test newly constructed ranges, never iterated ones.
+// Use Prusti's pinned constructor, bounds and emptiness specs. State the
+// remaining standard-library containment contract, including exhaustion.
 #[extern_spec]
-impl RangeInclusive<u8> {
-    #[trusted]
-    #[pure]
-    fn start(&self) -> &u8;
-    #[trusted]
-    #[pure]
-    fn end(&self) -> &u8;
-    #[trusted]
-    #[pure]
-    fn is_empty(&self) -> bool;
-    #[trusted]
-    #[pure]
-    #[ensures(*result.start() == start && *result.end() == end && result.is_empty() == (start > end))]
-    fn new(start: u8, end: u8) -> Self;
+impl<Idx> RangeInclusive<Idx> {
     #[trusted]
     #[pure]
     #[ensures(result == (!self.is_empty() && *self.start() <= *item && *item <= *self.end()))]
-    fn contains(&self, item: &u8) -> bool;
+    fn contains<Item>(&self, item: &Item) -> bool
+    where Idx: PartialOrd<Idx> + PartialOrd<Item>, Item: PartialOrd<Idx> + ?Sized;
 }
 
 // Musl 1.2.6 __tz.c getint uses unsigned decimal arithmetic of width 32.
