@@ -179,8 +179,12 @@ whose meaning is argued by hand, the count of a mutex, is explained in
 
 `verification/orders.py` tests that argument, and that an owner sees what the
 last one wrote. The proof of private conditions takes the latter for granted (M3
-in the list). The allocator's class lock checks the handoff through its slot;
-the other lock proofs do not claim it. The search runs the shipped functions with
+in the list). Two signed locks check the handoff through a pocket of their own:
+the class lock of the allocator and the gettext lock. The word of the lock passes
+on the permit that says the pocket is filled; the ticket for the contents (the
+cell of the class, the default domain) is taken out after the lock is owned. The
+raw bytes that the ticket speaks of are outside the result, and the other lock
+proofs do not claim the handoff. The search runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The
