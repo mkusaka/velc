@@ -1,0 +1,16 @@
+// musl dn_skipname: an encoded name ends at a root byte or at the end of
+// a two-octet pointer. A preceding label spans its length byte plus its data.
+// This cursor calculation does not follow the pointer target.
+#[prusti_contracts::pure]
+pub(super) fn name_end(s: &[u8], p: usize) -> Option<usize> {
+    if p >= s.len() {
+        None
+    } else if s[p] == 0 {
+        Some(p+1)
+    } else if s[p] / 64 == 3 {
+        if s.len()-p >= 2 { Some(p+2) } else { None }
+    } else {
+        let size = s[p] as usize + 1;
+        if size <= s.len()-p { name_end(s, p+size) } else { None }
+    }
+}

@@ -1,0 +1,16 @@
+// musl ns_skiprr and RFC 1035: one encoded name precedes each entry.
+// A question then has QTYPE and QCLASS. Other entries additionally carry
+// TTL, a big-endian RDLENGTH and exactly that many uninterpreted octets.
+#[prusti_contracts::pure]
+fn record_end(s: &[u8], p: usize, question: bool, count: u32) -> Option<usize> {
+    if count == 0 { return Some(p); }
+    let Some(name) = wire_names::name_end(s, p) else { return None; };
+    let header = if question { 4 } else { 10 };
+    if name > s.len() || s.len()-name < header { return None; }
+    let data = name+header;
+    let size = if question { 0 } else { 256 * s[name+8] as usize + s[name+9] as usize };
+    if size > s.len()-data { return None; }
+    record_end(s, data+size, question, count-1)
+}
+
+#[prusti_contracts::ensures(result === record_end(s, start, question, count))]

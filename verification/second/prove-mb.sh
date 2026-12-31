@@ -42,6 +42,9 @@ case $scope in
         printf '%s\n' "$names_source" | sha256sum --check
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs" traversal
         ;;
+    dns-records-exact)
+        python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs" exact
+        ;;
     formats|readers|exponent|regex-count|catalogue|tzif|scanf-spec|tz-number)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
@@ -158,6 +161,9 @@ case $scope in
         ;;
     dns-traversal)
         wrong dns_records_body $'\n    Some(at)\n}' $'\n    Some(start)\n}' '#[prusti_contracts::ensures(match result { Some(end) => (count'
+        ;;
+    dns-records-exact)
+        wrong dns_exact_records_body $'\n    Some(at)\n}' $'\n    Some(start)\n}' '#[prusti_contracts::ensures(result === record_end'
         ;;
     formats)
         wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" 'body_invariant!(forall(|k: usize| k < i' 'loop invariant'
