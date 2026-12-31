@@ -34,9 +34,8 @@ failed for a missing SDK argument. Times include native import verification.
 The string trial first failed on generated names (52869463505); 52870054545
 confirmed all five calls and both wrong-pointer controls. A separate MBQI
 replay hit a 20.5 s wall limit and is not evidence of satisfiability.
-The gaps retry uses a separate wrong-output call with valid permission premises to avoid
-allocation solver noise; the earlier negative timed out and did not count.
-The catalog group checks seven entries added to the latest proof inventory
+The gaps retry uses a separate wrong-output call with valid permissions; the
+earlier negative timed out and did not count. The catalog group checks seven entries added to the latest proof inventory
 and replaces twelve replay-only observations with concrete callers. The first
 catalog run missed AIO's source dependency `velc-gate` and did not count for
 the two AIO entries; the retry refused the mismatched AIO permission. Run
@@ -45,10 +44,9 @@ including both the disposition and unchanged-on-error frame of mutex init.
 The latest group covers `__fsetlocking`, `localeconv` and `rand` and
 refuses wrong `__fsetlocking` and `rand` results. The last Arm retry staged
 the variadic assembly include with the source; an earlier missing-include
-diagnostic did not count. `verification/vacuity-inventory.py` compares the
-names of the selected fixtures, ctype, spin, pthread, spawn and alias checks
-with the proof map in both directions: 215 x86-64 and 213 AArch64 rows on
-land-101 and land-102. A missing fixture and an unlisted fixture are refused.
+diagnostic did not count. `verification/vacuity-inventory.py` compares the names
+of all these fixtures and checks with the proof map in both directions: 215
+x86-64 and 213 AArch64 rows. A missing fixture and an unlisted fixture are refused.
 The static inventory does not run the proofs; the 27 aliases per target add
 no separate Rust bodies or proof obligations.
 

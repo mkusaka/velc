@@ -98,9 +98,9 @@ pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
 }
 
 /// # Safety
-/// If the name is known and `len` is not zero, `out` is a live range of
-/// `min(len, full size with the final NUL)` bytes that does not wrap, is not null
-/// and that only this call accesses. It need not be initialized. Otherwise
+/// If the name is known and `len` is not zero, `out` is a live, writable range
+/// of `min(len, full size with the final NUL)` bytes that does not wrap, is not
+/// null and that only this call accesses. It need not be initialized. Otherwise
 /// `out` is not used and may be null.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
