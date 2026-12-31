@@ -17,22 +17,39 @@ stage() {
         "$exporter" "$shipped" "$name"
     done
 }
-same_source() {
+same_mb_source() {
     "$exporter" --prusti "$1" two three > "$tmp/proof-fns.rs" || return 2
     cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
 }
 case $scope in
     decode)
-        # Prusti imports only the property proved by Lean over this pack.
+        # The sole trusted Prusti contract is proved from this same Rust source by
+        # Aeneas/Lean. Failure of the theorem or either control stops this run.
         marker_source=$(sha256sum "$shipped")
         bash prove-marker.sh
         printf '%s\n' "$marker_source" | sha256sum --check
         python3 stage-decode.py "$exporter" "$shipped" "$tmp/checked.rs"
         ;;
+    dns-windows)
+        python3 stage-dns-windows.py "$exporter" "$tmp/checked.rs"
+        ;;
+    dns-fields)
+        python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
+        ;;
+    formats|readers|exponent)
+        python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
+        ;;
+    regex-digit)
+        "$exporter" ../../crates/velc-regex/src/bounds.rs accum > "$tmp/shipped-fns.rs"
+        { printf '#![no_std]\n#![forbid(unsafe_code)]\n'; cat regex-digit.attrs "$tmp/shipped-fns.rs"; } > "$tmp/checked.rs"
+        "$exporter" --prusti "$tmp/checked.rs" accum > "$tmp/proof-fns.rs"
+        cmp "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"
+        echo 'PASS repeat digit input matches shipped Rust'
+        ;;
     leaves)
         stage > "$tmp/checked.rs"
         "$exporter" "$shipped" two three > "$tmp/shipped-fns.rs"
-        same_source "$tmp/checked.rs"
+        same_mb_source "$tmp/checked.rs"
         echo 'PASS checked Rust matches shipped two and three'
         ;;
     *) echo "unknown proof scope: $scope" >&2; exit 2 ;;
@@ -55,7 +72,11 @@ if [[ $scope == decode ]]; then
     export PRUSTI_ENCODE_BITVECTORS=true
 fi
 check checked.rs
-echo "PASS Prusti verified $scope"
+if [[ $scope == decode ]]; then
+    echo 'PASS decoder bounds and status contracts, using the Lean-checked pack contract'
+else
+    echo "PASS verified $scope"
+fi
 
 wrong() {
     local name=$1 old=$2 new=$3 anchor=${4:-} condition=${5:-postcondition}
@@ -70,23 +91,36 @@ if text.count(old) != 1:
 Path(f'{name}.rs').write_text(text.replace(old, new))
 PY
     if [[ $name == two_body ]]; then
-        if same_source "$name.rs"; then
+        if same_mb_source "$name.rs"; then
             echo 'source check accepted a changed annotated body' >&2
             return 1
         else
-            # Exit 1 is a difference; an exporter/IO failure is not a control.
+            # Only a real byte difference counts; exporter and I/O errors do not.
             [[ $? == 1 ]]
         fi
         echo 'PASS annotated source comparison refused the changed body'
+    fi
+    if [[ $name == regex_digit_body ]]; then
+        "$exporter" --prusti "$name.rs" accum > "$tmp/proof-fns.rs"
+        if cmp -s "$tmp/shipped-fns.rs" "$tmp/proof-fns.rs"; then
+            echo 'source check accepted a changed repeat digit boundary' >&2
+            return 1
+        else
+            [[ $? == 1 ]]
+        fi
+        echo 'PASS source comparison refused the changed repeat digit boundary'
     fi
     if check "$name.rs" > "$name.log" 2>&1; then
         echo "wrong version passed: $name" >&2
         return 1
     fi
     cat "$name.log"
-    local line
+    local line suffix=' might not hold'
+    if [[ $condition == 'loop invariant' ]]; then
+        suffix+=' after a loop iteration that preserves the loop condition'
+    fi
     if [[ -n $anchor ]]; then
-        line=$(awk -v clause="$anchor" 'index($0, clause) == 1 { print NR }' "$name.rs")
+        line=$(awk -v clause="$anchor" 'index($0, clause) { print NR }' "$name.rs")
     else
         line=$(awk -v fn="${name%_*}" '
             /^#\[prusti_contracts::ensures\(/ { post = NR }
@@ -94,20 +128,48 @@ PY
         ' "$name.rs")
     fi
     [[ $line =~ ^[0-9]+$ ]]
-    awk -v span="$name.rs:$line:" -v condition="$condition" '
-        index($0, "error: [Prusti: verification error] " condition " might not hold") == 1 { post = 1; next }
+    awk -v span="$name.rs:$line:" -v condition="$condition$suffix" '
+        index($0, "error: [Prusti: verification error] " condition) == 1 { post = 1; next }
         post { if ($1 == "-->" && index($2, span) == 1) found = 1; post = 0 }
         END { exit !found }
     ' "$name.log"
     echo "PASS proof refused at its $condition: $name"
 }
-if [[ $scope == decode ]]; then
-    wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
-    wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
-    wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
-else
-    wrong two_body 'b<=191' 'b<191'
-    wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
-    wrong three_body 'v>=0x800' 'v>0x800'
-    wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
-fi
+case $scope in
+    decode)
+        wrong decode_body $'if n==0 {\n        return (MORE,0);' $'if n==0 {\n        return (MORE,1);' '#[prusti_contracts::ensures(result.0 == MORE'
+        wrong decode_spec 'result.0 <= 4' 'result.0 <= 2' '#[prusti_contracts::ensures(result.0 < MORE'
+        wrong decode_read 'let c=src.item(i);' 'let c=src.item(n);' '        let c=src.item(n);' precondition
+        ;;
+    dns-windows)
+        wrong dns_name_body 'k<=n-p' 'k<n-p' '#[prusti_contracts::ensures(result == (p as u128'
+        wrong dns_record_spec 'end as u128 == at as u128 + len as u128' 'end as u128 == at as u128 + len as u128 + 1' '#[prusti_contracts::ensures(match result { Some(end) =>'
+        ;;
+    dns-fields)
+        wrong dns_header_body 'Header{id,flags,counts:[a,b,c,d]}' 'Header{id:flags,flags:id,counts:[a,b,c,d]}' '#[prusti_contracts::ensures(match result { Some(h)'
+        wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
+        ;;
+    formats)
+        wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" 'body_invariant!(forall(|k: usize| k < i' 'loop invariant'
+        wrong scanf_width_spec 'w == 214748364 && d >= 7' 'w == 214748364 && d >= 8' '#[prusti_contracts::ensures((result == i32::MAX'
+        ;;
+    readers)
+        wrong fnmatch_closing_body 'observed(p,j+1)==93' 'observed(p,j+1)==94' 'body_invariant!(forall(|q: usize| start <= q && q < j' 'loop invariant'
+        wrong tz_skip_spec 'else { i+1 })' 'else { i })' '#[prusti_contracts::ensures(result == if i == s.len()'
+        wrong tzif_kind_spec 'result == b[l.ids0+k] as usize' 'result == b[l.ids0+k] as usize + 1' '#[prusti_contracts::ensures(result == b[l.ids0+k]'
+        wrong catalog_records_body 'count<=cap' 'count<cap' '#[prusti_contracts::ensures(result == (start as u128'
+        ;;
+    exponent)
+        wrong exponent_value_body $'    (v,p)\n}' $'    (v+1,p)\n}' '#[prusti_contracts::ensures(result.0 == magnitude'
+        ;;
+    regex-digit)
+        wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'
+        wrong regex_digit_spec 'n % 10 == d' 'n % 10 == (d+1) % 10' '#[prusti_contracts::ensures(match result { Some(n)'
+        ;;
+    leaves)
+        wrong two_body 'b<=191' 'b<191'
+        wrong two_spec '64 * (a % 32)' '65 * (a % 32)'
+        wrong three_body 'v>=0x800' 'v>0x800'
+        wrong three_spec '4096 * (a % 16)' '4097 * (a % 16)'
+        ;;
+esac

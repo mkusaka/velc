@@ -1,0 +1,10 @@
+// ns_get16 and ns_get32 read the most significant octet first. Specify the
+// value by its digits, independently of the shifts or positional sum used.
+#[prusti_contracts::ensures(result < 65536 && result / 256 == a as u32 && result % 256 == b as u32)]
+// shipped decode16
+
+#[prusti_contracts::ensures(result / 16777216 == a as u32)]
+#[prusti_contracts::ensures((result / 65536) % 256 == b as u32)]
+#[prusti_contracts::ensures((result / 256) % 256 == c as u32)]
+#[prusti_contracts::ensures(result % 256 == d as u32)]
+// shipped decode32
