@@ -527,7 +527,9 @@ fn near32(x: f32) -> f32 {
         ),
     )
 }
-#[inline(always)]
+// Outline the Arm tail to keep its spills out of the central erff and erfcf paths.
+#[cfg_attr(target_arch = "aarch64", inline(never))]
+#[cfg_attr(target_arch = "x86_64", inline(always))]
 fn tail32(b: u32, h: u32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m, sub32 as s};
     let x = f32::from_bits(b & 0x7fffffff);
