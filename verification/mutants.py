@@ -212,7 +212,17 @@ ROWS = [
     (share, s.content.tracked_take().open_acquired(eyes))"""),
     ("wait", "gate_state.rs", "on_exit", "content.publish(eyes, s.lock.word)", "content.publish(eyes, before.lock.word)"),
     ("wait", "gate.rs", "unlock", """    let tracked content = Staged::stage(content, &*eyes);
-    let order = Release;""", "    let order = Release;"),
+    let order = Release;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = seen::swap(gate, 0, order, Tracked(&mut c.lock.word), Tracked(eyes));
+        proof { share""", """    let order = Release;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = seen::swap(gate, 0, order, Tracked(&mut c.lock.word), Tracked(eyes));
+        proof { let tracked content = Staged::stage(content, &*eyes); share"""),
     ("wait", "gate_state.rs", "on_return", "shared::on_return(&mut s.lock, share, k.lock, before.lock, end)",
      "if end is Left { share } else { shared::on_return(&mut s.lock, share, k.lock, before.lock, end) }"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
