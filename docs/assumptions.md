@@ -107,13 +107,16 @@ These are used for progress only, never for the claims about counts and owners.
 | P10 | Whenever a published round remains occupied, some participant eventually decrements its leaving count (weak fairness of the aggregate departure action). This is an actual departure, not merely the ability to depart. P9 does not establish that a participant observes the phase or leaves the shared-entry wait | barrier count drainage | finite rounds exercise departures, not this fairness premise |
 | P11 | The caller supplies a live initialized barrier with no thread blocked on it, excludes other destroyers and new users, and keeps demand until the first successful zero read. The model starts after final publication or at an unused barrier, excludes new fills and uses P10. An owed leaving wake eventually runs if it stays owed. While the barrier stays drained with no leaving sleepers, the destroyer eventually reads zero if it still needs that observation. The read may observe an earlier admissible zero. The shared path still has its own VM wait | barrier destruction | `tests/pshared-barrier/smoke.c` exercises finite destruction, not these fairness premises |
 
-For a named signed-lock call, take a suffix on which no other acquisition
-bypasses it while pending. Assume weak fairness of release while held, owed
+For a named blocking signed-lock or nonrecursive FILE acquisition, take a
+suffix on which no other acquisition bypasses it while pending. Assume
+weak fairness of release while held, owed
 wake while a debt remains, woken retry while free with a woken contender,
 and the named exchange while that call is pending and the lock stays free
 with no kernel sleepers. No premise limits the preceding bypasses or forces
 such a suffix to exist. An owner that keeps retaking the lock can starve a
-sleeper in both velc and musl 1.2.6.
+sleeper in both velc and musl 1.2.6. For a FILE, release means the final
+unlock, not a depth decrement. The live-object episode does not span fork
+reset or a thread abandoning ownership.
 
 That the shipped code reaches the moments of P1 and P2 without waiting for
 anything else is read from the source. Verus does not prove that these
