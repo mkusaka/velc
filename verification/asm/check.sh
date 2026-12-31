@@ -62,6 +62,7 @@ case "$arch" in
         time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memcpy_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/memmove_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memcmp_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
     *) exit 2 ;;
 esac
