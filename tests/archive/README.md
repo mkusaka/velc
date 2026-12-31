@@ -95,5 +95,7 @@ The interpreter supplies it at link time, outside the archive and its `NEEDS` ch
 follows the undefined names from each of them, and from each piece of state of the hook, and
 the hook has to be among what is loaded. The list itself is read from the source: nobody
 proves that a function which is missing there needs no hook. `needs.py --wrong` requires a
-runtime difference for every hook in `NEEDS` except `__velc_robust_cleanup`: Linux can recover
-a robust mutex itself. `wrong.py` checks that the archive checker rejects the missing drain edge.
+runtime difference for every hook in `NEEDS` except `__velc_robust_cleanup`, because Linux can
+recover a robust mutex itself, and the two gates of thread creation (`X86_HOOKS`), because only the
+startup of the interpreter turns them on. For these, `wrong.py` checks that the archive checker
+rejects the missing drain edge and the missing edges from the interpreter's startup.

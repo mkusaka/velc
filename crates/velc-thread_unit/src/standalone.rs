@@ -192,7 +192,7 @@ core::arch::global_asm!(
     ".popsection",
 );
 
-// The AArch64 archive groups the strong gates with state used at static startup.
+// Without an interpreter the strong gates do nothing. AArch64 keeps its direct calls of them.
 #[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(
     ".pushsection .text.__velc_threads_enter_default,\"ax\",@progbits",
