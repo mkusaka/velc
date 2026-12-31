@@ -192,6 +192,27 @@ core::arch::global_asm!(
     ".popsection",
 );
 
+// The AArch64 archive groups the strong gates with state used at static startup.
+#[cfg(target_arch = "x86_64")]
+core::arch::global_asm!(
+    ".pushsection .text.__velc_threads_enter_default,\"ax\",@progbits",
+    ".weak __velc_threads_enter",
+    ".hidden __velc_threads_enter",
+    ".type __velc_threads_enter,@function",
+    "__velc_threads_enter:",
+    "ret",
+    ".size __velc_threads_enter,.-__velc_threads_enter",
+    ".popsection",
+    ".pushsection .text.__velc_threads_leave_default,\"ax\",@progbits",
+    ".weak __velc_threads_leave",
+    ".hidden __velc_threads_leave",
+    ".type __velc_threads_leave,@function",
+    "__velc_threads_leave:",
+    "ret",
+    ".size __velc_threads_leave,.-__velc_threads_leave",
+    ".popsection",
+);
+
 #[inline(always)]
 fn raw(sys: usize, args: [usize; 6]) -> usize {
     let result;

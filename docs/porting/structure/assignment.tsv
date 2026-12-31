@@ -151,6 +151,8 @@ hook __velc_dl_thread_cleanup	velc-misc	3			only the dlerror publisher can put a
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
 hook __velc_tls_images	velc-ldso	3			only the interpreter can publish dynamic thread images
 hook __velc_startup_images	velc-ldso	3			only the interpreter publishes startup TLS modules
+hook __velc_threads_enter	velc-thread	2			x86-64 static thread creation does not need to hold the interpreter gate
+hook __velc_threads_leave	velc-thread	2			x86-64 static thread creation does not hold the interpreter gate
 hook __velc_loader_start	velc-ldso	3			only libc.so has the interpreter
 hook __velc_init_optional	velc-ldso	3			only libc.so has the interpreter
 hook __velc_fini_optional	velc-ldso	3			only libc.so has the interpreter
