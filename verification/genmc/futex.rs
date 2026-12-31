@@ -31,13 +31,13 @@ unsafe extern "C" {
     fn __VERIFIER_mutex_lock(gate: *mut i32) -> i32;
     #[cfg(genmc_native_gate)]
     fn __VERIFIER_mutex_unlock(gate: *mut i32) -> i32;
-    #[cfg(not(genmc_imm))]
+    #[cfg(not(any(genmc_imm, genmc_sem)))]
     fn __VERIFIER_cond_wait(result: *mut i32, attr: *const core::ffi::c_void) -> i32;
-    #[cfg(genmc_imm)]
+    #[cfg(any(genmc_imm, genmc_sem))]
     fn __VERIFIER_loop_begin();
-    #[cfg(genmc_imm)]
+    #[cfg(any(genmc_imm, genmc_sem))]
     fn __VERIFIER_spin_start();
-    #[cfg(genmc_imm)]
+    #[cfg(any(genmc_imm, genmc_sem))]
     fn __VERIFIER_assume_internal(condition: bool, kind: u8);
 }
 
@@ -148,14 +148,14 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
     }
 }
 
-#[cfg(not(genmc_imm))]
+#[cfg(not(any(genmc_imm, genmc_sem)))]
 fn await_result(result: &AtomicI32) -> i32 {
     unsafe { __VERIFIER_cond_wait(result.as_ptr(), core::ptr::null()) }
 }
 
-#[cfg(genmc_imm)]
+#[cfg(any(genmc_imm, genmc_sem))]
 fn await_result(result: &AtomicI32) -> i32 {
-    // IMM did not block on the annotation attached to cond_wait's read.
+    // IMM and semaphore's pass configuration can return a queued cond_wait.
     const GENMC_ASSUME_SPINLOOP: u8 = 2;
     unsafe {
         __VERIFIER_loop_begin();

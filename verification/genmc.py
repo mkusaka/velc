@@ -115,13 +115,16 @@ def inputs(tree, row=None):
             ("(&raw mut w).cast::<Links>()", "w.cast::<Links>()"),
             ("&w.ready,\n        &w.state,", "unsafe { &(*w).ready },\n        unsafe { &(*w).state },"),
             ("let left = AtomicU32::new(1);", """#[cfg(not(genmc_imm))]
-    let left = AtomicU32::new(1);
+    let left_storage = AtomicU32::new(1);
+    #[cfg(not(genmc_imm))]
+    let left = &left_storage;
     #[cfg(genmc_imm)]
     let left = {
         // Only the single signaling thread lends this counter in this scenario.
         static LEFT: AtomicU32 = AtomicU32::new(1);
         &LEFT
-    };"""))
+    };"""),
+            ("&left,\n        (&raw const left).cast_mut(),", "left,\n        ptr::from_ref(left).cast_mut(),"))
     rewrite("queue", ("pub(super) fn new() -> Self", "pub(super) const fn new() -> Self"),
             *((f"let ({fields}) = ({loads});\n    ptr_mut_write(node, Tracked(p), Links {{ prev, next, left }});",
                f"let ({fields}) = ({loads});\n    unsafe {{ write_links(node, Links {{ prev, next, left }}) }};")
