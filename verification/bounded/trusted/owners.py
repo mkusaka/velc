@@ -68,6 +68,6 @@ HELPERS = {
     ("velc-search", "array"): ("room items base width spot steady equal takes sized content lendable",
                               "9c0c31d47b6e5128a707b63c77541a06234bcf963ed3d0f5aaab8b6a3132ffb5"),
     ("velc-search", "table"): ("at text seated", "50d8b4abef5ca0ef10f9e421e831f13eac5cfb8fda3ac79373029dc289f829ac"),
-    ("velc-alloc", "memory"): ("provenance has byte", "d437a956e90911b043a07688a08f546dd11e443c11f438d24b699a75fdef0683"),
+    ("velc-alloc", "memory"): ("provenance has byte whole", "31c4dd7884a702c51175eb99d2b0df60f1b95e55f64010fe8a296f3b4cfab598"),
     ("velc-lock", "locked"): ("good state", "b029f819d92c85a595a622d330d12980b8a41c87507101e36858fed8c2693b2e"),
 }

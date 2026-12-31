@@ -15,6 +15,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
+import alloc_handles
 import bounded
 import owners
 
@@ -153,6 +154,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **alloc_handles.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -193,6 +195,7 @@ SPEC_HELPERS = {
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     **owners.HELPERS,
+    **alloc_handles.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
           "owners": ("velc-search", "velc-alloc", "velc-lock")}
@@ -216,8 +219,8 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def property_name(contract):
-    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+def property_name(contract, row=None):
+    return "ensures" if row not in alloc_handles.ROWS and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -229,7 +232,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract, row)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -293,7 +296,7 @@ def compare():
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} {property_name(contract)}"}
+    reasons = {f"{leaf} {property_name(contract, row)}"}
     if control == "clobber":
         bad = CLOBBER[row]
     if control == "uninit":
