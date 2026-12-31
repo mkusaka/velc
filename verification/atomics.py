@@ -244,6 +244,8 @@ def main():
         for path, call, control, op in (
             ("velc-lock/src/sleeping.rs", "signed::swap::<Storage>(a, FREE, Ordering::Release,",
              "signed::swap::<Storage>(a, FREE, Ordering::Relaxed,", "swap via signed::swap"),
+            ("velc-textdomain/src/standalone.rs", "DOMAIN.store(dest, Ordering::Release)",
+             "DOMAIN.store(dest, Ordering::Relaxed)", "store"),
             ("velc-wait/src/normal.rs", "set_depth(&m.recurse, n)", "set_depth(&m.waiters, n)", "store via set_depth"),
             ("velc-wait/src/robust.rs", "mark_and_wait(&m.held, old, ts, 0, shared)",
              "mark_and_wait(&m.waiters, old, ts, 0, shared)", "compare_exchange via mark_and_wait"),
