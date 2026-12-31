@@ -2,8 +2,9 @@
 
 Run scalar locale, wide locale, legacy database and thread-equality ELF
 identity checks in the existing assembly check, against the native archive
-and DSOs (default x86-64 profile). This tests whether the public names still
-select the exact audited definitions. A deliberately different body must
+and interpreter DSO (default x86-64 profile). The x86-64 hosted leaf DSO
+contains only the scalar locale coverage, so check that surface separately.
+This tests whether the public names still select the exact audited definitions. A deliberately different body must
 not match. On Arm also repeat the symbolic 16-byte mask checks with the
 pinned Z3; swapped comparison operands and a missed terminator must fail.
 Neither kind of check assumes extra permissions at a C boundary.

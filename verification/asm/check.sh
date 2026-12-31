@@ -11,8 +11,9 @@ case "$arch" in
         archive=$lib/velc/libvelc.a
         dsos=("$lib/velc/libc.so" "$lib/velc/libvelc.so")
         time -p python3 -B verification/asm/ctype_aliases.py "$arch" "$archive" "${dsos[@]}"
-        time -p python3 -B verification/asm/wctype_aliases.py "$archive" "${dsos[@]}"
-        time -p python3 -B verification/asm/wctype_aliases.py --legacy "$archive" "${dsos[@]}"
+        # The hosted leaf DSO does not carry the wide or legacy providers.
+        time -p python3 -B verification/asm/wctype_aliases.py "$archive" "${dsos[0]}"
+        time -p python3 -B verification/asm/wctype_aliases.py --legacy "$archive" "${dsos[0]}"
         memset=()
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile
