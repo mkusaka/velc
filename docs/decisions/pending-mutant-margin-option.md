@@ -22,3 +22,22 @@ successful unrelated function, an exhausted attempt before a valid
 refusal, an unavailable counter, and non-SMT refusals. The flag is meant
 for development sweeps before landing, not a new job or a change to
 ordinary CI, the trust boundary, or runtime artifacts.
+
+The unit of 0108 passes with it on both CPUs, 85 of 85 refusals and none over
+half; its `register` from before 0108 fails on x86-64, although the refusal
+itself is right
+([52931842323](https://github.com/mkusaka/velc/actions/runs/52931842323)).
+
+A sweep over `thread_sync_extra`, `velc-lock`, `stdio`, `thread_unit`,
+`velc-thread` and `wait` refused 708 of 708 wrong versions on x86-64 and 709
+of 709 on AArch64, without an exhausted query
+([52939611647](https://github.com/mkusaka/velc/actions/runs/52939611647)).
+Two were above half: the dropped wakeup in `leave` of `rwlock.rs` with 29.5
+units on both CPUs, and the return of a sleeper that keeps its share in
+`on_return` of `gate_state.rs` with 37.1 on x86-64 (24.7 on AArch64). Both
+functions only pass the history of the lock on to step lemmas, so it is hidden
+there as in 0108, one line each. Now they need 0.04 and 0.02 units on both
+CPUs ([52944219396](https://github.com/mkusaka/velc/actions/runs/52944219396)
+for x86-64,
+[52959516601](https://github.com/mkusaka/velc/actions/runs/52959516601) for
+AArch64). The next dearest refusal of the sweep needs 9.0.
