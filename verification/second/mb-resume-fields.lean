@@ -21,10 +21,19 @@ private theorem low_field (v a : U32) (fit : v.bv &&& 0xffff8000#32 = 0#32)
     change (a.bv ||| v.bv) &&& 0x7fff#32 = v.bv
     rw [BitVec.and_or_distrib_right, mask, BitVec.zero_or, keep])
 
-private theorem pending_high (a v : U32) (marked : a.bv.msb = true) :
-    ¬ (a ||| v) < 0x80000000#u32 := by
-  have high : (a ||| v).bv.msb = true := by simp [marked]
-  exact Nat.not_lt.mpr (BitVec.toNat_ge_of_msb_true high)
+private theorem pending_high (a v : Nat) (marked : a.testBit 31 = true) : ¬ (a ||| v) < 2^31 := by
+  exact Nat.not_lt.mpr (Nat.ge_two_pow_of_testBit (by simp [Nat.testBit_or, marked]))
+
+private theorem high_nat (a v m : Nat) (fit : v &&& 0xffff8000 = 0)
+    (mask : 0xffff8000 &&& m = m) : (a ||| v) &&& m = a &&& m := by
+  have hv : v &&& m = 0 := calc
+    _ = (v &&& 0xffff8000) &&& m := by rw [Nat.and_assoc, mask]
+    _ = 0 := by rw [fit, Nat.zero_and]
+  rw [Nat.and_or_distrib_right, hv, Nat.or_zero]
+
+private theorem tags : tag 0#u8 = .ok 0xc0000000#u32 ∧ tag 1#u8 = .ok 0xb0000000#u32 ∧
+    tag 2#u8 = .ok 0xd0000000#u32 ∧ tag 3#u8 = .ok 0xb8000000#u32 ∧ tag 4#u8 = .ok 0xd8000000#u32 :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem resume_pending (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32)
     (length : 1 ≤ p.left.val ∧ p.left.val ≤ 3) (kind : p.«class».val ≤ 4) :
@@ -46,7 +55,12 @@ theorem resume_pending (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32)
     · exact Or.inr (Or.inr (Or.inr (Or.inr (UScalar.eq_of_val_eq h))))
   have high_part (a m : U32) := high_field v a m fit
   have low_part (a : U32) := low_field v a fit
+  have fit_nat : v.val &&& 0xffff8000 = 0 := by
+    simpa [UScalar.val] using congrArg BitVec.toNat fit
+  have high_nat_part (a m : Nat) := high_nat a v.val m fit_nat
   rcases lengths with rfl | rfl | rfl <;> rcases classes with rfl | rfl | rfl | rfl | rfl
-  all_goals simp (disch := decide) [pack, tag, length_tag, unpack, lift, high_part, low_part, pending_high]
+  all_goals
+    simp (disch := decide) [pack, tags.1, tags.2.1, tags.2.2.1, tags.2.2.2.1, tags.2.2.2.2,
+      length_tag, unpack, lift, high_part, low_part, pending_high, high_nat_part]
 
 #print axioms resume_pending

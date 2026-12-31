@@ -204,6 +204,8 @@ PY
         if [[ $scope == mb-resume-fields ]]; then
             wrong_body "$input" original.rs '0xb0000000=>1,' '0xb0000000=>2,' \
                 'state fields' 'unsolved goals' "${items[@]}"
+            wrong_body "$input" original.rs 'if left==3 {0x030c0000}' 'if left==3 {0x03000000}' \
+                'state fields' 'unsolved goals' "${items[@]}"
         fi
     fi
     exit
