@@ -3577,7 +3577,8 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                             n.set(0, hex_word(n.word(0), d));
                             n.n = 1;
                         } else {
-                            n.append(16, d as u64);
+                            // Expose radix 16 to codegen for the whole carry loop.
+                            n.n = append_words(&mut n.d, n.n, 16, d as u64).0;
                         }
                     } else if BUILD_DECIMAL {
                         if n.n <= 1 {
