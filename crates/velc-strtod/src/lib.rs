@@ -3498,9 +3498,8 @@ enum Keyword {
     Nan(usize),
 }
 
-// Only a keyword can start with i or n; share this path across coefficient widths.
-#[inline(never)]
-#[cold]
+// Only a keyword can start with i or n.
+#[inline(always)]
 fn keyword(s: &(impl Units + ?Sized), p: usize, infinity: bool, strict: bool) -> Keyword {
     if infinity {
         let n = s.match_prefix(p, b"infinity");
