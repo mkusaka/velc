@@ -1,4 +1,6 @@
-# Carry the allocator's cell right without replacing its reference
+# 0065: Carry the allocator's cell right without replacing its reference
+
+**2026-12-31 · Adopted**
 
 ## Context
 
