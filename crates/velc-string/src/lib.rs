@@ -46,7 +46,7 @@ const PROBE_FIRST: bool = cfg!(target_arch = "aarch64");
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-#[inline(never)] // One copy also serves strlcat and strcasestr.
+#[inline(never)] // One copy also serves strcasestr.
 unsafe extern "C" fn strlen(s: *const c_char, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: usize)
     requires m.shows(s as *const u8, v), verified_scan::covers(v, usize::MAX),
     ensures r < v.len(), verified_scan::nonnul_prefix(v, r as int), v[r as int] == 0,

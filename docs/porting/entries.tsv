@@ -3384,7 +3384,7 @@ strcasecmp	aarch64	core	code	-	-
 strcasecmp	x86_64	core	code	-	-
 strcasecmp_l	aarch64	core	code	__strcasecmp_l	strcasecmp
 strcasecmp_l	x86_64	core	code	__strcasecmp_l	-
-strcasestr	aarch64	core	code	-	strlen velc::strings::verified_find::agree velc::strings::verified_find::fold_critical
+strcasestr	aarch64	core	code	-	strlen velc::strings::verified_find::fold_critical
 strcasestr	x86_64	core	code	-	strlen velc::strings::verified_find::agree velc::strings::verified_find::fold_critical
 strcat	aarch64	core	code	-	-
 strcat	x86_64	core	code	-	-
@@ -3418,8 +3418,8 @@ strftime	aarch64	strftime	code	-	velc_strftime::run
 strftime	x86_64	strftime	code	-	velc_strftime::run
 strftime_l	aarch64	strftime	code	__strftime_l	velc_strftime::run
 strftime_l	x86_64	strftime	code	__strftime_l	velc_strftime::run
-strlcat	aarch64	core	code	-	strlen
-strlcat	x86_64	core	code	-	strlen
+strlcat	aarch64	core	code	-	velc::strings::verified_copy::quiet_end
+strlcat	x86_64	core	code	-	velc::strings::verified_copy::quiet_end
 strlcpy	aarch64	core	code	-	-
 strlcpy	x86_64	core	code	-	-
 strlen	aarch64	core	code	-	-

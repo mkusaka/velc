@@ -709,8 +709,8 @@ spec fn agreed(a:Seq<int>,b:Seq<int>,i:int,j:int,n:int) -> bool {
     forall |x:int| 0<=x<n ==> #[trigger] a[i+x] == #[trigger] b[j+x]
 }
 
-/// How many of the next n symbols are equal without case. The steps of the
-/// folded search share this one loop.
+/// How many of the next n symbols are equal without case. On x86-64 the steps of
+/// the folded search share this one loop; on AArch64 the calls cost too much time.
 #[inline(never)]
 unsafe fn agree(a:*const u8,i:usize,b:*const u8,j:usize,n:usize,
                 Tracked(ma):Tracked<&Extent<u8>>, Ghost(av):Ghost<Seq<u8>>,
@@ -756,7 +756,7 @@ unsafe fn plan_step(needle:*const u8,m:usize,fold:bool,w:&Pivot,
             pair.value.1 == full(text(raw,fold),*w), 0 <= pair.pairs@ <= w.k
 {
     let ghost v=text(raw,fold);
-    if fold {
+    if fold && cfg!(target_arch="x86_64") {
         let run=unsafe { agree(needle,0,needle,w.p,w.k,Tracked(mn), Ghost(raw),Tracked(mn), Ghost(raw)) };
         if run.value==w.k {
             proof {
@@ -838,7 +838,7 @@ unsafe fn right(hay:*const u8, needle:*const u8, pos:usize, m:usize, fold:bool,
     let ghost h=text(hraw,fold);
     let ghost v=text(raw,fold);
     let mut j=if memo>k {memo} else {k};
-    if fold {
+    if fold && cfg!(target_arch="x86_64") {
         let run=unsafe { agree(hay,pos+j,needle,j,m-j,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
         proof {
             let end=j+run.value;
@@ -883,7 +883,7 @@ unsafe fn left(hay:*const u8, needle:*const u8, pos:usize, _m:usize,fold:bool,
 {
     let ghost h=text(hraw,fold);
     let ghost v=text(raw,fold);
-    if fold && k>memo {
+    if fold && cfg!(target_arch="x86_64") && k>memo {
         let run=unsafe { agree(hay,pos+memo,needle,memo,k-memo,Tracked(mh), Ghost(hraw),Tracked(mn), Ghost(raw)) };
         let all=run.value==k-memo;
         proof {
@@ -1420,7 +1420,7 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
 {
     let ghost content=payload(raw,binary);
     // SAFETY: even an empty C string has a readable terminator.
-    if !binary && !fold && unsafe { observe(needle,0,Tracked(mn),Ghost(raw)) }==0 {
+    if !binary && unsafe { observe(needle,0,Tracked(mn),Ghost(raw)) }==0 {
         proof { if raw.len()>1 { assert(raw[0]!=0); } }
         return super::verified_scan::materialize(hay as *mut u8,Some(0));
     }
