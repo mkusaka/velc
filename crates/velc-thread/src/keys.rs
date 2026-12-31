@@ -166,15 +166,20 @@ fn keep(key: Key, value: *mut u8) -> (r: i32)
     0
 }
 
-/// Empty a slot of this thread. What it had is for the function of its key.
+/// Empty a slot of this thread. What it had is for the function of its key. An empty one
+/// needs no lock: only this thread puts values there. Else the end of each thread would
+/// wait for the lock 128 times, and threads that end could pile up without a limit.
 #[allow(clippy::manual_map)]
 #[inline(always)]
 fn take<D: Send + Copy>(state: &Locked<Table<D>>, i: usize) -> Option<(D, *mut u8)>
     requires i < 128,
 {
+    let place = place(i);
+    if place.value().addr() == 0 {
+        return None;
+    }
     let mut held = state.enter();
     let table = held.state_mut();
-    let place = place(i);
     let value = place.value();
     place.set_value(ptr::null_mut());
     let dtor = if value.addr() != 0 { table.dtors[i] } else { None };
