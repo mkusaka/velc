@@ -17,7 +17,13 @@ refuses bad rounded expressions at the claimed bound. Keep the package hash
 and explicit verified executable path; missing tools must fail the check.
 The reduced-domain bounds are not a proof of whole libm entries.
 
-The existing trials measured these checks in seconds, not minutes. No new
+On the land-101 base, the Arm command in 52914390534 measured 2.686 s for
+pinned Gappa (eight positive/negative pairs), 0.346 s and 5.390 s for the
+analytic companions, 0.388 s for the mask checks and 1.064 s for all alias
+checks, including their controls. The independent musl comparison matched
+309,936 calls across the six entries and four rounding modes in 4.441 s.
+The dispatch subsequently failed on two unrelated scratch witness copies;
+the checked numerics and artifact controls had already passed. No new
 runner or shipped dependency is needed. Keep the large native Verus caller
 suites, the cvc5 sweep, Alive2 and the overlapping bulk-copy cross-check on
 demand. The assembly and numbers runs build the same library objects as
