@@ -29,7 +29,8 @@ difference. All five compared AArch64 objects are identical.
 
 **Losses.** For 0.99 to 8.5 the new code is 0.06 to 0.10 ns faster in three
 placements and 0.13 to 0.15 ns slower in the fourth, where it takes 1.06 to
-1.07 times musl; the two single-placement runs lost up to 0.17 ns. The
+1.07 times musl; the two single-placement runs lost up to 0.17 ns. In the
+fourth -90.125 is slower than the base by a similar step, but below musl. The
 linked probe grows from 6401 to 6425 bytes of text (musl 3439), for three
 bytes of code and the 16-byte mask.
 

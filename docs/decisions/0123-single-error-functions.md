@@ -39,6 +39,9 @@ from memory; the register-only operation wrappers load each coefficient
 first. A memory operand would be a new unsafe wrapper, which this gain does
 not pay for.
 
+**Left on AArch64.** `erfcf` at 87.375 and -90.125 stays at up to 1.13 and
+1.29 times musl (0.3 and 0.7 ns).
+
 **Refused.** Moving only the tail out (run 52979729643) gained 0.3 to 0.4 ns
 in the central range on AArch64 but lost 0.4 to 0.7 ns in the tail.
 

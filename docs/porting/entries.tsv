@@ -370,7 +370,7 @@ __strchrnul	x86_64	core	code	strchrnul	-
 __strcoll_l	aarch64	core	code	strcoll_l	-
 __strcoll_l	x86_64	core	code	strcoll_l	-
 __strerror_l	aarch64	core	code	strerror_l	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
-__strerror_l	x86_64	core	code	strerror_l	__velc_lctrans velc::strings::errors::catalog::C_TEXT
+__strerror_l	x86_64	core	code	strerror_l	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
 __strftime_l	aarch64	strftime	code	strftime_l	velc_strftime::run
 __strftime_l	x86_64	strftime	code	strftime_l	velc_strftime::run
 __strncasecmp_l	aarch64	core	code	strncasecmp_l	strncasecmp
@@ -439,7 +439,7 @@ __velc_alloc_fork_gate	aarch64	velc_alloc	code	-	!system-call velc_alloc::pool::
 __velc_alloc_fork_gate	x86_64	process	code	-	-
 __velc_alloc_fork_gate	x86_64	velc_alloc	code	-	!system-call velc_alloc::pool::PUBLISH velc_alloc::pool::visit velc_lock::sleeping::wait
 __velc_ascii_fnmatch	aarch64	core	code	-	strlen velc::fnmatch::part
-__velc_ascii_fnmatch	x86_64	core	code	-	velc::fnmatch::part
+__velc_ascii_fnmatch	x86_64	core	code	-	strlen velc::fnmatch::part
 __velc_attr_init	aarch64	velc_c	code	-	velc_thread::attributes::live_defaults
 __velc_attr_init	x86_64	velc_c	code	-	velc_thread::attributes::live_defaults
 __velc_calloc	aarch64	velc_alloc	code	calloc	!pointer-call !system-call __errno_location __velc_malloc malloc memset velc_alloc::allocator::allocate
@@ -887,7 +887,7 @@ __xmknodat	x86_64	dirfd	code	-	!system-call __errno_location
 __xpg_basename	aarch64	core	code	basename	memset
 __xpg_basename	x86_64	core	code	basename	memset
 __xpg_strerror_r	aarch64	core	code	strerror_r	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
-__xpg_strerror_r	x86_64	core	code	strerror_r	__velc_lctrans velc::strings::errors::catalog::C_TEXT
+__xpg_strerror_r	x86_64	core	code	strerror_r	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
 __xstat	aarch64	posix	code	-	__fstatat
 __xstat	x86_64	posix	code	-	__fstatat
 __year_to_secs	aarch64	civil	code	-	-
@@ -3384,8 +3384,8 @@ strcasecmp	aarch64	core	code	-	-
 strcasecmp	x86_64	core	code	-	-
 strcasecmp_l	aarch64	core	code	__strcasecmp_l	strcasecmp
 strcasecmp_l	x86_64	core	code	__strcasecmp_l	-
-strcasestr	aarch64	core	code	-	-
-strcasestr	x86_64	core	code	-	-
+strcasestr	aarch64	core	code	-	strlen velc::strings::verified_find::fold_critical
+strcasestr	x86_64	core	code	-	strlen velc::strings::verified_find::agree velc::strings::verified_find::fold_critical
 strcat	aarch64	core	code	-	-
 strcat	x86_64	core	code	-	-
 strchr	aarch64	core	code	-	-
@@ -3405,11 +3405,11 @@ strcspn	x86_64	core	code	-	velc::strings::verified_scan::scan_reject
 strdup	aarch64	velc_c	code	-	malloc memcpy
 strdup	x86_64	velc_c	code	-	malloc memcpy
 strerror	aarch64	core	code	-	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
-strerror	x86_64	core	code	-	__velc_lctrans velc::strings::errors::catalog::C_TEXT
+strerror	x86_64	core	code	-	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
 strerror_l	aarch64	core	code	__strerror_l	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
-strerror_l	x86_64	core	code	__strerror_l	__velc_lctrans velc::strings::errors::catalog::C_TEXT
+strerror_l	x86_64	core	code	__strerror_l	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
 strerror_r	aarch64	core	code	__xpg_strerror_r	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
-strerror_r	x86_64	core	code	__xpg_strerror_r	__velc_lctrans velc::strings::errors::catalog::C_TEXT
+strerror_r	x86_64	core	code	__xpg_strerror_r	__velc_lctrans strlen velc::strings::errors::catalog::C_TEXT
 strfmon	aarch64	stdio	code	-	__velc_vmon
 strfmon	x86_64	stdio	code	-	__velc_vmon
 strfmon_l	aarch64	stdio	code	-	__velc_vmon_l
@@ -3418,8 +3418,8 @@ strftime	aarch64	strftime	code	-	velc_strftime::run
 strftime	x86_64	strftime	code	-	velc_strftime::run
 strftime_l	aarch64	strftime	code	__strftime_l	velc_strftime::run
 strftime_l	x86_64	strftime	code	__strftime_l	velc_strftime::run
-strlcat	aarch64	core	code	-	-
-strlcat	x86_64	core	code	-	-
+strlcat	aarch64	core	code	-	velc::strings::verified_copy::quiet_end
+strlcat	x86_64	core	code	-	velc::strings::verified_copy::quiet_end
 strlcpy	aarch64	core	code	-	-
 strlcpy	x86_64	core	code	-	-
 strlen	aarch64	core	code	-	-

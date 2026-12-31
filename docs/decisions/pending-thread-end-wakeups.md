@@ -26,10 +26,9 @@ of each. The table has the median of the most threads at one time (x86-64: run
 | 8, 4, 0 | 557 | 3000 | 19 | - | - | - |
 | 8, 4, 4 | 1011 | 3000 | 537 | - | - | - |
 
-3000 is the end of the test, not of the pile. The runs scatter: in the third row the five
-of x86-64 now reach 1090, musl 739. On one idle processor and in the fourth row x86-64
-shows no gain without values; an earlier run (53011950565) had 1115 before and 815 now
-in the fourth. With values the threads waited for the key table on idle processors too.
+3000 ends the test, not the pile. The runs scatter: the fourth row had 1115 before and
+815 now in another run (53011950565). One idle x86-64 processor got worse without
+values: 932 after 798 there, 1106 after 704 here, musl about 700. Why is not known.
 
 ## Why
 - **List.** The mark for waiting threads went away with the first release, which wakes
@@ -39,32 +38,29 @@ in the fourth. With values the threads waited for the key table on idle processo
 - **Keys.** musl reads the table under a read lock, and a release wakes all readers.
   Ours was exclusive and woke one at a time, by the same mark.
 
-These did not help (53006912103, 53007867298, 53000163008): no `rt_sigprocmask` under
-the lock, spinning before the wait, leaving the list last, and one lock for all values
-of a round (52999528221). musl takes its lock once in a round and again after each
-destructor, so 0121 was not exact: ours took more only for values without a function.
+Alone these helped little or not (52999528221, 53000163008): no `rt_sigprocmask` under
+the lock, spinning before the wait, leaving the list last, keeping it locked until the
+thread is gone, and one lock for all values of a round. musl locks once in a round and
+again after each destructor, so ours took more only for values without a function.
 
 ## Decision
-- The word of the list counts the waiting threads above its lowest bit. One word needs
-  no order between two, and loom can search it.
+- The word of the list counts the waiting threads above its lowest bit.
 - `take` reads the function of a key without the lock, between two looks at the number
   of deletions of that key. If a deletion ended meanwhile the value is dropped, as if
-  the deletion had come first. A value and a function of different uses never meet.
-  Each key costs 8 more bytes of zeroed memory.
+  the deletion had come first. Each key costs 8 more bytes of zeroed memory.
 
 ## Evidence and limits
 - orders `list2`, `list3`, `ends2` with six wrong versions; the last also has a handler
   that sets a value of the new key. Verus checks the index and that no null pointer
   is called; the orders of the table are trusted and named in the trust ledger.
-- `tests/aarch64/threads/keys.c` changes the function of a key while a thread ends. It
-  counts no threads and no time.
+- `tests/aarch64/threads/keys.c` changes the function of a key while a thread ends.
 - Without a pile nothing changes: a pair of keys takes 188 ns on x86-64 (before 185, musl
   202) and 465 on AArch64 (450, 465), a thread with a value 15.4 us (15.4, 18.1) and
   33.6 us (33.3, 32.9).
 
 ## What would change it
-musl keeps the list locked until the kernel has ended the thread. With that and the
-count, threads are created about as fast as in musl beside busy processes; now it is
-1.6 against 13.6 in a millisecond on x86-64 (before 2.0) and 4.6 against 9.1 on
-AArch64 (before 3.8) in the third row. It needs another order of the end of a thread, its assembly
-and the model in `verification/protocols/thread-life`, and piles up no fewer threads.
+Beside busy processes threads are created slower than in musl: 1.6 against 13.6 in a
+millisecond in the third row on x86-64 (before 2.0), 4.6 against 9.1 on AArch64 (3.8).
+musl keeps the list locked until the kernel has ended the thread. With that too a trial
+had 13.2 and 8.0 (53006912103, 53007867298) and no smaller piles. It needs another order
+of the end, its assembly and the model in `verification/protocols/thread-life`.
