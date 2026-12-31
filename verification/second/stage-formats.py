@@ -42,7 +42,7 @@ loops = {
     'Set::parse': (
         r'(\bloop\s*\{)',
         'f.full === old(f.full) && f.at <= f.full.len() && search(f.full, old(f.at)) <= f.at',
-        'match set { Set::Listed(s, invert) => s.full === f.full && s.at == members(f.full, old(f.at)) && invert == (word(f.full, old(f.at)) == 94), _ => false }',
+        'match &set { Set::Listed(s, invert) => s.full === f.full && s.at == members(f.full, old(f.at)) && *invert == (word(f.full, old(f.at)) == 94), _ => false }',
         'forall(|j: usize| search(f.full, old(f.at)) <= j && j < f.at && j < f.full.len() ==> f.full[j] != 93 && f.full[j] != 0)',
     ),
     'exponent_digits': (
