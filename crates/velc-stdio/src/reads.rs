@@ -646,6 +646,41 @@ fn long_line_span(bytes: &[u8], d: u8) -> (r: (usize, bool))
     (i + n, found)
 }
 
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+fn short_line_span(bytes: &[u8], d: u8) -> (r: (usize, bool))
+    requires 8 < bytes.len() < 16,
+    ensures r.0 <= bytes.len(),
+        r.1 ==> 0 < r.0 && bytes[r.0 - 1] == d,
+        !r.1 ==> r.0 == bytes.len(),
+        forall |j: int| 0 <= j < (if r.1 { r.0 - 1 } else { r.0 as int }) ==> #[trigger] bytes[j] != d,
+{
+    let first = head(bytes, 8);
+    let (n, found) = delimiter_span(first, d);
+    if found {
+        proof {
+            assert(first[n - 1] == bytes[n - 1]);
+            assert forall |j: int| 0 <= j < n - 1 implies #[trigger] bytes[j] != d by {
+                assert(bytes[j] == first[j]);
+            }
+        }
+        return (n, true);
+    }
+    // The first word is clear, so overlap it instead of scanning a byte tail.
+    let start = bytes.len() - 8;
+    let last = head(tail(bytes, start), 8);
+    let (n, found) = delimiter_span(last, d);
+    proof {
+        if found { assert(last[n - 1] == bytes[start + n - 1]); }
+        assert forall |j: int| 0 <= j < start + n - (if found { 1int } else { 0 }) implies
+            #[trigger] bytes[j] != d by {
+            if j < start { assert(bytes[j] == first[j]); }
+            else { assert(bytes[j] == last[j - start]); }
+        }
+    }
+    (start + n, found)
+}
+
 #[inline(always)]
 pub(super) fn line_span(bytes: &[u8], d: u8) -> (r: (usize, bool))
     ensures r.0 <= bytes.len(),
@@ -658,6 +693,7 @@ pub(super) fn line_span(bytes: &[u8], d: u8) -> (r: (usize, bool))
     #[cfg(target_arch = "aarch64")]
     let r = {
         let len = bytes.len();
+        if 8 < len && len < 16 { return short_line_span(bytes, d); }
         let first = head(bytes, if len < 48 { len } else { 16 });
         let (n, found) = delimiter_span(first, d);
         if found || n == len {
