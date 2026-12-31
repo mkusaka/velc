@@ -1,0 +1,30 @@
+#![no_std]
+#![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
+
+// include decimal digit and slice contracts
+
+// C11 7.22.1.3 and musl 1.2.6 decfloat: accepted decimal integer
+// digits form an exact base-ten value. The shortcut only admits integer
+// prefixes that cannot extend to a decimal fraction, exponent, or hex token.
+// The eight-digit limit and 2^24 cap belong to velc's shortcut, not strtod.
+const MAX_SMALL: u32 = 16777216;
+
+#[pure]
+fn delimiter(c: u8) -> bool {
+    (c < b'0' || c > b'9') && c != b'.' && c != b'e' && c != b'E' && c != b'x' && c != b'X'
+}
+
+#[prusti_contracts::ensures(result == delimiter(c))]
+// shipped plain_end
+
+#[prusti_contracts::requires(start <= s.len())]
+#[prusti_contracts::ensures(match result { Some((value, end)) => start < end && end <= s.len() &&
+    end - start <= 8 && value <= MAX_SMALL && value as i64 == magnitude(s, start, end) &&
+    (end == s.len() || delimiter(s[end])) &&
+    forall(|q: usize| start <= q && q < end && q < s.len() ==> b'0' <= s[q] && s[q] <= b'9'),
+    None => true,
+})]
+#[prusti_contracts::ensures(start == s.len() || (start < s.len() && (s[start] < b'0' || s[start] > b'9')) ==>
+    match result { Some(_) => false, None => true })]
+// shipped small_decimal

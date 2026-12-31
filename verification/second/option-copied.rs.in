@@ -1,0 +1,8 @@
+// Option::copied converts an optional shared reference to a copied value.
+#[extern_spec]
+impl<T: Copy> Option<&T> {
+    #[trusted]
+    #[pure]
+    #[ensures(result === match self { Some(value) => Some(*value), None => None })]
+    fn copied(self) -> Option<T>;
+}

@@ -3,13 +3,17 @@ mod erase;
 
 use quote::quote;
 use std::{env, fs, process::ExitCode};
-use verus_syn::{Attribute, File, Item, ItemFn, ReturnType};
+use verus_syn::{
+    Attribute, File, GenericArgument, GenericParam, ImplItem, Item, ItemFn, PathArguments,
+    ReturnType, Type,
+};
 
 fn item_name(item: &Item) -> Option<&verus_syn::Ident> {
     match item {
         Item::Fn(f) => Some(&f.sig.ident),
         Item::Const(c) => Some(&c.ident),
         Item::Struct(s) => Some(&s.ident),
+        Item::Enum(e) => Some(&e.ident),
         _ => None,
     }
 }
@@ -21,7 +25,7 @@ fn render_item(source: &str, item: Item, verus: bool, prusti: bool) -> Result<St
     match item {
         Item::Fn(fun) => render(source, fun, verus, prusti),
         Item::Const(ref c)
-            if c.attrs.is_empty()
+            if c.attrs.iter().all(|a| a.path().is_ident("doc"))
                 && c.ensures.is_none()
                 && matches!(c.mode, verus_syn::FnMode::Default) =>
         {
@@ -30,6 +34,17 @@ fn render_item(source: &str, item: Item, verus: bool, prusti: bool) -> Result<St
         Item::Struct(ref s)
             if matches!(s.mode, verus_syn::DataMode::Default)
                 && s.attrs.iter().all(|a| a.path().is_ident("derive")) =>
+        {
+            Ok(format!("{}\n", quote!(#item)))
+        }
+        Item::Enum(ref e)
+            if matches!(e.mode, verus_syn::DataMode::Default)
+                && e.attrs.iter().all(|a| a.path().is_ident("doc"))
+                && e.variants.iter().all(|v| {
+                    v.discriminant.is_none()
+                        && v.attrs.iter().all(|a| a.path().is_ident("doc"))
+                        && v.fields.iter().all(|f| f.attrs.is_empty())
+                }) =>
         {
             Ok(format!("{}\n", quote!(#item)))
         }
@@ -49,7 +64,7 @@ fn leaf_attrs(attrs: &[Attribute], prusti: bool) -> bool {
                 && path.segments[0].ident == "prusti_contracts"
                 && matches!(
                     path.segments[1].ident.to_string().as_str(),
-                    "requires" | "ensures"
+                    "requires" | "ensures" | "pure"
                 ))
     })
 }
@@ -78,6 +93,71 @@ fn render(source: &str, mut fun: ItemFn, verus: bool, prusti: bool) -> Result<St
     Ok(format!("{} {body}\n", quote!(#vis #sig)))
 }
 
+fn render_method(
+    source: &str,
+    items: &[(Item, bool)],
+    owner: &str,
+    name: &str,
+    prusti: bool,
+) -> Result<String, String> {
+    let mut found = None;
+    for (item, verus) in items {
+        let Item::Impl(imp) = item else { continue };
+        let Type::Path(ty) = &*imp.self_ty else {
+            continue;
+        };
+        if ty.qself.is_some()
+            || ty.path.leading_colon.is_some()
+            || ty.path.segments.len() != 1
+            || ty.path.segments[0].ident != owner
+        {
+            continue;
+        }
+        for item in &imp.items {
+            let ImplItem::Fn(f) = item else { continue };
+            if f.sig.ident != name {
+                continue;
+            }
+            let lifetimes_only = match &ty.path.segments[0].arguments {
+                PathArguments::None => true,
+                PathArguments::AngleBracketed(args) => args
+                    .args
+                    .iter()
+                    .all(|a| matches!(a, GenericArgument::Lifetime(_))),
+                PathArguments::Parenthesized(_) => false,
+            };
+            if found.is_some()
+                || !lifetimes_only
+                || !imp.attrs.is_empty()
+                || imp.trait_.is_some()
+                || imp.defaultness.is_some()
+                || imp.unsafety.is_some()
+                || imp.constness.is_some()
+                || imp.generics.where_clause.is_some()
+                || imp
+                    .generics
+                    .params
+                    .iter()
+                    .any(|p| !matches!(p, GenericParam::Lifetime(_)))
+                || f.defaultness.is_some()
+            {
+                return Err(format!(
+                    "ambiguous or unsupported implementation of {owner}::{name}"
+                ));
+            }
+            let fun = ItemFn {
+                attrs: f.attrs.clone(),
+                vis: f.vis.clone(),
+                sig: f.sig.clone(),
+                block: Box::new(f.block.clone()),
+                semi_token: f.semi_token,
+            };
+            found = Some(render(source, fun, *verus, prusti)?);
+        }
+    }
+    found.ok_or_else(|| format!("no implementation of {owner}::{name}"))
+}
+
 fn run() -> Result<(), String> {
     let mut args = env::args().skip(1).peekable();
     let prusti = args.next_if(|arg| arg == "--prusti").is_some();
@@ -97,7 +177,9 @@ fn run() -> Result<(), String> {
                 let block = verus_syn::parse2::<File>(mac.mac.tokens).map_err(|e| e.to_string())?;
                 for item in block.items {
                     if !mac.attrs.is_empty()
-                        && item_name(&item).is_some_and(|id| names.iter().any(|name| id == name))
+                        && (item_name(&item).is_some_and(|id| names.iter().any(|name| id == name))
+                            || matches!(item, Item::Impl(_))
+                                && names.iter().any(|n| n.contains("::")))
                     {
                         return Err("attributes on the enclosing verus! block".into());
                     }
@@ -109,6 +191,10 @@ fn run() -> Result<(), String> {
     }
     let mut output = String::new();
     for name in names {
+        if let Some((owner, method)) = name.split_once("::") {
+            output.push_str(&render_method(&source, &items, owner, method, prusti)?);
+            continue;
+        }
         let named = |(item, _): &&(Item, bool)| item_name(item).is_some_and(|id| id == &name);
         if items.iter().filter(named).count() != 1 {
             return Err(format!("expected one top-level definition of {name}"));
@@ -119,6 +205,40 @@ fn run() -> Result<(), String> {
     }
     print!("{output}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enum_context_keeps_fields_and_rejects_conditional_variants() {
+        let plain = "enum Set<'a> { /// A payload.\n Listed(&'a [i32], bool), All }";
+        let item = |src| verus_syn::parse_str::<Item>(src).unwrap();
+        let plain = render_item(plain, item(plain), true, false).unwrap();
+        assert!(plain.contains("Listed (& 'a [i32] , bool)"));
+        let cfg = "enum Set { #[cfg(any())] Listed, All }";
+        assert!(render_item(cfg, item(cfg), true, false).is_err());
+    }
+
+    #[test]
+    fn method_requires_the_original_receiver_and_unique_body() {
+        let text = "impl A { fn parse() -> u8 {1} } impl B { fn parse() -> u8 {2} }";
+        let mut items: Vec<_> = verus_syn::parse_file(text)
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|i| (i, false))
+            .collect();
+        assert!(
+            render_method(text, &items, "B", "parse", false)
+                .unwrap()
+                .contains("{2}")
+        );
+        assert!(render_method(text, &items, "C", "parse", false).is_err());
+        items.push(items[1].clone());
+        assert!(render_method(text, &items, "B", "parse", false).is_err());
+    }
 }
 
 fn main() -> ExitCode {
