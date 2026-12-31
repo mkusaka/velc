@@ -291,19 +291,27 @@ fn exception_policy(inexact:bool,underflow:bool,overflow:bool)->(r:i32)
     ensures r==if overflow{40i32}else if inexact&&underflow{48i32}else if inexact{32i32}else{0i32}
 {if overflow{0x28}else if inexact&&underflow{0x30}else if inexact{0x20}else{0}}
 
-// A suppressed scanf conversion still executes the intermediate rounding,
-// but must not raise the exception from a binary32/binary64 destination store.
 #[inline(always)]
-fn fifth_digit(rest:u64,word:u64)->(r:(u64,u64))
-    requires rest<5,word<=u32::MAX
-    ensures r.0<=u32::MAX,r.1<5,
-        (r.0 as int)*5+r.1==(rest as int)*0x1_0000_0000int+word
+fn divide_digit(rest:u64,word:u64,d:u64)->(r:(u64,u64))
+    requires rest<d<=u32::MAX,word<=u32::MAX
+    ensures r.0<=u32::MAX,r.1<d,
+        (r.0 as int)*d+r.1==(rest as int)*0x1_0000_0000int+word
 {
     let t=(rest<<32)|word;
     assert(t==rest*0x1_0000_0000+word) by(bit_vector)
-        requires rest<5,word<=u32::MAX,t==(rest<<32)|word;
-    (t/5,t%5)
+        requires rest<=u32::MAX,word<=u32::MAX,t==(rest<<32)|word;
+    let q=t/d;
+    let r=t%d;
+    proof {
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod(t as int,d as int);
+        vstd::arithmetic::mul::lemma_mul_is_commutative(d as int,q as int);
+        assert(q<=u32::MAX) by(nonlinear_arith) requires
+            t as int==(q as int)*d+r, (t as int)<(d as int)*0x1_0000_0000int,d>0,r>=0;
+    }
+    (q,r)
 }
+// A suppressed scanf conversion still executes the intermediate rounding,
+// but must not raise the exception from a binary32/binary64 destination store.
 #[inline(always)]
 fn scan_flags(flags:i32,narrow:bool,early:bool)->(r:i32)
     ensures r==if narrow||early{flags}else{flags&32}
@@ -557,20 +565,26 @@ proof fn prepend_word(w:Seq<u64>,lo:u64)
     }
 }
 
-fn divide_word_five(rem:u64,a:u64)->(r:(u64,u64))
-    requires rem<5
-    ensures r.1<5,
-      0x10000000000000000int*rem as int+a as int==5*r.0 as int+r.1 as int
+#[inline(always)]
+fn divide_pair(rem:u64,a:u64,d:u64)->(r:(u64,u64))
+    requires rem<d<=u32::MAX
+    ensures r.1<d,
+      0x10000000000000000int*rem as int+a as int==(d as int)*r.0+r.1
 {
     let top=a>>32;
     let low=a&0xffffffff;
     assert(top<=0xffffffff && low<=0xffffffff && a==top*0x100000000u64+low)
       by(bit_vector) requires top==a>>32,low==a&0xffffffff;
-    let (hi,r)=fifth_digit(rem,top);
-    let (lo,r)=fifth_digit(r,low);
+    let (hi,mid)=divide_digit(rem,top,d);
+    let (lo,r)=divide_digit(mid,low,d);
     let word=(hi<<32)|lo;
     assert(word==hi*0x100000000u64+lo) by(bit_vector)
       requires hi<=u32::MAX,lo<=u32::MAX,word==(hi<<32)|lo;
+    assert(0x10000000000000000int*rem+a==(d as int)*word+r) by(nonlinear_arith)
+      requires (hi as int)*d+mid==(rem as int)*0x100000000int+top,
+        (lo as int)*d+r==(mid as int)*0x100000000int+low,
+        a as int==(top as int)*0x100000000int+low,
+        word as int==(hi as int)*0x100000000int+lo;
     (word,r)
 }
 
@@ -597,7 +611,7 @@ fn divide_words_five<const N:usize>(d:&mut [u64;N],n:usize)->(rem:u64)
         let a=d[j];
         let ghost prev=d@;
         let ghost old_rem=rem;
-        let (q,r)=divide_word_five(rem,a);
+        let (q,r)=divide_pair(rem,a,5);
         d[j]=q;
         rem=r;
         proof {
@@ -1763,6 +1777,37 @@ fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize
     let ghost av=words_value(a@.take(an as int));
     let ghost bv=words_value(b@.take(bn as int));
     let ghost normal=canonical(a@,an) && canonical(b@,bn) && bn>0;
+    // Short compact decimals often need two numerator words but only a 32-bit divisor.
+    if N==16 && an==2 && bn==1 && a[1]<b[0] && b[0]<=u32::MAX as u64 {
+        let low=a[0];
+        let high=a[1];
+        let d=b[0];
+        let (q,r)=divide_pair(high,low,d);
+        proof {
+            let empty=Seq::<u64>::empty();
+            let top=seq![high]+empty;
+            assert(a@.take(2)=~=seq![low]+top);
+            assert(b@.take(1)=~=seq![d]+empty);
+            prepend_word(empty,high);
+            prepend_word(top,low);
+            prepend_word(empty,d);
+            assert(av==(d as int)*q+r && bv==d);
+            vstd::arithmetic::mul::lemma_mul_is_commutative(bv,q as int);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(av,bv,q as int,r as int);
+        }
+        a[0]=r;
+        a[1]=0;
+        if r==0 {
+            assert(words_value(a@.take(0))==0);
+            return (0,q);
+        }
+        proof {
+            let empty=Seq::<u64>::empty();
+            assert(a@.take(1)=~=seq![r]+empty);
+            prepend_word(empty,r);
+        }
+        return (1,q);
+    }
     let aw=width_words(a,an);
     let bw=width_words(b,bn);
     proof {

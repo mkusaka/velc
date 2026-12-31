@@ -1,6 +1,8 @@
 # Whole finite mantissa quotient loop (conditional)
 
-The actual Big::div_small_quot driver now executes one checked loop.
+The general Big::div_small_quot path executes one checked loop. The
+16-word compact path can instead divide a two-word numerator by a
+32-bit divisor in two digits (see [the compact plan](COMPACT_PLAN.md)).
 Let A be the initial numerator, B the actual aligned divisor presented
 to the loop, and k its starting bit index. If k < 64, B > 0, B is an
 exact multiple of 2^k, and A < 2B, write D = B / 2^k. On return the
