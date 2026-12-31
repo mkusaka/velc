@@ -25,7 +25,7 @@ case $scope in
         module=DnsName
         input=$tmp/rust/src/wire_names.rs
         ;;
-    regex-count-translate)
+    regex-count-translate|regex-count-lean)
         shipped=../../crates/velc-regex/src/parse.rs
         items=(count)
         crate=regex_count
@@ -70,7 +70,7 @@ fi
 cat "$tmp/original.rs" >> "$input"
 "$exporter" "$input" "${items[@]}" > "$tmp/input.rs"
 cmp "$tmp/original.rs" "$tmp/input.rs"
-if [[ $scope == regex-count-translate ]]; then
+if [[ $module == RegexCount ]]; then
     names=(BADBR accum byte_at)
     regex=../../crates/velc-regex/src
     {
@@ -140,11 +140,13 @@ backend=$tmp/aeneas/backends/lean
 unset CARGO_TARGET_DIR
 translate() {
     (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/$crate.llbc")
-    if [[ $scope == tz-lean-number ]]; then
+    if [[ $scope == tz-lean-number || $scope == regex-count-lean ]]; then
         aeneas/aeneas -backend lean -split-files "$crate.llbc"
         mkdir -p "$module"
         mv Types.lean Funs.lean "$module/"
-        cp "$here/tz-range.lean" "$module/FunsExternal.lean"
+        local model=tz-range.lean
+        [[ $scope != regex-count-lean ]] || model=regex-option.lean
+        cp "$here/$model" "$module/FunsExternal.lean"
         for part in Types FunsExternal Funs; do
             local file="$module/$part.lean"
             if grep -Ewn 'axiom|sorry' "$file"; then return 1; fi
@@ -190,10 +192,13 @@ wrong() {
     echo "PASS Lean rejected a false marker obligation: ${1##*/}"
 }
 translate
-if [[ $scope == dns-sections || $scope == mb-resume ]]; then
+if [[ $scope == dns-sections || $scope == mb-resume || $scope == regex-count-lean ]]; then
     if [[ $scope == dns-sections ]]; then
         cat "$here/dns-name.lean" "$here/dns-name-grammar.lean" "$here/dns-records.lean" "$here/dns-sections.lean" > Check.lean
         theorems=(name_exact read_network_pair read_length advance_exact header_extent payload_extent section_exact)
+    elif [[ $scope == regex-count-lean ]]; then
+        cp "$here/regex-count.lean" Check.lean
+        theorems=(count_exact)
     else
         cat "$here/mb-marker.lean" "$here/mb-resume.lean" > Check.lean
         theorems=(packed_marker packed_value packed_payload unpacked_payload resume_payload)
@@ -238,6 +243,9 @@ PY
             'word significance' 'scalar_tac failed to prove' decode16
         wrong_body rust/src/wire_records.rs records.rs 'if question {at=data;}' 'if question {at=name;}' \
             'question step' 'type mismatch' "${record_items[@]}"
+    elif [[ $scope == regex-count-lean ]]; then
+        wrong_body "$input" expected.rs 'if n <= 255' 'if n <= 256' \
+            'count limit' 'scalar_tac failed to prove' "${items[@]}" "${names[@]}"
     else
         wrong_body "$input" original.rs 'let w=c|n|v;' 'let w=c|n|(v & 0x3fff);' \
             'pack payload' 'unsolved goals' "${items[@]}"
