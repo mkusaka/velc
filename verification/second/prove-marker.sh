@@ -25,6 +25,13 @@ case $scope in
         module=DnsName
         input=$tmp/rust/src/wire_names.rs
         ;;
+    decimal-steps)
+        shipped=../../crates/velc-strtod/src/lib.rs
+        items=(lexer_fraction_digit lexer_keep_digit lexer_drop_digit)
+        crate=decimal_steps
+        module=DecimalSteps
+        input=$tmp/rust/src/lib.rs
+        ;;
     tzif-lean)
         shipped=../../crates/velc-timezone/src/tzif.rs
         items=(capacity r_guard read_be)
@@ -85,6 +92,45 @@ wrong() {
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate
+if [[ $scope == decimal-steps ]]; then
+    cp "$here/decimal-steps.lean" Check.lean
+    prove "$tmp/Check.lean" | tee axioms.log
+    for theorem in after_radix kept_digit dropped_digit; do
+        grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+    done
+    python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/lib.rs')
+s = p.read_text()
+assert s.count('sticky | (digit!=0)') == 1
+p.write_text(s.replace('sticky | (digit!=0)', 'sticky & (digit!=0)'))
+PY
+    "$exporter" "$input" "${items[@]}" > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/original.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed decimal sticky bit' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    translate
+    if prove "$tmp/Check.lean" > wrong.log 2>&1; then
+        echo 'accepted a scanner that drops nonzero-tail information' >&2
+        exit 1
+    fi
+    cat wrong.log
+    awk '
+        /^theorem dropped_digit / { start = NR }
+        /^#print / && !end { end = NR }
+        END { if (start && end) print start, end }
+    ' Check.lean > wrong-span
+    read -r low high < wrong-span
+    awk -F: -v low="$low" -v high="$high" '
+        /Check\.lean:[0-9]+:[0-9]+: error: unsolved goals/ && low <= $2 && $2 < high { found = 1 }
+        END { exit !found }
+    ' wrong.log
+    echo 'PASS source and Lean refused the changed decimal sticky bit'
+    exit
+fi
 if [[ $scope == tzif-lean ]]; then
     cp "$here/tzif-guard.lean" Check.lean
     prove "$tmp/Check.lean" | tee axioms.log
