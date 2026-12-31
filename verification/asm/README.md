@@ -665,7 +665,10 @@ are not part of this check.
 For arbitrary argument registers and representable caller stacks, the
 straight-line queries compare each reachable GP and vector-save slot with
 its ABI register, and compare the initial offsets, first overflow pointer
-and cursor argument with the ABI. The SysV entry stack is 8 mod 16 and the
+and cursor argument with the ABI. One field is excepted: the x86-64 narrow
+scans store 304 as the initial FP offset, which is not the value that the
+SysV `va_start` prescribes. The check pins it as an unused field: their
+helper takes only pointers and does not read it. The SysV entry stack is 8 mod 16 and the
 first overflow word follows its return address; AAPCS64 starts aligned and
 uses the incoming SP for overflow. The only adapter writes are within the
 216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.

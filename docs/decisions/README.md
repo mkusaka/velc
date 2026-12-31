@@ -99,3 +99,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0083 Check the three AVL callback bridges natively](0083-avl-callback-oracles.md) | Adopted | Forwarding, counts and answers of compare, visit and reclaim; no ownership. |
 | 2026-12-31 | [0084 Check six executable lock projections on the current word contracts](0084-kani-lock-projections.md) | Adopted | One-thread values of the word operations, Locked::new and vm::words; no receipts and no ordering. |
 | 2026-12-31 | [0085 Check variadic exec entry adapters at the helper ABI](0085-variadic-abi-adapter.md) | Adopted | Register slots, overflow address and restored stack of execl, execle and execlp; the scan and exec are premises. |
+| 2026-12-31 | [0086 Check the emitted stdio variadic frames as ABI cursors](0086-stdio-variadic-frames.md) | Adopted | Saved slots, offsets and overflow pointer of 22 entries and six aliases; the helpers are premises. |

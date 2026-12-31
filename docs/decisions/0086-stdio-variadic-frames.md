@@ -1,4 +1,6 @@
-# Check the emitted stdio variadic frames as ABI cursors
+# 0086: Check the emitted stdio variadic frames as ABI cursors
+
+**2026-12-31 · Adopted**
 
 **Decision.** Decode the linear frame setup, stores and teardown from the
 shipped bytes, and compare the reachable argument slots with the SysV and

@@ -150,6 +150,8 @@ def query(arch, code, named, narrow):
         gp, vf, base = number(ap, 4), number(ap+4, 4), pointer(ap+16)
         value(ap+8, 8, '(bvadd sp (_ bv8 64))')
         check(bv(gp), bv(named*8))
+        # 304 is not an ABI offset: narrow scans save no FP registers and their
+        # helper does not read this field, so its shipped value is only pinned.
         check(bv(vf), bv(304 if narrow else 48))
         spills = [(-8, 8, 'call-return'), *stores]
         for i, r in enumerate(X86_ARGS[named:]):
