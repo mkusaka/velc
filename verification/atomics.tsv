@@ -306,7 +306,7 @@ velc-thread_sync_extra/src/standalone.rs	register	b.arrived	load via read	1	Rela
 velc-thread_sync_extra/src/standalone.rs	register	b.arrived	store via write	1	Release	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	register	b.leaving	store via write	1	Release	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	register	b.entering	store via write	1	Release	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
-velc-thread_sync_extra/src/standalone.rs	register	b.phase	store via write	1	Release	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
+velc-thread_sync_extra/src/standalone.rs	turn_phase	b.phase	store via write	1	Release	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	await_turn	b.phase	load via read	1	Acquire	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	depart	b.entering	fetch_sub via subtract_one	1	AcqRel	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	depart	b.entering	load via unsigned::observe	1	Acquire	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	-	-	-	-	-
