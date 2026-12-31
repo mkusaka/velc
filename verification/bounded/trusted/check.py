@@ -15,6 +15,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
+import base_boundaries
 import bounded
 import owners
 
@@ -152,6 +153,7 @@ ROWS = {
     ("velc-stdio", "arguments", "error_text"): (
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
+    **base_boundaries.ROWS,
     **owners.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
@@ -192,6 +194,7 @@ SPEC_HELPERS = {
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    **base_boundaries.HELPERS,
     **owners.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
@@ -395,7 +398,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=SUITES, default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "base-boundaries"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -414,8 +417,11 @@ def main():
         if args.suite == "stdio":
             bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
-                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        if args.suite == "base-boundaries":
+            rows = list(base_boundaries.ROWS)
+        else:
+            rows = [row for row in ROWS if row not in base_boundaries.ROWS and row != CSTR and row[0] in SUITES[args.suite]
+                    and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
         if args.suite == "core":
