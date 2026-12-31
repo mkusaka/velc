@@ -8201,10 +8201,15 @@
     "remaining": "No independent kernel/accounting trace proof."
   },
   {
-    "symbols": [
-      "pathconf",
-      "fpathconf"
-    ],
+    "symbols": ["pathconf"],
+    "classification": "checked-logic",
+    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname.",
+    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+  },
+  {
+    "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": [
       "confquery::path_value"

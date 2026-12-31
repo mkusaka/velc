@@ -60,7 +60,7 @@ EXPECTED_LINKER_ATTRS = {
                                      "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared "
                                      "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared "
                                      "pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init pthread_rwlockattr_init"),
-    "crates/velc-confquery/src/standalone.rs": "getpagesize",
+    "crates/velc-confquery/src/standalone.rs": "getpagesize pathconf",
     "crates/velc-sysadmin/src/standalone.rs": "issetugid",
     "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
     "crates/velc-thread_meta/src/standalone.rs": "pthread_getcpuclockid",
