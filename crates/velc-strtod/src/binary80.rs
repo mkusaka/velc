@@ -182,13 +182,13 @@ unsafe extern "C" {
 
 fn reference_hex<const W: usize>(
     a: &Num<W>,
-    mode: u32,
     early_under: bool,
     early_over: bool,
 ) -> (Result80, i32, i32) {
     if early_under || early_over {
-        return far(a.negative, early_over, mode, true, true);
+        return far(a.negative, early_over, rounding(), true, true);
     }
+    // The x87 stage uses its current rounding control; software only needs it for a far result.
     let bits = a.n.bits() as usize;
     let (front, width, cut) = super::hex_window(&a.n.d, bits);
     let sticky = a.sticky || a.n.cut_bits(cut).1;
@@ -674,7 +674,7 @@ fn scale_five<const W: usize>(a: &mut Big<W>, mut power: i64) {
 }
 
 #[inline(always)]
-fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) {
+fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>) -> (Result80, i32, i32) {
     let negative = a.negative;
     if a.n.n == 0 {
         return (Result80::from_parts(0, 0, negative), 0, 0);
@@ -708,8 +708,9 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
             };
             return (out, 0, 0);
         }
-        return reference_hex(a, mode, early_under, early_over);
+        return reference_hex(a, early_under, early_over);
     }
+    let mode = rounding();
     if !hex
         && (dpos > 4934
             || if MUSL_COMPAT {
@@ -897,7 +898,7 @@ fn convert80_compact(
     if !compact_ok(a.hex, a.scale) {
         return None;
     }
-    let (r, e, f) = numeric80(a.hex, a, rounding());
+    let (r, e, f) = numeric80(a.hex, a);
     Some((r, e, a.end, f))
 }
 
@@ -915,10 +916,8 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
         Ok(a) => a,
         Err(done) => return done,
     };
-    // Carry the radix past the x87 control-word read so the decimal limb path folds away.
-    let hex = a.hex;
-    let (r, e, f) = if hex {
-        numeric80(hex, a, rounding())
+    let (r, e, f) = if a.hex {
+        numeric80(true, a)
     } else if a.digits == 0 {
         (Result80::from_parts(0, 0, a.negative), 0, 0)
     } else {
