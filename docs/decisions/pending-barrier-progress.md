@@ -14,9 +14,9 @@ that blocked participants wake or that the destroyer can return.
   the updated `on_look` needed an explicit last-zero argument.
 - The phase model records the effect of the actual wait and wake syscalls.
   Its wake obligation is created by publishing the phase and paid by the
-  same gate owner before returning the desk. A phase wait can expect zero:
-  this caller opts in only because the phase word has no delayed writes.
-  Other callers still have to prove a nonzero expected value. The first
+  same gate owner before returning the desk. The phase wait explicitly opts
+  in to expecting zero and proves `Permission.relaxed()` is empty. A word
+  used with acquire-only exchanges still cannot wait on zero. The first
   phase check ran 11 items when the harness expected 12; it was rejected
   despite passing the three fairness controls. Adding the wake-marker
   check passed all 12 items and those three controls in 29 seconds on four
@@ -40,15 +40,16 @@ that blocked participants wake or that the destroyer can return.
 
 ## Scope
 
-The round must fill; weak fairness then schedules the final arrival's
-stores and phase wake. Removing all sleepers from the phase futex is not
-an individual return guarantee. Count drainage still assumes some
-participant can leave whenever a published round remains occupied.
+On the registered, multi-party path, once the round fills, P9 schedules
+publication and the phase wake. Count one returns the serial result without
+registering, publishing or waking. Removing sleepers from the phase futex
+is not individual return. Count drainage separately assumes P10: some
+participant actually departs whenever a published round remains occupied.
 
 musl 1.2.6 also needs all participants to arrive. Its private implementation
-uses a per-round stack instance and the first participant waits for the
-instance to drain before returning the serial result. Its shared version
-wakes the count futex after the last arrival and uses the VM gate before
-returning. The private destroy itself does not wait in musl; the shared
-one waits on the lock count and then calls `__vm_wait`. Do not infer a
-shared destroy guarantee from phase progress alone.
+uses a per-round stack instance; the first participant waits for it to drain
+before returning the serial result. Its shared last arrival wakes the count
+futex only if `_b_waiters2` is nonzero, then the participants use the VM gate
+before returning. Private destroy does not wait. Shared destroy waits on the
+lock only if needed and always calls `__vm_wait`. Neither destroy path is
+proved here.
