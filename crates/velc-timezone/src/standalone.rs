@@ -451,6 +451,7 @@ fn rule_local(y:i64,r:Rule)->(o:i64)
     ensures o==local_transition(y as int,r),
         -140_000_000_000_000_000<=o<=140_000_000_000_000_000,
 {
+    hide(wrapped);
     let l=leap(y);
     let (first,days)=if r.kind==2 {
         let m=if (1..=12).contains(&r.first) {r.first} else {1};
