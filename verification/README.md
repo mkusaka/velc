@@ -155,7 +155,8 @@ state for which the invariant does not hold.
 
 | Progress theorem | Premises and scope |
 |---|---|
-| Named blocking admission for the signed `velc-lock` only | A fresh ticket is admitted only by its call's successful exchange. After the last bypass, weak fairness of release, wake, woken retry and the named exchange while free without sleepers gives admission. This does not prove starvation freedom or an individual C return, and does not apply to FILE locks or mutexes. |
+| Named blocking admission for the signed `velc-lock` | A fresh ticket is admitted only by its call's successful exchange. After the last bypass, weak fairness of release, wake, woken retry and the named exchange while free without sleepers gives admission. This does not prove starvation freedom or an individual C return. |
+| Named blocking admission for a nonrecursive FILE acquisition | The marked unsigned lock uses the same ticket theorem and fairness on its own checked exchanges. This says nothing about recursive saturation, owner death, fork reset or return of a higher-level stdio operation. Neither row applies to mutexes. |
 
 `verification/liveness.py` checks progress theorems in the models
 `sem`, `lock`, `lock_calls`, `crowd`, `mutex`, `door`, `once`, `rwlock`, `vm` and `barrier_round`, with the

@@ -4088,9 +4088,9 @@
       "stdio::stream_lock::mark_waiter",
       "stdio::stream_lock::wake_needed"
     ],
-    "property": "Recursive owner depth transitions Executable owner-field decoding, waiter tag propagation, and wake selection on actual lock release.",
-    "trust": "Raw FILE, atomics and futex scheduling Linux futex scheduling, acquire/release validity, nonzero kernel TID, and native thread-control-block installation/refresh.",
-    "remaining": "Verify lock lifetime and cross-stream lock ordering. No post-fork use of possibly held stdio FILEs in a multithreaded child, owner-death safety, or formal progress proof."
+    "property": "Recursive owner depth transitions, owner decoding, waiter mark and release wake. The nonrecursive blocking path of flockfile uses the shared ticket history: after its last bypass, the named call reaches admission under the lock_calls fairness premises.",
+    "trust": "Live FILE and shared invariant, atomic and futex contracts, valid TID, timely release, wake, woken retry and the named exchange while free without sleepers.",
+    "remaining": "No guarantee of admission under repeated bypass, progress at recursive saturation or after owner death, continuation across fork reset, or cross-stream lock ordering."
   },
   {
     "symbols": [

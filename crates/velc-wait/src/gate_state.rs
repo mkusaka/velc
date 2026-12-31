@@ -8,7 +8,7 @@
 use super::{
     cond_state::{BellNames, Gone, Member, Seat, gone, seat},
     proof::{
-        End, Room, Share,
+        CallLedger, End, Room, Share,
         futex::*,
         history::*,
         ledger::{Counts, new_book, no_share, nothing},
@@ -126,8 +126,8 @@ pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, k: GateNa
     ensures
         GateRule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.lock.book, shared::owner()), out.1.wf(k),
 {
-    let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock) }
-        else { shared::on_claim(&mut s.lock, share, k.lock, before.lock) };
+    let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock, None) }
+        else { shared::on_claim(&mut s.lock, share, k.lock, before.lock, None) };
     (share, s.content.tracked_take())
 }
 
@@ -139,7 +139,7 @@ pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNam
         (k.lock.view)(old(s).lock.word.value()) == awaited(),
     ensures GateRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.lock.book, nothing()),
 {
-    shared::on_claim(&mut s.lock, share, k.lock, before.lock)
+    shared::on_claim(&mut s.lock, share, k.lock, before.lock, None)
 }
 
 /// The owner gives the lock and the content back.
@@ -209,12 +209,13 @@ pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked h
     let tracked book = new_book();
     let tracked pool = no_share(book.loc());
     let tracked history = History::begin(Room { v: free(), asleep: 0, one: 0, awake: 0, held: 0, taken: 0 });
-    let lock = Names { word: word.id(), flag: 128, book: book.loc(), history: history.id(), view: marked() };
+    let tracked calls = CallLedger::begin(history.now());
+    let lock = Names { word: word.id(), flag: 128, book: book.loc(), history: history.id(), calls: calls.seats.id(), view: marked() };
     let tracked list = List { order: Seq::empty(), nodes: Map::tracked_empty(), head, tail };
     let tracked (members, _) = GhostMapAuth::new(Map::empty());
     let tracked content = Content { list, members, seats: Map::tracked_empty(), gone: Map::tracked_empty() };
     let k = GateNames { lock, head: h, tail: t, members: members.id() };
-    let tracked s = GateState { lock: State { word, queue, pool, book, history }, content: Some(content) };
+    let tracked s = GateState { lock: State { word, queue, pool, book, history, calls }, content: Some(content) };
     assert(content.wf(k)) by {
         assert(content.members@ == Map::<*mut Links, BellNames>::empty());
     }

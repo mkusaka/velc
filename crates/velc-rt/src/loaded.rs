@@ -550,6 +550,12 @@ unsafe extern "C" fn __velc_ld_begin(
         };
         let canary = checks::guard_from_entropy(entropy as u64) as usize;
         __stack_chk_guard = canary;
+        // Pull the strong gates when startup can activate them.
+        #[cfg(target_arch = "x86_64")]
+        core::hint::black_box((
+            __velc_threads_enter as *const (),
+            __velc_threads_leave as *const (),
+        ));
         ACTIVE.store(1, Relaxed);
         #[cfg(target_arch = "aarch64")]
         let offset = crate::tls_above::GAP;
