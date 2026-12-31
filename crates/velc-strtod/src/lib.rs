@@ -642,16 +642,16 @@ fn divide_words_five<const N:usize>(d:&mut [u64;N],n:usize)->(rem:u64)
 }
 
 #[inline(always)]
-fn tight_words<const N:usize>(d:&[u64;N],old_n:usize)->(new_n:usize)
-    requires old_n<=N
+fn tight_words(d:&[u64],old_n:usize)->(new_n:usize)
+    requires old_n<=d@.len()
     ensures new_n<=old_n,
       new_n>0 ==> d@[new_n as int-1]!=0,
       forall|j:int| new_n<=j<old_n ==> #[trigger] d@[j]==0,
       words_value(d@.take(old_n as int))==words_value(d@.take(new_n as int))
 {
     let mut n=old_n;
-    while n>0 && n<=N && d[n-1]==0
-      invariant n<=old_n<=N,words_value(d@.take(old_n as int))==words_value(d@.take(n as int)),
+    while n>0 && n<=d.len() && d[n-1]==0
+      invariant n<=old_n<=d@.len(),words_value(d@.take(old_n as int))==words_value(d@.take(n as int)),
         forall|j:int| n<=j<old_n ==> #[trigger] d@[j]==0,
       decreases n
     {
@@ -811,9 +811,10 @@ proof fn differing_top(a:Seq<u64>,b:Seq<u64>)
     assert(x+p*u>y+p*v) by(nonlinear_arith) requires 0<=x<p,0<=y<p,u>=v+1;
 }
 
+// Compact and general division share the comparison, not their workspaces.
 #[inline(never)]
-fn compare_words<const N:usize>(a:&[u64;N],initial_a:usize,b:&[u64;N],initial_b:usize)->(r:i32)
-    requires initial_a<=N,initial_b<=N
+fn compare_words(a:&[u64],initial_a:usize,b:&[u64],initial_b:usize)->(r:i32)
+    requires initial_a<=a@.len(),initial_b<=b@.len()
     ensures
       r==(if words_value(a@.take(initial_a as int))>words_value(b@.take(initial_b as int)) {1}
         else if words_value(a@.take(initial_a as int))<words_value(b@.take(initial_b as int)) {-1}
@@ -837,9 +838,11 @@ fn compare_words<const N:usize>(a:&[u64;N],initial_a:usize,b:&[u64;N],initial_b:
         }
         return if alen>blen {1}else{-1};
     }
+    if alen>a.len() || blen>b.len() {return 0;}
     let mut n=alen;
-    while n>0 && n<=N
-      invariant n<=alen==blen<=N,aa==a@.take(alen as int),bb==b@.take(blen as int),
+    while n>0
+      invariant n<=alen==blen,alen<=a@.len(),blen<=b@.len(),
+        aa==a@.take(alen as int),bb==b@.take(blen as int),
         words_value(aa)==words_value(a@.take(initial_a as int)),
         words_value(bb)==words_value(b@.take(initial_b as int)),
         words_value(aa)-words_value(bb)==
