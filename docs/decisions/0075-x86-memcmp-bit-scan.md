@@ -1,4 +1,6 @@
-# Model both x86-64 decodings of the emitted bit scan
+# 0075: Model both x86-64 decodings of the emitted bit scan
+
+**2026-12-31 · Adopted**
 
 **Decision.** Use the small checked decoder and pinned CI Z3 used by the
 other assembly checks. Separate local SIMD equality lemmas (QF_BV) from

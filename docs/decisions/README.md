@@ -88,3 +88,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0072 Check four executable effects of the output sinks](0072-kani-sink-views.md) | Adopted | Window, error flag, start and the errno slot as values; erased rights and TLS stay outside. |
 | 2026-12-31 | [0073 Prove that one named wait for a signed lock ends](0073-lock-call-progress.md) | Adopted | Admission of one ticket under stated fairness once others stop taking the lock; not the return of a C call. |
 | 2026-12-31 | [0074 State three readers again in Lean](0074-lean-reader-contracts.md) | Adopted | DNS name skipping by grammar, time-zone words by position, decimal counting steps; on demand. |
+| 2026-12-31 | [0075 Check the emitted x86-64 memcmp, and what its bit scan leaves behind](0075-x86-memcmp-bit-scan.md) | Adopted | All lengths and first differences over the decoded bytes; the zero-input premise of BSF is named. |
