@@ -231,13 +231,13 @@ def main():
                 raise SystemExit("unexpected disassembly-based litmus set")
             if args.emit_dir:
                 return 0
-        files, expected = [], {}
+        files, last_owner, expected = [], [], {}
         for i, (name, program, reads, allowed) in enumerate(cases()):
             tag = f"velc{i}"
             file = directory / f"{tag}.litmus"
             asm = A64(program)
             file.write_text(asm.text(tag, asm.outcomes(reads)))
-            files.append(file)
+            (last_owner if name.startswith("last owner ") else files).append(file)
             expected[tag] = name, bool(allowed)
         if fragments:
             for tag, allowed in FRAGMENTS.items():
@@ -253,6 +253,8 @@ def main():
         # herd searches its current directory before -I for included CAT
         # files. This private directory contains only generated test data.
         observations = run(command, files, directory)
+        # Ask herd to check the same exists predicate without enumerating unrelated final states.
+        observations.update(run([*command, "-speedcheck", "fast"], last_owner, directory))
     if observations.keys() != expected.keys():
         raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ expected.keys()}")
     good = True

@@ -31,6 +31,12 @@ The unguarded accessor returns an address, not a right to read its bytes
 concurrently. Callers must synchronize reads and must not modify or free the
 returned string (the `textdomain(3)` contract).
 
+The independent Arm replay also checks the seven last-owner predicates with
+pinned herd7 7.59 (record 0059). The full final-state listing in run
+52874521276 timed out. For these cases use herd's `-speedcheck fast`: it
+checks the same existential predicates instead of listing unrelated final
+states. The normal cases still use the original listing mode.
+
 Revisit if the exact object comparison, weak/strong archive extraction, or
 wrong-version controls fail. The proof must not require a stronger order
 or replace the overlapping copy with a non-overlapping one.
