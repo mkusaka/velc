@@ -709,7 +709,7 @@ ROWS = [
     requires old(p).id() == unsigned::id(a),
 {
     let tracked mut transfer = super::proof::view::Transfer::<super::proof::Storage>::prepare(None);
-    unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
+    unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
     add_one(a, Tracked(p), Tracked(eyes));
 }"""),
     ("wait", "normal.rs", "count_in", "        proof { on_come(&c, &mut who, inv.constant()); }\n", ""),

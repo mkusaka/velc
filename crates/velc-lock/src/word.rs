@@ -124,9 +124,25 @@ macro_rules! word {
     };
 }
 word!(signed, AtomicI32, i32; R, R);
-// Verus keeps ghost stubs during code generation, but not ghost bodies.
-// Omit the new argument in both Verus and rustc code generation.
-word!(unsigned, AtomicU32, u32; super::super::Storage, #[cfg(verus_keep_ghost_body)]);
+// The signature in Verus metadata must be the same in its two passes.
+word!(unsigned, AtomicU32, u32; super::super::Storage, #[cfg(verus_keep_ghost)]);
+
+/// The caller omits the entire argument in plain rustc builds with
+/// `#[cfg(verus_keep_ghost)]`. Verus code generation keeps the zero-sized
+/// argument, but must not introduce a fallback closure for it.
+#[macro_export]
+macro_rules! word_transfer {
+    ($transfer:ident) => {{
+        #[cfg(verus_keep_ghost_body)]
+        {
+            vstd::prelude::verus_exec_expr!(Tracked(&mut $transfer))
+        }
+        #[cfg(not(verus_keep_ghost_body))]
+        {
+            vstd::prelude::Tracked::assume_new()
+        }
+    }};
+}
 
 verus! {
 

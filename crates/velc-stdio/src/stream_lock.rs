@@ -77,7 +77,7 @@ fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Marked>, Tracked(share
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
-        got = unsigned::exchange(a, 0, id, Ordering::Acquire, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
+        got = unsigned::exchange(a, 0, id, Ordering::Acquire, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
         proof {
             if got is Ok {
                 slot = Some(transfer.open(c.available.tracked_take()));
@@ -113,7 +113,7 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Marked>, Tracked(share
         let tracked mut transfer = Transfer::<Storage>::prepare(None);
         open_atomic_invariant!(inv => c => {
             let ghost before = c.lock;
-            got = unsigned::exchange(a, 0, pending, Ordering::Acquire, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
+            got = unsigned::exchange(a, 0, pending, Ordering::Acquire, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
             proof {
                 if got is Ok {
                     slot = Some(transfer.open(c.available.tracked_take()));
@@ -135,7 +135,7 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Marked>, Tracked(share
             let tracked mut transfer = Transfer::<Storage>::prepare(None);
             open_atomic_invariant!(inv => c => {
                 let ghost before = c.lock;
-                set = unsigned::exchange(a, previous, wait, Ordering::Relaxed, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
+                set = unsigned::exchange(a, previous, wait, Ordering::Relaxed, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
                 proof {
                     if set is Ok {
                         mine = on_claim(&mut c.lock, mine, inv.constant().lock, before, None);
@@ -162,7 +162,7 @@ fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Marked>, Tracked(held): Track
     let old;
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
-        old = unsigned::swap(a, 0, Ordering::Release, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
+        old = unsigned::swap(a, 0, Ordering::Release, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
         proof {
             c.available = Some(transfer.sent_right());
             share = on_release(&mut c.lock, share, inv.constant().lock, before);
@@ -189,7 +189,7 @@ fn abandon(a: &AtomicU32, Tracked(inv): Tracked<&Marked>)
     let tracked mut transfer = Transfer::<Storage>::prepare(None);
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
-        let _old = unsigned::swap(a, ENDED, Ordering::Relaxed, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
+        let _old = unsigned::swap(a, ENDED, Ordering::Relaxed, Tracked(&mut c.lock.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
         proof {
             // Terminal value: no later acquire can take a slot from this word.
             c.available = None;

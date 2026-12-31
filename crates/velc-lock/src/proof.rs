@@ -108,9 +108,9 @@ pub struct Storage;
 pub struct CallSeat;
 
 // Keep the erased argument types of the FILE proof unchanged.
-#[cfg(verus_keep_ghost_body)]
+#[cfg(verus_keep_ghost)]
 pub type Marked = Signed;
-#[cfg(not(verus_keep_ghost_body))]
+#[cfg(not(verus_keep_ghost))]
 pub type Marked = Shared;
 
 #[cfg(verus_keep_ghost)]
