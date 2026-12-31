@@ -1,0 +1,26 @@
+#![no_std]
+#![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
+
+// model slice.get(usize)
+// include fnmatch closer
+
+// POSIX bracket expressions and musl 1.2.6 pat_next: [: :], [. .] and
+// [= =] must close using the same punctuation that opens the inner form.
+// This byte-level scan does not resolve the name in a collation locale.
+#[pure]
+fn begins(p: &[u8], i: usize) -> bool {
+    i < p.len() && p.len()-i >= 2 && p[i] == b'[' &&
+        (p[i+1] == b':' || p[i+1] == b'.' || p[i+1] == b'=')
+}
+
+#[prusti_contracts::ensures(match result {
+    Some((kind, stop)) => begins(p, i) && kind == p[i+1] && stop >= i+2 && stop < p.len() &&
+        p.len()-stop >= 2 && p[stop] == kind && p[stop+1] == b']' &&
+        forall(|j: usize| i+2 <= j && j < stop && j < p.len() && p.len()-j >= 2 ==>
+            !(p[j] == kind && p[j+1] == b']')),
+    None => !begins(p, i) ||
+        forall(|j: usize| i+2 <= j && j < p.len() && p.len()-j >= 2 ==>
+            !(p[j] == p[i+1] && p[j+1] == b']')),
+})]
+// shipped special

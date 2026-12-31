@@ -18,6 +18,7 @@ files = {
     'catalogue': dict.fromkeys(('room', 'word', 'records', 'bound', 'find', 'nul'), 'cat/standalone'),
     'tzif': dict.fromkeys(('capacity', 'r_guard', 'read_be'), 'timezone/tzif'),
     'tz-number': dict.fromkeys(('digit', 'TEXT', 'number'), 'timezone/standalone'),
+    'fnmatch-special': dict.fromkeys(('observed', 'find_closing', 'special'), 'fnmatch/lib'),
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -124,6 +125,8 @@ if '// model Option::copied' in template:
     template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
 if '// model slice.get(range)' in template:
     template = template.replace('// model slice.get(range)', Path(__file__).with_name('slice-range.rs.in').read_text())
+if '// include fnmatch closer' in template:
+    template = template.replace('// include fnmatch closer', Path(__file__).with_name('fnmatch-close.rs.in').read_text())
 if '// include scanf cursor model' in template:
     template = template.replace('// include scanf cursor model', Path(__file__).with_name('scanf-cursor.rs.in').read_text())
 if '// include scanf width' in template:
@@ -142,6 +145,7 @@ old, new = {
     'scanf-spec': ('width=width_digit(width,d);', 'width=0;'),
     'scanf-set': ('if c==93 {return Some(set);}', 'if c==94 {return Some(set);}'),
     'readers': ('j+=1;', 'j+=2;'),
+    'fnmatch-special': ('Some((kind, j))', "Some((b'=', j))"),
     'exponent': ('p+=1;', 'p+=2;'),
     'decimal-small': ('i-start<8', 'i-start<9'),
     'regex-count': ('at += 1;', 'at += 2;'),

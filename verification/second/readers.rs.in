@@ -1,18 +1,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
-#[prusti_contracts::requires(i < p.len())]
-#[prusti_contracts::ensures(result == p[i])]
-// shipped observed
-
-// Musl pat_next and POSIX fnmatch: inside a class, collating symbol, or
-// equivalence expression, look for the marker followed by ']'. The C caller
-// has already dropped the terminal NUL from the byte slice.
-#[prusti_contracts::requires(start <= p.len())]
-#[prusti_contracts::ensures(start <= result && result <= p.len())]
-#[prusti_contracts::ensures(result < p.len() ==> p.len()-result >= 2 && p[result] == k && p[result+1] == b']')]
-#[prusti_contracts::ensures(forall(|q: usize| start <= q && q < result && q < p.len() && p.len()-q >= 2 ==> !(p[q] == k && p[q+1] == b']')))]
-// shipped find_closing
+// include fnmatch closer
 
 // Musl's getname/getoff inspect the next byte or reach the terminating NUL;
 // optional punctuation is consumed only when a byte remains in this model.
