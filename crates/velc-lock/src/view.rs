@@ -25,16 +25,16 @@ pub open spec fn last(p: Permission) -> Write {
 #[inline(always)]
 pub uninterp spec fn sequence_start(p: Permission) -> int;
 
-pub ghost struct SequenceReceipt { pub start: int, pub end: Write }
+pub ghost struct SequenceReceipt { pub head: int, pub end: Write }
 
 #[inline(always)]
 pub open spec fn sequence_at(p: Permission) -> SequenceReceipt {
-    SequenceReceipt { start: sequence_start(p), end: last(p) }
+    SequenceReceipt { head: sequence_start(p), end: last(p) }
 }
 
 #[inline(always)]
 pub open spec fn covers_publication(receipt: SequenceReceipt, publication: Write) -> bool {
-    receipt.end.word == publication.word && receipt.start <= publication.index <= receipt.end.index
+    receipt.end.word == publication.word && receipt.head <= publication.index <= receipt.end.index
 }
 
 /// The right may rest in a shared invariant, but cannot be opened just by
