@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / 'tools/aarch64'), str(ROOT / 'tools')]
 import build  # noqa: E402
 import crates  # noqa: E402
-from vacuity_caller_fixtures import gaps, scalars  # noqa: E402
+from vacuity_caller_fixtures import ALIASED, NO_POST, dispositions, gaps, scalars  # noqa: E402
 
 PIN = 'fb5279106582f89d3b3124a4650f55c31780443c'
 CASES = {
@@ -127,23 +127,32 @@ def audit(work, unit, source, module, layout, entries, opts, verus, out):
                   out / f'{name}-wrong-caller', module=module, failure=('precondition not satisfied', line))
 
     def refuse(n):
-        decl, = re.finditer(rf'(?m)^\s*(?:pub\s+)?(?:unsafe\s+)?extern "C" fn {re.escape(n)}\(', text)
-        tail = decl.end()
-        same_line = text[tail:text.index('\n', tail)]
-        spec = re.search(r'\bensures\b', same_line)
-        if not spec:
-            spec = re.search(r'(?m)^[ \t]+ensures\b', text[tail:text.index('\n{', tail)])
-        if not spec:
-            raise ValueError(f'no explicit ensures for {n}')
-        post = decl.end() + spec.end()
-        mutant = text[:post] + '\n        false,\n        ' + text[post:].lstrip()
+        mutant, line = false_post(text, n)
         check(work, source, verus, opts, mutant, n, out / n, module=module,
-              failure=('postcondition not satisfied', 2 + text[:post].count('\n')))
+              failure=('postcondition not satisfied', line))
 
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(refuse, entries))
     print(f'{tag}: {len(entries)} witnesses and false postconditions refused; '
           f'{sum(bool(bad) for _, bad in entries.values())} wrong callers refused', flush=True)
+
+
+def false_post(text, name):
+    decl, = re.finditer(rf'(?m)^\s*(?:pub(?:\([^\n)]*\))?\s+)?(?:unsafe\s+)?extern "C" fn {re.escape(name)}\(', text)
+    tail = decl.end()
+    same_line = text[tail:text.index('\n', tail)]
+    brace = same_line.find('{')
+    body = tail + brace if brace >= 0 else text.index('\n{', tail)
+    header = text[tail:body]
+    spec = re.search(r'(?m)^ *(?:[^\n]+ )?ensures\b', header)
+    if spec and name not in NO_POST:
+        at = tail + spec.end()
+        return text[:at] + '\n        false,\n        ' + text[at:].lstrip(), 2 + text[:at].count('\n')
+    if spec or name not in NO_POST:
+        raise ValueError(f'unexpected postcondition shape for {name}')
+    later_clause = re.search(r'\n[ \t]+(?:opens_invariants|no_unwind)\b', header)
+    at = tail + later_clause.start() if later_clause else body
+    return text[:at] + '\n    ensures\n        false,\n' + text[at:], 3 + text[:at].count('\n')
 
 
 def main():
@@ -153,14 +162,17 @@ def main():
     modes = p.add_mutually_exclusive_group()
     modes.add_argument('--gaps', action='store_true', help='check tracked caller-state gaps instead of NUL strings')
     modes.add_argument('--scalar', action='store_true', help='check simple value witnesses instead of NUL strings')
+    modes.add_argument('--dispositions', action='store_true', help='check legacy dispositions and void contracts')
     args = p.parse_args()
     arch = platform.machine()
     if platform.system() != 'Linux' or arch not in ('x86_64', 'aarch64'):
         raise SystemExit('native Linux required')
     verus, out = args.verus.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    groups = list(gaps(arch) if args.gaps else scalars() if args.scalar else string_groups())
-    wanted = {name: unit for unit, _, _, _, funcs in groups for name in funcs}
+    groups = list(gaps(arch) if args.gaps else scalars() if args.scalar else
+                  dispositions() if args.dispositions else string_groups())
+    wanted = {export: unit for unit, _, _, _, funcs in groups for name in funcs
+              for export in ALIASED.get(name, (name,))}
     with (ROOT / 'docs/porting/proof-map.tsv').open() as f:
         seen = {r['function']: r['unit'] for r in csv.DictReader(f, delimiter='\t') if r['arch'] == arch
                 and r['function'] in wanted and r['safety'] == 'proven by Verus'}
@@ -189,7 +201,8 @@ def main():
                 print(f'{unit}: {e}', file=sys.stderr, flush=True)
                 failed.append(unit)
         below.imports('verus')
-    print(f'{len(groups)-len(failed)}/{len(groups)} groups audited (inventory: {len(wanted)} bodies) '
+    total = sum(len(funcs) for _, _, _, _, funcs in groups)
+    print(f'{len(groups)-len(failed)}/{len(groups)} groups audited (inventory: {total} bodies) '
           f'in {time.monotonic()-started:.1f}s')
     return bool(failed)
 

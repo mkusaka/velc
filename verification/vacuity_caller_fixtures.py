@@ -110,20 +110,20 @@ def gaps(arch):
     yield 'wait', 'crates/velc-wait/src/c11.rs', 'c11', '', dict([
         make('mtx_destroy', '    let tracked mut end = None;\n', 'mtx_destroy(ptr::null_mut(), Tracked(&mut end))')])
 
-    if arch == 'x86_64':
-        year, cleanup = optional('year', *cell('year', 'i32', 4, 4, 0, 8))
-        yield 'civil', None, '', 'global layout i32 is size == 4, align == 4;', dict([make('__year_to_secs', year,
-               'unsafe { __year_to_secs(70, year_ptr, Tracked(&mut opt)) }', cleanup,
-               'unsafe { __year_to_secs(70, year_ptr.with_addr(year_addr + 4), Tracked(&mut opt)) }')])
-        yield 'core', 'crates/velc-string/src/width.rs', 'strings::wide::column_width', '', dict([
-            make('wcswidth', '', 'unsafe { wcswidth(core::ptr::null(), 0, Tracked(None), Ghost(Seq::empty())) }', '',
-                 'unsafe { wcswidth(core::ptr::null(), 1, Tracked(None), Ghost(Seq::empty())) }')])
+    year, cleanup = optional('year', *cell('year', 'i32', 4, 4, 0, 8))
+    yield 'civil', None, '', 'global layout i32 is size == 4, align == 4;', dict([make('__year_to_secs', year,
+           'unsafe { __year_to_secs(70, year_ptr, Tracked(&mut opt)) }', cleanup,
+           'unsafe { __year_to_secs(70, year_ptr.with_addr(year_addr + 4), Tracked(&mut opt)) }')])
+    yield 'core', 'crates/velc-string/src/width.rs', 'strings::wide::column_width', '', dict([
+        make('wcswidth', '', 'unsafe { wcswidth(core::ptr::null(), 0, Tracked(None), Ghost(Seq::empty())) }', '',
+             'unsafe { wcswidth(core::ptr::null(), 1, Tracked(None), Ghost(Seq::empty())) }')])
+
+
+def calls(names):
+    return dict(make(n, '', f'{n}({args})') for n, args in names)
 
 
 def scalars():
-    def calls(names):
-        return dict(make(n, '', f'{n}({args})') for n, args in names)
-
     yield 'core', 'crates/velc-integer/src/lib.rs', 'integer', '', calls([
         (n, '3, 2' if n.endswith('div') else '5')
         for n in ('abs', 'div', 'ffs', 'ffsl', 'ffsll', 'imaxabs', 'imaxdiv', 'labs', 'ldiv', 'llabs', 'lldiv')])
@@ -141,3 +141,70 @@ def scalars():
         (n, '0x1234') for n in ('htonl', 'htons', 'ntohl', 'ntohs')])
     yield 'net', 'crates/velc-net_unit/src/legacy.rs', 'legacy', '', calls([
         ('inet_lnaof', '0x01020304'), ('inet_netof', '0x01020304'), ('inet_makeaddr', '1, 2')])
+
+
+# These bodies have no explicit postcondition. Their false-result control adds
+# a clause without changing the body, rather than claiming a result is specified.
+NO_POST = {'endspent', 'setspent', 'endutxent', 'setutxent', 'updwtmpx', 'sethostent', 'endhostent',
+           'setservent', 'endservent', '__cxa_finalize', 'cnd_destroy', 'nan', 'nanf', 'swab', 'wmemcmp',
+           'setkey', 'encrypt'}
+ALIASED = {'__velc_equal': ('pthread_equal', 'thrd_equal')}
+
+
+def dispositions():
+    null = 'core::ptr::null()'
+    mut = 'core::ptr::null_mut()'
+    yield 'accounts', 'crates/velc-accounts/src/reference_empty.rs', 'reference_empty', '', calls([
+        (n, '') for n in ('endspent', 'setspent', 'getspent')])
+    yield 'accounts', 'crates/velc-accounts/src/utmp.rs', 'utmp', '', calls([
+        *((n, '') for n in ('endutxent', 'setutxent', 'getutxent')),
+        *((n, null) for n in ('getutxid', 'getutxline', 'pututxline')), ('updwtmpx', f'{null}, {null}')])
+    yield 'netdb', 'crates/velc-netdb/src/reference_empty.rs', 'reference_empty', '', calls([
+        *((n, '') for n in ('endhostent', 'endservent', 'gethostent', 'getnetent', 'getservent')),
+        ('sethostent', '0'), ('setservent', '0'), ('getnetbyaddr', '0, 2'), ('getnetbyname', null)])
+    yield 'runtime', 'crates/velc-rt/src/lib.rs', 'runtime', '', calls([('__cxa_finalize', mut)])
+    yield 'wait', 'crates/velc-wait/src/c11.rs', 'c11', '', calls([('cnd_destroy', mut)])
+    yield 'thread', None, '', '', calls([('__velc_equal', f'{mut}, {mut}')])
+
+    bits, cleanup = cell('bits', 'VacuityBits', 64, 1, 0, 65)
+    setup = bits + write('bits', '[0u8; 64]')
+    yield ('crypt', 'crates/velc-crypt/src/des.rs', 'des',
+           'type VacuityBits = [u8; 64];\nglobal layout VacuityBits is size == 64, align == 1;', dict([
+           make('setkey', setup, 'unsafe { setkey(bits_ptr as *const u8) }', cleanup,
+                f'unsafe {{ setkey({null}) }}'),
+           make('encrypt', setup, 'unsafe { encrypt(bits_ptr as *mut u8, 0) }', cleanup)]))
+    yield 'velc_c', 'crates/velc-c/src/math.rs', 'math', '', calls([('nan', null), ('nanf', null)])
+    yield 'civil', None, '', '', calls([('__month_to_secs', '0, 0')])
+    yield 'velc_alloc', 'crates/velc-alloc/src/allocator.rs', 'allocator', '', dict([
+        make('malloc_usable_size', '', f'unsafe {{ malloc_usable_size({mut}, Tracked(None)) }}')])
+    yield 'core', 'crates/velc-integer/src/lib.rs', 'integer', '', dict([
+        make('swab', '', f'unsafe {{ swab({null}, {mut}, 0) }}', '', f'unsafe {{ swab({null}, {mut}, 2) }}')])
+    yield 'velc_c', 'crates/velc-c/src/wchar.rs', 'wchar', '', dict([
+        make('wmemcmp', '', f'unsafe {{ wmemcmp({null}, {null}, 0) }}', '',
+             f'unsafe {{ wmemcmp({null}, {null}, 1) }}')])
+
+    layout, entries = '', []
+    for bits in (16, 32):
+        typ, width = f'VacuityWire{bits}', bits // 8
+        setup, cleanup = cell('out', typ, width, 1)
+        layout += f'type {typ} = [u8; {width}];\nglobal layout {typ} is size == {width}, align == 1;\n'
+        entries.append(make(f'ns_put{bits}', setup,
+                            f'unsafe {{ ns_put{bits}(123, out_ptr as *mut u8, Tracked(&mut out_slot)) }}', cleanup,
+                            f'unsafe {{ ns_put{bits}(123, {mut}, Tracked(&mut out_slot)) }}' if bits == 16 else ''))
+    yield 'net', 'crates/velc-net_unit/src/wire.rs', 'wire', layout, dict(entries)
+
+    layout = ('type VacuityFlags = [u32; 4];\nglobal layout VacuityFlags is size == 16, align == 4;\n'
+              'type VacuityCC = [u8; 2];\nglobal layout VacuityCC is size == 2, align == 1;')
+    setup, cleanup = cell('flags', 'VacuityFlags', 16, 4, 0, 60)
+    setup += write('flags', '[0u32; 4]') + '''    let cc_addr = flags_base.addr() + 22;
+    let ghost cc_used = vstd::set::Set::range(cc_addr as int, cc_addr as int + 2);
+    assert(cc_used.subset_of(flags_rest.dom()));
+    let tracked (cc_bytes, flags_rest) = flags_rest.split(cc_used);
+    let tracked mut cc_slot = cc_bytes.into_typed::<VacuityCC>(cc_addr);
+'''
+    cleanup = '''    proof { cc_slot.leak_contents(); }
+    let tracked flags_rest = cc_slot.into_raw().join(flags_rest);
+''' + cleanup
+    yield 'termios', None, '', layout, dict([make('cfmakeraw', setup,
+               'unsafe { cfmakeraw(flags_base as *mut Termios, Tracked(&mut flags_slot), Tracked(&mut cc_slot)) }',
+               cleanup, 'unsafe { cfmakeraw(core::ptr::null_mut(), Tracked(&mut flags_slot), Tracked(&mut cc_slot)) }')])
