@@ -5,10 +5,9 @@
 //! that write. It cannot use a receipt from another word or another write of
 //! the same value. No order on different words or release sequence is needed.
 #[cfg(verus_keep_ghost)]
-use super::{
-    super::seen::Eyes,
-    word::{Permission, gets, gives, log},
-};
+use super::word::{Permission, gets, gives, log};
+#[cfg(verus_keep_ghost)]
+use crate::seen::Eyes;
 use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
 use core::sync::atomic::Ordering;
