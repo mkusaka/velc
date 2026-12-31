@@ -61,6 +61,10 @@ struct Function {
     mentions: Vec<String>,
     /// The types of the parameters, and of the result.
     types: Vec<String>,
+    /// Bindings with a stated type in the signature, excluding destructured arguments.
+    parameters: Vec<(String, String)>,
+    /// Source ranges erased before Rust execution (only in parsed Verus bodies).
+    erased: Vec<[Place; 2]>,
     /// Where `fn` is, and where the block begins and ends. No block is at 0.
     from: Place,
     block: [Place; 2],
@@ -79,6 +83,8 @@ pub struct Found {
     unions: Vec<String>,
     /// Field name and whether it is a raw pointer.
     fields: Vec<(String, bool)>,
+    /// Named types and the stated types of their fields; non-structs are opaque.
+    named_types: Vec<(String, Vec<(String, String)>)>,
     uses: Vec<(String, String, Vec<String>)>,
     /// Symbols that this file defines for the linker, in Rust or in assembly.
     symbols: Vec<String>,
@@ -241,6 +247,61 @@ fn identifiers(stream: &TokenStream) -> Vec<String> {
     out.into_iter()
         .map(|name| name.replace(DOLLAR, "$"))
         .collect()
+}
+
+#[derive(Default)]
+struct Erased(Vec<[Place; 2]>);
+
+impl Erased {
+    fn range(&mut self, node: &impl Spanned) {
+        let span = node.span();
+        let end = span.end();
+        self.0.push([place(span), (end.line, end.column)]);
+    }
+}
+
+macro_rules! erased_nodes {
+    ($($visit:ident: $kind:ident),* $(,)?) => {$ (
+        fn $visit(&mut self, node: &'ast verus_syn::$kind) {
+            self.range(node);
+        }
+    )*};
+}
+
+impl<'ast> Visit<'ast> for Erased {
+    fn visit_local(&mut self, local: &'ast verus_syn::Local) {
+        if local.ghost.is_some() || local.tracked.is_some() {
+            self.range(local);
+        } else {
+            visit::visit_local(self, local);
+        }
+    }
+
+    fn visit_expr(&mut self, expr: &'ast Expr) {
+        let erased = match expr {
+            Expr::Assert(_) | Expr::AssertForall(_) | Expr::Assume(_) => true,
+            Expr::Unary(u) => matches!(u.op, UnOp::Proof(_)),
+            Expr::Call(c) => {
+                matches!(&*c.func, Expr::Path(p) if p.path.is_ident("Ghost") || p.path.is_ident("Tracked"))
+            }
+            _ => false,
+        };
+        if erased {
+            self.range(expr);
+        } else {
+            visit::visit_expr(self, expr);
+        }
+    }
+
+    erased_nodes!(
+        visit_requires: Requires,
+        visit_ensures: Ensures,
+        visit_decreases: Decreases,
+        visit_invariant: Invariant,
+        visit_invariant_ensures: InvariantEnsures,
+        visit_invariant_except_break: InvariantExceptBreak,
+        visit_broadcast_use: BroadcastUse,
+    );
 }
 
 fn types(sig: &Signature) -> Vec<String> {
@@ -580,6 +641,12 @@ impl Scan<'_> {
         self.out
             .symbols
             .extend(symbols(attrs, &sig.ident.to_string()));
+        let mut erased = Erased::default();
+        if self.verus
+            && let Some(block) = block
+        {
+            erased.visit_block(block);
+        }
         self.out.functions.push(Function {
             path: self.path.join("::").replace(DOLLAR, "$"),
             name: sig.ident.to_string().replace(DOLLAR, "$"),
@@ -606,6 +673,23 @@ impl Scan<'_> {
             cfg: self.cfg.clone(),
             mentions: identifiers(&whole),
             types: types(sig),
+            parameters: sig
+                .inputs
+                .iter()
+                .filter_map(|arg| {
+                    if let verus_syn::FnArgKind::Typed(arg) = &arg.kind
+                        && let verus_syn::Pat::Ident(name) = &*arg.pat
+                    {
+                        Some((
+                            name.ident.to_string(),
+                            squeeze(&arg.ty.to_token_stream().to_string()),
+                        ))
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
+            erased: erased.0,
             from: place(sig.fn_token.span),
             block: block.map_or([(0, 0); 2], |b| {
                 let end = b.brace_token.span.close().end();
@@ -917,6 +1001,33 @@ impl<'ast> Visit<'ast> for Scan<'_> {
         self.function(&f.attrs, &f.sig, f.default.as_ref(), f.to_token_stream());
     }
 
+    fn visit_item_struct(&mut self, item: &'ast verus_syn::ItemStruct) {
+        let fields = item
+            .fields
+            .iter()
+            .filter_map(|field| {
+                let name = field.ident.as_ref()?.to_string();
+                let ty = if field
+                    .attrs
+                    .iter()
+                    .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
+                {
+                    String::new()
+                } else {
+                    squeeze(&field.ty.to_token_stream().to_string())
+                };
+                Some((name, ty))
+            })
+            .collect();
+        self.out.named_types.push((item.ident.to_string(), fields));
+        visit::visit_item_struct(self, item);
+    }
+
+    fn visit_item_type(&mut self, item: &'ast verus_syn::ItemType) {
+        self.out.named_types.push((item.ident.to_string(), vec![]));
+        visit::visit_item_type(self, item);
+    }
+
     fn visit_item_impl(&mut self, i: &'ast verus_syn::ItemImpl) {
         let mut name = type_name(&i.self_ty);
         if let Some(t) = &i.trait_ {
@@ -989,6 +1100,8 @@ impl<'ast> Visit<'ast> for Scan<'_> {
                             digest: String::new(),
                             contract: String::new(),
                             cfg: s.cfg.clone(),
+                            erased: vec![],
+                            parameters: vec![],
                             mentions: vec![],
                             types: types(&f.sig),
                             from: place(f.sig.fn_token.span),
@@ -1377,7 +1490,7 @@ impl Found {
         let functions = json::list(&self.functions, |f| {
             format!(
                 "{{\"path\":{},\"name\":{},\"unsafe\":{},\"exported\":{},\"symbol\":{},\"verus\":{},\"ghost\":{},\
-                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"place\":[{},{},{},{},{},{}]}}",
+                 \"trusted\":{},\"requires\":{},\"raw\":{},\"plain\":{},\"condition\":{},\"digest\":{},\"contract\":{},\"cfg\":{},\"mentions\":{},\"types\":{},\"parameters\":{},\"erased\":{},\"place\":[{},{},{},{},{},{}]}}",
                 json::text(&f.path),
                 json::text(&f.name),
                 f.unsafe_,
@@ -1395,6 +1508,15 @@ impl Found {
                 json::texts(&f.cfg),
                 json::texts(&f.mentions),
                 json::texts(&f.types),
+                json::list(&f.parameters, |(name, ty)| format!(
+                    "[{},{}]",
+                    json::text(name),
+                    json::text(ty)
+                )),
+                json::list(&f.erased, |[a, b]| format!(
+                    "[{},{},{},{}]",
+                    a.0, a.1, b.0, b.1
+                )),
                 f.from.0,
                 f.from.1,
                 f.block[0].0,
@@ -1423,7 +1545,7 @@ impl Found {
             .join(",");
         format!(
             "{{\"file\":{},\"cfg\":{},\"rows\":{rows},\"functions\":{functions},\"modules\":{modules},\"includes\":{},\
-             \"statics\":{},\"externs\":{},\"unions\":{},\"fields\":{},\"uses\":{},\"symbols\":{},\"macros\":{},\"imports\":{},\"keywords\":{{{keywords}}},\"walked\":{}}}",
+             \"statics\":{},\"externs\":{},\"unions\":{},\"fields\":{},\"named_types\":{},\"uses\":{},\"symbols\":{},\"macros\":{},\"imports\":{},\"keywords\":{{{keywords}}},\"walked\":{}}}",
             json::text(path),
             json::texts(&self.cfg),
             json::list(&self.includes, pair),
@@ -1433,6 +1555,15 @@ impl Found {
             json::list(&self.fields, |(n, raw)| format!(
                 "[{},{raw}]",
                 json::text(n)
+            )),
+            json::list(&self.named_types, |(name, fields)| format!(
+                "[{},{}]",
+                json::text(name),
+                json::list(fields, |(field, ty)| format!(
+                    "[{},{}]",
+                    json::text(field),
+                    json::text(ty)
+                ))
             )),
             json::list(&self.uses, |(n, m, c)| format!(
                 "[{},{},{}]",
