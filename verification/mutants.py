@@ -225,7 +225,7 @@ ROWS = [
 }"""),
     ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
     ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
-    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Marked>, Tracked(held): Tracked<ReleaseRight>)
+    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Marked>, Tracked(held): Tracked<Held>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(held.0, inv, owner()), holds_slot(held.1, inv),
 {
     a.free(Tracked(inv), Tracked(held));
@@ -258,18 +258,19 @@ ROWS = [
     ("stdio", "stream_lock.rs", "tid_for", "if cached != 0 && cached <= ID_MASK {", "if cached <= ID_MASK {"),
     ("stdio", "stream_lock.rs", "tid_for", "if cached != 0 && cached <= ID_MASK {", "if cached != 0 {"),
     ("stdio", "stream_lock.rs", "tid_for", "        cached\n", "        if cached == 1 { 2 } else { cached }\n"),
-    ("stdio", "stream_lock.rs", "own", "Fresh { inv, share, slot: slot.tracked_unwrap(), tid: id }", "Fresh { inv, share, slot: slot.tracked_unwrap(), tid: 0 }"),
+    ("stdio", "stream_lock.rs", "own", "Fresh { inv, share, slot, tid: id }", "Fresh { inv, share, slot, tid: 0 }"),
     ("stdio", "stream_lock.rs", "acquire", "self.own(id, previous);", "self.own(previous, id);"),
     ("stdio", "stream_lock.rs", "acquire", "(true, Tracked(Some(key)))", "(true, Tracked(None))"),
     ("stdio", "stream_lock.rs", "lower_depth", "(left == 0, Ghost(depth))", "(left == 1, Ghost(depth))"),
     ("stdio", "stream_lock.rs", "leave", "if last {", "if !last {"),
     ("stdio", "stream_lock.rs", "hold_for", "active: Ghost(true), thread_bound: PhantomData", "active: Ghost(false), thread_bound: PhantomData"),
     ("stdio", "stream_lock.rs", "finish", "self.acquired = false;", "self.acquired = true;"),
-    ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
+    ("stdio", "stream_lock.rs", "own", "if got { Tracked((rest, slot.tracked_unwrap())) }", "if !got { Tracked((rest, slot.tracked_unwrap())) }"),
     ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
-    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call), #[cfg(verus_keep_ghost)] { Tracked(slot) })", """{
-        let Tracked(_) = contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call), #[cfg(verus_keep_ghost)] { Tracked(slot) });
-        Tracked(no_share(inv.constant().lock.book))
+    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call))", """{
+        let Tracked(held) = contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call));
+        let tracked (_, slot) = held;
+        Tracked((no_share(inv.constant().lock.book), slot))
     }"""),
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
