@@ -4,7 +4,7 @@
 use super::verified_scan::{byte_position, materialize, quiet16, ByPointer};
 #[cfg(verus_keep_ghost)]
 use super::verified_scan::{covers, nonnul_prefix, selected, span_result, terminated};
-use super::verified_scan::{length, observe, scan_set, skip_quiet};
+use super::verified_scan::{length, observe, scan_reject, scan_set, skip_quiet};
 #[cfg(target_arch = "aarch64")]
 use crate::extent::element;
 #[cfg(verus_keep_ghost)]
@@ -692,7 +692,7 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Trac
     let tail_ptr = unsafe { writable_offset(buf, skip, Tracked(&*md)) };
     let ghost tail_view = view.subrange(skip as int, view.len() as int);
     let tracked rest = md.split_off(skip as int);
-    let suffix = unsafe { scan_set(tail_ptr as *const u8, delimiters, false, Tracked(&rest), Ghost(tail_view), Tracked(ms), Ghost(set)) };
+    let suffix = unsafe { scan_reject(tail_ptr as *const u8, delimiters, Tracked(&rest), Ghost(tail_view), Tracked(ms), Ghost(set)) };
     proof {
         rejoin(md, rest);
         assert(md.image() =~= old);

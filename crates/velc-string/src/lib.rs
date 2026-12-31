@@ -129,6 +129,7 @@ unsafe extern "C" fn strchr(s: *const c_char, c: c_int, Tracked(m): Tracked<&Ext
 
 /// # Safety
 /// Source points to a readable nul-terminated string.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__strchrnul"))]
@@ -315,7 +316,7 @@ unsafe extern "C" fn strcspn(s: *const c_char, reject: *const c_char,
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures verified_scan::span_result(v, set, false, r),
 {
-    unsafe { verified_scan::scan_set(s as *const u8, reject as *const u8, false,
+    unsafe { verified_scan::scan_reject(s as *const u8, reject as *const u8,
         Tracked(ms), Ghost(v), Tracked(mr), Ghost(set)) }
 }
 
