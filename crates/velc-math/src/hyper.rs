@@ -53,7 +53,15 @@ fn cosh_route(h:u32,f:bool)->(r:u8)
     #[cfg(target_arch = "x86_64")]
     if !f {
         return if h<n { if h<t {0} else {1} } else if h<l {2} else {3};
+    } else {
+        let span = l - n;
+        let middle = h.wrapping_sub(n) < span;
+        assert(middle <==> (n <= h < l)) by(bit_vector)
+            requires n == 0x3f317217u32, l == 0x42b17217u32,
+                span == 0x03800000u32, middle == (h.wrapping_sub(n) < span);
+        return if middle {2} else if h>=l {3} else if h>=t {1} else {0};
     }
+    #[cfg(not(target_arch = "x86_64"))]
     if h>=l {3} else if h>=n {2} else if h>=t {1} else {0}
 }
 #[inline(always)]
