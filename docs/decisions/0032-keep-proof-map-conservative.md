@@ -25,7 +25,7 @@ it. An attribution correction does not add a proof.
 **Revisit if** independently checked resolution accounts for aliases, macros,
 imports and both target surfaces without dropping reachable callees.
 
-**Refined by** [calls from executable source](pending-proof-map-executable-calls.md),
+**Refined by** [calls from executable source](0114-proof-map-executable-calls.md),
 which narrows only stated types and erased text.
 
 **Evidence.** [Structure](../structure.md#vertical-slices),
