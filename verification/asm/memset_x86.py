@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from elf import locate
+from elf import locate, public_control
 from archive_check import Wrong
 
 PIN = "57e60d64c9c32367a053b0ab5a863c028bf48a5411e18d55679d3fd875d610d6"
@@ -276,7 +276,7 @@ def solve(code, z3, only=None):
 
 
 def pinned(image):
-    member, at, code = locate(image, "x86_64", "memset")
+    member, at, code = locate(image, "x86_64", "memset", public=True)
     if hashlib.sha256(code).hexdigest() != PIN:
         raise ValueError("x86-64 memset byte hash changed")
     return member, at, code
@@ -288,6 +288,7 @@ def check(files, z3):
     for path in files:
         image = path.read_bytes()
         member, at, code = pinned(image)
+        public_control(image, "x86_64", "memset")
         if checked is None and solve(code, z3) != ["unsat", "unsat"]:
             raise ValueError("x86-64 memset violates its contract")
         if checked is not None and code != checked:
@@ -304,7 +305,7 @@ def check(files, z3):
             else:
                 raise ValueError("x86-64 memset hash accepted changed bytes")
         checked = code
-        print(f"{path.name}({member}): x86-64 memset entry and loop UNSAT; wrong REP destination, store and stride SAT; changed hashes refused")
+        print(f"{path.name}({member}): x86-64 memset entry and loop UNSAT; wrong REP destination, store and stride SAT; hash and public-entry controls refused")
 
 
 def main():
