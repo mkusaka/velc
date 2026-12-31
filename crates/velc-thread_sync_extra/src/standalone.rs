@@ -647,6 +647,17 @@ extern "C" fn pthread_spin_unlock(a: &AtomicU32, inv: Tracked<&Spin>,
     0
 }
 
+/// Check the futex command without opening the round or gate invariant.
+#[inline(always)]
+fn park_gate(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires guards(a, inv, op as int), awaits(share, inv.constant()),
+    ensures r@.id() == share.id(), awaits(r@, inv.constant()),
+{
+    let (_, after) = park(a, op, 2, core::ptr::null::<u8>(), Tracked(inv), Tracked(share));
+    after
+}
+
 /// Returns as the owner of the gate of a barrier, with the desk.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
@@ -692,7 +703,7 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share):
                 }
             }
         });
-        let (_, Tracked(after)) = park(a, op, 2, core::ptr::null::<u8>(), Tracked(inv), Tracked(mine.tracked_unwrap()));
+        let Tracked(after) = park_gate(a, op, Tracked(inv), Tracked(mine.tracked_unwrap()));
         proof { mine = Some(after); }
     }
 }
