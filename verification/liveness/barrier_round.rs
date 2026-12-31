@@ -74,16 +74,19 @@ pub proof fn a_wake_removes_the_queue(a: Cycle, b: Cycle)
 {
 }
 
-/// Weak fairness of the last arrival's three writes and phase wake, and of
-/// some departure while a published round still has participants. Departure
-/// fairness still assumes callers can observe the phase and shared-entry changes.
-pub closed spec fn fair_rounds() -> TempPred<Cycle> {
+/// P9: weak fairness of the last arrival's three writes and phase wake.
+pub closed spec fn phase_runs() -> TempPred<Cycle> {
     always(lift_action(next::<Cycle>()))
         .and(fill().weak_fairness(()))
         .and(prepare().weak_fairness(()))
         .and(publish().weak_fairness(()))
         .and(wake_phase().weak_fairness(()))
-        .and(leave().weak_fairness(()))
+}
+
+/// P10: once a round is published, some departure eventually occurs while it
+/// stays occupied. This does not follow from publication or the phase wake.
+pub closed spec fn drain_runs() -> TempPred<Cycle> {
+    always(lift_action(next::<Cycle>())).and(leave().weak_fairness(()))
 }
 
 pub open spec fn full(epoch: nat) -> StatePred<Cycle> {
@@ -93,9 +96,9 @@ pub open spec fn full(epoch: nat) -> StatePred<Cycle> {
 pub open spec fn reached(epoch: nat) -> StatePred<Cycle> { |s: Cycle| s.epoch > epoch && s.pending == 0 }
 
 pub proof fn publishes_a_full_round(epoch: nat)
-    ensures fair_rounds().entails(lift_state(full(epoch)).leads_to(lift_state(reached(epoch)))),
+    ensures phase_runs().entails(lift_state(full(epoch)).leads_to(lift_state(reached(epoch)))),
 {
-    let spec = fair_rounds();
+    let spec = phase_runs();
     let p = |s: Cycle| s.epoch == epoch && s.pending == 1;
     let q = |s: Cycle| s.epoch == epoch && s.pending == 2;
     assert(spec.entails(always(lift_state(full(epoch)).implies(lift_state(fill().pre(()))))));
@@ -111,10 +114,10 @@ pub proof fn publishes_a_full_round(epoch: nat)
 /// Once published, the wake for this round occurs, even if every sleeper
 /// had already left the queue independently. It removes all current sleepers.
 pub proof fn full_round_gets_its_wake(epoch: nat)
-    ensures fair_rounds().entails(lift_state(full(epoch)).leads_to(
+    ensures phase_runs().entails(lift_state(full(epoch)).leads_to(
         lift_state(|s: Cycle| s.phase_woken > epoch))),
 {
-    let spec = fair_rounds();
+    let spec = phase_runs();
     let done = |s: Cycle| s.phase_woken > epoch;
     let pending = |s: Cycle| s.epoch > epoch && !done(s);
     let goal = lift_state(done);
@@ -136,9 +139,9 @@ pub open spec fn left(epoch: nat, n: nat) -> StatePred<Cycle> {
 }
 
 pub proof fn published_round_drains(epoch: nat, n: nat)
-    ensures fair_rounds().entails(lift_state(left(epoch, n)).leads_to(lift_state(left(epoch, 0)))),
+    ensures drain_runs().entails(lift_state(left(epoch, n)).leads_to(lift_state(left(epoch, 0)))),
 {
-    let spec = fair_rounds();
+    let spec = drain_runs();
     let p = |k: nat| lift_state(left(epoch, k));
     assert forall|k: nat| #![trigger p(k)] k > 0 implies spec.entails(p(k).leads_to(p((k - 1) as nat))) by {
         assert(spec.entails(always(p(k).implies(lift_state(leave().pre(()))))));
@@ -187,7 +190,7 @@ spec fn quiet(seen: nat) -> ActionPred<Cycle> {
 /// The caller is destroying after the final publication. No further round fills.
 /// There is a single destroy call, with continued demand until a successful read.
 pub closed spec fn fair_destroy(seen: nat) -> TempPred<Cycle> {
-    fair_rounds().and(always(lift_action(quiet(seen))))
+    drain_runs().and(always(lift_action(quiet(seen))))
         .and(wake_leaving().weak_fairness(()))
         .and(read_empty(seen).weak_fairness(()))
 }
@@ -241,8 +244,8 @@ pub proof fn the_destroyer_observes_zero(epoch: nat, n: nat, seen: nat)
     let left_zero = lift_state(left(epoch, 0));
     entails_implies_leads_to(spec, start, occupied);
     published_round_drains(epoch, n);
-    assert(spec.entails(fair_rounds()));
-    entails_trans(spec, fair_rounds(), occupied.leads_to(left_zero));
+    assert(spec.entails(drain_runs()));
+    entails_trans(spec, drain_runs(), occupied.leads_to(left_zero));
     entails_implies_leads_to(spec, left_zero, lift_state(drained));
     leads_to_trans(spec, occupied, left_zero, lift_state(drained));
     leads_to_trans(spec, start, occupied, lift_state(drained));

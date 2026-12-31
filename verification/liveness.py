@@ -79,6 +79,8 @@ ROWS = [
     # Completed demand must not oblige a second observation on an idle suffix.
     ("vm", f"{HERE}/vm.rs", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0", "s.inside == 0 && s.asleep == 0"),
     # A filled barrier never publishes its phase, wakes sleepers, or drains its count.
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(fill().weak_fairness(()))", ""),
+    ("barrier_round", f"{HERE}/barrier_round.rs", ".and(prepare().weak_fairness(()))", ""),
     ("barrier_round", f"{HERE}/barrier_round.rs", ".and(publish().weak_fairness(()))", ""),
     ("barrier_round", f"{HERE}/barrier_round.rs", ".and(wake_phase().weak_fairness(()))", ""),
     ("barrier_round", f"{HERE}/barrier_round.rs", ".and(leave().weak_fairness(()))", ""),
@@ -119,6 +121,8 @@ EXPECTED_FAILURES = {
     ("vm", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, steady(), due, ready(seen));"),
     ("vm", ".and(read_zero(seen).weak_fairness(()))"): ("precondition not satisfied", "read_zero(seen).wf1((), spec, steady(), pending, observed_after(seen));"),
     ("vm", "s.zero_reads == seen && s.inside == 0 && s.asleep == 0"): ("precondition not satisfied", "once_then_idle(e, read_zero(0), 5);"),
+    ("barrier_round", ".and(fill().weak_fairness(()))"): ("precondition not satisfied", "fill().wf1((), spec, next::<Cycle>(), full(epoch), p);"),
+    ("barrier_round", ".and(prepare().weak_fairness(()))"): ("precondition not satisfied", "prepare().wf1((), spec, next::<Cycle>(), p, q);"),
     ("barrier_round", ".and(publish().weak_fairness(()))"): ("precondition not satisfied", "publish().wf1((), spec, next::<Cycle>(), q, reached(epoch));"),
     ("barrier_round", ".and(wake_phase().weak_fairness(()))"): ("precondition not satisfied", "wake_phase().wf1((), spec, next::<Cycle>(), pending, done);"),
     ("barrier_round", ".and(leave().weak_fairness(()))"): ("precondition not satisfied", "leave().wf1((), spec, next::<Cycle>(), left(epoch, k), left(epoch, (k - 1) as nat));"),
