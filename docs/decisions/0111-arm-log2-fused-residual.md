@@ -1,6 +1,6 @@
-# Use the fused subtraction for the Arm log2 table residual
+# 0111: Use the fused subtraction for the Arm log2 table residual
 
-Status: Accepted by the owner; pending integration checks.
+**2026-12-31 · Adopted**
 
 The table path computes the rounded head `r * ih`, then its residual with
 one fused rounding. The near-one path and x86-64 keep their old operations.
