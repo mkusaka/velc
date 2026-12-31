@@ -61,7 +61,16 @@ fn close2(i:u64)->(r:bool)
 {
  assert((0x3feea4af00000000<=i && i<0x3ff0b55900000000) ==
         (i.wrapping_sub(0x3feea4af00000000)<0x3ff0b55900000000u64-0x3feea4af00000000u64)) by(bit_vector);
- 0x3feea4af00000000<=i && i<0x3ff0b55900000000
+ #[cfg(target_arch = "aarch64")]
+ {
+    let hi=(i>>32) as u32;
+    let near=hi.wrapping_sub(0x3feea4af)<(0x3ff0b559u32-0x3feea4af);
+    assert(near==(0x3feea4af00000000<=i && i<0x3ff0b55900000000)) by(bit_vector)
+        requires hi==(i>>32) as u32, near==(hi.wrapping_sub(0x3feea4af)<(0x3ff0b559u32-0x3feea4af));
+    near
+ }
+ #[cfg(target_arch = "x86_64")]
+ {0x3feea4af00000000<=i && i<0x3ff0b55900000000}
 }
 #[inline(always)]
 fn reduce64(i:u64)->(r:(usize,i64,u64))
