@@ -41,6 +41,13 @@ AArch64 parity ([tuple](https://github.com/mkusaka/velc/actions/runs/52874566456
 [separate](https://github.com/mkusaka/velc/actions/runs/52876313559)); computing
 the single-party guard without the futex route restored identical objects
 on both targets ([52877383359](https://github.com/mkusaka/velc/actions/runs/52877383359)).
+On the FILE-ticket base, a wrong gate futex command exhausted the solver
+inside the acquisition loop ([52912916746](https://github.com/mkusaka/velc/actions/runs/52912916746)).
+Check the same command in `park_gate`: both CPUs refused all 85 wrong versions
+at `--rlimit 50` ([52913980324](https://github.com/mkusaka/velc/actions/runs/52913980324)).
+The native comparisons matched the baseline objects on both CPUs
+([52914306911](https://github.com/mkusaka/velc/actions/runs/52914306911));
+that run then found the missing `park_gate` in the Loom extraction list.
 
 ## Scope and comparison
 
