@@ -50,10 +50,12 @@ proof fn high_bit(word:u32)
  ensures (word&0x8000_0000!=0)==(word>=0x8000_0000),
 {assert((word&0x8000_0000u32!=0)==(word>=0x8000_0000u32)) by(bit_vector);}
 
+type AttemptRights = (Share, Option<Storage>, Option<CallSeat>);
+
 /// Gets the free lock for `id`.
 #[inline(always)]
 fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>,
-    Tracked(call): Tracked<Option<CallSeat>>) -> (r: (bool, Tracked<(Share, Option<Storage>, Option<CallSeat>)>))
+    Tracked(call): Tracked<Option<CallSeat>>) -> (r: (bool, Tracked<AttemptRights>))
     requires of_unsigned(a, inv, marked(), 128), 0 < id < 0x8000_0000, has(share, inv, nothing()),
         call is Some ==> call->0.id() == inv.constant().lock.calls,
     ensures r.1@.0.id() == share.id(), has(r.1@.0, inv, if r.0 { owner() } else { nothing() }),
