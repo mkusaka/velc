@@ -12,10 +12,10 @@ function of the program; it is about termination only.
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 213 | 0 | 0 | 0 | 1349 | 59 | 36 |
 | aarch64 | result | 43 | 265 | 0 | 90 | 1154 | 69 | 36 |
-| aarch64 | termination | 204 | 0 | 350 | 0 | 1042 | 8 | 53 |
+| aarch64 | termination | 204 | 0 | 363 | 0 | 1029 | 8 | 53 |
 | x86_64 | safety | 215 | 0 | 0 | 0 | 1357 | 52 | 33 |
 | x86_64 | result | 43 | 0 | 0 | 0 | 1515 | 66 | 33 |
-| x86_64 | termination | 204 | 0 | 344 | 0 | 1030 | 29 | 50 |
+| x86_64 | termination | 204 | 0 | 357 | 0 | 1017 | 29 | 50 |
 
 ## What is missing alone
 
