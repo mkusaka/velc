@@ -1,4 +1,6 @@
-# Check allocator mapping and bank boundary effects
+# 0076: Check allocator mapping and bank boundary effects
+
+**2026-12-31 · Adopted**
 
 Execute the shipped Rust outside the instruction sites in Kani with
 memory and initialization checks. Only the digest-checked x86 assembly

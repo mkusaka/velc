@@ -1,4 +1,6 @@
-# Record the opaque buffer premise
+# 0078: Record the opaque buffer premise
+
+**2026-12-31 · Open**
 
 `caller::filled` is shared by the resolver, mount-entry parser, gettext
 catalogues and random-state code. I30 records an open premise, separate

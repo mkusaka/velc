@@ -1,4 +1,6 @@
-# Check five thread-record and kernel-call bridges
+# 0077: Check five thread-record and kernel-call bridges
+
+**2026-12-31 · Adopted**
 
 Run the shipped Rust wrappers with Kani memory and initialization checks.
 Model the digest-checked thread-register or kernel instructions, or stub
