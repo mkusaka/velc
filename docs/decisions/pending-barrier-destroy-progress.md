@@ -35,7 +35,7 @@ The review repaired Loom's macro lookup, named return and destroy control.
 The three barrier cases and five controls passed in 40 seconds
 ([x86-64](https://github.com/mkusaka/velc/actions/runs/52874254084));
 the [AArch64 replay](https://github.com/mkusaka/velc/actions/runs/52873193956) also passed. The preemption bounds are 4, 2 and 4 for `barrier2`, `barrier3` and `unmap2`.
-The atomic inventory retains both Acquire loads; the contract check refuses an offset wake address.
+Both Acquire loads are inventoried; [5,000 native cases and the shifted-address control](https://github.com/mkusaka/velc/actions/runs/52880051859) checked the nonzero leaving offset.
 Pass the pin separately from the raw address. The first two variants failed
 AArch64 parity ([tuple](https://github.com/mkusaka/velc/actions/runs/52874566456),
 [separate](https://github.com/mkusaka/velc/actions/runs/52876313559)); computing
