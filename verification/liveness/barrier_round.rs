@@ -1,5 +1,6 @@
 //! Publication of a filled round, its phase wake, and drainage of its count.
-//! The entering/leaving queues and the destroyer are not covered here.
+//! Destruction reaches the verified leaving-zero observation; shared destruction
+//! then still needs the VM wait. The entering futex is not covered here.
 use verus_temporal_logic::{action::*, defs::*, rules::*};
 use vstd::prelude::*;
 
@@ -44,7 +45,8 @@ spec fn publish() -> Action<Cycle, (), ()> {
 spec fn leave() -> Action<Cycle, (), ()> {
     Action {
         precondition: |_: (), s: Cycle| s.pending == 0 && s.leaving > 0,
-        transition: |_: (), s: Cycle| (Cycle { leaving: (s.leaving - 1) as nat, ..s }, ()),
+        transition: |_: (), s: Cycle| (Cycle { leaving: (s.leaving - 1) as nat,
+            leaving_debt: s.leaving_debt + if s.leaving == 1 { 1nat } else { 0 }, ..s }, ()),
     }
 }
 
@@ -144,6 +146,107 @@ pub proof fn published_round_drains(epoch: nat, n: nat)
     }
     leads_to_rank_step_one(spec, p);
     assert(spec.entails(p(n).leads_to(p(0))));
+}
+
+spec fn wake_leaving() -> Action<Cycle, (), ()> {
+    Action {
+        precondition: |_: (), s: Cycle| s.leaving_debt > 0,
+        transition: |_: (), s: Cycle| (Cycle { leaving_sleepers: 0, leaving_debt: (s.leaving_debt - 1) as nat, ..s }, ()),
+    }
+}
+
+spec fn read_empty(seen: nat) -> Action<Cycle, (), ()> {
+    Action {
+        precondition: |_: (), s: Cycle| s.leaving == 0 && s.leaving_sleepers == 0 && s.destroy_reads == seen,
+        transition: |_: (), s: Cycle| (Cycle { destroy_reads: s.destroy_reads + 1, ..s }, ()),
+    }
+}
+
+proof fn destroy_actions_are_steps(a: Cycle, b: Cycle, seen: nat)
+    ensures
+        wake_leaving().forward(())(a, b) ==> barrier_steps::leaving_wake(a, b),
+        read_empty(seen).forward(())(a, b) ==> barrier_steps::destroy_saw_zero(a, b),
+{
+}
+
+proof fn the_leaving_queue_is_sound()
+    ensures unfair::<Cycle>().entails(always(lift_state(|s: Cycle| barrier_steps::leaving_sound(s)))),
+{
+    let p = |s: Cycle| barrier_steps::leaving_sound(s);
+    assert forall|a: Cycle, b: Cycle| p(a) && #[trigger] next::<Cycle>()(a, b) implies p(b) by {
+        barrier_steps::leaving_stays_sound(a, b);
+    }
+    init_invariant(unfair::<Cycle>(), starts::<Cycle>(), next::<Cycle>(), p);
+}
+
+spec fn quiet(seen: nat) -> ActionPred<Cycle> {
+    |a: Cycle, b: Cycle| next::<Cycle>()(a, b) && !barrier_steps::fill(a, b)
+        && a.pending == 0 && barrier_steps::leaving_sound(a) && a.destroy_reads >= seen
+}
+
+/// The caller is destroying after the final publication. No further round fills.
+/// There is a single destroy call, with continued demand until a successful read.
+pub closed spec fn fair_destroy(seen: nat) -> TempPred<Cycle> {
+    fair_rounds().and(always(lift_action(quiet(seen))))
+        .and(wake_leaving().weak_fairness(()))
+        .and(read_empty(seen).weak_fairness(()))
+}
+
+pub proof fn the_destroyer_observes_zero(epoch: nat, n: nat, seen: nat)
+    ensures fair_destroy(seen).entails(lift_state(|s: Cycle| left(epoch, n)(s) && s.destroy_reads == seen)
+        .leads_to(lift_state(|s: Cycle| s.destroy_reads > seen))),
+{
+    let spec = fair_destroy(seen);
+    let drained = |s: Cycle| s.leaving == 0;
+    let ready = |s: Cycle| drained(s) && s.leaving_sleepers == 0;
+    let asleep = |s: Cycle| drained(s) && s.leaving_sleepers > 0 && barrier_steps::leaving_sound(s);
+    let pending = read_empty(seen).pre(());
+    let done = |s: Cycle| s.destroy_reads > seen;
+    let sound = lift_state(|s: Cycle| barrier_steps::leaving_sound(s));
+    let reads = lift_state(|s: Cycle| s.destroy_reads >= seen);
+    let when_ready = lift_state(ready);
+    let goal = lift_state(done);
+    let moves = lift_action(quiet(seen));
+    assert forall|e: Execution<Cycle>| #[trigger] spec.satisfied_by(e)
+        implies always(sound).satisfied_by(e) && always(reads).satisfied_by(e) by {
+        assert(always(moves).satisfied_by(e));
+        assert forall|i: nat| #[trigger] sound.satisfied_by(e.suffix(i)) by {
+            assert(moves.satisfied_by(e.suffix(i)));
+        }
+        assert forall|i: nat| #[trigger] reads.satisfied_by(e.suffix(i)) by {
+            assert(moves.satisfied_by(e.suffix(i)));
+        }
+    }
+    assert(spec.entails(always(lift_state(asleep).implies(lift_state(wake_leaving().pre(()))))));
+    wake_leaving().wf1((), spec, quiet(seen), asleep, ready);
+    leads_to_self(when_ready);
+    or_leads_to(spec, lift_state(asleep), when_ready, when_ready);
+    assert(spec.entails(always(lift_state(drained).and(sound).implies(lift_state(asleep).or(when_ready)))));
+    always_implies_to_leads_to(spec, lift_state(drained).and(sound), lift_state(asleep).or(when_ready));
+    leads_to_trans(spec, lift_state(drained).and(sound), lift_state(asleep).or(when_ready), when_ready);
+    leads_to_by_borrowing_inv(spec, lift_state(drained), when_ready, sound);
+
+    read_empty(seen).wf1((), spec, quiet(seen), pending, done);
+    leads_to_self(goal);
+    let ready_or_done = lift_state(pending).or(goal);
+    or_leads_to(spec, lift_state(pending), goal, goal);
+    assert(spec.entails(always(when_ready.and(reads).implies(ready_or_done))));
+    always_implies_to_leads_to(spec, when_ready.and(reads), ready_or_done);
+    leads_to_trans(spec, when_ready.and(reads), ready_or_done, goal);
+    leads_to_by_borrowing_inv(spec, when_ready, goal, reads);
+    leads_to_trans(spec, lift_state(drained), when_ready, goal);
+
+    let start = lift_state(|s: Cycle| left(epoch, n)(s) && s.destroy_reads == seen);
+    let occupied = lift_state(left(epoch, n));
+    let left_zero = lift_state(left(epoch, 0));
+    entails_implies_leads_to(spec, start, occupied);
+    published_round_drains(epoch, n);
+    assert(spec.entails(fair_rounds()));
+    entails_trans(spec, fair_rounds(), occupied.leads_to(left_zero));
+    entails_implies_leads_to(spec, left_zero, lift_state(drained));
+    leads_to_trans(spec, occupied, left_zero, lift_state(drained));
+    leads_to_trans(spec, start, occupied, lift_state(drained));
+    leads_to_trans(spec, start, lift_state(drained), goal);
 }
 
 }

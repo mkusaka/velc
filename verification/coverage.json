@@ -4357,19 +4357,32 @@
   {
     "symbols": [
       "call_once",
-      "pthread_barrier_destroy",
       "pthread_once"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread_sync_extra::once_state",
-      "thread_sync_extra::barrier_route",
       "thread_sync_extra::begin_once",
       "thread_sync_extra::end_once"
     ],
-    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again. pthread_barrier_destroy uses the checked private/shared operation selection.",
-    "trust": "The call of the C function and its cleanup handler, the destruction path, a live object and the futex contracts of docs/assumptions.md.",
-    "remaining": "No end-to-end proof of barrier destruction or individual once-call return."
+    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again.",
+    "trust": "The call of the C function and its cleanup handler, a live object and the futex contracts of docs/assumptions.md.",
+    "remaining": "No proof of individual once-call return."
+  },
+  {
+    "symbols": [
+      "pthread_barrier_destroy"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::pthread_barrier_destroy",
+      "thread_sync_extra::barrier_route",
+      "thread_sync_extra::destroy_count",
+      "thread_sync_extra::park_leaving"
+    ],
+    "property": "P11 gives progress to the sole destroyer's successful leaving-count observation. The real leaving queue, last departure's wake obligation and zero observation are steps of the model. The private path has no further wait.",
+    "trust": "The caller provides a live barrier and excludes a next round and other destroyers. Futex and memory contracts and fairness premises are in docs/assumptions.md.",
+    "remaining": "The observed zero may be older than the final drain. No proof of shared destroyer's VM-wait completion or memory reclamation."
   },
   {
     "symbols": [
