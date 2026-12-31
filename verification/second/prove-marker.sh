@@ -25,6 +25,13 @@ case $scope in
         module=DnsName
         input=$tmp/rust/src/wire_names.rs
         ;;
+    tzif-lean)
+        shipped=../../crates/velc-timezone/src/tzif.rs
+        items=(capacity r_guard read_be)
+        crate=tzif_word
+        module=TzifWord
+        input=$tmp/rust/src/lib.rs
+        ;;
     *) echo "unknown Lean proof scope: $scope" >&2; exit 2 ;;
 esac
 "$exporter" "$shipped" "${items[@]}" > "$tmp/original.rs"
@@ -78,6 +85,38 @@ wrong() {
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate
+if [[ $scope == tzif-lean ]]; then
+    cp "$here/tzif-guard.lean" Check.lean
+    prove "$tmp/Check.lean" | tee axioms.log
+    for theorem in guard_four guard_eight; do
+        grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+    done
+    python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/lib.rs')
+s = p.read_text()
+assert s.count('if a>bound') == 1
+p.write_text(s.replace('if a>bound', 'if a>=bound'))
+PY
+    "$exporter" "$input" "${items[@]}" > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/original.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed TZif guard' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    translate
+    if prove "$tmp/Check.lean" > wrong.log 2>&1; then
+        echo 'accepted rejection of an all-ones TZif word' >&2
+        exit 1
+    fi
+    cat wrong.log
+    line=$(awk '/^  scalar_tac$/ {print NR}' Check.lean)
+    [[ $line =~ ^[0-9]+$ ]]
+    grep -Eq "Check\.lean:$line:[0-9]+: error: scalar_tac failed to prove" wrong.log
+    echo 'PASS source and Lean refused rejection of the all-ones TZif word'
+    exit
+fi
 if [[ $scope == dns-exact ]]; then
     cat "$here/dns-name.lean" "$here/dns-name-grammar.lean" > Check.lean
     prove "$tmp/Check.lean" | tee axioms.log
