@@ -104,8 +104,10 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
           simp only [core.option.Option.ok_or, bind_ok]
           step as ⟨cf, hcf⟩
           rw [hcf]
-          step as ⟨r, hr⟩
-          simp [hr, step_answer, answer, front, expected, dec, want, over, BADBR]
+          have model : expected p.val (unsigned n) (s.val.drop p.val) = none := by
+            rw [front, expected, if_pos dec]
+            exact if_neg over
+          step <;> simp [step_answer, answer, model]
         | some x =>
           have eq : x.val = want := by
             have h := intent (some x) rfl
@@ -121,7 +123,12 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
           have shift : q.val = p.val + 1 := by scalar_tac
           have next_fit : bounded (some x) := by simpa [bounded, unsigned, eq] using limit
           have falls : s.length - q.val < s.length - p.val := by omega
-          simp [step_answer, next_fit, falls, shift, unsigned, eq, front, expected, dec, want, limit]
+          have model : expected p.val (unsigned n) (s.val.drop p.val) =
+              expected (p.val + 1) (some want) (s.val.drop (p.val + 1)) := by
+            rw [front, expected, if_pos dec]
+            exact if_pos limit
+          simp only [spec_ok, step_answer, model, shift, unsigned, Option.map_some, eq]
+          exact ⟨next_fit, by simpa only [shift] using falls, rfl⟩
       · have no : ¬(48 ≤ b.val ∧ b.val ≤ 57) := by scalar_tac
         simp [mapped, mapped_value n fit, step_answer, answer, front, expected, no]
     · have no : ¬(48 ≤ b.val ∧ b.val ≤ 57) := by scalar_tac
