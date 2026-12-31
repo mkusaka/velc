@@ -4,7 +4,7 @@ use core::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering::*, fence};
 const QUEUED: i32 = 0;
 const WOKEN: i32 = 1;
 const MAX_THREADS: usize = 3;
-static GATE: AtomicU32 = AtomicU32::new(0);
+static GATE: AtomicI32 = AtomicI32::new(0);
 const PLAN: u32 = parse_plan(env!("VELC_GENMC_PLAN").as_bytes());
 const REVERSE: u32 = 1 << 8;
 const NO_PRIVATE: u32 = 1 << 9;
@@ -27,6 +27,8 @@ static SLOTS: [Slot; MAX_THREADS] = [const {
 
 unsafe extern "C" {
     fn __VERIFIER_thread_self() -> i64;
+    fn __VERIFIER_mutex_lock(gate: *mut i32) -> i32;
+    fn __VERIFIER_mutex_unlock(gate: *mut i32) -> i32;
     #[cfg(not(genmc_imm))]
     fn __VERIFIER_cond_wait(result: *mut i32, attr: *const core::ffi::c_void) -> i32;
     #[cfg(genmc_imm)]
@@ -52,10 +54,10 @@ const fn parse_plan(bytes: &[u8]) -> u32 {
 }
 
 fn take_gate() {
-    while GATE.compare_exchange(0, 1, Acquire, Relaxed).is_err() {}
+    assert_eq!(unsafe { __VERIFIER_mutex_lock(GATE.as_ptr()) }, 0);
 }
 fn drop_gate() {
-    GATE.store(0, Release);
+    assert_eq!(unsafe { __VERIFIER_mutex_unlock(GATE.as_ptr()) }, 0);
 }
 
 #[inline(never)]

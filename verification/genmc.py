@@ -92,8 +92,19 @@ def inputs(tree, row=None):
     waiter = (ROOT / "crates/velc-wait/src/standalone.rs").read_text()
     start = waiter.index("    let mut w = Waiter {")
     initializer = waiter[start:waiter.index("\n    let until", start)]
-    rewrite("wait", (initializer, """    let mut storage = core::mem::MaybeUninit::<Waiter>::uninit();
+    rewrite("wait", (initializer, """    #[cfg(not(genmc_imm))]
+    let mut storage = core::mem::MaybeUninit::<Waiter>::uninit();
+    #[cfg(not(genmc_imm))]
     let w = storage.as_mut_ptr();
+    #[cfg(genmc_imm)]
+    let w = {
+        use core::{cell::UnsafeCell, mem::MaybeUninit};
+        struct Slot(UnsafeCell<MaybeUninit<Waiter>>);
+        // Each of the two harness threads lends its own slot for one wait at a time.
+        unsafe impl Sync for Slot {}
+        static SLOTS: [Slot; 2] = [const { Slot(UnsafeCell::new(MaybeUninit::uninit())) }; 2];
+        SLOTS[crate::kernel::tid() as usize].0.get().cast::<Waiter>()
+    };
     unsafe {
         (&raw mut (*w).links.prev).write_volatile(ptr::null_mut());
         (&raw mut (*w).links.next).write_volatile(ptr::null_mut());
