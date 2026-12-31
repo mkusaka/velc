@@ -473,313 +473,206 @@ fn bits32(x: f32) -> u32 {
     }
     r
 }
+// One address for the coefficients, so that Arm loads them in pairs.
 #[inline(always)]
-fn near32(x: f32) -> f32 {
-    use self::{add32 as a, div32 as d, mul32 as m};
-    let z = m(x, x);
-    d(
-        a(
-            f32::from_bits(0x3e0375d4),
-            m(
-                z,
-                a(
-                    f32::from_bits(0xbea66beb),
-                    m(
-                        z,
-                        a(
-                            f32::from_bits(0xbce9528f),
-                            m(
-                                z,
-                                a(f32::from_bits(0xbbbd1489), m(z, f32::from_bits(0xb7c756b1))),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-        a(
-            1.0,
-            m(
-                z,
-                a(
-                    f32::from_bits(0x3ecbbbce),
-                    m(
-                        z,
-                        a(
-                            f32::from_bits(0x3d852a63),
-                            m(
-                                z,
-                                a(
-                                    f32::from_bits(0x3ba68116),
-                                    m(
-                                        z,
-                                        a(
-                                            f32::from_bits(0x390aee49),
-                                            m(z, f32::from_bits(0xb684e21a)),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+fn adjacent<const N: usize>(table: &'static [f32; N]) -> &'static [f32; N] {
+    #[cfg(target_arch = "aarch64")]
+    let table = velc_base::arch::fp::together(table);
+    table
 }
 #[inline(always)]
+fn near32(x: f32) -> f32 {
+    // The first operand of an x86-64 operation is also its result: keep the sum there.
+    use self::{add32 as a, div32 as d, mul32 as m};
+    let z = m(x, x);
+    static COEFFICIENTS: [f32; 10] = [
+        f32::from_bits(0x3e0375d4),
+        f32::from_bits(0xbea66beb),
+        f32::from_bits(0xbce9528f),
+        f32::from_bits(0xbbbd1489),
+        f32::from_bits(0xb7c756b1),
+        f32::from_bits(0x3ecbbbce),
+        f32::from_bits(0x3d852a63),
+        f32::from_bits(0x3ba68116),
+        f32::from_bits(0x390aee49),
+        f32::from_bits(0xb684e21a),
+    ];
+    let &[p0, p1, p2, p3, p4, q1, q2, q3, q4, q5] = adjacent(&COEFFICIENTS);
+    let p = a(m(a(m(a(m(a(m(p4, z), p3), z), p2), z), p1), z), p0);
+    let q = a(
+        m(a(m(a(m(a(m(a(m(q5, z), q4), z), q3), z), q2), z), q1), z),
+        1.0,
+    );
+    d(p, q)
+}
+// Keep the two exponential calls' spills off the central erff and erfcf paths.
+#[inline(never)]
 fn tail32(b: u32, h: u32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m, sub32 as s};
     let x = f32::from_bits(b & 0x7fffffff);
     let region = tail_region(h, true);
     if region == 0 {
         let z = s(x, 1.0);
-        return s(
-            s(1.0, f32::from_bits(0x3f58560b)),
-            d(
+        static COEFFICIENTS: [f32; 13] = [
+            f32::from_bits(0xbb1acdc6),
+            f32::from_bits(0x3ed46805),
+            f32::from_bits(0xbebe9208),
+            f32::from_bits(0x3ea2fe54),
+            f32::from_bits(0xbde31cc2),
+            f32::from_bits(0x3d1151b3),
+            f32::from_bits(0xbb0df9c0),
+            f32::from_bits(0x3dd9f331),
+            f32::from_bits(0x3f0a5785),
+            f32::from_bits(0x3d931ae7),
+            f32::from_bits(0x3e013307),
+            f32::from_bits(0x3c5f6e13),
+            f32::from_bits(0x3c445aa3),
+        ];
+        let &[p0, p1, p2, p3, p4, p5, p6, q1, q2, q3, q4, q5, q6] = adjacent(&COEFFICIENTS);
+        let p = a(
+            m(
                 a(
-                    f32::from_bits(0xbb1acdc6),
-                    m(
-                        z,
-                        a(
-                            f32::from_bits(0x3ed46805),
-                            m(
-                                z,
-                                a(
-                                    f32::from_bits(0xbebe9208),
-                                    m(
-                                        z,
-                                        a(
-                                            f32::from_bits(0x3ea2fe54),
-                                            m(
-                                                z,
-                                                a(
-                                                    f32::from_bits(0xbde31cc2),
-                                                    m(
-                                                        z,
-                                                        a(
-                                                            f32::from_bits(0x3d1151b3),
-                                                            m(z, f32::from_bits(0xbb0df9c0)),
-                                                        ),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
+                    m(a(m(a(m(a(m(a(m(p6, z), p5), z), p4), z), p3), z), p2), z),
+                    p1,
                 ),
-                a(
-                    1.0,
-                    m(
-                        z,
-                        a(
-                            f32::from_bits(0x3dd9f331),
-                            m(
-                                z,
-                                a(
-                                    f32::from_bits(0x3f0a5785),
-                                    m(
-                                        z,
-                                        a(
-                                            f32::from_bits(0x3d931ae7),
-                                            m(
-                                                z,
-                                                a(
-                                                    f32::from_bits(0x3e013307),
-                                                    m(
-                                                        z,
-                                                        a(
-                                                            f32::from_bits(0x3c5f6e13),
-                                                            m(z, f32::from_bits(0x3c445aa3)),
-                                                        ),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
+                z,
             ),
+            p0,
         );
+        let q = a(
+            m(
+                a(
+                    m(a(m(a(m(a(m(a(m(q6, z), q5), z), q4), z), q3), z), q2), z),
+                    q1,
+                ),
+                z,
+            ),
+            1.0,
+        );
+        return s(s(1.0, f32::from_bits(0x3f58560b)), d(p, q));
     }
-    let q = d(1.0, m(x, x));
+    let i = d(1.0, m(x, x));
     let r = if region == 1 {
-        d(
-            a(
-                f32::from_bits(0xbc21a093),
-                m(
-                    q,
-                    a(
-                        f32::from_bits(0xbf31a0b7),
-                        m(
-                            q,
-                            a(
-                                f32::from_bits(0xc128f022),
-                                m(
-                                    q,
-                                    a(
-                                        f32::from_bits(0xc2798057),
-                                        m(
-                                            q,
-                                            a(
-                                                f32::from_bits(0xc322658c),
-                                                m(
-                                                    q,
-                                                    a(
-                                                        f32::from_bits(0xc3389ae7),
-                                                        m(
-                                                            q,
-                                                            a(
-                                                                f32::from_bits(0xc2a2932b),
-                                                                m(q, f32::from_bits(0xc11d077e)),
-                                                            ),
-                                                        ),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
+        static COEFFICIENTS: [f32; 16] = [
+            f32::from_bits(0xbc21a093),
+            f32::from_bits(0xbf31a0b7),
+            f32::from_bits(0xc128f022),
+            f32::from_bits(0xc2798057),
+            f32::from_bits(0xc322658c),
+            f32::from_bits(0xc3389ae7),
+            f32::from_bits(0xc2a2932b),
+            f32::from_bits(0xc11d077e),
+            f32::from_bits(0x419d35ce),
+            f32::from_bits(0x4309a863),
+            f32::from_bits(0x43d9486f),
+            f32::from_bits(0x442158c9),
+            f32::from_bits(0x43d6810b),
+            f32::from_bits(0x42d9451f),
+            f32::from_bits(0x40d23f7c),
+            f32::from_bits(0xbd777f97),
+        ];
+        let &[
+            p0,
+            p1,
+            p2,
+            p3,
+            p4,
+            p5,
+            p6,
+            p7,
+            q1,
+            q2,
+            q3,
+            q4,
+            q5,
+            q6,
+            q7,
+            q8,
+        ] = adjacent(&COEFFICIENTS);
+        let p = a(
+            m(
+                a(
+                    m(
+                        a(
+                            m(a(m(a(m(a(m(a(m(p7, i), p6), i), p5), i), p4), i), p3), i),
+                            p2,
                         ),
+                        i,
                     ),
+                    p1,
                 ),
+                i,
             ),
-            a(
-                1.0,
-                m(
-                    q,
-                    a(
-                        f32::from_bits(0x419d35ce),
-                        m(
-                            q,
-                            a(
-                                f32::from_bits(0x4309a863),
-                                m(
-                                    q,
-                                    a(
-                                        f32::from_bits(0x43d9486f),
-                                        m(
-                                            q,
-                                            a(
-                                                f32::from_bits(0x442158c9),
-                                                m(
-                                                    q,
-                                                    a(
-                                                        f32::from_bits(0x43d6810b),
-                                                        m(
-                                                            q,
-                                                            a(
-                                                                f32::from_bits(0x42d9451f),
-                                                                m(
-                                                                    q,
-                                                                    a(
-                                                                        f32::from_bits(0x40d23f7c),
-                                                                        m(
-                                                                            q,
-                                                                            f32::from_bits(
-                                                                                0xbd777f97,
-                                                                            ),
-                                                                        ),
-                                                                    ),
-                                                                ),
-                                                            ),
-                                                        ),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
+            p0,
+        );
+        let q = a(
+            m(
+                a(
+                    m(
+                        a(
+                            m(
+                                a(
+                                    m(a(m(a(m(a(m(a(m(q8, i), q7), i), q6), i), q5), i), q4), i),
+                                    q3,
                                 ),
+                                i,
                             ),
+                            q2,
                         ),
+                        i,
                     ),
+                    q1,
                 ),
+                i,
             ),
-        )
+            1.0,
+        );
+        d(p, q)
     } else {
-        d(
-            a(
-                f32::from_bits(0xbc21a092),
-                m(
-                    q,
-                    a(
-                        f32::from_bits(0xbf4c9dd4),
-                        m(
-                            q,
-                            a(
-                                f32::from_bits(0xc18e104b),
-                                m(
-                                    q,
-                                    a(
-                                        f32::from_bits(0xc320a2ea),
-                                        m(
-                                            q,
-                                            a(
-                                                f32::from_bits(0xc41f6441),
-                                                m(
-                                                    q,
-                                                    a(
-                                                        f32::from_bits(0xc480230b),
-                                                        m(q, f32::from_bits(0xc3f1c275)),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
+        static COEFFICIENTS: [f32; 14] = [
+            f32::from_bits(0xbc21a092),
+            f32::from_bits(0xbf4c9dd4),
+            f32::from_bits(0xc18e104b),
+            f32::from_bits(0xc320a2ea),
+            f32::from_bits(0xc41f6441),
+            f32::from_bits(0xc480230b),
+            f32::from_bits(0xc3f1c275),
+            f32::from_bits(0x41f2b459),
+            f32::from_bits(0x43a2e571),
+            f32::from_bits(0x44c01759),
+            f32::from_bits(0x4547fdbb),
+            f32::from_bits(0x451f90ce),
+            f32::from_bits(0x43ed43a7),
+            f32::from_bits(0xc1b38712),
+        ];
+        let &[p0, p1, p2, p3, p4, p5, p6, q1, q2, q3, q4, q5, q6, q7] = adjacent(&COEFFICIENTS);
+        let p = a(
+            m(
+                a(
+                    m(a(m(a(m(a(m(a(m(p6, i), p5), i), p4), i), p3), i), p2), i),
+                    p1,
                 ),
+                i,
             ),
-            a(
-                1.0,
-                m(
-                    q,
-                    a(
-                        f32::from_bits(0x41f2b459),
-                        m(
-                            q,
-                            a(
-                                f32::from_bits(0x43a2e571),
-                                m(
-                                    q,
-                                    a(
-                                        f32::from_bits(0x44c01759),
-                                        m(
-                                            q,
-                                            a(
-                                                f32::from_bits(0x4547fdbb),
-                                                m(
-                                                    q,
-                                                    a(
-                                                        f32::from_bits(0x451f90ce),
-                                                        m(
-                                                            q,
-                                                            a(
-                                                                f32::from_bits(0x43ed43a7),
-                                                                m(q, f32::from_bits(0xc1b38712)),
-                                                            ),
-                                                        ),
-                                                    ),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
+            p0,
+        );
+        let q = a(
+            m(
+                a(
+                    m(
+                        a(
+                            m(a(m(a(m(a(m(a(m(q7, i), q6), i), q5), i), q4), i), q3), i),
+                            q2,
                         ),
+                        i,
                     ),
+                    q1,
                 ),
+                i,
             ),
-        )
+            1.0,
+        );
+        d(p, q)
     };
     let z = f32::from_bits(split32(b & 0x7fffffff));
     let p = unsafe { expf(s(m(-z, z), 0.5625)) };
