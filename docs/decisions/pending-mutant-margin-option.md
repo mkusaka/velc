@@ -7,9 +7,9 @@ only after another proof attempt hit the resource limit. Ordinary mutation
 runs report whether the right obligation rejects the edit. They do not tell
 us how close one check was to losing that answer on either target.
 
-Run `python3 verification/mutants.py --margin thread_sync_extra`, or pass
-`--margin thread_sync_extra` as the names of a native lab `mutants` job.
-This asks the pinned Verus for function counters, keeping the original
+Run `python3 verification/mutants.py --margin thread_sync_extra`, or start
+`work.yml` by hand with the task `mutants` and the names
+`--margin thread_sync_extra`; `tools/lab/run.sh` takes names only. This asks the pinned Verus for function counters, keeping the original
 refusal checks and `--rlimit 50` on each wrong query. It reports the largest
 failed function's total across attempts, not the sum over a whole crate.
 A function total can include more than one query, so the margin is
