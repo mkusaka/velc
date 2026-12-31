@@ -15,12 +15,13 @@ use super::{
         marked,
         shared::{self, Names, State},
         steps::{awaited, free, owned},
-        word::{Permission, unsigned},
+        view::{At, Staged, last},
+        word::{Permission, log, unsigned},
     },
     queue::{Edge, Links, Queue as List},
-    seen::bare,
+    seen::{Eyes, bare},
 };
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::AtomicU32;
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
     prelude::*,
@@ -63,7 +64,8 @@ impl Content {
 
 pub tracked struct GateState {
     pub lock: State,
-    pub content: Option<Content>,
+    /// At the write that made the lock free, or at the first one.
+    pub content: Option<At<Content>>,
 }
 
 pub struct GateRule;
@@ -72,7 +74,8 @@ impl InvariantPredicate<GateNames, GateState> for GateRule {
     #[inline(always)]
     open spec fn inv(k: GateNames, s: GateState) -> bool {
         &&& k.lock.flag == 128 && shared::Rule::inv(k.lock, s.lock)
-        &&& (k.lock.view)(s.lock.word.value()) == free() ==> s.content is Some && s.content->0.wf(k)
+        &&& (k.lock.view)(s.lock.word.value()) == free() ==> s.content is Some
+            && s.content->0.right().wf(k) && s.content->0.write() == last(s.lock.word)
     }
 }
 
@@ -106,20 +109,16 @@ pub open spec fn may_use(r: Right, inv: &Gate) -> bool {
     }
 }
 
-/// An owner sees the memory that the last one wrote only if it takes the lock
-/// with an acquire, and the last one released it.
-pub open spec fn acquires(order: Ordering) -> bool { order is Acquire || order is AcqRel || order is SeqCst }
-pub open spec fn releases(order: Ordering) -> bool { order is Release || order is AcqRel || order is SeqCst }
-
 pub open spec fn same_but_lock_word(a: GateState, b: GateState) -> bool {
     b.content == a.content && shared::same_but_word(a.lock, b.lock)
 }
 
-/// The thread got the free lock at its first attempt, and the content.
-pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState, first: bool, order: Ordering)
-    -> (tracked out: (Share, Content))
+/// The thread got the free lock, and the content if its acquire read the write where that is.
+pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, tracked eyes: &Eyes, k: GateNames, before: GateState,
+    first: bool) -> (tracked out: (Share, Content))
     requires
-        GateRule::inv(k, before), same_but_lock_word(before, *old(s)), acquires(order),
+        GateRule::inv(k, before), same_but_lock_word(before, *old(s)),
+        eyes.receipt().read == Some(last(before.lock.word)),
         (k.lock.view)(before.lock.word.value()) == free(),
         if first { share.has(k.lock.book, nothing()) && (k.lock.view)(old(s).lock.word.value()) == owned() }
         else { shared::duty(share, k.lock) && (k.lock.view)(old(s).lock.word.value()) == awaited() },
@@ -128,7 +127,7 @@ pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, k: GateNa
 {
     let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock, None) }
         else { shared::on_claim(&mut s.lock, share, k.lock, before.lock, None) };
-    (share, s.content.tracked_take())
+    (share, s.content.tracked_take().open_acquired(eyes))
 }
 
 /// The thread left the mark in a lock that another one owns.
@@ -142,17 +141,19 @@ pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNam
     shared::on_claim(&mut s.lock, share, k.lock, before.lock, None)
 }
 
-/// The owner gives the lock and the content back.
-pub proof fn on_exit(tracked s: &mut GateState, tracked share: Share, tracked content: Content, k: GateNames, before: GateState,
-    order: Ordering) -> (tracked out: Share)
+/// The owner gives the lock back, and the content at the write that releases it.
+pub proof fn on_exit(tracked s: &mut GateState, tracked share: Share, tracked content: Staged<Content>, tracked eyes: &Eyes,
+    k: GateNames, before: GateState) -> (tracked out: Share)
     requires
         GateRule::inv(k, before), same_but_lock_word(before, *old(s)), share.has(k.lock.book, shared::owner()),
-        content.wf(k), releases(order), (k.lock.view)(old(s).lock.word.value()) == free(),
+        content.right().wf(k), (k.lock.view)(old(s).lock.word.value()) == free(),
+        eyes.receipt().before == content.eyes(), eyes.receipt().publication == Some(last(old(s).lock.word)),
     ensures
         GateRule::inv(k, *final(s)), out.id() == share.id(),
         out.has(k.lock.book, if (k.lock.view)(before.lock.word.value()) == awaited() { shared::owing() } else { nothing() }),
 {
-    s.content = Some(content);
+    hide(super::proof::history::history);
+    s.content = Some(content.publish(eyes, s.lock.word));
     shared::on_release(&mut s.lock, share, k.lock, before.lock)
 }
 
@@ -201,7 +202,7 @@ pub proof fn on_wake(tracked s: &mut GateState, tracked share: Share, k: GateNam
 pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked head: PointsTo<*mut Links>, tracked tail: PointsTo<*mut Links>)
     -> (tracked out: Gate)
     requires
-        word.value() == 0, queue@ == (Line { at: word.id(), flag: 128, asleep: 0, woken: 0 }),
+        word.value() == 0, log(word).len() == 1, queue@ == (Line { at: word.id(), flag: 128, asleep: 0, woken: 0 }),
         head.is_init(), head.value()@.addr == 0, head.value() == core::ptr::null_mut::<Links>(),
         tail.is_init(), tail.value() == core::ptr::null_mut::<Links>(),
     ensures out.constant().lock.word == word.id(), out.constant().head == head.ptr(), out.constant().tail == tail.ptr(),
@@ -216,10 +217,11 @@ pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked h
     let tracked (members, _) = GhostMapAuth::new(Map::empty());
     let tracked content = Content { list, members, seats: Map::tracked_empty(), gone: Map::tracked_empty() };
     let k = GateNames { lock, head: h, tail: t, members: members.id() };
-    let tracked s = GateState { lock: State { word, queue, pool, book, history, calls }, content: Some(content) };
     assert(content.wf(k)) by {
         assert(content.members@ == Map::<*mut Links, BellNames>::empty());
     }
+    let tracked content = At::initial(content, &word);
+    let tracked s = GateState { lock: State { word, queue, pool, book, history, calls }, content: Some(content) };
     AtomicInvariant::new(k, s, 0)
 }
 

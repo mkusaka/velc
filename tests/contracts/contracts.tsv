@@ -175,12 +175,12 @@ crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/
 crates/velc-lock/src/proof.rs:live_marked	common	1a29e5e9b787		ghost: returns the marked word's live invariant with its initial slot; no executable value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	7893dade7622		only ghost state: there is no code
-crates/velc-lock/src/seen.rs:exchange	common	8907c9dce3a1	velc-lock/seen_word	
+crates/velc-lock/src/seen.rs:exchange	common	d457b59e0c18	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:exchange_weak	common	f22b806e7086	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:latest	common	b541ec6bceac	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:read	common	6281f70f316b	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:subtract_one	common	7a7ffdc8a5d1	velc-lock/seen_word	
-crates/velc-lock/src/seen.rs:swap	common	4009847d658e	velc-lock/seen_word	
+crates/velc-lock/src/seen.rs:swap	common	32714b05242d	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:write	common	02d5071edf74	velc-lock/seen_word	
 crates/velc-lock/src/sleeping.rs:Guard::borrow_guard_key	common	f2aa9d70d949		ghost: the key has no executable value to compare
 crates/velc-lock/src/sleeping.rs:Guard::pack	common	881439384123	textdomain/domain_cell	

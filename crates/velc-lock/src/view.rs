@@ -6,6 +6,8 @@
 //! Neither result requires an order on different words.
 #[cfg(verus_keep_ghost)]
 use super::word::{Permission, gets, gives, log};
+#[cfg(verus_keep_ghost)]
+use crate::seen::Eyes;
 use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
 use core::sync::atomic::Ordering;
@@ -46,6 +48,51 @@ impl<R> At<R> {
     pub closed spec fn right(self) -> R { self.right }
     #[inline(always)]
     pub closed spec fn write(self) -> Write { self.write }
+
+    /// Who makes the word puts the first right there, before others know the word.
+    #[inline(always)]
+    pub proof fn initial(tracked right: R, tracked word: &Permission) -> (tracked out: Self)
+        requires log(*word).len() == 1,
+        ensures out.right() == right, out.write() == last(*word),
+    {
+        Self { right, write: last(*word) }
+    }
+
+    /// The last operation of the thread read this write with an acquire.
+    #[inline(always)]
+    pub proof fn open_acquired(tracked self, tracked eyes: &Eyes) -> (tracked out: R)
+        requires eyes.receipt().read == Some(self.write()),
+        ensures out == self.right(),
+    {
+        self.right
+    }
+}
+
+/// A right that a thread put aside for its next release. It does not come back, so
+/// nothing that the thread does with it can follow that release. This is `pending` of
+/// `Transfer` for the operations that take `Eyes`.
+pub tracked struct Staged<R> { right: R, ghost eyes: Eyes }
+
+impl<R> Staged<R> {
+    #[inline(always)]
+    pub closed spec fn right(self) -> R { self.right }
+    #[inline(always)]
+    pub closed spec fn eyes(self) -> Eyes { self.eyes }
+
+    #[inline(always)]
+    pub proof fn stage(tracked right: R, tracked eyes: &Eyes) -> (tracked out: Self)
+        ensures out.right() == right, out.eyes() == *eyes,
+    {
+        Self { right, eyes: *eyes }
+    }
+
+    #[inline(always)]
+    pub proof fn publish(tracked self, tracked eyes: &Eyes, word: Permission) -> (tracked out: At<R>)
+        requires eyes.receipt().before == self.eyes(), eyes.receipt().publication == Some(last(word)),
+        ensures out.right() == self.right(), out.write() == last(word),
+    {
+        At { right: self.right, write: last(word) }
+    }
 }
 
 /// Only an atomic operation fills in `read` and `sent`. The resource to send
