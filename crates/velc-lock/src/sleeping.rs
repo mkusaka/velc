@@ -164,8 +164,10 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
             }
         });
         if old == FREE {
-            assert(old == FREE);
-            return Tracked((mine, right.tracked_unwrap()));
+            return {
+                assert(right is Some);
+                Tracked((mine, right.tracked_unwrap()))
+            };
         }
         let (_, Tracked(after)) = park(a, 128, AWAITED, core::ptr::null::<u8>(), Tracked(inv), Tracked(mine));
         proof { mine = after; }
