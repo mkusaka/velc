@@ -50,9 +50,8 @@ loss, callers would see it, so it is not a waiver. No variant is merged.
 The last variant has no native proof, wrong-version or suite run, because the
 timing refused it first.
 
-**Revisit if** the start of the bitmap loop can be aligned without a change
-of flags for the whole library, or the bitmap loop is replaced by one whose
-speed does not depend on its place.
+**Revisit if** the bitmap loop can be aligned without new flags for the whole
+library, or is replaced by one whose speed does not depend on its place.
 
 **Evidence.** Last variant `35a4ed95` on `3609b63f`:
 [both CPUs](https://github.com/mkusaka/velc/actions/runs/52942457903),
