@@ -48,3 +48,13 @@ must fail the composition, not the count theorem. In the [native trial](https://
 postcondition. Four Loom cases and their three controls took 66 seconds.
 The same run exposed that the upstream execution-witness helpers are private;
 the local projection proof unfolds the public temporal predicates instead.
+[52926954804](https://github.com/mkusaka/velc/actions/runs/52926954804)
+verified 32 door and 18 VM items and refused all 13 controls in 47 seconds
+with four workers, including the missing post-counter fairness premise.
+
+The condition gate reuses the existing lock-call ticket. Register it before
+retrying; only the successful exchange can admit it. This connects named
+admission, under the no-bypass and fairness premises of `lock_calls`, to
+joining the list, withdrawing, and notifying. The control drops the ticket
+from the successful first exchange. The application-mutex relock is a
+separate stage and is not proved by the gate ticket.

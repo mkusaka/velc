@@ -8,7 +8,7 @@
 use super::{
     cond_state::{BellNames, Gone, Member, Seat, gone, seat},
     proof::{
-        CallLedger, End, Room, Share,
+        CallLedger, CallSeat, End, Room, Share,
         futex::*,
         history::*,
         ledger::{Counts, new_book, no_share, nothing},
@@ -116,18 +116,19 @@ pub open spec fn same_but_lock_word(a: GateState, b: GateState) -> bool {
 }
 
 /// The thread got the free lock at its first attempt, and the content.
-pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, k: GateNames, before: GateState, first: bool, order: Ordering)
-    -> (tracked out: (Share, Content))
+pub proof fn on_enter(tracked s: &mut GateState, tracked share: Share, tracked call: CallSeat,
+    k: GateNames, before: GateState, first: bool, order: Ordering) -> (tracked out: (Share, Content))
     requires
-        GateRule::inv(k, before), same_but_lock_word(before, *old(s)), acquires(order),
+        GateRule::inv(k, before), same_but_lock_word(before, *old(s)), acquires(order), call.id() == k.lock.calls,
         (k.lock.view)(before.lock.word.value()) == free(),
         if first { share.has(k.lock.book, nothing()) && (k.lock.view)(old(s).lock.word.value()) == owned() }
         else { shared::duty(share, k.lock) && (k.lock.view)(old(s).lock.word.value()) == awaited() },
     ensures
         GateRule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.lock.book, shared::owner()), out.1.wf(k),
+        final(s).lock.calls.trace.now().admitted.contains(call.key()),
 {
-    let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock, None) }
-        else { shared::on_claim(&mut s.lock, share, k.lock, before.lock, None) };
+    let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock, Some(call)) }
+        else { shared::on_claim(&mut s.lock, share, k.lock, before.lock, Some(call)) };
     (share, s.content.tracked_take())
 }
 

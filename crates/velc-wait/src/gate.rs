@@ -3,7 +3,7 @@
 //! act for it. Only a thread with a right to use the condition may come to it.
 use super::{
     Cond, Turns, enter, lock_handoff, mark,
-    proof::{Queue, Share, dozing, kernel_calls},
+    proof::{CallSeat, Queue, Share, dozing, kernel_calls},
     queue::Edge,
     seen::{self, Eyes},
     unlock_wakes, wait_word, wake_at,
@@ -90,6 +90,8 @@ pub(super) struct Entrance<'a> {
     pub gate: &'a AtomicU32,
     pub inv: Tracked<&'static Gate>,
     pub id: Ghost<int>,
+    pub call: Ghost<nat>,
+    pub ticket: Tracked<&'a mut Option<CallSeat>>,
     /// Here and not in `Kept`: with another type there rustc makes other code for a wait.
     #[allow(dead_code)] // Only the proof reads it.
     pub eyes: Tracked<&'a mut Eyes>,
@@ -103,12 +105,12 @@ impl Turns for Entrance<'_> {
     type Kept = (bool, Tracked<Share>);
     type Got = Tracked<(Share, Content)>;
     /// The last one says that `eyes` stays the same reference.
-    type Fixed = (GateNames, int, Eyes, Eyes);
+    type Fixed = (GateNames, int, nat, Eyes, Eyes);
 
     #[verifier::prophetic]
     #[inline(always)]
-    open(super) spec fn fixed(self) -> (GateNames, int, Eyes, Eyes) {
-        (self.inv@.constant(), self.id@, self.start@, *final(self.eyes@))
+    open(super) spec fn fixed(self) -> Self::Fixed {
+        (self.inv@.constant(), self.id@, self.call@, self.start@, *final(self.eyes@))
     }
 
     #[inline(always)]
@@ -116,13 +118,14 @@ impl Turns for Entrance<'_> {
         let k = self.inv@.constant();
         &&& of(self.inv@, self.gate, k.head, k.tail)
         &&& kept.1@.id() == self.id@ && awaits(kept.1@, k) && (!kept.0 ==> has(kept.1@, self.inv@, nothing()))
+        &&& *self.ticket@ is Some && self.ticket@->0.id() == k.lock.calls && self.ticket@->0.key() == self.call@
         &&& moored(*self.eyes@) && wider(self.start@, *self.eyes@)
     }
 
     #[inline(always)]
     open(super) spec fn ends(self, got: Self::Got) -> bool {
         got@.0.id() == self.id@ && has(got@.0, self.inv@, owner()) && got@.1.wf(self.inv@.constant())
-            && moored(*self.eyes@) && wider(self.start@, *self.eyes@)
+            && *self.ticket@ is None && moored(*self.eyes@) && wider(self.start@, *self.eyes@)
     }
 
     #[inline(always)]
@@ -143,7 +146,9 @@ impl Turns for Entrance<'_> {
             got = seen::exchange(self.gate, 0, want, order, Tracked(&mut c.lock.word), Tracked(&mut *self.eyes.borrow_mut()));
             proof {
                 if got is Ok {
-                    let tracked (m, all) = on_enter(&mut c, mine.tracked_take(), inv.constant(), before, !resumed, order);
+                    let tracked ticket = self.ticket.borrow_mut().tracked_take();
+                    let tracked (m, all) = on_enter(&mut c, mine.tracked_take(), ticket, inv.constant(), before, !resumed, order);
+                    assert(c.lock.calls.trace.now().admitted.contains(self.call@));
                     mine = Some(m);
                     content = Some(all);
                 }
@@ -182,7 +187,15 @@ pub(super) fn lock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Track
     ensures r@.0.id() == share.id(), has(r@.0, inv, owner()), r@.1.wf(inv.constant()), moored(*final(eyes)),
         wider(*old(eyes), *final(eyes)),
 {
-    let mut way = Entrance { gate, inv: Tracked(inv), id: Ghost(share.id()), start: Ghost(*eyes), eyes: Tracked(eyes) };
+    let tracked credit = vstd::invariant::create_open_invariant_credit();
+    let tracked mut ticket = None;
+    proof {
+        open_atomic_invariant_in_proof!(credit => inv => c => {
+            ticket = Some(c.lock.calls.register(inv.constant().lock.calls, c.lock.history.now()));
+        });
+    }
+    let mut way = Entrance { gate, inv: Tracked(inv), id: Ghost(share.id()), call: Ghost(ticket->0.key()),
+        ticket: Tracked(&mut ticket), start: Ghost(*eyes), eyes: Tracked(eyes) };
     enter(&mut way, (false, Tracked(share)))
 }
 

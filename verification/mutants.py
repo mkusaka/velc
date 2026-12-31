@@ -75,6 +75,8 @@ FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_ta
 POST_ONLY = [
     ("wait", "cond_state.rs", "on_open", "s.history.remember(s.history.all().len() - 1)",
      "s.history.remember(s.history.all().len() - 2)"),
+    ("wait", "gate_state.rs", "on_enter", "shared::on_take(&mut s.lock, share, k.lock, before.lock, Some(call))",
+     "shared::on_take(&mut s.lock, share, k.lock, before.lock, None)"),
     ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
