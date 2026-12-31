@@ -582,6 +582,52 @@ conditional branch with a checked external target, a separate displacement
 mutation must fail branch resolution before hashing. An extra same-name
 archive index row must fail before modeling, even if the correct row remains.
 
+## Variadic `execl`, `execle`, and `execlp` entry adapters
+
+```sh
+python3 verification/asm/exec_variadic.py ARCH ARCHIVE LIBC_DSO --z3 "$VERUS_DIR/z3"
+```
+
+The entries in `crates/velc-execpath/src/variadic.rs` implement the ABI
+handoff expected by `lane` and `__velc_exec_list`. The reference is musl
+1.2.6 `src/process/{execl,execle,execlp}.c`, not an assembly port: each
+starts `va_list` after `argv0`, scans the variadic pointers up to the null,
+and passes that vector to `execv`, `execve`, or `execvp`, respectively.
+`execle` takes `envp` from the pointer following the null. Velc passes mode
+0, 1, or 2 and the two ABI argument windows to its common helper instead.
+The check ends at that helper's ABI: it does not prove the helper's scan,
+readability of caller data, allocation, `exec` behavior, or CFI unwinding.
+
+| Operation | x86-64 | AArch64 |
+| --- | --- | --- |
+| Select mode and enter shared code | XOR or MOV EAX; JMP | MOV W9; B |
+| Reserve frame and save variadic registers | SUB RSP,40; four MOVs for RDX,RCX,R8,R9 | pre-indexed STP X29,X30 at SP-64; MOV X29,SP; three STPs for X2–X7 |
+| Pass windows and mode | LEA RCX,[RSP+48]; MOV RDX,RSP; MOV R8D,EAX | ADD X2,SP,16; ADD X3,SP,64; MOV W4,W9 |
+| Invoke helper, restore and return | CALL; ADD RSP,40; RET | BL; post-indexed LDP X29,X30, incrementing SP by 64; RET |
+
+The path and `argv0` registers are untouched before the call. Z3 checks
+all register bit patterns and non-wrapping stack pointers satisfying the
+entry ABI and room for the frame. The spill array preserves register order,
+the overflow window starts at incoming RSP+8 or incoming SP, and the call
+uses a 16-byte-aligned pre-call stack. The x86-64 adapter writes only four
+spill slots and the CALL return slot in the 48 bytes below incoming RSP;
+RET uses the untouched incoming return slot. AArch64 writes only its 64-byte
+frame, restores X29 and the incoming return PC from the saved pair, and
+restores SP. The helper is assumed C-ABI conforming, including preserving
+its caller's save area and supplying the return value. Arithmetic flags
+are scratch on x86-64; the AArch64 adapter, excluding the helper, preserves
+NZCV. No cancellation window is introduced by the adapter.
+
+SHA-256 covers three public entries (7/10/10 bytes or three 8-byte entries)
+and the 44-byte shared adapter. Fields are normalized only after binding
+archive relocations (strong undefined references and unique indexed
+executable definitions) or resolving dynamic exports and each linked branch
+into executable file-backed spans. Wrong spill, overflow pointer, and mode
+are SAT and fail the byte pins. The metadata controls change the archive
+index, weaken each archive reference, or move each DSO export. Four further
+controls independently redirect each linked branch or call. The check does
+not model the loader's dynamic symbol lookup.
+
 ## Standalone clone trampoline
 
 ```sh

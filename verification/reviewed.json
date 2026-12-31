@@ -4318,7 +4318,7 @@
     "sha256": "5521322ed87200abea4c558ba34686bfdc076e2f45b164bb3caf569bb40ddf0e"
   },
   "crates/velc-thread_sync_extra/src/rounds.rs": {
-    "sha256": "49e3b542ea59e41d845c8394a463690febcc029114ab9e485ea07a5ee6b4e132"
+    "sha256": "232828bb8dc734fc798ab1e6e6ba501451b2683e8cda7f985462c80e466823c4"
   },
   "crates/velc-thread_sync_extra/src/spin.rs": {
     "sha256": "3ee6f9b14308d3f798da43ca54ba593e823644a121d1c22235b46031b027274d"
@@ -4347,7 +4347,7 @@
       "pthread_spin_unlock"
     ],
     "open_loops": 1,
-    "sha256": "d05b04cdbbd0de7e67e6b59408c60d17a070fead59e884ef5a639d03b956d553",
+    "sha256": "8d105effb5017935459ced95905c437a87f813f32012a4a6b81c4a7c914c2b12",
     "termination_not_claimed": [
       "await_turn",
       "begin_once",
@@ -4382,7 +4382,7 @@
     "sha256": "71eddd9beff8573aa9f3a2ff2c2bdbd6ee2eff2516f121d546ebb7263e431d87"
   },
   "crates/velc-timezone/src/standalone.rs": {
-    "sha256": "84a2ee977759ba37bb30129328f8fa514532db8742c31d4c7ab64936bb0c2269"
+    "sha256": "88ed2095ef59845af5ecc53c0967d8b7c2555063daab33934fda57d7147de8ee"
   },
   "crates/velc-timezone/src/tzif.rs": {
     "sha256": "bd507053f2ee9651cdacd937c4f7923ed6d040862e88b836f7dd6d09dfc8b181"
@@ -9616,7 +9616,7 @@
     "sha256": "4327158b5df84178d1a2df05f3ebeb341613b7e97fcefcadc54ad411d445067a"
   },
   "verification/mutants.py": {
-    "sha256": "d4ebcce705abfc9cc4d614a3e7b02c4d4ad0296de7e324e9b14b971cde33f7f4"
+    "sha256": "8444365652011830d82a8d80361ca7992826d3c250cfe4250e44bb8d7efe1bb1"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
@@ -9631,7 +9631,7 @@
     "sha256": "285116e171c982c3c02fe010fce0be7b60445e1428dfbec1a3a8ddfc8c0d28ee"
   },
   "verification/orders.py": {
-    "sha256": "9fc2a8a4cfe15028ea949debafda87898422c31720fd14699968ebb529a7315e"
+    "sha256": "d0a8c8afc4451f7f5bba6634fee1586743000c7ad2b2890f100d25b778481975"
   },
   "verification/orders/Cargo.lock": {
     "sha256": "cfc4c907e22478e0799de5a865ee71f25c776d7ada367d8b282395a14b1f63f2"

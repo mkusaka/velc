@@ -25,8 +25,9 @@ check!(array_elements, 20000, |d| {
     ensure!(at as usize == base.wrapping_add(i * width));
     let test = Test { key: d.number() as usize as *const c_void, cmp: told };
     SEEN = (0, 0, 0);
-    ANSWER = d.number() as i32;
-    ensure!(test.matches(&a, ghost(), at) == (ANSWER == 0) && SEEN == (test.key as usize, at as usize, 1));
+    let answer = d.number() as i32;
+    ANSWER = answer;
+    ensure!(test.matches(&a, ghost(), at) == (answer == 0) && ANSWER == answer && SEEN == (test.key as usize, at as usize, 1));
 });
 
 check!(array_store, 20000, |d| {

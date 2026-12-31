@@ -6,6 +6,14 @@ struct Even(u8);
 impl Rule for Even {}
 
 #[kani::proof]
+fn check_new() {
+    let value = kani::any::<u8>() & !1;
+    let lock = Locked::new(Even(value));
+    let present = unsafe { (*lock.inside.0.get()).0 };
+    ensures!(new);
+}
+
+#[kani::proof]
 fn check_open() {
     let value: u8 = kani::any();
     let lock = Locked::new(Even(value & !1));
