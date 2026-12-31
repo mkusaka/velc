@@ -205,6 +205,8 @@ pub extern "C" fn main() -> i32 {
                 if id == 1 {
                     t.add();
                     sem::put(&t.0);
+                    #[cfg(genmc_sem)]
+                    kernel::assert_not_queued(1);
                 } else {
                     sem::take_one(&t.0);
                     assert_eq!(t.get(), 1);

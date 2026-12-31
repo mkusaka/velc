@@ -27,7 +27,9 @@ static SLOTS: [Slot; MAX_THREADS] = [const {
 
 unsafe extern "C" {
     fn __VERIFIER_thread_self() -> i64;
+    #[cfg(genmc_sem)]
     fn __VERIFIER_mutex_lock(gate: *mut i32) -> i32;
+    #[cfg(genmc_sem)]
     fn __VERIFIER_mutex_unlock(gate: *mut i32) -> i32;
     #[cfg(not(genmc_imm))]
     fn __VERIFIER_cond_wait(result: *mut i32, attr: *const core::ffi::c_void) -> i32;
@@ -54,10 +56,25 @@ const fn parse_plan(bytes: &[u8]) -> u32 {
 }
 
 fn take_gate() {
+    #[cfg(genmc_sem)]
     assert_eq!(unsafe { __VERIFIER_mutex_lock(GATE.as_ptr()) }, 0);
+    #[cfg(not(genmc_sem))]
+    while GATE.compare_exchange(0, 1, Acquire, Relaxed).is_err() {}
 }
 fn drop_gate() {
+    #[cfg(genmc_sem)]
     assert_eq!(unsafe { __VERIFIER_mutex_unlock(GATE.as_ptr()) }, 0);
+    #[cfg(not(genmc_sem))]
+    GATE.store(0, Release);
+}
+
+#[cfg(genmc_sem)]
+pub fn assert_not_queued(id: usize) {
+    take_gate();
+    if SLOTS[id].result.load(Relaxed) == QUEUED {
+        crate::fail("sem_post left a waiter queued\0");
+    }
+    drop_gate();
 }
 
 #[inline(never)]

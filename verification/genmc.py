@@ -113,7 +113,15 @@ def inputs(tree, row=None):
         (&raw mut (*w).state).write_volatile(AtomicU32::new(WAITING));
     }"""),
             ("(&raw mut w).cast::<Links>()", "w.cast::<Links>()"),
-            ("&w.ready,\n        &w.state,", "unsafe { &(*w).ready },\n        unsafe { &(*w).state },"))
+            ("&w.ready,\n        &w.state,", "unsafe { &(*w).ready },\n        unsafe { &(*w).state },"),
+            ("let left = AtomicU32::new(1);", """#[cfg(not(genmc_imm))]
+    let left = AtomicU32::new(1);
+    #[cfg(genmc_imm)]
+    let left = {
+        // Only the single signaling thread lends this counter in this scenario.
+        static LEFT: AtomicU32 = AtomicU32::new(1);
+        &LEFT
+    };"""))
     rewrite("queue", ("pub(super) fn new() -> Self", "pub(super) const fn new() -> Self"),
             *((f"let ({fields}) = ({loads});\n    ptr_mut_write(node, Tracked(p), Links {{ prev, next, left }});",
                f"let ({fields}) = ({loads});\n    unsafe {{ write_links(node, Links {{ prev, next, left }}) }};")
@@ -163,6 +171,8 @@ def build(tree, case, plan, wrong, verus, out, model):
     flags = ["--cfg", "genmc_bad_queue"] if wrong and case == "futex" else []
     if model == "imm":
         flags += ["--cfg", "genmc_imm"]
+    if case == "sem":
+        flags += ["--cfg", "genmc_sem"]
     subprocess.run(["rustc", "--edition=2024", "--crate-type=lib", "--crate-name=velc_genmc", "--emit=llvm-ir",
                     f"-Copt-level={1 if case == 'barrier' else 2}", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
                     "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
@@ -236,8 +246,9 @@ def main():
             unroll = 4 if case == "barrier" and not args.long else 8
             options = ["-check-liveness", f"-unroll={unroll}"]
             if case == "sem":
-                # A failed CAS can retry rather than block even on the newest value.
-                options += ["-disable-spin-assume"]
+                # Diagnose a post that returns without waking a queued waiter,
+                # not a post whose weak CAS retries reach the exploration bound.
+                options = [f"-unroll={unroll}", "-disable-spin-assume", "-disable-ipr"]
             if case == "cond":
                 options += ["-disable-function-inliner", "-disable-loop-jump-threading",
                             "-disable-load-annotation", "-disable-assume-propagation"]
@@ -256,7 +267,7 @@ def main():
             file = llvm(case, plan, True)
             for mode in models:
                 why = r"\brace\b" if case in ("lock", "stream", "mutex", "once", "shared") else (
-                    "waiters.load" if case == "retire" else "Non-terminating spinloop")
+                    {"retire": "waiters.load", "sem": "sem_post left a waiter queued"}.get(case, "Non-terminating spinloop"))
                 work.append((f"{mode}: {case} wrong", mode, options, [file], why))
 
     if args.emit_ir:
@@ -284,7 +295,7 @@ def main():
             f"{complete[1] if complete else '?'} complete executions")
         print(f"{'ok' if passed else 'FAIL'} {label}: {evidence}; {time.monotonic() - start:.2f}s", flush=True)
         if not passed:
-            print(log[-4500:], flush=True)
+            print(log if len(log) <= 12000 else log[:3500] + "\n...\n" + log[-8000:], flush=True)
         return bool(passed)
 
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
