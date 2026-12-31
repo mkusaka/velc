@@ -36,10 +36,16 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
   unfold wire_records.skip_loop.body
   split
   · rename_i hi
+    have more : i.val < count.val := hi
     apply spec_bind (name_exact s p)
     intro endpoint hn
     cases endpoint with
-    | none => simpa [SectionStep, EntryEnds, Answers] using And.intro hi hn
+    | none =>
+      have refused : ∀ e, ¬EntryEnds s question p.val e := by
+        rintro e ⟨root, hroot, _, _⟩
+        have impossible := (hn root).mp hroot
+        simp at impossible
+      simpa [SectionStep] using And.intro more refused
     | some n =>
       have names : ∀ e, NameEnds s p.val e ↔ e = n.val := fun e => by simpa [Answers] using hn e
       have entry (e : Nat) : EntryEnds s question p.val e ↔ e ≤ s.length ∧
@@ -49,17 +55,23 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
       step as ⟨data, hd⟩
       cases data with
       | none =>
-        simp [SectionStep, hi, entry]
-        intro e he
-        cases question with
-        | false =>
-          rintro ⟨w, hw, rfl⟩
-          have h := (hd (n.val + 10)).mp ⟨by simp, by omega⟩
-          simp at h
-        | true =>
-          intro eq
-          have h := (hd e).mp ⟨by simpa using eq, he⟩
-          simp at h
+        have refused : ∀ e, ¬EntryEnds s question p.val e := by
+          intro e he
+          obtain ⟨bound, layout⟩ := (entry e).mp he
+          let header := n.val + if question then 4 else 10
+          have room : header ≤ s.length := by
+            cases question with
+            | false =>
+              obtain ⟨w, _, eq⟩ := layout
+              change n.val + 10 ≤ s.length
+              omega
+            | true =>
+              change e = n.val + 4 at layout
+              change n.val + 4 ≤ s.length
+              omega
+          have impossible := (hd header).mp ⟨rfl, room⟩
+          simp at impossible
+        simpa [SectionStep] using And.intro more refused
       | some data =>
         have start : data.val = n.val + (if question then 4 else 10) ∧ data.val ≤ s.length :=
           (hd data.val).mpr (by simp)
@@ -68,40 +80,54 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
         · rename_i hquestion
           step as ⟨j, hj⟩
           have exact_entry (e : Nat) : EntryEnds s question p.val e ↔ e = data.val := by
-            rw [entry, if_pos hquestion]
-            simp [hquestion] at start
+            rw [entry e]
+            have eq := start.1
+            have bound := start.2
+            simp only [hquestion, ↓reduceIte] at eq ⊢
             omega
-          simpa [SectionStep, hi, hj] using exact_entry -- question step control
+          simpa [SectionStep] using And.intro more (And.intro hj exact_entry) -- question step control
         · rename_i hr
-          have data_val : data.val = n.val + 10 := by simpa [hr] using start.1
+          have hfalse : question = false := by cases question <;> simp_all
+          have data_val : data.val = n.val + 10 := by simpa only [hr, ↓reduceIte] using start.1
           step as ⟨length_at, hat⟩
           have at_val : length_at.val = n.val + 8 := by scalar_tac
           step as ⟨length, hl⟩
           cases length with
           | none =>
-            simp [SectionStep, hi, entry, hr]
-            rintro e he ⟨w, hword, _⟩
-            have h := (hl w).mp (by simpa [at_val] using hword)
-            simp at h
+            have refused : ∀ e, ¬EntryEnds s question p.val e := by
+              intro e he
+              have layout := ((entry e).mp he).2
+              simp only [hr, ↓reduceIte] at layout
+              obtain ⟨w, hword, _⟩ := layout
+              have impossible := (hl w).mp (by simpa only [at_val] using hword)
+              simp at impossible
+            simpa [SectionStep, hfalse] using And.intro more refused
           | some length =>
             have word (w : Nat) : WordAt s (n.val + 8) w ↔ w = length.val := by
               simpa [at_val] using hl w
+            have payload (e : Nat) : EntryEnds s question p.val e ↔
+                e = data.val + length.val ∧ e ≤ s.length := by
+              rw [entry e]
+              simp only [hr, ↓reduceIte, word, data_val]
+              constructor
+              · rintro ⟨h, w, rfl, eq⟩
+                exact ⟨eq, h⟩
+              · rintro ⟨eq, h⟩
+                exact ⟨h, length.val, rfl, eq⟩
             simp only
             step as ⟨stop, hs⟩
             cases stop with
             | none =>
-              simp [SectionStep, hi, entry, hr, word]
-              intro e he hej
-              have h := (hs e).mp ⟨by simpa [data_val] using hej, he⟩
-              simp at h
+              have refused : ∀ e, ¬EntryEnds s question p.val e := by
+                intro e he
+                have impossible := (hs e).mp ((payload e).mp he)
+                simp at impossible
+              simpa [SectionStep, hfalse] using And.intro more refused
             | some stop =>
               step as ⟨j, hj⟩
-              have ends : stop.val = data.val + length.val ∧ stop.val ≤ s.length :=
-                (hs stop.val).mpr (by simp)
               have exact_entry (e : Nat) : EntryEnds s question p.val e ↔ e = stop.val := by
-                simp [entry, hr, word]
-                omega
-              simpa [SectionStep, hi, hj] using exact_entry
+                simpa only [Option.map_some, Option.some.injEq] using (payload e).trans (hs e)
+              simpa [SectionStep, hfalse] using And.intro more (And.intro hj exact_entry)
   · simp [SectionStep]; scalar_tac
 
 private def SectionAnswer (s : Slice U8) (question : Bool) (p n : Nat) (r : Option Usize) : Prop :=

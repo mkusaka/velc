@@ -51,12 +51,13 @@ private theorem read_length (s : Slice U8) (p : Usize) :
       step as ⟨q, hq⟩
       have q_val : q.val = p.val + 1 := by scalar_tac
       have fits_q : q.val < s.val.length := by omega
-      simp only [get_at q fits_q, q_val, lift]
+      simp only [get_at q fits_q, q_val]
       step as ⟨n, hn⟩
-      step as ⟨out⟩
-      have exact_word : out.val = 256 * s.val[p.val].val + s.val[p.val+1].val := by scalar_tac
-      simp only [spec_ok, WordAt, List.getElem?_eq_getElem h0, List.getElem?_eq_getElem h1,
-        Option.map_some, Option.some.injEq, exact_word]
+      change ∀ w, WordAt s p.val w ↔ some w = some (UScalar.cast .U16 n).val
+      have exact_word : (UScalar.cast .U16 n).val = 256 * s.val[p.val].val + s.val[p.val+1].val := by
+        scalar_tac
+      simp only [WordAt, List.getElem?_eq_getElem h0, List.getElem?_eq_getElem h1,
+        Option.some.injEq, exact_word]
       intro w
       constructor
       · rintro ⟨a, b, rfl, rfl, h⟩
