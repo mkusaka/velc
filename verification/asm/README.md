@@ -1032,10 +1032,11 @@ field normalized for the pin. Wrong frame instructions, a shifted Arm
 branch or x86 slot, and wrong relocation addends are refused, and the
 public archive index and DSO binding have separate controls.
 
-## Floating-point environment and rounding-mode accessors
+## Floating-point environment, rounding-mode and exception-flag accessors
 
 `fenv.py ARCH ARCHIVE INTERPRETER --z3 Z3` binds and decodes the full
-`fegetenv`, `fesetenv`, `fegetround` and `fesetround` bodies. The
+`fegetenv`, `fesetenv`, `fegetround`, `fesetround`, `feclearexcept`,
+`feraiseexcept` and `fetestexcept` bodies. The
 specified FP register reads, transfers and writes are ISA premises;
 QF_BV checks below are on their operands and effects at the instruction
 boundary, not an execution of the FPU or a proof about faults or signals.
@@ -1046,9 +1047,17 @@ boundary, not an execution of the FPU or a proof about faults or signals.
 | Set environment | Musl increments the argument, branches on zero and builds the default with pushes. Velc builds the same default in its red zone, then compares with -1 and uses CMOVNE. Both use `FLDENV` and `LDMXCSR` on the selected image. | Both compare the input with -1, otherwise load both words with `LDP`, and issue `MSR FPCR` then `MSR FPSR`. Musl zeroes its input values before the test and joins the paths; velc has a separate zero-default return path. |
 | Get rounding | Both `STMXCSR`, shift by 3 and mask `0xc00`; musl uses push/pop, velc a four-byte red-zone slot. | Both read FPCR and `AND` W0 with `0xc00000`; musl reads into X0, velc into X8 first. |
 | Set rounding | Musl's C wrapper checks the four modes before its assembly clears and sets the rounding bits in the x87 control word and MXCSR. Velc first reads both control registers into red-zone slots, then validates with ROL/CMP/JA and applies the same masked updates with AND/OR, FLDCW and LDMXCSR. | The check is in musl's C wrapper and velc's TST/branch. Both replace the FPCR rounding field and leave FPSR alone. Musl's BIC/ORR use W registers; velc preserves the upper FPCR bits in X registers as well as its defined low bits. |
+| Clear flags | Both mask the argument with 63, issue `FNCLEX` only if a selected x87 flag is set, and write MXCSR only if a selected flag is set in either unit; the x87 flags that stay are first moved to MXCSR. Musl works on the red-zone word in place, velc in registers. | Musl masks the argument with 31 and uses BIC on the W register, so the upper FPSR half is written as zero; velc uses ORN, SXTW and AND on the X register and keeps it. |
+| Raise flags | Both OR the argument, masked with 63, into MXCSR only. | Both OR the argument, masked with 31, into FPSR; musl on the W register, velc on the X register. |
+| Test flags | Both return the masked union of MXCSR and the x87 status word; musl masks the argument first, velc the result. | Both return the masked FPSR; musl masks the argument first, velc the result. |
 
 The queries check the store/read offsets and word order, default image,
 field extraction, accepted mode set and non-rounding-bit preservation.
+For the flags they check that clearing leaves exactly the unselected ones of
+the union that C sees, that raising adds exactly the selected ones, that
+testing returns exactly the selected ones that are set, and that the other
+bits of MXCSR or FPSR stay. `FNCLEX` is modeled as clearing the six x87 flags;
+that it also clears the busy, summary and stack-fault bits is the same in musl.
 They range over all bit patterns in the modeled register words, mode and
 environment fields; there is no sampling. Input/output objects and the
 red zone must be valid and disjoint from the return state. Loading an
@@ -1061,12 +1070,14 @@ the live x87 control word.
 There are no calls, callee-saved general register writes, changes to SP
 alignment or deferred cancellation points. The x86-64 bodies write only
 32 output bytes for `fegetenv` or the decoded red-zone slots (at most 32
-bytes below SP) in the other three functions. Arm writes only the eight
-output bytes of `fegetenv`; its setters use no stack. x86 XOR, integer
+bytes below SP) in the other functions. Arm writes only the eight
+output bytes of `fegetenv`; the other bodies use no stack. x86 XOR, integer
 shifts, comparisons and masks can change arithmetic flags; Arm CMN and
-TST change NZCV in the setters. Mutants move the MXCSR store or alter the
+TST change NZCV in `fesetenv` and `fesetround`. Mutants move the MXCSR store or alter the
 default control word on x86, swap the environment fields on Arm, or
-change the rounding extraction/update mask. Each gives SAT and fails the
+change the rounding extraction/update mask. For the flags they widen or
+narrow the mask by one bit and, on x86, lose one flag on its way from the
+x87 status word to MXCSR. Each gives SAT and fails the
 pin. Archive index and interpreter export controls run independently.
 
 ## Non-cancelling read, write and close
