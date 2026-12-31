@@ -19,7 +19,7 @@ jobs:
         run: |
           scope=${GITHUB_REF_NAME#work/pv-second-next-}
           case $scope in
-            marker|dns-name|dns-exact|tzif-lean|decimal-steps) runner=prove-marker.sh ;;
+            marker|dns-name|dns-exact|tzif-lean|decimal-steps|*-translate) runner=prove-marker.sh ;;
             *) runner=prove-mb.sh ;;
           esac
           status=0

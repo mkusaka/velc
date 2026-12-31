@@ -1,0 +1,10 @@
+// Model the caller-backed wide format as an immutable tape and its cursor.
+struct Source<'a> { full: &'a [i32], at: usize }
+impl<'a> Source<'a> {
+    fn peek(&self) -> i32 { if self.at == self.full.len() { 0 } else { self.full[self.at] } }
+    fn advance(&mut self) -> i32 {
+        let c = self.peek();
+        if c != 0 { self.at += 1; }
+        c
+    }
+    fn again(&self) -> Self { Self { full: self.full, at: self.at } }

@@ -32,6 +32,20 @@ case $scope in
         module=DecimalSteps
         input=$tmp/rust/src/lib.rs
         ;;
+    scanf-translate)
+        shipped=../../crates/velc-stdio/src/wide_scan.rs
+        items=(Source::accept Source::digit width_digit Spec Spec::parse)
+        crate=scanf_directive
+        module=ScanfDirective
+        input=$tmp/rust/src/lib.rs
+        ;;
+    tz-translate)
+        shipped=../../crates/velc-timezone/src/standalone.rs
+        items=(digit TEXT number)
+        crate=tz_number
+        module=TzNumber
+        input=$tmp/rust/src/lib.rs
+        ;;
     tzif-lean)
         shipped=../../crates/velc-timezone/src/tzif.rs
         items=(capacity r_guard read_be)
@@ -46,7 +60,19 @@ printf '#![no_std]\n#![forbid(unsafe_code)]\n' > "$tmp/rust/src/lib.rs"
 if [[ $scope == dns-name || $scope == dns-exact ]]; then
     printf 'mod wire_names;\n' >> "$tmp/rust/src/lib.rs"
 fi
-cat "$tmp/original.rs" >> "$input"
+if [[ $scope == scanf-translate ]]; then
+    {
+        cat scanf-source.rs.in
+        "$exporter" "$shipped" Source::accept Source::digit
+        printf '}\n'
+        "$exporter" "$shipped" width_digit Spec
+        printf 'impl Spec {\n'
+        "$exporter" "$shipped" Spec::parse
+        printf '}\n'
+    } >> "$input"
+else
+    cat "$tmp/original.rs" >> "$input"
+fi
 "$exporter" "$input" "${items[@]}" > "$tmp/input.rs"
 cmp "$tmp/original.rs" "$tmp/input.rs"
 printf '[package]\nname = "%s"\nversion = "0.0.0"\nedition = "2024"\n' "$crate" > "$tmp/rust/Cargo.toml"
@@ -57,9 +83,41 @@ fetch() {
 }
 fetch https://github.com/AeneasVerif/aeneas/releases/download/nightly-2026.12.30-f06cd91/aeneas-linux-x86_64.tar.gz \
     5039f442ff240f65292db8ffa988defba39cd82ebdbc8c4be488c82816339c08 aeneas.tgz
+tar xzf aeneas.tgz -C aeneas
+if [[ $scope == *-translate ]]; then
+    unset CARGO_TARGET_DIR
+    (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/$crate.llbc")
+    if [[ $scope == tz-translate ]]; then
+        aeneas/aeneas -backend lean -split-files "$crate.llbc"
+        find "$tmp/$module" -type f -name '*.lean' -print -exec cat {} \;
+    else
+        aeneas/aeneas -backend lean "$crate.llbc"
+        cat "$module.lean"
+    fi
+    python3 - "$input" "$scope" <<'PY'
+from pathlib import Path
+from sys import argv
+p = Path(argv[1])
+old, new = {
+    'scanf-translate': ('width=width_digit(width,d);', 'width=0;'),
+    'tz-translate': ('48..=57', '48..=56'),
+}[argv[2]]
+s = p.read_text()
+assert s.count(old) == 1
+p.write_text(s.replace(old, new))
+PY
+    "$exporter" "$input" "${items[@]}" > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/original.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed scanner' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    echo 'PASS translated matched source; comparator refused a changed scanner (no theorem)'
+    exit
+fi
 fetch https://github.com/leanprover/lean4/releases/download/v4.38.0-rc2/lean-4.38.0-rc2-linux.tar.zst \
     b812fbdacc61221f732a61f451e5a67a334e271a634272d4fca2f537a2e4f84a lean.tar.zst
-tar xzf aeneas.tgz -C aeneas
 tar xf lean.tar.zst -C lean --strip-components=1
 export PATH="$tmp/lean/bin:$PATH"
 backend=$tmp/aeneas/backends/lean
