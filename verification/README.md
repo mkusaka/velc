@@ -146,14 +146,14 @@ state for which the invariant does not hold.
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
 | `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
-| `thread_sync_extra`, barriers | for the gate the same; a thread that enters the gate leaves it once, before it sleeps or returns, with the flag of the barrier. A round begins when all have left the last one, nobody leaves before it is full, and the counts never go below zero, whatever a load that is not the latest gives | that a sleeping thread is woken when the round is full; the end of a barrier |
+| `thread_sync_extra`, barriers | the gate and round counts have a safety proof. On the registered, multi-party path, a filled round publishes its phase and wakes everyone still sleeping on that futex under P9. Count one returns the serial result without registration, publication or wake. Count drainage separately assumes P10, weak fairness of actual departures | entering and leaving futex progress; return of an individual waiter or the destroyer |
 | `thread_sync_extra`, `pthread_once` | every change of the control is a step of the model; one thread at a time runs the function; a call that returns has evidence that somebody has done it, and `done_for_ever` shows that nobody begins it again; in the fair model retry follows cancellation, and after the last cancellation the control reaches done and its kernel wait queue empties | that the caller's function ends without the fairness premise; that individual C calls return |
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
 | `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them; under continuous demand and P7, some reader or writer gets in | individual admission: a writer may wait forever while overlapping readers keep the lock nonempty, as with musl 1.2.6 |
 | `velc-lock`, VM gate | the history records pin counts, futex sleeps and wakes, wake obligations, and successful observations; after new pins stop under P8, a demand episode reaches a successful observation, which can be of an earlier zero | per-caller termination under contention or completion of the subsequent mapping syscall; overlapping pins can delay the wait forever, as with musl 1.2.6 |
 
-`verification/liveness.py` proves that such a thread does get on (the
-models `sem`, `lock`, `crowd`, `mutex`, `door`, `once`, `rwlock` and `vm`), with the
+`verification/liveness.py` checks progress theorems in the models
+`sem`, `lock`, `crowd`, `mutex`, `door`, `once`, `rwlock`, `vm` and `barrier_round`, with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
 file of the unit. The invariant of the shipped code holds a history that only
@@ -177,8 +177,8 @@ in the list), the others do not say it. It runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The
-rounds of a barrier are only searched, not proved. This is a search with
-bounds, not a proof. It finds no failure of a mutex with weaker orders than
+barrier trials in loom are bounded and are separate from the Verus proofs of
+round safety and phase progress. The search finds no failure of a mutex with weaker orders than
 those shipped either, so it does not show that they are needed.
 
 `verification/static.py` lists the

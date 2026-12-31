@@ -21,8 +21,9 @@
 //!
 //! The 0 is for the kernel. The store of an exchange that does not release may be seen
 //! after later steps of its thread, although its load is done before them. The kernel, which
-//! only loads, would find the old value and put a thread to sleep that nobody wakes. But no
-//! thread sleeps while a word is 0 (`kernel_wait` of `futex.rs`).
+//! only loads, could find the old value and put a thread to sleep that nobody wakes.
+//! `kernel_wait` forbids waiting on 0 on such a word. The barrier phase explicitly opts in
+//! to waiting on 0 only after proving `Permission.relaxed()` is empty: all phase writes release.
 //!
 //! So a write asks for `ready`, which the verifier has to prove. An exchange that fails says
 //! nothing about the other threads, so it can be anywhere in the order.
@@ -318,6 +319,7 @@ pub fn write(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut 
         order is Release,
     ensures
         final(p).id() == old(p).id(), changed(*old(p), *final(p), new as int),
+        noted(*old(p), *final(p), order),
         wider(*old(eyes), *final(eyes)), final(eyes).sees(old(p).id()) >= log(*old(p)).len(),
         moored(*final(eyes)),
     opens_invariants none

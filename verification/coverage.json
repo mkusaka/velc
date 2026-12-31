@@ -4358,12 +4358,25 @@
     "symbols": [
       "call_once",
       "pthread_barrier_destroy",
-      "pthread_barrier_wait",
       "pthread_once"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread_sync_extra::once_state",
+      "thread_sync_extra::barrier_route",
+      "thread_sync_extra::begin_once",
+      "thread_sync_extra::end_once"
+    ],
+    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again. pthread_barrier_destroy uses the checked private/shared operation selection.",
+    "trust": "The call of the C function and its cleanup handler, the destruction path, a live object and the futex contracts of docs/assumptions.md.",
+    "remaining": "No end-to-end proof of barrier destruction or individual once-call return."
+  },
+  {
+    "symbols": [
+      "pthread_barrier_wait"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
       "thread_sync_extra::registered",
       "thread_sync_extra::told",
       "thread_sync_extra::next_phase",
@@ -4371,13 +4384,13 @@
       "thread_sync_extra::barrier_route",
       "thread_sync_extra::barrier_wake",
       "thread_sync_extra::last_leaver",
-      "thread_sync_extra::begin_once",
-      "thread_sync_extra::end_once",
-      "thread_sync_extra::meet"
+      "thread_sync_extra::meet",
+      "thread_sync_extra::park_phase",
+      "thread_sync_extra::wake_phase"
     ],
-    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again. The gate of a barrier makes only the steps of the lock model. Verified reusable barrier registration, generation toggle, last-releaser decision, musl shared limit word and Linux futex operation selection for shared/private objects.",
-    "trust": "The call of the C function and its cleanup handler, the rounds of a barrier (register, depart, doze), a live object and the futex contracts of docs/assumptions.md.",
-    "remaining": "The rounds of a barrier are searched with loom only, for a few threads. No claim about destruction by another process, a dead participant or progress."
+    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9. Count one returns the serial result without these steps.",
+    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, and P9's weak fairness for phase progress.",
+    "remaining": "The phase result is not an individual return guarantee. No progress proof for the shared-entry or leaving futex waits, a missing or dead participant, or destruction."
   },
   {
     "symbols": [
