@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Compare the hand-lifted x86 and AArch64 disjoint bulk-copy leaves to a snapshot."""
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import time
+
+SOURCE_DIR = Path(__file__).resolve().parents[2] / 'crates/velc-mem/src'
+SOURCES = {
+    'raw.rs': '1f12757fdee8cc2593509a29ad318384bfad9e1ab906531021876b4c3ea152c2',
+    'raw_aarch64.rs': '711615b294aaa242efcd579e6db306d3780ec0ad32715f56c4959b032b8d0334',
+}
+Z3 = {
+    '06be7345658204eea8ce892a2fbe7741bd5bbde30d25842b8e395430ec88b94a',
+    'edae32f9e37ea4b5bb35310d72f0e352d0dc07626cac4e9e30bc1ea9a5bc8efb',
+}
+
+BASE = '''(set-logic QF_AUFLIA)
+(declare-const m (Array Int Int))
+(declare-const n Int)
+(declare-const s Int)
+(declare-const d Int)
+(declare-const i Int)
+(declare-const p Int)
+(assert (and (<= 129 n) (<= 0 s) (<= 0 d)
+             (<= (+ s n) 18446744073709551615) (<= (+ d n) 18446744073709551615)
+             (or (<= (+ s n) d) (<= (+ d n) s))))
+(define-fun in-window ((a Int) (start Int) (end Int)) Bool
+    (and (<= (+ d start) a) (< a (+ d end))))
+(define-fun shifted ((a Int)) Int (+ s (- a d)))
+(define-fun filled ((a Int) (prefix Int)) Int
+    (ite (in-window a 0 prefix) (select m (shifted a)) (select m a)))
+; Read the current source, not the original snapshot. The disjointness
+; premise must show that previous writes did not change the source byte.
+(define-fun phase ((prefix Int) (start Int) (width Int) (after Int)) Bool
+    (and (<= 0 start (+ start width) n)
+         (= (ite (in-window i start (+ start width)) (filled (shifted i) prefix) (filled i prefix))
+            (filled i after))))
+'''
+
+
+def query(name, wrong):
+    if name == 'arm':
+        # SUB by a negative offset aligns up. B.LS/B.HI test the unsigned
+        # before-SUBS count against 64; the modeled original count never wraps.
+        bad = '(assert (and (= n 129) (= s 0) (= d 512) (= p 80) (= i 641)))' if wrong else ''
+        return BASE + bad + f'''
+(define-fun lead () Int (- 16 (mod d 16)))
+(define-fun written () Int (ite (< p 16) 16 p))
+(define-fun aligned ((off Int)) Bool (= (mod (+ d off) 16) 0))
+(assert (or
+    (not (and (<= 1 lead 16) (aligned lead) (phase 0 0 16 16)))
+    (and (<= lead p) (aligned p) (< p (- n 64))
+         (not (and (aligned (+ p 64)) (phase written p 64 (+ p 64)))))
+    (and (<= lead p) (<= (- n 64) p n)
+         (not (phase written (+ (- n 64) {int(wrong)}) 64 n)))))
+(check-sat)
+'''
+    # DF clear; REP repeats one byte, reading before writing each byte.
+    bad = '(assert (and (= n 2048) (= s 0) (= d 4096) (= p 2047) (= i 6144)))' if wrong else ''
+    return BASE + bad + f'''
+(assert (and (<= 0 p) (< p n) (not (phase p p {2 if wrong else 1} (+ p 1)))))
+(check-sat)
+'''
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--z3', required=True, type=Path)
+    args = p.parse_args()
+    if hashlib.sha256(args.z3.read_bytes()).hexdigest() not in Z3:
+        raise SystemExit('expected pinned Verus ARM Z3 binary')
+    for source, digest in SOURCES.items():
+        if hashlib.sha256((SOURCE_DIR / source).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f'review the disjoint-copy lift after a change to {source}')
+    start = time.monotonic()
+    for cpu, control in (('arm', 'tail displaced one byte at n=129'), ('x86', 'wide final store at n=2048')):
+        got = []
+        for wrong in (False, True):
+            run = subprocess.run([args.z3.resolve(), '-in', '-smt2'], input=query(cpu, wrong), capture_output=True,
+                                 text=True, check=True, timeout=10)
+            got.append((run.stdout.strip(), run.stderr.strip()))
+        if got != [('unsat', ''), ('sat', '')]:
+            raise SystemExit(f'{cpu}: expected UNSAT and SAT, received {got}')
+        print(f'{cpu}: disjoint bulk copy matches the bytewise snapshot; {control} refused')
+    print(f'four bulk step/frame queries in {time.monotonic()-start:.3f}s')
+
+
+if __name__ == '__main__':
+    main()
