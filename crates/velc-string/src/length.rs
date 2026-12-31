@@ -181,7 +181,7 @@ pub(crate) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
     let mut i = from + whole;
     // For a terminated scan the aligned address is at most MAX - 15, and
     // the non-null base makes the index at most MAX - 16.
-    while (cfg!(target_arch = "x86_64") && n == usize::MAX) || n - i >= 16
+    while ((cfg!(target_arch = "x86_64") || KEYED) && n == usize::MAX) || n - i >= 16
         invariant scan_right(*mv, s, view), s@.addr != 0, from <= i <= n, i <= view.len(), covers(view, n), KEYED || c == 0,
             quiet(view, c, 0, i as int), (s as usize).wrapping_add(i) % 16 == 0,
         decreases n - i

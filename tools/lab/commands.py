@@ -34,6 +34,8 @@ def run(c):
         r = subprocess.run(["bash", "-euo", "pipefail", "-c", c], cwd=tree, capture_output=True, text=True, errors="replace",
                            stdin=subprocess.DEVNULL, timeout=float(os.environ.get("LIMIT", 600)))
         code, tail = r.returncode, (r.stdout[-1500:] + r.stderr[-2500:])
+        if c == 'bash tests/strings/paired.sh':
+            print(r.stdout, flush=True)
         same = [x for x in r.stdout.splitlines() if x.startswith("same failure as musl:")]
         # What a command that passes left out must be seen.
         left = [x for x in r.stdout.splitlines() if x.startswith("not run ")]
@@ -44,7 +46,7 @@ def run(c):
         print(code, done[c]["seconds"], c.replace("\n", " ")[:150], *("\n    " + x for x in left), flush=True)
         json.dump(done, open(f"{out}.{os.getpid()}", "w"), indent=1); os.replace(f"{out}.{os.getpid()}", out)
 # Keep the timing-sensitive cases out of the parallel pool, after shard selection.
-alone = [c for c in todo if 'tests/musl-bugs/check.sh' in c]
+alone = [c for c in todo if 'tests/musl-bugs/check.sh' in c or c == 'bash tests/strings/paired.sh']
 for c in alone:
     run(c)
 with cf.ThreadPoolExecutor(workers) as pool:
