@@ -77,11 +77,15 @@ pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
 {
     path_query(k)
 }
-}
+
 // Pinned musl intentionally does not consult the file descriptor.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn fpathconf(_fd: i32, k: i32) -> i64 {
+pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
+    ensures r == path_result(k),
+{
     path_query(k)
+}
 }
 /// # Safety
 /// A nonzero len requires output storage writable for at least the smaller
