@@ -253,29 +253,28 @@ fn count_step(prior:u32,byte:u8)->(r:u32)
 spec fn count_byte_spec(v:u8)->int
 { (((v>>0)&1)+((v>>1)&1)+((v>>2)&1)+((v>>3)&1)+((v>>4)&1)+((v>>5)&1)+((v>>6)&1)+((v>>7)&1)) as int }
 
-spec fn cpu_prefix(input:Seq<u8>,n:nat)->int
-    recommends n<=input.len()
-    decreases n
+spec fn cpu_prefix(cells: caller::Cells<u8>, n: nat) -> int
+    decreases n,
 {
-    if n==0 {0} else {(cpu_prefix(input,(n-1) as nat)+count_byte_spec(input[n as int-1]))%0x100000000int}
+    if n == 0 { 0 } else {
+        (cpu_prefix(cells, (n - 1) as nat) + count_byte_spec(cells.map[n - 1].value())) % 0x100000000int
+    }
 }
 fn cpu_count(set: *const u8, size: usize, Tracked(cells): Tracked<&caller::Cells<u8>>) -> (r: u32)
     requires caller::holds(*cells, set as *mut u8, size as int), caller::valued(*cells, size as int),
-    ensures r as int == cpu_prefix(affinity_bytes(*cells, size as nat), size as nat),
+    ensures r as int == cpu_prefix(*cells, size as nat),
 {
-    let ghost input = affinity_bytes(*cells, size as nat);
     let mut i = 0usize;
     let mut total = 0u32;
     while i < size
-        invariant i <= size, input.len() == size, total as int == cpu_prefix(input, i as nat),
+        invariant i <= size, total as int == cpu_prefix(*cells, i as nat),
             caller::holds(*cells, set as *mut u8, size as int), caller::valued(*cells, size as int),
         decreases size - i,
     {
         let n = i + 1;
         let byte = *caller::look(set, i, Ghost(size as int), Tracked(cells));
-        assert(byte == input[i as int]);
         reveal_with_fuel(cpu_prefix, 1);
-        assert(cpu_prefix(input, n as nat) == (cpu_prefix(input, i as nat) + count_byte_spec(byte)) % 0x100000000int);
+        assert(cpu_prefix(*cells, n as nat) == (cpu_prefix(*cells, i as nat) + count_byte_spec(byte)) % 0x100000000int);
         total = count_step(total, byte);
         i = n;
     }
@@ -635,13 +634,9 @@ pub extern "C" fn sched_getcpu() -> i32 {
     if status == 0 { cpu as i32 } else { status }
 }
 verus! {
-spec fn affinity_bytes(cells: caller::Cells<u8>, size: nat) -> Seq<u8> {
-    Seq::new(size, |i: int| cells.map[i].value())
-}
-
 #[inline(always)]
 pub closed spec fn affinity_count(cells: caller::Cells<u8>, size: nat) -> i32 {
-    cpu_prefix(affinity_bytes(cells, size), size) as u32 as i32
+    cpu_prefix(cells, size) as u32 as i32
 }
 
 /// # Safety
