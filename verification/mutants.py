@@ -3195,6 +3195,7 @@ ROWS += [
     ("core", MEM + "compare.rs", "skip_absent", "if r < 16 { return p + r; }", ""),
     ("core", STRING + "length.rs", "quiet_in_block", "if r < n - i { r } else { n - i }", "r"),
     ("core", STRING + "length.rs", "quiet_in_block", "first_byte_from(mask, left)", "first_byte_from(mask, 0)"),
+    ("core", STRING + "length.rs", "skip_quiet", "n - i >= 16", "n - i >= 15"),
     ("core", STRING + "length.rs", "skip_quiet", "i += 16;", "i += 17;"),
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
