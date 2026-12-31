@@ -36,12 +36,18 @@ pub unsafe extern "C" fn vacuity_spin_unlock_trial(p: *mut AtomicU32) -> (r: i32
 }
 '''
 CALLER = '''
+extern int pthread_spin_init(unsigned *, int);
+extern int pthread_spin_lock(unsigned *);
+extern int pthread_spin_unlock(unsigned *);
 extern int vacuity_spin_unlock_trial(unsigned *);
 int main(int argc, char **argv) {
-    _Alignas(4) unsigned lock = argc == 1 ? 0 : 16;
+    _Alignas(4) unsigned lock;
+    if (pthread_spin_init(&lock, 0) != 0) return 4;
+    if (argc != 1 && pthread_spin_lock(&lock) != 0) return 5;
     int r = vacuity_spin_unlock_trial(&lock);
     if (argc == 1) return r == 0 && lock == 0 ? 0 : 2;
-    return r == 16 && lock == 16 ? 3 : 4;
+    if (r != 16 || lock != 16) return 6;
+    return pthread_spin_unlock(&lock) == 0 && lock == 0 ? 3 : 7;
 }
 '''
 
@@ -84,9 +90,12 @@ def main():
         groups = report['times-ms']['smt']['smt-run-module-times']
         proved = {f['def-path'] for g in groups for f in g['function-breakdown'] if f['success']}
         result = report['verification-results']
+        object_exists = (work / 'unit.o').is_file()
+        # Timing rows also list skipped functions as successful. Require one
+        # actual proof in the exact root-function focus selected above.
         if (report['verus']['commit'] != support['PIN'] or result['errors'] or result['is-verifying-entire-crate']
-                or proved != {entry} or not (work / 'unit.o').is_file()):
-            raise SystemExit('unexpected witness verification receipt')
+                or result['verified'] != 1 or entry not in proved or not object_exists):
+            raise SystemExit(f'unexpected witness verification receipt: {result}, {sorted(proved)=}, {object_exists=}')
         mutant, line = support['false_post'](source, 'pthread_spin_unlock')
         support['check'](work, UNIT, verus, opts, mutant, 'pthread_spin_unlock', out / 'false-ensures',
                          failure=('postcondition not satisfied', line))

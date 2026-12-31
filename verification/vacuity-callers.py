@@ -74,6 +74,8 @@ def check(root, source, verus, opts, text, selector, dest, module='', failure=No
         copy = Path(tmp)
         shutil.copyfile(ROOT / 'rust-toolchain.toml', copy / 'rust-toolchain.toml')
         shutil.copytree(ROOT / target, copy / target)
+        if target == Path('crates/velc-aio'):
+            shutil.copytree(ROOT / 'crates/velc-gate', copy / 'crates/velc-gate')
         (copy / source).write_text(text)
         focus = ['--verify-only-module', module] if module else ['--verify-root']
         cmd = [str(verus / 'verus'), '--num-threads', '1', *focus, '--verify-function', selector,
