@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Check the emitted disjoint-copy paths of x86-64 memcpy."""
+"""Check the emitted x86-64 memcpy and memmove bodies."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import struct
 import subprocess
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 from memory_x86_elf import CACHE, DETECT, checked_bytes, pin, refuse, xor_byte
 from archive_check import Wrong
 from memcpy_x86_model import Copy
+from memmove_x86_model import check_overlap
 
 PINS = {
     'velc': (2041, 'b98106726a03cd23effe36a2fbd7c6bbe0e3b9cf1fe0b51f25cf573ec09ff795'),
@@ -44,16 +46,25 @@ def main():
     p.add_argument('out', type=Path, help='parent of the four x86-64 profile directories')
     p.add_argument('--z3', required=True)
     args = p.parse_args()
-    for profile in ('velc', 'sse2', 'avx2', 'direct'):
-        flavor = 'velc' if profile == 'direct' else profile
-        offsets = {'velc': (0x630, 0x64c), 'avx2': (0x3d6, 0x660), 'sse2': ()}[flavor]
-        fields = ((0xa8, CACHE), (0x17f, CACHE), *((off, DETECT) for off in offsets)) if offsets else ()
-        for name in ('libvelc.a', 'libc.so', 'libvelc.so'):
-            path = args.out/profile/name
-            controls = profile != 'direct' and name in ('libvelc.a', 'libc.so')
-            code = checked_bytes(path, 'memcpy', PINS[flavor], fields, controls)
-            if profile != 'direct' and name == 'libvelc.a':
-                model(code, flavor, args.z3)
+    # Independent solver jobs share the existing four-core CI budget.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = []
+        for profile in ('velc', 'sse2', 'avx2', 'direct'):
+            flavor = 'velc' if profile == 'direct' else profile
+            offsets = {'velc': (0x630, 0x64c), 'avx2': (0x3d6, 0x660), 'sse2': ()}[flavor]
+            fields = ((0xa8, CACHE), (0x17f, CACHE), *((off, DETECT) for off in offsets)) if offsets else ()
+            for name in ('libvelc.a', 'libc.so', 'libvelc.so'):
+                path = args.out/profile/name
+                controls = profile != 'direct' and name in ('libvelc.a', 'libc.so')
+                code = checked_bytes(path, 'memcpy', PINS[flavor], fields, controls)
+                move = checked_bytes(path, 'memmove', PINS[flavor], fields, controls)
+                if move != code:
+                    raise ValueError('memmove does not share the checked disjoint copy body')
+                if profile != 'direct' and name == 'libvelc.a':
+                    jobs.append(pool.submit(model, code, flavor, args.z3))
+                    jobs.append(pool.submit(check_overlap, move, flavor, PINS[flavor], args.z3))
+        for job in jobs:
+            job.result()
 
 
 if __name__ == '__main__':

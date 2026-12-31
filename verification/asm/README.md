@@ -276,6 +276,55 @@ each give SAT and fail the pin. Metadata-only controls alter the public
 index or export; another control independently redirects each linked
 displacement.
 
+## Emitted x86-64 `memmove`
+
+The same `memcpy_x86.py` command checks the independently indexed and
+exported `memmove` in all four profiles, in the split archive, interpreter
+and hosted DSO. It binds the same dispatch calls and cache references and
+requires identical canonical bytes to `memcpy` in each profile. Therefore
+the disjoint cases use the existing `memcpy` proof and its controls. The
+additional queries cover exact pointer equality and genuine overlap in
+both directions. No canonical byte or provider check is skipped for the
+direct profile; the solver result is reused only on identical bytes.
+
+The reference is `transfer::moved`: copy each byte from the single initial
+image, write nothing outside the destination, and return its original
+address. Both ranges are non-wrapping and valid; no other thread changes
+the source or uses the destination. DF is clear on entry, and the native
+ISA/cache and detector premises are the same as in the `memcpy` check.
+
+Musl 1.2.6 `src/string/x86_64/memmove.s` uses `MOV`/`SUB`/`CMP`/`JAE`
+to jump to `__memcpy_fwd` unless the destination starts inside the source.
+Velc implements that same directional decision with `SUB` and comparisons,
+with an early equality return for large copies. Musl's backward path
+moves the length to RCX, uses two LEAs to address the last bytes, then
+executes `STD; REP MOVSB; CLD`, computes the original destination with LEA,
+and returns. Velc instead subtracts 128 per backward step: for each group,
+load all the SSE2, YMM, or ZMM source lanes, then store them. Near the end
+it copies the remaining prefix using two bounded windows. Leftward overlap
+uses the forward vector route. The emitted `REP MOVSB` is disjoint-only,
+not a backward `STD` sequence. Its attempted entry on an overlapping path
+is an explicit check failure.
+
+There are three overlap queries for SSE2 and seven for each dispatched
+shape. The entry and loop cutpoints range over all permitted addresses,
+lengths and cursor values. A load must remain in the still-unprocessed
+source band and must not read bytes from a preceding write in its fragment.
+At each back edge the writes extend the copied prefix or suffix and do not
+clobber the unprocessed destination band; the cursor moves by 128. Exact
+bounds and coverage of an arbitrary byte offset establish the final
+image, without a finite loop or length bound. Saved registers and the
+stack frame, alignment at the detector call, DF, and other condition flags
+have the same argument as for `memcpy`. Neither direction is a cancellation
+point. The detector itself is not checked here.
+
+The branch and backward-stride controls must be SAT. An early low-address
+store in a backward loop and an early high-address store in a forward loop
+must give SAT for physical overlap with a subsequent load. These two wrong
+queries use length 129 and source/destination gaps of 16 and 112 bytes,
+respectively, not as bounds on the positive checks. Changes to the bytes,
+public binding and each linked dispatch displacement are refused.
+
 ## Emitted AArch64 `memcpy`
 
 ```sh
