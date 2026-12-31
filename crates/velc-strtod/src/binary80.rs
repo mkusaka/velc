@@ -890,12 +890,15 @@ fn convert80_compact(
         }
     }
     let mut parsed = parse::<16, 100, true>(bytes, strict);
-    if let Parsed::Num(ref n) = parsed
-        && !compact_ok(n.hex, n.scale)
-    {
+    let a = match number_or_special(&mut parsed) {
+        Ok(a) => a,
+        Err(done) => return Some(done),
+    };
+    if !compact_ok(a.hex, a.scale) {
         return None;
     }
-    Some(interpret(&mut parsed))
+    let (r, e, f) = numeric80(a, rounding());
+    Some((r, e, a.end, f))
 }
 
 #[inline(never)]
@@ -908,16 +911,19 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
     } else {
         parse::<24, DEC80, false>(bytes, strict)
     };
-    let a = match &mut parsed {
-        Parsed::Num(n) if !n.hex => n,
-        other => return interpret(other),
+    let a = match number_or_special(&mut parsed) {
+        Ok(a) => a,
+        Err(done) => return done,
     };
-    let k = a.end;
-    if a.digits == 0 {
-        return (Result80::from_parts(0, 0, a.negative), 0, k, 0);
-    }
-    let (r, e, f) = decimal_bounded(bytes, a, rounding());
-    (r, e, k, f)
+    // Only hexadecimal coefficients use the limb path at this width.
+    let (r, e, f) = if a.hex {
+        numeric80(a, rounding())
+    } else if a.digits == 0 {
+        (Result80::from_parts(0, 0, a.negative), 0, 0)
+    } else {
+        decimal_bounded(bytes, a, rounding())
+    };
+    (r, e, a.end, f)
 }
 
 #[inline(never)]
@@ -1150,16 +1156,14 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
 }
 
 #[inline(always)]
-fn interpret<const W: usize>(parsed: &mut Parsed<W>) -> (Result80, i32, usize, i32) {
+fn number_or_special<const W: usize>(
+    parsed: &mut Parsed<W>,
+) -> Result<&mut Num<W>, (Result80, i32, usize, i32)> {
     match *parsed {
-        Parsed::Invalid(e) => (Result80::from_parts(0, 0, false), e, 0, 0),
-        Parsed::Inf(n, k) => (Result80::from_parts(J, 0x7fff, n), 0, k, 0),
-        Parsed::Nan(k) => (Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, k, 0),
-        Parsed::Num(ref mut a) => {
-            let k = a.end;
-            let (ret, e, flags) = numeric80(a, rounding());
-            (ret, e, k, flags)
-        }
+        Parsed::Invalid(e) => Err((Result80::from_parts(0, 0, false), e, 0, 0)),
+        Parsed::Inf(n, k) => Err((Result80::from_parts(J, 0x7fff, n), 0, k, 0)),
+        Parsed::Nan(k) => Err((Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, k, 0)),
+        Parsed::Num(ref mut a) => Ok(a),
     }
 }
 
