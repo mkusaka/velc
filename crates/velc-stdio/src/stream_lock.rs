@@ -50,39 +50,47 @@ proof fn high_bit(word:u32)
 
 /// Gets the free lock for `id`.
 #[inline(always)]
-fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
-    -> (r: (bool, Tracked<Share>))
+fn attempt(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
+    Tracked(call): Tracked<Option<CallSeat>>) -> (r: (bool, Tracked<(Share, Option<CallSeat>)>))
     requires of_unsigned(a, inv, marked(), 128), 0 < id < 0x8000_0000, has(share, inv, nothing()),
-    ensures r.1@.id() == share.id(), has(r.1@, inv, if r.0 { owner() } else { nothing() }),
+        call is Some ==> call->0.id() == inv.constant().calls,
+    ensures r.1@.0.id() == share.id(), has(r.1@.0, inv, if r.0 { owner() } else { nothing() }),
+        r.1@.1 == if r.0 { None } else { call },
 {
     let tracked mut share = share;
+    let tracked mut call = call;
     let got;
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
         got = unsigned::exchange(a, 0, id, Ordering::Acquire, Tracked(&mut c.word));
         proof {
             if got is Ok {
-                share = on_take(&mut c, share, inv.constant(), before);
+                let tracked mut done = None;
+                vstd::modes::tracked_swap(&mut call, &mut done);
+                share = on_take(&mut c, share, inv.constant(), before, done);
             }
         }
     });
-    (got.is_ok(), Tracked(share))
+    (got.is_ok(), Tracked((share, call)))
 }
 
 /// Waits until `id` owns the lock. A contended acquirer keeps the mark when it
 /// gets the lock, so waking just one thread does not strand the others.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
-fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-    requires of_unsigned(a, inv, marked(), 128), has(share, inv, nothing()),
+fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
+    Tracked(call): Tracked<CallSeat>) -> (r: Tracked<Share>)
+    requires of_unsigned(a, inv, marked(), 128), has(share, inv, nothing()), call.id() == inv.constant().calls,
     ensures r@.id() == share.id(), has(r@, inv, owner()),
 {
     let pending = mark_waiter(id);
     proof { high_bit(pending); }
     let tracked mut mine = share;
+    let tracked mut call = Some(call);
     loop
         invariant
             of_unsigned(a, inv, marked(), 128), pending >= 0x8000_0000, mine.id() == share.id(), may_owe(mine, inv),
+            call is Some, call->0.id() == inv.constant().calls,
     {
         let got;
         open_atomic_invariant!(inv => c => {
@@ -90,7 +98,7 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share
             got = unsigned::exchange(a, 0, pending, Ordering::Acquire, Tracked(&mut c.word));
             proof {
                 if got is Ok {
-                    mine = on_claim(&mut c, mine, inv.constant(), before);
+                    mine = on_claim(&mut c, mine, inv.constant(), before, Some(call.tracked_take()));
                 }
             }
         });
@@ -108,7 +116,7 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share
                 set = unsigned::exchange(a, previous, wait, Ordering::Relaxed, Tracked(&mut c.word));
                 proof {
                     if set is Ok {
-                        mine = on_claim(&mut c, mine, inv.constant(), before);
+                        mine = on_claim(&mut c, mine, inv.constant(), before, None);
                     }
                 }
             });
@@ -157,7 +165,7 @@ fn abandon(a: &AtomicU32, Tracked(inv): Tracked<&Shared>)
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
         let _old = unsigned::swap(a, ENDED, Ordering::Relaxed, Tracked(&mut c.word));
-        proof { let tracked _share = on_claim(&mut c, share, inv.constant(), before); }
+        proof { let tracked _share = on_claim(&mut c, share, inv.constant(), before, None); }
     });
 }
 
@@ -196,8 +204,9 @@ impl Lock {
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
         let ghost me = share.id();
-        let (got, rest) = attempt(&self.owner, id, Tracked(inv), Tracked(share));
-        told(got, Ghost(me), Tracked(inv), rest)
+        let (got, Tracked(rest)) = attempt(&self.owner, id, Tracked(inv), Tracked(share), Tracked(None));
+        let tracked (rest, _) = rest;
+        told(got, Ghost(me), Tracked(inv), Tracked(rest))
     }
 
     /// Returns as the owner.
@@ -209,20 +218,30 @@ impl Lock {
         let Tracked(inv) = live_marked(&self.owner);
         let Tracked(share) = arrive(Tracked(inv));
         let ghost me = share.id();
-        let (got, Tracked(rest)) =
-            if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share)) } else { (false, Tracked(share)) };
-        let Tracked(share) = if got { Tracked(rest) } else { self.contended(id, Tracked(inv), Tracked(rest)) };
+        let tracked mut call = None;
+        let tracked credit = vstd::invariant::create_open_invariant_credit();
+        proof {
+            open_atomic_invariant_in_proof!(credit => inv => c => {
+                call = Some(c.calls.register(inv.constant().calls, c.history.now()));
+            });
+        }
+        let (got, Tracked(rest)) = if seen == 0 { attempt(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call)) }
+            else { (false, Tracked((share, call))) };
+        let tracked (rest, waiting) = rest;
+        let Tracked(share) = if got { Tracked(rest) }
+            else { self.contended(id, Tracked(inv), Tracked(rest), Tracked(waiting.tracked_unwrap())) };
         assert(share.id() == me && has(share, inv, owner()));
         Tracked(Fresh { inv, share, tid: id })
     }
 
     #[verifier::assume_unsupported_attributes]
     #[unsafe(export_name = "__velc_stream_contended")]
-    fn contended(&self, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
-        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, nothing()),
+    fn contended(&self, id: u32, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>,
+        Tracked(call): Tracked<CallSeat>) -> (r: Tracked<Share>)
+        requires of_unsigned(&self.owner, inv, marked(), 128), has(share, inv, nothing()), call.id() == inv.constant().calls,
         ensures r@.id() == share.id(), has(r@, inv, owner()),
     {
-        contend(&self.owner, id, Tracked(inv), Tracked(share))
+        contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call))
     }
 
     /// The owner gives the lock back.

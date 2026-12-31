@@ -122,6 +122,16 @@ pub tracked struct CallLedger {
 
 impl CallLedger {
     #[inline(always)]
+    pub proof fn begin(lock: Room) -> (tracked out: Self)
+        requires Model::start(lock),
+        ensures out.valid(out.seats.id(), lock),
+    {
+        let tracked (seats, _) = GhostMapAuth::new(Map::empty());
+        let tracked trace = History::begin(Calls { lock, issued: 0, admitted: Set::empty() });
+        CallLedger { trace, seats }
+    }
+
+    #[inline(always)]
     pub open spec fn valid(self, id: Loc, lock: Room) -> bool {
         let s = self.trace.now();
         &&& self.seats.id() == id && history(self.trace.all()) && s.lock == lock
@@ -168,12 +178,11 @@ impl CallLedger {
     }
 }
 
-pub ghost struct SignedNames { pub lock: Names, pub slot: Loc, pub calls: Loc }
+pub ghost struct SignedNames { pub lock: Names, pub slot: Loc }
 
 pub tracked struct SignedState {
     pub lock: State,
     pub available: Option<At<Storage>>,
-    pub calls: CallLedger,
 }
 
 pub struct SignedRule;
@@ -182,7 +191,6 @@ impl InvariantPredicate<SignedNames, SignedState> for SignedRule {
     #[inline(always)]
     open spec fn inv(k: SignedNames, s: SignedState) -> bool {
         &&& Rule::inv(k.lock, s.lock)
-        &&& s.calls.valid(k.calls, s.lock.history.now())
         &&& (s.lock.word.value() == free() <==> s.available is Some)
         &&& s.available is Some ==> s.available->0.right().id() == k.slot
             && s.available->0.right()@ && s.available->0.write() == last(s.lock.word)

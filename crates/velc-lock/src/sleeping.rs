@@ -59,28 +59,22 @@ spec fn dozes(share: Share, k: SignedNames) -> bool { share.has(k.lock.book, not
 #[inline(always)]
 proof fn on_sleep(tracked s: &mut SignedState, tracked share: Share, k: SignedNames, before: SignedState) -> (tracked out: Share)
     requires
-        SignedRule::inv(k, before), same_but_queue(before.lock, old(s).lock),
-        old(s).available == before.available, old(s).calls == before.calls,
+        SignedRule::inv(k, before), same_but_queue(before.lock, old(s).lock), old(s).available == before.available,
         awaits(share, k), (k.lock.view)(before.lock.word.value()) == awaited(), understood(k.lock.flag),
         old(s).lock.queue@ == (Line { asleep: before.lock.queue@.asleep + 1, ..before.lock.queue@ }),
     ensures SignedRule::inv(k, *final(s)), out.id() == share.id(), dozes(out, k),
 {
-    let tracked out = proof::on_sleep(&mut s.lock, share, k.lock, before.lock);
-    s.calls.record(None, k.calls, before.lock.history.now(), s.lock.history.now());
-    out
+    proof::on_sleep(&mut s.lock, share, k.lock, before.lock)
 }
 
 #[inline(always)]
 proof fn on_return(tracked s: &mut SignedState, tracked share: Share, k: SignedNames, before: SignedState, end: End) -> (tracked out: Share)
     requires
-        SignedRule::inv(k, before), same_but_queue(before.lock, old(s).lock),
-        old(s).available == before.available, old(s).calls == before.calls,
+        SignedRule::inv(k, before), same_but_queue(before.lock, old(s).lock), old(s).available == before.available,
         dozes(share, k), ended(before.lock.queue@, old(s).lock.queue@, end),
     ensures SignedRule::inv(k, *final(s)), out.id() == share.id(), awaits(out, k),
 {
-    let tracked out = proof::on_return(&mut s.lock, share, k.lock, before.lock, end);
-    s.calls.record(None, k.calls, before.lock.history.now(), s.lock.history.now());
-    out
+    proof::on_return(&mut s.lock, share, k.lock, before.lock, end)
 }
 
 #[inline(always)]
@@ -93,7 +87,7 @@ type AttemptRights = (Share, Option<Storage>, Option<CallSeat>);
 #[inline(always)]
 fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>,
     Tracked(call): Tracked<Option<CallSeat>>) -> (r: (bool, Tracked<AttemptRights>))
-    requires of_signed(a, inv), signed_has(share, inv, nothing()), call is Some ==> call->0.id() == inv.constant().calls,
+    requires of_signed(a, inv), signed_has(share, inv, nothing()), call is Some ==> call->0.id() == inv.constant().lock.calls,
     ensures r.1@.0.id() == share.id(), signed_has(r.1@.0, inv, if r.0 { owner() } else { nothing() }),
         r.0 ==> r.1@.1 is Some && ready(r.1@.1->0, inv),
         r.1@.2 == if r.0 { None } else { call },
@@ -109,10 +103,9 @@ fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracke
         proof {
             if got is Ok {
                 right = Some(transfer.open(c.available.tracked_take()));
-                share = on_take(&mut c.lock, share, inv.constant().lock, before);
                 let tracked mut done = None;
                 vstd::modes::tracked_swap(&mut call, &mut done);
-                c.calls.record(done, inv.constant().calls, before.history.now(), c.lock.history.now());
+                share = on_take(&mut c.lock, share, inv.constant().lock, before, done);
             }
         }
     });
@@ -124,7 +117,7 @@ fn attempt(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracke
 #[verifier::exec_allows_no_decreases_clause]
 fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>, Tracked(call): Tracked<CallSeat>)
     -> (r: Tracked<(Share, Storage)>)
-    requires of_signed(a, inv), signed_has(share, inv, nothing()), call.id() == inv.constant().calls,
+    requires of_signed(a, inv), signed_has(share, inv, nothing()), call.id() == inv.constant().lock.calls,
     ensures r@.0.id() == share.id(), signed_has(r@.0, inv, owner()), ready(r@.1, inv),
 {
     let tracked mut mine = share;
@@ -132,7 +125,7 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
     let mut spins = SPINS;
     while spins != 0
         invariant of_signed(a, inv), mine.id() == share.id(), signed_has(mine, inv, nothing()),
-            call is Some, call->0.id() == inv.constant().calls,
+            call is Some, call->0.id() == inv.constant().lock.calls,
         decreases spins,
     {
         spins -= 1;
@@ -152,7 +145,7 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
     }
     loop
         invariant of_signed(a, inv), mine.id() == share.id(), awaits(mine, inv.constant()),
-            call is Some, call->0.id() == inv.constant().calls,
+            call is Some, call->0.id() == inv.constant().lock.calls,
     {
         let old;
         let tracked mut right = None;
@@ -162,9 +155,8 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
             old = signed::swap::<Storage>(a, AWAITED, Ordering::Acquire, Tracked(&mut c.lock.word), Tracked(&mut transfer));
             proof {
                 if old == FREE { right = Some(transfer.open(c.available.tracked_take())); }
-                mine = on_claim(&mut c.lock, mine, inv.constant().lock, before);
                 let tracked done = if old == FREE { Some(call.tracked_take()) } else { None };
-                c.calls.record(done, inv.constant().calls, before.history.now(), c.lock.history.now());
+                mine = on_claim(&mut c.lock, mine, inv.constant().lock, before, done);
             }
         });
         if old == FREE {
@@ -184,10 +176,7 @@ fn unpark(a: &AtomicI32, op: usize, Tracked(inv): Tracked<&Signed>, Tracked(shar
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
         kernel_wake(a, op, 1, Tracked(&mut c.lock.queue));
-        proof {
-            share = on_wake(&mut c.lock, share, inv.constant().lock, before);
-            c.calls.record(None, inv.constant().calls, before.history.now(), c.lock.history.now());
-        }
+        proof { share = on_wake(&mut c.lock, share, inv.constant().lock, before); }
     });
     Tracked(share)
 }
@@ -208,7 +197,6 @@ fn give_back(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(held): Track
         proof {
             c.available = Some(transfer.sent_right());
             share = on_release(&mut c.lock, share, inv.constant().lock, before);
-            c.calls.record(None, inv.constant().calls, before.history.now(), c.lock.history.now());
         }
     });
     if old == AWAITED {
@@ -243,7 +231,7 @@ impl Key {
 #[inline(never)]
 fn wait(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>, Tracked(call): Tracked<CallSeat>)
     -> (r: Tracked<(Share, Storage)>)
-    requires of_signed(a, inv), signed_has(share, inv, nothing()), call.id() == inv.constant().calls,
+    requires of_signed(a, inv), signed_has(share, inv, nothing()), call.id() == inv.constant().lock.calls,
     ensures r@.0.id() == share.id(), signed_has(r@.0, inv, owner()), ready(r@.1, inv),
 {
     queue(a, Tracked(inv), Tracked(share), Tracked(call))
@@ -284,7 +272,7 @@ impl Lock {
         let tracked credit = vstd::invariant::create_open_invariant_credit();
         proof {
             open_atomic_invariant_in_proof!(credit => inv => c => {
-                call = Some(c.calls.register(inv.constant().calls, c.lock.history.now()));
+                call = Some(c.lock.calls.register(inv.constant().lock.calls, c.lock.history.now()));
             });
         }
         let (got, Tracked(result)) = attempt(&self.0, Tracked(inv), Tracked(share), Tracked(call));

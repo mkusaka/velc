@@ -8,7 +8,7 @@
 //!
 //! What a thread has or owes is its `Share`, which only changes together with
 //! the totals of the history. Nothing here is executed.
-use super::{futex::*, history::*, ledger::*, steps::*, word::Permission};
+use super::{CallLedger, CallSeat, futex::*, history::*, ledger::*, steps::*, word::Permission};
 use vstd::{invariant::*, prelude::*, resource::Loc};
 
 verus! {
@@ -19,6 +19,7 @@ pub ghost struct Names {
     pub flag: u32,
     pub book: Loc,
     pub history: int,
+    pub calls: Loc,
     /// What a value of the word means: `free`, `owned` or `awaited`.
     pub view: spec_fn(int) -> int,
 }
@@ -30,6 +31,7 @@ pub tracked struct State {
     pub pool: Share,
     pub book: Book,
     pub history: History<Room>,
+    pub calls: CallLedger,
 }
 
 /// `taken` is no more than a count of steps, so only the history has it.
@@ -50,6 +52,7 @@ impl InvariantPredicate<Names, State> for Rule {
         &&& kept(s.book, k.book)
         &&& s.pool.has(k.book, returning(s.queue@.woken))
         &&& s.history.id() == k.history && history(s.history.all())
+        &&& s.calls.valid(k.calls, s.history.now())
         &&& s.history.now() == room(k, s)
         &&& sound(room(k, s))
         // A kernel without private futexes puts nobody to sleep.
@@ -87,8 +90,9 @@ pub proof fn open_lock(tracked word: Permission, tracked queue: Queue, view: spe
     let tracked book = new_book();
     let tracked pool = no_share(book.loc());
     let tracked history = History::begin(Room { v: free(), asleep: 0, one: 0, awake: 0, held: 0, taken: 0 });
-    let k = Names { word: word.id(), flag: queue@.flag, book: book.loc(), history: history.id(), view };
-    let tracked s = State { word, queue, pool, book, history };
+    let tracked calls = CallLedger::begin(history.now());
+    let k = Names { word: word.id(), flag: queue@.flag, book: book.loc(), history: history.id(), calls: calls.seats.id(), view };
+    let tracked s = State { word, queue, pool, book, history, calls };
     AtomicInvariant::new(k, s, 0)
 }
 
@@ -106,22 +110,25 @@ pub open spec fn same_but_queue(a: State, b: State) -> bool {
 
 /// One step: the history gets its new state, and the thread's share and the
 /// totals change by the same amount.
-proof fn advance(tracked s: &mut State, tracked share: Share, k: Names, had: Counts, gets: Counts, total: Counts, next: Room)
-    -> (tracked out: Share)
+proof fn advance(tracked s: &mut State, tracked share: Share, tracked done: Option<CallSeat>,
+    k: Names, had: Counts, gets: Counts, total: Counts, next: Room) -> (tracked out: Share)
     requires
         kept(old(s).book, k.book), share.has(k.book, had),
-        history(old(s).history.all()), sound(old(s).history.now()),
+        history(old(s).history.all()), sound(old(s).history.now()), old(s).calls.valid(k.calls, old(s).history.now()),
+        done is Some ==> done->0.id() == k.calls && next.taken == old(s).history.now().taken + 1,
         within(had, totals(old(s).book)) ==>
             sum(total, had) == sum(totals(old(s).book), gets) && step(old(s).history.now(), next),
     ensures
         out.id() == share.id(), out.has(k.book, gets), within(had, totals(old(s).book)),
-        *final(s) == (State { book: final(s).book, history: final(s).history, ..*old(s) }),
+        *final(s) == (State { book: final(s).book, history: final(s).history, calls: final(s).calls, ..*old(s) }),
+        final(s).calls.valid(k.calls, next),
         kept(final(s).book, k.book), totals(final(s).book) == total,
         final(s).history.id() == old(s).history.id(), history(final(s).history.all()),
         final(s).history.now() == next, sound(next), step(old(s).history.now(), next),
 {
     let tracked out = settle(&mut s.book, share, k.book, had, total, gets);
     step_is_sound(s.history.now(), next);
+    s.calls.record(done, k.calls, s.history.now(), next);
     s.history.follow(next);
     out
 }
@@ -145,26 +152,30 @@ proof fn restock(tracked s: &mut State, k: Names, had: nat, gets: nat, total: Co
 
 /// The thread got the free lock at its first attempt.
 #[inline(always)]
-pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
+pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, before: State,
+    tracked done: Option<CallSeat>) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, nothing()),
         (k.view)(before.word.value()) == free(), (k.view)(old(s).word.value()) == owned(),
+        done is Some ==> done->0.id() == k.calls,
     ensures Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(), out.has(k.book, owner()),
         step(before.history.now(), final(s).history.now()), final(s).history.now().taken == before.history.now().taken + 1,
 {
     let (t, a) = (totals(s.book), s.history.now());
     let next = Room { v: owned(), held: a.held + 1, taken: a.taken + 1, ..a };
     assert(take_step(a, next));
-    advance(s, share, k, nothing(), owner(), Counts { held: t.held + 1, ..t }, next)
+    advance(s, share, done, k, nothing(), owner(), Counts { held: t.held + 1, ..t }, next)
 }
 
 /// The thread left the mark: in the free lock, which it has now, or in the
 /// owned one.
 #[inline(always)]
-pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, before: State) -> (tracked out: Share)
+pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, before: State,
+    tracked done: Option<CallSeat>) -> (tracked out: Share)
     requires
         Rule::inv(k, before), same_but_word(before, *old(s)), duty(share, k),
         (k.view)(old(s).word.value()) == awaited(),
+        done is Some ==> done->0.id() == k.calls && (k.view)(before.word.value()) == free(),
     ensures
         Rule::inv(k, *final(s)), final(s).word == old(s).word, out.id() == share.id(),
         out.has(k.book, if (k.view)(before.word.value()) == free() { owner() } else { nothing() }),
@@ -176,7 +187,7 @@ pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, bef
     let got = if (k.view)(before.word.value()) == free() { 1nat } else { 0 };
     let next = Room { v: awaited(), awake: (a.awake - used) as nat, held: a.held + got, taken: a.taken + got, ..a };
     assert(within(returning(used), t) ==> claim_step(a, next, used == 1));
-    advance(s, share, k, returning(used), Counts { held: got, ..nothing() },
+    advance(s, share, done, k, returning(used), Counts { held: got, ..nothing() },
         Counts { awake: (t.awake - used) as nat, held: t.held + got, ..t }, next)
 }
 
@@ -195,7 +206,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, b
     let debt = if (k.view)(before.word.value()) == awaited() { 1nat } else { 0 };
     let next = Room { v: free(), held: (a.held - 1) as nat, one: a.one + debt, ..a };
     assert(within(owner(), t) ==> release_step(a, next));
-    advance(s, share, k, owner(), Counts { one: debt, ..nothing() },
+    advance(s, share, None, k, owner(), Counts { one: debt, ..nothing() },
         Counts { held: (t.held - 1) as nat, one: t.one + debt, ..t }, next)
 }
 
@@ -213,7 +224,7 @@ pub proof fn on_sleep(tracked s: &mut State, tracked share: Share, k: Names, bef
     let used = if share.has(k.book, nothing()) { 0nat } else { 1 };
     let next = Room { asleep: a.asleep + 1, awake: (a.awake - used) as nat, ..a };
     assert(within(returning(used), t) ==> sleep_step(a, next, used == 1));
-    advance(s, share, k, returning(used), nothing(), Counts { awake: (t.awake - used) as nat, ..t }, next)
+    advance(s, share, None, k, returning(used), nothing(), Counts { awake: (t.awake - used) as nat, ..t }, next)
 }
 
 /// The call of a thread that slept is over.
@@ -231,7 +242,7 @@ pub proof fn on_return(tracked s: &mut State, tracked share: Share, k: Names, be
         End::Left => {
             let next = Room { asleep: (a.asleep - 1) as nat, ..a };
             assert(leave_step(a, next));
-            advance(s, share, k, nothing(), nothing(), t, next)
+            advance(s, share, None, k, nothing(), nothing(), t, next)
         }
         End::Woken => {
             // The debt moves from the pool to the thread.
@@ -258,7 +269,7 @@ pub proof fn on_wake(tracked s: &mut State, tracked share: Share, k: Names, befo
     let next = Room { one: paid.one, awake: paid.awake, asleep: s.queue@.asleep, ..a };
     assert(within(owing(), t) ==> wake_step(a, next));
     restock(s, k, n, n + w, Counts { awake: t.awake + w, ..t });
-    advance(s, share, k, owing(), nothing(), paid, next)
+    advance(s, share, None, k, owing(), nothing(), paid, next)
 }
 
 }
