@@ -24,7 +24,7 @@ use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use vstd::prelude::*;
 
 macro_rules! word {
-    ($module:ident, $atomic:ident, $value:ident; $resource:ty $(, $param:ident)?) => {
+    ($module:ident, $atomic:ident, $value:ident; $resource:ty $(, $param:ident)? $(, #[$transfer_attr:meta])?) => {
         pub mod $module {
             use super::*;
             #[allow(unused_imports)]
@@ -41,7 +41,7 @@ macro_rules! word {
             #[verifier::atomic]
             #[inline(always)]
             pub fn exchange $(<$param>)?(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
-                Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: Result<$value, $value>)
+                $(#[$transfer_attr])? Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: Result<$value, $value>)
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(),
@@ -76,7 +76,7 @@ macro_rules! word {
             #[verifier::atomic]
             #[inline(always)]
             pub fn swap $(<$param>)?(a: &$atomic, new: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
-                Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: $value)
+                $(#[$transfer_attr])? Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: $value)
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
@@ -124,7 +124,8 @@ macro_rules! word {
     };
 }
 word!(signed, AtomicI32, i32; R, R);
-word!(unsigned, AtomicU32, u32; super::super::Storage);
+// Keep the unsigned executable signature and its Tracked instantiations unchanged.
+word!(unsigned, AtomicU32, u32; super::super::Storage, #[cfg(verus_keep_ghost)]);
 
 verus! {
 

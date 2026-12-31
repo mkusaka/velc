@@ -11,8 +11,8 @@ TAIL = "                opens_invariants none\n                no_unwind"
 ROWS = {
     ("velc-lock", "word", "exchange"): (
         EXCHANGE + " && r->Err_0 != from,\n"
-        "                    $(r is Ok ==> transferred(*old($transfer), *final($transfer), *old(p), *final(p), order),\n"
-        "                      r is Err ==> *final($transfer) == *old($transfer),)?\n" + TAIL,
+        "                    r is Ok ==> transferred(*old(transfer), *final(transfer), *old(p), *final(p), order),\n"
+        "                    r is Err ==> *final(transfer) == *old(transfer),\n" + TAIL,
         "match r { Ok(_) => before == from && after == to, Err(e) => e != from && after == before }",
         "a.compare_exchange(from, to, order, Ordering::Relaxed)", "a.compare_exchange(from, to ^ 1, order, Ordering::Relaxed)"),
     ("velc-lock", "word", "exchange_weak"): (
@@ -24,7 +24,7 @@ ROWS = {
         "requires old(p).id() == id(a),\n                ensures\n"
         "                    final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),\n"
         "                    noted(*old(p), *final(p), order),\n"
-        "                    $(transferred(*old($transfer), *final($transfer), *old(p), *final(p), order),)?\n" + TAIL,
+        "                    transferred(*old(transfer), *final(transfer), *old(p), *final(p), order),\n" + TAIL,
         "r == before && after == new", "a.swap(new, order)", "a.swap(new ^ 1, order)"),
     ("velc-lock", "word", "recalled"): (
         "requires p.id() == id(a),\n                ensures !p.relaxed().contains(r as int) ==> p.past().contains(r as int),\n"

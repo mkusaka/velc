@@ -47,12 +47,6 @@ word_check!(
     i32,
     tracked::<&mut super::super::view::Transfer<()>>()
 );
-word_check!(
-    unsigned_facts,
-    unsigned,
-    AtomicU32,
-    u32,
-    tracked::<&mut super::super::view::Transfer<super::super::Storage>>()
-);
+word_check!(unsigned_facts, unsigned, AtomicU32, u32);
 check!(signed_word, 20000, |d| { return signed_facts(d) });
 check!(unsigned_word, 20000, |d| { return unsigned_facts(d) });

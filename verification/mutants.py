@@ -225,11 +225,12 @@ ROWS = [
 }"""),
     ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
     ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
-    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Signed>, Tracked(held): Tracked<(Share, Storage)>)
-    requires of_unsigned(&a.owner, inv, marked(), 128), has(held.0, inv, owner()), holds_slot(held.1, inv),
+    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>,
+    #[cfg(verus_keep_ghost)] Tracked(slot): Tracked<Storage>)
+    requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()), holds_slot(slot, inv),
 {
-    a.free(Tracked(inv), Tracked(held));
-    a.free(Tracked(inv), Tracked(held));
+    a.free(Tracked(inv), Tracked(share), #[cfg(verus_keep_ghost)] { Tracked(slot) });
+    a.free(Tracked(inv), Tracked(share), #[cfg(verus_keep_ghost)] { Tracked(slot) });
 }"""),
     ("stdio", "stream_lock.rs", "attempt", "0, id, Ordering::Acquire", "0, id, Ordering::Relaxed"),
     ("stdio", "stream_lock.rs", "contend", "0, pending, Ordering::Acquire", "0, pending, Ordering::Relaxed"),
@@ -267,8 +268,8 @@ ROWS = [
     ("stdio", "stream_lock.rs", "finish", "self.acquired = false;", "self.acquired = true;"),
     ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
     ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
-    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call), Tracked(slot))", """{
-        let Tracked(_) = contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call), Tracked(slot));
+    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call), #[cfg(verus_keep_ghost)] { Tracked(slot) })", """{
+        let Tracked(_) = contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call), #[cfg(verus_keep_ghost)] { Tracked(slot) });
         Tracked(no_share(inv.constant().lock.book))
     }"""),
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
@@ -708,7 +709,7 @@ ROWS = [
     requires old(p).id() == unsigned::id(a),
 {
     let tracked mut transfer = super::proof::view::Transfer::<super::proof::Storage>::prepare(None);
-    unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p), Tracked(&mut transfer));
+    unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p), #[cfg(verus_keep_ghost)] { Tracked(&mut transfer) });
     add_one(a, Tracked(p), Tracked(eyes));
 }"""),
     ("wait", "normal.rs", "count_in", "        proof { on_come(&c, &mut who, inv.constant()); }\n", ""),
