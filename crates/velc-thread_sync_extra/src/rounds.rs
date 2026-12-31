@@ -13,6 +13,8 @@ use super::{
     proof::{
         futex::{End, Line, Queue, ended, understood, woke},
         history::{History, history},
+        ledger::{Book, Counts, Share, kept, new_book, no_share, nothing, settle, totals},
+        owing_all,
         word::{Permission, log},
     },
     seen::{Eyes, carries, everywhere, richer},
@@ -32,6 +34,7 @@ pub ghost struct RoundNames {
     pub arrived: int,
     pub leaving: int,
     pub entering: int,
+    pub leaving_book: Loc,
     /// The threads of a round.
     pub all: int,
     /// Threads of a shared barrier count themselves in `entering` before they leave.
@@ -123,6 +126,9 @@ pub tracked struct State {
     pub phase: Permission,
     pub phase_queue: Queue,
     pub leaving: Permission,
+    pub leaving_queue: Queue,
+    pub leaving_book: Book,
+    pub ghost destroy_reads: nat,
     pub entering: Permission,
     pub stage: GhostVarAuth<Stage>,
     pub stays: GhostMapAuth<int, Stay>,
@@ -135,7 +141,9 @@ pub open spec fn snapshot(k: RoundNames, s: State) -> Cycle {
     let g = s.stage@;
     Cycle { parties: k.all as nat, shared: k.shared, epoch: g.round as nat, arrived: g.came as nat,
         leaving: s.leaving.value() as nat, entering: if k.shared { s.entering.value() as nat } else { 0 },
-        pending: g.turning as nat, phase_sleepers: s.phase_queue@.asleep, phase_woken: g.phase_woken as nat }
+        pending: g.turning as nat, phase_sleepers: s.phase_queue@.asleep, phase_woken: g.phase_woken as nat,
+        leaving_sleepers: s.leaving_queue@.asleep, leaving_debt: totals(s.leaving_book).all,
+        destroy_reads: s.destroy_reads }
 }
 
 pub open spec fn phase_flag(k: RoundNames) -> u32 { if k.shared { 0 } else { 128 } }
@@ -170,7 +178,9 @@ pub open spec fn rounds_sound(k: RoundNames, s: State) -> bool {
     &&& 0 <= g.phase_woken <= g.round
     &&& s.phase.value() == last(s.phase) && s.phase.relaxed().is_empty()
     &&& s.phase_queue@.at == k.phase && s.phase_queue@.flag == phase_flag(k)
-    &&& !understood(phase_flag(k)) ==> s.phase_queue@.asleep == 0
+    &&& s.leaving_queue@.at == k.leaving && s.leaving_queue@.flag == phase_flag(k)
+    &&& kept(s.leaving_book, k.leaving_book)
+    &&& !understood(phase_flag(k)) ==> s.phase_queue@.asleep == 0 && s.leaving_queue@.asleep == 0
     &&& forall|j: int| 0 <= j <= g.round ==> #[trigger] log(s.phase)[j] == j % 2
     &&& 0 <= g.base < log(s.leaving).len() && 0 <= left(s) <= g.full
     &&& forall|j: int| g.base <= j < log(s.leaving).len() ==> #[trigger] log(s.leaving)[j] == g.full - (j - g.base)
@@ -205,11 +215,12 @@ pub type Rounds = AtomicInvariant<RoundNames, State, Rule>;
 
 /// A new barrier: nobody was there. `m` is what the gate of the barrier passes on.
 pub proof fn open_rounds(tracked phase: Permission, tracked phase_queue: Queue, tracked arrived: Permission,
-    tracked leaving: Permission, tracked entering: Permission, all: int, shared: bool, m: Marks)
+    tracked leaving: Permission, tracked leaving_queue: Queue, tracked entering: Permission, all: int, shared: bool, m: Marks)
     -> (tracked out: (Rounds, Desk))
     requires
         all > 0, log(phase) == seq![0int], phase.value() == 0, phase.relaxed().is_empty(),
         phase_queue@ == (Line { at: phase.id(), flag: if shared { 0 } else { 128 }, asleep: 0, woken: 0 }),
+        leaving_queue@ == (Line { at: leaving.id(), flag: if shared { 0 } else { 128 }, asleep: 0, woken: 0 }),
         log(arrived) == seq![0int], log(leaving) == seq![0int], leaving.value() == 0,
         log(entering) == seq![0int], entering.value() == 0, carries(leaving, entering.id()) >= 0,
         m.phase >= 0, m.arrived >= 0, m.leaving >= 0, m.entering >= 0,
@@ -220,14 +231,16 @@ pub proof fn open_rounds(tracked phase: Permission, tracked phase_queue: Queue, 
         rests(out.1, out.0.constant(), m),
 {
     let g = Stage { round: 0, phase_woken: 0, came: 0, base: 0, full: 0, clear: true, turning: 0, wrote: 0 };
+    let tracked leaving_book = new_book();
     let k = RoundNames { phase: phase.id(), arrived: arrived.id(), leaving: leaving.id(), entering: entering.id(), all, shared,
-        stage: arbitrary(), stays: arbitrary(), inner: arbitrary() };
+        leaving_book: leaving_book.loc(), stage: arbitrary(), stays: arbitrary(), inner: arbitrary() };
     let tracked (stage, mine) = GhostVarAuth::new(g);
     let tracked (stays, _) = GhostMapAuth::new(Map::<int, Stay>::empty());
     let tracked (inner, _) = GhostMapAuth::new(Map::<int, ()>::empty());
     let k = RoundNames { stage: stage.id(), stays: stays.id(), inner: inner.id(), ..k };
     let tracked trace = History::begin(barrier_steps::new_cycle(all as nat, shared));
-    let tracked s = State { phase, phase_queue, leaving, entering, stage, stays, inner, next: 0, trace };
+    let tracked s = State { phase, phase_queue, leaving, leaving_queue, leaving_book, destroy_reads: 0,
+        entering, stage, stays, inner, next: 0, trace };
     (AtomicInvariant::new(k, s, 1), Desk { stage: mine, arrived })
 }
 
@@ -248,6 +261,8 @@ pub proof fn settled(tracked s: &State, tracked d: &Desk, k: RoundNames, m: Mark
     requires Rule::inv(k, *s), desk(*d, k, m),
     ensures
         s.stage@ == d.stage@, m.phase >= log(s.phase).len() - 1, d.stage@.round >= 0,
+        s.phase.id() == k.phase, s.leaving.id() == k.leaving, s.entering.id() == k.entering, s.phase.relaxed().is_empty(),
+        s.phase_queue@.at == k.phase, s.phase_queue@.flag == phase_flag(k),
         log(s.phase).len() == d.stage@.round + 1, last(s.phase) == d.stage@.round % 2,
         d.stage@.clear ==> m.leaving >= log(s.leaving).len() - 1,
         d.stage@.turning == 1 ==> m.entering >= log(s.entering).len() - 1,
@@ -486,15 +501,15 @@ pub proof fn on_inside(tracked s: &mut State, tracked ticket: &mut Place, tracke
     record(s, k, before);
 }
 
-/// The thread left the round, and passed on that it wrote to `entering`.
-pub proof fn on_go(tracked s: &mut State, tracked ticket: Place, k: RoundNames, before: State)
+/// The thread left the round and passed on its write to `entering`. The last one owes a wake.
+pub proof fn on_go(tracked s: &mut State, tracked ticket: Place, k: RoundNames, before: State) -> (tracked debt: Share)
     requires
         Rule::inv(k, before), *old(s) == (State { leaving: old(s).leaving, ..before }), old(s).leaving.id() == k.leaving,
         old(s).leaving.value() == before.leaving.value() - 1, before.leaving.value() == left(before),
         log(old(s).leaving) == log(before.leaving).push(before.leaving.value() - 1),
         ticket.id() == k.stays, ticket.value().go, ticket.value().entered,
         richer(before.leaving, old(s).leaving), k.shared ==> carries(old(s).leaving, k.entering) >= ticket.value().at,
-    ensures Rule::inv(k, *final(s)),
+    ensures Rule::inv(k, *final(s)), debt.has(k.leaving_book, if before.leaving.value() == 1 { owing_all() } else { nothing() }),
 {
     ticket.agree(&s.stays);
     let i = ticket.key();
@@ -505,6 +520,62 @@ pub proof fn on_go(tracked s: &mut State, tracked ticket: Place, k: RoundNames, 
         assert(s.stays@.dom() =~= Set::<int>::empty());
         assert forall|j: int| s.inner@.contains_key(j) implies false by { assert(s.stays@.dom().contains(j)); }
     }
+    let tracked debt = no_share(k.leaving_book);
+    let t = totals(s.leaving_book);
+    let tracked debt = if before.leaving.value() == 1 {
+        settle(&mut s.leaving_book, debt, k.leaving_book, nothing(), Counts { all: t.all + 1, ..t }, owing_all())
+    } else { debt };
+    record(s, k, before);
+    debt
+}
+
+pub proof fn on_leaving_sleep(tracked s: &mut State, k: RoundNames, before: State)
+    requires
+        Rule::inv(k, before), before.leaving.value() > 0, understood(phase_flag(k)),
+        *old(s) == (State { leaving_queue: old(s).leaving_queue, ..before }),
+        old(s).leaving_queue@ == (Line { asleep: before.leaving_queue@.asleep + 1, ..before.leaving_queue@ }),
+    ensures Rule::inv(k, *final(s)),
+{
+    record(s, k, before);
+}
+
+pub proof fn on_leaving_return(tracked s: &mut State, k: RoundNames, before: State, end: End)
+    requires
+        Rule::inv(k, before), *old(s) == (State { leaving_queue: old(s).leaving_queue, ..before }),
+        ended(before.leaving_queue@, old(s).leaving_queue@, end),
+    ensures Rule::inv(k, *final(s)),
+{
+    record(s, k, before);
+}
+
+pub proof fn on_leaving_wake(tracked s: &mut State, tracked debt: Share, k: RoundNames, before: State)
+    requires
+        Rule::inv(k, before), debt.has(k.leaving_book, owing_all()),
+        *old(s) == (State { leaving_queue: old(s).leaving_queue, ..before }),
+        if understood(phase_flag(k)) {
+            woke(before.leaving_queue@, old(s).leaving_queue@, 0x7fffffff) && before.leaving_queue@.asleep <= 0x7fffffff
+        } else { old(s).leaving_queue@ == before.leaving_queue@ },
+    ensures Rule::inv(k, *final(s)),
+{
+    let t = totals(s.leaving_book);
+    let tracked _paid = settle(&mut s.leaving_book, debt, k.leaving_book, owing_all(),
+        Counts { all: (t.all - 1) as nat, ..t }, nothing());
+    record(s, k, before);
+}
+
+#[inline(always)]
+pub proof fn leaving_line(tracked s: &State, k: RoundNames)
+    requires Rule::inv(k, *s),
+    ensures s.leaving.id() == k.leaving, s.leaving_queue@.at == k.leaving, s.leaving_queue@.flag == phase_flag(k),
+{
+}
+
+pub proof fn on_destroy_zero(tracked s: &mut State, k: RoundNames, place: int)
+    requires Rule::inv(k, *old(s)), 0 <= place < log(old(s).leaving).len(), log(old(s).leaving)[place] == 0,
+    ensures Rule::inv(k, *final(s)),
+{
+    let ghost before = *s;
+    s.destroy_reads = s.destroy_reads + 1;
     record(s, k, before);
 }
 

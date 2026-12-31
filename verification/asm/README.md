@@ -2,7 +2,7 @@
 
 CI runs `check.sh` on the output of its existing builds: the split archives
 and native interpreter DSOs on both targets, plus the hosted x86-64 DSO for
-`strlen`, `memset`, and `memcmp`. The script also runs the controls. It does not produce an object.
+the emitted memory functions checked below. The script also runs the controls. It does not produce an object.
 For a work run without the full release verification, request
 `bash tools/lab/run.sh x86_64 asm` or `bash tools/lab/run.sh aarch64 asm`.
 The work task builds its own library; x86-64 work builds are rustc-only.
@@ -190,6 +190,72 @@ and 50 TZCNT sites (TZCNT includes the legacy BSF encodings). A nearby-preload
 scan flagged only `memcmp` as a zero-source candidate. The `strlen` model
 above independently excludes zero at its scan. The diagnostic did not
 establish zero-source reachability or exclusion for the other functions.
+
+## Emitted AArch64 `memcmp`
+
+```sh
+python3 verification/asm/memcmp_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+Checks all 1116 emitted bytes from the archive and interpreter against the
+portable unsigned first-byte difference used by `comparing` in
+`crates/velc-mem/src/lib.rs`. For any two stable, readable, non-wrapping
+ranges (possibly overlapping), return zero when equal or subtract the
+first different pair as unsigned bytes. Checks the public index/export
+and full byte pin. There is no stack frame, call, store, callee-saved
+register change or cancellation window; comparison flags are scratch.
+
+The bit-vector lift proves that the loaded 16/64-byte masks mark exactly
+matching bytes, and that the 128-byte XOR/OR/UMAXP test is zero exactly
+when the entire block matches. Separate index lemmas connect RBIT/CLZ
+and its scalar sentinel to the first set byte, nibble or bit. The routing
+model uses an arbitrary first mismatch offset, or length for equality.
+It checks the bounds and corresponding offsets of each load, preserves
+that offset through head/tail and loop paths, and verifies each terminal
+zero or unsigned subtraction. Its four loop cutpoints advance strictly
+or go to a narrower scan; it does not unroll lengths to a finite bound.
+Ordinary little-endian AArch64 memory and stable observed bytes are
+premises; the mask proofs start from arbitrary successfully loaded values.
+
+Wrong SHRN/AND/OR and wrong branch, load address and cursor stride give
+SAT and fail the artifact hash. A wrong scalar sentinel gives SAT in its
+lemma. Separate metadata-only controls fail the public entry checks.
+
+## Emitted x86-64 `memcpy`
+
+```sh
+python3 verification/asm/memcpy_x86.py target --z3 "$VERUS_DIR/z3"
+```
+
+Checks disjoint copy in `libvelc.a`, `libc.so`, and `libvelc.so` across
+all four profiles, against the `velc-mem` contract. The destination is
+exclusively writable, the source stable, both ranges non-wrapping in
+ordinary memory, and DF is clear on entry (SysV). For any length and bit
+patterns under those premises, the destination gets every byte at the
+same offset, the return is the original destination, and no copy-path
+access exceeds either range. `REP MOVSB` is modeled as the forward copy
+of exactly the decoded RCX count, including its pointer and count updates.
+
+The decoder covers the disjoint paths of the 2041/2057/1320-byte bodies
+(252/253/215 visited instructions). The entry proof excludes the backward
+branch for disjoint ranges. Entry and universal 128-byte loop-step queries
+establish an already copied prefix, advances and bounds; they are not a
+finite-length unroll. The archive index and dynamic export must select the
+pinned bodies. For dispatched variants the two cache references and two
+cold calls must resolve to the same checked dispatch targets as `memcmp`
+before hashing. The hash covers the full body, including overlap paths not
+checked semantically. Neither the detector nor dynamic hash lookup is modeled.
+
+The dispatched body saves RBX/R14/R15 in three slots, maintains 16-byte
+call alignment and restores the saved registers before RET; the SSE2 body
+needs no frame. Only the destination, spill slots and cold call return slot
+are written by the checked body. The detector can write its cache and own
+frame and must satisfy the feature and ABI assumptions used for `memcmp`.
+Arithmetic flags and SIMD temporaries are caller-clobbered. There is no
+cancellation point. A wrong store displacement, REP count, and loop stride
+each give SAT and fail the pin. Metadata-only controls alter the public
+index or export; another control independently redirects each linked
+displacement.
 
 ## Emitted AArch64 `memcpy`
 
@@ -515,6 +581,108 @@ The same wrong bytes must fail the DSO hash. For each linked JMP, B, BL or
 conditional branch with a checked external target, a separate displacement
 mutation must fail branch resolution before hashing. An extra same-name
 archive index row must fail before modeling, even if the correct row remains.
+
+## Variadic `execl`, `execle`, and `execlp` entry adapters
+
+```sh
+python3 verification/asm/exec_variadic.py ARCH ARCHIVE LIBC_DSO --z3 "$VERUS_DIR/z3"
+```
+
+The entries in `crates/velc-execpath/src/variadic.rs` implement the ABI
+handoff expected by `lane` and `__velc_exec_list`. The reference is musl
+1.2.6 `src/process/{execl,execle,execlp}.c`, not an assembly port: each
+starts `va_list` after `argv0`, scans the variadic pointers up to the null,
+and passes that vector to `execv`, `execve`, or `execvp`, respectively.
+`execle` takes `envp` from the pointer following the null. Velc passes mode
+0, 1, or 2 and the two ABI argument windows to its common helper instead.
+The check ends at that helper's ABI: it does not prove the helper's scan,
+readability of caller data, allocation, `exec` behavior, or CFI unwinding.
+
+| Operation | x86-64 | AArch64 |
+| --- | --- | --- |
+| Select mode and enter shared code | XOR or MOV EAX; JMP | MOV W9; B |
+| Reserve frame and save variadic registers | SUB RSP,40; four MOVs for RDX,RCX,R8,R9 | pre-indexed STP X29,X30 at SP-64; MOV X29,SP; three STPs for X2–X7 |
+| Pass windows and mode | LEA RCX,[RSP+48]; MOV RDX,RSP; MOV R8D,EAX | ADD X2,SP,16; ADD X3,SP,64; MOV W4,W9 |
+| Invoke helper, restore and return | CALL; ADD RSP,40; RET | BL; post-indexed LDP X29,X30, incrementing SP by 64; RET |
+
+The path and `argv0` registers are untouched before the call. Z3 checks
+all register bit patterns and non-wrapping stack pointers satisfying the
+entry ABI and room for the frame. The spill array preserves register order,
+the overflow window starts at incoming RSP+8 or incoming SP, and the call
+uses a 16-byte-aligned pre-call stack. The x86-64 adapter writes only four
+spill slots and the CALL return slot in the 48 bytes below incoming RSP;
+RET uses the untouched incoming return slot. AArch64 writes only its 64-byte
+frame, restores X29 and the incoming return PC from the saved pair, and
+restores SP. The helper is assumed C-ABI conforming, including preserving
+its caller's save area and supplying the return value. Arithmetic flags
+are scratch on x86-64; the AArch64 adapter, excluding the helper, preserves
+NZCV. No cancellation window is introduced by the adapter.
+
+SHA-256 covers three public entries (7/10/10 bytes or three 8-byte entries)
+and the 44-byte shared adapter. Fields are normalized only after binding
+archive relocations (strong undefined references and unique indexed
+executable definitions) or resolving dynamic exports and each linked branch
+into executable file-backed spans. Wrong spill, overflow pointer, and mode
+are SAT and fail the byte pins. The metadata controls change the archive
+index, weaken each archive reference, or move each DSO export. Four further
+controls independently redirect each linked branch or call. The check does
+not model the loader's dynamic symbol lookup.
+
+## Variadic stdio, scan, diagnostics and syslog entries
+
+`stdio_variadic.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the 22 entries
+in `velc-stdio/src/va_entry*.S` and `velc-scan/src/entry*.S` (including
+`strfmon[_l]` and `err*`/`warn*`). It checks all four x86-64 profiles and
+both SDK surfaces on AArch64. The archive checks the sole index for each
+entry, the six `__isoc99_*scanf` variadic aliases and the v-entry, and the
+single relocation each entry uses. The linked check ties the public exports
+and aliases to their executable spans and checks the actual call targets.
+Only the checked call displacement is canonicalized before hashing the
+entire entry. There are six distinct bodies on x86-64, four on AArch64.
+
+The musl 1.2.6 references are C, not handwritten instructions: the named
+wrappers in `src/stdio/`, the four variadic entries in `src/legacy/err.c`,
+`src/misc/syslog.c:syslog`, and `src/locale/strfmon.c:strfmon{,_l}`.
+Their `va_start`, call and `va_end` give the following correspondence:
+
+| Step | x86-64 emitted instructions | AArch64 emitted instructions |
+|---|---|---|
+| Reserve aligned frame | `sub rsp,216` (88 for narrow scan) | `stp x29,x30,[sp,#-240]!`; `mov x29,sp` |
+| Capture register arguments | Six GPR `mov` stores and eight `movaps` saves; narrow scan stores only unnamed GPRs, since results are passed as pointers even for floating conversions | Four `stp` GPR pairs and four `stp` Q-register pairs |
+| `va_start` | Two `mov` immediates for GP/FP offsets, `lea`/`mov` for the first caller stack argument, `mov` of the register-save base | Two `add` instructions compute overflow and vector-top; `stp` saves them; two `movn` write the initial negative offsets; `str` saves GP-top, `stp` writes the two 32-bit offsets |
+| Call v-entry with unchanged named arguments | `lea` passes the cursor in the next GP register; `call` resolves to the matching v-entry | `add` passes the cursor in the next X register; `bl` resolves to the matching v-entry |
+| `va_end` and return | `add rsp,216` (88 for narrow scan), `ret` | `ldp x29,x30,[sp],#240`, `ret` |
+
+Musl's `printf` calls `vfprintf(stdout, ...)` directly; this adapter goes
+through velc's `vprintf`. Both monetary entries in musl call `vstrfmon_l`,
+with `CURRENT_LOCALE` supplied for `strfmon`; velc uses separate helpers.
+Musl syslog calls its local `__vsyslog`; velc calls `__velc_vsyslog`. Musl's
+`err`/`errx` call nonreturning helpers; the checked epilogue is conditional on
+a helper returning. Cursor consumption, output/cancellation in the helpers,
+interposed static v-entries, unwinding, and their return/termination behavior
+are not part of this check.
+
+For arbitrary argument registers and representable caller stacks, the
+straight-line queries compare each reachable GP and vector-save slot with
+its ABI register, and compare the initial offsets, first overflow pointer
+and cursor argument with the ABI. One field is excepted: the x86-64 narrow
+scans store 304 as the initial FP offset, which is not the value that the
+SysV `va_start` prescribes. The check pins it as an unused field: their
+helper takes only pointers and does not read it. The SysV entry stack is 8 mod 16 and the
+first overflow word follows its return address; AAPCS64 starts aligned and
+uses the incoming SP for overflow. The only adapter writes are within the
+216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
+On normal helper return the result register is intact, SP is balanced,
+and the caller's return PC and callee-saved registers are preserved (Arm
+explicitly spills and reloads x29/x30). x86-64 changes arithmetic flags,
+not DF; Arm's instructions preserve NZCV, but the helper may clobber it.
+The adapters themselves have no cancellation window. The helper must
+respect its ABI and leave the caller's save/return slots intact.
+
+Wrong initial GP offset, saved register, stack pointer for overflow,
+cursor argument register, and frame allocation/alignment must each give SAT
+for the corresponding template and fail SHA-256. Archive index, dynamic
+export and each linked call-displacement controls must also be refused.
 
 ## Standalone clone trampoline
 

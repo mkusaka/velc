@@ -31,9 +31,10 @@ check!(caller_functions, 20000, |d| {
     // Whoever gets a key looks at it, this unit does not: any address will do.
     let (a, b) = (d.number() as usize, d.number() as usize);
     let (when, depth) = (d.size(0, 3) as i32, d.size(0, 96) as i32);
-    ANSWER = d.number() as i32;
+    let answer = d.number() as i32;
+    ANSWER = answer;
     SEEN = (0, 0, 0, 0);
-    ensure!(Order(told).compare(a as Key, b as Key, ghost(), tracked()) == ANSWER && SEEN == (a, b, 0, 1));
+    ensure!(Order(told).compare(a as Key, b as Key, ghost(), tracked()) == answer && SEEN == (a, b, 0, 1));
     Calls(shown).visit(a as N, when, depth, tracked());
     ensure!(SEEN == (a, when as usize, depth, 2));
     Heir(Some(taken)).take(b as Key, tracked());

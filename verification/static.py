@@ -32,7 +32,7 @@ units = {
     "memadvice": (8, {"": "number signed_word advise_kernel lock_route native_error policy remap_words"}),
     "mntent": (20, {"": "space stop token fields octal oct_step escaped advance unescape separate option_delim prefix locate hasmntopt"}),
     "filexfer": (15, {"": "number off_word fd_word copy_args send_args adv_args alloc_args read_args sync_args splice_args tee_args vmsplice_args native_error policy"}),
-    "textdomain": (2, {"":"choose_domain domain_count"}),
+    "textdomain": (5, {"": "choose_domain domain_count put_back textdomain __gettextdomain"}),
     "pleval": (19, {"": "span_at",
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
@@ -126,7 +126,7 @@ units = {
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
         "room": "Room::new Room::set put inside copy cut",
     }),
-    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window scale_coefficient space digit limb append_split append_words divide_pair divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape hex_window cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter divide_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint floor_order", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window scale_coefficient space digit limb append_split hex_word append_words divide_pair divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape hex_window cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter divide_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint floor_order", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (83, {
         "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
@@ -313,6 +313,7 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
+    ("textdomain", "standalone"): 3,
     ("base", "errno"): 1,
     ("sem", "standalone"): 3, ("lock", "proof"): 1, ("lock", "sleeping"): 2, ("wait", "standalone"): 6, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("thread", "rwlock"): 2,
@@ -341,7 +342,7 @@ trust = {
     ("lock", "futex"): {"Queue", "kernel_wait", "kernel_wake"},
     ("lock", "word"): {"exchange", "exchange_weak", "swap", "recalled", "Permission"},
     ("lock", "proof"): {"live_marked"},
-    ("lock", "sleeping"): {"pause", "live_signed"},
+    ("lock", "sleeping"): {"pause", "live_signed", "pack", "borrow_guard_key"},
     ("lock", "vm"): {"words"},
     # Memory that is written by the only thread, or by the owner of the lock beside it.
     ("base", "alone"): {"Alone", "claim", "Settled", "new", "get", "set"},
@@ -455,6 +456,7 @@ trust = {
                             "unmap", "given", "contents"},
     # The unit mo, and malloc and free with the only right to a block.
     ("cat", "gettext"): {"translation", "Block", "bytes", "bytes_mut", "block", "discard"},
+    ("textdomain", "standalone"): {"registered_domain", "published", "messages", "current", "source", "allocate", "long_name", "install"},
     ("execpath", "standalone"): {"start"},  # execve
     ("procfd", "standalone"): {"terminal", "target", "places"},  # isatty, readlink, stat and fstat
     ("msg", "standalone"): {"send_one", "clear_pads"},  # one element of the array of the C caller
@@ -553,6 +555,7 @@ crate_words = {
     "velc-c/src/netdb.rs": {"unsafe": 16, "no_mangle": 6, "extern": 6},
     "velc-misc/src/subopt.rs": {"unsafe": 1},
     "velc-c/src/stdlib.rs": {"verifier::assume_unsupported_attributes": 3, "unsafe": 40, "no_mangle": 15, "extern": 15, "link_section": 1},
+    "velc-text/src/domain.rs": {"verifier::type_invariant": 1},
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-thread/src/cancel.rs": {"unsafe": 12, "transmute": 1, "extern": 3, "no_mangle": 2, "asm!": 2, "global_asm!": 3, "include_str!": 2},
@@ -641,7 +644,7 @@ crate_words = {
     # what a thread has seen, the thread itself, and the atomic operations that say so
     "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 6, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
     # a pause, the futex call, and a lock that stays closed beyond a call
-    "velc-lock/src/sleeping.rs": {"verifier::external_body": 2, "verifier::exec_allows_no_decreases_clause": 1, "unsafe": 4, "assume_new": 2, "asm!": 2},
+    "velc-lock/src/sleeping.rs": {"verifier::external_body": 4, "verifier::exec_allows_no_decreases_clause": 1, "uninterp": 1, "unsafe": 5, "assume_new": 2, "asm!": 2},
     # the list of the threads, their number and the mode, which no proof has
     "velc-lock/src/threads.rs": {"unsafe": 8},
     # the two words and the futex call
@@ -742,7 +745,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 **{("velc-os", m): (19, "rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
                 ("velc-math", "aarch64"): (327, MATH),
                 ("velc-math", "x86_64"): (368, MATH + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
-                **{("velc-text", m): (6, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room") for m in ("aarch64", "x86_64")},
+                **{("velc-text", m): (10, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room domain::DomainGate::new domain::DomainGate::lock_word domain::DomainGate::take domain::DomainGate::put") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
                 **{("velc-c", m): (63, ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r") for m in ("aarch64", "x86_64")}}
@@ -796,7 +799,7 @@ makers = {
     "velc-cat/src/gettext.rs": {"reopen": 1},
     "velc-dl/src/standalone.rs": {"claim": 1},
     "velc-linux/src/linux.rs": {"comer": 3},
-    "velc-lock/src/futex.rs": {"kernel_calls": 1},
+    "velc-lock/src/futex.rs": {"kernel_calls": 2},
     "velc-lock/src/locked.rs": {"reopen": 1},
     "velc-lock/src/proof.rs": {"kernel_calls": 1},
     "velc-lock/src/sleeping.rs": {"live_signed": 2, "kernel_calls": 1},
@@ -815,10 +818,10 @@ makers = {
     "velc-stdio/src/streams.rs": {"comer": 1, "reopen": 1},
     "velc-thread/src/rwlock.rs": {"kernel_calls": 1},
     "velc-sysadmin/src/standalone.rs": {"from_word": 1},
-    "velc-textdomain/src/standalone.rs": {"from_word": 1},
     "velc-thread_unit/src/standalone.rs": {"comer": 2, "from_word": 2},
     "velc-thread_meta/src/standalone.rs": {"from_word": 1},
-    "velc-thread_sync_extra/src/standalone.rs": {"comer": 4, "recalled": 1, "kernel_calls": 1},
+    # The two destroy definitions are mutually exclusive under cfg.
+    "velc-thread_sync_extra/src/standalone.rs": {"comer": 5, "recalled": 1, "kernel_calls": 2},
     "velc-timezone/src/standalone.rs": {"reopen": 1},
     "velc-thread/src/keys.rs": {"reopen": 1},
     "velc-wait/src/cond.rs": {"recalled": 1, "kernel_calls": 2},
@@ -964,6 +967,7 @@ def check_file(owner, path, prefix):
                             "standalone": "pthread_getcpuclockid"}.get(path.stem, ""),
             "spawn": SPAWN_ENTRIES,
             "dirfd": "dirfd telldir",
+            "textdomain": "__gettextdomain textdomain",
             "makeshim": "ctermid",
             "search": "insque remque",
             "avl": "tsearch",
@@ -996,7 +1000,7 @@ def check_file(owner, path, prefix):
             "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
             "aio": "aio_error aio_return",
-            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):

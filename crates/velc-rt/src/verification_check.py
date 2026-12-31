@@ -20,7 +20,7 @@ if not (
     raise SystemExit(f"runtime arithmetic verification incomplete: {summary}")
 required = {
     "argc_offset", "legacy_argv_offset", "phdr_shape", "phdr_kind", "image_address",
-    "residue_sum", "residue_padding", "tls_plan", "tcb_envelope", "tcb_place",
+    "residue_sum", "residue_padding", "tls_plan", "tcb_envelope", "tcb_place", "new_record",
     "privileged_image", "describe_static", "guard_from_entropy", "pid_word", "robust_words",
 }
 actual = set(data["func-details"])

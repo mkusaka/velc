@@ -168,7 +168,7 @@ crates/velc-linux/src/path.rs:put	common	454cdb831574	linux/path_buffers
 crates/velc-linux/src/path.rs:read_link	common	bd2ee30dc0b2	linux/path_calls	
 crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers	
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	1ab58970d684		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
-crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
+crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	a0afeb23110a		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	9237ee50d839	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/locked_state	
@@ -182,6 +182,8 @@ crates/velc-lock/src/seen.rs:read	common	6281f70f316b	velc-lock/seen_word
 crates/velc-lock/src/seen.rs:subtract_one	common	7a7ffdc8a5d1	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:swap	common	4009847d658e	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:write	common	02d5071edf74	velc-lock/seen_word	
+crates/velc-lock/src/sleeping.rs:Guard::borrow_guard_key	common	f2aa9d70d949		ghost: the key has no executable value to compare
+crates/velc-lock/src/sleeping.rs:Guard::pack	common	881439384123	textdomain/domain_cell	
 crates/velc-lock/src/sleeping.rs:live_signed	common	36aaf3d65795		ghost: it returns only the invariant linking the live word and its slot; no value to compare
 crates/velc-lock/src/sleeping.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/vm.rs:words	common	683dd5e67095	velc-lock/vm_words	
@@ -438,6 +440,14 @@ crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	
 crates/velc-termios/src/standalone.rs:front	common	b6a30067869f	termios/terminal_number	
 crates/velc-termios/src/standalone.rs:get_ioc	common	25c92ff3344d	termios/terminal_number	
+crates/velc-textdomain/src/standalone.rs:allocate	common	73fe5c77a10c	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:current	common	b66507614918	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:install	common	7a56572c51da	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:long_name	common	50f4cb55e7e0	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:messages	common	b2cfc04f4bef	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:published	common	98963a7174a5	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:registered_domain	common	e6c79a70803f	textdomain/domain_cell	
+crates/velc-textdomain/src/standalone.rs:source	common	05096c072983	textdomain/domain_cell	
 crates/velc-thread/src/jump.rs:kernel_mask	common	555e11068c84	velc-thread/jump_mask	
 crates/velc-thread/src/jump.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/own_slots	
@@ -453,7 +463,7 @@ crates/velc-thread_sync_extra/src/standalone.rs:doze	common	4412193e816d	thread_
 crates/velc-thread_sync_extra/src/standalone.rs:live_barrier	common	16cbc8b4e253	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_once	common	95ebc929f848	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	thread_sync_extra/extra_objects	
-crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	23706cec99dd	thread_sync_extra/extra_objects	
+crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	5ee303bed5fc	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
 crates/velc-wait/src/cond.rs:store_at	common	ad6e40220042	wait/words_of_a_waiter	

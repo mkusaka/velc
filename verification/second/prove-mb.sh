@@ -36,7 +36,7 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
-    formats|readers|exponent)
+    formats|readers|exponent|decimal-small|scanf-set|catalogue)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
@@ -158,6 +158,16 @@ case $scope in
         wrong tz_skip_spec 'else { i+1 })' 'else { i })' '#[prusti_contracts::ensures(result == if i == s.len()'
         wrong tzif_kind_spec 'result == b[l.ids0+k] as usize' 'result == b[l.ids0+k] as usize + 1' '#[prusti_contracts::ensures(result == b[l.ids0+k]'
         wrong catalog_records_body 'count<=cap' 'count<cap' '#[prusti_contracts::ensures(result == (start as u128'
+        ;;
+    scanf-set)
+        wrong scanf_set_body 'if c==93 {return Some(set);}' 'if c==94 {return Some(set);}' 'body_invariant!(forall(|j: usize| search(' 'loop invariant'
+        ;;
+    decimal-small)
+        wrong decimal_small_body 'if next>16777216' 'if next>16777217' '#[prusti_contracts::ensures(match result { Some((value, end))'
+        ;;
+    catalogue)
+        wrong catalog_find_body 'if id==key{' 'if id!=key{' '#[prusti_contracts::ensures(match result { Some(at) =>'
+        wrong catalog_nul_body 'return Some(i);' 'return Some(start);' '#[prusti_contracts::ensures(match result { Some(end) =>'
         ;;
     exponent)
         wrong exponent_value_body $'    (v,p)\n}' $'    (v+1,p)\n}' '#[prusti_contracts::ensures(result.0 == magnitude'
