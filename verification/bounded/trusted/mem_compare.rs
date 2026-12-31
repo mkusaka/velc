@@ -84,3 +84,64 @@ fn check_odd8() {
     let x = unsafe { odd8(&c, p) };
     ensures!(odd8);
 }
+
+#[cfg(target_arch = "aarch64")]
+#[kani::proof]
+#[kani::unwind(17)]
+fn check_odd16_arm() {
+    let (a_before, b_before): ([u8; 18], [u8; 18]) = kani::any();
+    let (mut a, mut b) = (a_before, b_before);
+    let same = kani::any();
+    let c = span(&mut a, &mut b, same);
+    let p = kani::any_where(|p: &usize| *p <= 2);
+    let j = kani::any_where(|j: &usize| *j < 16);
+    let frame = kani::any_where(|i: &usize| *i < a.len());
+    let mask = unsafe { odd16(&c, p) };
+    ensures!(odd16_arm);
+}
+
+#[cfg(target_arch = "aarch64")]
+#[kani::proof]
+#[kani::unwind(65)]
+fn check_read_mask64() {
+    let (a_before, b_before): ([u8; 66], [u8; 66]) = kani::any();
+    let (mut a, mut b) = (a_before, b_before);
+    let same = kani::any();
+    let c = span(&mut a, &mut b, same);
+    let p = kani::any_where(|p: &usize| *p <= 2);
+    let j = kani::any_where(|j: &usize| *j < 64);
+    let frame = kani::any_where(|i: &usize| *i < a.len());
+    let mask = unsafe { read_mask64(&c, p, kani::any()) };
+    ensures!(read_mask64);
+}
+
+#[cfg(target_arch = "x86_64")]
+#[kani::proof]
+#[kani::unwind(65)]
+fn check_zmm_mask() {
+    let (a_before, b_before): ([u8; 66], [u8; 66]) = kani::any();
+    let (mut a, mut b) = (a_before, b_before);
+    let same = kani::any();
+    let c = span(&mut a, &mut b, same);
+    let p = kani::any_where(|p: &usize| *p <= 2);
+    let j = kani::any_where(|j: &usize| *j < 64);
+    let frame = kani::any_where(|i: &usize| *i < a.len());
+    let mask = unsafe { zmm_mask(&c, p) };
+    ensures!(zmm_mask);
+}
+
+#[kani::proof]
+#[kani::unwind(9)]
+fn check_equal_group() {
+    let (a_before, b_before): ([u8; 130], [u8; 130]) = kani::any();
+    let (mut a, mut b) = (a_before, b_before);
+    let same = kani::any();
+    let c = span(&mut a, &mut b, same);
+    let p = kani::any_where(|p: &usize| *p <= 2);
+    let j = kani::any_where(|j: &usize| *j < 128);
+    let frame = kani::any_where(|i: &usize| *i < a.len());
+    let maximum = if cfg!(target_arch = "x86_64") { 2 } else { 0 };
+    let isa = kani::any_where(|isa: &u8| *isa <= maximum);
+    let r = unsafe { equal_group(&c, p, isa) };
+    ensures!(equal_group);
+}
