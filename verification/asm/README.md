@@ -933,6 +933,53 @@ mapping ranges, and effects of the system calls themselves are premises.
 Wrong branch displacements and unmap number must give SAT and fail the byte
 pin; moving the actual private-entry symbol gives SAT with bytes unchanged.
 
+## Immediate process exit and stack-check failure
+
+`process_exit.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the complete
+`_Exit` and `__stack_chk_fail` spans and their public bindings in the split
+archive and interpreter. The hidden `__stack_chk_fail_local` must select
+the same crash bytes in the archive and the same address in the interpreter.
+The separate `_exit` wrapper, which calls `_Exit`, is not modeled here.
+
+Musl 1.2.6's `src/exit/_Exit.c` makes `exit_group` with the original
+`int`, then repeats `exit` with that same status if `exit_group` returns.
+The emitted velc steps refine `exit_plan::exit_requests` and that loop:
+
+| Step | x86-64 | AArch64 |
+|---|---|---|
+| Keep the status | `movsxd rdi,edi` | `sxtw x9,w0` |
+| Group request | `mov eax,231`; five `xor` register clears; `syscall` | `mov w8,94`; clear X1–X4; `mov x0,x9`; clear X5; `svc 0` |
+| First fallback | alignment NOP; `mov eax,60`; five `xor` register clears; `syscall` | clear X1–X5; `mov x0,x9`; `mov w8,93`; `svc 0` |
+| Further fallthrough | short jump back to `mov eax,60` | `b` back to `mov x0,x9` |
+
+The SMT queries check the sign extension for arbitrary incoming register
+bits, the two native syscall numbers and the back-edge target. A returning
+Linux `syscall` leaves the status in RDI; on Arm a returning `svc` can
+replace X0 but preserves X9 and the unused argument registers. Thus the
+same proof applies on every fallback step, not just for a finite number
+of syscall results. The kernel's eventual termination and signal behavior
+are not shown. The checked bodies do not change SP or its alignment, write
+callee-saved registers or access user data memory. x86-64 XOR changes
+arithmetic flags; `syscall` can clobber RCX and R11. Arm's user-mode
+instructions do not change NZCV. There is no deferred cancellation point.
+
+Musl's stack-check failure calls `a_crash`. Its x86-64 instruction is `hlt`;
+velc executes `hlt` then `ud2` (plus the emitted trailing `ud2`). The first
+instruction faults in Linux user mode; the model does not prove signal
+delivery. On Arm musl uses the generic volatile byte store to address zero.
+Velc sets X8 to zero, issues `strb wzr,[x8]`, then has two `brk #1` instructions.
+The SMT check verifies that the only attempted write is a zero byte at
+address zero. If zero is unmapped the store faults; if it is mapped and the
+store succeeds, the next instruction traps instead. Neither crash body
+accesses the stack, changes its alignment, writes a callee-saved register,
+changes condition flags before the exception or adds a cancellation point.
+
+Wrong group or thread syscall number, status extension, Arm fallback
+status source and back edge must give SAT for the selected clause and fail
+SHA-256. Replacing x86-64 `hlt` with a NOP or moving the Arm byte store to
+address one must likewise give SAT and fail the hash. Moved exports and
+extra archive indexes fail independently.
+
 ## Timer callback stack handoff
 
 `timer_context.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the two
