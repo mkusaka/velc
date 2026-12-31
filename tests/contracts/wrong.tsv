@@ -35,6 +35,8 @@ sequences/queue_steps	crates/velc-search/src/standalone.rs	        ptr_mut_ref(p
 sequences/environment_steps	sequences.rs	if overwrite || model[k].is_none()	if true	both
 sequences/table_steps	sequences.rs	model[k].get_or_insert(step + 1);	model[k] = Some(step + 1);	both
 avl/caller_order	crates/velc-avl/src/order.rs	(self.0)(a.cast(), b.cast())	(self.0)(b.cast(), a.cast())	both
+avl/caller_functions	crates/velc-avl/src/order.rs	(self.0)(x.cast_const().cast(), when, depth)	(self.0)(x.cast_const().cast(), depth, when)	both
+avl/caller_functions	crates/velc-avl/src/order.rs	unsafe { f(key.cast_mut().cast()) }	let _ = (f, key);	both
 ftw/file_facts	crates/velc-ftw/src/system.rs	if link { lstat	if !link { lstat	both
 ftw/directory_stream	crates/velc-ftw/src/system.rs	unsafe { closedir(self.0.as_ptr()) };	core::hint::black_box(self.0);	both
 search/array_elements	crates/velc-search/src/array.rs	(self.cmp)(self.key, at.cast()) == 0	(self.cmp)(self.key, at.cast()) != 0	both
