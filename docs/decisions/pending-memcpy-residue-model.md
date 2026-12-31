@@ -5,10 +5,10 @@
 pin, decode the overlap paths, and prove the disjoint entry cannot enter those
 paths. This check does not establish the overlapping `memmove` contract.
 
-Trial 1 used the assembler-byte decoder and the existing pinned Verus Z3
-solver with 64-bit bit-vector arithmetic for addresses, bounds and coverage.
-The disjoint-only fixture run exceeded its 30 s solver timeout on the local
-host (Z3 5.5.0). The AArch64 full-wrapper budget is 60 s.
+Trial 1 used the machine-byte decoder and local Z3 5.5.0 with 64-bit
+bit-vector arithmetic for addresses, bounds and coverage. The disjoint-only
+fixture run exceeded its 30 s timeout on that host. CI instead uses Z3 4.16.0
+from the pinned Verus bundle. The AArch64 full-wrapper budget is 60 s.
 
 Trial 2 uses linear integer expressions for register congruences. ADD, SUB,
 and MVN preserve congruence modulo 2^64. Unsigned comparisons, sizes and

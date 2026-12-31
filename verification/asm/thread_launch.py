@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, function, members
+from elf import HEADER, MACHINE, SECTION, SYMBOL, function, members, require_index
 from archive_check import Elf, Wrong
 
 NAME = "__velc_thread_launch"
@@ -23,29 +23,44 @@ def signed(n, width):
 
 
 def archive(image, arch):
-    hits = []
-    for member, blob in members(image)[0]:
-        if NAME.encode() + b"\0" not in blob:
+    rows, index = members(image, with_offsets=True)
+    hits = {NAME: [], HELPER: []}
+    if len({member for member, _, _ in rows}) != len(rows):
+        raise ValueError("duplicate pthread launch archive member names")
+    for member, blob, origin in rows:
+        if not any(name.encode() + b"\0" in blob for name in hits):
             continue
         obj = Elf(blob, member)
         if obj.machine != MACHINE[arch]:
             raise ValueError("wrong pthread launch archive machine")
-        for s in obj.symbols:
-            if s.name != NAME or not s.shndx:
+        for i, s in enumerate(obj.symbols):
+            if s.name not in hits or not s.shndx:
                 continue
             section = obj.sections[s.shndx]
-            if (s.type != 2 or section.type != 1 or section.flags & 6 != 6
+            if (s.bind not in (1, 2) or s.type != 2 or section.type != 1 or section.flags & 6 != 6
                     or not 0 <= s.value < s.value+s.size <= len(section.data)):
-                raise ValueError("expected sized executable pthread launch symbol")
+                raise ValueError(f"expected sized executable archive {s.name}")
             if arch == "aarch64" and (section.align < 4 or section.align & (section.align - 1) or (s.value | s.size) & 3):
-                raise ValueError("misaligned AArch64 pthread launch")
-            fixes = [(at-s.value, kind, obj.symbols[i].name, addend)
-                     for at, i, kind, addend in obj.relocations[s.shndx] if s.value-15 <= at < s.value+s.size]
-            hits.append((member, section.data[s.value:s.value+s.size], fixes))
-    member, code, fixes = hits[0] if len(hits) == 1 else (None, b"", [])
-    if member is None:
-        raise ValueError(f"expected one archive pthread launch definition, found {len(hits)}")
-    return member, code, fixes
+                raise ValueError(f"misaligned AArch64 archive {s.name}")
+            hits[s.name].append((obj, s, blob, origin, i))
+    for name, found in hits.items():
+        if len(found) != 1:
+            raise ValueError(f"expected one archive definition of {name}, found {len(found)}")
+        require_index(index, name, found[0][0].label)
+    (obj, s, _, _, _), = hits[NAME]
+    section = obj.sections[s.shndx]
+    fixes = []
+    for at, i, kind, addend in obj.relocations[s.shndx]:
+        if s.value-15 <= at < s.value+s.size:
+            ref = obj.symbols[i]
+            if ref.bind not in (1, 2):
+                raise ValueError("pthread launch relocation must name a global or weak symbol")
+            fixes.append((at-s.value, kind, ref.name, addend))
+    (_, _, blob, origin, sym_index), = hits[HELPER]
+    _, _, _, _, _, _, shoff, _, _, _, _, stride, count, _ = struct.unpack_from(HEADER, blob)
+    table, = [h for i in range(count) if (h := struct.unpack_from(SECTION, blob, shoff+i*stride))[1] == 2]
+    helper_shndx = origin + table[4] + sym_index*struct.calcsize(SYMBOL) + 6
+    return obj.label, section.data[s.value:s.value+s.size], fixes, helper_shndx
 
 
 def canonical(arch, code, *, fixes=None, base=None, helper=None):
@@ -131,8 +146,10 @@ def pin(arch, code):
 def check(path, arch, z3):
     image = path.read_bytes()
     if image.startswith(b"!<arch>\n"):
-        member, code, fixes = archive(image, arch)
+        member, code, fixes, helper_shndx = archive(image, arch)
         clean = canonical(arch, code, fixes=fixes)
+        missing = image[:helper_shndx] + bytes(2) + image[helper_shndx+2:]
+        must_fail(lambda: archive(missing, arch), f"expected one archive definition of {HELPER}, found 0")
         at, kind, sym, addend = fixes[0]
         must_fail(lambda: canonical(arch, code, fixes=[(at, kind, sym, addend+1)]), "wrong pthread launch archive relocation")
     else:
@@ -152,7 +169,8 @@ def check(path, arch, z3):
             raise ValueError(f"pthread launch mutant at +{at:#x} did not give SAT")
         must_fail(lambda: pin(arch, wrong), "pthread launch canonical hash changed")
     tested = "syscall and branch" if arch == "x86_64" else "syscall, branch and TLS offset"
-    print(f"{arch} {path.name}({member}): pthread launch UNSAT; wrong {tested} SAT; hash and call controls refused")
+    print(f"{arch} {path.name}({member}): pthread launch UNSAT; wrong {tested} SAT; hash and call controls refused" +
+          ("; missing archive helper refused" if member != "ELF" else ""))
 
 
 def main():

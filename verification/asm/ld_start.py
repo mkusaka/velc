@@ -102,7 +102,6 @@ def model(arch, clean, z3):
 (declare-const new-sp (_ BitVec 64))
 (declare-const other (_ BitVec 64))
 (assert (bvuge raw-sp {bv(16)}))
-(assert (= (bvand new-sp {bv(15)}) {bv(0)}))
 (define-fun aligned () (_ BitVec 64) (bvand raw-sp {bv(mask)}))
 (assert (or (distinct aligned (bvand raw-sp {bv(-16)}))
             (distinct (bvand {call_sp} {bv(15)}) {bv(8 if x86 else 0)})

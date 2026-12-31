@@ -147,8 +147,8 @@ python3 verification/asm/memcpy_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3
 Uses the emitted 1212-byte body from both SDK artifacts. The public index
 and export, byte hash and instruction decode must agree. The comparison is
 with `memcpy` in `crates/velc-mem/src/lib.rs`: two disjoint, non-wrapping
-byte ranges in ordinary accessible memory; stable source, and a destination
-writable for the duration. The expected return is the original destination.
+byte ranges in ordinary accessible memory (I15); the source is stable and
+the caller supplies exclusive writable destination access for the duration. The expected return is the original destination.
 Stack, LR and callee-saved registers are untouched; comparisons may change
 NZCV. There is no cancellation window.
 
@@ -537,8 +537,10 @@ BL writes LR. No cancellation window. The Linux stack switch and preservation
 of live arguments are premises, as are ownership and availability of stack
 space and the helper ABI. Kernel and helper effects are not modeled. Wrong
 clone number, child displacement and (AArch64) TLS offset give SAT and fail
-the canonical hash. An incorrect archive relocation addend or linked call
-target must be refused before the relocation field is masked.
+the canonical hash. The archive relocation must name a unique executable
+child helper in its indexed member; a missing helper fails even with the
+original relocation and bytes. A wrong archive addend or linked call target
+must also be refused before the relocation field is masked.
 
 ## Detached thread unmap and exit
 
@@ -586,9 +588,11 @@ python3 verification/asm/ld_start.py ARCH INTERPRETER --z3 "$VERUS_DIR/z3"
 
 Checks the 65/92 bytes of `_dlstart` selected by the interpreter's ELF
 entry. Musl 1.2.6 `ldso/dlstart.c` expands the same architecture entry
-assembly from `arch/{x86_64,aarch64}/crt_arch.h` as its CRT objects. Musl's
-single C entry derives the header and leads to the later run stages; velc
-passes the header explicitly and keeps the three transitions in assembly.
+assembly from `arch/{x86_64,aarch64}/crt_arch.h` as its CRT objects. On
+these non-FDPIC targets musl's `_dlstart_c` obtains the load bias from
+`AT_BASE` or derives it using `PT_DYNAMIC`; `__dls2` uses the ELF header
+later. Velc passes the header explicitly and keeps the three transitions
+in assembly.
 
 | Musl x86-64 | Velc x86-64 |
 |---|---|
@@ -603,10 +607,11 @@ passes the header explicitly and keeps the three transitions in assembly.
 | `b _dlstart_c` | `mov x0,x20`; `mov x1,x21`; BL relative relocator; `mov x0,x19`; `mov x1,x20`; `mov x2,x21`; BL symbols stage; `mov x0,x19`; BL run stage; `mov x16,x0`; `mov sp,x1`; zero X0/X29/X30; `br x16` |
 
 The linked address immediates must match the mapped ELF header and dynamic
-segment; each branch must reach the executable helper entry. The handoff
-has an aligned ABI stack; only the x86 CALL return slot is a user write
-by the stub. The raw initial SP is separate from aligned SP and from the
-program SP returned by the run stage. R12–R14 or X19–X21 hold the initial
+segment; each branch must reach the executable helper entry. The three
+C calls use an ABI-aligned stack; only the x86 CALL return slot is a user
+write by the stub. The raw initial SP is separate from the aligned call SP.
+The stub forwards the returned program SP exactly, without assuming its
+alignment. R12–R14 or X19–X21 hold the initial
 arguments across calls under the C ABI; the entry stub itself is not a C
 callee. x86 clears the process frame pointer and finalizer register; Arm
 clears X0 and both frame and link registers before the transfer. x86 XOR
