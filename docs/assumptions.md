@@ -49,10 +49,10 @@ What "forced" does not cover for the locks:
   the next (`close` and `reopen`).
 - The rounds of a barrier: that no count goes below zero, that a round begins when all
   have left the last one, and that nobody leaves before it is full are proved
-  (`rounds.rs`). On the registered, multi-party path, P9 gives publication
+  (`rounds.rs`). On the registered, multi-party path, P9 and P10 together give publication
   and a wake of everyone still asleep on the phase futex after a round fills.
   With count one the call returns the serial result without registering,
-  publishing or waking. Count drainage uses the separate P10 premise. The
+  publishing or waking. Count drainage uses the same premises; its last step is the one that needs P10. The
   entering and leaving futex waits (`doze`, `rouse`) and
   `pthread_barrier_destroy` remain outside this proof.
 - The calls of `pthread_rwlock_*` and `pthread_mutex_*` share the ghost state by the promise C1 only, so

@@ -1,4 +1,6 @@
-# Barrier progress: check the phase futex, not just the count
+# 0062: Barrier progress: check the phase futex, not just the count
+
+**2026-12-31 · Adopted**
 
 The count of a full barrier round can reach zero only if its participants
 leave. A temporal model that assumes departures does not by itself show
@@ -40,10 +42,11 @@ that blocked participants wake or that the destroyer can return.
 
 ## Scope
 
-On the registered, multi-party path, once the round fills, P9 schedules
-publication and the phase wake. Count one returns the serial result without
+On the registered, multi-party path, once the round fills, publication and
+the phase wake follow. The checked theorems take one predicate that holds
+both P9 and P10, although no step of these two needs P10. Count one returns the serial result without
 registering, publishing or waking. Removing sleepers from the phase futex
-is not individual return. Count drainage separately assumes P10: some
+is not individual return. Count drainage does need P10: some
 participant actually departs whenever a published round remains occupied.
 
 musl 1.2.6 also needs all participants to arrive. Its private implementation

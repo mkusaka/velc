@@ -4388,8 +4388,8 @@
       "thread_sync_extra::park_phase",
       "thread_sync_extra::wake_phase"
     ],
-    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9. Count one returns the serial result without these steps.",
-    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, and P9's weak fairness for phase progress.",
+    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9 and P10. Count one returns the serial result without these steps.",
+    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, and the weak fairness of P9 and P10 for phase progress.",
     "remaining": "The phase result is not an individual return guarantee. No progress proof for the shared-entry or leaving futex waits, a missing or dead participant, or destruction."
   },
   {
