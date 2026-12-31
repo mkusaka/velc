@@ -1,4 +1,6 @@
-# Check variadic exec entry adapters at the helper ABI
+# 0085: Check variadic exec entry adapters at the helper ABI
+
+**2026-12-31 · Adopted**
 
 **Decision.** Use the pinned CI Z3 and a small decoder plus bit-vector
 formulas for the shared assembly frame. Read the public entries and the
