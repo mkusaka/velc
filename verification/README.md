@@ -180,8 +180,10 @@ whose meaning is argued by hand, the count of a mutex, is explained in
 `crates/velc-wait/src/mutex_steps.rs`.
 
 `verification/orders.py` tests that argument, and that an owner sees what the
-last one wrote. The proof of private conditions takes the latter for granted (M3
-in the list). Two signed locks check the handoff through a pocket of their own:
+last one wrote. The gate of a private condition passes its list on at the exact
+release that the next owner reads, and the door of a waiter its node at the store
+that opens it; the count of a signal and the word that decides who a waiter
+belongs to take their orders as enough (M3 in the list). Two signed locks check the handoff through a pocket of their own:
 the class lock of the allocator and the gettext lock. The word of the lock passes
 on the permit that says the pocket is filled; the ticket for the contents (the
 cell of the class, the default domain) is taken out after the lock is owned. The

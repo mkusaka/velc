@@ -37,6 +37,7 @@ use super::{
         ledger::*,
         open_atomic_invariant_in_proof,
         shared::{owing, owner},
+        view::{ReleaseRead, Staged, last},
         word::{changed, log, noted},
     },
     queue::apart,
@@ -119,6 +120,7 @@ fn store_at(p: *mut AtomicU32, new: u32, order: Ordering, Tracked(_room): Tracke
         order is Release,
     ensures
         final(w).id() == old(w).id(), changed(*old(w), *final(w), new as int), noted(*old(w), *final(w), order), wider(*old(_eyes), *final(_eyes)), moored(*final(_eyes)),
+        final(_eyes).receipt() == (seen::RmwReceipt { before: *old(_eyes), read: None, publication: Some(last(*final(w))) }),
     opens_invariants none
     no_unwind
 {
@@ -197,12 +199,13 @@ impl Turns for Visitor<'_> {
         let Tracked(inv) = self.inv;
         let tracked mut mine = Some(share);
         let tracked mut memory = None;
+        let tracked mut receipt = ReleaseRead::empty();
         let seen;
         open_atomic_invariant!(inv => c => {
-            seen = unsigned::recalled(self.word, Tracked(&c.word));
+            seen = unsigned::recalled(self.word, Tracked(&c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(receipt) });
             proof {
                 if seen == 0 {
-                    memory = Some(on_open(&mut c, mine.tracked_take(), inv.constant()));
+                    memory = Some(on_open(&mut c, mine.tracked_take(), receipt, inv.constant()));
                 }
             }
         });
@@ -244,13 +247,15 @@ fn ring(ready: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked(sha
 {
     let at = ready.addr();
     let tracked mut share = share;
+    let tracked given = Staged::stage(given, &*eyes);
     let tracked mut open = None;
     open_atomic_invariant!(inv => c => {
         proof { share = on_use(&mut c, share, inv.constant(), part()); }
         let ghost before = c;
         store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
         proof {
-            share = on_part(&mut c, share, inv.constant(), before, Some(given));
+            let tracked opened = given.publish(&*eyes, c.word);
+            share = on_part(&mut c, share, inv.constant(), before, Some(opened));
             open = Some(c.history.remember(c.history.all().len() - 1));
         }
     });
@@ -264,6 +269,7 @@ fn count_out(left: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked
     requires left == inv.constant().at, !inv.constant().up, share.has(inv.constant().book, part()),
     ensures r@.id() == share.id(), r@.has(inv.constant().book, nothing()),
 {
+    hide(super::proof::history::history);
     let at = left.addr();
     let tracked mut share = share;
     let old;

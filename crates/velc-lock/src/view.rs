@@ -6,6 +6,8 @@
 //! Neither result requires an order on different words.
 #[cfg(verus_keep_ghost)]
 use super::word::{Permission, gets, gives, log};
+#[cfg(verus_keep_ghost)]
+use crate::seen::Eyes;
 use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
 use core::sync::atomic::Ordering;
@@ -25,16 +27,16 @@ pub open spec fn last(p: Permission) -> Write {
 #[inline(always)]
 pub uninterp spec fn sequence_start(p: Permission) -> int;
 
-pub ghost struct SequenceReceipt { pub start: int, pub end: Write }
+pub ghost struct SequenceReceipt { pub head: int, pub end: Write }
 
 #[inline(always)]
 pub open spec fn sequence_at(p: Permission) -> SequenceReceipt {
-    SequenceReceipt { start: sequence_start(p), end: last(p) }
+    SequenceReceipt { head: sequence_start(p), end: last(p) }
 }
 
 #[inline(always)]
 pub open spec fn covers_publication(receipt: SequenceReceipt, publication: Write) -> bool {
-    receipt.end.word == publication.word && receipt.start <= publication.index <= receipt.end.index
+    receipt.end.word == publication.word && receipt.head <= publication.index <= receipt.end.index
 }
 
 /// The right may rest in a shared invariant, but cannot be opened just by
@@ -46,6 +48,87 @@ impl<R> At<R> {
     pub closed spec fn right(self) -> R { self.right }
     #[inline(always)]
     pub closed spec fn write(self) -> Write { self.write }
+
+    /// Who makes the word puts the first right there, before others know the word.
+    #[inline(always)]
+    pub proof fn initial(tracked right: R, tracked word: &Permission) -> (tracked out: Self)
+        requires log(*word).len() == 1,
+        ensures out.right() == right, out.write() == last(*word),
+    {
+        Self { right, write: last(*word) }
+    }
+
+    /// The last operation of the thread read this write with an acquire.
+    #[inline(always)]
+    pub proof fn open_acquired(tracked self, tracked eyes: &Eyes) -> (tracked out: R)
+        requires eyes.receipt().read == Some(self.write()),
+        ensures out == self.right(),
+    {
+        self.right
+    }
+
+    /// A load of the thread read this write with an acquire.
+    #[inline(always)]
+    pub proof fn open_recalled(tracked self, tracked receipt: ReleaseRead) -> (tracked out: R)
+        requires receipt.found() == Some(self.write()),
+        ensures out == self.right(),
+    {
+        self.right
+    }
+}
+
+/// The write that an acquiring load read, which need not be the last one. Like the
+/// receipt in a `Transfer` it stays with its thread.
+pub tracked struct ReleaseRead { ghost found: Option<Write>, ghost thread: PhantomData<*mut ()> }
+
+impl ReleaseRead {
+    #[inline(always)]
+    pub closed spec fn found(self) -> Option<Write> { self.found }
+
+    #[inline(always)]
+    pub proof fn empty() -> (tracked out: Self)
+        ensures out.found() is None,
+    {
+        Self { found: None, thread: PhantomData }
+    }
+}
+
+/// The load found `value`: at which write, if every write of it released.
+#[inline(always)]
+pub open spec fn recalls_at(receipt: ReleaseRead, p: Permission, value: int) -> bool {
+    if p.relaxed().contains(value) { receipt.found() is None }
+    else {
+        receipt.found() matches Some(w) && w.word == p.id() && 0 <= w.index < log(p).len() && log(p)[w.index] == value
+    }
+}
+
+/// A right that a thread put aside for its next release. It does not come back, so
+/// nothing that the thread does with it can follow that release. This is `pending` of
+/// `Transfer` for the operations that take `Eyes`.
+#[cfg(verus_keep_ghost)]
+pub tracked struct Staged<R> { right: R, ghost eyes: Eyes }
+
+#[cfg(verus_keep_ghost)]
+impl<R> Staged<R> {
+    #[inline(always)]
+    pub closed spec fn right(self) -> R { self.right }
+    #[inline(always)]
+    pub closed spec fn eyes(self) -> Eyes { self.eyes }
+
+    #[inline(always)]
+    pub proof fn stage(tracked right: R, tracked eyes: &Eyes) -> (tracked out: Self)
+        ensures out.right() == right, out.eyes() == *eyes,
+    {
+        Self { right, eyes: *eyes }
+    }
+
+    #[inline(always)]
+    pub proof fn publish(tracked self, tracked eyes: &Eyes, word: Permission) -> (tracked out: At<R>)
+        requires eyes.receipt().before == self.eyes(), eyes.receipt().publication == Some(last(word)),
+        ensures out.right() == self.right(), out.write() == last(word),
+    {
+        At { right: self.right, write: last(word) }
+    }
 }
 
 /// Only an atomic operation fills in `read` and `sent`. The resource to send

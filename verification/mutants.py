@@ -205,6 +205,24 @@ ROWS = [
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
+    # The list of a private condition: opened with an older receipt, put at an older write,
+    # and used after the release that should have passed it on.
+    ("wait", "gate_state.rs", "on_enter", "    (share, s.content.tracked_take().open_acquired(eyes))",
+     """    assert(eyes.receipt().read == Some(super::proof::view::Write { word: k.lock.word, index: last(before.lock.word).index - 1 }));
+    (share, s.content.tracked_take().open_acquired(eyes))"""),
+    ("wait", "gate_state.rs", "on_exit", "content.publish(eyes, s.lock.word)", "content.publish(eyes, before.lock.word)"),
+    ("wait", "gate.rs", "unlock", """    let tracked content = Staged::stage(content, &*eyes);
+    let order = Release;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = seen::swap(gate, 0, order, Tracked(&mut c.lock.word), Tracked(eyes));
+        proof { share""", """    let order = Release;
+    let old;
+    open_atomic_invariant!(inv => c => {
+        let ghost before = c;
+        old = seen::swap(gate, 0, order, Tracked(&mut c.lock.word), Tracked(eyes));
+        proof { let tracked content = Staged::stage(content, &*eyes); share"""),
     ("wait", "gate_state.rs", "on_return", "shared::on_return(&mut s.lock, share, k.lock, before.lock, end)",
      "if end is Left { share } else { shared::on_return(&mut s.lock, share, k.lock, before.lock, end) }"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),
@@ -476,8 +494,9 @@ ROWS = [
 {
     let s;
     let tracked past;
+    let tracked mut receipt = ReleaseRead::empty();
     open_atomic_invariant!(inv => c => {
-        s = unsigned::recalled(a, Tracked(&c.word));
+        s = unsigned::recalled(a, Tracked(&c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(receipt) });
         proof { past = if s == 3 { recall(&c, inv.constant(), 3) } else { c.history.remember(0) }; }
     });
     (s, Tracked(past))
@@ -556,6 +575,25 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
     ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
+    # The memory of a waiter: put at an older write, put aside only after the store that opens
+    # the door, and taken with the receipt of the first write.
+    ("wait", "cond.rs", "ring", "given.publish(&*eyes, c.word)", "given.publish(&*eyes, before.word)"),
+    ("wait", "cond.rs", "ring", """    let tracked given = Staged::stage(given, &*eyes);
+    let tracked mut open = None;
+    open_atomic_invariant!(inv => c => {
+        proof { share = on_use(&mut c, share, inv.constant(), part()); }
+        let ghost before = c;
+        store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
+        proof {
+            let tracked opened""", """    let tracked mut open = None;
+    open_atomic_invariant!(inv => c => {
+        proof { share = on_use(&mut c, share, inv.constant(), part()); }
+        let ghost before = c;
+        store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
+        proof {
+            let tracked given = Staged::stage(given, &*eyes);
+            let tracked opened"""),
+    ("wait", "cond_state.rs", "on_open", "receipt.found()->0.index == 1", "receipt.found()->0.index == 0"),
     ("wait", "cond.rs", "ring", "store_at(ready, 0,", "store_at(ready, 1,"),
     # A waiter begins with an open door.
     ("wait", "standalone.rs", "const", "const SHUT: u32 = 1;", "const SHUT: u32 = 0;"),

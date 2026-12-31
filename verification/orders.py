@@ -70,11 +70,11 @@ ROWS = [
     (EXTRA, "exchange_weak(a, 0, TAKEN, Acquire", "exchange_weak(a, 0, TAKEN, Relaxed", ["spin2"], WRITE),
     (EXTRA, "write(a, 0, Release", "write(a, 0, Relaxed", ["spin2"], WRITE),
     (EXTRA, "a, new, Release", "a, new, Relaxed", ["once2"], READ),
-    (WORD, """p.past().contains(r as int),
+    (WORD, """recalls_at(*final(receipt), *p, r as int),
                 opens_invariants none
                 no_unwind
             {
-                a.load(Ordering::Acquire)""", """p.past().contains(r as int),
+                a.load(Ordering::Acquire)""", """recalls_at(*final(receipt), *p, r as int),
                 opens_invariants none
                 no_unwind
             {
