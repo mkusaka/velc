@@ -1,4 +1,6 @@
-# Preserve the native search test oracles
+# 0082: Preserve the native search test oracles
+
+**2026-12-31 · Adopted**
 
 Kani 0.69 cannot check initialization across the indirect calls in
 `Test::matches`. Keep the existing native callback test rather than

@@ -1,4 +1,6 @@
-# Check six executable lock projections on the current word contracts
+# 0084: Check six executable lock projections on the current word contracts
+
+**2026-12-31 · Adopted**
 
 Keep initialization and memory checks. Run both shipped macro instances
 using a fresh atomic word and every signed or unsigned 32-bit value.

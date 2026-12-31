@@ -1,4 +1,6 @@
-# Check the three AVL callback bridges natively
+# 0083: Check the three AVL callback bridges natively
+
+**2026-12-31 · Adopted**
 
 Kani 0.69 cannot check initialization across an indirect function call.
 Keep the native ABI and the shipped callback calls instead of replacing
