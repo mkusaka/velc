@@ -9224,6 +9224,14 @@
     "remaining": "Does not test the underlying descriptor or predict future read success."
   },
   {
+    "symbols": ["__freadahead"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadahead", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::unread"],
+    "property": "Returns the number of unread bytes in the buffer, including pushed-back bytes, without accessing those bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not predict how much the underlying stream can supply."
+  },
+  {
     "symbols": ["__fpending"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fpending", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::pending"],
@@ -11383,7 +11391,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadahead",
       "__freading",
       "__freadptr",
       "__fwriting",
