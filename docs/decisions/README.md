@@ -74,3 +74,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0058 Check TLS spills as disjoint intervals](0058-tlsdesc-frame.md) | Adopted | Register spills of the dynamic TLS resolver as intervals and names, not an SMT array; allocation and helpers are premises. |
 | 2026-12-31 | [0059 Check the Arm litmus with upstream herd7](0059-arm-litmus.md) | Adopted | Small Arm programs from the emitted code; a separate job of the full run, about 100 s. |
 | 2026-12-31 | [0060 Sample longer schedules with Shuttle](0060-shuttle-orders.md) | Adopted | Random and PCT schedules under sequential consistency beside the weak-memory search of Loom. |
+| 2026-12-31 | [0061 Keep the scalar tail of the short line scan](0061-short-line-input.md) | Rejected | An overlap load gains on cold 16-byte lines and loses 2 to 3 ns on lines of 8192 bytes. |

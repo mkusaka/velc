@@ -1,4 +1,6 @@
-# Short line input on AArch64
+# 0061: Short line input on AArch64
+
+**2026-12-31 · Rejected**
 
 **Scope.** Native AArch64, musl 1.2.6, base
 `b05eb58231978c2ab87ebe4cdcc9c657f717cae4cc24d9182a6e49b529b48265`.
