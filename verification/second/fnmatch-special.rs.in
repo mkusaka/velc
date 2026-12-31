@@ -5,6 +5,20 @@
 // model slice.get(usize)
 // include fnmatch closer
 
+// Option compares variants, and equality of shared byte references compares
+// the pointed-to bytes, not addresses. Model core's default `ne` accordingly.
+#[extern_spec]
+impl<'a> PartialEq for Option<&'a u8> {
+    #[trusted]
+    #[pure]
+    #[ensures(result == match (self, other) {
+        (Some(a), Some(b)) => **a != **b,
+        (None, None) => false,
+        _ => true,
+    })]
+    fn ne(&self, other: &Self) -> bool;
+}
+
 // POSIX bracket expressions and musl 1.2.6 pat_next: [: :], [. .] and
 // [= =] must close using the same punctuation that opens the inner form.
 // This byte-level scan does not resolve the name in a collation locale.
