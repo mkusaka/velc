@@ -482,6 +482,7 @@ fn adjacent<const N: usize>(table: &'static [f32; N]) -> &'static [f32; N] {
 }
 #[inline(always)]
 fn near32(x: f32) -> f32 {
+    // The first operand of an x86-64 operation is also its result: keep the sum there.
     use self::{add32 as a, div32 as d, mul32 as m};
     let z = m(x, x);
     static COEFFICIENTS: [f32; 10] = [
@@ -497,10 +498,10 @@ fn near32(x: f32) -> f32 {
         f32::from_bits(0xb684e21a),
     ];
     let &[p0, p1, p2, p3, p4, q1, q2, q3, q4, q5] = adjacent(&COEFFICIENTS);
-    let p = a(p0, m(z, a(p1, m(z, a(p2, m(z, a(p3, m(z, p4))))))));
+    let p = a(m(a(m(a(m(a(m(p4, z), p3), z), p2), z), p1), z), p0);
     let q = a(
+        m(a(m(a(m(a(m(a(m(q5, z), q4), z), q3), z), q2), z), q1), z),
         1.0,
-        m(z, a(q1, m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, q5))))))))),
     );
     d(p, q)
 }
@@ -529,24 +530,24 @@ fn tail32(b: u32, h: u32) -> f32 {
         ];
         let &[p0, p1, p2, p3, p4, p5, p6, q1, q2, q3, q4, q5, q6] = adjacent(&COEFFICIENTS);
         let p = a(
-            p0,
             m(
-                z,
                 a(
+                    m(a(m(a(m(a(m(a(m(p6, z), p5), z), p4), z), p3), z), p2), z),
                     p1,
-                    m(z, a(p2, m(z, a(p3, m(z, a(p4, m(z, a(p5, m(z, p6))))))))),
                 ),
+                z,
             ),
+            p0,
         );
         let q = a(
-            1.0,
             m(
-                z,
                 a(
+                    m(a(m(a(m(a(m(a(m(q6, z), q5), z), q4), z), q3), z), q2), z),
                     q1,
-                    m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, a(q5, m(z, q6))))))))),
                 ),
+                z,
             ),
+            1.0,
         );
         return s(s(1.0, f32::from_bits(0x3f58560b)), d(p, q));
     }
@@ -589,42 +590,42 @@ fn tail32(b: u32, h: u32) -> f32 {
             q8,
         ] = adjacent(&COEFFICIENTS);
         let p = a(
-            p0,
             m(
-                i,
                 a(
-                    p1,
                     m(
-                        i,
                         a(
+                            m(a(m(a(m(a(m(a(m(p7, i), p6), i), p5), i), p4), i), p3), i),
                             p2,
-                            m(i, a(p3, m(i, a(p4, m(i, a(p5, m(i, a(p6, m(i, p7))))))))),
                         ),
+                        i,
                     ),
+                    p1,
                 ),
+                i,
             ),
+            p0,
         );
         let q = a(
-            1.0,
             m(
-                i,
                 a(
-                    q1,
                     m(
-                        i,
                         a(
-                            q2,
                             m(
-                                i,
                                 a(
+                                    m(a(m(a(m(a(m(a(m(q8, i), q7), i), q6), i), q5), i), q4), i),
                                     q3,
-                                    m(i, a(q4, m(i, a(q5, m(i, a(q6, m(i, a(q7, m(i, q8))))))))),
                                 ),
+                                i,
                             ),
+                            q2,
                         ),
+                        i,
                     ),
+                    q1,
                 ),
+                i,
             ),
+            1.0,
         );
         d(p, q)
     } else {
@@ -646,30 +647,30 @@ fn tail32(b: u32, h: u32) -> f32 {
         ];
         let &[p0, p1, p2, p3, p4, p5, p6, q1, q2, q3, q4, q5, q6, q7] = adjacent(&COEFFICIENTS);
         let p = a(
-            p0,
             m(
-                i,
                 a(
+                    m(a(m(a(m(a(m(a(m(p6, i), p5), i), p4), i), p3), i), p2), i),
                     p1,
-                    m(i, a(p2, m(i, a(p3, m(i, a(p4, m(i, a(p5, m(i, p6))))))))),
                 ),
+                i,
             ),
+            p0,
         );
         let q = a(
-            1.0,
             m(
-                i,
                 a(
-                    q1,
                     m(
-                        i,
                         a(
+                            m(a(m(a(m(a(m(a(m(q7, i), q6), i), q5), i), q4), i), q3), i),
                             q2,
-                            m(i, a(q3, m(i, a(q4, m(i, a(q5, m(i, a(q6, m(i, q7))))))))),
                         ),
+                        i,
                     ),
+                    q1,
                 ),
+                i,
             ),
+            1.0,
         );
         d(p, q)
     };
