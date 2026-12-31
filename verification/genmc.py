@@ -109,8 +109,10 @@ def inputs(tree, row=None):
         (&raw mut (*w).links.prev).write_volatile(ptr::null_mut());
         (&raw mut (*w).links.next).write_volatile(ptr::null_mut());
         (&raw mut (*w).links.left).write_volatile(ptr::null_mut());
-        (&raw mut (*w).ready).write_volatile(AtomicU32::new(SHUT));
-        (&raw mut (*w).state).write_volatile(AtomicU32::new(WAITING));
+        // AtomicU32 has u32's memory layout. Avoid temporary LLVM allocations
+        // for AtomicU32::new when an IMM waiter reenters after a timeout.
+        (&raw mut (*w).ready).cast::<u32>().write_volatile(SHUT);
+        (&raw mut (*w).state).cast::<u32>().write_volatile(WAITING);
     }"""),
             ("(&raw mut w).cast::<Links>()", "w.cast::<Links>()"),
             ("&w.ready,\n        &w.state,", "unsafe { &(*w).ready },\n        unsafe { &(*w).state },"),
@@ -179,7 +181,7 @@ def build(tree, case, plan, wrong, verus, out, model):
     if case == "sem" or (case == "once" and model == "imm"):
         flags += ["--cfg", "genmc_native_gate"]
     subprocess.run(["rustc", "--edition=2024", "--crate-type=lib", "--crate-name=velc_genmc", "--emit=llvm-ir",
-                    f"-Copt-level={1 if case == 'barrier' else 2}", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
+                    f"-Copt-level={1 if case in ('barrier', 'sem') else 2}", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
                     "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
                     *flags, tree / "harness.rs"], cwd=ROOT,
                    env={**os.environ, "VELC_GENMC_CASE": case, "VELC_GENMC_PLAN": str(plan)}, check=True)
