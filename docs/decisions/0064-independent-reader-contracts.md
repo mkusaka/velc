@@ -1,4 +1,6 @@
-# Independent contracts for foreign-data readers
+# 0064: Independent contracts for foreign-data readers
+
+**2026-12-31 · Adopted**
 
 Context: the shipped readers already have Verus contracts. We checked original
 Rust bodies against separately derived rules before trying broader parser proofs.
@@ -23,12 +25,14 @@ Rust `slice.get(usize)`; the printf proof substitutes a checked slice for
 `Text::look` (`crates/velc-base/src/caller.rs:602`). None of the checks
 establish validity of foreign pointers or cover C ABI.
 
-Decision: run the Prusti leaves and repeat-digit check routinely. Run the
-other scopes manually, with the decoder run automatic on its stage branch.
-The reviewed sweep (52867288024) took 14m12s beyond the routine 86 s. Aeneas/Lean provides a separate kernel for translated functions
-and loops; prefer it where a compositional result or a completeness proof is
+Decision: run the Prusti leaves and repeat-digit check routinely. On `main`
+and in pull requests the other scopes start by hand. A push to the decoder's
+stage branch also runs the decoder, and a push to a `work/pv-second-readers-stage*`
+branch runs the whole sweep. The reviewed sweep (52867288024) took 14m12s
+beyond the routine 86 s. Aeneas/Lean provides a separate kernel for translated
+functions and loops; prefer it where a compositional result or a completeness proof is
 difficult to express in Prusti. Candidate tools refused and why are recorded
-in `independent-rust-provers.md`. Reconsider the split if field-verification
+in [0039](0039-independent-rust-provers.md). Reconsider the split if field-verification
 cost drops below the routine budget, or if native slice support removes the
 need for the explicit model. Do not infer message or format acceptance from
 an extent, cursor, or arithmetic proof.
