@@ -726,6 +726,9 @@ ROWS = [
     unsigned::swap(a, 0xffff_ffff, SeqCst, Tracked(p), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
     add_one(a, Tracked(p), Tracked(eyes));
 }"""),
+    ("wait", "mutex_state.rs", "on_take", "    let tracked mut base = s.spare.tracked_take().open(eyes);", """    assert(eyes.receipt().read == Some(Write { word: k.held, index: last(before.held).index - 1 }));
+    let tracked mut base = s.spare.tracked_take().open(eyes);"""),
+    ("wait", "mutex_state.rs", "on_release", "at: eyes.receipt().publication->0", "at: last(before.held)"),
     ("wait", "normal.rs", "count_in", "        proof { on_come(&c, &mut who, inv.constant()); }\n", ""),
     ("wait", "cond.rs", "choose_waiters", """            proof { few(leavers, content, &mut who); }
             let tracked mut fee = None;

@@ -21,6 +21,7 @@ use super::{
         futex::*,
         history::*,
         ledger::*,
+        view::{Write, last},
         word::{Permission, log, unsigned},
     },
     seen::*,
@@ -55,6 +56,21 @@ pub type Seat = GhostPointsTo<int, Place>;
 pub type Last = PointsTo<super::Mutex>;
 pub type Life = GhostVar<bool>;
 pub type Base = (GhostVar<int>, Option<Last>);
+
+/// While free, the base and the allocation loan belong to one publication.
+pub tracked struct Spare { base: Base, ghost at: Write }
+
+impl Spare {
+    pub closed spec fn stored_base(self) -> Base { self.base }
+    pub closed spec fn mutex_publication(self) -> Write { self.at }
+
+    proof fn open(tracked self, tracked eyes: &Eyes) -> (tracked out: Base)
+        requires eyes.receipt().read == Some(self.at),
+        ensures out == self.base,
+    {
+        self.base
+    }
+}
 
 pub open(super) spec fn storage(room: Option<Last>, k: Names) -> bool {
     match room {
@@ -92,7 +108,7 @@ pub tracked struct State {
     /// What the word passed on when the owner took the mutex.
     pub base: GhostVarAuth<int>,
     /// The owner takes these together and returns them in the releasing exchange.
-    pub spare: Option<Base>,
+    pub spare: Option<Spare>,
     pub life: GhostVarAuth<bool>,
 }
 
@@ -115,7 +131,8 @@ pub open spec fn counted(k: Names, s: State) -> bool {
     &&& s.base.id() == k.base
     &&& s.held.value() != 0 && s.held.value() < 0x8000_0000 ==> carries(s.held, k.waiters) <= s.base@
     &&& s.life.id() == k.life
-    &&& s.held.value() == 0 && s.life@ ==> s.spare is Some && (s.spare->0).0.id() == k.base && storage((s.spare->0).1, k)
+    &&& s.held.value() == 0 && s.life@ ==> s.spare is Some && s.spare->0.mutex_publication() == last(s.held)
+        && s.spare->0.stored_base().0.id() == k.base && storage(s.spare->0.stored_base().1, k)
 }
 
 /// `taken` is no more than a count of steps, so only the history has it.
@@ -164,7 +181,7 @@ pub(super) proof fn open_mutex(tracked held: Permission, tracked waiters: Permis
         room is Some ==> room->0.is_init() && super::normal::plain(&room->0.value())
             && queue@.flag == (if room->0.value().kind & 128 != 0 { 0u32 } else { 128 })
             && unsigned::id(&room->0.value().held) == held.id() && unsigned::id(&room->0.value().waiters) == waiters.id(),
-        held.value() == 0, waiters.value() == 0,
+        held.value() == 0, log(held).len() == 1, waiters.value() == 0,
         queue@ == (Line { at: held.id(), flag: queue@.flag, asleep: 0, woken: 0 }),
     ensures
         out.0.constant().held == held.id(), out.0.constant().waiters == waiters.id(), out.0.constant().flag == queue@.flag,
@@ -181,7 +198,7 @@ pub(super) proof fn open_mutex(tracked held: Permission, tracked waiters: Permis
     let k = Names { at, life: life.id(), held: held.id(), waiters: waiters.id(), flag: queue@.flag, book: book.loc(), history: history.id(),
         places: places.id(), base: base.id() };
     let tracked s = State { held, waiters, queue, pool, book, history, places, bodies: Map::tracked_empty(), base,
-        life, spare: Some((spare, room)) };
+        life, spare: Some(Spare { base: (spare, room), at: last(held) }) };
     (AtomicInvariant::new(k, s, 0), live)
 }
 
@@ -193,7 +210,8 @@ pub proof fn retire(tracked s: &mut State, tracked live: &mut Life, k: Names) ->
         final(s).queue == old(s).queue, final(s).book == old(s).book, final(s).history == old(s).history,
 {
     s.life.agree(live);
-    let tracked (_, last) = s.spare.tracked_take();
+    // Retirement takes the allocation back under its lifetime right, not an owner loan.
+    let tracked (_, last) = s.spare.tracked_take().base;
     s.life.update(live, false);
     last.tracked_unwrap()
 }
@@ -288,10 +306,12 @@ proof fn restock(tracked s: &mut State, k: Names, had: nat, gets: nat, total: Co
 }
 
 /// The thread got the free mutex. `awake` says whether it had been woken.
-pub proof fn on_take(tracked s: &mut State, tracked share: Share, tracked live: &Life, k: Names, before: State, awake: nat)
+pub proof fn on_take(tracked s: &mut State, tracked share: Share, tracked live: &Life,
+    tracked eyes: &Eyes, k: Names, before: State, awake: nat)
     -> (tracked out: (Share, Base))
     requires
         active(*live, k), richer(before.held, old(s).held),
+        eyes.receipt().read == Some(last(before.held)),
         Rule::inv(k, before), same_but_held(before, *old(s)), awake <= 1, share.has(k.book, idle(0, awake)),
         before.held.value() == 0, 0 < old(s).held.value() < 0x8000_0000,
     ensures
@@ -299,7 +319,7 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, tracked live: 
         out.1.0.id() == k.base, out.1.0@ == carries(old(s).held, k.waiters), storage(out.1.1, k),
 {
     s.life.agree(live);
-    let tracked mut base = s.spare.tracked_take();
+    let tracked mut base = s.spare.tracked_take().open(eyes);
     s.base.update(&mut base.0, carries(s.held, k.waiters));
     let (t, a) = (totals(s.book), s.history.now());
     let next = Mutex { owned: true, awake: (a.awake - awake) as nat, taken: a.taken + 1, ..a };
@@ -448,12 +468,14 @@ pub proof fn on_sure(tracked s: &mut State, tracked own: Owner, eyes: Eyes, k: N
 
 /// The owner made the mutex free. It owes a wakeup if it removed the mark, or
 /// if it saw a counted thread.
-pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked base: Base, k: Names, before: State, sure: nat)
+pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked base: Base,
+    tracked eyes: &Eyes, k: Names, before: State, sure: nat)
     -> (tracked out: Share)
     requires
         base.0.id() == k.base, storage(base.1, k), richer(before.held, old(s).held),
         Rule::inv(k, before), same_but_held(before, *old(s)), sure <= 1, share.has(k.book, owner(sure)),
-        old(s).held.value() == 0,
+        old(s).held.value() == 0, log(old(s).held) == log(before.held).push(0),
+        eyes.receipt().publication == Some(last(old(s).held)),
     ensures
         Rule::inv(k, *final(s)), out.id() == share.id(),
         out.has(k.book, owing(if before.held.value() >= 0x8000_0000 || sure == 0 { 1 } else { 0 })),
@@ -462,7 +484,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, tracked bas
     let debt = if before.held.value() >= 0x8000_0000 || sure == 0 { 1nat } else { 0 };
     let next = Mutex { owned: false, mark: false, sure: false, one: a.one + debt, ..a };
     assert(within(owner(sure), t) ==> release_step(a, next));
-    s.spare = Some(base);
+    s.spare = Some(Spare { base, at: eyes.receipt().publication->0 });
     advance(s, share, k, owner(sure), owing(debt), Counts { sole: 0, sure: 0, one: next.one, ..t }, next)
 }
 

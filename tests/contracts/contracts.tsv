@@ -175,7 +175,7 @@ crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/
 crates/velc-lock/src/proof.rs:live_marked	common	1a29e5e9b787		ghost: returns the marked word's live invariant with its initial slot; no executable value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	7893dade7622		only ghost state: there is no code
-crates/velc-lock/src/seen.rs:exchange	common	8907c9dce3a1	velc-lock/seen_word	
+crates/velc-lock/src/seen.rs:exchange	common	600e96c321ff	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:exchange_weak	common	f22b806e7086	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:latest	common	b541ec6bceac	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:read	common	6281f70f316b	velc-lock/seen_word	
@@ -473,7 +473,7 @@ crates/velc-wait/src/normal.rs:address	common	a21dc4dfc6cf	wait/mutex_word
 crates/velc-wait/src/normal.rs:forget	common	9fd8f990b09d	wait/robust_list wait/pi_forget	
 crates/velc-wait/src/normal.rs:live	common	412334903080		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-wait/src/normal.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
-crates/velc-wait/src/normal.rs:swap_at	common	173a7a31582f	wait/mutex_word	
+crates/velc-wait/src/normal.rs:swap_at	common	fb94412a823e	wait/mutex_word	
 crates/velc-wait/src/normal.rs:thread	common	7a038a693c86	wait/mutex_word	
 crates/velc-wait/src/owner.rs:depth	common	441e6363df53	wait/owner_looks	
 crates/velc-wait/src/owner.rs:look	common	12605ee0e4ad	wait/owner_looks	

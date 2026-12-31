@@ -642,7 +642,7 @@ crate_words = {
     "velc-lock/src/pocket.rs": {"verifier::reject_recursive_types": 1},
     "velc-lock/src/proof.rs": {"verifier::external_body": 1, "assume_new": 1},
     # what a thread has seen, the thread itself, and the atomic operations that say so
-    "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 6, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
+    "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 7, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
     # a pause, the futex call, and a lock that stays closed beyond a call
     "velc-lock/src/sleeping.rs": {"verifier::external_body": 4, "verifier::exec_allows_no_decreases_clause": 1, "uninterp": 1, "unsafe": 5, "assume_new": 2, "asm!": 2},
     # the list of the threads, their number and the mode, which no proof has

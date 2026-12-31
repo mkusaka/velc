@@ -216,7 +216,7 @@ fn attempt(held: &AtomicU32, want: u32, Tracked(inv): Tracked<&Shared>, Tracked(
         proof {
             if got is Ok {
                 assert(before.held.value() == 0);
-                let tracked (s, b) = on_take(&mut c, share, life, inv.constant(), before, awake);
+                let tracked (s, b) = on_take(&mut c, share, life, &*eyes, inv.constant(), before, awake);
                 share = s;
                 base = Some(b);
             }
@@ -410,6 +410,7 @@ fn swap_at(p: *mut Mutex, order: core::sync::atomic::Ordering, Tracked(_last): T
     requires _last.ptr() == p, _last.is_init(), unsigned::id(&_last.value().held) == old(w).id(), order is Release,
     ensures final(w).id() == old(w).id(), r == old(w).value(), super::proof::word::changed(*old(w), *final(w), 0),
         seen::passes(*old(w), *final(w), *old(_eyes), *final(_eyes), order),
+        final(_eyes).receipt() == seen::rmw_receipt(*old(w), *final(w), order),
     opens_invariants none
     no_unwind
 {
@@ -436,7 +437,7 @@ fn let_go(p: *mut Mutex, Tracked(inv): Tracked<&Shared>, Tracked(own): Tracked<O
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
         old = swap_at(p, Release, Tracked(last.tracked_borrow()), Tracked(&mut c.held), Tracked(eyes));
-        proof { share = on_release(&mut c, share, (base, last), inv.constant(), before, sure); }
+        proof { share = on_release(&mut c, share, (base, last), &*eyes, inv.constant(), before, sure); }
     });
     (old, Tracked(share))
 }

@@ -289,6 +289,12 @@ The slot records publication at the word, not permission to read the FILE
 contents. Separate C calls and reset after fork still cross C3 and C5.
 The independent depth and elision fields are not placed in the same order.
 
+The plain mutex uses a direct receipt on its held word. Its free-state loan
+carries the write that published it; a fresh owner needs the exact read
+receipt to open it. The waiter count still uses `Eyes` and `carries` and keeps
+its existing M8 premise. No protected caller data or robust or PI handoff is
+covered by the plain mutex receipt.
+
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with
 its specified reads-from chain. The first release reads initialization, the

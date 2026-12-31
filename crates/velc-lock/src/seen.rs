@@ -37,9 +37,12 @@
 #![allow(dead_code)]
 use super::proof::word::Permission;
 #[cfg(verus_keep_ghost)]
-use super::proof::word::{changed, log, noted, unsigned};
-#[cfg(verus_keep_ghost)]
 pub use super::proof::word::{gets, gives};
+#[cfg(verus_keep_ghost)]
+use super::proof::{
+    view::{Write, last},
+    word::{changed, log, noted, unsigned},
+};
 use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
@@ -50,6 +53,17 @@ use vstd::resource::{Loc, map::GhostPointsTo};
 pub struct Present;
 
 verus! {
+
+/// Direct reads-from and publication effects of one atomic operation.
+pub ghost struct RmwReceipt { pub read: Option<Write>, pub publication: Option<Write> }
+
+#[inline(always)]
+pub open spec fn rmw_receipt(before: Permission, after: Permission, order: Ordering) -> RmwReceipt {
+    RmwReceipt {
+        read: if gets(order) { Some(last(before)) } else { None },
+        publication: if gives(order) { Some(last(after)) } else { None },
+    }
+}
 
 /// The markers are the reason that these do not go to another thread, and that `bare`
 /// refuses what has them.
@@ -70,6 +84,10 @@ impl Eyes {
     /// these `Eyes` is in here.
     #[inline(always)]
     pub uninterp spec fn adrift(self, word: int) -> bool;
+
+    /// Only stated by the operations that produce a direct handoff receipt.
+    #[inline(always)]
+    pub uninterp spec fn receipt(self) -> RmwReceipt;
 }
 
 /// Only for a type whose values every thread may use. An invariant is one if its
@@ -198,8 +216,10 @@ pub fn exchange(a: &AtomicU32, from: u32, to: u32, order: Ordering, Tracked(p): 
     ensures
         final(p).id() == old(p).id(), wider(*old(eyes), *final(eyes)),
         r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int)
-            && passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
-        r is Err ==> *final(p) == *old(p) && r->Err_0 != from && no_looser(*old(eyes), *final(eyes)),
+            && passes(*old(p), *final(p), *old(eyes), *final(eyes), order)
+            && final(eyes).receipt() == rmw_receipt(*old(p), *final(p), order),
+        r is Err ==> *final(p) == *old(p) && r->Err_0 != from && no_looser(*old(eyes), *final(eyes))
+            && final(eyes).receipt() == (RmwReceipt { read: None, publication: None }),
     opens_invariants none
     no_unwind
 {
