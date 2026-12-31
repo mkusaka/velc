@@ -37,12 +37,12 @@
 #![allow(dead_code)]
 use super::proof::word::Permission;
 #[cfg(verus_keep_ghost)]
+pub use super::proof::word::{gets, gives};
+#[cfg(verus_keep_ghost)]
 use super::proof::{
     view::{Write, last},
     word::{changed, log, noted, unsigned},
 };
-#[cfg(verus_keep_ghost)]
-pub use super::proof::word::{gets, gives};
 use core::sync::atomic::{AtomicU32, Ordering, Ordering::*};
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
