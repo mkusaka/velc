@@ -260,10 +260,18 @@ to find the record as its parent wrote it.
 The existing atomic contracts now attach a resource to the specific release
 write and record the modification read by a successful acquire. `sleeping.rs`
 uses this to put the storage slot back on unlock and to take it on both the
-fast and the contended acquisition. The first acquisition can read the
-initialized word instead; the live-lock boundary supplies the initial slot.
-No fresh per-thread view or order across words is assumed. The slot is not yet a proof about the actual state behind
-`Locked` or a class of the allocator.
+fast and the contended acquisition. For `Lock::with_storage`, the live-lock
+boundary (C1) supplies the invariant for the particular slot named at
+initialization; the initialized free word starts with that slot full. The
+atomic contracts govern the steady-state release and reads-from step, not
+that initial binding or the close/reopen boundary across fork (C9). No
+fresh per-thread view or order across words is assumed for this handoff.
+
+Allocator classes bind the slot to a typed pocket: the owner takes the cell
+right out only with the slot, and unlock needs the slot with the right put
+back. The raw bridge relates the right to the actual cell and the value left
+behind by an exclusive Rust reference. `Locked` does not yet tie its data to
+the slot.
 
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with
@@ -280,9 +288,9 @@ try an older release's right, and try to share a thread's receipt.
 - Trial 1 is worth keeping, and is in all proofs with several words now. It adds no trusted
   item and costs under 3 % of the work of the prover.
 - The general mark-based trial stays separate. The direct handoff above does
-  not need `Eyes`; joining observations across words would. The next use of the
-  slot is to link it to the right to the typed state of `Locked` and `Guarded`
-  (M10, A3). `Drawer`, `Berth` and the memory of waiters have their own handoff
+  not need `Eyes`; joining observations across words would. `Guarded` uses the
+  slot for its typed state (A3); `Locked` still needs that link (M10). `Drawer`,
+  `Berth` and the memory of waiters have their own handoff
   paths (A4, A5 and M3).
 - A full view library with an invariant for each word (as in iRC11) is not worth it. Its
   rules rest on RC11, which AArch64 and rustc do not keep for relaxed operations, so one

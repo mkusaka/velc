@@ -16,8 +16,12 @@ exact normalized integer quotient and residual cell passed to the
 unchanged x87 transport. The lower limit is a parameter of the theorem:
 -240 retains the original interval. At -315 the denominator needs at
 most 946 bits, so the same exponent bound [-1265,1264] still holds.
-The composition theorem refers directly to
-the accepted source window's decimal digit value and signed exponent.
+When the normalized numerator has two words and the divisor fits in
+32 bits and exceeds the high word, `divide_pair` uses two base-2^32
+digits. Each remainder fits below the divisor, so the next dividend
+fits in 64 bits. The other cases keep the aligned bit loop. Both paths
+prove the same quotient and remainder. The composition theorem refers
+directly to the accepted source window's decimal digit value and signed exponent.
 No projected read can take a machine bounds panic. Inf, NaN and hex
 use the bounded reader at every length under the compatibility policy.
 Its 24 words cover the 300 retained hexadecimal digits. Decimal input
@@ -36,7 +40,8 @@ checks each search bound against the full digit streams and falls back to
 bisection in the 72-bit interval. For exact powers, `floor_order` proves
 comparison to an integer cut given the floor and a nonzero-remainder bit;
 it does not prove the digit comparison that supplies them. The gate compares
-all 360 records, including exact and inexact inputs with equal floors, against the
+all 424 records, including exact and inexact inputs with equal floors and
+powers of five on either side of the 32-bit divisor limit, against the
 pinned reference in static links and the same PIE.
 
 The original 128 records, 704 width cases, 5600 decimal and 17280 hex

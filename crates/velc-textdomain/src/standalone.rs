@@ -3,12 +3,13 @@
 use core::{
     ffi::{CStr, c_char, c_void},
     ptr::null_mut,
-    sync::atomic::{AtomicPtr, Ordering},
+    sync::atomic::{AtomicI32, AtomicPtr, Ordering},
 };
 use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 unsafe extern "C" {
-    static __velc_gettext_lock: Lock;
+    // The shared symbol is the lock word; its storage slot is proof-only.
+    static __velc_gettext_lock: AtomicI32;
     fn malloc(n: usize) -> *mut c_void;
     fn __errno_location() -> *mut i32;
     fn dgettext(domain: *const c_char, key: *const c_char) -> *mut c_char;
@@ -42,7 +43,7 @@ pub extern "C" fn __gettextdomain() -> *mut c_char {
 /// serialized; callers must synchronize access through returned raw pointers.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn textdomain(name: *const c_char) -> *mut c_char {
-    let _guard = unsafe { &__velc_gettext_lock }.guard();
+    let _guard = Lock::from_word(unsafe { &__velc_gettext_lock }).guard();
     if name.is_null() {
         return __gettextdomain();
     }

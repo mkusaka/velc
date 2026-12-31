@@ -9,7 +9,9 @@
 //! says what was promised. Verified code cannot call such an entry. The functions
 //! that call the kernel are in the components.
 #![allow(dead_code)]
-use core::sync::atomic::{AtomicI32, AtomicU32};
+#[cfg(verus_keep_ghost)]
+use core::sync::atomic::AtomicI32;
+use core::sync::atomic::AtomicU32;
 use vstd::prelude::*;
 
 #[cfg(verus_keep_ghost)]
@@ -232,14 +234,6 @@ pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Shared>, Tracked(
     ensures r == got,
 {
     got
-}
-
-#[verifier::external_body]
-#[inline(always)]
-pub fn live_signed(_a: &AtomicI32) -> (r: Tracked<&'static Signed>)
-    ensures of_signed(_a, r@),
-{
-    Tracked::assume_new()
 }
 
 /// There is one meaning for the words of this type, so two threads that come to the same

@@ -12,9 +12,13 @@ case "$arch" in
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile
             time -p python3 -B verification/asm/startup.py "$arch" "$out" --z3 "$z3"
+            time -p python3 -B verification/asm/ld_start.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/sigreturn.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/cancel_gate.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/vfork.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/unmap_exit.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/thread_launch.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/clone_raw.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/jump_frame.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/sigjump.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
@@ -24,13 +28,18 @@ case "$arch" in
         time -p python3 -B verification/asm/memset_x86.py "${memset[@]}" --z3 "$z3" ;;
     aarch64)
         time -p python3 -B verification/asm/startup.py "$arch" "$lib" --z3 "$z3"
+        time -p python3 -B verification/asm/ld_start.py "$arch" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/cancel_gate.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/vfork.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/unmap_exit.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/thread_launch.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/clone_raw.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/jump_frame.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/sigjump.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/tlsdesc.py "$arch" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
-        time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
+        time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/memcpy_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
     *) exit 2 ;;
 esac

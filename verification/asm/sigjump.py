@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, function, members
+from elf import MACHINE, extra_index_entry, function, members, require_index
 from archive_check import Elf, Wrong
 from jump_frame import LAYOUT, PINS as PLAIN, SET, arm as plain_arm, pinned as plain_pinned, x86 as plain_x86
 from strlen_x86 import bv
@@ -90,8 +90,9 @@ class Archive:
             raise ValueError(f"{name} is not an executable archive target")
         if self.arch == "aarch64" and (sec.align < 4 or sec.align & (sec.align - 1) or sym.value & 3):
             raise ValueError(f"{name} is misaligned")
-        if sym.bind not in (1, 2) or self.index[name, obj.label] != 1:
-            raise ValueError(f"archive index does not name {name} in its defining member")
+        if sym.bind not in (1, 2):
+            raise ValueError(f"{name} is not a global or weak archive definition")
+        require_index(self.index, name, obj.label)
         return obj, sym
 
     def entry(self, name):
@@ -285,6 +286,8 @@ def check(archive, dso, arch, z3):
     image = archive.read_bytes()
     linked_image = dso.read_bytes()
     ar = Archive(image, arch)
+    wrong_index = Archive(extra_index_entry(image, SAVE), arch)
+    must_fail(lambda: wrong_index.definition(SAVE), f"archive index does not name only {SAVE} in its defining member")
     _, _, plain = plain_pinned(linked_image, arch, SET)
     if plain_pinned(image, arch, SET)[2] != plain:
         raise ValueError("signal-jump requires the same plain setjmp image in both artifacts")
@@ -295,8 +298,9 @@ def check(archive, dso, arch, z3):
         check_hash(arch, name, code)
         if ar_code != code:
             raise ValueError(f"linked {name} differs from the canonical archive span")
-        pos, _, target = BRANCHES[arch][name][0]
-        must_fail(lambda: linked(flip(linked_image, at + pos, 1), arch, name), f"does not resolve exactly to {target}")
+        for pos, _, target in BRANCHES[arch][name]:
+            must_fail(lambda: linked(flip(linked_image, at + pos, 1), arch, name),
+                      f"{name} branch at +{pos:#x} does not resolve exactly to {target}")
         if name == SAVE:
             if prove(arch, code, plain, z3) != ["unsat"] * 3:
                 raise ValueError("sigsetjmp continuation violates its contract")
@@ -310,7 +314,7 @@ def check(archive, dso, arch, z3):
                     raise ValueError(f"sigsetjmp control at +{off:#x}: expected {expected}, got {actual}")
                 must_fail(lambda: check_hash(arch, name, linked(flip(linked_image, at + off, bit), arch, name)[2]),
                           "canonical code changed")
-            print(f"{arch}: sigsetjmp branch/capture/resume UNSAT; four wrong versions SAT and artifact hash refused")
+            print(f"{arch}: sigsetjmp branch/capture/resume UNSAT; four wrong versions SAT; hash, extra index and all linked branch controls refused")
         else:
             print(f"{arch}: siglongjmp tail branch resolves to longjmp; wrong linked branch refused")
 

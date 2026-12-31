@@ -1,6 +1,6 @@
 //! Only erase proof statements and loop specifications recognized by the parser.
 use std::ops::Range;
-use verus_syn::{Block, Expr, ExprWhile, Stmt, UnOp, spanned::Spanned, visit};
+use verus_syn::{Block, Expr, ExprLoop, ExprWhile, Stmt, UnOp, spanned::Spanned, visit};
 
 #[derive(Default)]
 struct Erase {
@@ -14,6 +14,7 @@ impl<'ast> visit::Visit<'ast> for Erase {
         let is_proof = match node {
             Stmt::Expr(Expr::Unary(e), _) => self.verus && matches!(e.op, UnOp::Proof(_)),
             Stmt::Expr(Expr::Assert(_) | Expr::AssertForall(_), _) => self.verus,
+            Stmt::Local(l) => self.verus && (l.ghost.is_some() || l.tracked.is_some()),
             Stmt::Macro(m) if self.prusti => {
                 let path = &m.mac.path;
                 path.leading_colon.is_none()
@@ -34,23 +35,34 @@ impl<'ast> visit::Visit<'ast> for Erase {
     }
 
     fn visit_expr_while(&mut self, node: &'ast ExprWhile) {
-        let clauses = [
+        self.loop_clauses([
             node.invariant_except_break.as_ref().map(Spanned::span),
             node.invariant.as_ref().map(Spanned::span),
             node.invariant_ensures.as_ref().map(Spanned::span),
             node.ensures.as_ref().map(Spanned::span),
             node.decreases.as_ref().map(Spanned::span),
-        ];
-        if self.verus {
-            self.edits.extend(
-                clauses
-                    .into_iter()
-                    .flatten()
-                    .map(|clause| clause.byte_range()),
-            );
-        }
+        ]);
         visit::visit_expr(self, &node.cond);
         visit::visit_block(self, &node.body);
+    }
+
+    fn visit_expr_loop(&mut self, node: &'ast ExprLoop) {
+        self.loop_clauses([
+            node.invariant_except_break.as_ref().map(Spanned::span),
+            node.invariant.as_ref().map(Spanned::span),
+            node.invariant_ensures.as_ref().map(Spanned::span),
+            node.ensures.as_ref().map(Spanned::span),
+            node.decreases.as_ref().map(Spanned::span),
+        ]);
+        visit::visit_block(self, &node.body);
+    }
+}
+
+impl Erase {
+    fn loop_clauses(&mut self, clauses: [Option<proc_macro2::Span>; 5]) {
+        if self.verus {
+            self.edits.extend(clauses.into_iter().flatten().map(|c| c.byte_range()));
+        }
     }
 }
 
@@ -106,5 +118,7 @@ mod tests {
         let ordinary = "{ assert(ok); }";
         assert_eq!(extract(ordinary, false, true), ordinary);
         assert_ne!(extract(ordinary, false, true), "{  }");
+        let literal = "{let ghost g=0; let mut i=0; loop invariant i>=g, decreases n-i, {if i==n {break;} i+=1;}}";
+        assert_eq!(extract(literal, true, false), "{ let mut i=0; loop   {if i==n {break;} i+=1;}}");
     }
 }

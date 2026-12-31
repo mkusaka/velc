@@ -298,42 +298,40 @@ pub unsafe extern "C" fn __uselocale(p: *mut Locale) -> *mut Locale {
     if old.is_null() { global() } else { old }
 }
 
-// This is the exact x86_64 C lconv representation: ten pointer fields
-// followed by fourteen scalar chars and C layout tail padding.
+verus! {
+// Ten thin pointers, fourteen native chars and C tail padding.
 #[repr(C)]
-pub struct LConv {
-    p: [&'static u8; 10],
+struct LConv {
+    decimal_point: &'static [u8; 2],
+    empty: [&'static [u8; 1]; 9],
     flags: [c_char; 14],
+}
+
+spec fn posix_lconv(c: &LConv) -> bool {
+    &&& c.decimal_point@[0] == b'.' && c.decimal_point@[1] == 0
+    &&& forall |i: int| 0 <= i < 9 ==> #[trigger] c.empty@[i]@[0] == 0
+    &&& c.flags@ == C_POSIX_FLAGS@
+}
+
+exec static CCONV: LConv
+    ensures posix_lconv(&CCONV),
+{
+    LConv { decimal_point: &[b'.', 0], empty: [&[0]; 9], flags: C_POSIX_FLAGS }
+}
+
+/// The C caller may inspect but not modify the returned record or strings.
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+extern "C" fn localeconv() -> (r: &'static LConv)
+    ensures posix_lconv(r),
+{
+    &CCONV
+}
 }
 const _: () = assert!(core::mem::size_of::<LConv>() == 96);
 const _: () = assert!(core::mem::offset_of!(LConv, flags) == 80);
-/// The first byte of a constant string.
-const fn start(s: &'static CStr) -> &'static u8 {
-    let [first, ..] = s.to_bytes_with_nul() else {
-        panic!()
-    };
-    first
-}
+const _: () = assert!(core::mem::size_of::<&LConv>() == core::mem::size_of::<*const LConv>());
 const EMPTY: &CStr = c"";
-static CCONV: LConv = LConv {
-    p: [
-        start(c"."),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-        start(EMPTY),
-    ],
-    flags: C_POSIX_FLAGS,
-};
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn localeconv() -> *mut LConv {
-    (&raw const CCONV).cast_mut()
-}
 
 const TIME: [&CStr; 50] = [
     c"Sun",

@@ -31,7 +31,6 @@ __errno_location	crates/velc-strtod/src/lib.rs
 __errno_location	crates/velc-textdomain/src/standalone.rs
 __errno_location	crates/velc-thread_meta/src/nice.rs
 __errno_location	crates/velc-thread_meta/src/standalone.rs
-__errno_location	crates/velc-timezone/src/standalone.rs
 __errno_location	crates/velc-tmpfile/src/standalone.rs
 __errno_location	crates/velc-vector/src/vector.rs
 __errno_location	crates/velc-xattr/src/standalone.rs

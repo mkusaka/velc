@@ -36,8 +36,8 @@ and thread-sync objects on both CPUs (83 s x86-64, 242 s AArch64 for both builds
 On a suffix where the call is still pending and no acquisition bypasses it,
 assume weak fairness of release, owed wake, retries by woken contenders,
 and the named call's acquisition while the lock stays free with no sleepers.
-The latter condition can be lost at every release under continued competition;
-weak fairness is not a guarantee in that case. The theorem concerns admission
+A competing acquisition can cut each free interval short. Weak fairness
+is not a guarantee in that case. The theorem concerns admission
 at the acquiring atomic operation, not arbitrary code using the returned key.
 Bypasses must eventually stop, but no numeric bound is imposed on their
 number, execution length or thread count.

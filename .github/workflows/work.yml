@@ -1,6 +1,7 @@
 # One part of the checks, for work in progress on a branch work/NAME, which ci.yml
 # leaves alone:
 #   gh workflow run work.yml --ref work/NAME -f arch=both -f task=verify -f names='wait lock'
+#   gh workflow run work.yml --ref work/NAME -f arch=aarch64 -f task=herd
 # tools/lab/work.sh describes the tasks. The tools come from a cache that ci.yml
 # writes on main; without it they are built. This is no evidence for a release:
 # ci.yml runs everything, with tools it made itself, before a change goes to main.
@@ -19,7 +20,7 @@ on:
       task:
         description: What to do
         type: choice
-        options: [verify, mutants, bounded, orders, contracts, liveness, asm, suites, script, command]
+        options: [verify, mutants, bounded, orders, shuttle, contracts, liveness, herd, asm, suites, script, command]
         default: verify
       names:
         description: Units, harnesses, tests, groups or the command; nothing means all
@@ -35,19 +36,20 @@ jobs:
   request:
     permissions:
       contents: read
-    if: github.event_name == 'push' && !github.event.deleted
+    if: (github.event_name == 'push' && !github.event.deleted) || inputs.task == 'herd'
     # Work for one target must not wait for the machines of the other one.
-    runs-on: ${{ startsWith(github.event.head_commit.message, 'aarch64') && (vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm') || vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ (startsWith(github.event.head_commit.message, 'aarch64') || inputs.arch == 'aarch64') && (vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm') || vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
       arch: ${{ steps.parse.outputs.arch }}
       task: ${{ steps.parse.outputs.task }}
       names: ${{ steps.parse.outputs.names }}
       parts: ${{ steps.parse.outputs.parts }}
+      arm-litmus-id: ${{ steps.arm-litmus-upload.outcome == 'success' && steps.arm-litmus-upload.outputs.artifact-id || '' }}
     steps:
       - id: parse
         env:
-          MESSAGE: ${{ github.event.head_commit.message }}
+          MESSAGE: ${{ github.event.head_commit.message || format('{0} herd 1', inputs.arch) }}
         shell: python
         run: |
           import json, os, re
@@ -56,8 +58,10 @@ jobs:
               raise SystemExit('text before the target')
           tasks = {'verify', 'mutants', 'suites', 'asm'}
           if arch == 'aarch64':
-              tasks.update(('bounded', 'orders', 'contracts', 'liveness'))
-          elif arch != 'x86_64':
+              tasks.update(('bounded', 'orders', 'shuttle', 'contracts', 'liveness', 'herd'))
+          elif arch == 'x86_64':
+              tasks.add('herd')
+          else:
               raise SystemExit('unknown target')
           if task not in tasks or parts not in (('1', '2', '3', '4') if task == 'mutants' else ('1',)):
               raise SystemExit('unknown task or split')
@@ -68,11 +72,60 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('arch=' + arch, 'task=' + task, 'names=' + ' '.join(names),
                     'parts=' + json.dumps([f'{i}/{parts}' for i in range(int(parts))]), sep='\n', file=out)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'herd'
+        with:
+          persist-credentials: false
+      - name: Extract the Arm litmus fragments
+        if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'herd'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          verus=$(tools/aarch64/verus.sh "$RUNNER_TEMP/verus")
+          /usr/bin/time -p python3 tools/aarch64/build.py --verus "$verus" --out "$RUNNER_TEMP/herd-objs" --jobs 4 sem thread_sync_extra
+          /usr/bin/time -p python3 verification/weak/herd.py --objects "$RUNNER_TEMP/herd-objs" --emit-dir "$RUNNER_TEMP/herd-fragments"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: arm-litmus-upload
+        if: steps.parse.outputs.arch == 'aarch64' && steps.parse.outputs.task == 'herd'
+        with:
+          name: arm-litmus-fragments-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 3
+          path: ${{ runner.temp }}/herd-fragments
+  herd:
+    needs: request
+    if: needs.request.outputs.task == 'herd'
+    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a successful native fragment upload
+        if: needs.request.outputs.arch == 'aarch64'
+        env:
+          ARTIFACT_ID: ${{ needs.request.outputs.arm-litmus-id }}
+        run: test -n "$ARTIFACT_ID" || { echo 'missing Arm litmus fragments' >&2; exit 1; }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.request.outputs.arch == 'aarch64'
+        with:
+          artifact-ids: ${{ needs.request.outputs.arm-litmus-id }}
+          path: ${{ runner.temp }}/herd-fragments
+      - name: Check Arm litmus tests
+        env:
+          ARCH: ${{ needs.request.outputs.arch }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends ocaml ocaml-dune menhir libmenhir-ocaml-dev libzarith-ocaml-dev liblogs-ocaml-dev
+          args=()
+          if [[ $ARCH == aarch64 ]]; then args=(--fragment-dir "$RUNNER_TEMP/herd-fragments"); fi
+          bash verification/weak/herd.sh "$RUNNER_TEMP/herd" "${args[@]}"
   aarch64:
     permissions:
       contents: read
     needs: request
-    if: ${{ !cancelled() && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
+    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'aarch64' || inputs.arch == 'aarch64' || inputs.arch == 'both') }}
     name: aarch64 ${{ matrix.part }}
     # As for x86-64. Compare speed only between runs of one kind of machine.
     runs-on: ${{ vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm' }}
@@ -149,7 +202,7 @@ jobs:
     permissions:
       contents: read
     needs: request
-    if: ${{ !cancelled() && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
+    if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
     name: x86_64 ${{ matrix.part }}
     # The variable names a machine outside the shared job limit; without it GitHub's own is used.
     runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}

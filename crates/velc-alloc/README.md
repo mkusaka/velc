@@ -60,10 +60,13 @@ exists at run time.
   block as before, with its header and bytes.
 - `calloc` gives zeros, also in a slot or a mapping that was used before.
 
-Not proven: the lock proves that it has one owner, but does not give the right
-to the state behind it, so `open` in `guarded.rs` states that, for who has the key of the lock; the same holds for the two
-places that hand a mapping or a class to another thread (`Drawer`, `Berth`), of
-which `verification/orders.py` searches the orders. The entries for `malloc`, `free`, `realloc` and `malloc_usable_size` are
+`guarded.rs` checks the class-state handoff. The owner's key carries the slot
+that may check out the cell right, and the right must be returned before unlock.
+A raw bridge still constructs the Rust reference from the right and records its
+final contents when the reference ends. The lock's verified release/acquire
+steps pass the slot to the next owner. The independent places that hand a
+mapping or a class to another thread (`Drawer`, `Berth`) remain trusted;
+`verification/orders.py` searches their orders. The entries for `malloc`, `free`, `realloc` and `malloc_usable_size` are
 checked with erased arguments: `realloc` updates the caller's block on success
 and leaves it alone on failure; the size query only borrows it. The walk over
 all locks for fork and the other entries are ordinary Rust. They test for
