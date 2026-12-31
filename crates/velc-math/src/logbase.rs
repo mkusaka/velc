@@ -16,7 +16,7 @@ use core::arch::asm;
 use vstd::prelude::*;
 verus! {
 #[cfg(target_arch = "aarch64")]
-const LOG2_GRID: i64 = 1 << 42;
+const LOG2_GRID: i64 = 4_398_046_511_104; // 2^42
 
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
@@ -25,6 +25,7 @@ fn log2_center_units(k: i64, logc: i64) -> (units: i64)
     ensures units as int == (k as int) * (LOG2_GRID as int) + logc as int,
         -0x20_0000_0000_0000 < units < 0x20_0000_0000_0000, units != 0,
 {
+    assert(LOG2_GRID == 4_398_046_511_104);
     let whole = k * LOG2_GRID;
     whole + logc
 }
