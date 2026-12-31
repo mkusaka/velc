@@ -1,7 +1,7 @@
 name: second-proof-stage
 on:
   push:
-    branches: ['work/pv-second-decoder', 'work/pv-second-readers-stage*', 'work/pv-second-lean-readers-stage*', 'work/pv-second-scanners-stage*']
+    branches: ['work/pv-second-decoder', 'work/pv-second-readers-stage*', 'work/pv-second-lean-readers-stage*', 'work/pv-second-scanners-stage*', 'work/pv-second-decoder-fields-stage*']
     paths:
       - 'crates/velc-mb/src/**'
       - 'crates/velc-net_unit/src/wire*.rs'
@@ -25,6 +25,7 @@ jobs:
     with:
       scope: >-
         ${{ github.ref_name == 'work/pv-second-decoder' && 'decode'
+        || startsWith(github.ref_name, 'work/pv-second-decoder-fields-stage') && 'mb-resume-fields'
         || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-dns-sections') && 'lean-readers-dns-sections'
         || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-mb-resume') && 'lean-readers-mb-resume'
         || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage') && 'lean-readers'

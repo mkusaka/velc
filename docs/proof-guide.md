@@ -33,6 +33,10 @@ their controls and costs.
 | Shuttle | Can longer or larger sampled schedules break protocol logic under sequential consistency? | [`orders.py --shuttle`](../verification/orders.py): scenarios with up to eight threads over the functions extracted as for loom, random and PCT schedules at a fixed seed; samples only, no weak memory ([0060](decisions/0060-shuttle-orders.md)) | [Full workflow](../.github/workflows/ci.yml), on AArch64 with the proofs |
 | Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)). [`vacuity-pthread.py`](../verification/vacuity-pthread.py): 41 pthread attribute entries, each with a concrete witness ([0052](decisions/0052-pthread-vacuity.md)) | On demand |
 
+The elective `mb-resume-fields` scope checks the whole saved continuation
+state on the packer's domain, not just its payload or the raw C conversion
+entry ([decision](decisions/pending-decoder-continuation-state.md)).
+
 The following are still trial questions, not checks of this tree. When a trial
 lands, move its row up with a checked-in entry point, scope, negative control
 and cost. Prefer an upstream release pinned with a checked digest; read
