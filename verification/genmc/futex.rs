@@ -27,7 +27,14 @@ static SLOTS: [Slot; MAX_THREADS] = [const {
 
 unsafe extern "C" {
     fn __VERIFIER_thread_self() -> i64;
+    #[cfg(not(genmc_imm))]
     fn __VERIFIER_cond_wait(result: *mut i32, attr: *const core::ffi::c_void) -> i32;
+    #[cfg(genmc_imm)]
+    fn __VERIFIER_loop_begin();
+    #[cfg(genmc_imm)]
+    fn __VERIFIER_spin_start();
+    #[cfg(genmc_imm)]
+    fn __VERIFIER_assume_internal(condition: bool, kind: u8);
 }
 
 pub fn tid() -> u32 {
@@ -118,13 +125,25 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
                 }
             }
         }
-        // RC11 uses the hook's blocking annotation; IMM may return the queued value.
-        loop {
-            let result = unsafe { __VERIFIER_cond_wait(slot.result.as_ptr(), core::ptr::null()) };
-            if result != QUEUED {
-                return result - WOKEN;
-            }
-        }
+        return await_result(&slot.result) - WOKEN;
+    }
+}
+
+#[cfg(not(genmc_imm))]
+fn await_result(result: &AtomicI32) -> i32 {
+    unsafe { __VERIFIER_cond_wait(result.as_ptr(), core::ptr::null()) }
+}
+
+#[cfg(genmc_imm)]
+fn await_result(result: &AtomicI32) -> i32 {
+    // IMM did not block on the annotation attached to cond_wait's read.
+    const GENMC_ASSUME_SPINLOOP: u8 = 2;
+    unsafe {
+        __VERIFIER_loop_begin();
+        __VERIFIER_spin_start();
+        let value = result.load(Relaxed);
+        __VERIFIER_assume_internal(value != QUEUED, GENMC_ASSUME_SPINLOOP);
+        value
     }
 }
 

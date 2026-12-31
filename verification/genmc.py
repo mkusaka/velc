@@ -146,10 +146,12 @@ def llvm19(text):
     return re.sub(r"\bmemory\([^()]*\btarget_mem:[^()]*\)\s*", "", text)
 
 
-def build(tree, case, plan, wrong, verus, out):
+def build(tree, case, plan, wrong, verus, out, model):
     flavor = "wrong" if wrong else str(plan)
     file = out / f"{case}-{flavor}.ll"
     flags = ["--cfg", "genmc_bad_queue"] if wrong and case == "futex" else []
+    if model == "imm":
+        flags += ["--cfg", "genmc_imm"]
     subprocess.run(["rustc", "--edition=2024", "--crate-type=lib", "--crate-name=velc_genmc", "--emit=llvm-ir",
                     f"-Copt-level={1 if case == 'barrier' else 2}", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
                     "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
@@ -187,6 +189,8 @@ def main():
     base = ["docker", "run", "--rm", "--network=none", "--platform", "linux/amd64",
             "-v", f"{out}:/probe:ro", "-w", "/probe", IMAGE, "timeout", "100s", "genmc"]
     models = args.model or (MODELS if args.compat else ("rc11",))
+    if not args.compat and len(models) != 1:
+        cli.error("build shipped IR for one model at a time")
     work = []
     for mode in models:
         for name, flag, violation in (("cas-match", "CAS_MATCH", "matching CAS must succeed"),
@@ -210,7 +214,7 @@ def main():
                 if wrong:
                     target = out / ("wrong-" + case)
                     inputs(target, MUTANTS.get(case))
-                name = build(target, case, plan, wrong, verus, out)
+                name = build(target, case, plan, wrong, verus, out, models[0])
             if "imm" in models and not re.search(r'^target triple = "aarch64-[^"]*linux-gnu"$',
                                                   (out / name).read_text(), re.M):
                 raise SystemExit(f"{name}: shipped IMM expects AArch64 Linux GNU LLVM IR")
@@ -220,6 +224,9 @@ def main():
             # The barrier with eight retries timed out under IMM.
             unroll = 4 if case == "barrier" and not args.long else 8
             options = ["-check-liveness", f"-unroll={unroll}"]
+            if case == "sem":
+                # A failed CAS can retry rather than block even on the newest value.
+                options += ["-disable-spin-assume"]
             if case == "cond":
                 options += ["-disable-function-inliner", "-disable-loop-jump-threading",
                             "-disable-load-annotation", "-disable-assume-propagation"]
