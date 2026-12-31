@@ -1,4 +1,6 @@
-# Prove DNS section traversal and the resumed decoder payload
+# 0092: Prove DNS section traversal and the resumed decoder payload
+
+**2026-12-31 · Adopted**
 
 Keep the routine job unchanged; add elective Aeneas/Lean checks of two
 more properties over the shipped Rust. The source exporter, pinned

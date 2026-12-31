@@ -1,4 +1,6 @@
-# Independent contracts for more scanner paths
+# 0091: Independent contracts for more scanner paths
+
+**2026-12-31 · Adopted**
 
 Add a manual scope for three Prusti checks and one Aeneas/Lean check. The
 routine checks are unchanged. No proof input or prover is a release input.
