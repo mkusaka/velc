@@ -33,7 +33,7 @@ static void mounts(void) { FILE *f = setmntent("/dev/null", "r"); if (f) { struc
 static void requests(void) { char b[4]; int fd = open("/dev/null", O_RDONLY); struct aiocb a = {.aio_fildes = fd, .aio_buf = b, .aio_nbytes = 4}; if (!aio_read(&a)) { const struct aiocb *l[] = {&a}; while (aio_error(&a) == EINPROGRESS) aio_suspend(l, 1, 0); } close(fd); }
 static void prepare(void) { pthread_atfork(0, 0, 0); }
 static void (*const list[])(void) = {zone, text, streams, numbers, semaphores, handlers, logs, memory, keys, locales, threads, mounts, requests};
-static const char *const names[] = {"zone", "text", "streams", "numbers", "semaphores", "handlers", "logs", "memory", "keys", "locales", "threads", "mounts", "requests"};
+static const char *const names[] = {"zone", "text", "streams", "numbers", "semaphores", "handlers", "logs", "memory", "keys", "locales", "threads", "mounts", "requests", "clear", "start"};
 #define N (sizeof list / sizeof *list)
 
 static void *hammer(void *p) { while (!stop) list[(size_t)p](); return 0; }
@@ -41,7 +41,7 @@ static void clear(void) { char n[32]; snprintf(n, 32, "/gapsem%d", getpid()); se
 
 int main(void)
 {
-	int *at = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0), lost[N] = {0};
+	int *at = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0), lost[N + 2] = {0};
 	int null = open("/dev/null", O_WRONLY); dup2(null, 2);
 	alarm(100); prepare();
 	/* One subject at a time, so that its lock is held for much of the time. */
@@ -52,22 +52,23 @@ int main(void)
 		struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); int rounds = 0;
 		for (; rounds < (k < N ? 300 : 600); rounds++) {
 			clock_gettime(CLOCK_MONOTONIC, &b); if (b.tv_sec - a.tv_sec > (k < N ? 2 : 8) && rounds > 5) break;
-			pid_t pid = fork();
+			*at = N + 1; pid_t pid = fork();
 			if (!pid) {
 				signal(SIGALRM, SIG_DFL); alarm(3);
-				if (k < N) for (int i = 0; i < 3; i++) list[k]();
+				if (k < N) { *at = k; for (int i = 0; i < 3; i++) list[k](); }
 				else for (size_t i = 0; i < N; i++) { *at = i; list[i](); }
-				clear(); _exit(0);
+				*at = N; clear(); _exit(0);
 			}
-			if (pid < 0) { bad++; continue; }
-			int st; waitpid(pid, &st, 0);
-			if (WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) { if (k == N) lost[*at]++; if (++hung > 2) break; } else if (st) bad++;
+			/* These lines come with a failure only, before the summary that counts it. */
+			if (pid < 0) { bad++; printf("fork: errno %d\n", errno); continue; }
+			int st; if (waitpid(pid, &st, 0) != pid) { bad++; printf("waitpid: errno %d\n", errno); continue; }
+			if (WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) { if (k == N) lost[*at]++; if (++hung > 2) break; } else if (st) { bad++; printf("child: signal %d exit %d in %s\n", WTERMSIG(st), WEXITSTATUS(st), names[*at]); }
 			if (k == N) for (size_t i = 0; i < N; i++) list[i]();
 		}
 		stop = 1; for (int i = 0; i < count; i++) pthread_join(t[i], 0);
 		printf("%s: hung %d failed %d enough %d\n", k < N ? names[k] : "all", hung, bad, rounds > 5 || hung > 2); fflush(stdout);
 	}
-	for (size_t i = 0; i < N; i++) if (lost[i]) printf("hung in %s\n", names[i]);
+	for (size_t i = 0; i < N + 2; i++) if (lost[i]) printf("hung in %s\n", names[i]);
 	clear();
 	return 0;
 }

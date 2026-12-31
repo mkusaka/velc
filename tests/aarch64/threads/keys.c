@@ -2,12 +2,14 @@
  * code creates, sets and deletes them, reuse of a key, other threads, values that
  * no function gets, fork while other threads create keys, values that a delete
  * makes null in every thread, a key that is not in use, handlers that fork while
- * the interrupted code deletes keys, and setuid meanwhile. */
+ * the interrupted code deletes keys, setuid meanwhile, and threads without values
+ * that end while others create keys. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <threads.h>
@@ -185,6 +187,28 @@ static void identities(void) {
 	pthread_join(t[1], 0);
 	printf("setuid failed=%d\n", bad);
 }
+static void *brief(void *arg) { return arg; }
+/* A thread without values has nothing to do with the keys at its end. If it waited for
+ * their lock, new threads would come faster than old ones go, until none can be made. */
+static void leaving(void) {
+	pthread_t t[2], u;
+	pthread_attr_t detached;
+	struct stat tasks;
+	int most = 0, failed = 0;
+	stop = 0;
+	pthread_attr_init(&detached);
+	pthread_attr_setdetachstate(&detached, PTHREAD_CREATE_DETACHED);
+	pthread_create(t, 0, maker, 0);
+	pthread_create(t + 1, 0, maker, 0);
+	for (int i = 0; i < 20000 && most < 3000 && !failed; i++) {
+		failed = pthread_create(&u, &detached, brief, 0) != 0;
+		if (i % 50 == 0 && !stat("/proc/self/task", &tasks) && (int)tasks.st_nlink > most) most = tasks.st_nlink;
+	}
+	__atomic_store_n(&stop, 1, __ATOMIC_SEQ_CST);
+	pthread_join(t[0], 0);
+	pthread_join(t[1], 0);
+	printf("threads that end: counted %d piled up %d failed %d\n", most > 0, most >= 3000, failed);
+}
 int main(void) {
 	pthread_key_t k, all[200];
 	int n = 0, stale = 0, bad = 0;
@@ -239,6 +263,7 @@ int main(void) {
 	unused();
 	fflush(stdout);
 	identities();
+	leaving();
 	fflush(stdout);
 	handler_forks();
 	while (!pthread_key_create(all + n, 0)) n++;
