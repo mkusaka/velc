@@ -1312,6 +1312,8 @@ crates/velc-timezone/src/standalone.rs:alpha	fuzz	tests/fuzz tz	ok	aarch64 2/2 r
 crates/velc-timezone/src/standalone.rs:alpha	fuzz	tests/fuzz tzif	ok	aarch64 2/2 regions
 crates/velc-timezone/src/standalone.rs:answer	fuzz	tests/fuzz tz	ok	aarch64 3/3 regions
 crates/velc-timezone/src/standalone.rs:answer	fuzz	tests/fuzz tzif	ok	aarch64 3/3 regions
+crates/velc-timezone/src/standalone.rs:commit_time	fuzz	tests/fuzz tz	ok	aarch64 1/2 regions
+crates/velc-timezone/src/standalone.rs:commit_time	fuzz	tests/fuzz tzif	ok	aarch64 1/2 regions
 crates/velc-timezone/src/standalone.rs:compat_weekday	fuzz	tests/fuzz tz	ok	aarch64 3/3 regions
 crates/velc-timezone/src/standalone.rs:compat_weekday	fuzz	tests/fuzz tzif	ok	aarch64 3/3 regions
 crates/velc-timezone/src/standalone.rs:convert	fuzz	tests/fuzz tz	ok	aarch64 2/3 regions
@@ -1328,8 +1330,8 @@ crates/velc-timezone/src/standalone.rs:find_file	fuzz	tests/fuzz tz	ok	aarch64 3
 crates/velc-timezone/src/standalone.rs:find_file	fuzz	tests/fuzz tzif	ok	aarch64 1/6 regions
 crates/velc-timezone/src/standalone.rs:floor_pair	fuzz	tests/fuzz tz	ok	aarch64 3/4 regions
 crates/velc-timezone/src/standalone.rs:floor_pair	fuzz	tests/fuzz tzif	ok	aarch64 3/4 regions
-crates/velc-timezone/src/standalone.rs:follow	fuzz	tests/fuzz tz	ok	aarch64 12/15 regions
-crates/velc-timezone/src/standalone.rs:follow	fuzz	tests/fuzz tzif	ok	aarch64 10/15 regions
+crates/velc-timezone/src/standalone.rs:follow	fuzz	tests/fuzz tz	ok	aarch64 9/11 regions
+crates/velc-timezone/src/standalone.rs:follow	fuzz	tests/fuzz tzif	ok	aarch64 9/11 regions
 crates/velc-timezone/src/standalone.rs:from_file	fuzz	tests/fuzz tz	ok	aarch64 8/16 regions
 crates/velc-timezone/src/standalone.rs:from_file	fuzz	tests/fuzz tzif	ok	aarch64 8/16 regions
 crates/velc-timezone/src/standalone.rs:from_rule	fuzz	tests/fuzz tz	ok	aarch64 3/3 regions
@@ -1367,6 +1369,8 @@ crates/velc-timezone/src/standalone.rs:public_names	fuzz	tests/fuzz tz	ok	aarch6
 crates/velc-timezone/src/standalone.rs:public_names	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:read_file	fuzz	tests/fuzz tz	ok	aarch64 8/16 regions
 crates/velc-timezone/src/standalone.rs:read_file	fuzz	tests/fuzz tzif	ok	aarch64 12/16 regions
+crates/velc-timezone/src/standalone.rs:refresh_text	fuzz	tests/fuzz tz	ok	aarch64 6/7 regions
+crates/velc-timezone/src/standalone.rs:refresh_text	fuzz	tests/fuzz tzif	ok	aarch64 3/7 regions
 crates/velc-timezone/src/standalone.rs:resolve	fuzz	tests/fuzz tz	ok	aarch64 2/2 regions
 crates/velc-timezone/src/standalone.rs:resolve	fuzz	tests/fuzz tzif	ok	aarch64 2/2 regions
 crates/velc-timezone/src/standalone.rs:rule_local	fuzz	tests/fuzz tz	ok	aarch64 6/6 regions
@@ -1379,8 +1383,6 @@ crates/velc-timezone/src/standalone.rs:same_tz	fuzz	tests/fuzz tz	ok	aarch64 3/4
 crates/velc-timezone/src/standalone.rs:same_tz	fuzz	tests/fuzz tzif	ok	aarch64 3/4 regions
 crates/velc-timezone/src/standalone.rs:selected	fuzz	tests/fuzz tz	ok	aarch64 8/8 regions
 crates/velc-timezone/src/standalone.rs:selected	fuzz	tests/fuzz tzif	ok	aarch64 8/8 regions
-crates/velc-timezone/src/standalone.rs:set_errno	fuzz	tests/fuzz tz	ok	aarch64 1/1 regions
-crates/velc-timezone/src/standalone.rs:set_errno	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:size_of_file	fuzz	tests/fuzz tz	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:size_of_file	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:skip	fuzz	tests/fuzz tz	ok	aarch64 2/2 regions
