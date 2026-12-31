@@ -674,7 +674,7 @@ fn scale_five<const W: usize>(a: &mut Big<W>, mut power: i64) {
 }
 
 #[inline(always)]
-fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) {
+fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) {
     let negative = a.negative;
     if a.n.n == 0 {
         return (Result80::from_parts(0, 0, negative), 0, 0);
@@ -684,17 +684,17 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
         .scale
         .saturating_add(4 * a.digits as i64)
         .saturating_sub(32);
-    let early_under = if a.hex {
+    let early_under = if hex {
         hscale < i64::from(QMIN) - 128
     } else {
         dpos < i64::from(QMIN) - 128
     };
-    let early_over = if a.hex {
+    let early_over = if hex {
         hscale > i64::from(-QMIN)
     } else {
         dpos > i64::from(-QMIN / 2)
     };
-    if MUSL_COMPAT && a.hex {
+    if MUSL_COMPAT && hex {
         #[cfg(not(velc_fp_exact_ieee))]
         if a.hex_early && early_under && masked_hex80_x87_precision() {
             // The nonzero guard above precedes the lexical cutoff, as in
@@ -710,7 +710,7 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
         }
         return reference_hex(a, mode, early_under, early_over);
     }
-    if !a.hex
+    if !hex
         && (dpos > 4934
             || if MUSL_COMPAT {
                 early_under
@@ -726,7 +726,7 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
             false,
         );
     }
-    if a.hex {
+    if hex {
         let e = a.scale.saturating_add(i64::from(a.n.bits()) - 1);
         if e > i64::from(EMAX) || e < i64::from(QMIN - 2) {
             return far(
@@ -743,7 +743,7 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
         }
     }
     let mut d = Big::zero();
-    if !a.hex && a.scale > 0 {
+    if !hex && a.scale > 0 {
         let checked = if W >= 16 && W <= (i32::MAX as usize / 64) {
             compact_scale_numerator(&mut a.n.d, a.n.n, a.digits, a.scale)
         } else {
@@ -755,11 +755,11 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
             scale_five(&mut a.n, a.scale);
         }
     }
-    if !a.hex && W >= 16 && (-240..=240).contains(&a.scale) {
+    if !hex && W >= 16 && (-240..=240).contains(&a.scale) {
         d.n = compact_pow5(&mut d.d, a.scale);
     } else {
         d.append(1, 1);
-        if !a.hex && a.scale < 0 {
+        if !hex && a.scale < 0 {
             scale_five(&mut d, -a.scale);
         }
     }
@@ -770,7 +770,7 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
     let floor = a.n.ratio_floor(&d);
     let e = floor + a.scale as i32;
     if e > EMAX {
-        return far(negative, true, mode, early_over, a.hex);
+        return far(negative, true, mode, early_over, hex);
     }
     let mut enc = e.max(EMIN);
     let quant = enc - 63;
@@ -792,10 +792,10 @@ fn numeric80<const W: usize>(a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) 
         enc += 1;
     }
     if enc > EMAX {
-        return far(negative, true, mode, early_over, a.hex);
+        return far(negative, true, mode, early_over, hex);
     }
     let exp = exponent80(q, enc);
-    let err = if exp == 0 && inexact && (!MUSL_COMPAT || !a.hex || q == 0) {
+    let err = if exp == 0 && inexact && (!MUSL_COMPAT || !hex || q == 0) {
         34
     } else {
         0
@@ -897,7 +897,7 @@ fn convert80_compact(
     if !compact_ok(a.hex, a.scale) {
         return None;
     }
-    let (r, e, f) = numeric80(a, rounding());
+    let (r, e, f) = numeric80(a.hex, a, rounding());
     Some((r, e, a.end, f))
 }
 
@@ -915,9 +915,10 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
         Ok(a) => a,
         Err(done) => return done,
     };
-    // Only hexadecimal coefficients use the limb path at this width.
-    let (r, e, f) = if a.hex {
-        numeric80(a, rounding())
+    // Carry the radix past the x87 control-word read so the decimal limb path folds away.
+    let hex = a.hex;
+    let (r, e, f) = if hex {
+        numeric80(hex, a, rounding())
     } else if a.digits == 0 {
         (Result80::from_parts(0, 0, a.negative), 0, 0)
     } else {
