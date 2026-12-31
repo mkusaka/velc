@@ -19,7 +19,7 @@ inductive ReadsNumber (s : Slice U8) : Nat → Nat → Nat → Nat → Prop wher
 theorem ascii_digit (b : U8) : digit b ⦃ r => r = true ↔ IsDigit b ⦄ := by
   unfold digit core.ops.range.RangeInclusive.new core.ops.range.RangeInclusive.contains
   simp [IsDigit, core.cmp.impls.PartialOrdU8.le]
-  split <;> simp_all <;> scalar_tac
+  split <;> simp_all
 
 def NumberStep (s : Slice U8) (p : Usize) (v : U64) :
     ControlFlow (Usize × U64) (Usize × U64) → Prop

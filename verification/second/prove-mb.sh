@@ -185,7 +185,7 @@ case $scope in
         wrong decimal_small_body 'if next>16777216' 'if next>16777217' '#[prusti_contracts::ensures(match result { Some((value, end))'
         ;;
     scanf-set)
-        wrong scanf_set_body 'if c==93 {return Some(set);}' 'if c==94 {return Some(set);}' '#[prusti_contracts::ensures(match result {'
+        wrong scanf_set_body 'if c==93 {return Some(set);}' 'if c==94 {return Some(set);}' 'body_invariant!(forall(|j: usize| search(' 'loop invariant'
         ;;
     scanf-spec)
         wrong scanf_plain_body "code=if code==b'S' {b's'} else {b'c'};" "code=if code==b'S' {b'c'} else {b's'};" '#[prusti_contracts::ensures(plain(old(f.peek()))'
