@@ -538,9 +538,12 @@ of live arguments are premises, as are ownership and availability of stack
 space and the helper ABI. Kernel and helper effects are not modeled. Wrong
 clone number, child displacement and (AArch64) TLS offset give SAT and fail
 the canonical hash. The archive relocation must name a unique executable
-child helper in its indexed member; a missing helper fails even with the
-original relocation and bytes. A wrong archive addend or linked call target
-must also be refused before the relocation field is masked.
+child helper in its indexed member. When the helper is in another member,
+the relocation must use a strong undefined reference so the linker pulls
+that member; the definition itself may be weak. A missing definition or a
+weak cross-member reference fails without changing instruction bytes. A
+wrong archive addend or linked call target is refused before the relocation
+field is masked.
 
 ## Detached thread unmap and exit
 

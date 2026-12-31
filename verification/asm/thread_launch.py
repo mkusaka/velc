@@ -22,6 +22,12 @@ def signed(n, width):
     return (n ^ (1 << (width-1))) - (1 << (width-1))
 
 
+def symbol_record(blob, origin, index):
+    _, _, _, _, _, _, shoff, _, _, _, _, stride, count, _ = struct.unpack_from(HEADER, blob)
+    table, = [h for i in range(count) if (h := struct.unpack_from(SECTION, blob, shoff+i*stride))[1] == 2]
+    return origin + table[4] + index*struct.calcsize(SYMBOL)
+
+
 def archive(image, arch):
     rows, index = members(image, with_offsets=True)
     hits = {NAME: [], HELPER: []}
@@ -47,20 +53,24 @@ def archive(image, arch):
         if len(found) != 1:
             raise ValueError(f"expected one archive definition of {name}, found {len(found)}")
         require_index(index, name, found[0][0].label)
-    (obj, s, _, _, _), = hits[NAME]
+    (obj, s, blob, origin, _), = hits[NAME]
+    (helper, _, helper_blob, helper_origin, helper_index), = hits[HELPER]
     section = obj.sections[s.shndx]
     fixes = []
+    ref_info = None
     for at, i, kind, addend in obj.relocations[s.shndx]:
         if s.value-15 <= at < s.value+s.size:
             ref = obj.symbols[i]
+            if ref.name == HELPER and obj is not helper:
+                # A weak undefined reference does not extract another archive member.
+                if ref.bind != 1 or ref.shndx:
+                    raise ValueError("out-of-member pthread launch helper needs a strong undefined reference")
+                ref_info = symbol_record(blob, origin, i) + 4
             if ref.bind not in (1, 2):
                 raise ValueError("pthread launch relocation must name a global or weak symbol")
             fixes.append((at-s.value, kind, ref.name, addend))
-    (_, _, blob, origin, sym_index), = hits[HELPER]
-    _, _, _, _, _, _, shoff, _, _, _, _, stride, count, _ = struct.unpack_from(HEADER, blob)
-    table, = [h for i in range(count) if (h := struct.unpack_from(SECTION, blob, shoff+i*stride))[1] == 2]
-    helper_shndx = origin + table[4] + sym_index*struct.calcsize(SYMBOL) + 6
-    return obj.label, section.data[s.value:s.value+s.size], fixes, helper_shndx
+    helper_shndx = symbol_record(helper_blob, helper_origin, helper_index) + 6
+    return obj.label, section.data[s.value:s.value+s.size], fixes, helper_shndx, ref_info
 
 
 def canonical(arch, code, *, fixes=None, base=None, helper=None):
@@ -146,10 +156,14 @@ def pin(arch, code):
 def check(path, arch, z3):
     image = path.read_bytes()
     if image.startswith(b"!<arch>\n"):
-        member, code, fixes, helper_shndx = archive(image, arch)
+        member, code, fixes, helper_shndx, ref_info = archive(image, arch)
         clean = canonical(arch, code, fixes=fixes)
         missing = image[:helper_shndx] + bytes(2) + image[helper_shndx+2:]
         must_fail(lambda: archive(missing, arch), f"expected one archive definition of {HELPER}, found 0")
+        if ref_info is not None:
+            # Change only the binding nibble of the actual undefined reference.
+            weak = flip(image, ref_info, 0x30)  # STB_GLOBAL (1) -> STB_WEAK (2)
+            must_fail(lambda: archive(weak, arch), "out-of-member pthread launch helper needs a strong undefined reference")
         at, kind, sym, addend = fixes[0]
         must_fail(lambda: canonical(arch, code, fixes=[(at, kind, sym, addend+1)]), "wrong pthread launch archive relocation")
     else:
@@ -170,7 +184,8 @@ def check(path, arch, z3):
         must_fail(lambda: pin(arch, wrong), "pthread launch canonical hash changed")
     tested = "syscall and branch" if arch == "x86_64" else "syscall, branch and TLS offset"
     print(f"{arch} {path.name}({member}): pthread launch UNSAT; wrong {tested} SAT; hash and call controls refused" +
-          ("; missing archive helper refused" if member != "ELF" else ""))
+          ("; missing archive helper refused" if member != "ELF" else "") +
+          ("; weak archive reference refused" if member != "ELF" and ref_info is not None else ""))
 
 
 def main():
