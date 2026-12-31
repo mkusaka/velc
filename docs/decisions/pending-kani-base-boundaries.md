@@ -20,6 +20,11 @@ prefixes, the unused tail, provenance or the lifetime of an old block
 after native realloc. A modeled slot says nothing about interposition,
 real thread lifetimes or how the kernel maps a vDSO.
 
+Trial 52869033721 passed both mapped-byte checks but could not instrument
+an optional call record with different padding in its variants. Use a
+plain pointer/size record initialized to an out-of-domain sentinel.
+No memory check or required comparison is dropped.
+
 The fixtures have no unbounded loop to abstract: actual C calls are
 modeled at the existing boundary, not replaced with unproved contracts
 on the Rust bodies. Replay `python3 verification/bounded/trusted/check.py
