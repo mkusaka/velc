@@ -471,6 +471,14 @@ fn append_split(v:u128)->(r:(u64,u64))
 }
 
 #[inline(always)]
+fn hex_word(word:u64,digit:u32)->(r:u64)
+    requires word<0x1000_0000_0000_0000u64,digit<16
+    ensures r as int==16*word+digit
+{
+    word*16+digit as u64
+}
+
+#[inline(always)]
 fn append_words<const N:usize>(words:&mut [u64;N],used:usize,base:u64,digit:u64)->(r:(usize,u64))
     requires used<=N
     ensures
@@ -3563,8 +3571,15 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                         first = lexer_first_nonzero(p, kept, d);
                     }
                     last = p + 1;
-                    if hex || BUILD_DECIMAL {
-                        // Keep the first word in the digit loop; share the longer limb walk.
+                    if !BUILD_DECIMAL && hex {
+                        // Before the sixteenth significant hex digit at most 60 bits are occupied.
+                        if kept < 16 {
+                            n.set(0, hex_word(n.word(0), d));
+                            n.n = 1;
+                        } else {
+                            n.append(16, d as u64);
+                        }
+                    } else if BUILD_DECIMAL {
                         if n.n <= 1 {
                             n.n = append_words(&mut n.d, n.n, u64::from(base), d as u64).0;
                         } else {

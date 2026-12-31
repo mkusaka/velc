@@ -3273,6 +3273,7 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "hex_word", "word*16+digit as u64", "word*15+digit as u64"),
     ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
     ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
