@@ -1,9 +1,9 @@
 //! A resource published at a particular write, not at a particular value.
 //!
-//! This is the direct-release case of the view trial: an acquiring RMW reads
-//! its immediate predecessor in modification order. It can open an `At` from
-//! that write. It cannot use a receipt from another word or another write of
-//! the same value. No order on different words or release sequence is needed.
+//! An acquiring RMW reads its immediate predecessor in modification order.
+//! It can open an `At` only from that write. Its separate sequence receipt
+//! also covers releasing heads followed only by RMWs on the same word.
+//! Neither result requires an order on different words.
 #[cfg(verus_keep_ghost)]
 use super::word::{Permission, gets, gives, log};
 use core::marker::PhantomData;
@@ -18,6 +18,23 @@ pub ghost struct Write { pub word: int, pub index: int }
 #[inline(always)]
 pub open spec fn last(p: Permission) -> Write {
     Write { word: p.id(), index: log(p).len() - 1 }
+}
+
+/// First write of the suffix ending at `last(p)` whose later writes are all RMWs.
+/// In particular, a foreign plain store cannot preserve an earlier head.
+#[inline(always)]
+pub uninterp spec fn sequence_start(p: Permission) -> int;
+
+pub ghost struct SequenceReceipt { pub start: int, pub end: Write }
+
+#[inline(always)]
+pub open spec fn sequence_at(p: Permission) -> SequenceReceipt {
+    SequenceReceipt { start: sequence_start(p), end: last(p) }
+}
+
+#[inline(always)]
+pub open spec fn covers_publication(receipt: SequenceReceipt, publication: Write) -> bool {
+    receipt.end.word == publication.word && receipt.start <= publication.index <= receipt.end.index
 }
 
 /// The right may rest in a shared invariant, but cannot be opened just by
@@ -37,6 +54,8 @@ pub tracked struct Transfer<R> {
     pending: Option<R>,
     sent: Option<At<R>>,
     ghost read: Option<Write>,
+    ghost sequence: Option<SequenceReceipt>,
+    ghost publication: Option<Write>,
     ghost thread: PhantomData<*mut ()>,
 }
 
@@ -46,13 +65,17 @@ impl<R> Transfer<R> {
     #[inline(always)]
     pub closed spec fn sent(self) -> Option<At<R>> { self.sent }
     #[inline(always)]
+    pub closed spec fn sequence(self) -> Option<SequenceReceipt> { self.sequence }
+    #[inline(always)]
+    pub closed spec fn publication(self) -> Option<Write> { self.publication }
+    #[inline(always)]
     pub closed spec fn read(self) -> Option<Write> { self.read }
 
     #[inline(always)]
     pub proof fn prepare(tracked pending: Option<R>) -> (tracked out: Self)
-        ensures out.pending() == pending, out.sent() is None, out.read() is None,
+        ensures out.pending() == pending, out.sent() is None, out.read() is None, out.sequence() is None, out.publication() is None,
     {
-        Self { pending, sent: None, read: None, thread: PhantomData }
+        Self { pending, sent: None, read: None, sequence: None, publication: None, thread: PhantomData }
     }
 
     #[inline(always)]
@@ -72,13 +95,16 @@ impl<R> Transfer<R> {
     }
 }
 
-/// The additional ghost effect of an RMW. `before` and `after` refer to one
-/// word. C11 and Arm: see the successive lock releases in `weak/litmus.py`.
+/// The additional ghost effect of a successful RMW on one word. C11 and Arm:
+/// see the direct handoff and intervening-RMW cases in `weak/litmus.py`.
 #[inline(always)]
 pub open spec fn transferred<R>(old: Transfer<R>, new: Transfer<R>, before: Permission, after: Permission, order: Ordering)
     -> bool
 {
+    &&& sequence_start(after) == sequence_start(before)
     &&& new.read() == if gets(order) { Some(last(before)) } else { None }
+    &&& new.sequence() == if gets(order) { Some(sequence_at(before)) } else { None }
+    &&& new.publication() == if gives(order) { Some(last(after)) } else { None }
     &&& new.pending() == if gives(order) { None } else { old.pending() }
     &&& (new.sent() is Some <==> gives(order) && old.pending() is Some)
     &&& new.sent() is Some ==> new.sent()->0.right() == old.pending()->0 && new.sent()->0.write() == last(after)

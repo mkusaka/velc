@@ -59,13 +59,15 @@ macro_rules! word {
             #[verifier::external_body]
             #[verifier::atomic]
             #[inline(always)]
-            pub fn exchange_weak(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>)
-                -> (r: Result<$value, $value>)
+            pub fn exchange_weak $(<$param>)?(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+                #[cfg(verus_keep_ghost)] Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: Result<$value, $value>)
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(),
                     r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int) && noted(*old(p), *final(p), order),
                     r is Err ==> *final(p) == *old(p),
+                    r is Ok ==> transferred(*old(transfer), *final(transfer), *old(p), *final(p), order),
+                    r is Err ==> *final(transfer) == *old(transfer),
                 opens_invariants none
                 no_unwind
             {

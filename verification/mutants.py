@@ -756,6 +756,11 @@ ROWS = [
     # The count is what tells a thread that took the mutex without the mark.
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "unlock_wakes(old)"),
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
+    ("velc-lock", "crowd.rs", "on_exit", "s.published = transfer.publication();", "s.published = None;"),
+    ("velc-thread", "rwlock.rs", "enter", "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed"),
+    ("velc-thread", "rwlock.rs", "leave", "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed"),
+    ("velc-thread", "rwlock.rs", "enter", "mine = on_enter(&mut c, mine, transfer,", """assert(before.published is Some ==> transfer.read() == before.published);
+                            mine = on_enter(&mut c, mine, transfer,"""),
     ("velc-thread", "rwlock.rs", "enter", "word, observed, next,", "word, next, next,"),
     ("velc-thread", "rwlock.rs", "tell", "if wake || more {", "if more {"),
     ("velc-thread", "rwlock.rs", "leave", "word, old, next,", "word, old, old,"),
