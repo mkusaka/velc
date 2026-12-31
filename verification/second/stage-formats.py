@@ -8,6 +8,7 @@ exporter, output, scope = sys.argv[1:]
 files = {
     'formats': {'scan_literal': 'stdio/format_grammar', 'width_digit': 'stdio/wide_scan'},
     'scanf-spec': dict.fromkeys(('Source::accept', 'Source::digit', 'width_digit', 'Spec', 'Spec::parse'), 'stdio/wide_scan'),
+    'scanf-set': dict.fromkeys(('Source::accept', 'Set', 'Set::parse'), 'stdio/wide_scan'),
     'exponent': dict.fromkeys(('digit', 'observed', 'exponent_digits'), 'strtod/lib'),
     'decimal-small': dict.fromkeys(('digit', 'observed', 'plain_end', 'small_decimal'), 'strtod/lib'),
     'regex-count': {
@@ -37,6 +38,12 @@ loops = {
         'width <= i32::MAX as usize && d < 10',
         'old(f.at) <= f.at && f.at <= f.full.len() && f.full === old(f.full)',
         'match position { Some(d) => d < 10, None => true }',
+    ),
+    'Set::parse': (
+        r'(\bloop\s*\{)',
+        'f.full === old(f.full) && f.at <= f.full.len() && search(f.full, old(f.at)) <= f.at',
+        'match set { Set::Listed(s, invert) => s.full === f.full && s.at == members(f.full, old(f.at)) && invert == (word(f.full, old(f.at)) == 94), _ => false }',
+        'forall(|j: usize| search(f.full, old(f.at)) <= j && j < f.at && j < f.full.len() ==> f.full[j] != 93 && f.full[j] != 0)',
     ),
     'exponent_digits': (
         r'(while p<s.len\(\)\s*\{)',
@@ -117,6 +124,8 @@ if '// model Option::copied' in template:
     template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
 if '// model slice.get(range)' in template:
     template = template.replace('// model slice.get(range)', Path(__file__).with_name('slice-range.rs.in').read_text())
+if '// include scanf cursor model' in template:
+    template = template.replace('// include scanf cursor model', Path(__file__).with_name('scanf-cursor.rs.in').read_text())
 if '// include scanf width' in template:
     template = template.replace('// include scanf width', Path(__file__).with_name('scanf-width.attrs').read_text().rstrip('\n'))
 if scope == 'regex-count':
@@ -131,6 +140,7 @@ mutant = path.with_suffix('.wrong.rs')
 old, new = {
     'formats': ('i+=1;', 'i+=2;'),
     'scanf-spec': ('width=width_digit(width,d);', 'width=0;'),
+    'scanf-set': ('if c==93 {return Some(set);}', 'if c==94 {return Some(set);}'),
     'readers': ('j+=1;', 'j+=2;'),
     'exponent': ('p+=1;', 'p+=2;'),
     'decimal-small': ('i-start<8', 'i-start<9'),

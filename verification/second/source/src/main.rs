@@ -13,6 +13,7 @@ fn item_name(item: &Item) -> Option<&verus_syn::Ident> {
         Item::Fn(f) => Some(&f.sig.ident),
         Item::Const(c) => Some(&c.ident),
         Item::Struct(s) => Some(&s.ident),
+        Item::Enum(e) => Some(&e.ident),
         _ => None,
     }
 }
@@ -33,6 +34,17 @@ fn render_item(source: &str, item: Item, verus: bool, prusti: bool) -> Result<St
         Item::Struct(ref s)
             if matches!(s.mode, verus_syn::DataMode::Default)
                 && s.attrs.iter().all(|a| a.path().is_ident("derive")) =>
+        {
+            Ok(format!("{}\n", quote!(#item)))
+        }
+        Item::Enum(ref e)
+            if matches!(e.mode, verus_syn::DataMode::Default)
+                && e.attrs.iter().all(|a| a.path().is_ident("doc"))
+                && e.variants.iter().all(|v| {
+                    v.discriminant.is_none()
+                        && v.attrs.iter().all(|a| a.path().is_ident("doc"))
+                        && v.fields.iter().all(|f| f.attrs.is_empty())
+                }) =>
         {
             Ok(format!("{}\n", quote!(#item)))
         }
@@ -198,6 +210,16 @@ fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enum_context_keeps_fields_and_rejects_conditional_variants() {
+        let plain = "enum Set<'a> { /// A payload.\n Listed(&'a [i32], bool), All }";
+        let item = |src| verus_syn::parse_str::<Item>(src).unwrap();
+        let plain = render_item(plain, item(plain), true, false).unwrap();
+        assert!(plain.contains("Listed (& 'a [i32] , bool)"));
+        let cfg = "enum Set { #[cfg(any())] Listed, All }";
+        assert!(render_item(cfg, item(cfg), true, false).is_err());
+    }
 
     #[test]
     fn method_requires_the_original_receiver_and_unique_body() {

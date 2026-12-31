@@ -3,32 +3,7 @@
 
 use prusti_contracts::pure;
 
-// At the C boundary, Text lends a readable wide string. Model its cursor and
-// NUL semantics on an immutable Rust slice, not the pointer or its lifetime.
-struct Source<'a> { full: &'a [i32], at: usize }
-impl<'a> Source<'a> {
-    #[pure]
-    #[prusti_contracts::requires(self.at <= self.full.len())]
-    fn peek(&self) -> i32 { if self.at == self.full.len() { 0 } else { self.full[self.at] } }
-
-    #[prusti_contracts::requires(self.at <= self.full.len())]
-    #[prusti_contracts::ensures(self.full === old(self.full))]
-    #[prusti_contracts::ensures(result == old(self.peek()))]
-    #[prusti_contracts::ensures(self.at == old(self.at) + if result != 0 { 1 } else { 0 })]
-    fn advance(&mut self) -> i32 {
-        let c = self.peek();
-        if c != 0 { self.at += 1; }
-        c
-    }
-
-    #[prusti_contracts::ensures(result.full === self.full && result.at == self.at)]
-    fn again(&self) -> Self { Self { full: self.full, at: self.at } }
-
-    #[prusti_contracts::requires(self.at <= self.full.len())]
-    #[prusti_contracts::ensures(self.full === old(self.full))]
-    #[prusti_contracts::ensures(result == (c != 0 && c as i32 == old(self.peek())))]
-    #[prusti_contracts::ensures(self.at == old(self.at) + if result { 1 } else { 0 })]
-    // shipped Source::accept
+// include scanf cursor model
 
     #[prusti_contracts::pure]
     #[prusti_contracts::requires(self.at <= self.full.len())]
