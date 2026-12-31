@@ -1,4 +1,6 @@
-# Follow a blocking FILE acquisition
+# 0079: Follow a blocking FILE acquisition
+
+**2026-12-31 · Adopted**
 
 The FILE lock uses the marked unsigned word, not the signed lock. Move the
 call ledger into the common lock invariant so both use the existing shared
