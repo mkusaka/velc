@@ -1,4 +1,6 @@
-# Check the emitted errno and identity syscall leaves
+# 0105: Check the emitted errno and identity syscall leaves
+
+**2026-12-31 · Adopted**
 
 **Decision.** Check the complete exported functions in each shipped archive
 and native interpreter. Match the TLS operation and effective errno offset

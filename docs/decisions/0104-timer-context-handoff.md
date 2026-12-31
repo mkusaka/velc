@@ -1,4 +1,6 @@
-# Check the two emitted timer context handoffs at their Rust cutpoints
+# 0104: Check the two emitted timer context handoffs at their Rust cutpoints
+
+**2026-12-31 · Adopted**
 
 **Decision.** Check the final sequences of the timer owner and cleanup
 functions, where `callback::begin` is inlined. Bind both calls to the same
