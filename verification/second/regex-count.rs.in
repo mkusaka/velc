@@ -3,6 +3,7 @@
 #![feature(slice_index_methods)]
 
 // model slice.get(usize)
+// model Option::copied
 
 // musl 1.2.6 parse_dup_count and parse_dup, POSIX BRE/ERE intervals.
 // A capped decimal fold needs only one sentinel above RE_DUP_MAX; arbitrary
@@ -20,6 +21,7 @@ fn repeat_value(text: &[u8], first: usize, end: usize) -> u32 {
 
 // shipped BADBR
 
+#[prusti_contracts::pure]
 #[prusti_contracts::ensures(result == if i < text.len() { text[i] } else { 0 })]
 // shipped byte_at
 
