@@ -60,7 +60,8 @@ def main():
     p.add_argument("--wrong", action="store_true")
     a = p.parse_args()
     tagged = {h for h, _ in CASES if h}
-    expected = set(check.NEEDS) - {"__velc_robust_cleanup"}
+    # The thread-creation gates need interpreter startup, not a static public caller.
+    expected = set(check.NEEDS) - {"__velc_robust_cleanup", *check.X86_HOOKS}
     if tagged != expected:
         raise SystemExit(f"hook tags disagree with NEEDS: {sorted(tagged ^ expected)}")
     units = a.units or sorted(q.stem for q in a.objects.glob("*.o") if q.stem != "ldso")
