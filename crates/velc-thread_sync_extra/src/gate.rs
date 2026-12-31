@@ -5,7 +5,7 @@
 //! itself makes the steps of `velc-lock/src/steps.rs`. Nothing here is executed.
 use super::{
     proof::{
-        End, Room, Share,
+        CallLedger, End, Room, Share,
         futex::*,
         history::*,
         ledger::{Counts, new_book, no_share, nothing},
@@ -73,8 +73,8 @@ pub proof fn on_pass(tracked s: &mut GateState, tracked share: Share, k: GateNam
         GateRule::inv(k, *final(s)), out.0.id() == share.id(), out.0.has(k.lock.book, shared::owner()),
         rests(out.1, k.rounds, seen_by(b, k.rounds)),
 {
-    let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock) }
-        else { shared::on_claim(&mut s.lock, share, k.lock, before.lock) };
+    let tracked share = if first { shared::on_take(&mut s.lock, share, k.lock, before.lock, None) }
+        else { shared::on_claim(&mut s.lock, share, k.lock, before.lock, None) };
     let tracked desk = s.desk.tracked_take();
     farther(desk, k.rounds, passed_by(before.lock.word, k.rounds), seen_by(b, k.rounds));
     (share, desk)
@@ -87,7 +87,7 @@ pub proof fn on_mark(tracked s: &mut GateState, tracked share: Share, k: GateNam
         before.lock.word.value() == 1, old(s).lock.word.value() == 2,
     ensures GateRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.lock.book, nothing()),
 {
-    shared::on_claim(&mut s.lock, share, k.lock, before.lock)
+    shared::on_claim(&mut s.lock, share, k.lock, before.lock, None)
 }
 
 /// The owner gives the gate and the desk back.
@@ -158,8 +158,9 @@ pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked d
     let tracked book = new_book();
     let tracked pool = no_share(book.loc());
     let tracked history = History::begin(Room { v: 0, asleep: 0, one: 0, awake: 0, held: 0, taken: 0 });
-    let lock = Names { word: word.id(), flag: queue@.flag, book: book.loc(), history: history.id(), view: plain() };
-    let tracked s = GateState { lock: Lock { word, queue, pool, book, history }, desk: Some(desk) };
+    let tracked calls = CallLedger::begin(history.now());
+    let lock = Names { word: word.id(), flag: queue@.flag, book: book.loc(), history: history.id(), calls: calls.seats.id(), view: plain() };
+    let tracked s = GateState { lock: Lock { word, queue, pool, book, history, calls }, desk: Some(desk) };
     AtomicInvariant::new(GateNames { lock, rounds }, s, 0)
 }
 
