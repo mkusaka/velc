@@ -25,6 +25,13 @@ case $scope in
         module=DnsName
         input=$tmp/rust/src/wire_names.rs
         ;;
+    regex-count-translate)
+        shipped=../../crates/velc-regex/src/parse.rs
+        items=(count)
+        crate=regex_count
+        module=RegexCount
+        input=$tmp/rust/src/lib.rs
+        ;;
     mb-resume)
         shipped=../../crates/velc-mb/src/lib.rs
         items=(Pending tag length_tag pack unpack)
@@ -63,6 +70,19 @@ fi
 cat "$tmp/original.rs" >> "$input"
 "$exporter" "$input" "${items[@]}" > "$tmp/input.rs"
 cmp "$tmp/original.rs" "$tmp/input.rs"
+if [[ $scope == regex-count-translate ]]; then
+    names=(BADBR accum byte_at)
+    regex=../../crates/velc-regex/src
+    {
+        "$exporter" "$regex/standalone.rs" BADBR
+        "$exporter" "$regex/bounds.rs" accum
+        "$exporter" "$regex/chars.rs" byte_at
+    } > "$tmp/helpers.rs"
+    cat "$tmp/helpers.rs" >> "$input"
+    "$exporter" "$input" "${items[@]}" "${names[@]}" > "$tmp/input.rs"
+    cat "$tmp/original.rs" "$tmp/helpers.rs" > "$tmp/expected.rs"
+    cmp "$tmp/expected.rs" "$tmp/input.rs"
+fi
 if [[ $scope == dns-sections ]]; then
     record_items=(get16 advance header_len record_start next_record skip)
     "$exporter" ../../crates/velc-net_unit/src/wire_records.rs "${record_items[@]}" > "$tmp/records.rs"
@@ -84,6 +104,32 @@ fetch() {
 fetch https://github.com/AeneasVerif/aeneas/releases/download/nightly-2026.12.30-f06cd91/aeneas-linux-x86_64.tar.gz \
     5039f442ff240f65292db8ffa988defba39cd82ebdbc8c4be488c82816339c08 aeneas.tgz
 tar xzf aeneas.tgz -C aeneas
+if [[ $scope == regex-count-translate ]]; then
+    unset CARGO_TARGET_DIR
+    (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/$crate.llbc")
+    aeneas/aeneas -backend lean -split-files "$crate.llbc"
+    for file in Types.lean FunsExternal_Template.lean Funs.lean; do
+        [[ ! -e $file ]] || cat "$file"
+    done
+    python3 - "$input" <<'PY'
+from pathlib import Path
+from sys import argv
+p = Path(argv[1])
+s = p.read_text()
+old = 'n.map(|n| n as i32)'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'n.map(|_| 0)'))
+PY
+    "$exporter" "$input" "${items[@]}" "${names[@]}" > changed.rs
+    if cmp -s "$tmp/expected.rs" changed.rs; then
+        echo 'source comparison accepted a changed count' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    echo 'PASS count source comparison and extraction; no Lean proof run'
+    exit
+fi
 fetch https://github.com/leanprover/lean4/releases/download/v4.38.0-rc2/lean-4.38.0-rc2-linux.tar.zst \
     b812fbdacc61221f732a61f451e5a67a334e271a634272d4fca2f537a2e4f84a lean.tar.zst
 tar xf lean.tar.zst -C lean --strip-components=1

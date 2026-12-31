@@ -17,13 +17,15 @@ fn begins(p: &[u8], i: usize) -> bool {
 // A valid Rust byte slice occupies at most isize::MAX bytes. Expose this
 // layout invariant to the verifier's slice model for the index additions.
 #[prusti_contracts::requires(p.len() <= isize::MAX as usize)]
-#[prusti_contracts::ensures(match result {
-    Some((kind, stop)) => begins(p, i) && kind == p[i+1] && stop >= i+2 && stop < p.len() &&
-        p.len()-stop >= 2 && p[stop] == kind && p[stop+1] == b']' &&
-        forall(|j: usize| i+2 <= j && j < stop && j < p.len() && p.len()-j >= 2 ==>
-            !(p[j] == kind && p[j+1] == b']')),
-    None => !begins(p, i) ||
-        forall(|j: usize| i+2 <= j && j < p.len() && p.len()-j >= 2 ==>
-            !(p[j] == p[i+1] && p[j+1] == b']')),
-})]
+#[prusti_contracts::ensures(match result { Some(_) => begins(p, i), None => true })]
+#[prusti_contracts::ensures(match result { Some((kind, _)) =>
+    i < p.len() && p.len()-i >= 2 && kind == p[i+1], None => true })]
+#[prusti_contracts::ensures(match result { Some((kind, stop)) =>
+    i < p.len() && p.len()-i >= 2 && stop >= i+2 && stop < p.len() &&
+    p.len()-stop >= 2 && p[stop] == kind && p[stop+1] == b']' &&
+    forall(|j: usize| i+2 <= j && j < stop && j < p.len() && p.len()-j >= 2 ==>
+        !(p[j] == kind && p[j+1] == b']')), None => true })]
+#[prusti_contracts::ensures(match result { None => !begins(p, i) ||
+    forall(|j: usize| i+2 <= j && j < p.len() && p.len()-j >= 2 ==>
+        !(p[j] == p[i+1] && p[j+1] == b']')), Some(_) => true })]
 // shipped special

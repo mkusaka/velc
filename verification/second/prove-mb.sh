@@ -176,8 +176,8 @@ case $scope in
         wrong repeat_count_body 'n.map(|n| n as i32)' 'n.map(|_| 0)' '#[prusti_contracts::ensures(match result { Ok((value, end))'
         ;;
     fnmatch-special)
-        wrong fnmatch_kind_body 'Some((kind, j))' "Some((b'=', j))" '#[prusti_contracts::ensures(match result {'
-        wrong fnmatch_open_body "Some(&b'[')" "Some(&b'(')" '#[prusti_contracts::ensures(match result {'
+        wrong fnmatch_kind_body 'Some((kind, j))' "Some((b'=', j))" '#[prusti_contracts::ensures(match result { Some((kind, _))'
+        wrong fnmatch_open_body "Some(&b'[')" "Some(&b'(')" '#[prusti_contracts::ensures(match result { Some(_) => begins'
         ;;
     regex-digit)
         wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'

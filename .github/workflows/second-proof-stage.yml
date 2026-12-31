@@ -28,6 +28,7 @@ jobs:
     with:
       scope: >-
         ${{ github.ref_name == 'work/pv-second-decoder' && 'decode'
+        || startsWith(github.ref_name, 'work/pv-second-pattern-stage-regex-lean') && 'regex-count-translate'
         || startsWith(github.ref_name, 'work/pv-second-pattern-stage-regex') && 'regex-count'
         || startsWith(github.ref_name, 'work/pv-second-pattern-stage-fnmatch') && 'fnmatch-special'
         || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-dns-sections') && 'lean-readers-dns-sections'
