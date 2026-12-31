@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / 'tools/aarch64'), str(ROOT / 'tools')]
 import build  # noqa: E402
 import crates  # noqa: E402
-from vacuity_caller_fixtures import ALIASED, NO_POST, catalog, dispositions, gaps, scalars  # noqa: E402
+from vacuity_caller_fixtures import ALIASED, NO_POST, catalog, dispositions, gaps, latest, scalars  # noqa: E402
 
 PIN = 'fb5279106582f89d3b3124a4650f55c31780443c'
 CASES = {
@@ -29,7 +29,7 @@ CASES = {
 }
 # Replace only the value returned by each newly proved entry, not its effects
 # or its contract. False clauses alone would also fail for tautological posts.
-ZERO_RESULT = {'mtx_init', 'pthread_spin_destroy', 'pthread_spin_init', 'grantpt'}
+ZERO_RESULT = {'__fsetlocking', 'mtx_init', 'pthread_spin_destroy', 'pthread_spin_init', 'grantpt'}
 FIELD_RESULT = {
     'aio_error': ('0 <= r', 'visible_status(field.load(Acquire))',
                   '{ let _ = visible_status(field.load(Acquire)); -1 }'),
@@ -38,6 +38,8 @@ FIELD_RESULT = {
                    'ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result)).wrapping_add(1)'),
     'pthread_mutex_init': (('r == mutex_disposition(attr_kind(a))', 'r != 0 ==> *final(slot) == *old(slot)'),
                            '0', '-1'),
+    'rand': ('0 <= r <= i32::MAX', 'rng::rand(velc_lock::threads::MODE.threaded())',
+             '{ let _ = rng::rand(velc_lock::threads::MODE.threaded()); -1 }'),
 }
 
 
@@ -198,7 +200,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--verus', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--group', choices=('strings', 'gaps', 'scalar', 'dispositions', 'catalog'), default='strings')
+    p.add_argument('--group', choices=('strings', 'gaps', 'scalar', 'dispositions', 'catalog', 'latest'), default='strings')
     args = p.parse_args()
     arch = platform.machine()
     if platform.system() != 'Linux' or arch not in ('x86_64', 'aarch64'):
@@ -206,7 +208,7 @@ def main():
     verus, out = args.verus.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     groups = list(gaps(arch) if args.group == 'gaps' else {
-        'strings': string_groups, 'scalar': scalars, 'dispositions': dispositions, 'catalog': catalog,
+        'strings': string_groups, 'scalar': scalars, 'dispositions': dispositions, 'catalog': catalog, 'latest': latest,
     }[args.group]())
     wanted = {export: unit for unit, _, _, _, funcs in groups for name in funcs
               for export in ALIASED.get(name, (name,))}
