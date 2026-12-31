@@ -159,6 +159,21 @@ translate() {
         return
     fi
     aeneas/aeneas -backend lean "$crate.llbc"
+    if [[ $scope == dns-record-lean ]]; then
+        # The pinned pretty-printer misaligns the final let/return in this match.
+        # Normalize layout only; require the exact same non-whitespace tokens.
+        python3 - "$module.lean" <<'PY'
+from pathlib import Path
+import re
+from sys import argv
+p = Path(argv[1])
+s = p.read_text()
+pat = r'^([ ]*)(then|\| some «end» =>) (let [^\n]+)\n[ ]+(ok \(cont [^\n]+)$'
+t, count = re.subn(pat, r'\1\2\n\1  \3\n\1  \4', s, flags=re.M)
+assert count == 2 and s.split() == t.split()
+p.write_text(t)
+PY
+    fi
     if grep -nw sorry "$module.lean"; then return 1; fi
     cat "$module.lean"
     (cd "$backend"; lake env lean --root="$tmp" -o "$tmp/$module.olean" "$tmp/$module.lean")
