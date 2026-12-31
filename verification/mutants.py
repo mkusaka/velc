@@ -70,6 +70,7 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(x, 1, Release, Tracked(p), Tracked(eyes));
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
+FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
@@ -216,6 +217,7 @@ ROWS = [
 }"""),
     ("stdio", "stream_lock.rs", "contend", "a, 0, pending,", "a, 0, id,"),
     ("stdio", "stream_lock.rs", "contend", "a, previous, wait,", "a, previous, id,"),
+    FILE_CALL,
     ("stdio", "stream_lock.rs", "give_back", "if wake_needed(old)", "if !wake_needed(old)"),
     ("stdio", "stream_lock.rs", "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", NOTHING_OWED),
     ("stdio", "stream_lock.rs", "contend", "park(a, 128,", "park(a, 0,"),
@@ -245,7 +247,7 @@ ROWS = [
     ("stdio", "stream_lock.rs", "finish", "self.acquired = false;", "self.acquired = true;"),
     ("stdio", "stream_lock.rs", "own", "if got { Tracked(rest) }", "if !got { Tracked(rest) }"),
     ("stdio", "stream_lock.rs", "try_own", "told(got,", "told(!got,"),
-    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share))", "Tracked(share)"),
+    ("stdio", "stream_lock.rs", "contended", "contend(&self.owner, id, Tracked(inv), Tracked(share), Tracked(call))", "Tracked(share)"),
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "barrier_wake(op)", "129"),
@@ -733,7 +735,7 @@ ROWS = [
     ("velc-thread", "rwlock.rs", "tell", "if wake || more {", "if more {"),
     ("velc-thread", "rwlock.rs", "leave", "word, old, next,", "word, old, old,"),
     ("velc-thread", "rwlock.rs", "tell", "{ wake_crowd(at, command, Tracked(inv), Tracked(share)) }", "{ Tracked(share) }"),
-    ("velc-thread", "rwlock.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, !wake, more,"),
+    ("velc-thread", "rwlock.rs", "leave", "tell(at, command, wake, more,", "tell(at, command, false, more,"),
     ("velc-thread", "rwlock.rs", "leave", "state::command(rw.shared, true)", "129"),
     ("velc-thread", "rwlock.rs", "enter", "state::command(shared, false)", "128"),
     ("velc-thread", "rwlock.rs", "enter", "inv.constant(), before, exclusive)", "inv.constant(), before, !exclusive)"),
@@ -3592,8 +3594,17 @@ def failed_post(run, path, first, last):
             if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {"postcondition"}
 
 
+def failed_file_admission(run, path):
+    lines = path.read_text().splitlines()
+    return any(kind == "assertion" and pathlib.Path(p).name == path.name and
+               lines[int(n) - 1].strip() == "assert(c.calls.trace.now().admitted.contains(key));"
+               for kind, p, n in REJECTED.findall(run.stderr))
+
+
 def refused(run, path, row, first, last):
     """The verifier refuses the function: a failed proof, or a right used twice."""
+    if row == FILE_CALL and not failed_file_admission(run, path):
+        return False
     if row in POST_ONLY and not failed_post(run, path, first, last):
         return False
     moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
@@ -3700,6 +3711,8 @@ def check(row, command, below):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
+        if row == FILE_CALL and not failed_file_admission(run, path):
+            return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
