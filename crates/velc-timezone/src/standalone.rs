@@ -202,21 +202,23 @@ fn alpha(b:u8)->(r:bool) ensures r==alpha_spec(b) {
 }
 spec fn name_spec(b:u8,bracketed:bool)->bool { if bracketed {b!=62} else {alpha_spec(b)} }
 
+spec fn designation_at(s:Seq<u8>,i:int,j:int,name:Seq<u8>)->bool {
+    let bracket=i<s.len() && s[i]==60;
+    let begin=if bracket {i+1} else {i};
+    let end=if bracket && j>begin && s[j-1]==62 {j-1} else {j};
+    &&& i<=j<=s.len() && begin<=end
+    &&& name[6]==0
+    &&& forall|k:int| begin<=k<end ==> name_spec(#[trigger] s[k],bracket)
+    &&& end<s.len() ==> !name_spec(s[end],bracket)
+    &&& bracket && end<s.len() ==> j==end+1
+    &&& forall|k:int| 0<=k<6 ==> #[trigger] name[k] == if begin+k<end {s[begin+k]} else {0}
+}
+
 /// A name is a run of letters or anything between < and >. It can be empty
 /// or unclosed. Six bytes are kept.
 fn designation(s:&[u8],i:usize)->(o:(usize,[u8;7]))
     requires i<=s.len(), s.len()<=TEXT,
-    ensures ({
-        let (j,name)=o;
-        let bracket=i<s.len() && s@[i as int]==60;
-        let begin=if bracket {i as int+1} else {i as int};
-        let end=if bracket && j>begin && s@[j as int-1]==62 {j as int-1} else {j as int};
-        &&& i<=j<=s.len() && begin<=end
-        &&& name@[6]==0
-        &&& forall|k:int| begin<=k<end ==> name_spec(#[trigger] s@[k],bracket)
-        &&& end<s.len() ==> !name_spec(s@[end],bracket)
-        &&& forall|k:int| 0<=k<6 ==> #[trigger] name@[k] == if begin+k<end {s@[begin+k]} else {0}
-      }),
+    ensures designation_at(s@,i as int,o.0 as int,o.1@),
 {
     let bracketed=peek(s,i)==60;
     let start=if i<s.len() && bracketed {i+1} else {i};
@@ -309,15 +311,32 @@ fn parse(s:&[u8])->(z:Tz)
     z
 }
 
+spec fn rule_after_name(s:Seq<u8>,j:int,name:Seq<u8>)->bool {
+    let b=if j<s.len() {s[j]} else {0u8};
+    j>0 && (b==43 || b==45 || digit_spec(b)
+        || name.take(4)==seq![85u8,84u8,67u8,0u8]
+        || name.take(4)==seq![71u8,77u8,84u8,0u8])
+}
+
 /// Whether TZ is a rule string and not the name of a file.
 fn rule_text(s:&[u8])->(r:bool)
     requires s.len()<=TEXT,
+    ensures
+        s.len()>0 && s@[0]==58 ==> !r,
+        !(s.len()>0 && s@[0]==58) ==> exists|j:int,name:Seq<u8>|
+            #[trigger] designation_at(s@,0,j,name) && name.len()==7
+            && r==rule_after_name(s@,j,name),
 {
     if peek(s,0)==58 {return false;}
     let (j,name)=designation(s,0);
     let b=peek(s,j);
     let utc=name[0]==85 && name[1]==84 && name[2]==67 && name[3]==0;
     let gmt=name[0]==71 && name[1]==77 && name[2]==84 && name[3]==0;
+    proof {
+        assert(name@.take(4).len()==4);
+        assert(utc==(name@.take(4) =~= seq![85u8,84u8,67u8,0u8]));
+        assert(gmt==(name@.take(4) =~= seq![71u8,77u8,84u8,0u8]));
+    }
     j>0 && (b==43 || b==45 || digit(b) || utc || gmt)
 }
 
@@ -846,6 +865,42 @@ spec fn cache_hit(key:Seq<u8>,text:Seq<u8>)->bool {
     && (forall|k:int| 0<=k<text.len() ==> #[trigger] key[k]==text[k])
 }
 
+const UTC_KEY:[u8;3]=[85,84,67]; // UTC
+
+spec fn normalized_tz(text:Seq<u8>)->Seq<u8> {
+    if text.len()==0 {UTC_KEY@} else {text}
+}
+
+/// Keep an exact cache hit; otherwise return the text whose state will be installed.
+#[inline(always)]
+fn refresh_text<'a>(key:&[u8],known:bool,raw:&'a[u8])->(r:Option<&'a[u8]>)
+    ensures
+        r.is_none()==(known && cache_hit(key@,normalized_tz(raw@))),
+        r matches Some(text) ==> 0<text.len()<=TEXT
+            && text@==if normalized_tz(raw@).len()>TEXT {normalized_tz(seq![])} else {normalized_tz(raw@)},
+{
+    let text=if raw.is_empty() {&UTC_KEY} else {raw};
+    let n=text.len();
+    proof {
+        assert(text@ =~= normalized_tz(raw@));
+        assert(n>0);
+        if n<key.len() {
+            assert((key@.take(n as int)==text@) <==>
+                (forall|k:int| 0<=k<n ==> #[trigger] key@[k]==text@[k])) by {
+                if forall|k:int| 0<=k<n ==> #[trigger] key@[k]==text@[k] {
+                    assert(key@.take(n as int) =~= text@);
+                }
+            }
+        }
+    }
+    if known && match key.get(..n) {Some(prefix)=>same_tz(prefix,text),None=>false}
+        && matches!(key.get(n),Some(&0))
+    {
+        return None;
+    }
+    Some(if n>TEXT {&UTC_KEY} else {text})
+}
+
 // Both cache checks stop at the first NUL; the old suffix is unused.
 #[inline(always)]
 fn write_cache_key(key:&mut[u8],text:&[u8])
@@ -924,27 +979,15 @@ fn current(locked: &mut Lock) -> &Zone {
 
 #[inline(never)]
 fn follow(zone: &mut Zone, raw: *const c_char) {
-    let mut text = if raw.is_null() {
+    let observed = if raw.is_null() {
         b"/etc/localtime"
     } else {
         // SAFETY: as in `current`.
         unsafe { measured(raw.cast()) }
     };
-    if text.is_empty() {
-        text = b"UTC";
-    }
-    if zone.known
-        && zone
-            .key
-            .get(..text.len())
-            .is_some_and(|key| same_tz(key, text))
-        && zone.key.get(text.len()) == Some(&0)
-    {
+    let Some(text) = refresh_text(&zone.key, zone.known, observed) else {
         return;
-    }
-    if text.len() > TEXT {
-        text = b"UTC";
-    }
+    };
     if let Some(old) = zone.file.take() {
         old.mapping.unmap();
     }
