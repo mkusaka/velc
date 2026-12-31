@@ -31,10 +31,14 @@ fit a rule ends the part it is found in, and a zone that cannot be read is UTC.
   int, which wraps, as the reference is compiled: from day 24856 or about week
   3552 on.
 
-Deliberate differences, all where musl reads outside its data: a file whose
-counts or indices do not fit its size, or whose times are not increasing, is
-not used; a version 1 file with the version byte zero is read as RFC 9636
-defines it; a month outside 1 to 12 in a rule counts as January.
+TZif files whose transition times are not strictly increasing are rejected, as
+required by RFC 9636. The UTC lookup contract is for ordered transitions, not
+musl's search on unordered input.
+
+Other differences: files whose counts or indices do not fit are rejected; a
+version 1 file with the version byte zero is read as RFC 9636 defines it; a
+month outside 1 to 12 in a rule counts as January. These malformed cases can
+lead musl to read outside its data.
 
 mktime normalizes clock, month and day fields through the civil module, picks
 the offset for the local time, and applies tm_isdst before it computes the UTC
