@@ -1,4 +1,6 @@
-# Keep the default-domain cell behind the existing gettext lock
+# 0087: Keep the default-domain cell behind the existing gettext lock
+
+**2026-12-31 · Adopted**
 
 `textdomain` shares a signed lock with the catalog unit. The catalog unit
 owns the ELF symbol; the strong domain accessor and the domain pointer stay

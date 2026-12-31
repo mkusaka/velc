@@ -582,6 +582,108 @@ conditional branch with a checked external target, a separate displacement
 mutation must fail branch resolution before hashing. An extra same-name
 archive index row must fail before modeling, even if the correct row remains.
 
+## Variadic `execl`, `execle`, and `execlp` entry adapters
+
+```sh
+python3 verification/asm/exec_variadic.py ARCH ARCHIVE LIBC_DSO --z3 "$VERUS_DIR/z3"
+```
+
+The entries in `crates/velc-execpath/src/variadic.rs` implement the ABI
+handoff expected by `lane` and `__velc_exec_list`. The reference is musl
+1.2.6 `src/process/{execl,execle,execlp}.c`, not an assembly port: each
+starts `va_list` after `argv0`, scans the variadic pointers up to the null,
+and passes that vector to `execv`, `execve`, or `execvp`, respectively.
+`execle` takes `envp` from the pointer following the null. Velc passes mode
+0, 1, or 2 and the two ABI argument windows to its common helper instead.
+The check ends at that helper's ABI: it does not prove the helper's scan,
+readability of caller data, allocation, `exec` behavior, or CFI unwinding.
+
+| Operation | x86-64 | AArch64 |
+| --- | --- | --- |
+| Select mode and enter shared code | XOR or MOV EAX; JMP | MOV W9; B |
+| Reserve frame and save variadic registers | SUB RSP,40; four MOVs for RDX,RCX,R8,R9 | pre-indexed STP X29,X30 at SP-64; MOV X29,SP; three STPs for X2–X7 |
+| Pass windows and mode | LEA RCX,[RSP+48]; MOV RDX,RSP; MOV R8D,EAX | ADD X2,SP,16; ADD X3,SP,64; MOV W4,W9 |
+| Invoke helper, restore and return | CALL; ADD RSP,40; RET | BL; post-indexed LDP X29,X30, incrementing SP by 64; RET |
+
+The path and `argv0` registers are untouched before the call. Z3 checks
+all register bit patterns and non-wrapping stack pointers satisfying the
+entry ABI and room for the frame. The spill array preserves register order,
+the overflow window starts at incoming RSP+8 or incoming SP, and the call
+uses a 16-byte-aligned pre-call stack. The x86-64 adapter writes only four
+spill slots and the CALL return slot in the 48 bytes below incoming RSP;
+RET uses the untouched incoming return slot. AArch64 writes only its 64-byte
+frame, restores X29 and the incoming return PC from the saved pair, and
+restores SP. The helper is assumed C-ABI conforming, including preserving
+its caller's save area and supplying the return value. Arithmetic flags
+are scratch on x86-64; the AArch64 adapter, excluding the helper, preserves
+NZCV. No cancellation window is introduced by the adapter.
+
+SHA-256 covers three public entries (7/10/10 bytes or three 8-byte entries)
+and the 44-byte shared adapter. Fields are normalized only after binding
+archive relocations (strong undefined references and unique indexed
+executable definitions) or resolving dynamic exports and each linked branch
+into executable file-backed spans. Wrong spill, overflow pointer, and mode
+are SAT and fail the byte pins. The metadata controls change the archive
+index, weaken each archive reference, or move each DSO export. Four further
+controls independently redirect each linked branch or call. The check does
+not model the loader's dynamic symbol lookup.
+
+## Variadic stdio, scan, diagnostics and syslog entries
+
+`stdio_variadic.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the 22 entries
+in `velc-stdio/src/va_entry*.S` and `velc-scan/src/entry*.S` (including
+`strfmon[_l]` and `err*`/`warn*`). It checks all four x86-64 profiles and
+both SDK surfaces on AArch64. The archive checks the sole index for each
+entry, the six `__isoc99_*scanf` variadic aliases and the v-entry, and the
+single relocation each entry uses. The linked check ties the public exports
+and aliases to their executable spans and checks the actual call targets.
+Only the checked call displacement is canonicalized before hashing the
+entire entry. There are six distinct bodies on x86-64, four on AArch64.
+
+The musl 1.2.6 references are C, not handwritten instructions: the named
+wrappers in `src/stdio/`, the four variadic entries in `src/legacy/err.c`,
+`src/misc/syslog.c:syslog`, and `src/locale/strfmon.c:strfmon{,_l}`.
+Their `va_start`, call and `va_end` give the following correspondence:
+
+| Step | x86-64 emitted instructions | AArch64 emitted instructions |
+|---|---|---|
+| Reserve aligned frame | `sub rsp,216` (88 for narrow scan) | `stp x29,x30,[sp,#-240]!`; `mov x29,sp` |
+| Capture register arguments | Six GPR `mov` stores and eight `movaps` saves; narrow scan stores only unnamed GPRs, since results are passed as pointers even for floating conversions | Four `stp` GPR pairs and four `stp` Q-register pairs |
+| `va_start` | Two `mov` immediates for GP/FP offsets, `lea`/`mov` for the first caller stack argument, `mov` of the register-save base | Two `add` instructions compute overflow and vector-top; `stp` saves them; two `movn` write the initial negative offsets; `str` saves GP-top, `stp` writes the two 32-bit offsets |
+| Call v-entry with unchanged named arguments | `lea` passes the cursor in the next GP register; `call` resolves to the matching v-entry | `add` passes the cursor in the next X register; `bl` resolves to the matching v-entry |
+| `va_end` and return | `add rsp,216` (88 for narrow scan), `ret` | `ldp x29,x30,[sp],#240`, `ret` |
+
+Musl's `printf` calls `vfprintf(stdout, ...)` directly; this adapter goes
+through velc's `vprintf`. Both monetary entries in musl call `vstrfmon_l`,
+with `CURRENT_LOCALE` supplied for `strfmon`; velc uses separate helpers.
+Musl syslog calls its local `__vsyslog`; velc calls `__velc_vsyslog`. Musl's
+`err`/`errx` call nonreturning helpers; the checked epilogue is conditional on
+a helper returning. Cursor consumption, output/cancellation in the helpers,
+interposed static v-entries, unwinding, and their return/termination behavior
+are not part of this check.
+
+For arbitrary argument registers and representable caller stacks, the
+straight-line queries compare each reachable GP and vector-save slot with
+its ABI register, and compare the initial offsets, first overflow pointer
+and cursor argument with the ABI. One field is excepted: the x86-64 narrow
+scans store 304 as the initial FP offset, which is not the value that the
+SysV `va_start` prescribes. The check pins it as an unused field: their
+helper takes only pointers and does not read it. The SysV entry stack is 8 mod 16 and the
+first overflow word follows its return address; AAPCS64 starts aligned and
+uses the incoming SP for overflow. The only adapter writes are within the
+216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
+On normal helper return the result register is intact, SP is balanced,
+and the caller's return PC and callee-saved registers are preserved (Arm
+explicitly spills and reloads x29/x30). x86-64 changes arithmetic flags,
+not DF; Arm's instructions preserve NZCV, but the helper may clobber it.
+The adapters themselves have no cancellation window. The helper must
+respect its ABI and leave the caller's save/return slots intact.
+
+Wrong initial GP offset, saved register, stack pointer for overflow,
+cursor argument register, and frame allocation/alignment must each give SAT
+for the corresponding template and fail SHA-256. Archive index, dynamic
+export and each linked call-displacement controls must also be refused.
+
 ## Standalone clone trampoline
 
 ```sh
