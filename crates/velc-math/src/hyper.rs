@@ -155,8 +155,8 @@ pub fn cosh(x: f64, exp: impl FnOnce(f64) -> f64, expm1: impl FnOnce(f64) -> f64
             #[cfg(target_arch = "x86_64")]
             {
                 let square = m(y, y);
-                let sum = a(1.0, y);
-                a(1.0, d(square, a(sum, sum)))
+                let sum = a(y, 1.0);
+                a(d(square, a(sum, sum)), 1.0)
             }
             #[cfg(target_arch = "aarch64")]
             a(1.0, d(m(y, y), m(2.0, a(1.0, y))))
