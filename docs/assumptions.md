@@ -303,6 +303,12 @@ call once, the caller assumes it and the definition is proved against the same t
 | U6 | `tools/archive_check.py` sees each difference that matters: every section, relocation and symbol of an object is in the members once, apart from the copies that it lists. It believes that a linker uses nothing else of an object. What it does not know (thread-local storage, indirect functions, other bits of a symbol, sections that look the same) it refuses | U5 | `tests/archive/wrong.py` |
 | U7 | An optional function is loaded whenever it is needed. The check follows the names from the state of the function and from a list of the functions that need it (`NEEDS`). That the list is complete is only read from the source | `exit`, `close`, `fork`, `gettext` and all text that a locale translates | `hooks.py`, `needs.py` in `tests/archive`, whose [README](../tests/archive/README.md) has the reason for each function |
 
+## Floating-point instructions
+
+| | assumption | used by | test |
+|---|---|---|---|
+| FP1 | AArch64 `FNMSUB(x, y, z)` has the scalar result and exception behavior of `FMADD(x, y, FNEG(z))` in the same FPCR mode. Both apply architectural `FPNeg` to the addend before the same one-rounding `FPMulAdd`. musl 1.2.6 uses this instruction for the `log2` table residual. No claim is made about unused upper register lanes or a whole-function floating-point proof | `fnmsub64` in `velc-base/src/arch/fp.rs`, used by the table path of `velc-math/src/logbase.rs` | `tests/aarch64/math/fused_sub.rs`, including default-NaN mode and a wrong `FMSUB`; `log2` differential checks |
+
 ## Crates that import each other
 
 | | assumption | used by | test |
