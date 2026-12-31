@@ -30,6 +30,15 @@ of each. The table has the median of the most threads at one time (x86-64: run
 815 now in another run (53011950565). One idle x86-64 processor got worse without
 values: 932 after 798 there, 1106 after 704 here, musl about 700. Why is not known.
 
+The table leaves out two parts of those runs. Without values on idle processors every
+pile stayed small (medians of musl, before and now: x86-64 46, 53, 62 on 2 and 15, 16,
+16 on 4; AArch64 31, 36, 50 on 2). The rows for 8 values of keys that have a function
+(musl, before, now, processors and busy processes in brackets):
+
+- x86-64: 1176, 3004, 871 (1, 0); 648, 2262, 52 (2, 0); 1256, 3037, 816 (2, 2);
+  420, 3008, 15 (4, 0); 938, 3030, 442 (4, 4).
+- AArch64: 207, 3008, 207 (1, 0); 228, 3037, 43 (2, 0); 559, 3016, 222 (2, 2).
+
 ## Why
 - **List.** The mark for waiting threads went away with the first release, which wakes
   one. Until that thread ran, others took and released the lock and woke nobody, so
@@ -47,7 +56,28 @@ again after each destructor, so ours took more only for values without a functio
 - The word of the list counts the waiting threads above its lowest bit.
 - `take` reads the function of a key without the lock, between two looks at the number
   of deletions of that key. If a deletion ended meanwhile the value is dropped, as if
-  the deletion had come first. Each key costs 8 more bytes of zeroed memory.
+  the deletion had come first. Each key costs 8 more bytes of zeroed memory. The number
+  has 32 bits: exactly 2^32 deletions of one key between the two looks would go unseen.
+
+## A later change: rounds by a mark, as in musl
+The end of a thread took another round only after a round with a call of a destructor. A
+value that a signal handler put into a slot which the round had passed, in a round
+without a call, got no destructor, where musl calls it (runs 53033404732 and
+53033416281 of the test on the library without the change).
+
+Now `pthread_setspecific` marks the thread record when it writes another value, in the
+word that musl calls `tsd_used`, and a round begins only if the mark is there. A thread
+that set no value reads no slot. This is the flag that
+[0121](0121-thread-end-key-lock.md) did without.
+
+- `tests/aarch64/threads/keys.c` makes the case step by step with `ptrace`. It passes
+  (53044940037, 53044951775), also five times each on 1 and 2 processors beside as many
+  busy processes, and on 4 on x86-64 (53045633175, 53046345105).
+- A thread costs the same as before the change, on one processor, medians in ns
+  without a value and with one: x86-64 10366 and 10764 before, 10533 and 10702 now;
+  AArch64 32276 and 32652, 32193 and 32362 (the same two runs).
+- The two words are trusted accesses, with no proof of a value; that a round needs the
+  mark and that there are at most four is proved.
 
 ## Evidence and limits
 - orders `list2`, `list3`, `ends2` with six wrong versions; the last also has a handler
