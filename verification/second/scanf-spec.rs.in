@@ -1,0 +1,71 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+use prusti_contracts::pure;
+
+// At the C boundary, Text lends a readable wide string. Model its cursor and
+// NUL semantics on an immutable Rust slice, not the pointer or its lifetime.
+struct Source<'a> { full: &'a [i32], at: usize }
+impl<'a> Source<'a> {
+    #[pure]
+    #[prusti_contracts::requires(self.at <= self.full.len())]
+    fn peek(&self) -> i32 { if self.at == self.full.len() { 0 } else { self.full[self.at] } }
+
+    #[prusti_contracts::requires(self.at <= self.full.len())]
+    #[prusti_contracts::ensures(self.full === old(self.full))]
+    #[prusti_contracts::ensures(result == old(self.peek()))]
+    #[prusti_contracts::ensures(self.at == old(self.at) + if result != 0 { 1 } else { 0 })]
+    fn advance(&mut self) -> i32 {
+        let c = self.peek();
+        if c != 0 { self.at += 1; }
+        c
+    }
+
+    #[prusti_contracts::ensures(result.full === self.full && result.at == self.at)]
+    fn again(&self) -> Self { Self { full: self.full, at: self.at } }
+
+    #[prusti_contracts::requires(self.at <= self.full.len())]
+    #[prusti_contracts::ensures(self.full === old(self.full))]
+    #[prusti_contracts::ensures(result == (c != 0 && c as i32 == old(self.peek())))]
+    #[prusti_contracts::ensures(self.at == old(self.at) + if result { 1 } else { 0 })]
+    // shipped Source::accept
+
+    #[prusti_contracts::requires(self.at <= self.full.len())]
+    #[prusti_contracts::ensures(match result { Some(d) => d < 10 && self.at < self.full.len() && self.peek() == b'0' as i32 + d as i32,
+        None => self.peek() < b'0' as i32 || self.peek() > b'9' as i32,
+    })]
+    // shipped Source::digit
+}
+
+// include scanf width
+// shipped width_digit
+// shipped Spec
+
+// POSIX fwscanf conversion letters without a prefix: C/S are the legacy
+// wide-character spellings. The scanset starts with '['; its contents are
+// scanned separately. Applicability of a letter to the arguments is later.
+#[pure]
+fn plain(c: i32) -> bool {
+    match c as u8 {
+        b'd' | b'i' | b'o' | b'u' | b'x' | b'X' | b'p' | b'n' | b's' | b'c' | b'[' |
+        b'a' | b'A' | b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'C' | b'S' => 0 <= c && c < 128,
+        _ => false,
+    }
+}
+
+impl Spec {
+    #[prusti_contracts::requires(f.at <= f.full.len())]
+    #[prusti_contracts::ensures(f.full === old(f.full) && old(f.at) <= f.at && f.at <= f.full.len())]
+    #[prusti_contracts::ensures(match result { Some(s) => s.width <= i32::MAX as usize &&
+        (match s.position { Some(d) => d < 10, None => true }), None => true,
+    })]
+    #[prusti_contracts::ensures(plain(old(f.peek())) ==> match result {
+        Some(s) => f.at == old(f.at) + 1 && !s.discard && !s.allocate && s.width == 0 &&
+            (match s.position { Some(_) => false, None => true }) &&
+            (match old(f.peek()) { 67 => s.code == b'c' && s.size == 3,
+                83 => s.code == b's' && s.size == 3,
+                c => s.code as i32 == c && s.size == 0 }),
+        None => false,
+    })]
+    // shipped Spec::parse
+}

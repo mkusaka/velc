@@ -7,6 +7,7 @@ from pathlib import Path
 exporter, output, scope = sys.argv[1:]
 files = {
     'formats': {'scan_literal': 'stdio/format_grammar', 'width_digit': 'stdio/wide_scan'},
+    'scanf-spec': dict.fromkeys(('Source::accept', 'Source::digit', 'width_digit', 'Spec', 'Spec::parse'), 'stdio/wide_scan'),
     'exponent': dict.fromkeys(('digit', 'observed', 'exponent_digits'), 'strtod/lib'),
     'regex-count': {
         'BADBR': 'regex/standalone', 'byte_at': 'regex/chars',
@@ -28,6 +29,12 @@ loops = {
         r'(\bloop\s*\{)',
         'i < text.0.len()',
         "forall(|k: usize| k < i ==> text.0[k] != b'%' && text.0[k] != 0)",
+    ),
+    'Spec::parse': (
+        r'(while let Some\(d\)=f.digit\(\)\s*\{)',
+        'width <= i32::MAX as usize && d < 10',
+        'old(f.at) <= f.at && f.at <= f.full.len() && f.full === old(f.full)',
+        'match position { Some(d) => d < 10, None => true }',
     ),
     'exponent_digits': (
         r'(while p<s.len\(\)\s*\{)',
@@ -93,9 +100,11 @@ if '// model Option::copied' in template:
     template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
 if '// model slice.get(range)' in template:
     template = template.replace('// model slice.get(range)', Path(__file__).with_name('slice-range.rs.in').read_text())
+if '// include scanf width' in template:
+    template = template.replace('// include scanf width', Path(__file__).with_name('scanf-width.attrs').read_text().rstrip('\n'))
 if scope == 'regex-count':
     template = template.replace('// repeat-digit contract', Path(__file__).with_name('regex-digit.attrs').read_text())
-proof = re.sub(r'^// shipped (\w+)$', checked_item, template, flags=re.M)
+proof = re.sub(r'^[ \t]*// shipped (\w+(?:::\w+)?)$', checked_item, template, flags=re.M)
 path = Path(output)
 path.write_text(proof)
 expected = ''.join(original.values())
@@ -104,6 +113,7 @@ if emit(path, files, '--prusti') != expected:
 mutant = path.with_suffix('.wrong.rs')
 old, new = {
     'formats': ('i+=1;', 'i+=2;'),
+    'scanf-spec': ('width=width_digit(width,d);', 'width=0;'),
     'readers': ('j+=1;', 'j+=2;'),
     'exponent': ('p+=1;', 'p+=2;'),
     'regex-count': ('at += 1;', 'at += 2;'),

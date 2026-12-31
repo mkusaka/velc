@@ -3,7 +3,10 @@ mod erase;
 
 use quote::quote;
 use std::{env, fs, process::ExitCode};
-use verus_syn::{Attribute, File, Item, ItemFn, ReturnType};
+use verus_syn::{
+    Attribute, File, GenericArgument, GenericParam, ImplItem, Item, ItemFn, PathArguments,
+    ReturnType, Type,
+};
 
 fn item_name(item: &Item) -> Option<&verus_syn::Ident> {
     match item {
@@ -78,6 +81,71 @@ fn render(source: &str, mut fun: ItemFn, verus: bool, prusti: bool) -> Result<St
     Ok(format!("{} {body}\n", quote!(#vis #sig)))
 }
 
+fn render_method(
+    source: &str,
+    items: &[(Item, bool)],
+    owner: &str,
+    name: &str,
+    prusti: bool,
+) -> Result<String, String> {
+    let mut found = None;
+    for (item, verus) in items {
+        let Item::Impl(imp) = item else { continue };
+        let Type::Path(ty) = &*imp.self_ty else {
+            continue;
+        };
+        if ty.qself.is_some()
+            || ty.path.leading_colon.is_some()
+            || ty.path.segments.len() != 1
+            || ty.path.segments[0].ident != owner
+        {
+            continue;
+        }
+        for item in &imp.items {
+            let ImplItem::Fn(f) = item else { continue };
+            if f.sig.ident != name {
+                continue;
+            }
+            let lifetimes_only = match &ty.path.segments[0].arguments {
+                PathArguments::None => true,
+                PathArguments::AngleBracketed(args) => args
+                    .args
+                    .iter()
+                    .all(|a| matches!(a, GenericArgument::Lifetime(_))),
+                PathArguments::Parenthesized(_) => false,
+            };
+            if found.is_some()
+                || !lifetimes_only
+                || !imp.attrs.is_empty()
+                || imp.trait_.is_some()
+                || imp.defaultness.is_some()
+                || imp.unsafety.is_some()
+                || imp.constness.is_some()
+                || imp.generics.where_clause.is_some()
+                || imp
+                    .generics
+                    .params
+                    .iter()
+                    .any(|p| !matches!(p, GenericParam::Lifetime(_)))
+                || f.defaultness.is_some()
+            {
+                return Err(format!(
+                    "ambiguous or unsupported implementation of {owner}::{name}"
+                ));
+            }
+            let fun = ItemFn {
+                attrs: f.attrs.clone(),
+                vis: f.vis.clone(),
+                sig: f.sig.clone(),
+                block: Box::new(f.block.clone()),
+                semi_token: f.semi_token,
+            };
+            found = Some(render(source, fun, *verus, prusti)?);
+        }
+    }
+    found.ok_or_else(|| format!("no implementation of {owner}::{name}"))
+}
+
 fn run() -> Result<(), String> {
     let mut args = env::args().skip(1).peekable();
     let prusti = args.next_if(|arg| arg == "--prusti").is_some();
@@ -97,7 +165,9 @@ fn run() -> Result<(), String> {
                 let block = verus_syn::parse2::<File>(mac.mac.tokens).map_err(|e| e.to_string())?;
                 for item in block.items {
                     if !mac.attrs.is_empty()
-                        && item_name(&item).is_some_and(|id| names.iter().any(|name| id == name))
+                        && (item_name(&item).is_some_and(|id| names.iter().any(|name| id == name))
+                            || matches!(item, Item::Impl(_))
+                                && names.iter().any(|n| n.contains("::")))
                     {
                         return Err("attributes on the enclosing verus! block".into());
                     }
@@ -109,6 +179,10 @@ fn run() -> Result<(), String> {
     }
     let mut output = String::new();
     for name in names {
+        if let Some((owner, method)) = name.split_once("::") {
+            output.push_str(&render_method(&source, &items, owner, method, prusti)?);
+            continue;
+        }
         let named = |(item, _): &&(Item, bool)| item_name(item).is_some_and(|id| id == &name);
         if items.iter().filter(named).count() != 1 {
             return Err(format!("expected one top-level definition of {name}"));
@@ -119,6 +193,30 @@ fn run() -> Result<(), String> {
     }
     print!("{output}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn method_requires_the_original_receiver_and_unique_body() {
+        let text = "impl A { fn parse() -> u8 {1} } impl B { fn parse() -> u8 {2} }";
+        let mut items: Vec<_> = verus_syn::parse_file(text)
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|i| (i, false))
+            .collect();
+        assert!(
+            render_method(text, &items, "B", "parse", false)
+                .unwrap()
+                .contains("{2}")
+        );
+        assert!(render_method(text, &items, "C", "parse", false).is_err());
+        items.push(items[1].clone());
+        assert!(render_method(text, &items, "B", "parse", false).is_err());
+    }
 }
 
 fn main() -> ExitCode {

@@ -18,7 +18,7 @@ case $scope in
         module=SecondMarker
         input=$tmp/rust/src/lib.rs
         ;;
-    dns-name)
+    dns-name|dns-exact)
         shipped=../../crates/velc-net_unit/src/wire_names.rs
         items=(octets skip)
         crate=dns_name
@@ -29,7 +29,7 @@ case $scope in
 esac
 "$exporter" "$shipped" "${items[@]}" > "$tmp/original.rs"
 printf '#![no_std]\n#![forbid(unsafe_code)]\n' > "$tmp/rust/src/lib.rs"
-if [[ $scope == dns-name ]]; then
+if [[ $scope == dns-name || $scope == dns-exact ]]; then
     printf 'mod wire_names;\n' >> "$tmp/rust/src/lib.rs"
 fi
 cat "$tmp/original.rs" >> "$input"
@@ -78,6 +78,35 @@ wrong() {
     echo "PASS Lean rejected: ${1##*/}"
 }
 translate
+if [[ $scope == dns-exact ]]; then
+    cat "$here/dns-name.lean" "$here/dns-name-grammar.lean" > Check.lean
+    prove "$tmp/Check.lean" | tee axioms.log
+    grep -Ex "'name_exact' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+    python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/wire_names.rs')
+s = p.read_text()
+assert s.count('if f>=192{') == 1
+p.write_text(s.replace('if f>=192{', 'if f>=193{'))
+PY
+    "$exporter" "$input" "${items[@]}" > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/original.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed DNS pointer threshold' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    translate
+    if prove "$tmp/Check.lean" > wrong.log 2>&1; then
+        echo 'accepted the wrong DNS label threshold' >&2
+        exit 1
+    fi
+    cat wrong.log
+    line=$(awk '/have lo : b.val < 192 := by scalar_tac/ {print NR}' Check.lean)
+    grep -Eq "Check\.lean:$line:[0-9]+: error: scalar_tac failed to prove" wrong.log
+    echo 'PASS source and Lean refused the changed DNS pointer threshold'
+    exit
+fi
 if [[ $scope == dns-name ]]; then
     cp "$here/dns-name.lean" Check.lean
     prove "$tmp/Check.lean" | tee axioms.log

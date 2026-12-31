@@ -59,7 +59,7 @@ if traversal:
     # This contract is discharged by name_skip_fits over the same shipped
     # function and checked before using this proof crate.
     contract = '#[prusti_contracts::ensures(match result { Some(end) => start < end && end <= s.len(), None => true })]'
-    annotated = original.replace(anchor, '\n' + contract + anchor)
+    annotated = '#[prusti_contracts::requires(p <= n)]\n' + original.replace(anchor, '\n' + contract + anchor)
     file.write_text(annotated)
     if emit(file, names, '--prusti') != original:
         raise SystemExit('source mismatch: DNS name theorem input')

@@ -21,11 +21,5 @@ impl Text<'_, u8> {
 #[prusti_contracts::ensures(forall(|k: usize| k < result.0 && k < text.0.len() ==> text.0[k] != b'%' && text.0[k] != 0))]
 // shipped scan_literal
 
-// C11 7.29.2.2 and POSIX fwscanf: the field width is decimal. musl 1.2.6
-// vfwscanf accumulates into int; beyond INT_MAX we model velc's saturation
-// policy, not signed overflow in C.
-#[prusti_contracts::requires(w <= i32::MAX as usize && d < 10)]
-#[prusti_contracts::ensures(result <= i32::MAX as usize)]
-#[prusti_contracts::ensures(result < i32::MAX as usize ==> result / 10 == w && result % 10 == d as usize)]
-#[prusti_contracts::ensures((result == i32::MAX as usize) == (w > 214748364 || (w == 214748364 && d >= 7)))]
+// include scanf width
 // shipped width_digit
