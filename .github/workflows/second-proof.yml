@@ -33,13 +33,13 @@ on:
         description: Independent proof or whole sweep
         type: choice
         default: all
-        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers]
+        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers, lean-readers]
 permissions:
   contents: read
 jobs:
   independent:
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ inputs.scope && 30 || 5 }}
+    timeout-minutes: ${{ inputs.scope == 'all' && 45 || inputs.scope && 30 || 5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,17 +54,18 @@ jobs:
         env:
           SCOPE: ${{ inputs.scope }}
         run: |
-          if [[ $SCOPE == all ]]; then
-            scopes=(decode dns-windows dns-fields formats exponent readers)
-          else
-            scopes=("$SCOPE")
-          fi
+          lean=(dns-exact tzif-lean decimal-steps)
+          case $SCOPE in
+            all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}") ;;
+            lean-readers) scopes=("${lean[@]}") ;;
+            *) scopes=("$SCOPE") ;;
+          esac
           for scope in "${scopes[@]}"; do
             echo "::group::$scope"
-            if [[ $scope == decode ]]; then
-              time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope"
-            else
-              time bash verification/second/prove-mb.sh "$scope"
-            fi
+            case $scope in
+              decode) time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope" ;;
+              dns-exact|tzif-lean|decimal-steps) time bash verification/second/prove-marker.sh "$scope" ;;
+              *) time bash verification/second/prove-mb.sh "$scope" ;;
+            esac
             echo "::endgroup::"
           done
