@@ -368,7 +368,7 @@ trust = {
     # the state in `guarded.rs` behind its lock, `Drawer` and `Berth`.
     ("alloc", "allocator"): {"Drawer", "empty", "take", "put"},
     ("alloc", "block"): {"remap"},
-    ("alloc", "guarded"): {"Cell", "new", "borrow", "join"},
+    ("alloc", "guarded"): {"Cell", "new", "check_out", "join"},
     ("alloc", "memory"): {"Extent", "map", "unmap", "zero", "copy"},
     ("alloc", "pool"): {"new", "address", "Berth", "look", "fill", "task"},
     # A live condition of the C caller, whose promise is used up for the right to use it until the wait lets the mutex go.

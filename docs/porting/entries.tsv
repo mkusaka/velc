@@ -568,7 +568,7 @@ __velc_lctrans	x86_64	strftime	code	-	-
 __velc_ld_abandon	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
 __velc_ld_abandon	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC velc_runtime::runtime::loaded::STARTUP
 __velc_ld_begin	aarch64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
-__velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
+__velc_ld_begin	x86_64	runtime	code	-	!system-call _Exit __environ __progname __progname_full __stack_chk_guard __velc_threads_enter __velc_threads_leave strlen velc_base::auxv::AUXV velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::enter
 __velc_ld_hold	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
 __velc_ld_hold	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::STARTING
 __velc_ld_images	aarch64	runtime	code	-	!system-call _Exit memcpy velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::BLOCKS velc_runtime::runtime::loaded::DYNAMIC
@@ -803,8 +803,10 @@ __velc_thread_renew	aarch64	thread	code	-	!system-call __velc_tls_reset __velc_t
 __velc_thread_renew	x86_64	thread	code	-	!system-call __velc_tls_reset __velc_tsd_destructors velc_thread_unit::restore
 __velc_threads_enter	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_enter	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
+__velc_threads_enter	x86_64	thread	code	-	-
 __velc_threads_leave	aarch64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
 __velc_threads_leave	x86_64	runtime	code	-	!system-call velc_runtime::runtime::loaded::ACTIVE velc_runtime::runtime::loaded::STARTING
+__velc_threads_leave	x86_64	thread	code	-	-
 __velc_timejoin	aarch64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 __velc_timejoin	x86_64	thread	code	pthread_timedjoin_np	!pointer-call !system-call __velc_cancel_checkpoint velc_thread_unit::release velc_thread_unit::wait_kernel
 __velc_timezone_fork_gate	aarch64	process	code	-	-

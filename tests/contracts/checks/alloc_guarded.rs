@@ -9,7 +9,7 @@ check!(guarded_state, 2000, |d| {
         let Some(key) = g.locked.try_acquire() else { return Outcome::Bad(line!()) };
         ensure!(g.locked.try_acquire().is_none());
         let raw = d.bool();
-        let hold = if raw { g.borrow(key, tracked()) } else { g.open(key) };
+        let hold = if raw { g.check_out(key, tracked()) } else { g.open(key) };
         ensure!(ptr::from_ref(&*hold.state) == g.state.0.get().cast_const());
         if raw {
             let (key, _) = g.join(hold);

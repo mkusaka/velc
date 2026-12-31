@@ -892,9 +892,11 @@ fn count_left(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracke
         moored(*final(eyes)),
         rests(*final(desk), rounds.constant(), seen_by(*final(eyes), rounds.constant())), r == 0 ==> final(desk).stage@.clear,
 {
+    hide(rounds_sound);
     let n;
     open_atomic_invariant!(rounds => s => {
         let ghost (k, saw) = (rounds.constant(), *eyes);
+        proof { settled(&s, &*desk, k, seen_by(saw, k)); }
         let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
         n = value;
         proof { on_look(&mut s, desk, k, place, seen_by(saw, k), seen_by(*eyes, k)); }
@@ -920,6 +922,8 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
+    // The steps below carry it. With it open, a wrong version runs out of resources before it is refused.
+    hide(rounds_sound);
     let (limit, op) = route;
     let ghost k = rounds.constant();
     let tracked mut desk = desk;

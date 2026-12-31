@@ -142,7 +142,7 @@ state for which the invariant does not hold.
 | unit | proved for every interleaving | not proved |
 |---|---|---|
 | `sem` | every change of the semaphore is a step of the model below, and the futex calls are part of that; tokens are neither made nor lost; a wait that returns 0 took one and a post that returns 0 added one; a sleeping thread beside a token always has a wakeup or a woken thread on its way; the count of waiters is exact modulo 2^32, whatever ends a wait; `sem_getvalue` stores a value that the semaphore had | that the calls end; `errno` |
-| `velc-lock`, the lock inside 14 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads; who releases the lock has the key that it got with it | the contents of protected memory; that the calls end |
+| `velc-lock`, the lock inside 14 units | every change of the lock is a step of the model below, and the futex calls are part of that; at most one owner; a sleeping thread always has an owner or a wakeup that acts for it; a thread that owes a wakeup makes it, with the operation that reaches the sleeping threads; who releases the lock has the key that it got with it | the contents of protected memory; unconditional termination |
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
 | `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
@@ -153,8 +153,13 @@ state for which the invariant does not hold.
 | `velc-lock`, VM gate | the history records pin counts, futex sleeps and wakes, wake obligations, and successful observations; after new pins stop under P8, a demand episode reaches a successful observation, which can be of an earlier zero | per-caller termination under contention or completion of the subsequent mapping syscall; overlapping pins can delay the wait forever, as with musl 1.2.6 |
 | `velc-alloc`, class cell | the owning slot checks out the typed class cell right, returns the final value before unlock, and passes the slot through the release and next acquire | the live invariant's binding to the initially full slot (C1), the raw cell bridge (A3), and the fork close/reopen boundary (C9); `Drawer` and `Berth` have separate publication assumptions |
 
+| Progress theorem | Premises and scope |
+|---|---|
+| Named blocking admission for the signed `velc-lock` | A fresh ticket is admitted only by its call's successful exchange. After the last bypass, weak fairness of release, wake, woken retry and the named exchange while free without sleepers gives admission. This does not prove starvation freedom or an individual C return. |
+| Named blocking admission for a nonrecursive FILE acquisition | The marked unsigned lock uses the same ticket theorem and fairness on its own checked exchanges. This says nothing about recursive saturation, owner death, fork reset or return of a higher-level stdio operation. Neither row applies to mutexes. |
+
 `verification/liveness.py` checks progress theorems in the models
-`sem`, `lock`, `crowd`, `mutex`, `door`, `once`, `rwlock`, `vm` and `barrier_round`, with the
+`sem`, `lock`, `lock_calls`, `crowd`, `mutex`, `door`, `once`, `rwlock`, `vm` and `barrier_round`, with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
 file of the unit. The invariant of the shipped code holds a history that only

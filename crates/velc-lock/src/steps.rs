@@ -119,4 +119,41 @@ pub proof fn step_is_sound(a: Room, b: Room)
 {
 }
 
+/// One ticket per blocking acquire call; anonymous steps include try-acquire.
+pub ghost struct Calls {
+    pub lock: Room,
+    pub issued: nat,
+    pub admitted: Set<nat>,
+}
+
+#[inline(always)]
+pub open spec fn pending(s: Calls, id: nat) -> bool {
+    id < s.issued && !s.admitted.contains(id)
+}
+
+#[inline(always)]
+pub open spec fn starts_call(a: Calls, b: Calls) -> bool {
+    b == (Calls { issued: a.issued + 1, ..a })
+}
+
+#[inline(always)]
+pub open spec fn admits_call(a: Calls, b: Calls, id: nat) -> bool {
+    pending(a, id) && step(a.lock, b.lock) && b.lock.taken == a.lock.taken + 1
+        && b == (Calls { lock: b.lock, admitted: a.admitted.insert(id), ..a })
+}
+
+impl Model for Calls {
+    #[inline(always)]
+    open spec fn start(self) -> bool {
+        self.lock.start() && self.issued == 0 && self.admitted == Set::<nat>::empty()
+    }
+
+    #[inline(always)]
+    open spec fn step(self, b: Self) -> bool {
+        ||| step(self.lock, b.lock) && b == (Calls { lock: b.lock, ..self })
+        ||| starts_call(self, b)
+        ||| exists|id: nat| #[trigger] admits_call(self, b, id)
+    }
+}
+
 }

@@ -267,6 +267,12 @@ def main():
     unaware = {**objects, "dl": forget(objects["dl"], "__velc_dl_thread_cleanup", "__velc_dl_post")}
     attempt("a diagnostic without the cleanup of its thread", split_unit.archive(unaware, serve=False), units=unaware,
             about="a program with __velc_dl_post does not get the hook __velc_dl_thread_cleanup")
+    machine = check.Elf(objects["mb"], "mb").machine
+    arch_hooks = check.X86_HOOKS if machine == check.X86_64 else ()
+    for hook in arch_hooks:
+        unaware = {**objects, "runtime": forget(objects["runtime"], hook, "__velc_ld_begin")}
+        attempt(f"interpreter startup without {hook}", split_unit.archive(unaware, serve=False), units=unaware,
+                about=f"a program with __velc_ld_begin does not get the hook {hook}")
     # The unwind table of a member. Without its padding a linker would put the end of the table behind it.
     def table(edit):
         def new(blob):
@@ -298,9 +304,9 @@ def main():
     answer = check.NEEDS.pop("__velc_syslog_fork_gate")
     attempt("a hook that nobody thought about", rows, about="not in NEEDS")
     check.NEEDS["__velc_syslog_fork_gate"] = answer
-    if (count := check.check(objects, write(rows))[1]["hooks"]) != len(check.NEEDS):
-        failed.append(f"NEEDS has {len(check.NEEDS)} hooks, the units {count}")
-    machine = check.Elf(objects["mb"], "mb").machine
+    expected = len(check.NEEDS) - len(check.X86_HOOKS) + len(arch_hooks)
+    if (count := check.check(objects, write(rows))[1]["hooks"]) != expected:
+        failed.append(f"NEEDS has {expected} hooks for this target, the units {count}")
     for title, unit in odd(machine).items():
         attempt(title, [("part.o", unit)], good=title == "a right unit", units={"part": unit})
         try:
