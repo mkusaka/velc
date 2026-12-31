@@ -951,8 +951,8 @@ archive and interpreter. `__stack_chk_fail_local` must have the same
 member, section, ELF value and size as the checked crash entry. Its
 archive symbol must be weak and hidden, with exactly one index entry;
 its interpreter symbol must be private (linker localization is allowed)
-and absent from the dynamic symbol table. The separate `_exit` wrapper,
-which calls `_Exit`, is not modeled here.
+and absent from the dynamic symbol table. The separate `_exit` wrapper
+is checked by `exit_thunk.py` up to its call to the pinned `_Exit` entry.
 
 Musl 1.2.6's `src/exit/_Exit.c` makes `exit_group` with the original
 `int`, then repeats `exit` with that same status if `exit_group` returns.
@@ -1006,6 +1006,68 @@ index entries, a moved alias, a public static alias and an unwanted
 alias-named dynamic row fail independently with unchanged code. Truncating
 the dynamic symbol section before that row, or injecting a GNU bucket
 outside the verified symbol count, also fails with unchanged code.
+
+### The `_exit` call boundary
+
+Musl 1.2.6 `src/exit/_exit.c` passes the unchanged status to `_Exit`.
+The velc x86-64 wrapper pushes RAX and calls through a RIP-relative GOT
+slot. The pushed word and return address are the only writes, within the
+16 bytes below entry SP; the callee's SP is 8 mod 16 as required. The Arm
+wrapper stores X29/X30 at SP-16, sets X29 to that frame and uses `BL` to
+call with 16-byte SP alignment. Both pass the same input register, preserve
+condition flags, save any overwritten callee-saved register, and add no
+cancellation point. No restoration is expected because `_Exit` does not
+return to the wrapper.
+
+In the split archive the call relocation must name the indexed `_Exit`
+provider: `R_X86_64_GOTPCREL` with addend -4 or `R_AARCH64_CALL26` with
+addend 0. The archive proof assumes normal linker handling of that reference.
+The interpreter's Arm branch must land at the exact `_Exit` virtual entry.
+On x86-64 the computed GOT slot must be file-backed and writable at
+relocation time; its sole overlapping write in the mapped `DT_RELA`
+stream must be `R_X86_64_RELATIVE` with the checked `_Exit` address as
+addend. Other relocation streams are refused. The correct edit of this
+slot by the loader is a premise. Only after these checks is the call
+field normalized for the pin. Wrong frame instructions, a shifted Arm
+branch or x86 slot, and wrong relocation addends are refused, and the
+public archive index and DSO binding have separate controls.
+
+## Floating-point environment and rounding-mode accessors
+
+`fenv.py ARCH ARCHIVE INTERPRETER --z3 Z3` binds and decodes the full
+`fegetenv`, `fesetenv`, `fegetround` and `fesetround` bodies. The
+specified FP register reads, transfers and writes are ISA premises;
+QF_BV checks below are on their operands and effects at the instruction
+boundary, not an execution of the FPU or a proof about faults or signals.
+
+| Operation | x86-64 velc versus musl 1.2.6 | AArch64 velc versus musl 1.2.6 |
+|---|---|---|
+| Get environment | Both `FNSTENV [env]`, `STMXCSR [env+28]`; move zero into the integer result using XOR (before saves in musl, after in velc). | Both `MRS FPCR`, `MRS FPSR`, `STP` low words at offsets 0 and 4; velc first saves X0 in X8, then zeroes W0. |
+| Set environment | Musl increments the argument, branches on zero and builds the default with pushes. Velc builds the same default in its red zone, then compares with -1 and uses CMOVNE. Both use `FLDENV` and `LDMXCSR` on the selected image. | Both compare the input with -1, otherwise load both words with `LDP`, and issue `MSR FPCR` then `MSR FPSR`. Musl zeroes its input values before the test and joins the paths; velc has a separate zero-default return path. |
+| Get rounding | Both `STMXCSR`, shift by 3 and mask `0xc00`; musl uses push/pop, velc a four-byte red-zone slot. | Both read FPCR and `AND` W0 with `0xc00000`; musl reads into X0, velc into X8 first. |
+| Set rounding | Musl's C wrapper checks the four modes before its assembly clears and sets the rounding bits in the x87 control word and MXCSR. Velc first reads both control registers into red-zone slots, then validates with ROL/CMP/JA and applies the same masked updates with AND/OR, FLDCW and LDMXCSR. | The check is in musl's C wrapper and velc's TST/branch. Both replace the FPCR rounding field and leave FPSR alone. Musl's BIC/ORR use W registers; velc preserves the upper FPCR bits in X registers as well as its defined low bits. |
+
+The queries check the store/read offsets and word order, default image,
+field extraction, accepted mode set and non-rounding-bit preservation.
+They range over all bit patterns in the modeled register words, mode and
+environment fields; there is no sampling. Input/output objects and the
+red zone must be valid and disjoint from the return state. Loading an
+invalid environment, hardware treatment of reserved bits and exception
+delivery are not modeled. In particular, `FNSTENV` also masks x87
+exceptions after saving the old state on x86-64; musl uses the same
+instruction, so this check does not assert a preservation property for
+the live x87 control word.
+
+There are no calls, callee-saved general register writes, changes to SP
+alignment or deferred cancellation points. The x86-64 bodies write only
+32 output bytes for `fegetenv` or the decoded red-zone slots (at most 32
+bytes below SP) in the other three functions. Arm writes only the eight
+output bytes of `fegetenv`; its setters use no stack. x86 XOR, integer
+shifts, comparisons and masks can change arithmetic flags; Arm CMN and
+TST change NZCV in the setters. Mutants move the MXCSR store or alter the
+default control word on x86, swap the environment fields on Arm, or
+change the rounding extraction/update mask. Each gives SAT and fails the
+pin. Archive index and interpreter export controls run independently.
 
 ## Non-cancelling read, write and close
 
