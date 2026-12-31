@@ -3456,13 +3456,19 @@ fn below_quarter(e:i32,sub:i64)->(r:bool)
 // difference is the signed distance from the first significant nibble to the
 // radix point. This tests the exponent *before* first-word normalization.
 #[cfg(not(velc_fp_exact_ieee))]
-#[inline(always)]
-fn hex_early_underflow(p:i64,kept:usize,removed:i64,fraction:i64,end:usize,complete:bool,sticky:bool)
-    ->(selected:bool)
-    ensures selected <==> complete && !sticky && end<=4096 &&
+spec fn hex_early_model(p:i64,kept:usize,removed:i64,fraction:i64,end:usize,complete:bool,sticky:bool)->bool {
+    complete && !sticky && end<=4096 &&
         -1000000<=p<=1000000 && 0<kept<=64 && 0<=removed<=64 &&
         kept as int+removed<=64 && 0<=fraction<=4096 &&
         p as int+4*(kept as int+removed-fraction)-32 < -16573
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+#[cold]
+fn hex_early_underflow(p:i64,kept:usize,removed:i64,fraction:i64,end:usize,complete:bool,sticky:bool)
+    ->(selected:bool)
+    ensures selected <==> hex_early_model(p,kept,removed,fraction,end,complete,sticky)
 {
     if !complete || sticky || end>4096 || p < -1000000 || p>1000000
         || kept==0 || kept>64 || removed<0 || removed>64
@@ -3473,6 +3479,16 @@ fn hex_early_underflow(p:i64,kept:usize,removed:i64,fraction:i64,end:usize,compl
     if significant>64 { return false; }
     let rp=significant-fraction;
     p+4*rp-32 < -16573
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(always)]
+fn hex_early(p:i64,kept:usize,removed:i64,fraction:i64,end:usize,complete:bool,sticky:bool)
+    ->(selected:bool)
+    ensures selected <==> hex_early_model(p,kept,removed,fraction,end,complete,sticky)
+{
+    // Even at the furthest admitted radix position the cutoff needs p < -161.
+    p < -161 && hex_early_underflow(p,kept,removed,fraction,end,complete,sticky)
 }
 
 }
@@ -3645,7 +3661,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         #[cfg(not(velc_fp_exact_ieee))]
         hex_early: (N == 16 || N == 24)
             && hex
-            && hex_early_underflow(e, kept, removed, fraction, p, complete, sticky),
+            && hex_early(e, kept, removed, fraction, p, complete, sticky),
         digits: kept,
         first,
         last,
