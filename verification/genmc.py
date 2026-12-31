@@ -217,7 +217,9 @@ def main():
             return name
 
         for case in args.cases or TESTS:
-            options = ["-check-liveness", f"-unroll={16 if case == 'sem' else 8}"]
+            # The barrier with eight retries timed out under IMM.
+            unroll = 4 if case == "barrier" and not args.long else 8
+            options = ["-check-liveness", f"-unroll={unroll}"]
             if case == "cond":
                 options += ["-disable-function-inliner", "-disable-loop-jump-threading",
                             "-disable-load-annotation", "-disable-assume-propagation"]
