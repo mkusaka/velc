@@ -16,7 +16,7 @@ ROWS = {
         "(__errno_location().wrapping_add(1), Tracked::assume_new())"),
     ("velc-base", "plain", "open_call"): (
         "requires terminated(path), call.nr == 2,",
-        "r == reply && seen == (1, 2, [p.addr(), flags, mode, 0, 0, 0]) && data == before",
+        "r == reply && seen.0 == 1 && seen.1 == 2 && seen.2[j] == args[j] && data[i] == before[i]",
         "syscall3(call.nr, path as usize, call.b, call.c)",
         "syscall3(call.nr, path as usize, call.c, call.b)"),
     ("velc-base", "plain", "close_on_exec"): (
@@ -49,7 +49,7 @@ def prepare(root, row, wrong, source, closed, x86):
         text = path.read_text()
         if text.count(TLS) != 1:
             raise SystemExit("base/raw::errno_pointer: register-read model needs review")
-        path.write_text(text.replace(TLS, f"tc = {tls};"))
+        path.write_text(text.replace(TLS, f"{{ tc = {tls}; }}"))
     elif module in ("raw", "plain"):
         part, leaf, value = ("arch/mod", "thread_record", tls) if module == "raw" else (
             "gate", "raw", "crate::io_model::syscall(" + ("n ^ 1" if wrong else "n") + ", a)")

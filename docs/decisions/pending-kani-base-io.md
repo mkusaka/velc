@@ -15,12 +15,18 @@ also binds the original requires/ensures and their named spec helpers.
 
 The wrong models return a shifted thread pointer, use the other C slot or
 record a wrong syscall number. All three must independently fail a named
-check in the unchanged wrapper. `open_call` uses unwind 6; no explicit
-limit in the other cases. The thread fixture is a prefix of a record, not
+check in the unchanged wrapper. No explicit unwind limit. The thread
+fixture is a prefix of a record, not
 TLS or a scheduler model. The kernel model observes arguments and returns
 one word; it establishes no actual syscall translation, path access,
 descriptor behavior, or ownership. No function or loop contract widens
 these one-call domains.
+
+Trial 52877306106 hit a `memcmp` unwind at `open_call` and refused a
+bare cfg-gated assignment in the x86 register model. The fixture now uses
+symbolic indices for the full argument vector and path frame; the
+assignment stays in a cfg-gated block. Neither trial failure counts as a
+wrong-body rejection.
 
 Replay the `base-io` trusted workflow dispatch or use
 `verification/bounded/trusted/check.py --suite base-io` with the pinned
