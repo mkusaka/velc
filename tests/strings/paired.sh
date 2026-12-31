@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run with work.sh command against an already built SDK: bash tests/strings/paired.sh BASE_SHA
+# PAIRED_LAYOUTS=1 diagnoses text alignment; the ordinary comparison is unpadded.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 base=${1:?base commit SHA}
@@ -37,9 +38,12 @@ import re
 # Use the survey's compiler, link flags, timer and fixtures without running its two-way driver.
 script = Path('run.py').resolve()
 code, end, _ = script.read_text().partition('\nwith tempfile.TemporaryDirectory() as work:')
-assert end and code.count("zip('vm', libs)") == 1
+assert end and code.count("zip('vm', libs)") == 1 and code.count("lib / 'crt1.o', 'main.o',") == 1
 __file__ = str(script)
-exec(compile(code.replace("zip('vm', libs)", "zip('vbm', libs)"), str(script), 'exec'))
+layout = []
+code = code.replace("zip('vm', libs)", "zip('vbm', libs)")
+code = code.replace("lib / 'crt1.o', 'main.o',", "lib / 'crt1.o', *layout, 'main.o',")
+exec(compile(code, str(script), 'exec'))
 libs.insert(1, Path(os.environ['old']))
 source.write_text(source.read_text().replace('#include <string.h>', '#include <string.h>\n#include <strings.h>'))
 extra = '''    static char buf[8193];
@@ -105,14 +109,31 @@ with tempfile.TemporaryDirectory() as work:
     samples = {case: {e: [] for e in 'vbm'} for case in cases}
     assert len(samples) == len(cases) == 212
     print('CHECKED', len(cases), arch, os.sched_getaffinity(0))
-    for order in list(permutations('vbm')) * 6:
-        for exe in order:
-            samples['startup'][exe].append(startup(exe))
-            for row in run('./' + exe, 'time').splitlines():
-                case, ns, count = row.split()
-                cost = int(ns) / int(count)
-                assert cost > 0.4, (case, exe, 'check for a folded loop')
-                samples[case][exe].append(cost)
+    sweep = os.environ.get('PAIRED_LAYOUTS') == '1'
+    for block in range(6):
+        pad = 16 * block
+        if sweep:
+            if pad:
+                Path('layout.s').write_text(f'.text\n.space {pad}, 0x90\n.section .note.GNU-stack,"",%progbits\n')
+                run('gcc', '-c', 'layout.s', '-o', 'layout.o')
+                layout[:] = ['layout.o']
+                link()
+                assert [run('./' + e) for e in 'vbm'] == checks
+            for exe in 'vb':
+                for line in run('nm', '-an', exe).splitlines():
+                    if re.search(r'(scan_set\S*| (strcspn|strspn|wcrtomb|strtol|strstr))$', line):
+                        print('ADDR', pad, exe, line)
+        for order in permutations('vbm'):
+            for exe in order:
+                samples['startup'][exe].append(startup(exe))
+                for row in run('./' + exe, 'time').splitlines():
+                    case, ns, count = row.split()
+                    cost = int(ns) / int(count)
+                    assert cost > 0.4, (case, exe, 'check for a folded loop')
+                    samples[case][exe].append(cost)
+        if sweep:
+            for case, data in samples.items():
+                print('LAYOUT', pad, case, f"{median(v/b for v,b in zip(data['v'][-6:], data['b'][-6:])):.4f}")
     print('NS columns: case, new/base/musl medians, paired new/base (median, Q1, Q3), new/musl, base/musl')
     for case, data in samples.items():
         assert all(len(v) == 36 for v in data.values())
