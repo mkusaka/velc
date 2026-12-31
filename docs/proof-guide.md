@@ -38,7 +38,7 @@ their controls and costs.
 
 The elective `mb-resume-fields` scope checks the whole saved continuation
 state on the packer's domain, not just its payload; the raw C conversion entry
-is outside this proof ([decision](decisions/0108-decoder-continuation-state.md)).
+is outside this proof ([decision](decisions/0110-decoder-continuation-state.md)).
 
 The following are still trial questions, not checks of this tree. When a trial
 lands, move its row up with a checked-in entry point, scope, negative control
