@@ -169,7 +169,10 @@ from sys import argv
 p = Path(argv[1])
 s = p.read_text()
 pat = r'^([ ]*)(then|\| some «end» =>) (let [^\n]+)\n[ ]+(ok \(cont [^\n]+)$'
-t, count = re.subn(pat, r'\1\2\n\1  \3\n\1  \4', s, flags=re.M)
+start = s.index('\ndef wire_records.skip_loop.body\n')
+end = s.index('\n/--', start)
+body, count = re.subn(pat, r'\1\2\n\1  \3\n\1  \4', s[start:end], flags=re.M)
+t = s[:start] + body + s[end:]
 assert count == 2 and s.split() == t.split()
 p.write_text(t)
 PY

@@ -13,4 +13,4 @@ def core.ops.range.RangeInclusive.contains {Idx U : Type _}
   let lower ← lo.le r.start item
   if lower then
     if r.exhausted then hi.lt item r.start else hi.le item r.«end»
-  else pure false
+  else .ok false
