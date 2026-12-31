@@ -184,6 +184,7 @@ def main():
                            *(("velc_confquery", name) for name in CONFQUERY_ADAPTERS),
                            ("velc_sysadmin", "issetugid"), ("velc_thread_sync_extra", "pthread_barrier_init"),
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
+                           ("velc_thread_meta", "__sched_cpucount"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
                            ("velc_aio", "aio_error"), ("velc_aio", "aio_return"), ("velc_termios", "grantpt"),
                            ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),

@@ -259,20 +259,25 @@ spec fn cpu_prefix(input:Seq<u8>,n:nat)->int
 {
     if n==0 {0} else {(cpu_prefix(input,(n-1) as nat)+count_byte_spec(input[n as int-1]))%0x100000000int}
 }
-fn cpu_count(input:&[u8])->(r:u32)
-    ensures r as int==cpu_prefix(input@,input@.len())
+fn cpu_count(set: *const u8, size: usize, Tracked(cells): Tracked<&caller::Cells<u8>>) -> (r: u32)
+    requires caller::holds(*cells, set as *mut u8, size as int), caller::valued(*cells, size as int),
+    ensures r as int == cpu_prefix(affinity_bytes(*cells, size as nat), size as nat),
 {
-    let mut i=0usize;
-    let mut total=0u32;
-    while i<input.len()
-        invariant i<=input.len(),total as int==cpu_prefix(input@,i as nat)
-        decreases input.len()-i
+    let ghost input = affinity_bytes(*cells, size as nat);
+    let mut i = 0usize;
+    let mut total = 0u32;
+    while i < size
+        invariant i <= size, input.len() == size, total as int == cpu_prefix(input, i as nat),
+            caller::holds(*cells, set as *mut u8, size as int), caller::valued(*cells, size as int),
+        decreases size - i,
     {
-        let n=i+1;
-        reveal_with_fuel(cpu_prefix,1);
-        assert(cpu_prefix(input@,n as nat)==(cpu_prefix(input@,i as nat)+count_byte_spec(input@[i as int]))%0x100000000int);
-        total=count_step(total,input[i]);
-        i=n;
+        let n = i + 1;
+        let byte = *caller::look(set, i, Ghost(size as int), Tracked(cells));
+        assert(byte == input[i as int]);
+        reveal_with_fuel(cpu_prefix, 1);
+        assert(cpu_prefix(input, n as nat) == (cpu_prefix(input, i as nat) + count_byte_spec(byte)) % 0x100000000int);
+        total = count_step(total, byte);
+        i = n;
     }
     total
 }
@@ -629,17 +634,38 @@ pub extern "C" fn sched_getcpu() -> i32 {
     ));
     if status == 0 { cpu as i32 } else { status }
 }
+verus! {
+spec fn affinity_bytes(cells: caller::Cells<u8>, size: nat) -> Seq<u8> {
+    Seq::new(size, |i: int| cells.map[i].value())
+}
+
+#[inline(always)]
+pub closed spec fn affinity_count(cells: caller::Cells<u8>, size: nat) -> i32 {
+    cpu_prefix(affinity_bytes(cells, size), size) as u32 as i32
+}
+
 /// # Safety
-/// A nonzero size requires a valid readable byte range of exactly that size.
+/// A nonzero size requires a live, initialized, readable byte range of that
+/// size in one allocation. No other access may change its bytes during the call.
+/// A zero size does not access the pointer or borrow storage.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8) -> i32 {
+pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8,
+    Tracked(cells): Tracked<Option<&caller::Cells<u8>>>) -> (r: i32)
+    requires size != 0 ==> size <= isize::MAX && cells is Some &&
+        caller::aligned(set as *mut u8) && caller::holds(*cells->0, set as *mut u8, size as int) &&
+        caller::valued(*cells->0, size as int),
+    ensures r == if size == 0 { 0i32 } else { affinity_count(*cells->0, size as nat) },
+{
     if size == 0 {
         return 0;
     }
-    // A valid allocated C byte range on this ABI is at most isize::MAX.
-    let bytes = unsafe { caller::bytes(set, size) };
-    cpu_count(bytes) as i32
+    let tracked cells = cells.tracked_unwrap();
+    cpu_count(set, size, Tracked(cells)) as i32
 }
+}
+const _: () = assert!(core::mem::size_of::<Tracked<Option<&caller::Cells<u8>>>>() == 0);
 
 verus! {
 /// # Safety
