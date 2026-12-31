@@ -9,8 +9,8 @@ The existing `caller_functions` check samples 20,000 input tapes. It
 uses no-dereference callbacks to check forwarding and counts for two
 address values and any i32 answer, a visit kind 0–3 and depth 0–96, and
 both present and absent reclaim callbacks. `caller_order` samples
-20,000 pairs of initialized u64 keys and a sign result drawn from
-`-1`, `-2` and `-i32::MAX`. No assertion models ownership or an
+20,000 pairs of initialized u64 keys. Its comparator answers `-1`, `-2`
+or `-i32::MAX` for less, zero for equal and the negated number for greater. No assertion models ownership or an
 arbitrary caller's comparator.
 
 The wrong versions swap the comparator's operands (existing), swap the

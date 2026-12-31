@@ -16,11 +16,12 @@ view of a clobbered key must not define its own expected bytes.
 
 These are native property tests, not exhaustive searches or new Verus
 verdicts. The staged controls must fail the corresponding check. No
-library source, checked-in test receipts, or proof pin changes.
+library source or `reviewed.json` pin changes; `check.py` pins the new
+contract and helper texts.
 
 The owners Kani suite also stages a local `calloc` for `zeroed`. It tries
 counts 1–4, failure or success, and every index of a 16-byte-aligned
-four-entry backing array. Check the exact `(count, 16)` request, the
+four-entry backing array. Check the last recorded request, `(count, 16)`, the
 returned base or null, and both pointer fields against the pre-call
 marker or zero; a symbolic index includes the unwritten tail. The
 wrong wrapper passes width 8 and the wrong model leaves the last

@@ -7,7 +7,7 @@ Exchange and swap receive all Rust success orders with Relaxed failure.
 
 | Body | One-thread check | Wrong body |
 |---|---|---|
-| `exchange` | Success requires a match and stores the replacement; failure preserves the word and returns a nonmatching value | Flip the replacement's low bit |
+| `exchange` | Success requires a match and stores the replacement; failure preserves the word and returns a value unlike the expected one. Neither the payload of `Ok` nor that the returned value is the one of the word is checked, as the contract states neither | Flip the replacement's low bit |
 | `exchange_weak` | Success has the same store; failure may be spurious and preserves the word | Flip the replacement's low bit |
 | `swap` | Exact old and replacement words | Flip the replacement's low bit |
 | `recalled` | Return and preserve the only word in this history | Flip the low bit of the returned value |
@@ -26,4 +26,6 @@ without dropping it so the mutant can fail at the value assertion.
 
 Replay the `owners` Kani workflow dispatch, or use
 `verification/bounded/trusted/check.py --suite owners` with pinned tools.
-No core push gate or verdict-class change.
+The new Kani executions belong to `owners` only. The text comparison runs
+before the choice of the suite, so the core push gate also checks the new
+contract texts, helper digests and fixtures. No verdict class changes.
