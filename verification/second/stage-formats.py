@@ -9,6 +9,7 @@ files = {
     'formats': {'scan_literal': 'stdio/format_grammar', 'width_digit': 'stdio/wide_scan'},
     'scanf-spec': dict.fromkeys(('Source::accept', 'Source::digit', 'width_digit', 'Spec', 'Spec::parse'), 'stdio/wide_scan'),
     'exponent': dict.fromkeys(('digit', 'observed', 'exponent_digits'), 'strtod/lib'),
+    'decimal-small': dict.fromkeys(('digit', 'observed', 'plain_end', 'small_decimal'), 'strtod/lib'),
     'regex-count': {
         'BADBR': 'regex/standalone', 'byte_at': 'regex/chars',
         'accum': 'regex/bounds', 'count': 'regex/parse',
@@ -42,6 +43,12 @@ loops = {
         'start <= p && p < s.len()',
         'forall(|q: usize| start <= q && q < p && q < s.len() ==> b\'0\' <= s[q] && s[q] <= b\'9\')',
         '0 <= v && v <= CAP && v == magnitude(s, start, p)',
+    ),
+    'small_decimal': (
+        r'(while i<s.len\(\) && i-start<8\s*\{)',
+        'start <= i && i < s.len() && i - start < 8',
+        "forall(|q: usize| start <= q && q < i && q < s.len() ==> b'0' <= s[q] && s[q] <= b'9')",
+        'value <= MAX_SMALL && value as i64 == magnitude(s, start, i)',
     ),
     'count': (
         r"(while let digit @ b'0'\.\.=b'9' = byte_at\(text, at\)\s*\{)",
@@ -102,6 +109,8 @@ def checked_item(marker):
 
 
 template = Path(__file__).with_name(f'{scope}.rs.in').read_text()
+if '// include decimal digit and slice contracts' in template:
+    template = template.replace('// include decimal digit and slice contracts', Path(__file__).with_name('decimal-digits.rs.in').read_text())
 if '// model slice.get(usize)' in template:
     template = template.replace('// model slice.get(usize)', Path(__file__).with_name('slice-get.rs.in').read_text())
 if '// model Option::copied' in template:
@@ -124,6 +133,7 @@ old, new = {
     'scanf-spec': ('width=width_digit(width,d);', 'width=0;'),
     'readers': ('j+=1;', 'j+=2;'),
     'exponent': ('p+=1;', 'p+=2;'),
+    'decimal-small': ('i-start<8', 'i-start<9'),
     'regex-count': ('at += 1;', 'at += 2;'),
     'catalogue': ('i+=1;', 'i+=2;'),
     'tzif': ('acc=acc*256', 'acc=acc*255'),

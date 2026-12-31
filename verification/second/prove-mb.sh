@@ -45,7 +45,7 @@ case $scope in
     dns-records-exact)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs" exact
         ;;
-    formats|readers|exponent|regex-count|catalogue|tzif|scanf-spec|tz-number)
+    formats|readers|exponent|decimal-small|regex-count|catalogue|tzif|scanf-spec|tz-number)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
@@ -177,6 +177,9 @@ case $scope in
         ;;
     exponent)
         wrong exponent_value_body $'    (v,p)\n}' $'    (v+1,p)\n}' '#[prusti_contracts::ensures(result.0 == magnitude'
+        ;;
+    decimal-small)
+        wrong decimal_small_body 'if next>16777216' 'if next>16777217' '#[prusti_contracts::ensures(match result { Some((value, end))'
         ;;
     scanf-spec)
         wrong scanf_plain_body "code=if code==b'S' {b's'} else {b'c'};" "code=if code==b'S' {b'c'} else {b's'};" '#[prusti_contracts::ensures(plain(old(f.peek()))'
