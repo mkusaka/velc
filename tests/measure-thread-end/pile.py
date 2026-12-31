@@ -102,10 +102,66 @@ fn take<D: Send + Copy>(state: &Locked<Table<D>>, from: usize) -> (r: Option<(us
         }
 """)
     KEYS.write_text(text)
-variants = {"base": lambda: None, "masks": masks, "spin": spin, "hold": hold, "late": late, "once": once}
+def count():
+    sub(LOCK, ("    word: AtomicI32::new(0),\n    first", "    word: AtomicI32::new(0),\n    waiters: AtomicU32::new(0),\n    first"),
+        ("    word: AtomicI32,\n    first", "    word: AtomicI32,\n    waiters: AtomicU32,\n    first"),
+        ("            while self.word.swap(2, Acquire) != 0 {", "            self.waiters.fetch_add(1, SeqCst);\n            while self.word.compare_exchange(0, 1, SeqCst, SeqCst).is_err() {"),
+        ("128, 2, 0, 0, 0]", "128, 1, 0, 0, 0]"),
+        ("            }\n            mask(u64::MAX);", "            }\n            self.waiters.fetch_sub(1, Relaxed);\n            mask(u64::MAX);"),
+        ("        if self.0.word.swap(0, Release) == 2 {", "        self.0.word.swap(0, SeqCst);\n        if self.0.waiters.load(SeqCst) != 0 {"),
+        ("    LIST.word.store(0, Relaxed);\n", "    LIST.word.store(0, Relaxed);\n    LIST.waiters.store(0, Relaxed);\n"))
+def free():
+    text = KEYS.read_text()
+    a = text.index("/// Empty a slot of this thread."); b = text.index("static STATE:")
+    text = text[:a] + """}
+
+struct End {
+    made: core::sync::atomic::AtomicUsize,
+    dtor: AtomicPtr<c_void>,
+}
+static ENDS: [End; KEYS] = [const {
+    End {
+        made: core::sync::atomic::AtomicUsize::new(0),
+        dtor: AtomicPtr::new(ptr::null_mut()),
+    }
+}; KEYS];
+fn take(i: usize) -> Option<(Dtor, *mut u8)> {
+    use core::sync::atomic::Ordering::{AcqRel, Acquire};
+    let place = place(i);
+    if place.value().is_null() {
+        return None;
+    }
+    let end = &ENDS[i];
+    let made = end.made.load(Acquire);
+    let dtor = end.dtor.load(Acquire);
+    let value = place.0.swap(ptr::null_mut(), AcqRel);
+    if value.is_null() || dtor.is_null() || end.made.load(Relaxed) != made {
+        return None;
+    }
+    // SAFETY: key_create put it there.
+    Some((unsafe { core::mem::transmute::<*mut c_void, Dtor>(dtor) }, value))
+}
+
+""" + text[b:]
+    KEYS.write_text(text)
+    sub(KEYS, ("take(&STATE, i)", "take(i)"),
+        ("pub fn key_create(dtor: Option<Dtor>) -> Option<Key> {\n    make(&STATE, dtor)\n", "pub fn key_create(dtor: Option<Dtor>) -> Option<Key> {\n    make(&STATE, dtor, |i| {\n        let p = dtor.map_or(ptr::null_mut(), |d| d as *mut c_void);\n        ENDS[i].dtor.store(p, core::sync::atomic::Ordering::Release);\n    })\n"),
+        ("fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)\n    ensures", "fn make<D: Send, F: Fn(usize)>(state: &Locked<Table<D>>, dtor: Option<D>, f: F) -> (r: Option<Key>)\n    requires forall |i: usize| f.requires((i,)),\n    ensures"),
+        ("        table.dtors[i] = dtor;\n", "        table.dtors[i] = dtor;\n        f(i);\n"),
+        ("    // SAFETY: a thread has its own record.\n    unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);\n", "    // SAFETY: a thread has its own record.\n    unsafe { slot(record(), i) }.store(ptr::null_mut(), Relaxed);\n    ENDS[i].made.fetch_add(1, core::sync::atomic::Ordering::Release);\n"))
+def both(): count(); free()
+def flow():
+    """base, count and hold together"""
+    count()
+    keep = LOCK.read_text()
+    LOCK.write_text(clean[LOCK]); hold(); LOCK.write_text(keep)
+    sub(LOCK, ("128, 1, 0, 0, 0]", "0, 1, 0, 0, 0]"), ("129, 1, 0, 0, 0]", "1, 1, 0, 0, 0]"),
+        ("impl List {\n", "impl List {\n    pub fn address(&self) -> usize { self.word.as_ptr().expose_provenance() }\n"))
+variants = {"count": count, "free": free, "both": both, "flow": flow, "base": lambda: None, "masks": masks, "spin": spin, "hold": hold, "late": late, "once": once}
 def build(name):
     for p, t in clean.items(): p.write_text(t)
     variants[name]()
+    subprocess.run(["rustfmt", "--edition", "2024", "--config", "skip_children=true", LOCK, KEYS, UNIT], check=False)
     if arm:
         out = os.environ["WORK"] + "/run"
         cmd = ["tools/aarch64/check.sh", out, os.environ["REFS"], os.environ["VERUS"], "library"]
@@ -115,7 +171,7 @@ def build(name):
         lib = pathlib.Path("target/velc")
     r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode:
-        print("BUILD", name, r.returncode, r.stdout[-3000:], flush=True)
+        print("BUILD", name, r.returncode, "\n".join(l for l in r.stdout.splitlines() if not l.endswith("as it is now"))[-3500:], flush=True)
         if arm: subprocess.run(f"tail -n 60 {out}/log/*.failed {out}/log/build.log", shell=True)
         return
     dest = work / name; shutil.rmtree(dest, ignore_errors=True); shutil.copytree(lib, dest); link(name, dest)
@@ -136,7 +192,7 @@ cpus = sorted(os.sched_getaffinity(0))
 print("CPUS", len(cpus), platform.machine(), platform.release(), "libraries", *exes, flush=True)
 runs = int(os.environ.get("RUNS", "5"))
 plans = [(m, c, b) for m in ("0 0",) for c, b in ((1, 0), (1, 1), (2, 0), (2, 2), (2, 4), (4, 0), (4, 4))]
-plans += [(m, c, b) for m in ("8 0", "8 1") for c, b in ((1, 0), (2, 0), (2, 2), (4, 0))]
+plans += [(m, c, b) for m in ("8 0", "8 1") for c, b in ((1, 0), (2, 0), (2, 2), (4, 0), (4, 4))]
 for mode, n, busy in plans:
     if n > len(cpus): print("SKIP", mode, n, busy); continue
     use = set(cpus[:n])
