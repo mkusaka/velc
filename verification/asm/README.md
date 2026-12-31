@@ -138,6 +138,36 @@ change the alignment mask, loop step, and the final load displacement; each
 must give SAT for its respective query and its changed artifact must fail the
 byte pin.
 
+## Emitted AArch64 `memcmp`
+
+```sh
+python3 verification/asm/memcmp_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+Checks all 1116 emitted bytes from the archive and interpreter against the
+portable unsigned first-byte difference used by `comparing` in
+`crates/velc-mem/src/lib.rs`. For any two stable, readable, non-wrapping
+ranges (possibly overlapping), return zero when equal or subtract the
+first different pair as unsigned bytes. Checks the public index/export
+and full byte pin. There is no stack frame, call, store, callee-saved
+register change or cancellation window; comparison flags are scratch.
+
+The bit-vector lift proves that the loaded 16/64-byte masks mark exactly
+matching bytes, and that the 128-byte XOR/OR/UMAXP test is zero exactly
+when the entire block matches. Separate index lemmas connect RBIT/CLZ
+and its scalar sentinel to the first set byte, nibble or bit. The routing
+model uses an arbitrary first mismatch offset, or length for equality.
+It checks the bounds and corresponding offsets of each load, preserves
+that offset through head/tail and loop paths, and verifies each terminal
+zero or unsigned subtraction. Its four loop cutpoints advance strictly
+or go to a narrower scan; it does not unroll lengths to a finite bound.
+Ordinary little-endian AArch64 memory and stable observed bytes are
+premises; the mask proofs start from arbitrary successfully loaded values.
+
+Wrong SHRN/AND/OR and wrong branch, load address and cursor stride give
+SAT and fail the artifact hash. A wrong scalar sentinel gives SAT in its
+lemma. Separate metadata-only controls fail the public entry checks.
+
 ## Emitted AArch64 `memcpy`
 
 ```sh
@@ -453,7 +483,9 @@ flags; AArch64 touches no stack memory and these instructions do not change
 NZCV. The other saved registers follow the plain capture/resume proof.
 There is no cancellation window. The helper's register preservation, return
 value and signal-mask operation, and a still-live same-thread context at
-resume, are premises, not kernel properties of this check.
+resume, are premises of the continuation check. The helper's emitted syscall
+arguments are checked separately below; neither check models signal delivery
+or proves that the kernel actually saves or restores the mask.
 
 Wrong no-mask branch, context store or continuation, saved return-PC load,
 and result-argument register must match their full expected SAT/UNSAT vectors.
@@ -462,6 +494,37 @@ The same wrong bytes must fail the DSO hash. For each linked JMP, B, BL or
 conditional branch with a checked external target, a separate displacement
 mutation must fail branch resolution before hashing. An extra same-name
 archive index row must fail before modeling, even if the correct row remains.
+
+## Emitted signal-mask tail
+
+```sh
+python3 verification/asm/sigmask_tail.py ARCH ARCHIVE DSO --z3 "$VERUS_DIR/z3"
+```
+
+`__sigsetjmp_tail` is pinned as a 44-byte x86-64 or 52-byte AArch64 body.
+The reference is musl 1.2.6 `src/signal/sigsetjmp_tail.c`, a C bridge, not
+an assembly port. It passes `jb->__ss` to `rt_sigprocmask` as old-mask
+storage on the initial return or as the new mask on resume, and returns
+the input result. Velc uses the same argument layout and return value.
+
+On x86-64 the fixed operands save ESI in R8D, form `jb+72` with LEA, zero
+EAX, test ESI, and use two CMOVs to select the old and new pointers. MOVs
+set syscall number 14, `SIG_SETMASK` 2 and size 8. SYSCALL is followed by
+`mov eax,r8d; ret`. On AArch64 ADD forms `jb+184`; CMP tests W1, W9 saves
+it, and two CSELs choose the pointers. MOVs set `SIG_SETMASK` 2, syscall
+135, size 8 and zero extras. SVC is followed by `mov w0,w9; ret`.
+
+The solver compares the decoded choices, syscall number, operation, and
+8-byte extent against the mask-routing contract for every 32-bit return
+value and non-wrapping live context (200/312 bytes). The checked operands
+leave the stack and callee-saved registers unchanged and return the original
+value, assuming Linux preserves R8/X9. Arithmetic flags can change. No user
+instruction reads or writes the context; the kernel can write only the one
+old-mask word on the initial path under the syscall contract. The resume
+path passes only the initialized input word. This is not a cancellation
+point, and the kernel's implementation and return status are not proved.
+Changed slot, conditional selection and length each give SAT and fail the
+artifact byte hash.
 
 ## Standalone clone trampoline
 
