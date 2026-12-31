@@ -477,55 +477,28 @@ fn bits32(x: f32) -> u32 {
 fn near32(x: f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m};
     let z = m(x, x);
-    d(
-        a(
-            f32::from_bits(0x3e0375d4),
-            m(
-                z,
-                a(
-                    f32::from_bits(0xbea66beb),
-                    m(
-                        z,
-                        a(
-                            f32::from_bits(0xbce9528f),
-                            m(
-                                z,
-                                a(f32::from_bits(0xbbbd1489), m(z, f32::from_bits(0xb7c756b1))),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-        a(
-            1.0,
-            m(
-                z,
-                a(
-                    f32::from_bits(0x3ecbbbce),
-                    m(
-                        z,
-                        a(
-                            f32::from_bits(0x3d852a63),
-                            m(
-                                z,
-                                a(
-                                    f32::from_bits(0x3ba68116),
-                                    m(
-                                        z,
-                                        a(
-                                            f32::from_bits(0x390aee49),
-                                            m(z, f32::from_bits(0xb684e21a)),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    static COEFFICIENTS: [f32; 10] = [
+        f32::from_bits(0x3e0375d4),
+        f32::from_bits(0xbea66beb),
+        f32::from_bits(0xbce9528f),
+        f32::from_bits(0xbbbd1489),
+        f32::from_bits(0xb7c756b1),
+        f32::from_bits(0x3ecbbbce),
+        f32::from_bits(0x3d852a63),
+        f32::from_bits(0x3ba68116),
+        f32::from_bits(0x390aee49),
+        f32::from_bits(0xb684e21a),
+    ];
+    let coefficients = &COEFFICIENTS;
+    #[cfg(target_arch = "aarch64")]
+    let coefficients = velc_base::arch::fp::together(coefficients);
+    let &[p0, p1, p2, p3, p4, q1, q2, q3, q4, q5] = coefficients;
+    let p = a(p0, m(z, a(p1, m(z, a(p2, m(z, a(p3, m(z, p4))))))));
+    let q = a(
+        1.0,
+        m(z, a(q1, m(z, a(q2, m(z, a(q3, m(z, a(q4, m(z, q5))))))))),
+    );
+    d(p, q)
 }
 // Outline the Arm tail to keep its spills out of the central erff and erfcf paths.
 #[cfg_attr(target_arch = "aarch64", inline(never))]
