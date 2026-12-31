@@ -686,6 +686,26 @@ struct ZoneChoice {
 }
 
 verus! {
+/// Skip equal bytes so the cold refresh paths need no general copy routine.
+#[inline(never)]
+fn copy_zone_bytes(dst:&mut[u8],src:&[u8])
+    requires old(dst).len()==src.len(),
+    ensures final(dst)@==src@,
+{
+    let Some(dst)=dst.get_mut(..src.len()) else {return;};
+    let mut n=src.len();
+    while n>0
+        invariant n<=src.len(),dst.len()==src.len(),
+            forall|i:int| n<=i<src.len() ==> #[trigger] dst@[i]==src@[i],
+        decreases n,
+    {
+        n-=1;
+        let byte=src[n];
+        if dst[n]!=byte {dst[n]=byte;}
+    }
+    assert(dst@ =~= src@);
+}
+
 /// Assemble a pathname while leaving the next zero untouched.
 #[inline(always)]
 fn file_name(buf:&mut[u8],prefix:&[u8],path:&[u8])->(fits:bool)
@@ -699,9 +719,9 @@ fn file_name(buf:&mut[u8],prefix:&[u8],path:&[u8])->(fits:bool)
     if start>=buf.len() || path.len()>=buf.len()-start {return false;}
     let end=start+path.len();
     let Some(head)=buf.get_mut(..start) else {return false;};
-    head.copy_from_slice(prefix);
+    copy_zone_bytes(head,prefix);
     let Some(tail)=buf.get_mut(start..end) else {return false;};
-    tail.copy_from_slice(path);
+    copy_zone_bytes(tail,path);
     assert(buf@.take(end as int)==prefix@+path@);
     true
 }
@@ -910,7 +930,7 @@ fn write_cache_key(key:&mut[u8],text:&[u8])
 {
     let n=text.len();
     if let Some(prefix)=key.get_mut(..n) {
-        prefix.copy_from_slice(text);
+        copy_zone_bytes(prefix,text);
     }
     assert(key@.take(n as int)==text@);
     if let Some(end)=key.get_mut(n) {
