@@ -13,7 +13,7 @@ SEGMENT = "<IIQQQQQQ"
 SYMBOL = "<IBBHQQ"
 
 
-def function(image, machine, name):
+def function(image, machine, name, *, labels=(), span=None):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
@@ -33,11 +33,22 @@ def function(image, machine, name):
         raise ValueError("expected exactly one ELF symbol table")
     table, = tables
     strings = take(*sections[table[6]][4:6])
+    symbols = list(struct.iter_unpack(SYMBOL, take(*table[4:6])))
+
+    def text(string):
+        return strings[string:strings.index(0, string)]
+
     hits = []
-    for string, info, _, index, value, size in struct.iter_unpack(SYMBOL, take(*table[4:6])):
-        if not index or strings[string:strings.index(0, string)] != name:
+    for string, info, _, index, value, size in symbols:
+        if not index or text(string) != name:
             continue
         _, typ, flags, base, offset, length, _, _, alignment, _ = sections[index]
+        # A few assembly entry symbols have st_size=0. Only a caller with a
+        # fixed decoded terminal instruction may supply an explicit span.
+        if span is not None:
+            if size not in (0, span):
+                raise ValueError("function symbol size differs from the decoded span")
+            size = span
         end = value + size
         if info & 15 != 2 or typ != 1 or flags & 6 != 6 or not size or not base <= value < end <= base + length:
             raise ValueError("expected a sized function in executable file bytes")
@@ -64,18 +75,27 @@ def function(image, machine, name):
             fmt = "<QQq" if h[1] == 4 else "<QQ"
             if any(value - 15 <= row[0] < value + size for row in struct.iter_unpack(fmt, take(*h[4:6]))):
                 raise ValueError("relocation in or near the checked function")
-        hits.append((at, take(at, size)))
+        points = []
+        for label in labels:
+            found = [(sec, addr, table[4] + i * struct.calcsize(SYMBOL))
+                     for i, (str_at, _, _, sec, addr, _) in enumerate(symbols)
+                     if sec and text(str_at) == label]
+            if len(found) != 1 or found[0][0] != index or not value <= found[0][1] < end:
+                raise ValueError(f"expected one label in the executable span: {label.decode('ascii')}")
+            _, addr, symbol_at = found[0]
+            points.append((addr - value, symbol_at))
+        hits.append((at, take(at, size), value, points))
     return hits
 
 
-def locate(image, arch, symbol):
+def locate(image, arch, symbol, *, span=None):
     name = symbol.encode("ascii")
     if image.startswith(b"!<arch>\n"):
-        files, _ = members(image)
+        files, _ = members(image, with_offsets=True)
     else:
-        files = [("ELF", image)]
-    hits = [(label, body, at, code) for label, body in files if name + b"\0" in body
-            for at, code in function(body, MACHINE[arch], name)]
+        files = [("ELF", image, 0)]
+    hits = [(label, origin + at, code) for label, body, origin in files if name + b"\0" in body
+            for at, code, _, _ in function(body, MACHINE[arch], name, span=span)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
     return hits[0]
@@ -105,7 +125,7 @@ def layout_controls():
         return (head + load).ljust(text_at, b"\0") + text + strings + symbols + sections
 
     for kind in (1, 3):
-        if locate(fixture(kind), arm, name)[3] != code:
+        if locate(fixture(kind), arm, name)[2] != code:
             raise ValueError("ELF layout control lost its positive case")
     for image, reason in (
         (fixture(1, skip=1), "misaligned AArch64 instruction range"),
@@ -122,4 +142,16 @@ def layout_controls():
                 raise
         else:
             raise ValueError(f"ELF layout control was accepted: {reason}")
-    print("ELF layout controls: wrong AArch64 alignment, PT_LOAD permissions, coverage and offset refused")
+    # A copy of the member's bytes in metadata must not be mistaken for
+    # the actual member payload when a byte-control mutates the archive.
+    def record(name, data):
+        header = name.ljust(48) + str(len(data)).ljust(10) + "`\n"
+        return header.encode() + data + b"\n" * (len(data) % 2)
+
+    obj = fixture(1)
+    prefix = b"!<arch>\n" + record("/", bytes(4)) + record("//", obj)
+    archive = prefix + record("entry.o/", obj)
+    _, at, found = locate(archive, arm, name)
+    if at != len(prefix) + 60 + 4096 or archive[at:at + len(found)] != code:
+        raise ValueError("archive control did not identify the real member file offset")
+    print("ELF layout controls: wrong AArch64 alignment, PT_LOAD permissions, coverage and offset refused; real archive offset found")

@@ -75,6 +75,15 @@ int main(int argc,char **argv) {
       }
     }
   }
+  const size_t bulk=1024;
+  char *key=at(p,bulk+1,1);
+  fill(key,bulk); key[bulk]=0;
+  x=at(l,bulk+1,1); y=at(r,bulk+1,1);
+  CHECK(a.xfrm(x,key,bulk+2)==bulk && b.xfrm(y,key,bulk+2)==bulk,bulk,bulk+2);
+  CHECK(!memcmp(x,key,bulk+1) && !memcmp(x,y,bulk+1),bulk,bulk+2);
+  memset(x,0xa5,bulk+1);
+  CHECK(a.lxfrm(x,key,bulk+2,loc)==bulk && b.lxfrm(y,key,bulk+2,loc)==bulk,bulk,bulk+2);
+  CHECK(!memcmp(x,key,bulk+1) && !memcmp(x,y,bulk+1),bulk,bulk+2);
   freelocale(loc);
   printf("PASS: %zu assertions; eight extra compatibility aliases/APIs bound to candidate ELF\n",checks);
 }

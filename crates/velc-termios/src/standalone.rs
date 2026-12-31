@@ -315,11 +315,15 @@ pub extern "C" fn posix_openpt(flags: i32) -> i32 {
         r
     }
 }
+verus! {
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn grantpt(_fd: i32) -> i32 {
-    // Linux devpts provides ownership/permission policy when allocates the PTY,
-    // so musl LP64 intentionally does not perform a second user-space operation.
+pub extern "C" fn grantpt(_fd: i32) -> (r: i32)
+    ensures r == 0,
+{
+    // Linux devpts sets ownership and permissions when allocating the PTY.
     0
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn unlockpt(fd: i32) -> i32 {

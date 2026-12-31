@@ -11,8 +11,9 @@ reachable assembly to get a passing harness.
 ## Trial
 
 Execute the exact Verus-annotated Rust wrappers in Kani 0.69.0. Model only
-`raw::odd16` and `raw::ymm_same64`: two unaligned loads, byte equality and
-mask extraction. Match each model to the full assembly routine (including
+`raw::odd16` (one unaligned 16-byte load for each operand) and
+`raw::ymm_same64` (two unaligned 32-byte loads for each operand, four in all),
+byte equality and mask extraction. Match each model to the full assembly routine (including
 operand constraints) by digest. Bind contract projections separately.
 Kani's stub pass panicked at `TerminatorKind::InlineAsm` in run 52852960162.
 Use the same models as replacements in the staged raw file instead, never

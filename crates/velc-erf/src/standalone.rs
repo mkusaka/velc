@@ -428,8 +428,15 @@ pub extern "C" fn erfc(x: f64) -> f64 {
     match regions(h, n, false, true) {
         0 => a(if n { 2.0 } else { 0.0 }, d(1.0, x)),
         1 => s(1.0, x),
+        #[cfg(target_arch = "aarch64")]
         2 => s(1.0, a(x, m(x, near64(x)))),
+        #[cfg(target_arch = "aarch64")]
         3 => s(0.5, a(s(x, 0.5), m(x, near64(x)))),
+        #[cfg(target_arch = "x86_64")]
+        k @ (2 | 3) => {
+            let (limit, offset) = if k == 2 { (1.0, x) } else { (0.5, s(x, 0.5)) };
+            s(limit, a(offset, m(x, near64(x))))
+        }
         4 => {
             let y = tail64(b, h);
             if n { s(2.0, y) } else { y }

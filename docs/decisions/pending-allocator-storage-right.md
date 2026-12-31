@@ -41,3 +41,8 @@ both lock and allocator objects, byte for byte, with the integration baseline
 `1b8880a0410a9c319c036b73342a0aaef341025a3023010e9531b79976000a39`.
 Run 52863025336 did the x86-64 comparison for the signed-slot precursor
 `3212a42498059c16175c8808dfff8812938ff636099d381b091ff7f3609a6ca0`.
+Runs 52867307372 (x86-64) and 52868009210 (AArch64) matched the lock,
+allocator, and 13 consuming objects at `85bd35db` against the integration
+baseline. Those comparisons did not directly compare the stdio object.
+Runs 52867312216 and 52868009210 each passed 2,000 `guarded_state` cases
+and rejected a version that skipped the actual release.

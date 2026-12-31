@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import owners
 
 # Each row binds the complete clauses to the generated Rust assertion. An
 # edit to either clause needs a fresh review of the fixture and projection.
@@ -136,9 +137,22 @@ ROWS = {
         "    opens_invariants none\n    no_unwind",
         "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
         "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    ("velc-stdio", "reads", "refuse"): (
+        "ensures r == -1,", "r == -1", "streams::refuse(self.0, e)", "streams::refuse(self.0, e) + 1"),
+    ("velc-base", "errno", "load"): (
+        "requires _mine.at() == at,", "r == before", "at.read()", "at.read() ^ 1"),
+    ("velc-base", "errno", "store"): (
+        "requires _mine.at() == at,", "word == code", "at.write(code)", "at.write(code ^ 1)"),
+    ("velc-base", "alone", "new"): (
+        "", "r == value", "UnsafeCell::new(value)", "UnsafeCell::new(unsafe { core::mem::zeroed() })"),
+    ("velc-base", "alone", "get"): (
+        "", "r == before", "*self.0.get()", "core::mem::zeroed()"),
+    ("velc-base", "alone", "set"): (
+        "", "r == value", "*self.0.get() = value", "let _ = value;"),
     ("velc-stdio", "arguments", "error_text"): (
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
+    **owners.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -156,12 +170,17 @@ SPEC_HELPERS = {
                               "5c8a0b73ce0e49ad31229276df769b1a0110cb72809e966bb9fb8e45efc4e6ab"),
     ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
     ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
+    ("velc-base", "errno"): ("at", "d1f8757d7a6274683da92f9f2c1c64cc3462f66d0e7e5ae64a5aba18d1266ab2"),
     ("velc-mem", "compare"): ("eq", "77291847ed0b359213dc55fd3ede6db17f3aa6bb347893665726ae4cac83efb6"),
     ("velc-mem", "lib"): ("compares reads image d s supported avx2 processor",
                           "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    **owners.HELPERS,
 }
+SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
+          "owners": ("velc-search", "velc-alloc", "velc-lock")}
+STANDALONE = {"velc-stdio": ("velc-base", "velc-lock"), "velc-search": ("velc-base",)}
 
 
 def source(root, unit, module):
@@ -171,7 +190,8 @@ def source(root, unit, module):
 def declaration(text, leaf, x86):
     cfg = '#[cfg(target_arch = "x86_64")]\n' if x86 else ""
     pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
-               rf" *[^\n]*\bfn {leaf}\b[^{{]+?\b((?:requires|ensures)\b.*?)\n\1\{{")
+               rf" *[^\n]*\bfn {leaf}\b(?:(?!\b(?:requires|ensures)\b)[^{{])*"
+               r"(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
     matches = list(re.finditer(pattern, text))
     return matches[0] if len(matches) == 1 else None
 
@@ -180,8 +200,12 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
+def property_name(contract):
+    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+
+
 def instrument(unit, module, text, native=False):
-    for row, (_, predicate, _, _) in ROWS.items():
+    for row, (contract, predicate, _, _) in ROWS.items():
         crate, file, leaf = row
         if (crate, file) != (unit, module) or (row == CSTR) != native:
             continue
@@ -189,7 +213,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} ensures");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -229,12 +253,19 @@ def compare():
         text = file.read_text()
         x86 = unit == "velc-mem"
         original = declaration(text, leaf, x86)
-        if not original or original[2] != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
-            raise SystemExit(f"{unit}/{module}::{leaf}: Verus clauses or control changed")
-        # Refuse a changed postcondition even when the body still matches.
-        changed = text.replace(expected, expected.replace("ensures", "ensures false,", 1))
+        if sum(unit in units for units in SUITES.values()) != 1:
+            raise SystemExit(f"{unit}: expected exactly one suite")
+        if not original or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
+            raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
+        if original[2]:
+            start, end = original.span(2)
+            clause = "ensures" if property_name(expected) == "ensures" else "requires"
+            changed = text[:start] + expected.replace(clause, clause + " false,", 1) + text[end:]
+        else:
+            start = original.end() - 1
+            changed = text[:start] + f"\n{original[1]}    ensures false,\n{original[1]}" + text[start:]
         found = declaration(changed, leaf, x86)
-        if found is not None and found[2] == expected:
+        if found is not None and (found[2] or "") == expected:
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
         raise SystemExit("read_pair: the uninitialized-load control changed")
@@ -245,8 +276,10 @@ def compare():
 
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
-    _, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} ensures"}
+    contract, _, old, bad = ROWS[row]
+    reasons = {f"{leaf} {property_name(contract)}"}
+    if control == "clobber":
+        bad = owners.CLOBBER[row]
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
         message = "Undefined Behavior: Reading from an uninitialized pointer of type"
@@ -261,7 +294,7 @@ def run(row, control, kani, vstd, out):
     copied = place / trial.relative_to(bounded.ROOT)
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if control in ("wrong", "uninit"):
+    if control:
         start = declaration(data, leaf, unit == "velc-mem").end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
@@ -283,8 +316,8 @@ def run(row, control, kani, vstd, out):
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
-    elif unit == "velc-stdio":
-        below = {name.replace("-", "_"): out / "below" / name for name in ("velc-base", "velc-lock")}
+    elif unit in STANDALONE:
+        below = {name.replace("-", "_"): out / "below" / name for name in STANDALONE[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
         if module == "arguments":
             scope = "stdio::arguments"
@@ -346,11 +379,11 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=("core", "stdio"), default="core")
+    cli.add_argument("--suite", choices=SUITES, default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
-    print(f"Matched {len(ROWS)} Verus contracts; all drift controls refused", flush=True)
+    print(f"Matched {len(ROWS)} trusted body rows; all requires/ensures drift controls refused", flush=True)
     if args.contracts_only:
         return 0
     if not all((args.kani, args.vstd, args.out)):
@@ -359,14 +392,16 @@ def main():
     version = subprocess.check_output([f"{kani}/bin/cargo-kani", "--version"], text=True).strip()
     if version != f"Kani Rust Verifier {bounded.VERSION} (cargo plugin)":
         raise SystemExit(f"Kani {bounded.VERSION} is required, not {version}")
-    if args.suite == "stdio":
+    if args.suite in ("stdio", "owners"):
         base, lock = out / "below/velc-base", out / "below/velc-lock"
         bounded.package(base, "velc_base", source(bounded.ROOT, "velc-base", "lib"), {}, vstd)
-        bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
+        if args.suite == "stdio":
+            bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and (row[0] == "velc-stdio") == (args.suite == "stdio")
+        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
                 and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
+        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in owners.CLOBBER]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]

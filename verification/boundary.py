@@ -64,8 +64,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-sysadmin/src/standalone.rs": "issetugid",
     "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
     "crates/velc-thread_meta/src/standalone.rs": "pthread_getcpuclockid",
-    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_unlock",
-    "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy __pthread_mutex_unlock",
+    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_init mtx_unlock",
+    "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy pthread_mutex_init __pthread_mutex_unlock",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
@@ -83,7 +83,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-crypt/src/blowfish.rs": "__crypt_blowfish",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-setxid/src/standalone.rs": "initgroups",
-    "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
+    "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
     "crates/velc-linux/src/path.rs": "getcwd realpath",
     "crates/velc-c/src/string.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
@@ -198,6 +198,7 @@ NAMED_TYPES = {
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
               "crates/velc-lock/src/vm.rs": "rest",
+              "crates/velc-thread_sync_extra/src/standalone.rs": "park_phase",
               "crates/velc-wait/src/normal.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|const|unsafe|proof|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
@@ -260,6 +261,7 @@ def files():
     selected.update({"tests/start-needed/lifecycle-boundary.sh","tests/start-needed/lifecycle-boundary.c","tests/start-needed/runtime-ambiguous.sh","tests/start-needed/check.sh","tests/start-needed/README.md","tests/err/check.sh"})
     selected.add("tests/err/exec-with-argv0.c")
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "verification/weak").rglob("*") if p.suffix in (".py", ".rs"))
+    selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "verification/asm").rglob("*") if p.suffix in (".py", ".sh"))
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/threadclock-sigqueue").iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sort-adaptive").iterdir() if p.is_file())
     selected.update("crates/velc-netdb/SERVICE-NOTICE tests/ctypeloc/README.md tests/regutf/README.md tests/service/README.md tests/service/check.sh tests/service/sdk.c tests/service/table.txt tests/signalfd/README.md tests/signalfd/check.sh tests/signalfd/sdk.c".split())

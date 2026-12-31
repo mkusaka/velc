@@ -110,22 +110,9 @@ pub struct Deadline {
     nsec: i64,
 }
 
-/// What a lock word says; see `state.rs`.
-spec fn meaning() -> spec_fn(int) -> Meaning {
-    |v: int| {
-        let n = if v >= 0x8000_0000 { v - 0x8000_0000 } else { v };
-        Meaning {
-            held: if n == 0x7fff_ffff { 0 } else { n as nat },
-            sole: if n == 0x7fff_ffff { 1 } else { 0 },
-            mark: v >= 0x8000_0000,
-            done: false,
-        }
-    }
-}
-
 /// `inv` holds the ghost state of this lock.
 spec fn of(rw: &RwLock, inv: &SharedCrowd) -> bool {
-    &&& of_crowd(&rw.word, inv, meaning(), 128 - rw.shared)
+    &&& of_crowd(&rw.word, inv, rw_meaning(), 128 - rw.shared)
     &&& rw.shared == 0 || rw.shared == 128
 }
 
@@ -203,7 +190,7 @@ fn enter(rw: &RwLock, exclusive: bool, blocking: bool, until: *const Deadline, T
     let tracked mut mine = share;
     loop
         invariant
-            of_crowd(word, inv, meaning(), 128 - shared), shared == 0 || shared == 128, spins <= 32,
+            of_crowd(word, inv, rw_meaning(), 128 - shared), shared == 0 || shared == 128, spins <= 32,
             mine.id() == share.id(), owns(mine, inv, nothing()),
     {
         let observed = unsigned::glance(word);

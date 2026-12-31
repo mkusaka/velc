@@ -18,6 +18,7 @@ use super::{
 use super::{
     proof::{
         futex::*,
+        history,
         ledger::nothing,
         open_atomic_invariant_in_proof,
         word::{Permission, log, unsigned},
@@ -35,6 +36,9 @@ use vstd::{invariant::open_atomic_invariant, prelude::*};
 #[cfg(verus_keep_ghost)]
 #[path = "guests.rs"]
 pub mod guests;
+#[cfg(verus_keep_ghost)]
+#[path = "vm_steps.rs"]
+pub mod vm_steps;
 /// Without the verifier the ghost state has no fields.
 #[cfg(not(verus_keep_ghost))]
 pub mod guests {
@@ -184,7 +188,7 @@ fn look(inside: &AtomicU32, Tracked(inv): Tracked<&'static Count>, Tracked(eyes)
         let (value, Ghost(place)) = read(inside, SeqCst, Tracked(&c.inside), Tracked(eyes));
         n = value;
         proof {
-            if value == 0 { empty = Some(on_empty(&c, inv.constant(), place)); }
+            if value == 0 { empty = Some(on_empty(&mut c, inv.constant(), place)); }
         }
     });
     (n, Tracked(empty))
