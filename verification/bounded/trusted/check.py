@@ -139,6 +139,16 @@ ROWS = {
         "    opens_invariants none\n    no_unwind",
         "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
         "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    ("velc-stdio", "sink", "whole"): (
+        "ensures\n        good(r.1@),r.1@.at==r.0,r.1@.cap==old(data).len(),r.1@.size==old(data).len(),r.1@.next==0,",
+        "r == base && data[i] == before[i]",
+        "data.as_mut_ptr()", "data.as_mut_ptr().wrapping_add(1)"),
+    ("velc-stdio", "sink", "broken"): (
+        "", "r == failed", "f.file().failed()", "!f.file().failed()"),
+    ("velc-stdio", "sink", "started"): (
+        "", "r == writing", "f.file().writes()", "!f.file().writes()"),
+    ("velc-stdio", "sink", "last_error"): (
+        "", "r == error", "*__errno_location()", "*__errno_location() ^ 1"),
     ("velc-stdio", "reads", "buffer"): (
         "ensures r@ == old(self)@, final(self)@ == final(r)@,\n        opens_invariants none\n        no_unwind",
         "loan == before && changed == after", "unsafe { self.0.buffer() }",
@@ -174,7 +184,10 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+# The whole() clause refers to its erased Places, not a concrete input pointer.
+WHOLE = ("velc-stdio", "sink", "whole")
 CLOBBER = {
+    WHOLE: "{ if data.len() >= 2 { data.swap(0, 1); } data.as_mut_ptr() }",
     **owners.CLOBBER,
     ("velc-stdio", "buffer", "copy"):
         "{ if n != 0 { from.cast_mut().write(from.read() ^ 1); } ptr::copy_nonoverlapping(from, to, n) }",
@@ -193,6 +206,7 @@ SPEC_HELPERS = {
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
+    ("velc-stdio", "sink"): ("good", "426c133bacf3e69c5eff85dc4eb701a925b7baad938d8791d3fdf02c18faf658"),
     **owners.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
@@ -217,8 +231,8 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def property_name(contract):
-    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+def property_name(row, contract):
+    return "ensures" if row != WHOLE and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -230,7 +244,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(row, contract)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -276,7 +290,7 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
         if original[2]:
             start, end = original.span(2)
-            clause = "ensures" if property_name(expected) == "ensures" else "requires"
+            clause = "ensures" if re.search(r"\bensures\b", expected) else "requires"
             changed = text[:start] + expected.replace(clause, clause + " false,", 1) + text[end:]
         else:
             start = original.end() - 1
@@ -294,7 +308,7 @@ def compare():
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} {property_name(contract)}"}
+    reasons = {f"{leaf} {property_name(row, contract)}"}
     if control == "clobber":
         bad = CLOBBER[row]
     if control == "uninit":
