@@ -1,4 +1,6 @@
-# Keep round histories out of barrier mutation queries
+# 0108: Keep round histories out of barrier mutation queries
+
+**2026-12-31 · Adopted**
 
 **2026-12-31 · Trial**
 
@@ -25,5 +27,9 @@ Use the pinned verifier's function counters to measure every original
 control on both targets. One Verus resource unit is 3,000,000 Z3 resource
 counts for this pin. The reported sum for a function is an upper bound on
 any one of its queries; a Rust ownership refusal before SMT has no solver
-cost. A timeout is not a refusal. No new runtime behavior or progress claim
+cost. A timeout is not a refusal. On x86-64 all 85 controls of the unit were
+refused without exhaustion, the most expensive at 2.898 of 50 units
+(52929523201); the baseline had needed all 50 for three. Both CPUs verified,
+and the objects of the unit and of its dependencies stayed the same
+(52929584256). No new runtime behavior or progress claim
 is intended; [0089](0089-barrier-destroy-progress.md) still sets the scope.
