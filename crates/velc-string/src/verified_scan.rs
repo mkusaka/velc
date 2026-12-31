@@ -599,11 +599,66 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
     ensures span_result(view, values, accept, r)
 {
-    let mut bits = Bits::new();
-    let mut j = 0usize;
-    proof {
-        assert forall |q: u8| !#[trigger] includes(values, 0, q) by {}
-    }
+    let (mut bits, mut j) = if cfg!(target_arch = "x86_64") {
+        proof { within(values, usize::MAX, 0); }
+        let c = unsafe { observe(set, 0, Tracked(mw), Ghost(values)) };
+        if c == 0 {
+            proof { assert(set_end(values, 0)); }
+            if accept {
+                proof {
+                    within(view, usize::MAX, 0);
+                    assert(!includes(values, 0, view[0]));
+                    assert(span_result(view, values, true, 0));
+                }
+                return 0;
+            }
+            return unsafe { small_reject(s, c, Tracked(mv), Ghost(view), Ghost(values), Ghost(0usize)) };
+        }
+        proof { within(values, usize::MAX, 1); }
+        let d = unsafe { observe(set, 1, Tracked(mw), Ghost(values)) };
+        if d == 0 {
+            proof { assert(set_end(values, 1)); }
+            return unsafe {
+                if accept { tiny_span::<true>(s, c, c, Tracked(mv), Ghost(view), Ghost(values), Ghost(1usize)) }
+                else { small_reject(s, c, Tracked(mv), Ghost(view), Ghost(values), Ghost(1usize)) }
+            };
+        }
+        proof { within(values, usize::MAX, 2); }
+        let e = unsafe { observe(set, 2, Tracked(mw), Ghost(values)) };
+        if e == 0 {
+            proof { assert(set_end(values, 2)); }
+            return unsafe {
+                if accept { tiny_span::<true>(s, c, d, Tracked(mv), Ghost(view), Ghost(values), Ghost(2usize)) }
+                else { tiny_span::<false>(s, c, d, Tracked(mv), Ghost(view), Ghost(values), Ghost(2usize)) }
+            };
+        }
+        // The general path already has three nonzero bytes of the set.
+        let mut bits = Bits::new();
+        bits.record(c);
+        let ghost first = bits;
+        bits.record(d);
+        let ghost second = bits;
+        bits.record(e);
+        proof {
+            assert(nonnul_prefix(values, 3));
+            assert forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, 3, q) by {
+                assert(bits.has(q) == (q == e || second.has(q)));
+                assert(second.has(q) == (q == d || first.has(q)));
+                assert(first.has(q) == (q == c));
+                if includes(values, 3, q) {
+                    let k = choose |k: int| 0 <= k < 3 && #[trigger] values[k] == q;
+                    assert(k == 0 || k == 1 || k == 2);
+                }
+                if q == c { assert(values[0] == q); }
+                if q == d { assert(values[1] == q); }
+                if q == e { assert(values[2] == q); }
+            }
+        }
+        (bits, 3usize)
+    } else {
+        proof { assert forall |q: u8| !#[trigger] includes(values, 0, q) by {} }
+        (Bits::new(), 0usize)
+    };
     loop
         invariant mv.shows(s, view), mw.shows(set, values), j <= values.len(), terminated(values), nonnul_prefix(values, j as int),
             forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q)
@@ -666,6 +721,80 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     }
 }
 
+
+#[inline(always)]
+unsafe fn tiny_span<const ACCEPT: bool>(s: *const u8, c: u8, d: u8,
+    Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Ghost(values): Ghost<Seq<u8>>, Ghost(end): Ghost<usize>) -> (r: usize)
+    requires mv.shows(s, view), terminated(view), 1 <= end <= 2, set_end(values, end as int),
+        c == values[0], d == (if end == 1 { c } else { values[1] }),
+    ensures span_result(view, values, ACCEPT, r)
+{
+    proof {
+        assert(c != 0 && d != 0);
+        assert forall |b: u8| #[trigger] includes(values, end as int, b) == (b == c || b == d) by {
+            if includes(values, end as int, b) {
+                let k = choose |k: int| 0 <= k < end && #[trigger] values[k] == b;
+                assert(k == 0 || k == 1);
+            }
+            if b == c { assert(values[0] == b); }
+            if b == d && end == 2 { assert(values[1] == b); }
+        }
+    }
+    let mut i = 0usize;
+    loop
+        invariant mv.shows(s, view), terminated(view), i <= view.len(), nonnul_prefix(view, i as int),
+            c != 0, d != 0, set_end(values, end as int),
+            forall |b: u8| #[trigger] includes(values, end as int, b) == (b == c || b == d),
+            forall |k: int| 0 <= k < i ==> #[trigger] includes(values, end as int, view[k]) == ACCEPT,
+        decreases view.len() - i
+    {
+        proof { within(view, usize::MAX, i); }
+        let b = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
+        if (!ACCEPT && b == 0) || (b == c || b == d) != ACCEPT {
+            proof { assert(span_result(view, values, ACCEPT, i)); }
+            return i;
+        }
+        proof {
+            assert(b != 0);
+            assert(nonnul_prefix(view, i + 1));
+            assert(includes(values, end as int, view[i as int]) == ACCEPT);
+        }
+        i += 1;
+    }
+}
+
+#[inline(always)]
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+unsafe fn small_reject(s: *const u8, c: u8,
+    Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Ghost(values): Ghost<Seq<u8>>, Ghost(end): Ghost<usize>) -> (r: usize)
+    requires mv.shows(s, view), terminated(view), end <= 1, set_end(values, end as int), c == values[0],
+    ensures span_result(view, values, false, r)
+{
+    // Like musl, use the hidden entry rather than a second copy of the block scan.
+    let at = unsafe { super::strchrnul(s as *const core::ffi::c_char, c as core::ffi::c_int,
+        Tracked(mv), Ghost(view)) };
+    let ghost hit = choose |hit: Option<usize>| #[trigger] first_match(view, c, true, hit) &&
+        selected(s as *mut u8, ByPointer { ptr: at as *mut u8, found: Ghost(hit) });
+    proof {
+        mv.place_of();
+        crate::caller::layouts();
+        assert(hit.is_some());
+        assert((at as usize) as int == (s as usize) as int + hit.unwrap());
+    }
+    let r = (at as usize) - (s as usize);
+    proof {
+        assert((end == 0) == (c == 0));
+        assert forall |b: u8| #[trigger] includes(values, end as int, b) == (c != 0 && b == c) by {
+            if includes(values, end as int, b) {
+                let j = choose |j: int| 0 <= j < end && #[trigger] values[j] == b;
+                assert(j == 0);
+            }
+            if c != 0 && b == c { assert(values[0] == b); }
+        }
+        assert(span_result(view, values, false, r));
+    }
+    r
+}
 
 pub(super) open spec fn digit(x: u8) -> bool { 48 <= x && x <= 57 }
 pub(super) open spec fn nonzero_digit(x: u8) -> bool { 49 <= x && x <= 57 }
