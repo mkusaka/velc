@@ -19,5 +19,14 @@ theorem packed_value (p : Pending) :
   have high : w.bv.msb = true := marker
   exact ⟨w, hw, BitVec.toNat_ge_of_msb_true high⟩
 
+-- The remaining six bits are a decimal-free radix-64 digit. Both machine
+-- wraps are inactive while the existing prefix is at most 24 bits.
+theorem push_value (v : U32) (c : U8) (h : c.val / 64 = 2) :
+    push v c ⦃ r => v.val ≤ 16777215 → r.val = 64 * v.val + c.val % 64 ⦄ := by
+  unfold push
+  step as ⟨d⟩
+  simp [lift, UScalar.size, UScalarTy.numBits]; omega
+
 #print axioms packed_marker
 #print axioms packed_value
+#print axioms push_value

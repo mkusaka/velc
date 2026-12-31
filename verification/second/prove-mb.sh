@@ -19,8 +19,8 @@ stage() {
 }
 case $scope in
     decode)
-        # The sole trusted Prusti contract is proved from this same Rust source by
-        # Aeneas/Lean. Failure of the theorem or either control stops this run.
+        # Aeneas/Lean checks the imported contracts on the same Rust input.
+        # Failure of a theorem or a control stops this run.
         marker_source=$(sha256sum "$shipped")
         bash prove-marker.sh
         printf '%s\n' "$marker_source" | sha256sum --check
@@ -70,7 +70,7 @@ if [[ $scope == decode ]]; then
 fi
 check checked.rs
 if [[ $scope == decode ]]; then
-    echo 'PASS decoder bounds and status contracts, using the Lean-checked pack contract'
+    echo 'PASS decoder contracts, using Lean-checked pack and push contracts'
 else
     echo "PASS verified $scope"
 fi

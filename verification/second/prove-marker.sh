@@ -13,7 +13,7 @@ mkdir -p "$tmp/rust/src" "$tmp/aeneas" "$tmp/lean"
 case $scope in
     marker)
         shipped=../../crates/velc-mb/src/lib.rs
-        items=(Pending tag length_tag pack)
+        items=(Pending tag length_tag pack push)
         crate=second_marker
         module=SecondMarker
         input=$tmp/rust/src/lib.rs
@@ -115,7 +115,7 @@ fi
 cp "$here/mb-marker.lean" Check.lean
 prove "$tmp/Check.lean" | tee axioms.log
 # Permit only Lean's standard foundations in the proved theorem.
-for theorem in packed_marker packed_value; do
+for theorem in packed_marker packed_value push_value; do
     grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
 done
 python3 - <<'PY'
@@ -135,3 +135,20 @@ p.write_text(s.replace('let w=c|n|v;', 'let w=(c|n|v)&0x7fffffff;'))
 PY
 translate
 wrong "$tmp/Check.lean"
+{ printf '#![no_std]\n#![forbid(unsafe_code)]\n'; cat "$tmp/original.rs"; } > "$tmp/rust/src/lib.rs"
+python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/lib.rs')
+s = p.read_text()
+assert s.count('v.wrapping_mul(64)') == 1
+p.write_text(s.replace('v.wrapping_mul(64)', 'v.wrapping_mul(65)'))
+PY
+translate
+if prove "$tmp/Check.lean" > wrong.log 2>&1; then
+    echo 'accepted changed radix' >&2
+    exit 1
+fi
+cat wrong.log
+line=$(awk '/simp \[lift, UScalar.size, UScalarTy.numBits\]; omega/ {print NR}' Check.lean)
+grep -Eq "Check\.lean:$line:[0-9]+: error: omega could not prove" wrong.log
+echo 'PASS Lean rejected the changed radix at push_value'

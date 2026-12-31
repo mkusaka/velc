@@ -23,6 +23,8 @@ private def StepFits (s : Slice U8) (p : Usize) : ControlFlow Usize (Option Usiz
   | .cont q => Fits s p q
   | .done r => EndFits s p r
 
+-- The NUL body control removes an addition, leaving no bind for `step`.
+set_option linter.unusedTactic false in
 @[step]
 theorem name_body_fits (s : Slice U8) (p : Usize) :
     wire_names.skip_loop.body s p ⦃ r => StepFits s p r ⦄ := by
