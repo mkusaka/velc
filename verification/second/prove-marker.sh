@@ -150,7 +150,7 @@ if [[ $scope == dns-sections || $scope == mb-resume ]]; then
         theorems=(name_exact read_network_pair read_length advance_exact header_extent payload_extent section_exact)
     else
         cat "$here/mb-marker.lean" "$here/mb-resume.lean" > Check.lean
-        theorems=(packed_marker packed_value packed_payload)
+        theorems=(packed_marker packed_value packed_payload unpacked_payload resume_payload)
     fi
     prove "$tmp/Check.lean" | tee axioms.log
     for theorem in "${theorems[@]}"; do
@@ -195,6 +195,8 @@ PY
     else
         wrong_body "$input" original.rs 'let w=c|n|v;' 'let w=c|n|(v & 0x3fff);' \
             'payload' '.*(bv_decide|counterexample|unsolved goals)' "${items[@]}"
+        wrong_body "$input" original.rs 'v:w&0x7fff' 'v:w&0x3fff' \
+            'unpack mask' 'unsolved goals' "${items[@]}"
     fi
     exit
 fi

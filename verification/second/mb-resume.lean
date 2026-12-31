@@ -10,4 +10,22 @@ theorem packed_payload (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32) :
   repeat' split
   all_goals simp [lift] <;> bv_decide -- payload control
 
+theorem unpacked_payload (w : U32) :
+    ∃ p, unpack w = .ok p ∧ p.v.bv = w.bv &&& 0x7fff#32 := by
+  unfold unpack
+  repeat' split
+  all_goals simp [lift] -- unpack mask control
+
+theorem resume_payload (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32) :
+    ∃ w q, pack p = .ok w ∧ unpack w = .ok q ∧ q.v = p.v := by
+  obtain ⟨w, hp, hw⟩ := packed_payload p fit
+  obtain ⟨q, hu, hq⟩ := unpacked_payload w
+  refine ⟨w, q, hp, hu, ?_⟩
+  cases q.v
+  cases p.v
+  congr
+  exact hq.trans hw
+
 #print axioms packed_payload
+#print axioms unpacked_payload
+#print axioms resume_payload
