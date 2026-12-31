@@ -561,20 +561,7 @@ pub(super) open spec fn span_result(s: Seq<u8>, set: Seq<u8>, accept: bool, r: u
       (s[r as int] == 0 || includes(set, end, s[r as int]) != accept)
 }
 
-#[cfg(not(target_arch = "aarch64"))]
-#[inline(always)]
-unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
-    Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), mw.shows(set, values), terminated(view), set_end(values, count as int)
-    ensures r <= view.len(), nonnul_prefix(view, r as int),
-        forall |k: int| 0 <= k < r ==> #[trigger] includes(values, count as int, view[k]) == accept
-{
-    let _ = (s, set, count, accept);
-    0
-}
-
-/// A search for a single byte needs no set.
-#[cfg(target_arch = "aarch64")]
+/// A single reject byte can use the same page-local scan as strchr.
 #[inline(always)]
 unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)

@@ -61,6 +61,10 @@ extra = '''    static char buf[8193];
     RUN("strpbrk/hit8192",4096,p=strpbrk(buf,"b"),p==buf+8001);
     RUN("strcspn/short",65536,r=strcspn(buf+7998,"b"),r==3);
     RUN("strpbrk/short",65536,p=strpbrk(buf+7998,"b"),p==buf+8001);
+    RUN("strcspn/multi8192",4096,r=strcspn(buf,"bc"),r==8001);
+    RUN("strcspn/multi-short",65536,r=strcspn(buf+7998,"bc"),r==3);
+    RUN("strspn/accept8192",4096,r=strspn(buf,"a"),r==8001);
+    RUN("strspn/accept-short",65536,r=strspn(buf+7998,"a"),r==3);
     char *next;
     RUN("strsep/hit8192",4096,buf[8001]=98; next=buf; p=strsep(&next,"b"),p==buf && next==buf+8002 && !buf[8001]);
     RUN("strtok_r/hit8192",4096,buf[8001]=98; p=strtok_r(buf,"b",&next),p==buf && !buf[8001]);
@@ -99,7 +103,7 @@ with tempfile.TemporaryDirectory() as work:
     assert sorted(row[6:] for row in rows if row.startswith('entry ')) == sorted(os.listdir('files') + ['.', '..'])
     cases = [row.split()[0] for row in rows if ' OK ' in row] + ['startup']
     samples = {case: {e: [] for e in 'vbm'} for case in cases}
-    assert len(samples) == len(cases) == 208
+    assert len(samples) == len(cases) == 212
     print('CHECKED', len(cases), arch, os.sched_getaffinity(0))
     for order in list(permutations('vbm')) * 6:
         for exe in order:
