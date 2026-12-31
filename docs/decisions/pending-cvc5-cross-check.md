@@ -23,8 +23,10 @@ project functions fails the run.
 |---|---:|---:|---:|
 | 52864043516 x86-64 | 4,587 / 4,613 | 2,683 / 4,729 (106 units) | 976.8 s |
 | 52863959735 AArch64 | 3,351 / 3,383 | 1,508 / 4,530 (100 units) | 1,625.8 s |
+| 52913394960 x86-64 | 4,711 / 4,738 | 2,842 / 4,794 (106 units) | 854.6 s |
+| 52913394960 AArch64 (failed) | 3,179 / 3,212 | 1,334 / 3,986 in captured scopes | 1,724.4 s |
 
-Both sweeps used four workers at `8e79a34a`; no incomplete Z3 scopes, primary
+The first two sweeps used four workers at `8e79a34a`; no incomplete Z3 scopes, primary
 SAT replies or trace errors were observed. Non-UNSAT raw replies: x86-64
 13 no reply, 11 timeout, 2 incomplete; AArch64 28 no reply, 2 timeout,
 2 incomplete. Of 2,046 x86-64 and 3,022 AArch64 function gaps, respectively
@@ -32,6 +34,10 @@ SAT replies or trace errors were observed. Non-UNSAT raw replies: x86-64
 are listed per function in `differences.tsv` (also printed in the run logs
 from the `reason\tunit\tfunction\tdef-path\tmode` header). A logged query
 can finish before the rest of its unit and is still counted in the raw tally.
+The new run at `7565babe` observed no project SAT or trace errors. On Arm
+both `stdio` invocations hit the 120-second wall budget: the 3,986 functions
+are from 99 baseline scopes, not the whole target. The command rightly
+failed, while preserving cvc5's 23 UNSAT replies from that timed-out unit.
 
 Both solvers emit raw UNSAT for an isolated bit-vector copy and raw SAT for
 its flipped postcondition at the intended diagnostic. The normal quantified

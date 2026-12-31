@@ -18,22 +18,31 @@ there is an applicable control.
 
 | Group | Native run | Concrete bodies per x86-64 / AArch64 | Wall |
 |---|---|---:|---:|
-| strings | 52874883397 (successful group) | 5 / 5 | 35.5 / 90.9 s |
-| gaps | 52877185260 | 14 / 13 | 70.9 / 154.5 s |
-| scalar | 52874883397 (successful group) | 28 / 28 | 78.8 / 226.7 s |
-| dispositions | 52876311505 | 33 / 33 | 97.5 / 179.7 s |
-| catalog | 52879069777 | 19 / 19 | 65.5 / 165.1 s |
+| strings | 52913223385 | 5 / 5 | 28.7 / 93.3 s |
+| gaps | 52913223385 | 14 / 13 | 61.5 / 174.0 s |
+| scalar | 52913223385 | 28 / 28 | 68.5 / 235.6 s |
+| dispositions | 52913223385 | 33 / 33 | 76.0 / 264.2 s |
+| catalog | 52913223385 | 19 / 19 | 64.3 / 177.8 s |
+| latest | 52916124749 / 52916854542 | 3 / 3 | 50.0 s x86-64 |
 
-Those times include native import verification. The gaps retry uses a
+These groups all passed before the dispatch's separate spin command failed
+for a missing SDK argument. The times include native import verification.
+The gaps retry uses a
 separate wrong-output call with the valid permission premises to avoid
 allocation solver noise; the earlier negative timed out and did not count.
 The catalog group checks seven entries added to the latest proof inventory
 and replaces twelve replay-only observations with concrete callers. The first
 catalog run missed AIO's source dependency `velc-gate` and did not count for
-the two AIO entries; the retry refused the mismatched AIO permission.
-Alias identities for the two wide locale names, nine legacy database names
-and two thread equality names are tested separately, not double-counted as
-additional Rust bodies.
+the two AIO entries; the retry refused the mismatched AIO permission. Run
+52912958650 refused all seven wrong results with unchanged postconditions,
+including both the disposition and unchanged-on-error frame of mutex init.
+The latest group covers `__fsetlocking`, `localeconv` and `rand` and
+refuses wrong `__fsetlocking` and `rand` results. The last Arm retry staged
+the variadic assembly include with the source; an earlier missing-include
+diagnostic did not count. Including scalar ctype, spin unlock, pthread and
+spawn checks plus 27 named ELF aliases per target, the witness inventory
+matches all 215 x86-64 and 213 AArch64 rows marked proved by Verus on
+land-101 and land-102. Aliases do not add Rust bodies or proof obligations.
 
 Keep on demand. These checks do not prove POSIX argument validity, actual C
 lifetime or thread ownership, ABI lowering, crypto correctness or strength,

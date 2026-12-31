@@ -41,8 +41,9 @@ or Rust bodies of their own.
 Use `verification/vacuity-smt.py` on demand with the pinned native verifier,
 Z3, `--check`, `--capture`, `--arch`, and `UNIT=EMPTY_DIR` for each unit. The
 control distinguishes a satisfiable input, contradictory requires, and a
-reflexive postcondition. The initial implication scan found no supported
-production tautology. Reject a gate based on this replay: its checks use the
+reflexive postcondition. Among 37 confirmed x86-64 rows, none was syntactically
+reflexive or followed from its precondition alone (52857599994). This is not
+an exhaustive tautology search. Reject a gate based on this replay: its checks use the
 original SMT axioms and only return obligations the parser can locate. For
 entries without a result contract, adding a false clause tests refusal, not
 whether a meaningful result has been specified. For supported entries, an

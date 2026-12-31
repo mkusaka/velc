@@ -269,3 +269,10 @@ def catalog():
         make('pthread_rwlock_destroy', '', f'unsafe {{ pthread_rwlock_destroy({mut}) }}')])
     yield 'netdb', 'crates/velc-netdb/src/res_state.rs', 'res_state', '', calls([('res_init', '')])
     yield 'sem', None, '', '', calls([('sem_destroy', mut)])
+
+
+def latest():
+    yield 'stdio', 'crates/velc-stdio/src/stdio_ext.rs', 'streams::stdio_ext', '', calls([
+        ('__fsetlocking', 'core::ptr::null(), 0')])
+    yield 'mb', 'crates/velc-mb/src/locale_ext.rs', 'multibyte::locale_ext', '', calls([('localeconv', '')])
+    yield 'velc_c', 'crates/velc-c/src/stdlib.rs', 'stdlib', '', calls([('rand', '')])
