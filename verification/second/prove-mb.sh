@@ -36,7 +36,7 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
-    formats|readers|exponent|decimal-small|scanf-set|catalogue)
+    formats|readers|exponent|decimal-small|scanf-set|catalogue|regex-count|fnmatch-special)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
@@ -171,6 +171,12 @@ case $scope in
         ;;
     exponent)
         wrong exponent_value_body $'    (v,p)\n}' $'    (v+1,p)\n}' '#[prusti_contracts::ensures(result.0 == magnitude'
+        ;;
+    regex-count)
+        wrong repeat_count_body 'n.map(|n| n as i32)' 'n.map(|_| 0)' '#[prusti_contracts::ensures(match result { Ok((value, end))'
+        ;;
+    fnmatch-special)
+        wrong fnmatch_kind_body 'Some((kind, j))' "Some((b'=', j))" '#[prusti_contracts::ensures(match result {'
         ;;
     regex-digit)
         wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'

@@ -11,6 +11,11 @@ files = {
     'scanf-set': dict.fromkeys(('Source::accept', 'Set', 'Set::parse'), 'stdio/wide_scan'),
     'decimal-small': dict.fromkeys(('digit', 'observed', 'plain_end', 'small_decimal'), 'strtod/lib'),
     'catalogue': dict.fromkeys(('room', 'word', 'records', 'bound', 'find', 'nul'), 'cat/standalone'),
+    'fnmatch-special': dict.fromkeys(('observed', 'find_closing', 'special'), 'fnmatch/lib'),
+    'regex-count': {
+        'BADBR': 'regex/standalone', 'byte_at': 'regex/chars',
+        'accum': 'regex/bounds', 'count': 'regex/parse',
+    },
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -43,6 +48,12 @@ loops = {
         'start <= i && i < s.len() && i - start < 8',
         "forall(|q: usize| start <= q && q < i && q < s.len() ==> b'0' <= s[q] && s[q] <= b'9')",
         'value <= MAX_SMALL && value as i64 == magnitude(s, start, i)',
+    ),
+    'count': (
+        r"(while let digit @ b'0'\.\.=b'9' = byte_at\(text, at\)\s*\{)",
+        'old(at) <= at && at < text.len()',
+        "forall(|q: usize| old(at) <= q && q < at && q < text.len() ==> b'0' <= text[q] && text[q] <= b'9')",
+        'match n { None => at == old(at), Some(v) => old(at) < at && v < 256 && v == repeat_value(text, old(at), at) }',
     ),
     'find': (
         r'(while lo<hi\s*\{)',
@@ -92,6 +103,10 @@ if '// model Option::copied' in template:
     template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
 if '// include scanf cursor model' in template:
     template = template.replace('// include scanf cursor model', Path(__file__).with_name('scanf-cursor.rs.in').read_text())
+if scope == 'fnmatch-special':
+    template = template.replace('// include fnmatch closer', Path(__file__).with_name('fnmatch-close.rs.in').read_text())
+if scope == 'regex-count':
+    template = template.replace('// repeat-digit contract', Path(__file__).with_name('regex-digit.attrs').read_text().rstrip('\n'))
 proof = re.sub(r'^[ \t]*// shipped (\w+(?:::\w+)?)$', checked_item, template, flags=re.M)
 path = Path(output)
 path.write_text(proof)
@@ -106,6 +121,8 @@ old, new = {
     'decimal-small': ('i-start<8', 'i-start<9'),
     'catalogue': ('i+=1;', 'i+=2;'),
     'exponent': ('p+=1;', 'p+=2;'),
+    'fnmatch-special': ('Some((kind, j))', "Some((b'=', j))"),
+    'regex-count': ('n.map(|n| n as i32)', 'n.map(|_| 0)'),
 }[scope]
 if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')
