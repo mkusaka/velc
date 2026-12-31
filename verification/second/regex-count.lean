@@ -107,7 +107,8 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
           have model : expected p.val (unsigned n) (s.val.drop p.val) = none := by
             rw [front, expected, ite_eq_left dec]
             exact ite_eq_right over
-          exact (spec_ok _).mpr ⟨model, by simp [BADBR]⟩
+          simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+            core.convert.FromSame.from, step_answer, answer, model, BADBR]
         | some x =>
           have eq : x.val = want := by
             have h := intent (some x) rfl
