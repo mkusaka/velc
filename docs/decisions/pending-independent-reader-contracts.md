@@ -9,6 +9,7 @@ Verus build and its rustc object checks are unchanged.
 | Scope | Experiment and evidence | Refused control |
 | --- | --- | --- |
 | DNS fields | `dns-windows`, 52860453648, 38.614 s: exact field extents. `dns-fields`, 52863270794, 534.447 s: exact 16/32-bit fields and fixed header order | Strict right boundary, displaced end, swapped fields and a short header |
+| DNS traversal | `dns-traversal`, 52869965849, 441.864 s: empty-count identity and at least 5/11 bytes consumed per question/resource record on success | Return the initial cursor after traversing records |
 | Regex | `regex-digit`, 52863907761, 42.077 s: decimal repeat digit or rejection above 255, from `regcomp.c` and `limits.h` | Reject the exact limit, or shift the decoded digit |
 | Formats | `formats`, 52866027603, 49.033 s: first NUL or `%` in a readable printf format, and saturated wide scanf width-digit step | Ignore `%` in the literal loop; move the scanf saturation threshold |
 | Decimal exponent | `exponent`, 52866376993, 58.610 s: first nondigit and exactly the capped magnitude, after any exponent sign | Return the magnitude plus one |
@@ -37,8 +38,10 @@ need for the explicit model. Actions 52867780896 (180.947 s) checked
 `wire_names::skip` with `bash verification/second/prove-marker.sh dns-name`:
 termination and a strict forward in-message endpoint, with only standard
 Lean axioms. Controls rejected an endpoint that did not advance on NUL,
-a specification requiring two bytes, and changed executable text. Do not
-infer message or format acceptance from an extent, cursor, or arithmetic proof.
+a specification requiring two bytes, and changed executable text. Before
+checking `wire_records::skip`, the traversal suite discharges its imported
+name endpoint contract against these exact bytes. Do not infer message or
+format acceptance from an extent, cursor, or arithmetic proof.
 
 Proof guide: run `bash verification/second/prove-mb.sh <scope>` with the scope
 from the table, on the x86-64 CI runner. Check the intended negative diagnostic

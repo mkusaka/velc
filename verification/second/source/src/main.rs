@@ -52,7 +52,7 @@ fn leaf_attrs(attrs: &[Attribute], prusti: bool) -> bool {
                 && path.segments[0].ident == "prusti_contracts"
                 && matches!(
                     path.segments[1].ident.to_string().as_str(),
-                    "requires" | "ensures"
+                    "requires" | "ensures" | "pure"
                 ))
     })
 }

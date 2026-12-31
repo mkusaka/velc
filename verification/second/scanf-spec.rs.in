@@ -30,6 +30,7 @@ impl<'a> Source<'a> {
     #[prusti_contracts::ensures(self.at == old(self.at) + if result { 1 } else { 0 })]
     // shipped Source::accept
 
+    #[prusti_contracts::pure]
     #[prusti_contracts::requires(self.at <= self.full.len())]
     #[prusti_contracts::ensures(match result { Some(d) => d < 10 && self.at < self.full.len() && self.peek() == b'0' as i32 + d as i32,
         None => self.peek() < b'0' as i32 || self.peek() > b'9' as i32,
