@@ -172,7 +172,7 @@ crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		it
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open	common	9237ee50d839	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/locked_state	
-crates/velc-lock/src/proof.rs:live_marked	common	4f2671237709		ghost: returns the marked word's live invariant with its initial slot; no executable value to compare
+crates/velc-lock/src/proof.rs:live_marked	common	1a29e5e9b787		ghost: returns the marked word's live invariant with its initial slot; no executable value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	7893dade7622		only ghost state: there is no code
 crates/velc-lock/src/seen.rs:exchange	common	8907c9dce3a1	velc-lock/seen_word	
@@ -187,10 +187,10 @@ crates/velc-lock/src/sleeping.rs:Guard::pack	common	881439384123	textdomain/doma
 crates/velc-lock/src/sleeping.rs:live_signed	common	36aaf3d65795		ghost: it returns only the invariant linking the live word and its slot; no value to compare
 crates/velc-lock/src/sleeping.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/vm.rs:words	common	683dd5e67095	velc-lock/vm_words	
-crates/velc-lock/src/word.rs:word!::$module::exchange	common	1d91800224e3	velc-lock/signed_word velc-lock/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::exchange	common	1723bb959de6	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	bde8ac7715d9	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	common	387a5484aff2	velc-lock/signed_word velc-lock/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::swap	common	88a8fabacb9a	velc-lock/signed_word velc-lock/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::swap	common	ef5a39fa7bb3	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	931687cdf0bb	mb/marks_of_odd_bytes	
 crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	2588db1ba5dc	mb/widen_16	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	94c3b8d975f1	mb/widen_two_4	

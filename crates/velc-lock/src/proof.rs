@@ -107,6 +107,12 @@ pub struct Storage;
 #[cfg(not(verus_keep_ghost))]
 pub struct CallSeat;
 
+// Keep the erased argument types of the FILE proof unchanged.
+#[cfg(verus_keep_ghost)]
+pub type Marked = Signed;
+#[cfg(not(verus_keep_ghost))]
+pub type Marked = Shared;
+
 #[cfg(verus_keep_ghost)]
 verus! {
 
@@ -219,7 +225,7 @@ pub open spec fn holds_slot(slot: Storage, inv: &Signed) -> bool { slot.id() == 
 verus! {
 
 #[inline(always)]
-pub open spec fn of_unsigned(a: &AtomicU32, inv: &Signed, view: spec_fn(int) -> int, flag: int) -> bool {
+pub open spec fn of_unsigned(a: &AtomicU32, inv: &Marked, view: spec_fn(int) -> int, flag: int) -> bool {
     let k = inv.constant().lock;
     &&& k.word == unsigned::id(a)
     &&& k.view == view && k.flag == flag
@@ -229,11 +235,11 @@ pub open spec fn of_unsigned(a: &AtomicU32, inv: &Signed, view: spec_fn(int) -> 
 pub open spec fn has(share: Share, inv: &Shared, c: Counts) -> bool { share.has(inv.constant().book, c) }
 
 #[inline(always)]
-pub open spec fn may_owe(share: Share, inv: &Signed) -> bool { duty(share, inv.constant().lock) }
+pub open spec fn may_owe(share: Share, inv: &Marked) -> bool { duty(share, inv.constant().lock) }
 
 /// A thread that comes to a lock has and owes nothing.
 #[inline(always)]
-pub fn arrive(Tracked(inv): Tracked<&Signed>) -> (r: Tracked<Share>)
+pub fn arrive(Tracked(inv): Tracked<&Marked>) -> (r: Tracked<Share>)
     ensures signed_has(r@, inv, nothing()),
 {
     Tracked(no_share(inv.constant().lock.book))
@@ -242,7 +248,7 @@ pub fn arrive(Tracked(inv): Tracked<&Signed>) -> (r: Tracked<Share>)
 /// The answer to a caller who does not see the ghost state: it is told that it
 /// owns the lock if and only if its share `id` says so.
 #[inline(always)]
-pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>) -> (r: bool)
+pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Marked>, Tracked(share): Tracked<Share>) -> (r: bool)
     requires share.id() == _id@, signed_has(share, inv, if got { owner() } else { nothing() }),
     ensures r == got,
 {
@@ -253,7 +259,7 @@ pub fn told(got: bool, _id: Ghost<int>, Tracked(inv): Tracked<&Signed>, Tracked(
 /// one share one state.
 #[verifier::external_body]
 #[inline(always)]
-pub fn live_marked(_a: &AtomicU32) -> (r: Tracked<&Signed>)
+pub fn live_marked(_a: &AtomicU32) -> (r: Tracked<&Marked>)
     ensures of_unsigned(_a, r@, marked(), 128),
 {
     Tracked::assume_new()

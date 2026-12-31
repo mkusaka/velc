@@ -198,7 +198,7 @@ macro_rules! parking {
         /// woken, and then has to look at the word again.
         #[inline(always)]
         #[verifier::loop_isolation(false)]
-        fn park(a: &$atomic, op: usize, value: $value, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>)
+        fn park(a: &$atomic, op: usize, value: $value, Tracked(inv): Tracked<&Marked>, Tracked(share): Tracked<Share>)
             -> (r: Tracked<Share>)
             requires
                 inv.constant().lock.word == $module::id(a), op == inv.constant().lock.flag,
@@ -247,7 +247,7 @@ macro_rules! parking {
 
         /// Wakes one thread. The memory of the lock may be gone already.
         #[inline(always)]
-        fn unpark(a: &$atomic, $act: usize, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
+        fn unpark(a: &$atomic, $act: usize, Tracked(inv): Tracked<&Marked>, Tracked(share): Tracked<Share>) -> (r: Tracked<Share>)
             requires
                 inv.constant().lock.word == $module::id(a), $act == inv.constant().lock.flag + 1, has(share, inv, owing()),
                 $given,

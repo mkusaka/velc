@@ -218,19 +218,18 @@ ROWS = [
     # A range of pages that have another size than those of the kernel.
     ("ldso", "mapping.rs", "place", "offset, Ghost(page as int))", "offset, Ghost(2 * page as int))"),
     # Another meaning of the word than the one that its type has.
-    ("velc-lock", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) -> (r: Tracked<&Signed>)
+    ("velc-lock", LOCK, None, "", """fn odd(a: &core::sync::atomic::AtomicU32) -> (r: Tracked<&Marked>)
     ensures of_unsigned(a, r@, plain(), 128),
 {
     live_marked(a)
 }"""),
     ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
     ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
-    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<Share>,
-    #[cfg(verus_keep_ghost)] Tracked(slot): Tracked<Storage>)
-    requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()), holds_slot(slot, inv),
+    ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Marked>, Tracked(held): Tracked<ReleaseRight>)
+    requires of_unsigned(&a.owner, inv, marked(), 128), has(held.0, inv, owner()), holds_slot(held.1, inv),
 {
-    a.free(Tracked(inv), Tracked(share), #[cfg(verus_keep_ghost)] { Tracked(slot) });
-    a.free(Tracked(inv), Tracked(share), #[cfg(verus_keep_ghost)] { Tracked(slot) });
+    a.free(Tracked(inv), Tracked(held));
+    a.free(Tracked(inv), Tracked(held));
 }"""),
     ("stdio", "stream_lock.rs", "attempt", "0, id, Ordering::Acquire", "0, id, Ordering::Relaxed"),
     ("stdio", "stream_lock.rs", "contend", "0, pending, Ordering::Acquire", "0, pending, Ordering::Relaxed"),
