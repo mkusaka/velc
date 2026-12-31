@@ -28,6 +28,11 @@ contract is already isolated in the signed atomic operations. A future
 byte-identical `PCell` implementation could remove these raw operations.
 The independent `Drawer` and `Berth` publications are unchanged.
 
+The slot tag is erased but its `Ghost` wrapper is not an FFI type. Preserve
+`Lock`'s checked layout and import the gettext symbol as its `AtomicI32` word,
+using the same `Lock::from_word` conversion as other shared lock words. The
+first x86-64 archive build rejected importing the wrapper directly.
+
 ## Evidence
 
 The local Arm checks for the retained implementation verify base, lock and
