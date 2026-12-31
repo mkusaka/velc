@@ -31,7 +31,7 @@ CASES = {
 def witness(name, args, wrong=False):
     # The two-byte allocation proves the one-past address of the NUL byte is
     # representable, not just that the byte address itself is representable.
-    source = f'''fn vacuity_{name}() {{
+    source = f'''fn vacuity_{name.lstrip('_')}() {{
     broadcast use vstd::set_lib::range_set_properties;
     let (base, Tracked(raw), Tracked(right)) = vstd::raw_ptr::allocate(2, 1);
     let addr = base.addr();
@@ -130,7 +130,7 @@ def main():
             text = (ROOT / source).read_text()
             opts = ['--crate-name', crate, '--edition', edition, *flags, *below.imports('verus')]
             prelude = text + '\nverus! {\n    global layout u8 is size == 1, align == 1;\n'
-            expected = ['vacuity_' + n for n in entries]
+            expected = ['vacuity_' + n.lstrip('_') for n in entries]
             body = ''.join(witness(n, a) for n, a in entries.items())
             check(work, source, verus, opts, prelude + body + '}\n', 'vacuity_*', out / f'{unit}-witnesses',
                   expected=expected)
