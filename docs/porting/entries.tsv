@@ -3564,7 +3564,7 @@ textdomain	aarch64	textdomain	code	-	!system-call __errno_location __velc_gettex
 textdomain	x86_64	textdomain	code	-	!system-call __errno_location __velc_gettext_lock malloc memcpy memmove strlen velc_lock::sleeping::wait velc_textdomain::DOMAIN
 tfind	aarch64	avl	code	-	!pointer-call
 tfind	x86_64	avl	code	-	!pointer-call
-tgamma	aarch64	gamma	code	-	__velc_gamma_cos __velc_gamma_sin exp pow
+tgamma	aarch64	gamma	code	-	__velc_gamma_cos __velc_gamma_sin exp pow velc_gamma::rational::COEFFICIENTS
 tgamma	x86_64	gamma	code	-	__velc_gamma_cos __velc_gamma_sin exp floor pow
 tgammaf	aarch64	gamma	code	-	tgamma
 tgammaf	x86_64	gamma	code	-	tgamma
