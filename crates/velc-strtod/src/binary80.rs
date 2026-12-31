@@ -202,14 +202,16 @@ fn reference_hex<const W: usize>(
     r.se &= 0xffff;
     // musl says nothing of overflow here (M105), nor of a subnormal result that is not
     // the number itself (M106).
-    let overflow = e > EMAX || r.se & 0x7fff == 0x7fff;
-    let lowest = a.scale + i64::from(super::low_bit(&a.n.d, a.n.n));
-    let underflow = r.se & 0x7fff == 0 && (a.sticky || lowest < i64::from(QMIN));
-    let err = if zero || !a.scan && (overflow || underflow) {
-        34
-    } else {
-        0
-    };
+    let exp = r.se & 0x7fff;
+    let needs_range = !a.scan
+        && (e > EMAX
+            || exp == 0x7fff
+            || exp == 0
+                && (a.sticky || {
+                    let lowest = a.scale + i64::from(super::low_bit(&a.n.d, a.n.n));
+                    lowest < i64::from(QMIN)
+                }));
+    let err = if zero || needs_range { 34 } else { 0 };
     (r, err, 0)
 }
 // A finite unsigned word has an exact representation at x87 precision.
