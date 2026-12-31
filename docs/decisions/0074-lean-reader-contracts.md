@@ -1,4 +1,6 @@
-# Independent Lean contracts for DNS names, TZif words, and decimal steps
+# 0074: Independent Lean contracts for DNS names, TZif words, and decimal steps
+
+**2026-12-31 · Adopted**
 
 Keep the routine check unchanged. On demand, translate selected shipped Rust
 with the pinned Charon and Aeneas releases and prove the resulting Lean terms
