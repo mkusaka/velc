@@ -301,6 +301,7 @@ velc-thread_sync_extra/src/standalone.rs	enter	a	compare_exchange via seen::exch
 velc-thread_sync_extra/src/standalone.rs	enter	a	compare_exchange via seen::exchange	2	Release/Relaxed	different (musl waits on the gate/count separately)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	give_back	a	swap via seen::swap	1	Release	full pthread_barrier_wait:a_store / pshared_barrier_wait:a_store or a_cas	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	pthread_barrier_destroy	b.leaving	load	1	Acquire	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3	-	-	-	-	-
+velc-thread_sync_extra/src/standalone.rs	destroy_count	b.leaving	load via read	1	Acquire	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3	-	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	count_left	b.leaving	load via read	1	Acquire	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	register	b.arrived	load via read	1	Relaxed	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	register	b.arrived	store via write	1	Release	different (musl uses a per-round instance or a shared count)	-	-	scenario:barrier2,barrier3,unmap2	scenario:rounds6	-	-	-	-

@@ -93,25 +93,37 @@ kernel_calls! {
 #[cfg(verus_keep_ghost)]
 mod leaving_futex {
     use super::*;
+    use vm::guests::Guest;
+
+    type Name<'a> = (*const u32, Tracked<&'a Option<Guest>>);
 
     kernel_calls! {
         @wake u32;
-        wake(a: *const u32 => leaving_name, op, n) if n == 0x7fffffff => { rouse(a, op) }
+        wake(a: Name<'_> => leaving_name, op, n) if can_wake(a, op, n) => { rouse(a.0, op) }
     }
 
     verus! {
-    spec fn leaving_name(a: *const u32) -> int { word_at(a as usize) }
+    spec fn leaving_name(a: Name<'_>) -> int { word_at(a.0 as usize) }
 
-    /// Names the futex without needing the address to remain readable.
+    spec fn can_wake(a: Name<'_>, op: usize, n: u32) -> bool {
+        n == 0x7fffffff && (op != 1 || pinned(a.1@))
+    }
+
+    pub(super) open spec fn pinned(pin: &Option<Guest>) -> bool {
+        *pin is Some && (*pin)->0.id() == vm::names().guests
+    }
+
+    /// A private wake needs only the address. A shared wake keeps the mapping pinned.
     #[inline(always)]
-    pub(super) fn wake(a: *const u32, op: usize, Tracked(rounds): Tracked<&Rounds>, Tracked(debt): Tracked<Share>)
+    pub(super) fn wake(a: *const u32, op: usize, Tracked(rounds): Tracked<&Rounds>, Tracked(debt): Tracked<Share>,
+        Tracked(pin): Tracked<&Option<Guest>>)
         requires
             rounds.constant().leaving == word_at(a as usize), op == phase_flag(rounds.constant()) + 1,
-            debt.has(rounds.constant().leaving_book, owing_all()),
+            debt.has(rounds.constant().leaving_book, owing_all()), op == 1 ==> pinned(pin),
     {
         open_atomic_invariant!(rounds => s => {
             let ghost before = s;
-            kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.leaving_queue));
+            kernel_wake((a, Tracked(pin)), op, i32::MAX as u32, Tracked(&mut s.leaving_queue));
             proof { on_leaving_wake(&mut s, debt, rounds.constant(), before); }
         });
     }
@@ -782,8 +794,8 @@ pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count:
 #[cfg(not(verus_keep_ghost))]
 #[unsafe(no_mangle)]
 /// # Safety
-/// A live barrier with no new entrants during destruction. The thread that is
-/// told to be the last may destroy it at once, so this waits for the others.
+/// An initialized, live barrier with no thread blocked on it. The caller is the
+/// sole destroyer and excludes new users. Participants may still be retiring a round.
 pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
     // SAFETY: the caller gives a live barrier.
     let b = unsafe { &*p };
@@ -807,7 +819,9 @@ verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 /// # Safety
-/// A live barrier with no new entrants during destruction.
+/// An initialized, live barrier with no thread blocked on it. The caller is the
+/// sole destroyer and excludes new users. `seated` only checks the pointer shape;
+/// the C entry supplies lifetime and ownership assumptions, not a reclamation right.
 pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> (r: i32)
     requires seated(p, 8),
     ensures r == 0,
@@ -1168,7 +1182,8 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
             });
         }
     }
-    // Destroy may see the zero at once. Then only the address is used.
+    // Destroy may see zero at once. A private wake only names the address;
+    // a shared wake still holds the VM pin that keeps its mapping live.
     let at = name_of(&b.leaving);
     let old;
     let tracked mut debt = None;
@@ -1180,7 +1195,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
     });
     if last_leaver(old) {
         #[cfg(verus_keep_ghost)]
-        leaving_futex::wake(at, barrier_wake(op), Tracked(rounds), Tracked(debt.tracked_unwrap()));
+        leaving_futex::wake(at, barrier_wake(op), Tracked(rounds), Tracked(debt.tracked_unwrap()), Tracked(&guest));
         #[cfg(not(verus_keep_ghost))]
         rouse(at, barrier_wake(op));
     }

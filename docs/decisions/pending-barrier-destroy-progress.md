@@ -1,16 +1,17 @@
 # Barrier destruction: follow the leaving futex to the destroyer's read
 
-The count draining is not enough. A destroyer that parked at a positive
-count needs an actual wake, and a runnable destroyer still needs to observe
-zero. A shared destroy also calls the process-wide VM wait after this read.
+A destroyer can leave its futex queue after a signal. If it stays in the
+queue after the count drains, it needs a wake. Once out, it still needs
+a zero observation. Shared destroy then calls the process-wide VM wait.
 
 ## Trial and decision
 
 Use the same round history for the `leaving` futex line and the destroyer's
 successful `Acquire` load. The departure from 1 to 0 creates an `owing_all`
-share; the last participant consumes it only at the wake. Use the word's
-address as a name: the caller of that wake need not still own readable
-barrier storage. This is a named kernel boundary, not a memory dereference.
+share; the last participant consumes it only at the wake. A private wake
+uses the word's address as a name even after its storage is gone. A shared
+wake must resolve the backing mapping, so it borrows the caller's VM pin
+through the syscall (F7). Neither wake dereferences the word in Rust.
 
 The first native trial rejected the atomic waits without the existing
 park-loop context ([52864913271](https://github.com/mkusaka/velc/actions/runs/52864913271)).
@@ -33,20 +34,26 @@ Native parity first matched the bytes but failed the linker inventory
 Recording the exact call sites and linker attribute, without relaxing the
 scan, passed native verification and baseline object comparisons on both
 CPUs ([52868854550](https://github.com/mkusaka/velc/actions/runs/52868854550)).
+The review repaired Loom's macro lookup, named return and destroy control.
+The three barrier cases and five controls passed in 40 seconds
+([x86-64](https://github.com/mkusaka/velc/actions/runs/52874254084));
+the [AArch64 replay](https://github.com/mkusaka/velc/actions/runs/52873193956) also passed. The preemption bounds are 4, 2 and 4 for `barrier2`, `barrier3` and `unmap2`.
+The atomic inventory retains both Acquire load sites (rustc and Verus).
 
 ## Scope and comparison
 
-With no further round, P11 assumes weak fairness of departures (P10),
-any owed leaving wake, and a zero observation by
-the sole valid destroyer while runnable and still in its wait. The theorem
-reaches a successful read, possibly of an older admissible zero. There is
-no further blocking on the private return path. It does not prove that
-all participants can reach their departures, or individual VM wait progress
-for a shared destroyer. No execution length is bounded.
+P9 gives publication and phase wake; the destroy theorem starts after
+publication (or at an unused barrier) and needs P10 for departures and
+P11 for an owed leaving wake. P11's read fairness applies only while the
+barrier stays drained, no leaving sleeper remains and the sole valid
+destroyer still needs its first zero. POSIX caller validity and exclusion
+of new users are not model predicates; `quiet` excludes new fills only.
+A zero can come from an earlier admissible write. Private return has no
+further wait; the shared VM wait is not proved. There is no trace bound.
 
 musl 1.2.6's private destroy returns without waiting; the serial return
 of its private barrier waits for everyone to leave its stack instance.
 Shared destroy waits for the lock count to drain if needed (the last
 decrement wakes it) and always calls `__vm_wait`. A missing participant can keep the round
-from filling in either library. Overlapping VM pins can deny a shared
-zero observation independently of the barrier count.
+from filling in either library. Overlapping VM pins can delay a zero of the
+VM count, independently of the zero read on the barrier.
