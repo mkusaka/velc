@@ -15,9 +15,9 @@ data fell from 5304 to 5300 bytes (musl 4392). Negative zero lost 0.346 ns
 but remained 0.666 ns faster than musl. The x86-64 run 52923382684 emitted
 the same library objects and kept linked text and data at 7649 bytes
 (musl 4767). Each runner matched all 168,204 sampled results, flags, errno
-and rounding-mode checks against parent and musl. Keep the instruction
-among the other FP wrappers only if the emitted consumer object agrees
-with the measured local form.
+and rounding-mode checks against parent and musl. The instruction is among
+the other FP wrappers: run 52929729530 gave the same `core.o`, `gamma.o` and
+`velc_math.o` as the measured local form.
 
 The [Arm scalar FNMSUB pseudocode][fnmsub] calls `FPMulAdd(FPNeg(z, FPCR), x, y,
 FPCR)`. Architectural FNEG followed by FMADD uses exactly those scalar

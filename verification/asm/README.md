@@ -1017,8 +1017,8 @@ This checks their bodies, not each caller's choice of entry point.
 
 These hidden bridges are not literal ports of musl's public `read`,
 `write` and `close`, which use the cancellation gate. The comparable
-pieces are musl 1.2.6's plain `syscall` sites (e.g. `__stdio_read.c`,
-`__stdio_close.c`, `faccessat.c`), `arch/*/syscall_arch.h` and
+pieces are musl 1.2.6's plain `syscall` sites (`__stdio_read.c`,
+`__stdio_close.c`), `arch/*/syscall_arch.h` and
 `src/internal/syscall_ret.c`; the `close.c` EINTR normalization is shared
 with the public close path. The boundary correspondence is:
 

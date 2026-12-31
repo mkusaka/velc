@@ -1,4 +1,6 @@
-# Check the non-cancelling I/O bridges at the kernel boundary
+# 0112: Check the non-cancelling I/O bridges at the kernel boundary
+
+**2026-12-31 · Adopted**
 
 **Decision.** Check the complete `__velc_read_plain`, `__velc_write_plain`
 and `__velc_close_plain` instruction spans in the split archive and
