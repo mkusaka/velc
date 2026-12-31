@@ -13,7 +13,7 @@ crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	velc-alloc/dr
 crates/velc-alloc/src/allocator.rs:Drawer::take	common	3ce0bf8c7d65	velc-alloc/drawer	
 crates/velc-alloc/src/block.rs:remap	common	ff29a408b2fb	velc-alloc/remapped_block	
 crates/velc-alloc/src/guarded.rs:Cell::new	common	b17b73b78d2b	velc-alloc/guarded_state	
-crates/velc-alloc/src/guarded.rs:Guarded::borrow	common	f103d5932fe5	velc-alloc/guarded_state	
+crates/velc-alloc/src/guarded.rs:Guarded::check_out	common	f103d5932fe5	velc-alloc/guarded_state	
 crates/velc-alloc/src/guarded.rs:Guarded::join	common	b4975d5afa03	velc-alloc/guarded_state	
 crates/velc-alloc/src/memory.rs:copy	common	e3b2f7773d9e	velc-alloc/zero_and_copy	
 crates/velc-alloc/src/memory.rs:map	common	2a8004b912d4	velc-alloc/mapping	
