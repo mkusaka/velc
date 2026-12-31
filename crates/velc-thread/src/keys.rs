@@ -1,8 +1,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 use core::{
     ffi::c_void,
-    ptr,
-    sync::atomic::{AtomicPtr, Ordering::Relaxed},
+    mem, ptr,
+    sync::atomic::{AtomicPtr, AtomicU32, Ordering::*},
 };
 #[cfg(target_arch = "aarch64")]
 use velc_base::arch;
@@ -65,14 +65,13 @@ fn keep_round(round: usize, made_call: bool) -> (r: bool)
     ensures r <==> round < 4 && made_call
 { round < 4 && made_call }
 
-/// The keys of the process. `D` is the function that a key has for its values.
-struct Table<D> {
+/// The keys of the process.
+struct Table {
     next: usize,
     live: [bool; 128],
-    dtors: [Option<D>; 128],
 }
 
-impl<D: Send> Rule for Table<D> {
+impl Rule for Table {
     #[inline(always)]
     closed spec fn good(self) -> bool { self.next < 128 }
 }
@@ -99,6 +98,48 @@ impl Place {
     #[verifier::external_body]
     #[inline(always)]
     fn set_value(&self, value: *mut u8) { self.0.store(value, Relaxed) }
+
+    /// What the slot has, which is null from now on. What the thread reads next it reads later.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn empty(&self) -> *mut u8 { self.0.swap(ptr::null_mut(), Acquire) }
+}
+
+/// What the end of a thread needs of a key and reads without the lock: the function for its
+/// values, or null, and how often the key was deleted. Only the owner of the lock writes here.
+#[verifier::external_body]
+struct End { dtor: AtomicPtr<u8>, deleted: AtomicU32 }
+
+#[verifier::external_body]
+#[inline(always)]
+fn end(i: usize) -> &'static End
+    requires i < 128,
+{
+    // SAFETY: the contract is the bound.
+    unsafe { ENDS.get_unchecked(i) }
+}
+
+impl End {
+    #[verifier::external_body]
+    #[inline(always)]
+    fn deletions(&self) -> u32 { self.deleted.load(Acquire) }
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn function(&self) -> *mut u8 { self.dtor.load(Acquire) }
+
+    /// Who sees the function of a new key sees that the old one was deleted.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn open(&self, dtor: *mut u8) { self.dtor.store(dtor, Release) }
+
+    /// Who sees that the key was deleted does not see its old function.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn close(&self) {
+        self.dtor.store(ptr::null_mut(), Relaxed);
+        self.deleted.fetch_add(1, Release);
+    }
 }
 
 /// Make the value of a key null in every thread.
@@ -112,7 +153,7 @@ fn forget(i: usize)
 
 /// A new key, or none if all are in use.
 #[inline(always)]
-fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)
+fn make(state: &Locked<Table>, dtor: *mut u8) -> (r: Option<Key>)
     ensures r matches Some(key) ==> key < 128,
 {
     let mut held = state.enter();
@@ -120,7 +161,7 @@ fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)
     let mut made = None;
     if let Some(i) = find_free(&table.live, table.next) {
         table.live[i] = true;
-        table.dtors[i] = dtor;
+        end(i).open(dtor);
         table.next = i;
         made = Some(i as Key);
     }
@@ -130,7 +171,7 @@ fn make<D: Send>(state: &Locked<Table<D>>, dtor: Option<D>) -> (r: Option<Key>)
 
 /// The values go before the key is free for a new use.
 #[inline(always)]
-fn retire<D: Send>(state: &Locked<Table<D>>, key: Key) -> (r: i32)
+fn retire(state: &Locked<Table>, key: Key) -> (r: i32)
     ensures key < 128 ==> r == 0, key >= 128 ==> r == EINVAL,
 {
     let Some(i) = key_index(key) else {
@@ -139,8 +180,8 @@ fn retire<D: Send>(state: &Locked<Table<D>>, key: Key) -> (r: i32)
     let mut held = state.enter();
     let table = held.state_mut();
     forget(i);
+    end(i).close();
     table.live[i] = false;
-    table.dtors[i] = None;
     held.leave();
     0
 }
@@ -166,36 +207,43 @@ fn keep(key: Key, value: *mut u8) -> (r: i32)
     0
 }
 
-/// Empty a slot of this thread. What it had is for the function of its key. An empty one
-/// needs no lock: only this thread puts values there. Else the end of each thread would
-/// wait for the lock 128 times, and threads that end could pile up without a limit.
-#[allow(clippy::manual_map)]
+/// Empty a slot of this thread. What it had is for the function of its key.
+///
+/// This takes no lock: threads that end would wait for it while others create and delete
+/// keys, and new ones could come faster than these go. If no deletion of the key ended
+/// between the two looks at their number, the function is that of the key which the value
+/// belongs to, also if a handler put it there meanwhile. If one did, the thread drops the
+/// value, as if the deletion had come first.
 #[inline(always)]
-fn take<D: Send + Copy>(state: &Locked<Table<D>>, i: usize) -> Option<(D, *mut u8)>
+fn take(i: usize) -> (r: Option<(*mut u8, *mut u8)>)
     requires i < 128,
+    ensures r matches Some((dtor, value)) ==> dtor@.addr != 0 && value@.addr != 0,
 {
     let place = place(i);
     if place.value().addr() == 0 {
         return None;
     }
-    let mut held = state.enter();
-    let table = held.state_mut();
-    let value = place.value();
-    place.set_value(ptr::null_mut());
-    let dtor = if value.addr() != 0 { table.dtors[i] } else { None };
-    held.leave();
-    match dtor {
-        Some(dtor) => Some((dtor, value)),
-        None => None,
+    let end = end(i);
+    let before = end.deletions();
+    let dtor = end.function();
+    let value = place.empty();
+    if value.addr() == 0 || dtor.addr() == 0 || end.deletions() != before {
+        return None;
     }
+    Some((dtor, value))
 }
 }
 
-static STATE: Locked<Table<Dtor>> = Locked::new(Table {
+static STATE: Locked<Table> = Locked::new(Table {
     next: 0,
     live: [false; KEYS],
-    dtors: [None; KEYS],
 });
+static ENDS: [End; KEYS] = [const {
+    End {
+        dtor: AtomicPtr::new(ptr::null_mut()),
+        deleted: AtomicU32::new(0),
+    }
+}; KEYS];
 /// The value of `key_table` in velc-rt.
 const SLOTS_OFFSET: usize = 320;
 
@@ -243,7 +291,7 @@ fn forget_everywhere(i: usize) {
 
 #[inline]
 pub fn key_create(dtor: Option<Dtor>) -> Option<Key> {
-    make(&STATE, dtor)
+    make(&STATE, dtor.map_or(ptr::null_mut(), |f| f as *mut u8))
 }
 
 #[inline]
@@ -279,11 +327,11 @@ fn destructors() {
     for round in 1..=ROUNDS {
         let mut called = false;
         for i in 0..KEYS {
-            if let Some((dtor, value)) = take(&STATE, i) {
+            if let Some((dtor, value)) = take(i) {
                 called = true;
-                // SAFETY: the C caller gave the function for the values of this key. It
-                // may use keys again, since the lock is free.
-                unsafe { dtor(value.cast()) };
+                // SAFETY: `key_create` made this pointer of a function. The C caller gave
+                // that for the values of this key, and it may use keys again.
+                unsafe { mem::transmute::<*mut u8, Dtor>(dtor)(value.cast()) };
             }
         }
         if !keep_round(round, called) {

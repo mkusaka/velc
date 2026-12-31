@@ -115,8 +115,12 @@ mod kernel {
 
 #[path = "velc/alloc.rs"]
 mod alloc;
+#[path = "velc/ends.rs"]
+mod ends;
 #[path = "velc/extra.rs"]
 mod extra;
+#[path = "velc/list.rs"]
+mod list;
 #[path = "velc/lock.rs"]
 mod lock;
 // Copied modules cannot each export the macro; its helper still uses the crate root.
@@ -385,6 +389,10 @@ fn main() {
         "lock" => check(threads, || Guarded::new(lock::new()), |s, id| {
             for _ in 0..backend::rounds() { lock::with(&s.0, id, &|| s.add()); }
         }, counted_rounds),
+        "list" => check(threads, || Guarded::new(list::new()), |s, _| {
+            for _ in 0..backend::rounds() { list::with(&s.0, &|| s.add()); }
+        }, counted_rounds),
+        "ends" => check(threads, ends::new, ends::leave, no_end),
         "stream" => check(threads, || Guarded::new(stream::new()), |s, id| {
             for _ in 0..backend::rounds() { stream::with(&s.0, id, &|| s.add()); }
         }, counted_rounds),

@@ -71,10 +71,12 @@ velc-lock/src/sleeping.rs	queue	a	load via signed::glance	1	Relaxed	different (_
 velc-lock/src/sleeping.rs	queue	a	swap via signed::swap	1	Acquire	full __lock:a_cas or a_fetch_add (different protocol)	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	-
 velc-lock/src/sleeping.rs	give_back	a	swap via signed::swap	1	Release	full __unlock:a_fetch_add	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	-
 velc-lock/src/sleeping.rs	held	self.0	load	1	Relaxed	none (internal observation)	-	-	-	scenario:fork8	-	-	-	-
-velc-lock/src/threads.rs	lock	self.word	compare_exchange	1	Acquire/Relaxed	-	-	-	-	-	-	-	-	-
-velc-lock/src/threads.rs	lock	self.word	swap	1	Acquire	-	-	-	-	-	-	-	-	-
+velc-lock/src/threads.rs	lock	self.word	fetch_or	1	Acquire	full __tl_lock:a_cas	-	-	scenario:list2,list3	-	-	-	-	-
+velc-lock/src/threads.rs	lock	self.word	fetch_add	1	Relaxed	full __wait:a_inc	-	-	scenario:list2,list3	-	-	-	-	-
+velc-lock/src/threads.rs	lock	self.word	fetch_or	2	Acquire	full __tl_lock:a_cas	-	-	scenario:list2,list3	-	-	-	-	-
+velc-lock/src/threads.rs	lock	self.word	fetch_sub	1	Relaxed	full __wait:a_dec	-	-	scenario:list2,list3	-	-	-	-	-
 velc-lock/src/threads.rs	is_empty_for_the_only_thread	self.first	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-lock/src/threads.rs	drop	self.0.word	swap	1	Release	-	-	-	-	-	-	-	-	-
+velc-lock/src/threads.rs	drop	self.0.word	fetch_sub	1	Release	full __tl_unlock:a_store	-	-	scenario:list2,list3	-	-	-	-	-
 velc-lock/src/threads.rs	insert	self.0.first	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-lock/src/threads.rs	insert	self.0.first	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-lock/src/threads.rs	remove	self.0.first	store	1	Relaxed	-	-	-	-	-	-	-	-	-
@@ -267,6 +269,12 @@ velc-thread/src/cancel_state.rs	begin_start	self.disable	store	1	Release	-	-	-	-
 velc-thread/src/cancel_state.rs	after_fork	(*tp.add(SIGNAL_LOCK_OFFSET).cast::<AtomicI32>())	store	1	Release	-	-	-	-	-	-	-	-	-
 velc-thread/src/keys.rs	value	self.0	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/keys.rs	set_value	self.0	store	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-thread/src/keys.rs	empty	self.0	swap	1	Acquire	-	-	-	scenario:ends2	-	-	-	-	-
+velc-thread/src/keys.rs	deletions	self.deleted	load	1	Acquire	-	-	-	scenario:ends2	-	-	-	-	-
+velc-thread/src/keys.rs	function	self.dtor	load	1	Acquire	-	-	-	scenario:ends2	-	-	-	-	-
+velc-thread/src/keys.rs	open	self.dtor	store	1	Release	-	-	-	scenario:ends2	-	-	-	-	-
+velc-thread/src/keys.rs	close	self.dtor	store	1	Relaxed	-	-	-	scenario:ends2	-	-	-	-	-
+velc-thread/src/keys.rs	close	self.deleted	fetch_add	1	Release	-	-	-	scenario:ends2	-	-	-	-	-
 velc-thread/src/keys.rs	forget_everywhere	{slot(ptr::with_exposed_provenance_mut(record.address()),i)}	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/keys.rs	forget_everywhere	{slot(record(),i)}	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/rwlock.rs	count_waiter	waiters	fetch_add	1	Relaxed	full pthread_rwlock_timedrdlock/timedwrlock:a_inc/a_dec	-	-	scenario:shared2,shared3,gone3	scenario:shared6	-	-	-	-

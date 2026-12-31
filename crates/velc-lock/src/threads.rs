@@ -20,17 +20,18 @@ pub const NEXT: usize = 296;
 pub const BACK: usize = 312;
 
 pub static LIST: List = List {
-    word: AtomicI32::new(0),
+    word: AtomicU32::new(0),
     first: AtomicUsize::new(0),
 };
 /// The threads that did not end yet.
 pub static LIVE: Live = Live(AtomicU32::new(1));
 
-/// The records of the threads, and the lock for them. The lock stands first, because the exclusive
+/// The records of the threads, and the lock for them. The lowest bit of the word says that a thread
+/// has the lock, the others count the threads that wait. The lock stands first, because the exclusive
 /// instructions of AArch64 take no offset.
 #[repr(C)]
 pub struct List {
-    word: AtomicI32,
+    word: AtomicU32,
     first: AtomicUsize,
 }
 /// The list, which this thread has locked until this goes. Who has it has every signal blocked, or
@@ -61,16 +62,33 @@ fn link(record: usize, at: usize) -> *mut usize {
 impl List {
     /// The caller has every signal blocked, or every one but 34. While it waits, signal 34 can come: the
     /// holder may need this thread.
+    ///
+    /// Each release wakes a thread as long as one waits, also when a newcomer had the lock since the last
+    /// wakeup. With a mark that the first release takes away there is one wakeup at a time, and on a
+    /// busy machine threads that end wait for it longer than new ones take to come.
     #[inline]
     pub fn lock(&'static self) -> Held<'static> {
-        if self.word.compare_exchange(0, 1, Acquire, Relaxed).is_err() {
+        if self.word.fetch_or(1, Acquire) & 1 != 0 {
             mask(!(1 << 33));
-            while self.word.swap(2, Acquire) != 0 {
+            self.word.fetch_add(2, Relaxed);
+            loop {
+                let seen = self.word.fetch_or(1, Acquire);
+                if seen & 1 == 0 {
+                    break;
+                }
                 call(
                     202,
-                    [self.word.as_ptr().expose_provenance(), 128, 2, 0, 0, 0],
+                    [
+                        self.word.as_ptr().expose_provenance(),
+                        128,
+                        seen as usize,
+                        0,
+                        0,
+                        0,
+                    ],
                 );
             }
+            self.word.fetch_sub(2, Relaxed);
             mask(u64::MAX);
         }
         Held(self, PhantomData)
@@ -89,7 +107,7 @@ impl List {
 impl Drop for Held<'_> {
     #[inline]
     fn drop(&mut self) {
-        if self.0.word.swap(0, Release) == 2 {
+        if self.0.word.fetch_sub(1, Release) != 1 {
             call(
                 202,
                 [self.0.word.as_ptr().expose_provenance(), 129, 1, 0, 0, 0],

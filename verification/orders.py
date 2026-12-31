@@ -28,6 +28,7 @@ TESTS = {"lock2": None, "lock3": 3, "stream2": None, "stream3": 3, "depth1": Non
          "shared3": 2, "once2": None, "once3": 2, "cond2": None, "cond3": 3, "quit2": 5, "quit3": 3,
          "timed3": 3, "spin2": None, "spin3": 1, "barrier2": 4, "barrier3": 2, "unmap2": 4, "gone3": 2, "drawer2": None, "drawer3": 3,
          "burst2": None, "burst3": 2, "berth2": None, "berth3": None,
+         "list2": None, "list3": 3, "ends2": None, "again_list2": None,
          # The same with signals after which the kernel begins a wait again.
          "again_lock2": None, "again_lock3": 2, "again_stream2": None, "again_mutex2": None, "again_mutex3": 2,
          "again_shared2": None, "again_shared3": 2, "again_once2": None, "again_cond2": None, "again_cond3": 2,
@@ -43,6 +44,7 @@ ROBUST = "velc-wait/src/robust.rs"
 LOCK, STREAM, NORMAL = "velc-lock/src/sleeping.rs", "velc-stdio/src/stream_lock.rs", "velc-wait/src/normal.rs"
 COND, GATE = "velc-wait/src/cond.rs", "velc-wait/src/gate.rs"
 WORD, VM = "velc-lock/src/word.rs", "velc-lock/src/vm.rs"
+LIST, KEYS = "velc-lock/src/threads.rs", "velc-thread/src/keys.rs"
 ALLOC, POOL = "velc-alloc/src/allocator.rs", "velc-alloc/src/pool.rs"
 ROWS = [
     (LOCK, "FREE, HELD, Ordering::Acquire", "FREE, HELD, Ordering::Relaxed", ["lock2"], WRITE),
@@ -77,6 +79,16 @@ ROWS = [
                 no_unwind
             {
                 a.load(Ordering::Relaxed)""", ["once2"], READ),
+    (LIST, "self.word.fetch_or(1, Acquire) & 1", "self.word.fetch_or(1, Relaxed) & 1", ["list2"], WRITE),
+    (LIST, "let seen = self.word.fetch_or(1, Acquire);", "let seen = self.word.fetch_or(1, Relaxed);", ["list2"], WRITE),
+    (LIST, "self.0.word.fetch_sub(1, Release)", "self.0.word.fetch_sub(1, Relaxed)", ["list2"], WRITE),
+    # A thread sleeps and is not in the count.
+    (LIST, "self.word.fetch_add(2, Relaxed);", "", ["list2"], DEADLOCK),
+    # A handler sets a value for the new use of a key between the two looks.
+    (KEYS, " || end.deletions() != before", "", ["ends2"], "assertion: the function of another key"),
+    (KEYS, "self.dtor.store(ptr::null_mut(), Relaxed);\n        self.deleted.fetch_add(1, Release);",
+     "self.deleted.fetch_add(1, Release);\n        self.dtor.store(ptr::null_mut(), Relaxed);", ["ends2"],
+     "assertion: the function of another key"),
     # All three stores of the last thread release, so this test needs all three wrong. Verus refuses each alone.
     (EXTRA, ("&b.leaving, leaving, Release", "&b.entering, leaving, Release", "&b.phase, turned, Release"),
             ("&b.leaving, leaving, Relaxed", "&b.entering, leaving, Relaxed", "&b.phase, turned, Relaxed"), ["barrier2"], READ),
@@ -484,6 +496,60 @@ pub fn unmap(b: &Barrier) {
     assert!(left == 0 || left == 100, "assertion: still used");
 }
 pub fn untouched(b: &Barrier) -> bool { b.leaving.load(Relaxed) == 100 }
+""")
+    unit = read(LIST)
+    emit("list", """use core::marker::PhantomData;
+use loom::sync::atomic::{AtomicU32, Ordering::*};
+pub struct List { word: AtomicU32 }
+pub struct Held<'a>(&'a List, PhantomData<*mut ()>);
+fn mask(_: u64) {}
+fn call(_: usize, [at, operation, value, ..]: [usize; 6]) {
+    // SAFETY: a waiter names a live word.
+    if operation == 129 { crate::kernel::wake(at, value) } else { crate::kernel::wait(unsafe { &*core::ptr::with_exposed_provenance::<AtomicU32>(at) }, value as u32); }
+}
+impl List {
+""" + (re.search(r"(?ms)^    pub fn lock\(.*?^    \}\n", unit)[0].replace("'static", "'_") + "}\n"
+       + block(unit, "impl Drop for Held")).replace(".as_ptr().expose_provenance()", ".at()") + """
+trait At { fn at(&self) -> usize; }
+impl At for AtomicU32 { fn at(&self) -> usize { core::ptr::from_ref(self).expose_provenance() } }
+pub fn new() -> List { List { word: AtomicU32::new(0) } }
+pub fn with(a: &List, inside: &dyn Fn()) {
+    let held = a.lock();
+    inside();
+    drop(held);
+}
+""")
+    unit = read(KEYS)
+    # A slot of one thread and its key. The handler comes where the shipped function reads the table.
+    emit("ends", """use core::ptr;
+use loom::sync::atomic::{AtomicPtr, AtomicU32, Ordering::*};
+use vstd::prelude::*;
+pub struct Key { slot: AtomicPtr<u8>, end: End, made: AtomicU32 }
+fn place(k: &Key) -> Place<'_> { Place(&k.slot) }
+fn end(k: &Key) -> &End { &k.end }
+fn handler(k: &Key) { if k.made.load(Acquire) == 1 { k.slot.store(ptr::without_provenance_mut(0x21), Relaxed); } }
+verus! {
+#[verifier::external_body]
+struct Place<'a>(&'a AtomicPtr<u8>);
+""" + block(unit, "impl Place {").replace("impl Place", "impl Place<'_>")
+      + block(unit, "struct End {")[:block(unit, "struct End {").index("\n") + 1] + block(unit, "impl End {")
+      + replace(function(unit, "take"), ("i: usize", "i: &Key"), ("    requires i < 128,\n", ""),
+                ("    let dtor = end.function();", "    handler(i);\n    let dtor = end.function();\n    handler(i);")) + """}
+pub fn new() -> Key {
+    let end = End { dtor: AtomicPtr::new(ptr::without_provenance_mut(0x10)), deleted: AtomicU32::new(0) };
+    Key { slot: AtomicPtr::new(ptr::without_provenance_mut(0x11)), end, made: AtomicU32::new(0) }
+}
+/// One thread ends. The other one, which has the lock, deletes the key and makes it again.
+pub fn leave(k: &Key, id: u32) {
+    if id != 1 {
+        k.slot.store(ptr::null_mut(), Relaxed);
+        k.end.close();
+        k.end.open(ptr::without_provenance_mut(0x20));
+        k.made.store(1, Release);
+    } else if let Some((dtor, value)) = take(k) {
+        assert!(dtor.addr() + 1 == value.addr(), "assertion: the function of another key");
+    }
+}
 """)
     emit("alloc", """use core::ptr;
 use loom::sync::atomic::{AtomicPtr, Ordering};
