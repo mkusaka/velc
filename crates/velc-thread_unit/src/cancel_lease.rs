@@ -229,13 +229,13 @@ extern "C" fn __velc_cancel_request_ticket(ticket: u64) -> i32 {
     })
 }
 
-pub(super) fn retire_self() {
+pub(super) fn retire_self() -> *mut Thread {
     let worker = current();
     // SAFETY: current TCB; gate is no longer used by the startup handshake
     // after the thread enters the user callback. Close before user cleanup.
     let entered = unsafe { (*worker).gate.swap(4, AcqRel) == 5 };
     if !entered {
-        return;
+        return worker;
     }
     // Keep the scan as a loop, without a call or addressable temporary under LOCK.
     let count = core::hint::black_box(CAPACITY).min(CAPACITY);
@@ -246,4 +246,5 @@ pub(super) fn retire_self() {
         // Cannot allow an outstanding publication to outlive a mapping.
         Err(_) => unsafe { super::_Exit(127) },
     }
+    worker
 }
