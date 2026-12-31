@@ -44,16 +44,19 @@ failure (52977393117).
 
 ## Tests and proofs
 
-- `leaving` in `tests/aarch64/threads/keys.c` starts detached threads while two
-  others create and delete keys. Without the change 3000 threads were there at once in
-  five of five runs, after about 3050 creations; with it, and in musl, never.
+- No test of the suite refuses the old version. A trial started detached threads while
+  two others created and deleted keys, and failed at 3000 threads. The old version
+  reached that in most settings, but so did the new one on one processor (5 of 5)
+  or beside busy processes, and musl in 4 of 10 runs on one busy processor. There
+  the threads sleep on the lock of the thread list, which `pthread_key_delete` and
+  each end of a thread take, as in musl. Three other measures failed too.
 - `take` is verified as before and needs no new assumption: the early return calls
   `Place::value`, whose trust is recorded. The verifier says nothing about how often
-  a lock is taken, so only the test finds the old version wrong.
+  a lock is taken.
 - C9 and C5 of `docs/assumptions.md` were neither wrong nor broken in what was seen:
   the fork failed before there was a child.
 
 ## What would change it
 
-A thread with values still takes the lock once for each value, musl once in a round.
-If that piles threads up, take it once in a round here too.
+A thread with values takes the lock once for each value, musl once in a round. If that
+piles threads up, do so here. On a busy machine more threads wait for the list than in musl.
