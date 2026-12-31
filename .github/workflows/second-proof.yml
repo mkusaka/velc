@@ -33,7 +33,7 @@ on:
         description: Independent proof or whole sweep
         type: choice
         default: all
-        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers, lean-readers]
+        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers, lean-readers, scanner-readers, dns-sections, mb-resume, section-readers]
 permissions:
   contents: read
 jobs:
@@ -55,16 +55,20 @@ jobs:
           SCOPE: ${{ inputs.scope }}
         run: |
           lean=(dns-exact tzif-lean decimal-steps)
+          scanner=(decimal-small scanf-set catalogue tz-lean-number)
+          sections=(dns-sections mb-resume)
           case $SCOPE in
-            all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}") ;;
+            all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}" "${scanner[@]}" "${sections[@]}") ;;
             lean-readers) scopes=("${lean[@]}") ;;
+            scanner-readers) scopes=("${scanner[@]}") ;;
+            section-readers) scopes=("${scanner[@]}" "${sections[@]}") ;;
             *) scopes=("$SCOPE") ;;
           esac
           for scope in "${scopes[@]}"; do
             echo "::group::$scope"
             case $scope in
               decode) time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope" ;;
-              dns-exact|tzif-lean|decimal-steps) time bash verification/second/prove-marker.sh "$scope" ;;
+              dns-exact|dns-sections|mb-resume|tzif-lean|decimal-steps|tz-lean-number) time bash verification/second/prove-marker.sh "$scope" ;;
               *) time bash verification/second/prove-mb.sh "$scope" ;;
             esac
             echo "::endgroup::"
