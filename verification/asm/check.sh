@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Run only after the normal build; do not assemble substitute checks here.
+set -euo pipefail
+arch=${1:?expected architecture}
+lib=${2:?expected library output directory}
+z3=${3:?expected pinned Z3 executable}
+time -p python3 -B verification/asm/inventory.py "$arch" --wrong >/dev/null
+time -p python3 -B verification/asm/pages.py --z3 "$z3"
+case "$arch" in
+    x86_64)
+        memset=()
+        for profile in velc sse2 avx2 direct; do
+            out=$lib/$profile
+            time -p python3 -B verification/asm/startup.py "$arch" "$out" --z3 "$z3"
+            time -p python3 -B verification/asm/sigreturn.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/cancel_gate.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/vfork.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/jump_frame.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/sigjump.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
+            memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
+        done
+        time -p python3 -B verification/asm/memset_x86.py "${memset[@]}" --z3 "$z3" ;;
+    aarch64)
+        time -p python3 -B verification/asm/startup.py "$arch" "$lib" --z3 "$z3"
+        time -p python3 -B verification/asm/sigreturn.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/cancel_gate.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/vfork.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/jump_frame.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/sigjump.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/tlsdesc.py "$arch" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
+    *) exit 2 ;;
+esac

@@ -39,6 +39,11 @@ int main(void){
     int exponents[]={-17,0,9};
     for(unsigned m=0;m<4;m++){
       check(!fesetround(modes[m]));
+      // 2^192 + 1: the only discarded bit is in the skipped low word.
+      char *end;
+      reset();
+      double d=strtod("6277101735386680763835789423207666416102355444464034512897",&end);
+      check(!*end && d==(modes[m]==FE_UPWARD ? 0x1.0000000000001p192 : 0x1p192));
       for(unsigned neg=0;neg<2;neg++)
       for(unsigned p=0;p<sizeof seeds/sizeof *seeds;p++)
       for(unsigned q=0;q<sizeof positions/sizeof *positions;q++)

@@ -97,6 +97,8 @@ NEEDS = {
     # A stream that the thread has by flockfile. The list is in the record of the thread.
     "__velc_stdio_thread_end": ("flockfile", "ftrylockfile"),
     "__velc_tsd_destructors": ("__pthread_key_create", "pthread_key_create", "tss_create"),
+    # The allocation is stored in the thread record, not in a section of dl.
+    "__velc_dl_thread_cleanup": ("__velc_dl_post",),
     # Condition waits reacquire the mutex. Even a nonrobust recursive mutex can enter the list.
     "__velc_robust_cleanup": ("pthread_mutex_lock", "pthread_mutex_timedlock", "pthread_mutex_trylock",
                               "__pthread_mutex_lock", "__pthread_mutex_timedlock", "__pthread_mutex_trylock",
@@ -197,8 +199,8 @@ class Elf:
         return found
 
 
-def members(blob):
-    """([(name, bytes)], {(symbol, member)} of the index)"""
+def members(blob, *, with_offsets=False):
+    """([(name, bytes[, file offset])], {(symbol, member)} of the index)"""
     if blob[:8] != b"!<arch>\n":
         raise Wrong("no archive")
     at, long, index, rows, places = 8, b"", None, [], {}
@@ -216,7 +218,8 @@ def members(blob):
                 start = int(name[1:])
                 name = long[start:long.index(b"\n", start)].decode()
             places[at] = name.rstrip("/")
-            rows.append((places[at], data))
+            row = (places[at], data)
+            rows.append((*row, at + 60) if with_offsets else row)
         at += 60 + size + size % 2
     if index is None:
         raise Wrong("the archive has no index")

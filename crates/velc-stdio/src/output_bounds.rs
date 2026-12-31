@@ -6,7 +6,9 @@ use super::buffer::{Bytes, at, store, wanted};
 use super::caller::{Text, head, length, prefix};
 #[cfg(verus_keep_ghost)]
 use super::caller::{lendable, pointing};
-use super::lines_math::{delimiter_span, line_window};
+use super::lines_math::line_window;
+#[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
+use super::reads::ByteCall;
 use super::reads::Stream;
 #[cfg(verus_keep_ghost)]
 use super::streams::File;
@@ -591,6 +593,7 @@ fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tra
         i+1<cap,dst@.addr+cap<=usize::MAX,line.holds(dst,dst@.addr as int,dst@.addr+cap),
     ensures
         i+r.0<cap,r.1 ==> r.0>0 && r.2@.at[dst@.addr+i+r.0-1].value()==10,
+        !r.1 && i+r.0+1<cap ==> final(f)@.unread.len()==0,
         r.2@.stored(line,dst@.addr+i,dst@.addr+i+r.0),
         r.2@.filled(dst@.addr+i,dst@.addr+i+r.0),
         plain(r.2@,dst@.addr+i,dst@.addr+i+r.0-(if r.1 {1int} else {0})),
@@ -598,11 +601,13 @@ fn cached_line(dst:*mut u8,i:usize,cap:usize,f:&mut Stream<'_>,Tracked(line):Tra
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let buffer=f.buffer();
     let window=buffer.peek();
+    #[cfg(target_arch = "aarch64")]
+    if window.is_empty() { return (0,false,Tracked(line)); }
     let n=line_window(0,window.len(),i,cap);
     let ghost all=window@;
     let window=head(window,n);
     let ghost part_of=window@;
-    let (n,found)=delimiter_span(window,b'\n');
+    let (n,found)=super::reads::line_span(window,b'\n');
     let to=at(dst,i);
     proof { part(line,dst,dst@.addr as int,dst@.addr+cap,dst@.addr+i,n as int); }
     // SAFETY: the bytes from `i` on, which the caller gives.
@@ -657,8 +662,17 @@ pub(super) unsafe fn read_line(dst:*mut u8,cap:usize,f:Stream<'_>)->(r:(Option<u
         if count!=0 {
             i+=count;
             if found {break}
+            #[cfg(target_arch = "aarch64")]
+            if i==cap-1 {break}
+            #[cfg(not(target_arch = "aarch64"))]
             continue;
         }
+        #[cfg(target_arch = "aarch64")]
+        let (b,eof) = {
+            let tracked mut call = ByteCall::unobserved();
+            f.underflow(Tracked(&mut call))
+        };
+        #[cfg(not(target_arch = "aarch64"))]
         let (b,eof)=f.next();
         if b<0 {
             if i==0 || !eof {return (None,Tracked(line));}

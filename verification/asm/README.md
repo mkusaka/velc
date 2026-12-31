@@ -1,0 +1,681 @@
+# Machine-code checks
+
+CI runs `check.sh` on the output of its existing builds: the split archives
+and native interpreter DSOs on both targets, plus the hosted x86-64 DSO for
+`strlen`. The script also runs the controls. It does not produce an object.
+For a work run without the full release verification, request
+`bash tools/lab/run.sh x86_64 asm` or `bash tools/lab/run.sh aarch64 asm`.
+The work task builds its own library; x86-64 work builds are rustc-only.
+
+## Source inventory
+
+```sh
+python3 verification/asm/inventory.py x86_64 --wrong
+python3 verification/asm/inventory.py aarch64 --wrong
+```
+
+The TSV lists the inline, naked and global assembly macros for the requested
+CPU and their `.S` inputs, plus the independently assembled start objects and
+hosted `fnmatch` trampoline. It reads the checked-in trust ledger for target,
+context and unit membership, without writing or refreshing it. The independent
+source scan checks macro locations and literal assembly includes; an unlisted
+`.S` file under `crates/` or `tools/` is an error. Dropping a macro row, dropping
+the include set, or adding an unlisted file must fail. This scan counts source
+sites, not macro expansions, instructions, functions, or proofs. Later stages
+need the built objects to resolve macro variants, link reachability and aliases
+that emit no instructions.
+
+The command prints one row for each inline, naked or global site and for each
+standalone file of the CPU; the second column is the kind.
+
+## Page geometry for 16-byte reads
+
+```sh
+python3 verification/asm/pages.py --z3 "$VERUS_DIR/z3"
+```
+
+The check separates the arithmetic in `in_page` / `block_in_page` of
+`crates/velc-string/src/length.rs` from the machine-code obligation. For all
+64-bit addresses and every lane 0–15, and each representable power-of-two kernel
+page size at least 4096, a 16-byte-aligned load does not wrap and stays in one
+page. A load rounded down to 16 bytes stays in the page of the promised byte.
+For AArch64's unaligned alternative, a 4096-byte offset at most 4080 suffices
+for the same result. This uses that hardware pages are aligned to their size;
+it does not change or establish the readable-page premise I16. It does not yet
+establish which addresses/widths the compiler uses, that a same-page extra lane
+may legally be loaded, or that a function ignores lanes outside the C object.
+
+Z3 must find a crossing with 4096-byte pages when alignment is missing (start
+4081), when the round-down is to eight rather than 16 (start 4088), and when
+the guard allows 4081. Table and SMT outputs are not a search over sample
+addresses; the three positive queries ask for counterexamples over the entire
+bit-vector domain and must be UNSAT.
+
+## Emitted x86-64 `strlen`
+
+```sh
+python3 verification/asm/pages.py --z3 "$VERUS_DIR/z3"
+python3 verification/asm/strlen_x86.py target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+```
+
+This checks the emitted entry against the first-NUL result of
+`crates/velc-string/src/lib.rs:strlen` using a separate byte-at-a-time model.
+The premise is a stable C string readable through the first NUL with a
+representable extent, ordinary memory and I16. It does not establish I16.
+
+The decoder checks all 99 bytes (29 instructions), including the forward
+branch to the one return and the one loop back edge. The proof queries cover:
+
+- **Prefix:** every input pointer and every 16-byte memory image, including
+  arbitrary bytes before the pointer. The MOVDQA address is the address
+  rounded down to 16. The shifted comparison mask selects the first zero in
+  the suffix, or the loop starts just after this block.
+- **Loop address:** arbitrary incoming index at the loop cutpoint, with its
+  abstract previous block aligned and a representable next address. The
+  initial index points to the first block, the load address is the next
+  aligned block, and updating the index gives that same next block as the
+  previous one for the next iteration. The page-geometry check then applies
+  to both MOVDQA sites.
+- **Loop result:** every 16-byte memory image. If all bytes are nonzero the
+  loop continues; otherwise it adds the first zero's lane to the block index.
+  It executes TZCNT only on nonzero input; the BSF decoding on CPUs without
+  BMI1 agrees for that input. No following instruction uses those flags.
+
+These are universal prefix and loop-step queries, not a finite unrolling of
+arbitrary-length strings. The composition argument is by successive blocks:
+under the C-string premise a next block is reached only if all its preceding
+bytes in the string are nonzero, so its first byte is readable and its
+address is representable. The block containing the first zero returns its
+index, independently of any later lane. I16 justifies extra same-page reads.
+There are no user-data stores or stack writes; RET reads the caller's return
+slot and advances RSP by eight, no other instruction changes RSP. All
+callee-saved registers and DF remain unchanged; arithmetic condition flags
+are caller-clobbered. The check assumes the declared x86-64 ABI and SSE2.
+
+Negative controls change the prefix mask to seven, the pointer stride to
+eight, and the loop mask to exclude lane 15. Each must produce SAT in the
+named query; the prefix-mask mutant also invalidates loop initialization.
+A same-size artifact mutation must independently fail SHA-256. This is not
+an independent check of the decoder/ISA model or of the compiler in general.
+
+## Emitted AArch64 `strlen`
+
+```sh
+python3 verification/asm/pages.py --z3 "$VERUS/z3"
+python3 verification/asm/strlen_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The check compares the normal path with the same first-NUL contract as the
+x86-64 entry. I14 bounds the string by `isize::MAX` bytes. The model quantifies
+over all starting 64-bit addresses, stable strings with first-NUL index below
+2^63 and a representable address for that index, and arbitrary 128-bit load
+images consistent with such a string. I16 is still needed to actually read
+extra lanes. SHA-256 covers the whole 396-byte symbol (99 instructions),
+including fallback bytes not used under this premise.
+
+- The prefix aligns down the first address. `CMEQ`, `SHRN` and `FMOV` produce
+  one four-bit mark per byte. `LSRV` drops all marks before the input pointer;
+  `RBIT`/`CLZ` and the subsequent shift produce the position relative to that
+  pointer. The SAT query checks against an independent byte-at-a-time search
+  through the suffix, and checks that a miss establishes the loop's first
+  aligned index, not past the first NUL.
+- At the vector loop cutpoint the index is at most the first-NUL index, and
+  its address is aligned. Every possible block is compared with a bytewise
+  search. A hit reaches the scalar check with the exact index. A miss advances
+  by 16, still aligned and not past the first NUL. `CMN` and `B.LO` necessarily
+  take the back edge on a miss under I14; their exceptional fallthrough need
+  not be executed by this model. Both vector load sites use the page lemma.
+- The scalar join with the exact index cannot take its exceptional `B.HI`.
+  The first scalar load reads the same zero from the stable string, and `CBZ`
+  reaches the one modeled return. Offsets and targets of all branches in
+  these fragments are checked against the actual encodings.
+
+Composition uses the increasing index invariant, not a finite loop unroll.
+Neither other fallback paths nor strings outside the stated premises are
+proved. The modeled paths make no data stores, do not change SP or x30, and
+write only caller-clobbered registers (including V0) and NZCV. The controls
+change the alignment mask, loop step, and the final load displacement; each
+must give SAT for its respective query and its changed artifact must fail the
+byte pin.
+
+## Emitted x86-64 `memset`
+
+```sh
+python3 verification/asm/memset_x86.py target/velc/{libvelc.a,libc.so,libvelc.so} --z3 "$VERUS_DIR/z3"
+```
+
+The decoder checks the whole 431-byte body in the standalone archive,
+interpreter and hosted DSO. All four x86-64 build profiles must contain the
+same bytes; the solver runs once and each artifact gets a hash control.
+The contract is `setting` in `crates/velc-mem/src/lib.rs`: return the original
+destination, write `value & 255` to every byte of the range and touch no
+other data bytes. The query ranges over all 64-bit destinations and lengths
+with a non-wrapping end, arbitrary low 32 input bits and any byte offset.
+Ordinary writable memory and the SysV x86-64 ABI (including DF clear) are
+required. There are no data loads, calls, or stack writes; callee-saved
+registers and DF remain unchanged. Arithmetic flags can change.
+
+The entry query covers the `REP STOSB` branch using its exact forward write
+interval, the overlapping head/tail stores, and initialization of the
+128-byte SIMD loop. The loop query assumes the already-painted prefix, its
+cursor and register invariant, then checks all emitted stores (including
+byte values), the successor cursor and coverage through return. The cursor
+advances by 128 and the remaining length strictly decreases on the back
+edge. This is a loop-step check, not an unroll over selected lengths. The
+REP destination register, a SIMD store displacement, and the cursor stride
+are changed independently and must give SAT and fail the artifact hash.
+
+## Emitted AArch64 `memset`
+
+```sh
+python3 verification/asm/memset_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The decoder checks all 420 bytes (105 instructions, including all fallbacks),
+compared with the byte-fill contract of `crates/velc-mem/src/lib.rs:memset`.
+For all 64-bit destinations and lengths with a representable one-past address,
+all `int` values, all DCZID values and any byte offset being observed, the
+entry returns its input destination and writes exactly the requested buffer
+with the low eight bits of the input value. At size zero there is no store.
+The memory premise is ordinary writable memory and no concurrent access.
+
+The decoder symbolically follows both sides of each branch inside three
+acyclic fragments: entry, one ordinary vector-loop step, and one DC ZVA-loop
+step. Its two loop cutpoints carry the established filled prefix, remaining
+count, cursor alignment, tail address, and fill byte. Each store is checked
+for its value and both extent bounds; exact coverage is checked with an
+arbitrary byte offset. All ordinary vector writes are decoded as one or two
+adjacent stores of a repeated byte. The ZVA event is allowed only with an
+aligned address and `DCZID_EL0 & 31 == 4`: the hardware then zeros exactly
+64 bytes. That hardware behavior is a premise. Each return has covered the
+entire range; each back edge keeps the invariant and advances by 64 bytes.
+These are proof queries over full bit-vector inputs and one loop step, not
+an unroll bound on eligible lengths. Buffer-relative address expressions
+carry the common destination base separately by modular arithmetic; the
+nonwrapping buffer premise makes their checked offsets physical addresses.
+
+The assembly does not read the destination, write SP or x30, or write any
+callee-saved register. It clobbers NZCV; there is no cancellation window.
+The byte pin is checked independently for the split archive and DSO; the SMT
+result is reused only for identical bytes. Wrong first-store offset, vector
+loop stride, and ZVA address each produce SAT in their respective fragment;
+a changed artifact must also fail SHA-256. No claims are made about device
+memory, asynchronous observation of the buffer, or instruction execution
+when ZVA is architecturally unavailable.
+
+## `vfork` on x86-64 and AArch64
+
+```sh
+python3 verification/asm/vfork.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/vfork.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+Reference: musl 1.2.6 `src/process/{x86_64,aarch64}/vfork.s` and
+`src/internal/syscall_ret.c`. The velc entries are in
+`crates/velc-procfd/src/standalone.rs`.
+
+| x86-64 musl | x86-64 velc | Effect |
+|---|---|---|
+| `pop %rdx` | same | save return PC in a syscall-preserved register and release its stack slot |
+| `mov $58,%eax` | same | choose `SYS_vfork` |
+| `syscall` | same | Linux may return to parent and child, independently |
+| `push %rdx` | same | restore the one return slot on either path |
+| none | `cmp $-4095,%rax` | compare raw result as unsigned |
+| none | `jae` error path | skip the helper for non-errors |
+| none | `ret` | direct return for child 0 or successful parent |
+| `mov %rax,%rdi` | same, on errors only | forward raw result to the Rust helper |
+| `jmp __syscall_ret` | `jmp __velc_vfork_error` | tail-call result translation |
+
+| AArch64 musl | AArch64 velc | Effect |
+|---|---|---|
+| `mov x8,#220` | same, moved after the two argument moves | choose `SYS_clone` |
+| `mov x0,#0x4111` | same | `CLONE_VM` &#124; `CLONE_VFORK` &#124; `SIGCHLD` |
+| `mov x1,#0` | same | use the caller stack, not a new child stack |
+| `svc #0` | same | Linux may return to parent and child, independently |
+| none | `cmn x0,#4095` | carry iff raw result is in the errno interval |
+| `b __syscall_ret` | `b.hs __velc_vfork_error` | tail-call result translation only on errors |
+| none | `ret` | direct return for child 0 or successful parent |
+
+The checks decode exactly 26 or 28 bytes. For all raw 64-bit results the
+branch enters the helper iff the unsigned result exceeds `-4096UL`, as in
+musl. On that edge the raw word is passed unchanged; the helper's Rust errno
+store and Linux's result semantics are not part of this harness. The direct
+edge leaves the raw result in the return register (C observes its `pid_t`
+part). The x86-64 model checks all incoming return addresses and an arbitrary
+prior byte in the shared return slot, as well as arbitrary addresses of bytes
+outside it. Under the ABI's aligned, readable/writable nonwrapping return
+slot, POP and PUSH take RSP from entry RSP to entry RSP+8 and back. The one
+store replaces exactly the incoming eight-byte slot with the saved PC. RET
+uses that slot and advances RSP by eight; the error tail passes the intact
+slot at its original alignment. AArch64 does not change SP or x30 and the
+wrapper makes no user-memory access. No callee-saved register is changed
+on either architecture. CMP and CMN change arithmetic condition flags;
+this is not a flags-preserving ABI. There is no cancellation window here.
+Linux's preservation of RDX (x86-64) or SP and x30 (AArch64), its suspension
+of the parent, and lawful use of the shared stack by the child are premises.
+This is not a proof of the kernel, the helper, or the shared-stack lifetime.
+
+Only the tail displacement is canonicalized for SHA-256. For an archive it
+must be the one expected relocation to the named helper, with the expected
+kind, addend and zero encoded displacement. In the DSO the actual branch
+must land at the executable helper's symbol address. Thus a layout change
+can alter the encoded displacement without changing the pin, but the actual
+branch must still resolve to that named helper. The controls
+change the syscall number or clone flags, the errno test, and the return PC
+source; the respective model query must say SAT. The byte pin, changed archive
+relocation target and changed linked displacement are checked separately.
+
+## Plain jump-buffer capture and resume
+
+```sh
+python3 verification/asm/jump_frame.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/jump_frame.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+Compared with musl 1.2.6 `src/setjmp/{x86_64,aarch64}/{setjmp,longjmp}.s`.
+The velc entries are in `crates/velc-c/src/jump.S` and `jump_aarch64.S`.
+Matching loads/stores are paired by their context field below, even when
+velc traverses the fields in a different order.
+
+| x86-64 `setjmp`: musl | velc |
+|---|---|
+| `mov %rbx,(%rdi)` | same at slot 0, sixth store |
+| `mov %rbp,8(%rdi)` | same at slot 8, fifth store |
+| `mov %r12,16(%rdi)` | same at slot 16, fourth store |
+| `mov %r13,24(%rdi)` | same at slot 24, third store |
+| `mov %r14,32(%rdi)` | same at slot 32, second store |
+| `mov %r15,40(%rdi)` | same at slot 40, first store |
+| `lea 8(%rsp),%rdx` | `lea 8(%rsp),%rcx` |
+| `mov %rdx,48(%rdi)` | `mov %rcx,48(%rdi)` |
+| `mov (%rsp),%rdx` | `mov (%rsp),%rax` |
+| `mov %rdx,56(%rdi)` | `mov %rax,56(%rdi)` |
+| `xor %eax,%eax` | `sub %eax,%eax`; same zero result |
+| `ret` | same |
+
+| x86-64 `longjmp`: musl | velc `__velc_jump_resume` |
+|---|---|
+| `xor %eax,%eax`; `cmp $1,%esi`; `adc %esi,%eax` | `mov %esi,%eax`; velc normalizes zero before reaching the raw shim |
+| `mov (%rdi),%rbx` | same, last non-stack GPR restore |
+| `mov 8(%rdi),%rbp` | same, fifth non-stack GPR restore |
+| `mov 16(%rdi),%r12` | same, fourth non-stack GPR restore |
+| `mov 24(%rdi),%r13` | same, third non-stack GPR restore |
+| `mov 32(%rdi),%r14` | same, second non-stack GPR restore |
+| `mov 40(%rdi),%r15` | same, first non-stack GPR restore |
+| `mov 48(%rdi),%rsp` | same |
+| `jmp *56(%rdi)` | first `mov 56(%rdi),%r10`; then `jmp *%r10` |
+
+| AArch64 `setjmp`: musl and velc (same order and instruction) | AArch64 `longjmp`: musl and raw velc resume |
+|---|---|
+| `stp x19,x20,[x0,#0]` | `ldp x19,x20,[x0,#0]` on both |
+| `stp x21,x22,[x0,#16]` | `ldp x21,x22,[x0,#16]` on both |
+| `stp x23,x24,[x0,#32]` | `ldp x23,x24,[x0,#32]` on both |
+| `stp x25,x26,[x0,#48]` | `ldp x25,x26,[x0,#48]` on both |
+| `stp x27,x28,[x0,#64]` | `ldp x27,x28,[x0,#64]` on both |
+| `stp x29,x30,[x0,#80]` | `ldp x29,x30,[x0,#80]` on both |
+| `mov x2,sp`; `str x2,[x0,#104]` | `ldr x2,[x0,#104]`; `mov sp,x2` on both |
+| `stp d8,d9,[x0,#112]` | `ldp d8,d9,[x0,#112]` on both |
+| `stp d10,d11,[x0,#128]` | `ldp d10,d11,[x0,#128]` on both |
+| `stp d12,d13,[x0,#144]` | `ldp d12,d13,[x0,#144]` on both |
+| `stp d14,d15,[x0,#160]` | `ldp d14,d15,[x0,#160]` on both |
+| `mov x0,#0` | musl `cmp w1,#0`; `csinc w0,w1,wzr,ne`; velc `mov w0,w1` with normalization in its caller |
+| `ret` | musl `br x30`; velc `ret` to the same restored x30 |
+
+These symbols have zero ELF sizes, so the check supplies a fixed span and
+must decode through the unconditional terminal transfer (43/36 bytes on
+x86-64, 56/56 on AArch64). It checks the two `setjmp` aliases land at the
+same location, with the usual ELF mapping, alignment and relocation checks.
+The machine model checks all 64-bit saved register and pre-buffer word values
+and all buffer addresses with a representable frame. Z3 checks the complete
+word image, and separately requires that every decoded eight-byte load or
+store (two per ARM pair) names only a defined context slot. AArch64 therefore
+leaves the hole at 96 and any signal-mask extension untouched. x86-64 capture
+reads its disjoint return slot; the saved SP is its entry SP plus eight.
+AArch64 capture keeps SP and uses the incoming x30. With the respective entry
+alignments the saved continuation SP is 16-byte-aligned. Resume restores that
+SP and PC from the corresponding fields, does no writes, and passes through
+the supplied low 32-bit result. The x86-64 capture changes arithmetic flags;
+its resume uses only MOV/JMP and does not restore prior flags. AArch64 keeps
+NZCV in these entry ranges and saves only the low 64 bits of V8–V15, as AAPCS
+requires. No cancellation window is in these ranges.
+
+A same-thread live context and valid (including disjoint) buffer and return
+slot are premises. The Rust `longjmp` call to the shim, emitted argument
+normalization, `sigsetjmp`/`siglongjmp`, signal-mask handling, and unwind
+metadata are not checked here. The wrong slot mutations must give SAT in
+capture and resume and fail the SHA-256 gate on the changed artifact. On
+x86-64 an additional capture mutant stores raw RSP at offset 48 instead of the
+LEA result RSP+8. Raw entry RSP and the post-return value are tracked
+separately, so that mutant must give SAT independently of the hash.
+
+## Signal-jump entries
+
+```sh
+python3 verification/asm/sigjump.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/sigjump.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+The checked spans are 93/44 bytes of `sigsetjmp` and the 5/4-byte
+`siglongjmp` tail branch, from `crates/velc-c/src/jump*.S`. The archive check
+resolves the three `sigsetjmp` relocations and the `siglongjmp` relocation to
+exact definitions. It accepts the splitter's hidden anchor for the local
+capture only if that anchor denotes the exact `setjmp` section and offset.
+The DSO check instead resolves all four encoded branches to their actual
+file-backed executable targets. It also checks both spellings of
+`sigsetjmp` refer to the same entry. Only the verified displacements are
+cleared for the canonical hash.
+
+The reference is musl 1.2.6 `src/signal/{x86_64,aarch64}/sigsetjmp.s`.
+On x86-64 both test the no-mask flag first. Only musl's jump stub is at
+the end.
+The nonzero path uses a different capture sequence:
+
+| x86-64 musl | x86-64 velc |
+|---|---|
+| `test %esi,%esi`; `jz` no-mask stub | same TEST; `jz` directly to local plain `setjmp` |
+| `popq 64(%rdi)` | read `(%rsp)` into RCX and store it to 64 without changing RSP |
+| `mov %rbx,80(%rdi)` | same store |
+| `mov %rdi,%rbx` | `mov %rdi,(%rdi)` makes the buffer address the **saved** RBX, without changing live RBX |
+| `call setjmp@PLT` | inline the seven plain capture moves through the saved RSP; put the local continuation from RIP-relative LEA into offset 56 |
+| no separate first transfer | `xor %esi,%esi`; tail-jump to the helper with the caller's original return slot |
+| `pushq 64(%rbx)` | on resume, load offset 64 into R10 and push R10 after restoring RBX |
+| `mov %rbx,%rdi`; `mov %eax,%esi` | same moves |
+| `mov 80(%rbx),%rbx` | same load |
+| `jmp __sigsetjmp_tail` | same tail jump |
+| no-mask stub `jmp setjmp@PLT` | already taken directly by the conditional branch |
+
+| AArch64 musl | AArch64 velc |
+|---|---|
+| `cbz x1,setjmp` | `cbnz w1,save`; fallthrough `b` to plain `setjmp` |
+| `str x30,[x0,#176]` | same |
+| `str x19,[x0,#192]` | same |
+| `mov x19,x0` | same |
+| `bl setjmp` | call the same local capture entry |
+| `mov w1,w0` | same |
+| `mov x0,x19` | same |
+| `ldr x30,[x0,#176]` | same |
+| `ldr x19,[x0,#192]` | same |
+| `b __sigsetjmp_tail` | same |
+
+Musl's `src/signal/siglongjmp.c` simply forwards its two arguments to
+`longjmp`. The velc assembly is one `jmp` or `b` that forwards them without
+making another stack frame. The emitted `longjmp` normalization itself is
+not within these spans; the raw resume's normalized input comes from that
+separate contract.
+
+The queries cover every 32-bit save flag and nonzero resume value, and all
+word values and addresses subject to a live nonwrapping context and ABI
+stack alignment. The zero-flag route reaches the checked plain capture with
+no signal-mask work. The nonzero route saves the exact continuation image,
+leaves the mask word for `__sigsetjmp_tail`, and calls it on the first side
+with zero. Resume restores the buffer argument, original RBX or X19, return
+PC, and the nonzero result argument for the helper. It passes the original
+stack alignment to the helper. x86-64 only rewrites the original, disjoint
+return slot on resume, changes arithmetic flags on capture, and does not save
+flags; AArch64 touches no stack memory and these instructions do not change
+NZCV. The other saved registers follow the plain capture/resume proof.
+There is no cancellation window. The helper's register preservation, return
+value and signal-mask operation, and a still-live same-thread context at
+resume, are premises, not kernel properties of this check.
+
+Wrong no-mask branch, context store or continuation, saved return-PC load,
+and result-argument register must match their full expected SAT/UNSAT vectors.
+The AArch64 wrong store and wrong argument each affect capture and resume.
+The same wrong bytes must fail the DSO hash, and a changed linked displacement
+in either entry must fail branch resolution before hashing.
+
+## Shipped startup objects
+
+```sh
+python3 verification/asm/startup.py ARCH LIBDIR --z3 "$VERUS_DIR/z3"
+```
+
+Checks `_start` in `crt1.o`, `rcrt1.o` and `Scrt1.o`, plus the optional
+init/fini trampolines in the two static objects. This binds the relocatable
+SDK objects, not already linked application entries or the interpreter's
+own entry. Musl 1.2.6 references: `arch/{x86_64,aarch64}/crt_arch.h`,
+`crt/{crt1,Scrt1,rcrt1}.c`. Musl uses the same entry assembly in all three
+objects, and `Scrt1.c` includes `crt1.c`; velc uses distinct entry sequences.
+
+| Musl x86-64, in order | Velc `crt1.o` | Velc `rcrt1.o` | Velc `Scrt1.o` |
+|---|---|---|---|
+| `xor rbp,rbp` | `xor ebp,ebp` (also zeros RBP) | same as velc static | same; also `xor r9d,r9d` |
+| `mov rdi,rsp` | same | `mov r12,rsp` | `mov r8,[GOT(fini)]`; `mov rcx,[GOT(init)]`; `mov esi,[rsp]`; `lea rdx,[rsp+8]` |
+| `lea rsi,[rip+_DYNAMIC]`; `and rsp,-16` | mask SP, then `lea rsi,[rip+main]` | mask SP, then `lea rdi,[rip+__ehdr_start]` | `lea rdi,[rip+main]`; mask SP |
+| `call _start_c` | `call __velc_start`; `ud2` | `call __velc_relocate`; `test al,al`; `jz` exit; `mov rdi,r12`; LEA header into RSI and main into RDX; call `__velc_start_pie`; exit sets EDI=127, EAX=231, `syscall`; `ud2` | indirect GOT call to `__libc_start_main`; `ud2` |
+
+| Musl AArch64, in order | Velc `crt1.o` | Velc `rcrt1.o` | Velc `Scrt1.o` |
+|---|---|---|---|
+| `mov x29,#0`; `mov x30,#0` | identical | identical | identical |
+| `mov x0,sp`; `adrp x1,_DYNAMIC`; `add x1,x1,:lo12:_DYNAMIC`; `and sp,x0,#-16` | capture and mask SP first, then ADRP/ADD main in X1 | capture SP in X19; mask SP; ADRP/ADD header in X0 | capture SP in X9; mask SP; `ldr x1,[x9]`; `add x2,x9,#8`; ADRP/ADD main in X0 |
+| `b _start_c` | `bl __velc_start`; `brk #1` | `bl __velc_relocate`; `tst w0,#0xff`; `b.eq` exit; `mov x0,x19`; ADRP/ADD header in X1, main in X2; BL `__velc_start_pie`; exit sets X0=127, X8=94, `svc #0`; `brk #1` | GOT ADRP/LDR pairs for init, fini into X3/X4; `mov x5,#0`; GOT ADRP/LDR start function into X16; `blr x16`; `udf #0` |
+
+Musl's C startup obtains init/fini through weak references. Velc's static
+objects instead provide short wrappers: x86-64 GOT `mov` into RAX, `test`,
+`je` over `jmp rax`, `ret`; AArch64 GOT ADRP/LDR into X16, `cbz` over
+`br x16`, `ret`. They change only a caller-saved GPR and on x86 arithmetic
+flags; the tail call retains the caller's stack and return address.
+
+The expected instruction operands and relocation fields bind each argument
+and call, with exact addends and expected symbol bindings, including the
+hidden self-relocation targets and weak hooks. This is before final link
+relaxation and assumes the named symbols are resolved correctly. For all
+entry SP values at least 16 the queries check alignment and, on x86-64,
+the alignment and placement of the eight-byte CALL slot below entry SP.
+Dynamic argv is entry SP+8; argc comes from the initial stack word (the C
+argument uses its low 32 bits). In the PIE case the failed relocation
+branch must go to exit for a zero result. There is no GOT access before
+calling the relocator; its correctness and ordinary C ABI are premises.
+The startup assembly has no other stack or data writes. AArch64 BL/BLR set
+LR; x86 arithmetic flags and AArch64 NZCV from TST are not preserved.
+There is no cancellation window. Mutants change static alignment, the PIE
+reject destination, dynamic argv displacement or optional return-branch
+target; each must give SAT and fail the artifact hash. A wrong relocation
+addend with unchanged code bytes must fail separately.
+
+## TLS descriptor resolvers
+
+```sh
+python3 verification/asm/tlsdesc.py x86_64 target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/tlsdesc.py aarch64 "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+`crates/velc-ldso/src/tlsdesc_*.S` is linked into the interpreter, not the
+static archive or hosted primitive DSO. The two references are musl 1.2.6
+`src/ldso/{x86_64,aarch64}/tlsdesc.s`. Both static bodies are instruction-for-
+instruction identical to musl: x86-64 `mov 8(%rax),%rax; ret` or AArch64
+`ldr x0,[x0,#8]; ret`. There is no data write and only the result register
+changes (plus the normal x86-64 return-address pop).
+
+The dynamic descriptor formats differ. Musl reads its DTV, where the module
+already has an image. Velc's argument record has an inline slot displacement,
+module id and in-block offset at 0, 8 and 16; first use may call a helper.
+
+| x86-64 reference operation, in order | velc operation |
+|---|---|
+| `mov 8(%rax),%rax` | same: load descriptor argument |
+| `push %rdx` | same |
+| `mov %fs:8,%rdx` | `mov (%rax),%rdx`; `test %rdx,%rdx`; `jz` cold: load inline displacement |
+| `push %rcx`; `mov (%rax),%rcx`; `mov 8(%rax),%rax` | no RCX spill on warm path; `mov %fs:(%rdx),%rdx`; `test %rdx,%rdx`; `jz` cold |
+| `add (%rdx,%rcx,8),%rax`; `pop %rcx` | `add 16(%rax),%rdx`; `mov %rdx,%rax` |
+| `sub %fs:0,%rax`; `pop %rdx`; `ret` | same |
+
+| AArch64 reference operation, in order | velc operation |
+|---|---|
+| `stp x1,x2,[sp,#-16]!` | `stp x1,x2,[sp,#-32]!`; `str x3,[sp,#16]` |
+| `mrs x1,tpidr_el0`; `ldr x0,[x0,#8]` | `ldr x1,[x0,#8]`; `ldr x2,[x1]`; `mrs x3,tpidr_el0` |
+| `ldp x0,x2,[x0]`; `sub x2,x2,x1` | `cbz x2` cold; `ldr x0,[x3,x2]`; `cbz x0` cold |
+| `ldr x1,[x1,#-8]`; `ldr x1,[x1,x0,lsl #3]` | `ldr x2,[x1,#16]` |
+| `add x0,x1,x2` | `add x0,x0,x2`; `sub x0,x0,x3` |
+| `ldp x1,x2,[sp],#16`; `ret` | `ldr x3,[sp,#16]`; `ldp x1,x2,[sp],#32`; `ret` |
+
+Neither musl assembly has a cold call. For velc, the cold x86-64 sequence
+pushes RBP (then anchors it to SP), RCX, RSI, RDI and R8–R11; allocates and
+aligns the XMM frame; saves each XMM0–15 with MOVAPS; moves the descriptor
+argument to RDI and calls `__velc_tlsdesc_create`. It reloads each XMM and
+scratch GPR, subtracts FS:0 from the result, restores SP from RBP, pops RBP
+and RDX, and returns. The AArch64 sequence allocates another 656 bytes;
+saves pairs of X4–X18, the thread pointer, X29/X30 and all Q0–Q31; saves NZCV
+through X2; moves the descriptor argument to X0 and calls the same helper.
+It restores NZCV, then the vector and GPR pairs, releases the extra frame,
+subtracts the restored thread pointer, and restores the original X3, X1/X2
+and SP before returning. The decoder reads each spill/reload's size, register
+and effective slot, not just its mnemonic or total frame size.
+
+The interpreter check establishes executable spans, validates where the
+cold call resolves, and hashes the full static body and the full dynamic body
+with only that verified displacement canonicalized (5/339 bytes on x86-64,
+8/304 on AArch64). The offset queries use arbitrary stable 64-bit memory
+words. They check the descriptor and slot addresses, the two cold tests,
+helper argument, and the warm result `image + offset - TP` (modulo 2^64).
+The cold result is the helper result minus TP. The frame query checks every
+spill is in bounds and disjoint, each reload names its own width and slot,
+and that SP is restored and the helper transition is aligned. The x86-64 bound
+is 351 bytes below entry SP, including the CALL return word, for any incoming
+SP alignment. AArch64 requires incoming 16-byte alignment and uses 688 bytes.
+Only stack slots are written by the assembly. There is no cancellation window.
+
+The model relies on the helper's C ABI for the unsaved callee-saved GPRs,
+its balanced stack use and preservation of the resolver's spill area. On
+x86-64 it assumes the helper does not use x87 or modify the upper vector
+state; the assembly preserves the low 128-bit XMMs, not arbitrary extension
+state. Arithmetic flags are not preserved there. AArch64 keeps NZCV and all
+128-bit Q registers, not scalable extension state. Correctness of the
+helper, dynamic TLS allocation, descriptor publication, ordinary accessible
+thread memory and the architecture's thread-pointer mechanism are premises.
+A wrong static offset, warm data offset or cold reload offset must give SAT
+in its own query and UNSAT in the other two. The check also rejects the
+corresponding changed artifact hashes and a wrong linked helper call.
+
+## Cancellable syscall assembly gate
+
+```sh
+python3 verification/asm/cancel_gate.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/cancel_gate.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+`__velc_cp_gate` is in `crates/velc-thread/src/gate_{x86_64,aarch64}.S`.
+The comparison is with musl 1.2.6 `src/thread/{x86_64,aarch64}/syscall_cp.s`.
+The names differ (`__cp_*`, `__syscall_cp_asm`, `__cancel` in musl).
+
+| x86-64 musl | x86-64 velc | Contract effect |
+|---|---|---|
+| `mov (%rdi),%eax` | same | read pending word |
+| `test %eax,%eax` | same | flags, including zero flag, from pending word |
+| `jnz __cp_cancel` | `jnz __velc_cp_cancel` | nonzero takes the cancellation tail |
+| `mov %rdi,%r11` | absent | velc needs no copy of pending pointer |
+| `mov %rsi,%rax` | same | kernel number |
+| `mov %rdx,%rdi` | same | kernel argument 1 |
+| `mov %rcx,%rsi` | same | kernel argument 2 |
+| `mov %r8,%rdx` | same | kernel argument 3 |
+| `mov %r9,%r10` | same | kernel argument 4 |
+| `mov 8(%rsp),%r8` | same | kernel argument 5 |
+| `mov 16(%rsp),%r9` | same | kernel argument 6 |
+| `mov %r11,8(%rsp)` | absent | velc does not write the caller's argument slot |
+| `syscall` | same | end label is at its successor |
+| `ret` | same | keep the result and return to original caller |
+| `jmp __cancel` | `jmp __velc_cancel` | tail transfer, with the original return slot |
+
+| AArch64 musl | AArch64 velc | Contract effect |
+|---|---|---|
+| `ldr w0,[x0]` | same | read pending word |
+| `cbnz w0,__cp_cancel` | `cbnz w0,__velc_cp_cancel` | nonzero takes cancellation tail, without changing NZCV |
+| `mov x8,x1` | same | kernel number |
+| `mov x0,x2` | same | kernel argument 1 |
+| `mov x1,x3` | same | kernel argument 2 |
+| `mov x2,x4` | same | kernel argument 3 |
+| `mov x3,x5` | same | kernel argument 4 |
+| `mov x4,x6` | same | kernel argument 5 |
+| `mov x5,x7` | same | kernel argument 6 |
+| `svc 0` | same | end label is at its successor |
+| `ret` | same | keep the result and return through x30 |
+| `b __cancel` | `b __velc_cancel` | tail transfer, with original x30 |
+
+Exactly 43 x86-64 or 48 AArch64 bytes. The decoder models the pending-word
+branch and syscall argument moves for every pending value and all seven
+64-bit input words. In the archive, the ELF check binds the two branch
+relocations and the three labels to the instructions. In the linked DSO it
+checks the executable file-backed gate span and the three labels in that
+span, checks the executable helper entry, and resolves both encoded branches
+to the actual targets: the cancel label and `__velc_cancel`. Only the two
+verified displacement fields are cleared for the common canonical hash.
+For any relative PC in the input
+domain, the cancellation window begins at the pending load and ends
+*before* the return at the syscall's successor; redirecting to the cancel
+label lands at the tail branch. The decoder's whitelist leaves all
+callee-saved registers, SP and its alignment unchanged at either transfer.
+On AArch64 it leaves NZCV unchanged up to SVC. On x86-64 TEST changes
+arithmetic flags, not DF, and the kernel-entry instruction may clobber
+RCX/R11. The gate itself makes no memory writes. Reads are the pending word,
+x86-64's two incoming stack arguments, and its return slot when returning.
+The caller and Linux provide access to those locations (and the syscall's
+own buffers). The check does not prove signal delivery, the signal handler's
+compiled frame access, restart semantics, the separate cancellation restorer,
+or effects of `__velc_cancel`. It does not establish S3 of `docs/assumptions.md`.
+
+Wrong versions reverse the pending branch, pass the wrong syscall argument,
+or move the end label one instruction later (each SAT). A wrong relocation
+and a changed branch byte sequence also fail the structural and hash gates.
+Linked controls edit the actual DSO: changing either displacement or
+removing a label is rejected; moving the end label onto the cancellation
+branch retains the code hash but must give SAT in the window query.
+
+## `rt_sigreturn` on x86-64 and AArch64
+
+```sh
+python3 verification/asm/sigreturn.py x86_64 target/velc/libvelc.a target/velc/libc.so --z3 "$VERUS_DIR/z3"
+python3 verification/asm/sigreturn.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+`__velc_sigreturn` is the restorer in `crates/velc-thread/src/signal.rs`.
+The check finds its sized ELF symbol in the ordinary unstripped archive and
+interpreter. AArch64 requires four-byte instruction alignment and section
+alignment at least four. A DSO entry must lie in the file-backed part of an
+executable `PT_LOAD` with the same file offset as the section. Layout controls
+hold the bytes fixed but change instruction/section alignment, executable
+permission, file-backed coverage or the segment offset. All must fail.
+For relocatable objects the check examines REL/RELA for the function section;
+for a DSO it checks all REL/RELA near the function and refuses packed RELR.
+It checks the SHA-256 of the raw instruction bytes, not the formatting or
+linked addresses in objdump. The bytes are then decoded and checked. Do not
+update the digest to accept a changed routine without checking the new
+instructions and their contract. This does not verify the linker, kernel
+loader or archive member selection.
+
+### Comparison with musl 1.2.6
+
+Reference: `src/signal/{x86_64,aarch64}/restore.s`, respectively, in the
+SHA-256-checked release used by `tools/reference.sh`.
+
+| Target | musl instruction | velc instruction | Effect |
+|---|---|---|---|
+| x86-64 | `nop` before `__restore_rt` | none at the entry; section aligned to 16 | musl's byte is not executed from the entry |
+| x86-64 | `mov $15,%rax` | `mov $15,%eax` | different encodings; both set all of RAX to 15 |
+| x86-64 | `syscall` | `syscall` | enter Linux with the same call number and stack |
+| x86-64 | end of symbol | `ud2` | velc traps if the kernel falls through to this address |
+| AArch64 | `mov x8,#139` | `mov x8,#139` | identical MOVZ encoding and number |
+| AArch64 | `svc #0` | `svc #0` | identical exception instruction |
+| AArch64 | end of entry | `brk #1` | velc traps if the kernel falls through to this address |
+
+On AArch64 musl's `__restore` and `__restore_rt` share the entry address.
+This is not an unwind or debugger-recognition comparison.
+
+### Contract and controls
+
+Exactly three instructions per target, with no branch: MOV, syscall/exception,
+and the fallthrough trap. For every incoming register, flag and SP value, the
+prefix before the syscall writes only the syscall-number register, sets the
+Linux `rt_sigreturn` number (and AArch64 exception immediate zero), leaves the
+stack pointer exactly unchanged, and does not read or write user data memory.
+It preserves every incoming stack alignment, not establishes a new one. Saved
+registers and flags in the signal frame are *restored by Linux*, not by this
+prefix. There is no cancellation test or window in this entry. A valid kernel
+signal frame and correct Linux/hardware behavior are premises; IRQs, privilege
+transitions, exception state, and the kernel read and restoration are outside
+this check. In particular, x86 `syscall`'s effects on RCX/R11 are not preservation
+claims about the state after the instruction.
+
+The decoder/footprint is handwritten. Z3 checks the negation of the encoded
+kernel-entry argument contract, expecting UNSAT, and must answer SAT when the
+syscall number is changed on each CPU. A different encoding of the same
+modeled effect must still get UNSAT. A same-size mutation of the artifact must
+be refused by the hash check, not because of an ELF parser or decoder error.

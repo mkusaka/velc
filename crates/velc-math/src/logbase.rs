@@ -210,14 +210,21 @@ pub extern "C" fn log2(x: f64) -> f64 {
     let mut i = bk(x);
     #[cfg(target_arch = "aarch64")]
     if i >> 63 != 0 {
-        return if route64(i, false) == 1 {
-            d(-1., 0.)
-        } else {
-            let z = s(x, x);
-            d(z, z)
-        };
+        if route64(i, false) == 1 {
+            core::hint::cold_path();
+            return d(-1., 0.);
+        }
+        let z = s(x, x);
+        return d(z, z);
     }
-    let data = &(table::INV_HI[0], table::INV_LO[0], table::R64, table::NEAR);
+    let data = &(
+        table::INV_HI[0],
+        table::INV_LO[0],
+        table::R64,
+        table::NEAR,
+        #[cfg(target_arch = "aarch64")]
+        table::T64,
+    );
     #[cfg(target_arch = "aarch64")]
     let data = together(data);
     let (ih, il) = (b(data.0), b(data.1));
@@ -264,7 +271,11 @@ pub extern "C" fn log2(x: f64) -> f64 {
         _ => {}
     }
     let (j, k, z) = reduce64(i);
-    let [iv, la] = [b(table::T64[j]), b(table::T64[j + 1])];
+    #[cfg(target_arch = "aarch64")]
+    let centers = &data.4;
+    #[cfg(target_arch = "x86_64")]
+    let centers = &table::T64;
+    let [iv, la] = [b(centers[j]), b(centers[j + 1])];
     #[cfg(target_arch = "x86_64")]
     let ch = b(table::T264[j]);
     #[cfg(target_arch = "x86_64")]

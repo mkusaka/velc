@@ -68,7 +68,6 @@ pub unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize) -> 
             d.cast(),
             s.cast(),
             n,
-            false,
             Tracked::assume_new(),
             Tracked::assume_new(),
             Ghost::assume_new(),

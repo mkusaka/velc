@@ -7,6 +7,8 @@ core/one_store	crates/velc-string/src/verified_copy.rs	super::store(d.add(i), b)
 core/swap_window	crates/velc-sort/src/lib.rs	copy_nonoverlapping(b,a,N);	copy_nonoverlapping(b,a,N-1);	both
 velc-base/copy_into	crates/velc-base/src/caller.rs	to.add(k), from.len())	to.add(k), from.len().min(63))	both
 velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_sub(2, order)	both
+velc-lock/signed_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both
+velc-lock/unsigned_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both
 glob/glob_status	crates/velc-glob/src/system.rs	unsafe {lstat(path.start(),&mut s)==0}	unsafe {stat(path.start(),&mut s)==0}	both
 resolver/expanded_name	crates/velc-resolver/src/name.rs	range.start.add(at), to.	range.start, to.	both
 procfd/descriptor_facts	crates/velc-procfd/src/standalone.rs	Some((a.dev,a.ino,b.dev,b.ino))	Some((a.dev,a.ino,b.dev,a.ino))	both
@@ -69,7 +71,7 @@ ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprote
 scan/scan_stream	crates/velc-scan/src/lib.rs	self.used = 0;	if n != 0 { self.used = 0; }	both
 scan/scan_stream	crates/velc-scan/src/lib.rs	self.bytes = unsafe { core::slice::from_raw_parts(p, n) };	self.bytes = unsafe { core::slice::from_raw_parts(p, n.saturating_sub(1)) };	both
 scan/scanned_reals	crates/velc-scan/src/real.rs	text.len,double,assigned,&mut bits	text.len,double,true,&mut bits	both
-aio/list_operations	crates/velc-aio/src/list.rs	aio_error(cb)	(*cb).opcode	both
+aio/list_operations	crates/velc-aio/src/list.rs	visible_status(unsafe { (*cb).error.load(Acquire) })	unsafe { (*cb).opcode }	both
 aio/list_operations	crates/velc-aio/src/list.rs	_ => true,	_ => false,	both
 aio/list_notices	crates/velc-aio/src/list.rs	event.notify == NOTIFY_SIGNAL	event.notify != 1	both
 aio/batch_threads	crates/velc-aio/src/list.rs	(!failed, Tracked::assume_new())	(true, Tracked::assume_new())	both

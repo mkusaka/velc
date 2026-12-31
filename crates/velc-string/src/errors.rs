@@ -49,7 +49,7 @@ unsafe fn render(d:*mut u8,s:*const u8,cap:usize,
             (r==0 <==> len<cap) &&
             (cap>0 ==> placed(old(md).image(),final(md).image(),text,0,clipped(len,cap)))
 {
-    let len=unsafe {copy_fit(d,s,cap,false,Tracked(&mut *md),Tracked(ms),Ghost(text))};
+    let len=unsafe {copy_fit(d,s,cap,Tracked(&mut *md),Tracked(ms),Ghost(text))};
     let code=if len<cap {0i32}else{34i32};
     proof {
         assert(is_length(text,len));

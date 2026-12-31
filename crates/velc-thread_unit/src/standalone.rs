@@ -146,14 +146,13 @@ unsafe extern "C" {
     fn __velc_tls_reset();
     fn __velc_robust_cleanup() -> i32;
     fn __velc_stdio_thread_end();
+    fn __velc_dl_thread_cleanup(allocated: *mut c_void);
     #[cfg_attr(not(test), link_name = "__velc_attr_init")]
     fn pthread_attr_init(attr: *mut Attr) -> i32;
     fn exit(status: i32) -> !;
     fn _Exit(status: i32) -> !;
 }
-// The text of `dlerror` is the library's own.
-use velc_alloc::private::free as __velc_free;
-// The key table, mutex acquisition and held streams replace these defaults.
+// Key registration, mutex acquisition, held streams and dlerror publication replace these defaults.
 core::arch::global_asm!(
     ".pushsection .text.__velc_robust_cleanup_default,\"ax\",@progbits",
     ".weak __velc_robust_cleanup",
@@ -182,6 +181,14 @@ core::arch::global_asm!(
     "__velc_stdio_thread_end:",
     "ret",
     ".size __velc_stdio_thread_end,.-__velc_stdio_thread_end",
+    ".popsection",
+    ".pushsection .text.__velc_dl_thread_cleanup_default,\"ax\",@progbits",
+    ".weak __velc_dl_thread_cleanup",
+    ".hidden __velc_dl_thread_cleanup",
+    ".type __velc_dl_thread_cleanup,@function",
+    "__velc_dl_thread_cleanup:",
+    "ret",
+    ".size __velc_dl_thread_cleanup,.-__velc_dl_thread_cleanup",
     ".popsection",
 );
 
@@ -480,15 +487,11 @@ unsafe fn create_held(
             &raw mut (*p).alive,
             p,
         );
-        if error(id) != 0 {
-            drop(list);
-            LIVE.undo();
-            abandon(p);
-            restore(mask);
-            return 11;
-        }
-        if attr.inherit != 0 {
-            let status = error(raw(
+        let launched = error(id) == 0;
+        let status = if !launched {
+            11
+        } else if attr.inherit != 0 {
+            error(raw(
                 144,
                 [
                     id,
@@ -498,18 +501,22 @@ unsafe fn create_held(
                     0,
                     0,
                 ],
-            ));
-            if status != 0 {
-                drop(list);
+            ))
+        } else {
+            0
+        };
+        if status != 0 {
+            drop(list);
+            if launched {
                 open_gate(p, false);
                 if wait_kernel(&(*p).alive, ptr::null(), false) != 0 {
                     _Exit(127);
                 }
-                LIVE.undo();
-                abandon(p);
-                restore(mask);
-                return status;
             }
+            LIVE.undo();
+            abandon(p);
+            restore(mask);
+            return status;
         }
         list.insert(p.expose_provenance());
         drop(list);
@@ -609,7 +616,7 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
         __velc_stdio_thread_end();
         let previous = (*p).diagnostic[0];
         if previous != 0 {
-            __velc_free(ptr::with_exposed_provenance_mut(previous));
+            __velc_dl_thread_cleanup(ptr::with_exposed_provenance_mut(previous));
         }
         __velc_tls_drop();
         (*p).result = result.expose_provenance();
@@ -851,6 +858,7 @@ extern "C" fn thrd_yield() {
 // A successful launch is the last parent access to the thread object.
 // FUTEX_WAKE uses only the captured numerical key; a detached target
 // is allowed to finish before the syscall. Spurious wakes are harmless.
+#[cfg_attr(target_arch = "aarch64", inline(never))]
 unsafe fn open_gate(p: *mut Thread, success: bool) {
     unsafe {
         let key = (&raw mut (*p).gate).expose_provenance();

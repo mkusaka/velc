@@ -183,8 +183,11 @@ def main():
             # that can release it need the special paths, independent of attribute calls.
             for name in ("pthread_create", "pthread_mutex_init", "pthread_mutex_lock", "pthread_mutex_destroy",
                          "pthread_mutex_unlock", "mtx_unlock", "pthread_cond_wait"):
-                if not release_link(name, *linked(name)):
+                defined, undefined = linked(name)
+                if not release_link(name, defined, undefined):
                     bad.append(f"wrong special unlock linkage for {name}")
+                if name == "pthread_create" and "__velc_free" in defined:
+                    bad.append("thread creation alone loads the diagnostic buffer deallocator")
                 count += 1
 
             hosts = {name: linked(name)[0] for name in (
@@ -240,7 +243,7 @@ def main():
                 elif hook == "__velc_robust_cleanup" and name in {"pthread_mutex_destroy", "pthread_mutex_unlock", "__pthread_mutex_unlock", "mtx_unlock"}:
                     # They share the VM gate, but never register a list. Verify that no drain is linked.
                     jobs.append((hook, name, False))
-                elif reached & own or (hook == "__velc_robust_cleanup" and place in reached):
+                elif reached & own or (hook in {"__velc_robust_cleanup", "__velc_dl_thread_cleanup"} and place in reached):
                     users.append(name)
                 elif reached & state and name not in APART:
                     bad.append(f"{name} reaches state that {hook} uses, but only in another unit")

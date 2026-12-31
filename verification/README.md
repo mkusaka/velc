@@ -1,5 +1,9 @@
 # Assurance and evidence
 
+Before changing a proof or implementation, read [AGENTS.md](../AGENTS.md),
+the [proof guide](../docs/proof-guide.md), [implementation policy](../docs/implementation-policy.md),
+[test policy](../docs/test-policy.md) and [decision index](../docs/decisions/README.md).
+
 [The machine-readable ledger](../evidence/proof-ledger.json) lists each
 exported name, symbol surfaces, the properties checked in the executing
 code, participating Verus declarations, the boundary and the next specific
@@ -142,13 +146,14 @@ state for which the invariant does not hold.
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
 | `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
-| `thread_sync_extra`, barriers | for the gate the same; a thread that enters the gate leaves it once, before it sleeps or returns, with the flag of the barrier. A round begins when all have left the last one, nobody leaves before it is full, and the counts never go below zero, whatever a load that is not the latest gives | that a sleeping thread is woken when the round is full; the end of a barrier |
-| `thread_sync_extra`, `pthread_once` | every change of the control is a step of the model; one thread at a time runs the function; a call that returns has evidence that somebody has done it, and `done_for_ever` shows that nobody begins it again; all are woken if any may sleep | that the function ends |
+| `thread_sync_extra`, barriers | the gate and round counts have a safety proof. On the registered, multi-party path, a filled round publishes its phase and wakes everyone still sleeping on that futex under P9 and P10. Count one returns the serial result without registration, publication or wake. Count drainage needs P10, weak fairness of actual departures | entering and leaving futex progress; return of an individual waiter or the destroyer |
+| `thread_sync_extra`, `pthread_once` | every change of the control is a step of the model; one thread at a time runs the function; a call that returns has evidence that somebody has done it, and `done_for_ever` shows that nobody begins it again; in the fair model retry follows cancellation, and after the last cancellation the control reaches done and its kernel wait queue empties | that the caller's function ends without the fairness premise; that individual C calls return |
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
-| `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them | fairness: a writer may wait for ever, as with musl |
+| `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them; under continuous demand and P7, some reader or writer gets in | individual admission: a writer may wait forever while overlapping readers keep the lock nonempty, as with musl 1.2.6 |
+| `velc-lock`, VM gate | the history records pin counts, futex sleeps and wakes, wake obligations, and successful observations; after new pins stop under P8, a demand episode reaches a successful observation, which can be of an earlier zero | per-caller termination under contention or completion of the subsequent mapping syscall; overlapping pins can delay the wait forever, as with musl 1.2.6 |
 
-`verification/liveness.py` proves that such a thread does get on (the
-models `sem`, `lock`, `crowd`, `mutex` and `door`), with the
+`verification/liveness.py` checks progress theorems in the models
+`sem`, `lock`, `crowd`, `mutex`, `door`, `once`, `rwlock`, `vm` and `barrier_round`, with the
 [verus-tla](https://github.com/anvil-verifier/verus-tla) library at a pinned
 commit. A model there has no transition relation of its own: it uses the steps
 file of the unit. The invariant of the shipped code holds a history that only
@@ -172,8 +177,8 @@ in the list), the others do not say it. It runs the shipped functions with
 [loom](https://github.com/tokio-rs/loom), which tries every order of the steps
 and every value that the C11 memory model lets a load return: completely for
 most tests with two threads, and with a bound on the preemptions otherwise. The
-rounds of a barrier are only searched, not proved. This is a search with
-bounds, not a proof. It finds no failure of a mutex with weaker orders than
+barrier trials in loom are bounded and are separate from the Verus proofs of
+round safety and phase progress. The search finds no failure of a mutex with weaker orders than
 those shipped either, so it does not show that they are needed.
 
 `verification/static.py` lists the
@@ -248,10 +253,11 @@ atomics, do not fit.
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
-on code that has no Verus proof. A harness covers every value of its inputs, up
-to the sizes and numbers of steps that it names, so its result is a proof for
-those inputs only. The harnesses are in `verification/bounded` and are compiled
-with `cfg(kani)` alone; the shipped objects do not change.
+on shipped code with or without Verus proofs. Filling gaps in Verus coverage
+is one use; the AVL, condition-queue and allocator harnesses also overlap it.
+A harness checks every input within its stated size and step limits. Its result
+does not extend beyond those limits. The harnesses in `verification/bounded` are
+compiled with `cfg(kani)` alone; the shipped objects do not change.
 
 | unit | for all | compared with |
 |---|---|---|
@@ -268,7 +274,7 @@ with `cfg(kani)` alone; the shipped objects do not change.
 | `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
-| `wait`, the queue of a condition | sequences of 6 arrivals and departures of 3 threads; Verus proves it for any number | a list of numbers |
+| `wait`, the queue of a condition | six sequential arrivals or departures on three waiter nodes; Verus checks the list for any number of waiters | a list of numbers |
 | `velc-c::stdlib` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
@@ -324,7 +330,7 @@ read first. Replace the reviewed file only after that review. The
 normal build never updates it automatically. Run `make check` and, in a
 Git checkout, `make evidence` before sharing a new milestone.
 
-`verification/negative.sh` checks isolated changes to a trusted postcondition,
+`verification/negative.sh` checks isolated changes to a trusted precondition,
 a verifier-skip marker, CPU profile and raw move instruction. The ledger
 also tests a missing anchor against an otherwise complete report. The
 actual verifier mutations target substring matching, copy return, early

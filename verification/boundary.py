@@ -44,9 +44,9 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-regex/src/standalone.rs": "regfree",
     "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
-    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l",
+    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr",
-    "crates/velc-string/src/wide.rs": "wcslen wcscmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
+    "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/math.rs": "nan nanf",
@@ -64,8 +64,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-sysadmin/src/standalone.rs": "issetugid",
     "crates/velc-thread_meta/src/reference_disposition.rs": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
     "crates/velc-thread_meta/src/standalone.rs": "pthread_getcpuclockid",
-    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_unlock",
-    "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy __pthread_mutex_unlock",
+    "crates/velc-wait/src/c11.rs": "mtx_destroy cnd_destroy mtx_init mtx_unlock",
+    "crates/velc-wait/src/standalone.rs": "pthread_mutex_destroy pthread_mutex_init __pthread_mutex_unlock",
     "crates/velc-c/src/signal.rs": "__libc_current_sigrtmin __libc_current_sigrtmax",
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
@@ -73,7 +73,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-stdio/src/stream_lock.rs": "contended enter kernel_tid leave",
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
     "crates/velc-thread_unit/src/standalone.rs": "__velc_equal",
-    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+    "crates/velc-aio/src/standalone.rs": "aio_error aio_return",
+    "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
     "crates/velc-cryptmd5/src/legacy.rs": "__crypt_md5",
     "crates/velc-cryptsha256/src/standalone.rs": "__crypt_sha256",
     "crates/velc-cryptsha512/src/standalone.rs": "__crypt_sha512",
@@ -82,7 +83,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-crypt/src/blowfish.rs": "__crypt_blowfish",
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-setxid/src/standalone.rs": "initgroups",
-    "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw",
+    "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
     "crates/velc-linux/src/path.rs": "getcwd realpath",
     "crates/velc-c/src/string.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
@@ -197,6 +198,7 @@ NAMED_TYPES = {
 # granted; the contract of an atomic update cannot be named in an invariant.
 OPEN_LOOPS = {"crates/velc-sem/src/standalone.rs": "wait_once", "crates/velc-lock/src/futex.rs": "park|wait_in_crowd",
               "crates/velc-lock/src/vm.rs": "rest",
+              "crates/velc-thread_sync_extra/src/standalone.rs": "park_phase",
               "crates/velc-wait/src/normal.rs": "park"}
 DECL = re.compile(r"(?:(?:pub(?:\([^)]+\))?|const|unsafe|proof|extern\s*\"C\")\s+)*fn\s+(\w+)")
 UNREVIEWED = re.compile(
@@ -259,6 +261,7 @@ def files():
     selected.update({"tests/start-needed/lifecycle-boundary.sh","tests/start-needed/lifecycle-boundary.c","tests/start-needed/runtime-ambiguous.sh","tests/start-needed/check.sh","tests/start-needed/README.md","tests/err/check.sh"})
     selected.add("tests/err/exec-with-argv0.c")
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "verification/weak").rglob("*") if p.suffix in (".py", ".rs"))
+    selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "verification/asm").rglob("*") if p.suffix in (".py", ".sh"))
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/threadclock-sigqueue").iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/sort-adaptive").iterdir() if p.is_file())
     selected.update("crates/velc-netdb/SERVICE-NOTICE tests/ctypeloc/README.md tests/regutf/README.md tests/service/README.md tests/service/check.sh tests/service/sdk.c tests/service/table.txt tests/signalfd/README.md tests/signalfd/check.sh tests/signalfd/sdk.c".split())
@@ -466,7 +469,7 @@ def inspect(path, data):
                 name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll", "wcscoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
-                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "stpcpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "strxfrm_l", "stpcpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
                     raise ValueError(f"unexpected scan marking in {path}: {name}")
             elif first.strip() not in {

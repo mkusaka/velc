@@ -253,6 +253,12 @@ def modules(crate):
     return {m for p in (ROOT / "crates" / crate).rglob("*.rs") for m in re.findall(r"\bmod (\w+)", p.read_text())}
 
 
+@functools.cache
+def inline(file):
+    """The modules that a file has inside; the ledger names them, but not those that are files."""
+    return set(re.findall(r"^ *(?:pub(?:\(\w+\))? )?mod (\w+) *\{", (ROOT / file).read_text(), re.M))
+
+
 def exported(file, name):
     """A function with a C name; its symbol does not say that it is a method."""
     owner = ""
@@ -281,7 +287,7 @@ def short(text, file):
         if "<" in text:
             return last(text)
         crate, *outer, name = text.split("::")
-        inside = modules(crate.replace("_", "-", 1)) | modules(file.split("/")[1])
+        inside = (modules(crate.replace("_", "-", 1)) | modules(file.split("/")[1])) - inline(file)
         return "::".join([p for p in outer if p not in inside] + [name])
     depth = 0
     for end, c in enumerate(text):
@@ -292,7 +298,8 @@ def short(text, file):
     if " as " in inner:
         a, b = inner.split(" as ", 1)
         return f"<{'&' * a.startswith('&')}{last(a)} as {last(b)}>::{method}"
-    return f"{last(inner)}::{method}"
+    around = [p for p in inner.split("<")[0].split("::")[1:-1] if p in inline(file)]
+    return "::".join([*around, last(inner), method])
 
 
 def regions(exe, counters, names):

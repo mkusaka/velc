@@ -77,8 +77,8 @@ for k in double float; do
     cmp "ref-$k.bin" "compat-$k.bin"
     cmp "compat-$k.bin" "compat-pie-$k.bin"
     cmp "ieee-$k.bin" "ieee-pie-$k.bin"
-    # 20901 words in 4 rounding modes and 2 encodings, 32 bytes each
-    test "$(wc -c <"ref-$k.bin")" = 5350656
+    # 20937 words in 4 rounding modes and 2 encodings, 32 bytes each
+    test "$(wc -c <"ref-$k.bin")" = 5359872
 done
 python3 "$here/bridge.py" project corpus32.txt ieee-double.bin ieee-float.bin ieee32-C.bin ieee32-UTF.bin
 for a in C UTF; do python3 "$root/tests/strtod/oracle.py" "ieee32-$a.bin";done

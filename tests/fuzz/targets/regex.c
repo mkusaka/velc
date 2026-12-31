@@ -188,7 +188,6 @@ void fuzz_one(void)
 		char *s = text(rest(), left());
 		int found = wide && ascii_search(&other, p, s, cflags);
 		if (uncompared("regex-wide-reference", wide && !found)) goto out;
-		endless("regex-endless", back && refers_without_end(pattern, n, cflags));
 		int replaced = instead("regex-wide", wide);
 		if (replaced) {
 			regfree(&re);
@@ -196,6 +195,7 @@ void fuzz_one(void)
 			s = text(other.subject, strlen(other.subject));
 		}
 		regmatch_t *m = room(count * sizeof *m);
+		endless("regex-endless", back && refers_without_end(pattern, n, cflags));
 		status = CALL("regexec", int, answer(&re, replaced ? other.pattern : p, s, count, m, cflags, eflags, back));
 		int offsets = count && !(cflags & REG_NOSUB);
 		if (uncompared("regex-later-unknown", back && !status && !(offsets && !m->rm_so) && !later_known(p, s))) goto out;

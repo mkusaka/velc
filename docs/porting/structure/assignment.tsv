@@ -147,6 +147,7 @@ hook __velc_stdio_exit	velc-stdio	3			exit writes the streams only if there are 
 hook __velc_robust_cleanup	velc-thread	2			mutex acquisition can register a list that thread exit must drain
 hook __velc_tsd_destructors	velc-thread	2			the key table brings its thread exit callbacks
 hook __velc_stdio_thread_end	velc-stdio	3			an ended thread leaves its streams locked only if there are any
+hook __velc_dl_thread_cleanup	velc-misc	3			only the dlerror publisher can put a private buffer in the thread record
 hook __velc_aio_close	velc-os	2			close ends asynchronous I/O only if there is any
 hook __velc_tls_images	velc-ldso	3			only the interpreter can publish dynamic thread images
 hook __velc_startup_images	velc-ldso	3			only the interpreter publishes startup TLS modules

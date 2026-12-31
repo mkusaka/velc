@@ -47,6 +47,7 @@ impl InvariantPredicate<CrowdNames, CrowdState> for CrowdRule {
         &&& totals(s.book).held == crowd(k, s).now.held
         &&& totals(s.book).sole == crowd(k, s).now.sole
         &&& s.history.id() == k.history && history(s.history.all())
+        &&& word_history(k.view, s.history.all())
         &&& s.history.now() == crowd(k, s)
         &&& calm(crowd(k, s))
         &&& recorded(k, s.word, s.history.all())
@@ -88,6 +89,7 @@ pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: sp
     let k = CrowdNames { word: word.id(), flag: queue@.flag, book: book.loc(), history: history.id(), view };
     let tracked s = CrowdState { word, queue, book, history };
     assert(s.history.all()[0].now == view(s.word.value()));
+    assert(word_state(view, s.history.all()[0].now));
     AtomicInvariant::new(k, s, 0)
 }
 
@@ -133,6 +135,14 @@ proof fn follow_crowd(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
     crowd_stays_calm(crowd(k, before), next);
     s.history.follow(next);
     let (h, g) = (before.history.all(), s.history.all());
+    assert(word_state(k.view, next.now));
+    assert forall|i: int| 0 <= i < g.len() implies word_state(k.view, (#[trigger] g[i]).now) by {
+        if i < h.len() {
+            assert(g[i] == h[i]);
+        } else {
+            assert(g[i] == next);
+        }
+    }
     assert forall|v: int| #[trigger] s.word.past().contains(v) implies
         exists|i: int| 0 <= i < g.len() && (#[trigger] g[i]).now == (k.view)(v) by {
         if before.word.past().contains(v) {

@@ -148,6 +148,9 @@ unsafe extern "C" fn __velc_dl_register(check: Check, find: Find) {
 // The text belongs to the thread now; null stands for the lack of memory.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __velc_dl_post(p: *mut c_char) {
+    // This is the publisher of the thread-local buffer. A static link that
+    // includes it must also include the strong exit hook.
+    core::hint::black_box(__velc_dl_thread_cleanup as *const ());
     unsafe {
         let (next, old) = publish(diagnostic().read(), p.expose_provenance());
         diagnostic().write(next);
@@ -156,6 +159,15 @@ unsafe extern "C" fn __velc_dl_post(p: *mut c_char) {
         }
     }
 }
+
+/// # Safety
+/// The exiting thread owns this private diagnostic allocation and will not use it again.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __velc_dl_thread_cleanup(allocated: *mut c_void) {
+    // SAFETY: the caller passes the last allocation published for this thread.
+    unsafe { free(allocated) };
+}
+core::arch::global_asm!(".hidden __velc_dl_thread_cleanup");
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn dlerror() -> *mut c_char {

@@ -91,6 +91,12 @@ int main(void){
  long p=kern(9,0,12288,0,0x22,-1,0);
  if(p<0||kern(10,p+4096,4096,3,0,0,0))return 16;
  char *guard=(char*)(p+8192);
+ // Counting must stop at the encoding error even without a following NUL.
+ char *early=guard-3;early[0]='A';early[1]='B';early[2]=(char)0xff;
+ errno=0;
+ if(mbstowcs(NULL,early,0)!=(size_t)-1||errno!=EILSEQ)return 23;
+ const char *next=early;mbstate_t state={0};errno=0;
+ if(mbsrtowcs(NULL,&next,0,&state)!=(size_t)-1||errno!=EILSEQ||next!=early||!mbsinit(&state))return 24;
  for(unsigned j=0;j<sizeof bad/sizeof *bad;j++){
   unsigned n=0;while(bad[j][n])n++;n++;
   char *s=guard-n;for(unsigned k=0;k<n;k++)s[k]=bad[j][k];

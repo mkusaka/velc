@@ -215,24 +215,83 @@ fn at(p: &[u8], i: usize) -> (b: u8)
     if i < p.len() { *caller::at(p, i) } else { 0 }
 }
 
-// Fixed offsets keep the short name copy from pulling in general memcpy.
+// Fixed groups let the compiler copy full words without retaining general memcpy.
+#[inline(always)]
+fn class_word(p: &[u8], base: usize) -> (word: [u8; 4])
+    requires base <= 12,
+    ensures forall|i: int| 0 <= i < 4 ==> #[trigger] word@[i] == padded_byte(p@, base + i),
+{
+    if base + 4 <= p.len() {
+        [*caller::at(p, base), *caller::at(p, base + 1), *caller::at(p, base + 2), *caller::at(p, base + 3)]
+    } else if base < p.len() {
+        [at(p, base), at(p, base + 1), at(p, base + 2), 0]
+    } else {
+        [0; 4]
+    }
+}
+
 #[inline(always)]
 fn class_name(p: &[u8]) -> (name: [u8; 16])
     requires p.len() <= 15,
     ensures forall|i: int| 0 <= i < 16 ==> #[trigger] name@[i] == padded_byte(p@, i),
 {
-    let name = [
-        at(p, 0), at(p, 1), at(p, 2), at(p, 3),
-        at(p, 4), at(p, 5), at(p, 6), at(p, 7),
-        at(p, 8), at(p, 9), at(p, 10), at(p, 11),
-        at(p, 12), at(p, 13), at(p, 14), 0,
-    ];
-    assert forall|i: int| 0 <= i < 16 implies #[trigger] name@[i] == padded_byte(p@, i) by {
-        if i == 15 { assert(padded_byte(p@, i) == 0); }
-    }
-    name
+    let [a, b, c, d] = class_word(p, 0);
+    let [e, f, g, h] = class_word(p, 4);
+    let [i, j, k, l] = class_word(p, 8);
+    let [m, n, o, z] = class_word(p, 12);
+    [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, z]
+}
+
+spec fn range_letter(b: u8) -> bool {
+    b'A' <= b <= b'Z' || b'a' <= b <= b'z'
+}
+
+#[inline(always)]
+fn ascii_range_letter(b: u8) -> (r: bool)
+    ensures r == range_letter(b),
+{
+    let lower = b | 32;
+    assert((b'a' <= (b | 32) && (b | 32) <= b'z')
+        == (b'A' <= b && b <= b'Z' || b'a' <= b && b <= b'z')) by(bit_vector);
+    let bottom = b'a' <= lower;
+    let top = lower <= b'z';
+    bottom && top
+}
+
+spec fn range_start(p: Seq<u8>) -> int {
+    if p.len() == 6 { 2 } else { 1 }
+}
+
+spec fn simple_range_pattern(p: Seq<u8>) -> bool {
+    let i = range_start(p);
+    &&& (p.len() == 5 || (p.len() == 6 && (p[1] == b'!' || p[1] == b'^')))
+    &&& p[0] == b'[' && p[i + 1] == b'-' && p[i + 3] == b']'
+    &&& range_letter(p[i]) && range_letter(p[i + 2]) && p[i] <= p[i + 2]
+}
+
+#[inline(always)]
+fn simple_range(p: &[u8], c: i32, f: i32) -> (r: Option<bool>)
+    ensures r == if simple_range_pattern(p@) {
+        let i = range_start(p@);
+        let lo = p@[i] as i32;
+        let hi = p@[i + 2] as i32;
+        Some(((lo <= c <= hi) || (lo <= f <= hi)) != (p.len() == 6))
+    } else { None },
+{
+    let invert = p.len() == 6;
+    if !(p.len() == 5 || (invert && matches!(at(p, 1), b'!' | b'^'))) { return None; }
+    let i = if invert { 2 } else { 1 };
+    let lo = at(p, i);
+    let hi = at(p, i + 2);
+    if at(p, 0) != b'[' || at(p, i + 1) != b'-' || at(p, i + 3) != b']'
+        || !ascii_range_letter(lo) || !ascii_range_letter(hi) || lo > hi
+    { return None; }
+    // For an ascending range the separate endpoint tests add no matches.
+    let hit = in_codepoint_range(c, lo as i32, hi as i32) || in_codepoint_range(f, lo as i32, hi as i32);
+    Some(hit != invert)
 }
 }
+#[inline(never)]
 fn class(p: &[u8], c: i32, f: i32) -> bool {
     if p.len() > 15 {
         return false;
@@ -246,6 +305,9 @@ fn class(p: &[u8], c: i32, f: i32) -> bool {
 fn set(p: &[u8], c: i32, f: i32, named: bool) -> bool {
     if named {
         return class(p.get(3..p.len().saturating_sub(3)).unwrap_or(&[]), c, f);
+    }
+    if let Some(hit) = simple_range(p, c, f) {
+        return hit;
     }
     let invert = matches!(at(p, 1), b'!' | b'^');
     let mut i = 1 + usize::from(invert);
@@ -372,6 +434,9 @@ fn anchored(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return false;
         }
+        if j == p.len() && n == s.len() {
+            return true;
+        }
         p = p.get(j..).unwrap_or(&[]);
         s = s.get(n..).unwrap_or(&[]);
     }
@@ -424,12 +489,19 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         if !accepts(k, p.get(..j).unwrap_or(&[]), c, flags) {
             return false;
         }
+        if j == p.len() && n == s.len() {
+            return true;
+        }
         p = p.get(j..).unwrap_or(&[]);
         s = s.get(n..).unwrap_or(&[]);
     }
     // Find the anchored suffix, then fit the intervening pieces in order.
     let (mut pos, mut suffix, mut width) = (0, 0, 0);
     while pos < p.len() {
+        (pos, width) = suffix_run(p, pos, width);
+        if pos == p.len() {
+            break;
+        }
         let (k, n) = token(p.get(pos..).unwrap_or(&[]), flags);
         if k == Key::Bad || n == 0 {
             return false;
@@ -502,29 +574,40 @@ fn part(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
     true
 }
 verus! {
-spec fn one_path_byte(b: u8) -> bool {
-    b < 128 && b != b'/' && b != b'[' && b != b'\\'
+spec fn one_token_byte(b: u8, stop: u8) -> bool {
+    b < 128 && b != stop && b != b'[' && b != b'\\'
 }
 
-// These bytes are one token each and cannot be pathname separators.
+// ASCII tokens that neither start a bracket or escape nor end this scan.
 #[inline(always)]
-fn plain_path(p: &[u8], start: usize) -> (end: usize)
+fn plain_tokens(p: &[u8], start: usize, stop: u8) -> (end: usize)
     requires start <= p.len(),
     ensures start <= end <= p.len(),
-        end < p.len() ==> !one_path_byte(p@[end as int]),
-        forall|i: int| start <= i < end ==> one_path_byte(#[trigger] p@[i]),
+        end < p.len() ==> !one_token_byte(p@[end as int], stop),
+        forall|i: int| start <= i < end ==> one_token_byte(#[trigger] p@[i], stop),
 {
     let mut i = start;
     while i < p.len()
         invariant start <= i <= p.len(),
-            forall|j: int| start <= j < i ==> one_path_byte(#[trigger] p@[j]),
+            forall|j: int| start <= j < i ==> one_token_byte(#[trigger] p@[j], stop),
         decreases p.len() - i,
     {
         let b = *caller::at(p, i);
-        if b >= 128 || b == b'/' || b == b'[' || b == b'\\' { return i; }
+        if b >= 128 || b == stop || b == b'[' || b == b'\\' { return i; }
         i += 1;
     }
     i
+}
+
+#[inline(always)]
+fn suffix_run(p: &[u8], start: usize, width: usize) -> (r: (usize, usize))
+    requires width <= start <= p.len(),
+    ensures start <= r.0 <= p.len(), r.1 == width + (r.0 - start), r.1 <= r.0,
+        r.0 < p.len() ==> !one_token_byte(p@[r.0 as int], b'*'),
+        forall|i: int| start <= i < r.0 ==> one_token_byte(#[trigger] p@[i], b'*'),
+{
+    let end = plain_tokens(p, start, b'*');
+    (end, width + (end - start))
 }
 }
 fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
@@ -542,7 +625,7 @@ fn run(mut p: &[u8], mut s: &[u8], flags: i32) -> bool {
         let mut pos = 0;
         let mut sep = 0;
         while pos < p.len() {
-            pos = plain_path(p, pos);
+            pos = plain_tokens(p, pos, b'/');
             let Some(rest) = p.get(pos..) else { break };
             match rest.first() {
                 None => break,

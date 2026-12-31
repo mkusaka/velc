@@ -42,10 +42,11 @@ are reviewed trust boundaries, not Verus-verified concurrency.
 
 Verus checks the executable bounded first-match search (including proof
 of absent-key refusal), eligibility, monotonic issuance arithmetic,
-entry retirement and pre-lock fork veto. The surrounding exclusivity
-argument is documented above, not counted as a mechanically verified
-whole-lifetime theorem. Three real executable mutants must fail before
-object emission. The same C fixture runs native static ET_EXEC and static
+retirement of all matching slots without changing any others, and the
+pre-lock fork veto. The surrounding exclusivity argument is documented
+above, not counted as a mechanically verified whole-lifetime theorem.
+Three executable mutants must fail before object emission in `negative.sh`.
+The mutant in `verification/mutants.py` skips the last slot of the scan. The same C fixture runs native static ET_EXEC and static
 PIE, with a worker poster, exact cancellation sentinel, stale/recycled
 tickets, teardown callback, detach refusal, and concurrent live-worker
 _Fork refusal. The ordinary dynamic TCB smoke gate is separate; hidden

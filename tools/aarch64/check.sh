@@ -97,6 +97,7 @@ for group in "${groups[@]}"; do
             python3 tools/ledger/crosscheck.py "$1/rows.json" "$2" "$(uname -m)" "$1/found.json" "$3"' crosscheck "$work/ledger" "$verus" "$jobs"
         suite record python3 verification/record.py
         suite writes python3 verification/writes.py --wrong
+        suite atomics python3 verification/atomics.py --wrong
         suite structure env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" python3 tools/structure/map.py check "$work/objs"
         suite entries env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/contracts.py --check && python3 verification/contracts.py --wrong'
         suite proof-map env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'python3 verification/proof_map.py --check && python3 verification/proof_map.py --test'
@@ -107,7 +108,8 @@ for group in "${groups[@]}"; do
         suite memory sh -c 'python3 verification/weak/litmus.py && python3 verification/weak/view/check.py --verus "$1"' memory "$verus"
         suite verify python3 tools/aarch64/verify.py --out "$work/verify" --verus "$verus" --jobs $((jobs / 2 + 1))
         suite liveness python3 verification/liveness.py --verus "$verus" --tla "$refs/verus-tla" --out "$work/liveness"
-        suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1)) ;;
+        suite orders python3 verification/orders.py --verus "$verus" --out "$work/orders" --jobs $((jobs / 2 + 1))
+        suite shuttle python3 verification/orders.py --shuttle --verus "$verus" --out "$work/shuttle" --jobs 4 ;;
     mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
     bounded)
         suite bounded python3 verification/bounded.py --kani "$refs/kani" --vstd "$refs/verus/source/vstd" --out "$work/bounded" --jobs $((jobs / 2 + 1)) ;;
@@ -132,6 +134,8 @@ for group in "${groups[@]}"; do
         paired dns ;;
     threads)
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
+        suite protocol-replay python3 tests/protocol/replay.py "$musl" "$lib"
+        suite condition-trace python3 tests/protocol/condition-trace.py "$musl" "$lib"
         suite dynamic python3 $t/dynamic/run.py --musl "$musl" --velc "$lib" --out "$work/dynamic"
         suite crafted python3 -B tests/loader/crafted.py --cc "$musl/bin/musl-gcc" --musl "$musl/lib/libc.so" --velc "$lib/libc.so"
         suite mutation-relink python3 verification/mutation.py relink --verus "$verus" --work "$work/mutation-relink" --objects "$work/objs" --sdk "$work/sdk" --musl "$musl" ;;
