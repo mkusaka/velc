@@ -3402,6 +3402,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("velc-math", "logbase.rs", "log2_center_units", "whole + logc", "whole - logc"),
     ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),
     ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
     ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
