@@ -14,6 +14,8 @@ mod state;
 use velc_base::arch;
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
+#[cfg(verus_keep_ghost)]
+use velc_lock::proof::view::Transfer;
 use velc_lock::proof::{word::unsigned, *};
 
 verus! {
@@ -224,10 +226,11 @@ fn enter(rw: &RwLock, exclusive: bool, blocking: bool, until: *const Deadline, T
             return (late, Tracked(mine));
         }
         count_waiter(waiters, true);
+        let tracked mut transfer = Transfer::<()>::prepare(None);
         let set;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            set = unsigned::exchange(word, observed, sleep, Ordering::AcqRel, Tracked(&mut c.word));
+            set = unsigned::exchange::<()>(word, observed, sleep, Ordering::AcqRel, Tracked(&mut c.word), Tracked(&mut transfer));
             proof {
                 if set is Ok {
                     mine = on_announce(&mut c, mine, inv.constant(), before);

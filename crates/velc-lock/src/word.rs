@@ -16,8 +16,8 @@
 //! them: the mutex, the barrier, the condition and the count of `vm.rs`. Who ties words
 //! together with the operations here has to exclude that pair: `docs/weak-memory.md`.
 //!
-//! The signed RMW contracts also attach the caller's staged right to a release
-//! write, and give an acquire a receipt for the exact write it reads (`view.rs`).
+//! Swap and strong CAS attach the caller's staged right to a release write,
+//! and give an acquire a receipt for the exact write it reads (`view.rs`).
 //! This uses direct release/acquire synchronization, not an order across words.
 #![allow(dead_code)]
 use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
@@ -124,7 +124,7 @@ macro_rules! word {
     };
 }
 word!(signed, AtomicI32, i32; R, transfer);
-word!(unsigned, AtomicU32, u32);
+word!(unsigned, AtomicU32, u32; R, transfer);
 
 verus! {
 

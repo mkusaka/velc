@@ -282,6 +282,13 @@ slot a relaxed reload of the address uses write-read coherence (M4); the
 unguarded accessor does not grant a right to read the bytes concurrently.
 The catalog's other state does not use the domain pocket.
 
+The FILE owner word also uses the direct slot transfer. Both successful
+nonrecursive acquisition paths take it; setting the waiter bit on a held
+lock does not. A last automatic release deposits it on the release swap.
+The slot records publication at the word, not permission to read the FILE
+contents. Separate C calls and reset after fork still cross C3 and C5.
+The independent depth and elision fields are not placed in the same order.
+
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with
 its specified reads-from chain. The first release reads initialization, the

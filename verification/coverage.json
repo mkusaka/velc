@@ -4086,10 +4086,13 @@
       "stdio::stream_lock::remaining_depth",
       "stdio::stream_lock::owner_id",
       "stdio::stream_lock::mark_waiter",
-      "stdio::stream_lock::wake_needed"
+      "stdio::stream_lock::wake_needed",
+      "stdio::stream_lock::attempt",
+      "stdio::stream_lock::contend",
+      "stdio::stream_lock::give_back"
     ],
-    "property": "Recursive owner depth transitions Executable owner-field decoding, waiter tag propagation, and wake selection on actual lock release.",
-    "trust": "Raw FILE, atomics and futex scheduling Linux futex scheduling, acquire/release validity, nonzero kernel TID, and native thread-control-block installation/refresh.",
+    "property": "Checks depth arithmetic, owner decoding, waiter marking and wake selection. Fresh acquisitions take the exact owner-word publication slot, and the last release deposits it.",
+    "trust": "The initialized live FILE word, the C caller's original share and slot across calls, the atomic and Linux futex contracts, the nonzero kernel TID, and the native thread record. No right to the raw FILE contents is supplied.",
     "remaining": "Verify lock lifetime and cross-stream lock ordering. No post-fork use of possibly held stdio FILEs in a multithreaded child, owner-death safety, or formal progress proof."
   },
   {
