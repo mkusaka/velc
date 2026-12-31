@@ -168,12 +168,25 @@ pub fn event_kind(b:&[u8],l:Layout,k:usize)->(v:usize)
     let p=l.ids0+k;
     if p<b.len(){b[p] as usize}else{0}
 }
+pub open spec fn kind_valid(b:&[u8],l:Layout,k:int)->bool {
+    let p=l.type0 as int+k*6;
+    b@[p+4]<=1 && b@[p+5]<l.chars
+}
+
 pub fn kind(b:&[u8],l:Layout,k:usize)->(r:Option<TypeInfo>)
     requires layout_at(b,l), k<l.kinds,
-    ensures match r {Some(v)=>-2147483648<=v.east<=2147483647 && v.abbr<l.chars,None=>true},
+    ensures r.is_some()==kind_valid(b,l,k as int),
+        r matches Some(v) ==> {
+            let p=l.type0 as int+k as int*6;
+            -2147483648<=v.east<=2147483647 && v.abbr<l.chars
+                && v.east==as_signed(be_spec(b@,p,4),4) && v.dst==(b@[p+4]==1) && v.abbr==b@[p+5]
+        },
 {
     let p=l.type0+k*6;
-    let off=read_be(b,p,4) as u32 as i32 as i64;
+    let raw=read_be(b,p,4);
+    let off=raw as u32 as i32 as i64;
+    assert(off==(if raw>=2147483648 {(raw as i64-4294967296i64) as i64} else {raw as i64})) by(bit_vector)
+        requires raw<=4294967295, off==raw as u32 as i32 as i64;
     if p+5>=b.len() {return None;}
     let dst=byte(b,p+4);
     let a=byte(b,p+5) as usize;
@@ -208,57 +221,95 @@ pub fn validate_events(b:&[u8],l:Layout)->(r:bool)
     }
     true
 }
+/// Follow the reference search even when transition times are not ordered.
+pub open spec fn utc_search(b:&[u8],l:Layout,t:int,a:int,z:int)->int
+    decreases z-a
+{
+    if a>=z {a} else {
+        let m=a+(z-a)/2;
+        if event_at(b,l,m)<=t {utc_search(b,l,t,m+1,z)} else {utc_search(b,l,t,a,m)}
+    }
+}
+
 pub fn upper_bound(b:&[u8],l:Layout,t:i64)->(o:usize)
-    requires layout_at(b,l),valid_events(b,l),
-    ensures o<=l.events,
-        forall|i:int| 0<=i<o ==> #[trigger] event_at(b,l,i)<=t,
-        forall|i:int| o<=i<l.events ==> #[trigger] event_at(b,l,i)>t,
+    requires layout_at(b,l),
+    ensures o<=l.events, o==utc_search(b,l,t as int,0,l.events as int),
+        valid_events(b,l) ==> (forall|i:int| 0<=i<o ==> #[trigger] event_at(b,l,i)<=t),
+        valid_events(b,l) ==> (forall|i:int| o<=i<l.events ==> #[trigger] event_at(b,l,i)>t),
 {
     let mut a=0usize;
     let mut z=l.events;
     while a<z
-        invariant layout_at(b,l),valid_events(b,l),a<=z<=l.events,
-          forall|i:int| 0<=i<a ==> #[trigger] event_at(b,l,i)<=t,
-          forall|i:int| z<=i<l.events ==> #[trigger] event_at(b,l,i)>t,
+        invariant layout_at(b,l),a<=z<=l.events,
+          utc_search(b,l,t as int,a as int,z as int)==utc_search(b,l,t as int,0,l.events as int),
+          valid_events(b,l) ==> (forall|i:int| 0<=i<a ==> #[trigger] event_at(b,l,i)<=t),
+          valid_events(b,l) ==> (forall|i:int| z<=i<l.events ==> #[trigger] event_at(b,l,i)>t),
         decreases z-a,
     {
         let m=a+(z-a)/2;
         let e=time_at(b,l,m);
+        proof { assert(m as int==a as int+(z as int-a as int)/2); }
         if e<=t {
-            proof { assert forall|k:int| 0<=k<=m implies #[trigger] event_at(b,l,k)<=t by {
-                if k<m {assert(event_at(b,l,k)<event_at(b,l,m as int));}
+            proof { if valid_events(b,l) {
+                assert forall|k:int| 0<=k<=m implies #[trigger] event_at(b,l,k)<=t by {
+                    if k<m {assert(event_at(b,l,k)<event_at(b,l,m as int));}
+                }
             } }
             a=m+1;
         } else {
-            proof { assert forall|k:int| m<=k<l.events implies #[trigger] event_at(b,l,k)>t by {
-                if m<k {assert(event_at(b,l,m as int)<event_at(b,l,k));}
+            proof { if valid_events(b,l) {
+                assert forall|k:int| m<=k<l.events implies #[trigger] event_at(b,l,k)>t by {
+                    if m<k {assert(event_at(b,l,m as int)<event_at(b,l,k));}
+                }
             } }
             z=m;
         }
     }
     a
 }
-// The reference local-axis search uses the offset active immediately before
-// the candidate transition. Such shifted keys are not generally ordered;
-// this proof covers its actual bounded control, not an untrue sorted premise.
+// The reference searches wall time using the type immediately before the
+// candidate transition. The adjusted keys need not be sorted.
+pub open spec fn wall_search(b:&[u8],l:Layout,t:int,first_east:int,a:int,n:int)->Option<int>
+    decreases n
+{
+    if n<=1 {
+        Some(if a==0 && t-first_east<event_at(b,l,0) {0} else {a+1})
+    } else {
+        let m=a+n/2;
+        let k=b@[l.ids0 as int+m-1] as int;
+        if k>=l.kinds || !kind_valid(b,l,k) {None} else {
+            let east=as_signed(be_spec(b@,l.type0 as int+k*6,4),4);
+            if t-east<event_at(b,l,m) {wall_search(b,l,t,first_east,a,n/2)}
+            else {wall_search(b,l,t,first_east,m,n-n/2)}
+        }
+    }
+}
+
 pub fn historical_wall_band(b:&[u8],l:Layout,t:i64,first_east:i64)->(o:Option<usize>)
-    requires layout_at(b,l),valid_events(b,l),l.events>0,
+    requires layout_at(b,l),l.events>0,
       -71_000_000_000_000_000<=t<=71_000_000_000_000_000,
       -2147483648<=first_east<=2147483647,
     ensures match o {
-        Some(i)=>i<=l.events && (i==0 ==> (t as int-first_east as int)<event_at(b,l,0)),
-        None=>true
+        Some(i)=>i<=l.events && (i==0 ==> (t as int-first_east as int)<event_at(b,l,0))
+            && wall_search(b,l,t as int,first_east as int,0,l.events as int)==Some(i as int),
+        None=>wall_search(b,l,t as int,first_east as int,0,l.events as int)==None
     },
 {
     let mut a=0usize;
     let mut n=l.events;
     while n>1
-        invariant layout_at(b,l),valid_events(b,l),l.events>0,0<n<=l.events,a as int+n<=l.events,
+        invariant layout_at(b,l),l.events>0,0<n<=l.events,a as int+n<=l.events,
           -71_000_000_000_000_000<=t<=71_000_000_000_000_000,
+          wall_search(b,l,t as int,first_east as int,a as int,n as int)
+              ==wall_search(b,l,t as int,first_east as int,0,l.events as int),
         decreases n,
     {
         let m=a+n/2;
         let k=event_kind(b,l,m-1);
+        proof {
+            assert(m as int==a as int+n as int/2);
+            assert(k==b@[l.ids0 as int+m as int-1]);
+        }
         if k>=l.kinds {return None;}
         let Some(ty)=kind(b,l,k)else{return None;};
         if t-ty.east<time_at(b,l,m){n/=2;}
