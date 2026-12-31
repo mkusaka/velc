@@ -26,7 +26,7 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 15, "once": 12, "rwlock": 14, "vm": 12,
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 19, "once": 12, "rwlock": 14, "vm": 12,
           "barrier_round": 16, "lock_calls": 14}
 # Model, file, right, wrong.
 ROWS = [

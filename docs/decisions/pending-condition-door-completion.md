@@ -22,4 +22,6 @@ the same base without the proof changes. The first trial matched `wait.o`
 on both CPUs but failed to transfer the existing invariant to the stronger
 temporal spec ([52914589724](https://github.com/mkusaka/velc/actions/runs/52914589724)).
 The repaired proof uses the library's entailment transitivity and invariant
-weakening lemmas; it adds no premise.
+weakening lemmas; it adds no premise to that trial. The [focused run](https://github.com/mkusaka/velc/actions/runs/52915748131)
+verified 19 items and refused all eight controls in 45 seconds with four
+workers. Each new control fails its corresponding WF1 obligation.
