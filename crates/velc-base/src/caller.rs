@@ -1047,12 +1047,24 @@ pub fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
 /// The slice of these bytes. The pinned vstd has no such step.
 #[verifier::external_body]
 #[inline(always)]
-pub fn slice_of(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
+fn slice_of(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
     requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
     ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),
 {
     // SAFETY: the precondition.
     unsafe { slice::from_raw_parts(at, n) }
+}
+
+/// Borrow a byte range whose read permission is supplied by the caller.
+///
+/// # Safety
+/// The range must be inside one allocation, initialized and unchanged for the loan.
+#[inline(always)]
+pub unsafe fn borrowed_bytes(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
+    requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
+    ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),
+{
+    slice_of(at, n, Tracked(cells))
 }
 
 /// The string at the start of a slice.

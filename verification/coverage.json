@@ -9727,7 +9727,7 @@
   {
     "symbols": ["__sched_cpucount"],
     "classification": "checked-logic",
-    "anchors": ["thread_meta::__sched_cpucount", "thread_meta::cpu_count", "thread_meta::count_step", "thread_meta::count_byte"],
+    "anchors": ["thread_meta::__sched_cpucount", "thread_meta::cpu_count", "thread_meta::count_step", "thread_meta::count_byte", "base::caller::borrowed_bytes"],
     "property": "Counts the set bits in exactly the supplied bytes with wrapping C int accumulation; zero size reads no memory.",
     "trust": "The caller lends the live initialized input range, and the existing slice conversion borrows those bytes. The ghost argument is erased by the C ABI.",
     "remaining": "Does not query online CPUs or make a scheduler or migration guarantee."

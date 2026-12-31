@@ -657,7 +657,8 @@ pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8,
         return 0;
     }
     let tracked cells = cells.tracked_unwrap();
-    let bytes = caller::slice_of(set, size, Tracked(cells));
+    // SAFETY: the caller's nonempty range is borrowed for this call.
+    let bytes = unsafe { caller::borrowed_bytes(set, size, Tracked(cells)) };
     assert(bytes@ =~= affinity_bytes(*cells, size as nat));
     cpu_count(bytes) as i32
 }
