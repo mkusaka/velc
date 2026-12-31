@@ -28,7 +28,7 @@ ROWS = {
         "r == before && after == new", "a.swap(new, order)", "a.swap(new ^ 1, order)"),
     ("velc-lock", "word", "recalled"): (
         "requires p.id() == id(a),\n                ensures !p.relaxed().contains(r as int) ==> p.past().contains(r as int),\n"
-        + TAIL,
+        "                    recalls_at(*final(receipt), *p, r as int),\n" + TAIL,
         "r == before && after == before", "a.load(Ordering::Acquire)", "a.load(Ordering::Acquire) ^ 1"),
     ("velc-lock", "locked", "new"): (
         "requires state.good(),", "!lock.lock.held() && present == value",

@@ -14,6 +14,7 @@ use super::{
         history::*,
         ledger::*,
         shared::owing,
+        view::{At, ReleaseRead, last, recalls_at},
         word::{Permission, changed, log, unsigned},
     },
     queue::{Edge, Links, Queue as List},
@@ -84,7 +85,7 @@ pub tracked struct BellState {
     pub word: Permission,
     /// The memory of the word, until the thread that waits takes it back.
     pub room: Option<PointsTo<AtomicU32>>,
-    pub gift: Option<Gift>,
+    pub gift: Option<At<Gift>>,
     pub queue: Queue,
     pub book: Book,
     pub history: History<Door>,
@@ -106,6 +107,7 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
         &&& s.queue@.at == k.word && s.queue@.flag == 128
         // Who opens the door releases, so the thread that finds it open has evidence for it.
         &&& !s.word.relaxed().contains(0)
+        &&& !k.up ==> s.gift is None
         &&& kept(s.book, k.book)
         // The thread has its right, or it is in the kernel, or it is gone.
         &&& t.taken + t.sole + s.queue@.asleep + s.queue@.woken == if s.room is Some { 1nat } else { 0 }
@@ -119,8 +121,9 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
             &&& k.up ==> t.up <= 1
             &&& s.word.past().contains(0) ==> s.word.value() == 0
             // Nobody wrote to the word of a closed door.
-            &&& k.up && t.up != 0 ==> log(s.word).len() == 1
-            &&& k.up && t.up == 0 ==> s.gift is Some && gift(s.gift->0, k.node)
+            &&& k.up && t.up != 0 ==> log(s.word) == seq![1int]
+            &&& k.up && t.up == 0 ==> log(s.word) == seq![1int, 0int] && s.gift is Some
+                && s.gift->0.write() == last(s.word) && gift(s.gift->0.right(), k.node)
         }
         &&& s.history.id() == k.history && history(s.history.all())
         &&& s.history.now() == door(s) && sound(door(s))
@@ -143,7 +146,7 @@ pub tracked struct Cell {
 pub open spec fn cell(c: Cell, a: &AtomicU32, at: *mut AtomicU32, value: int) -> bool {
     &&& c.room.ptr() == at && c.room.is_init() && c.room.value() == *a
     &&& c.word.id() == unsigned::id(a) && word_at(at as usize) == c.word.id()
-    &&& c.word.value() == value && c.word.past() == set![value] && log(c.word).len() == 1 && c.word.relaxed() == Set::<int>::empty()
+    &&& c.word.value() == value && c.word.past() == set![value] && log(c.word) == seq![value] && c.word.relaxed() == Set::<int>::empty()
     &&& c.queue@ == (Line { at: c.word.id(), flag: 128, asleep: 0, woken: 0 })
 }
 
@@ -249,13 +252,15 @@ pub proof fn on_more(tracked s: &mut BellState, tracked share: Share, tracked ta
 pub open spec fn debt(last: bool) -> Counts { if last { owing() } else { nothing() } }
 
 /// The thread did its part. The last one owes a wakeup.
-pub proof fn on_part(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState, tracked given: Option<Gift>)
+pub proof fn on_part(tracked s: &mut BellState, tracked share: Share, k: BellNames, before: BellState, tracked given: Option<At<Gift>>)
     -> (tracked out: Share)
     requires
         BellRule::inv(k, before), same_but_word(before, *old(s)), share.has(k.book, part()),
         old(s).word.past() == before.word.past().insert(old(s).word.value()),
         before.room is Some ==> old(s).word.value() == before.word.value() - 1,
-        k.up ==> given is Some && gift(given->0, k.node),
+        given.is_some() == k.up,
+        k.up ==> log(old(s).word) == log(before.word).push(0)
+            && given->0.write() == last(old(s).word) && gift(given->0.right(), k.node),
     ensures
         BellRule::inv(k, *final(s)), out.id() == share.id(),
         out.has(k.book, debt(final(s).word.value() == 0)),
@@ -334,8 +339,10 @@ pub proof fn on_wake(tracked s: &mut BellState, tracked share: Share, k: BellNam
 }
 
 /// The thread saw that the door is open and takes all memory back.
-pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNames) -> (tracked out: (PointsTo<AtomicU32>, Option<Gift>))
+pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, tracked receipt: ReleaseRead, k: BellNames)
+    -> (tracked out: (PointsTo<AtomicU32>, Option<Gift>))
     requires BellRule::inv(k, *old(s)), share.has(k.book, waiter()), old(s).word.past().contains(0),
+        recalls_at(receipt, old(s).word, 0),
     ensures
         BellRule::inv(k, *final(s)), out.0.ptr() == k.at, k.up ==> out.1 is Some && gift(out.1->0, k.node),
 {
@@ -345,6 +352,15 @@ pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNam
     let tracked _ = advance(s, share, k, waiter(), nothing(), Counts { sole: 0, ..t }, next);
     let tracked mut given = None;
     vstd::modes::tracked_swap(&mut given, &mut s.gift);
+    let tracked given = match given {
+        Some(published) => {
+            assert(log(s.word) == seq![1int, 0int]);
+            let w = receipt.recalled_write()->0;
+            assert(w.index == 1);
+            Some(published.open_recalled(receipt))
+        },
+        None => None,
+    };
     (s.room.tracked_take(), given)
 }
 

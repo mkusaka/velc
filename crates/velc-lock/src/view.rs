@@ -56,6 +56,41 @@ impl<R> At<R> {
     {
         self.right
     }
+
+    #[inline(always)]
+    pub proof fn open_recalled(tracked self, tracked receipt: ReleaseRead) -> (tracked out: R)
+        requires receipt.recalled_write() == Some(self.write()),
+        ensures out == self.right(),
+    {
+        self.right
+    }
+}
+
+/// An acquire load can read an older release, rather than the current write.
+pub tracked struct ReleaseRead {
+    ghost write: Option<Write>,
+    ghost thread: PhantomData<*mut ()>,
+}
+
+impl ReleaseRead {
+    #[inline(always)]
+    pub closed spec fn recalled_write(self) -> Option<Write> { self.write }
+
+    #[inline(always)]
+    pub proof fn empty() -> (tracked out: Self)
+        ensures out.recalled_write() is None,
+    {
+        Self { write: None, thread: PhantomData }
+    }
+}
+
+#[inline(always)]
+pub open spec fn recalls_at(receipt: ReleaseRead, word: Permission, value: int) -> bool {
+    if word.relaxed().contains(value) { receipt.recalled_write() is None }
+    else {
+        receipt.recalled_write() matches Some(w) && w.word == word.id()
+            && 0 <= w.index < log(word).len() && log(word)[w.index] == value
+    }
 }
 
 /// Only an atomic operation fills in `read` and `sent`. The resource to send

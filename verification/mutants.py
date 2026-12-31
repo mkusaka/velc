@@ -478,8 +478,9 @@ ROWS = [
 {
     let s;
     let tracked past;
+    let tracked mut receipt = velc_lock::proof::view::ReleaseRead::empty();
     open_atomic_invariant!(inv => c => {
-        s = unsigned::recalled(a, Tracked(&c.word));
+        s = unsigned::recalled(a, Tracked(&c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(receipt) });
         proof { past = if s == 3 { recall(&c, inv.constant(), 3) } else { c.history.remember(0) }; }
     });
     (s, Tracked(past))
@@ -557,6 +558,8 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
     ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
+    ("wait", "cond.rs", "ring", "At::record_release(given, &*eyes, c.word)", "At::record_release(given, &*eyes, before.word)"),
+    ("wait", "cond_state.rs", "on_open", "assert(w.index == 1);", "assert(w.index == 0);"),
     ("wait", "cond.rs", "ring", "store_at(ready, 0,", "store_at(ready, 1,"),
     # A waiter begins with an open door.
     ("wait", "standalone.rs", "const", "const SHUT: u32 = 1;", "const SHUT: u32 = 0;"),
