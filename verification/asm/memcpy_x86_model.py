@@ -6,7 +6,8 @@ from memcpy_arm import Value, M, all_of, any_of, bv, diff, eq, le, lt, minus, pl
 LOOPS = {2041: (0x1b0, 0x2f0, 0x670), 2057: (0x1b0, 0x290, 0x680), 1320: (0x1f0,)}
 CALLS = {2041: (0x62f, 0x64b), 2057: (0x3d5, 0x65f), 1320: ()}
 SAVED = ((15, Value("save15")), (14, Value("save14")), (3, Value("save3")))
-NOP = tuple(bytes.fromhex(x) for x in ('66662e0f1f840000000000', '660f1f840000000000',
+NOP = tuple(bytes.fromhex(x) for x in ('6666666666662e0f1f840000000000', '6666662e0f1f840000000000',
+                                      '66662e0f1f840000000000', '660f1f840000000000',
                                       '0f1f840000000000', '0f1f8000000000', '660f1f440000',
                                       '0f1f440000', '0f1f4000', '0f1f00', '6690', '90'))
 
@@ -31,6 +32,8 @@ class State:
     path: tuple = ()
     loads: tuple = ()
     stores: tuple = ()
+    history: tuple = ()
+    used_rep: bool = False
     c: str = "unset"
     z: str = "unset"
     trace: frozenset = frozenset()
@@ -45,6 +48,7 @@ class Copy:
         self.saved = () if self.sse2 else SAVED
         self.defs = []
         self.seen = set()
+        self.track_order = False
 
     def term(self, text, flag=False):
         name = f"t{len(self.defs)}"
@@ -109,7 +113,8 @@ class Copy:
                 raise ValueError(f"copy access at +{at:x} has wrong base")
             if load:
                 data = Loaded(ptr.term, bv(size))
-                s = replace(s,loads=s.loads+(data,))
+                history = s.history+((data,s.stores),) if self.track_order else s.history
+                s = replace(s,loads=s.loads+(data,),history=history)
                 write(reg,data,vector)
             else:
                 data = (s.vec if vector else s.regs)[reg]
@@ -166,21 +171,25 @@ class Copy:
             md,rr,rm=modrm()
             if ext in (0x6f,0x7f) and prefix==0xf3 and not rex&8:
                 transfer(address(md,rm),rr,16,ext==0x6f,True)
-            elif ext in (0x92,0x93,0x96,0x97) and md==3 and rr==0 and rm<4 and not (prefix or rex):
+            elif 0x92<=ext<=0x97 and md==3 and rr==0 and rm in (0,1,2,3,8,9,10,11) and not prefix and rex in (0,0x41):
                 write(rm,FlagByte(self.condition(s,ext&15)))
             elif ext==0xb6 and not(prefix or rex) and md==3 and rr==rm==0:
                 write(0,Value(self.numeric(s.regs[0],8)))
-            elif ext==0xb6 and not(prefix or rex) and md==0 and rr==0 and rm==5 and at==0x17c:
+            elif ext==0xb6 and not(prefix or rex) and md==0 and rr==0 and rm==5 and at in (0xa5,0x17c):
                 if take(4,True):
                     raise ValueError('LEVEL reference not canonical')
                 write(0,Value('level'))
             else: raise ValueError(f"unknown 0f opcode at +{at:x}")
-        elif opcode in (0xc5,0x62) and not(prefix or rex):
+        elif opcode in (0xc4,0xc5,0x62) and not(prefix or rex):
             if opcode==0xc5 and take()==0xfe:
                 size,high,scale=32,0,1
-            elif opcode==0x62 and take(3)==0x48fee1:
-                size,high,scale=64,16,64
-            else: raise ValueError('unsupported vector prefix')
+            elif opcode==0xc4 and take(2)==0x7ec1:
+                size,high,scale,b=32,0,1,8
+            elif opcode==0x62:
+                evex=take(3)
+                if evex not in (0x48fee1,0x48fec1): raise ValueError(f'unsupported EVEX prefix at +{at:x}')
+                size,high,scale,b=64,16,64,8 if evex==0x48fec1 else 0
+            else: raise ValueError(f'unsupported vector prefix at +{at:x}')
             opc=take()
             if opc not in (0x6f,0x7f): raise ValueError('unsupported vector move')
             md,rr,rm=modrm()
@@ -194,7 +203,7 @@ class Copy:
             dst,src,count=s.regs[7],s.regs[6],self.numeric(s.regs[1])
             if (dst.base,src.base)!=('p','q'): raise ValueError('wrong REP bases')
             load=Loaded(src.term,count)
-            s=replace(s,loads=s.loads+(load,),stores=s.stores+((dst.term,count,load),))
+            s=replace(s,loads=s.loads+(load,),stores=s.stores+((dst.term,count,load),),used_rep=True)
             write(7,self.arithmetic(dst,Value(count)))
             write(6,self.arithmetic(src,Value(count)))
             write(1,Value('0'))
@@ -228,8 +237,9 @@ class Copy:
                 width=1 if opcode in (0x88,0x8a) else bits//8
                 if width==1 and not rex and rr>=4: raise ValueError('high-byte register unsupported')
                 transfer(address(md,rm),rr,width,opcode in (0x8a,0x8b))
-            elif opcode==0x8d and not prefix and bits==64:
-                write(rr,address(md,rm))
+            elif opcode==0x8d and not prefix:
+                ptr=address(md,rm)
+                write(rr,ptr if bits==64 else Value(self.term(self.numeric(ptr,32))))
             elif md!=3 or prefix:
                 raise ValueError(f"bad copy operands +{at:x}")
             elif opcode==0x89 and bits==64:
@@ -250,6 +260,12 @@ class Copy:
                 lhs=self.numeric(s.regs[rm],bits)
                 imm=Value(bv(take(4 if opcode==0x81 else 1,True))) if opcode!=0x39 else s.regs[rr]
                 flags(lhs,self.numeric(imm,bits))
+            elif opcode==0x83 and rr==4 and bits==32:
+                mask=take(signed=True)
+                if mask<0 or mask & (mask+1): raise ValueError('unknown x86 copy mask')
+                val=self.term(f'(mod {self.numeric(s.regs[rm],32)} {mask+1})')
+                write(rm,Value(val))
+                flags(val,'0')
             elif bits==64 and (opcode in (0x01,0x29) or (opcode,rr) in ((0x83,0),(0x83,5),(0xff,1))):
                 sub=opcode in (0x29,0xff) or opcode==0x83 and rr==5
                 v=s.regs[rr] if opcode in (0x01,0x29) else Value(bv(1 if opcode==0xff else take(signed=True)))

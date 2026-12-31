@@ -262,8 +262,9 @@ establish an already copied prefix, advances and bounds; they are not a
 finite-length unroll. The archive index and dynamic export must select the
 pinned bodies. For dispatched variants the two cache references and two
 cold calls must resolve to the same checked dispatch targets as `memcmp`
-before hashing. The hash covers the full body, including overlap paths not
-checked semantically. Neither the detector nor dynamic hash lookup is modeled.
+before hashing. The hash covers the full body; overlap is outside these
+disjoint queries and checked separately below. Neither the detector nor
+dynamic hash lookup is modeled.
 
 The dispatched body saves RBX/R14/R15 in three slots, maintains 16-byte
 call alignment and restores the saved registers before RET; the SSE2 body
@@ -275,6 +276,59 @@ cancellation point. A wrong store displacement, REP count, and loop stride
 each give SAT and fail the pin. Metadata-only controls alter the public
 index or export; another control independently redirects each linked
 displacement.
+
+## Emitted x86-64 `memmove`
+
+The same `memcpy_x86.py` command checks the independently indexed and
+exported `memmove` in all four profiles, in the split archive, interpreter
+and hosted DSO. It binds the same dispatch calls and cache references and
+requires identical canonical bytes to `memcpy` in each profile. Therefore
+the disjoint cases use the existing `memcpy` proof and its controls. The
+additional queries cover exact pointer equality and genuine overlap in
+both directions. No canonical byte or provider check is skipped for the
+direct profile; the solver result is reused only on identical bytes.
+
+The reference is `transfer::moved`: copy each byte from the single initial
+image, write nothing outside the destination, and return its original
+address. Both ranges are non-wrapping and valid; no other thread changes
+the source or uses the destination. Neither range overlaps the ABI frame
+(including the detector's frame) or its cache. DF is clear on entry, and
+the native ISA/cache and detector premises are as in the `memcpy` check.
+
+Musl 1.2.6 `src/string/x86_64/memmove.s` uses `MOV`/`SUB`/`CMP`/`JAE`
+to jump to `__memcpy_fwd` unless the destination starts inside the source.
+Velc implements that same directional decision with `SUB` and comparisons,
+with an early equality return for large copies. Musl's backward path
+moves the length to RCX, uses two LEAs to address the last bytes, then
+executes `STD; REP MOVSB; CLD`, computes the original destination with LEA,
+and returns. Velc instead subtracts 128 per backward step: for each group,
+load all the SSE2, YMM, or ZMM source lanes, then store them. Near the end
+it copies the remaining prefix using two bounded windows. Leftward overlap
+uses the forward vector route. The emitted `REP MOVSB` is disjoint-only,
+not a backward `STD` sequence. Its attempted entry on an overlapping path
+is an explicit check failure.
+
+There are three overlap queries for SSE2 and seven for each dispatched
+shape. The entry and loop cutpoints range over all permitted addresses,
+lengths and cursor values. A load must remain in the still-unprocessed
+source band and must not read bytes from a preceding write in its fragment.
+At each back edge the writes extend the copied prefix or suffix and do not
+clobber the unprocessed destination band. The remaining byte count is
+`cur` backward or `n - cur` forward; it decreases by 128 without wrap on
+each back edge. Exact bounds and coverage of an arbitrary byte offset
+establish the final image, without a finite loop or length bound. Saved registers and the
+stack frame, alignment at the detector call, DF, and other condition flags
+have the same argument as for `memcpy`. Neither direction is a cancellation
+point. The detector itself is not checked here.
+
+The reversed branch must give SAT. A two-byte short rewind and early
+stores in either direction must give SAT for a physical read after write.
+At length 129, the rewind with destination one byte above source can copy
+old source byte 1 to destination offset 2. An early backward store with destination 16
+bytes higher corrupts byte 17; the early forward store with source 112
+bytes higher corrupts byte 0. These witnesses do not bound the positive
+queries. Changed instruction bytes, public binding and each redirected
+linked dispatch displacement are refused.
 
 ## Emitted AArch64 `memcpy`
 
@@ -305,7 +359,9 @@ proved here. Integer residues implement the exact 64-bit arithmetic;
 unsigned comparisons and offsets are reduced modulo 2^64.
 
 Wrong small-tail address, overlap branch, paired store source and aligned
-loop stride each give SAT and fail the artifact pin. Separately, changing
+loop stride each give SAT and fail the artifact pin. The branch control
+specifically rejects reaching a loop outside this disjoint proof; it does
+not claim the changed branch corrupts disjoint copies. Separately, changing
 only the archive index or the DSO export location is refused.
 
 ## Emitted AArch64 `memmove`
@@ -348,11 +404,14 @@ not an unroll over selected lengths or overlap distances. SP, LR and
 callee-saved registers stay unchanged; condition instructions may change
 NZCV. The entry writes no stack and adds no deferred cancellation point.
 
-The wrong direction test and the aligned stride must give SAT. Wrong
-store order must also give SAT for an actual overlap with a later load:
-length 129, destination one byte higher on the backward path, or source
-96 bytes higher on the forward path. These concrete negative witnesses
-are not bounds on the positive queries. A change of the bytes of the function
+The wrong direction test and the aligned stride must give SAT. The wrong
+direction can corrupt destination byte 16 at length 129 with destination
+16 bytes above a 16-byte-aligned source. The wrong stride leaves byte 80
+unwritten for disjoint, 16-byte-aligned buffers of length 256. Wrong store
+order must also give SAT for physical overlap with a later load at length
+129: destination one byte higher on the backward path (wrong byte 33), or
+source 96 bytes higher on the forward path (wrong byte 0). These concrete
+witnesses are not bounds on the positive queries. A change of the bytes of the function
 fails the hash, and the moved export and extra index are refused.
 
 ## Emitted x86-64 `memset`
