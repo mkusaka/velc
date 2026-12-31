@@ -1681,7 +1681,7 @@
       "getpagesize",
       "pathconf"
     ],
-    "sha256": "8b9515fd63dd843983506c106c843591d7c2cbcd7a569f4361d6a646bf334edf"
+    "sha256": "7bc07bcfcbdada680435c57632fcfed2a21eed8387bec8db4fa0bcd284b633bb"
   },
   "crates/velc-cpow/LICENSE-MUSL": {
     "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b"
@@ -4400,7 +4400,7 @@
       "pthread_spin_unlock"
     ],
     "open_loops": 2,
-    "sha256": "a92ab2018ae6522dd5ea5d5483f724f5d7168de4d630076f46f67433a47dba38",
+    "sha256": "069d5cdc37399fdd53b479439c60ef41d5364e7de0c6d32d59a566452cf3f0a3",
     "termination_not_claimed": [
       "await_turn",
       "begin_once",
