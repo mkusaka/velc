@@ -22,6 +22,14 @@ changing the REP byte store to a wider store. The local check and controls
 took 2.980 seconds. That is a bounded short-path evaluation and an abstract
 bulk check, not a replacement for the existing entry and loop SMT models.
 
+Run 52879313734 also compared seven AArch64 memory/string suites to pinned
+musl: hashes and guard-page outcomes matched across 35,330,636 calls in
+6.177 s on four workers. The x86-64 run passed 67,602 exact memcmp cases
+per candidate host plus copy, overlap, fill and guard-page tests in 1.752 s.
+Separate x86-64 controls rejected a one-byte overread, symbol-owner fallback
+and a sign-only memcmp in 3.916 s. These native comparisons sample behavior;
+they do not prove equality of the CPU and portable implementations.
+
 Do not add the scratch decoder. The existing checks cover the full input
 ranges under their declared premises and have actual artifact controls. Keep
 I14/I16 for strings, ordinary writable memory, and the documented ABI and

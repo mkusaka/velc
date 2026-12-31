@@ -22,11 +22,15 @@ there is an applicable control.
 | gaps | 52877185260 | 14 / 13 | 70.9 / 154.5 s |
 | scalar | 52874883397 (successful group) | 28 / 28 | 78.8 / 226.7 s |
 | dispositions | 52876311505 | 33 / 33 | 97.5 / 179.7 s |
+| catalog | 52879069777 | 19 / 19 | 65.5 / 165.1 s |
 
 Those times include native import verification. The gaps retry uses a
 separate wrong-output call with the valid permission premises to avoid
 allocation solver noise; the earlier negative timed out and did not count.
-The catalog group handles seven entries added to the latest proof inventory.
+The catalog group checks seven entries added to the latest proof inventory
+and replaces twelve replay-only observations with concrete callers. The first
+catalog run missed AIO's source dependency `velc-gate` and did not count for
+the two AIO entries; the retry refused the mismatched AIO permission.
 Alias identities for the two wide locale names, nine legacy database names
 and two thread equality names are tested separately, not double-counted as
 additional Rust bodies.
