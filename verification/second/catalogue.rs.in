@@ -1,0 +1,46 @@
+#![no_std]
+#![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
+
+// model slice.get(usize)
+// model Option::copied
+
+// musl 1.2.6 catgets: the first four bytes of each 12-byte entry are
+// the unsigned, most-significant-byte-first lookup key.
+#[pure]
+#[prusti_contracts::requires(i as u128 + 4 <= b.len() as u128)]
+fn key_at(b: &[u8], i: usize) -> u32 {
+    (((b[i] as u32 * 256 + b[i+1] as u32) * 256 + b[i+2] as u32) * 256) + b[i+3] as u32
+}
+
+#[prusti_contracts::ensures(result == (at as u128 + need as u128 <= n as u128))]
+// shipped room
+
+#[prusti_contracts::ensures(match result { Some(v) => i as u128 + 4 <= b.len() as u128 && v == key_at(b, i),
+    None => i as u128 + 4 > b.len() as u128,
+})]
+// shipped word
+
+#[prusti_contracts::ensures(result == (start as u128 + 12 * count as u128 <= n as u128))]
+// shipped records
+
+#[prusti_contracts::requires(i < _count && start as u128 + 12 * _count as u128 <= _n as u128)]
+#[prusti_contracts::ensures(result as u128 == start as u128 + 12 * i as u128 && result as u128 + 12 <= _n as u128)]
+// shipped bound
+
+// A successful binary search returns a full entry of the given key. This
+// obligation does not require sorting; completeness of lookup does.
+#[prusti_contracts::ensures(match result { Some(at) => at >= start && (at-start) % 12 == 0 &&
+    (at-start) / 12 < count && at as u128 + 12 <= b.len() as u128 && key_at(b, at) == key,
+    None => true,
+})]
+// shipped find
+
+// POSIX catgets returns a string. For this helper's supplied window, the
+// first NUL is the only valid result; none means the window has no terminator.
+#[prusti_contracts::ensures(match result { Some(end) =>
+    start <= end && end < b.len() && b[end] == 0 &&
+    forall(|j: usize| start <= j && j < end && j < b.len() ==> b[j] != 0),
+    None => forall(|j: usize| start <= j && j < b.len() ==> b[j] != 0),
+})]
+// shipped nul

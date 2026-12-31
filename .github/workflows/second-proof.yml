@@ -1,7 +1,7 @@
 name: second-proof
 on:
   push:
-    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean', 'work/pv-second-dns', 'work/pv-second-dns-fields', 'work/pv-second-dns-name', 'work/pv-second-regex', 'work/pv-second-formats', 'work/pv-second-readers', 'work/pv-second-exponent', 'work/pv-second-regex-count']
+    branches: ['work/pv-second-trial', 'work/pv-second-proof', 'work/pv-second-lean', 'work/pv-second-dns', 'work/pv-second-dns-fields', 'work/pv-second-dns-name', 'work/pv-second-regex', 'work/pv-second-formats', 'work/pv-second-readers', 'work/pv-second-exponent', 'work/pv-second-regex-count', 'work/pv-second-dns-traversal', 'work/pv-second-catalogue']
     paths: ['verification/second/**', '.github/workflows/second-proof.yml']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || github.ref_name == 'work/pv-second-dns' && '["dns-windows"]' || github.ref_name == 'work/pv-second-dns-fields' && '["dns-fields"]' || github.ref_name == 'work/pv-second-dns-name' && '["dns-name"]' || github.ref_name == 'work/pv-second-regex' && '["regex-digit"]' || github.ref_name == 'work/pv-second-formats' && '["formats"]' || github.ref_name == 'work/pv-second-readers' && '["readers"]' || github.ref_name == 'work/pv-second-exponent' && '["exponent"]' || github.ref_name == 'work/pv-second-regex-count' && '["regex-count"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
+        tool: ${{ fromJSON(github.ref_name == 'work/pv-second-proof' && '["decode"]' || github.ref_name == 'work/pv-second-lean' && '["marker"]' || github.ref_name == 'work/pv-second-dns' && '["dns-windows"]' || github.ref_name == 'work/pv-second-dns-fields' && '["dns-fields"]' || github.ref_name == 'work/pv-second-dns-name' && '["dns-name"]' || github.ref_name == 'work/pv-second-regex' && '["regex-digit"]' || github.ref_name == 'work/pv-second-formats' && '["formats"]' || github.ref_name == 'work/pv-second-readers' && '["readers"]' || github.ref_name == 'work/pv-second-exponent' && '["exponent"]' || github.ref_name == 'work/pv-second-regex-count' && '["regex-count"]' || github.ref_name == 'work/pv-second-dns-traversal' && '["dns-traversal"]' || github.ref_name == 'work/pv-second-catalogue' && '["catalogue"]' || '["flux","prusti","aeneas","hax","creusot","refinedrust","gillian-rust"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,7 +34,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Run the independent proof and controls
-        if: contains(fromJSON('["marker","dns-name","dns-windows","dns-fields","regex-digit","formats","readers","exponent","regex-count"]'), matrix.tool)
+        if: contains(fromJSON('["marker","dns-name","dns-windows","dns-fields","regex-digit","formats","readers","exponent","regex-count","dns-traversal","catalogue"]'), matrix.tool)
         timeout-minutes: 15
         env:
           SCOPE: ${{ matrix.tool }}

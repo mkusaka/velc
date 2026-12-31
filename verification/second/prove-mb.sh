@@ -32,7 +32,13 @@ case $scope in
     dns-fields)
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs"
         ;;
-    formats|readers|exponent|regex-count)
+    dns-traversal)
+        names_source=$(sha256sum ../../crates/velc-net_unit/src/wire_names.rs)
+        bash prove-marker.sh dns-name
+        printf '%s\n' "$names_source" | sha256sum --check
+        python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs" traversal
+        ;;
+    formats|readers|exponent|regex-count|catalogue)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
@@ -134,6 +140,9 @@ case $scope in
         wrong dns_header_body 'Header{id,flags,counts:[a,b,c,d]}' 'Header{id:flags,flags:id,counts:[a,b,c,d]}' '#[prusti_contracts::ensures(match result { Some(h)'
         wrong dns_header_spec 'None => s.len() < 12' 'None => s.len() < 11' '#[prusti_contracts::ensures(match result { Some(h)'
         ;;
+    dns-traversal)
+        wrong dns_records_body $'\n    Some(at)\n}' $'\n    Some(start)\n}' '#[prusti_contracts::ensures(match result { Some(end) => (count'
+        ;;
     formats)
         wrong printf_literal_body "if b==0 || b==b'%'" "if b==0 || b==b'#'" 'body_invariant!(forall(|k: usize| k < i' 'loop invariant'
         wrong scanf_width_spec 'w == 214748364 && d >= 7' 'w == 214748364 && d >= 8' '#[prusti_contracts::ensures((result == i32::MAX'
@@ -146,6 +155,10 @@ case $scope in
         ;;
     exponent)
         wrong exponent_value_body $'    (v,p)\n}' $'    (v+1,p)\n}' '#[prusti_contracts::ensures(result.0 == magnitude'
+        ;;
+    catalogue)
+        wrong catalog_find_body 'if id==key{' 'if id!=key{' '#[prusti_contracts::ensures(match result { Some(at) =>'
+        wrong catalog_nul_body 'return Some(i);' 'return Some(start);' '#[prusti_contracts::ensures(match result { Some(end) =>'
         ;;
     regex-count)
         wrong repeat_count_body 'n.map(|n| n as i32)' 'n.map(|n| n as i32 + 1)' '#[prusti_contracts::ensures(match result { Ok((value, end))'

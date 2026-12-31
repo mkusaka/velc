@@ -12,6 +12,7 @@ files = {
         'BADBR': 'regex/standalone', 'byte_at': 'regex/chars',
         'accum': 'regex/bounds', 'count': 'regex/parse',
     },
+    'catalogue': dict.fromkeys(('room', 'word', 'records', 'bound', 'find', 'nul'), 'cat/standalone'),
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -38,6 +39,15 @@ loops = {
         'old(at) <= at && at < text.len()',
         "forall(|q: usize| old(at) <= q && q < at && q < text.len() ==> b'0' <= text[q] && text[q] <= b'9')",
         'match n { None => at == old(at), Some(v) => old(at) < at && v < 256 && v == repeat_value(text, old(at), at) }',
+    ),
+    'find': (
+        r'(while lo<hi\s*\{)',
+        'lo < hi && hi <= count && start as u128 + count as u128 * 12 <= b.len() as u128',
+    ),
+    'nul': (
+        r'(while i<b.len\(\)\s*\{)',
+        'start <= i && i < b.len()',
+        'forall(|j: usize| start <= j && j < i && j < b.len() ==> b[j] != 0)',
     ),
     'find_closing': (
         r'(while j<n && n-j>=2\s*\{)',
@@ -70,8 +80,10 @@ def checked_item(marker):
 
 
 template = Path(__file__).with_name(f'{scope}.rs.in').read_text()
-if scope in ('exponent', 'regex-count'):
+if '// model slice.get(usize)' in template:
     template = template.replace('// model slice.get(usize)', Path(__file__).with_name('slice-get.rs.in').read_text())
+if '// model Option::copied' in template:
+    template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
 if scope == 'regex-count':
     template = template.replace('// repeat-digit contract', Path(__file__).with_name('regex-digit.attrs').read_text())
 proof = re.sub(r'^// shipped (\w+)$', checked_item, template, flags=re.M)
@@ -86,6 +98,7 @@ old, new = {
     'readers': ('j+=1;', 'j+=2;'),
     'exponent': ('p+=1;', 'p+=2;'),
     'regex-count': ('at += 1;', 'at += 2;'),
+    'catalogue': ('i+=1;', 'i+=2;'),
 }[scope]
 if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')

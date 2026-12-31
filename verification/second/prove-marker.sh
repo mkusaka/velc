@@ -149,6 +149,6 @@ if prove "$tmp/Check.lean" > wrong.log 2>&1; then
     exit 1
 fi
 cat wrong.log
-line=$(awk '/simp \[lift, UScalar.size, UScalarTy.numBits\]; omega/ {print NR}' Check.lean)
+line=$(awk '/^  omega$/ {print NR}' Check.lean)
 grep -Eq "Check\.lean:$line:[0-9]+: error: omega could not prove" wrong.log
 echo 'PASS Lean rejected the changed radix at push_value'

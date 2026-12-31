@@ -1,0 +1,6 @@
+// musl 1.2.6 ns_parse.c: a 16-bit field consumes two octets, high first.
+#[prusti_contracts::ensures(match result { Some(v) => at as u128 + 2 <= s.len() as u128 &&
+        v / 256 == s[at] as u16 && v % 256 == s[at+1] as u16,
+    None => at as u128 + 2 > s.len() as u128,
+})]
+// shipped get16

@@ -6,12 +6,7 @@ mod wire;
 use wire::{decode16, decode32};
 // model slice.get(usize)
 
-// musl 1.2.6 ns_parse.c: a 16-bit field consumes two octets, high first.
-#[prusti_contracts::ensures(match result { Some(v) => at as u128 + 2 <= s.len() as u128 &&
-        v / 256 == s[at] as u16 && v % 256 == s[at+1] as u16,
-    None => at as u128 + 2 > s.len() as u128,
-})]
-// shipped get16
+// include get16
 
 // A 32-bit field has four digits in network order.
 #[prusti_contracts::ensures(match result { Some(v) => at as u128 + 4 <= s.len() as u128 &&
