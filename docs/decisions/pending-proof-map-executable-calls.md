@@ -17,12 +17,22 @@ fallbacks, function-valued arguments, implicit operators and destructors, and
 architecture-specific branches. An imported module's free function is not a
 same-named associated function merely because both live in the same file.
 
+The comparison of every edge before and after found two calls that the map did
+not count. One at the end of a range, `..f(x)`, was read as a method. The scan
+in `CStr::from_ptr` stands in core and is a loop: without it `getlogin_r`
+would have reached `by form` although it runs `strlen`. Both count now, and
+some entries that reach the scan lose `by form`.
+
 This is not Rust type checking or MIR. Unparsed macro expansions, inferred
 receivers, generic and dynamic dispatch, ambiguous names and unsupported cfg
-expressions may still over-approximate the graph. These changes never use the
-absence of a machine call to erase an inlined source callee. The machine
+expressions may still over-approximate the graph. Other loops inside core or
+the compiler's copies, such as `copy_nonoverlapping` as a call of `memcpy`
+and slice iterators, are still not counted under `by form`. These changes never
+use the absence of a machine call to erase an inlined source callee. The machine
 cross-check complements but does not replace source review.
 
 `verification/proof_map.py --test` retains an executable call spelled like a
-proof call, an inlined helper, a function pointer, a trait-object call, and
-an architecture-specific call. `WHOLE` and the trust pins are unchanged.
+proof call, an inlined helper, a function pointer, a trait-object call, an
+architecture-specific call, a method whose receiver has no stated type, and a
+call at the end of a range. A resolver that drops any one of them is refused.
+`WHOLE` and the trust pins are unchanged.

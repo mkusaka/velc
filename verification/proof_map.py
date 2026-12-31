@@ -87,7 +87,10 @@ LIBRARIES = {"core", "alloc", "std", "vstd", "usize", "isize", "f32", "f64", "f1
 # Words before a bracket that call nothing, also of proofs.
 NO_CALLS = set("let in if for match return while loop by ghost tracked old final assert assume requires ensures".split())
 AGAIN = re.compile(r"(?<![.\w])\d+b\b|\brep[a-z]*\b")
-METHOD = re.compile(r"\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(")
+# The scan of a C string for its end is a loop, although it stands in core.
+SCAN = re.compile(r"\bCStr::from_ptr\b")
+# Not the end of a range: `..f(x)` calls a function.
+METHOD = re.compile(r"(?<!\.)\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(")
 PATH_AT_END = re.compile(r"(?<![\w.:])((?:\w+::)*\w+)\s*$")
 FIELD_AT_END = re.compile(r"(?<![\w.:])(\w+(?:\.\w+)*)\s*$")
 NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
@@ -498,8 +501,8 @@ class Everything:
     def used(self, key, more, arch):
         """The names that are called in a function, or stand where a value does: `f(`, `.f(`, `g(f)`, `[f, h]`."""
         def names(text):
-            calls = re.findall(r"\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(", text)
-            values = re.findall(r"(?<![.\w$])([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)
+            calls = METHOD.findall(text)
+            values = re.findall(r"(?<![\w$])(?<!(?<!\.)\.)([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)
             return set(values) | {"." + name for name in calls}
         text = on(self.body(key, whole=False, executable=True), arch)
         # A variable is no function: a name that is never called and that `let` introduces before any other use.
@@ -653,6 +656,8 @@ class Everything:
             if self.pointers(node[0], key):
                 callback.add(f["path"])
             if not self.verified(key) and {"loop", "while", "for"} & set(f["mentions"]) and LOOP.search(self.body(key)):
+                loops.add(f["path"])
+            if not self.verified(key) and SCAN.search(self.body(key)):
                 loops.add(f["path"])
             for row in self.rows[key]:
                 if arch not in row["_arches"]:
@@ -849,6 +854,16 @@ impl AttributionCall for AttributionReceiver { fn attribution_method(&self) {} }
 impl AttributionReceiver { fn attribution_in_both(&self) {} }
 fn attribution_indirect(indirect: fn()) { indirect(); }
 fn attribution_dynamic(receiver: &dyn AttributionCall) { receiver.attribution_method(); }
+struct AttributionOther;
+impl AttributionOther { fn attribution_in_both(&self) {} }
+fn attribution_known(known: &AttributionReceiver) { known.attribution_in_both(); }
+fn attribution_mixed(known: &AttributionReceiver) {
+    let other = AttributionOther;
+    known.attribution_in_both();
+    other.attribution_in_both();
+}
+fn attribution_end(end: usize) -> usize { end }
+fn attribution_range(n: usize) { for _ in 0..attribution_end(n) {} }
 verus! {
     fn attribution_test() {
         proof { attribution_ghost_only(); attribution_in_both(); }
@@ -878,6 +893,11 @@ verus! {
         if "indirect" not in after.pointers(unit, key("attribution_indirect")) or not any(
                 name.endswith("::attribution_method") and "AttributionReceiver" in name for name in calls("attribution_dynamic")):
             raise SystemExit(f"--test: indirect dispatch lost on {arch}")
+        one, other = "AttributionReceiver::attribution_in_both", "AttributionOther::attribution_in_both"
+        if calls("attribution_known") != {one} or not {one, other} <= calls("attribution_mixed"):
+            raise SystemExit(f"--test: a receiver without a stated type should keep every candidate on {arch}")
+        if "attribution_end" not in calls("attribution_range"):
+            raise SystemExit(f"--test: the call at the end of a range is lost on {arch}")
 
 
 def wrong():
@@ -896,7 +916,7 @@ def wrong():
         return kind(everything.verdicts(name, arch)[at])
     right = Everything(rows)
     for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
-                           ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY),
+                           ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY), ("getlogin_r", 3, PARTLY),
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
         if kind(got := right.verdicts(name, "aarch64")[at]) != want:
             raise SystemExit(f"--test: {name} should be {want}, not {got}")
