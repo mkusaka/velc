@@ -678,7 +678,7 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Trac
 {
     let ghost old = md.image();
     let skip = if skip_empty {
-        unsafe { scan_set(buf as *const u8, delimiters, true, Tracked(&*md), Ghost(view), Tracked(ms), Ghost(set)) }
+        unsafe { scan_set::<true>(buf as *const u8, delimiters, Tracked(&*md), Ghost(view), Tracked(ms), Ghost(set)) }
     } else { 0 };
     proof {
         if !skip_empty { assert(view.len() > 0); }
@@ -692,7 +692,7 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Trac
     let tail_ptr = unsafe { writable_offset(buf, skip, Tracked(&*md)) };
     let ghost tail_view = view.subrange(skip as int, view.len() as int);
     let tracked rest = md.split_off(skip as int);
-    let suffix = unsafe { scan_set(tail_ptr as *const u8, delimiters, false, Tracked(&rest), Ghost(tail_view), Tracked(ms), Ghost(set)) };
+    let suffix = unsafe { scan_set::<false>(tail_ptr as *const u8, delimiters, Tracked(&rest), Ghost(tail_view), Tracked(ms), Ghost(set)) };
     proof {
         rejoin(md, rest);
         assert(md.image() =~= old);

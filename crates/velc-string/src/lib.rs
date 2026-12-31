@@ -298,7 +298,7 @@ unsafe extern "C" fn strspn(s: *const c_char, accept: *const c_char,
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures verified_scan::span_result(v, set, true, r),
 {
-    unsafe { verified_scan::scan_set(s as *const u8, accept as *const u8, true,
+    unsafe { verified_scan::scan_set::<true>(s as *const u8, accept as *const u8,
         Tracked(ms), Ghost(v), Tracked(ma), Ghost(set)) }
 }
 
@@ -315,7 +315,7 @@ unsafe extern "C" fn strcspn(s: *const c_char, reject: *const c_char,
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures verified_scan::span_result(v, set, false, r),
 {
-    unsafe { verified_scan::scan_set(s as *const u8, reject as *const u8, false,
+    unsafe { verified_scan::scan_set::<false>(s as *const u8, reject as *const u8,
         Tracked(ms), Ghost(v), Tracked(mr), Ghost(set)) }
 }
 

@@ -581,10 +581,10 @@ unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
 
 #[cfg_attr(target_arch = "x86_64", inline(never))]
 #[cfg_attr(target_arch = "aarch64", inline(always))]
-pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
+pub(super) unsafe fn scan_set<const ACCEPT: bool>(s: *const u8, set: *const u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
     requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
-    ensures span_result(view, values, accept, r)
+    ensures span_result(view, values, ACCEPT, r)
 {
     let mut bits = Bits::new();
     let mut j = 0usize;
@@ -625,28 +625,28 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
 
     // On x86 the membership test also stops the scan at NUL.
     proof { assert(!includes(values, j as int, 0)); }
-    if cfg!(target_arch = "x86_64") && !accept { bits.record(0); }
+    if cfg!(target_arch = "x86_64") && !ACCEPT { bits.record(0); }
     // SAFETY: the same readable views.
-    let mut i = unsafe { skip_set(s, set, j, accept, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values)) };
+    let mut i = unsafe { skip_set(s, set, j, ACCEPT, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values)) };
     loop
         invariant mv.shows(s, view), mw.shows(set, values), i <= view.len(), terminated(view), nonnul_prefix(view, i as int),
             set_end(values, j as int),
-            cfg!(target_arch = "x86_64") ==> bits.has(0) != accept,
+            cfg!(target_arch = "x86_64") ==> bits.has(0) != ACCEPT,
             forall |q: u8| q != 0 ==> #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q),
-            forall |k: int| 0 <= k < i ==> #[trigger] includes(values, j as int, view[k]) == accept,
+            forall |k: int| 0 <= k < i ==> #[trigger] includes(values, j as int, view[k]) == ACCEPT,
         decreases view.len() - i
     {
         proof { within(view, usize::MAX, i); }
         let byte = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
-        if (cfg!(target_arch = "aarch64") && byte == 0) || bits.test(byte) != accept {
-            proof { assert(span_result(view, values, accept, i)); }
+        if (cfg!(target_arch = "aarch64") && byte == 0) || bits.test(byte) != ACCEPT {
+            proof { assert(span_result(view, values, ACCEPT, i)); }
             return i;
         }
         proof {
             assert(nonnul_prefix(view, i + 1));
             assert forall |k: int| 0 <= k < i + 1 implies
-                #[trigger] includes(values, j as int, view[k]) == accept by {
-                if k == i { assert(bits.has(view[k]) == accept); }
+                #[trigger] includes(values, j as int, view[k]) == ACCEPT by {
+                if k == i { assert(bits.has(view[k]) == ACCEPT); }
             }
         }
         i += 1;
@@ -872,7 +872,7 @@ pub(super) unsafe fn pointer_set(s: *const u8, set: *const u8,
         r.found@ is None ==> exists |i: usize| #[trigger] span_result(view,delimiters,false,i) &&
             view[i as int] == 0
 {
-    let stop = unsafe { scan_set(s,set,false,Tracked(mv), Ghost(view),Tracked(mw), Ghost(delimiters)) };
+    let stop = unsafe { scan_set::<false>(s,set,Tracked(mv), Ghost(view),Tracked(mw), Ghost(delimiters)) };
     let b = unsafe { observe(s,stop,Tracked(mv), Ghost(view)) };
     if b == 0 { materialize(s as *mut u8,None) } else { materialize(s as *mut u8,Some(stop)) }
 }
