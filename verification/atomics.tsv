@@ -245,9 +245,9 @@ velc-stdio/src/syslog.rs	unlock	LOCK	swap	1	Release	-	-	-	-	-	-	-	-	-
 velc-string/src/compatibility.rs	strtok	TOKEN	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-string/src/compatibility.rs	strtok	TOKEN	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-sysadmin/src/standalone.rs	pthread_setaffinity_np	(*target.add(TID).cast::<AtomicI32>())	load	1	Acquire	-	-	-	-	-	-	-	-	-
-velc-textdomain/src/standalone.rs	__gettextdomain	DOMAIN	load	1	Acquire	-	-	-	-	-	-	-	-	-
-velc-textdomain/src/standalone.rs	textdomain	DOMAIN	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-textdomain/src/standalone.rs	textdomain	DOMAIN	store	1	Release	-	-	-	-	-	-	-	-	-
+velc-textdomain/src/standalone.rs	published	DOMAIN	load	1	Acquire	-	-	-	-	-	-	-	-	-
+velc-textdomain/src/standalone.rs	current	DOMAIN	load	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-textdomain/src/standalone.rs	install	DOMAIN	store	1	Release	-	-	-	-	-	-	-	-	-
 velc-thread/src/attributes.rs	live_defaults	DEFAULT_OVERRIDE	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread/src/attributes.rs	set_defaults	DEFAULT_OVERRIDE	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread/src/attributes.rs	set_defaults	DEFAULT_OVERRIDE	compare_exchange_weak	1	AcqRel/Acquire	-	-	-	-	-	-	-	-	-

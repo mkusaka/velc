@@ -19,7 +19,7 @@ invariant, and also if ghost state goes from one invariant to another.
 | object | words | tied by | atomic steps in proofs | writes without a release |
 |---|---|---|---:|---:|
 | mutex | `held`, `waiters` | one invariant | 6 | 1 |
-| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 13 | 1 |
+| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 14 | 1 |
 | `vm.rs` | `inside`, `waiting` | one invariant | 6 | 0 |
 | condition | `gate`, and the words of each waiter and signal | the content of the gate and the shares, which go between three kinds of invariants | 10 | 1 |
 
@@ -272,6 +272,15 @@ right out only with the slot, and unlock needs the slot with the right put
 back. The raw bridge relates the right to the actual cell and the value left
 behind by an exclusive Rust reference. `Locked` does not yet tie its data to
 the slot.
+
+The default-domain cell uses a second typed pocket in the same signed-lock
+protocol. The catalog unit exports the gate with the domain initially absent.
+`textdomain` checks out that ticket and returns it before the RAII unlock on
+every path. The ticket records the stable published address and the current
+terminated bytes, with a raw C string and copy boundary. Under the acquired
+slot a relaxed reload of the address uses write-read coherence (M4); the
+unguarded accessor does not grant a right to read the bytes concurrently.
+The catalog's other state does not use the domain pocket.
 
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with

@@ -12,7 +12,8 @@ import shutil
 import subprocess
 import tempfile
 
-from litmus import BUFFERED, HANDED, KNOWN, LITMUS, ORDER, SLEPT, K, Program, R, START, X
+from litmus import (BUFFERED, HANDED, KNOWN, LAST_OWNER_ORDERS, LITMUS, LOCK_READS_FROM,
+                    ORDER, SLEPT, K, Program, R, START, X, lock_handoff)
 
 
 class A64:
@@ -101,6 +102,13 @@ def not_ordered(program):
 def cases():
     for name, threads, reads, verdicts in LITMUS:
         yield name, Program(*threads), [reads], verdicts[2]
+    for release, acquire, stale in LAST_OWNER_ORDERS:
+        program = lock_handoff(release, acquire)
+        prefix = f"last owner {release}/{acquire}"
+        yield f"{prefix}, newest", program, [{**LOCK_READS_FROM, 6: 3}], True
+        yield f"{prefix}, older", program, [{**LOCK_READS_FROM, 6: 0}], stale
+        if not stale:
+            yield f"{prefix}, initial", program, [{**LOCK_READS_FROM, 6: START}], False
     for name, threads, verdicts in ORDER:
         program = Program(*threads)
         yield name, program, not_ordered(program), verdicts[2]
@@ -184,16 +192,22 @@ def build_cases(args, directory):
         yield tag, render(tag, init, code, "0:W3=0 /\\ 1:W3=0"), allowed
 
 
-def run(herd, files, directory):
+def run(herd, files, directory, *, condition_only=False):
+    if condition_only:
+        herd = [*herd, "-speedcheck", "fast"]
     result = subprocess.run([*herd, *(str(file) for file in files)], cwd=directory, capture_output=True, text=True)
     if result.returncode or result.stderr:
         raise SystemExit(f"herd exit {result.returncode}: {result.stderr}\n{result.stdout[-2000:]}")
     observations = {}
     for m in re.finditer(r"^Observation (\S+) (Never|Sometimes|Always) (\d+) (\d+)$", result.stdout, re.M):
         name, verdict, yes, no = m.groups()
-        if name in observations or int(yes) + int(no) == 0 or (verdict == "Never") != (int(yes) == 0):
+        yes, no = int(yes), int(no)
+        if name in observations or (not condition_only and yes + no == 0) or (verdict == "Never") != (yes == 0):
             raise SystemExit(f"bad herd observation: {m[0]}")
-        observations[name] = (int(yes), int(no))
+        observations[name] = (yes, no)
+    requested = {file.stem for file in files}
+    if len(requested) != len(files) or observations.keys() != requested:
+        raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ requested}")
     return observations
 
 
@@ -223,13 +237,13 @@ def main():
                 raise SystemExit("unexpected disassembly-based litmus set")
             if args.emit_dir:
                 return 0
-        files, expected = [], {}
+        files, last_owner, expected = [], [], {}
         for i, (name, program, reads, allowed) in enumerate(cases()):
             tag = f"velc{i}"
             file = directory / f"{tag}.litmus"
             asm = A64(program)
             file.write_text(asm.text(tag, asm.outcomes(reads)))
-            files.append(file)
+            (last_owner if name.startswith("last owner ") else files).append(file)
             expected[tag] = name, bool(allowed)
         if fragments:
             for tag, allowed in FRAGMENTS.items():
@@ -245,6 +259,9 @@ def main():
         # herd searches its current directory before -I for included CAT
         # files. This private directory contains only generated test data.
         observations = run(command, files, directory)
+        # Each fixed chain has a required newest-value witness. In predicate
+        # mode a forbidden outcome can report Never 0 0 without listing other states.
+        observations.update(run(command, last_owner, directory, condition_only=True))
     if observations.keys() != expected.keys():
         raise SystemExit(f"missing or unexpected herd reports: {observations.keys() ^ expected.keys()}")
     good = True

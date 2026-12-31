@@ -6,7 +6,7 @@
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use super::startup_checks::MIN_TP_ALIGN;
 #[cfg(target_arch = "aarch64")]
-use super::startup_checks::TCB_BYTES;
+use super::startup_checks::{ROBUST_HEAD, TCB_BYTES};
 #[cfg(verus_keep_ghost)]
 use vstd::arithmetic::div_mod::*;
 use vstd::prelude::*;
@@ -71,6 +71,7 @@ pub(super) fn stride(bytes: usize, page: usize) -> (r: Option<usize>)
 pub(super) struct Above {
     pub record: usize,
     pub image: usize,
+    pub head: usize,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -84,6 +85,8 @@ pub(super) fn place(map: usize, len: usize, offset: usize, bytes: usize, align: 
         &&& map > 0 && map <= p.record
         &&& (p.record as int + TCB_BYTES as int) % (align as int) == 0
         &&& p.record % 16 == 0
+        &&& p.head as int == p.record as int + 136 && p.head % 8 == 0
+        &&& p.head as int + 24 <= p.record as int + TCB_BYTES
         &&& p.image as int == p.record as int + TCB_BYTES as int + offset as int
         &&& p.image as int + bytes as int <= map as int + len as int <= usize::MAX
     },
@@ -105,7 +108,7 @@ pub(super) fn place(map: usize, len: usize, offset: usize, bytes: usize, align: 
     }
     let record = tp - TCB_BYTES;
     if record % 16 != 0 { return None; }
-    Some(Above { record, image: tp + offset })
+    Some(Above { record, image: tp + offset, head: record + ROBUST_HEAD })
 }
 
 }

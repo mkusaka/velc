@@ -250,6 +250,10 @@ the memory to a right that safe code cannot make or copy, so its use is safe cod
   the condition (`Rule::good`) which the next owner gets from `enter`. The random family
   can borrow the same state without a key through `enter_leaf` while alone (M10, B13).
   The caller must exclude reentry and first peers for that loan; `leave` still requires `good`.
+- `textdomain` checks out its default-domain ticket from the shared gettext gate.
+  It puts the ticket back before every guard release; the ELF import, the raw
+  string and allocation operations, and unguarded use of the returned pointer
+  stay outside that proof.
 - `Settled<T>` (`alone.rs`) is written with the right of the only thread, `Alone`, and
   read by everybody afterwards. `Alone` is claimed where the process starts.
 

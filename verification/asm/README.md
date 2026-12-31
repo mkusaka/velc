@@ -628,6 +628,62 @@ index, weaken each archive reference, or move each DSO export. Four further
 controls independently redirect each linked branch or call. The check does
 not model the loader's dynamic symbol lookup.
 
+## Variadic stdio, scan, diagnostics and syslog entries
+
+`stdio_variadic.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the 22 entries
+in `velc-stdio/src/va_entry*.S` and `velc-scan/src/entry*.S` (including
+`strfmon[_l]` and `err*`/`warn*`). It checks all four x86-64 profiles and
+both SDK surfaces on AArch64. The archive checks the sole index for each
+entry, the six `__isoc99_*scanf` variadic aliases and the v-entry, and the
+single relocation each entry uses. The linked check ties the public exports
+and aliases to their executable spans and checks the actual call targets.
+Only the checked call displacement is canonicalized before hashing the
+entire entry. There are six distinct bodies on x86-64, four on AArch64.
+
+The musl 1.2.6 references are C, not handwritten instructions: the named
+wrappers in `src/stdio/`, the four variadic entries in `src/legacy/err.c`,
+`src/misc/syslog.c:syslog`, and `src/locale/strfmon.c:strfmon{,_l}`.
+Their `va_start`, call and `va_end` give the following correspondence:
+
+| Step | x86-64 emitted instructions | AArch64 emitted instructions |
+|---|---|---|
+| Reserve aligned frame | `sub rsp,216` (88 for narrow scan) | `stp x29,x30,[sp,#-240]!`; `mov x29,sp` |
+| Capture register arguments | Six GPR `mov` stores and eight `movaps` saves; narrow scan stores only unnamed GPRs, since results are passed as pointers even for floating conversions | Four `stp` GPR pairs and four `stp` Q-register pairs |
+| `va_start` | Two `mov` immediates for GP/FP offsets, `lea`/`mov` for the first caller stack argument, `mov` of the register-save base | Two `add` instructions compute overflow and vector-top; `stp` saves them; two `movn` write the initial negative offsets; `str` saves GP-top, `stp` writes the two 32-bit offsets |
+| Call v-entry with unchanged named arguments | `lea` passes the cursor in the next GP register; `call` resolves to the matching v-entry | `add` passes the cursor in the next X register; `bl` resolves to the matching v-entry |
+| `va_end` and return | `add rsp,216` (88 for narrow scan), `ret` | `ldp x29,x30,[sp],#240`, `ret` |
+
+Musl's `printf` calls `vfprintf(stdout, ...)` directly; this adapter goes
+through velc's `vprintf`. Both monetary entries in musl call `vstrfmon_l`,
+with `CURRENT_LOCALE` supplied for `strfmon`; velc uses separate helpers.
+Musl syslog calls its local `__vsyslog`; velc calls `__velc_vsyslog`. Musl's
+`err`/`errx` call nonreturning helpers; the checked epilogue is conditional on
+a helper returning. Cursor consumption, output/cancellation in the helpers,
+interposed static v-entries, unwinding, and their return/termination behavior
+are not part of this check.
+
+For arbitrary argument registers and representable caller stacks, the
+straight-line queries compare each reachable GP and vector-save slot with
+its ABI register, and compare the initial offsets, first overflow pointer
+and cursor argument with the ABI. One field is excepted: the x86-64 narrow
+scans store 304 as the initial FP offset, which is not the value that the
+SysV `va_start` prescribes. The check pins it as an unused field: their
+helper takes only pointers and does not read it. The SysV entry stack is 8 mod 16 and the
+first overflow word follows its return address; AAPCS64 starts aligned and
+uses the incoming SP for overflow. The only adapter writes are within the
+216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
+On normal helper return the result register is intact, SP is balanced,
+and the caller's return PC and callee-saved registers are preserved (Arm
+explicitly spills and reloads x29/x30). x86-64 changes arithmetic flags,
+not DF; Arm's instructions preserve NZCV, but the helper may clobber it.
+The adapters themselves have no cancellation window. The helper must
+respect its ABI and leave the caller's save/return slots intact.
+
+Wrong initial GP offset, saved register, stack pointer for overflow,
+cursor argument register, and frame allocation/alignment must each give SAT
+for the corresponding template and fail SHA-256. Archive index, dynamic
+export and each linked call-displacement controls must also be refused.
+
 ## Standalone clone trampoline
 
 ```sh

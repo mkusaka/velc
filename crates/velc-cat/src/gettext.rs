@@ -9,7 +9,8 @@ use core::{
     ptr::{null, null_mut},
     slice,
 };
-use velc_lock::sleeping::{self, Lock};
+use velc_lock::sleeping;
+use velc_text::domain::DomainGate;
 use vstd::prelude::*;
 unsafe extern "C" {
     /// Null in the C locale. Equal names share one permanent pointer.
@@ -26,22 +27,22 @@ const CATEGORIES: [&[u8]; 6] = [
     b"LC_MESSAGES",
 ];
 #[unsafe(export_name = "__velc_gettext_lock")]
-static LOCK: Lock = Lock::new();
+static LOCK: DomainGate = DomainGate::new();
 core::arch::global_asm!(".hidden __velc_gettext_lock");
 struct Gate(#[allow(dead_code)] sleeping::Guard<'static>);
 impl Gate {
     fn lock() -> Self {
-        Self(LOCK.guard())
+        Self(LOCK.lock_word().guard())
     }
 }
 /// Close the lock for fork (-1), then open it in the parent (0) or child (1).
 #[unsafe(no_mangle)]
 extern "C" fn __velc_gettext_fork_gate(phase: i32) {
     if phase < 0 {
-        LOCK.close();
+        LOCK.lock_word().close();
     } else {
         // SAFETY: fork calls this in pairs.
-        unsafe { LOCK.reopen() };
+        unsafe { LOCK.lock_word().reopen() };
     }
 }
 core::arch::global_asm!(".hidden __velc_gettext_fork_gate");

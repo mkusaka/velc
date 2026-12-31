@@ -79,6 +79,8 @@ POST_ONLY = [
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
     ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
 ]
+X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
+ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
 ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
@@ -157,6 +159,18 @@ ROWS = [
     ("velc-lock", "view.rs", None, "", "proof fn shared_receipt() { crate::seen::everywhere::<Transfer<()>>(); }"),
     ("velc-alloc", "guarded.rs", "leave",
      "        key.put_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()), Tracked(ticket));\n", ""),
+    ("textdomain", "standalone.rs", "textdomain", "    put_back(gate, &mut guard, ticket);\n", ""),
+    ("textdomain", "standalone.rs", "textdomain", """        put_back(gate, &mut guard, Tracked(ticket));
+        assert(guard.guard_key().slot_ready());
+        return __gettextdomain();""", """        assert(guard.guard_key().slot_ready());
+        return __gettextdomain();"""),
+    ("textdomain", "standalone.rs", "textdomain", "install(src, dest, n, fresh,", "install(src, dest, n - 1, fresh,"),
+    ("textdomain", "standalone.rs", "textdomain", "install(src, dest, n, fresh,", "install(dest as *const c_char, dest, n, fresh,"),
+    ("textdomain", "standalone.rs", None, "", """fn safe_loan(guard: &mut Guard<'_>) {
+    let _key = guard.borrow_guard_key();
+}"""),
+    ("textdomain", "standalone.rs", "choose_domain", "{match published {Some(p)=>p,None=>fallback}}",
+     "{match published {Some(_p)=>fallback,None=>fallback}}"),
     ("velc-lock", "pocket.rs", None, "", """proof fn take_twice<R>(tracked p: &Pocket<R>, tracked permit: &mut GhostVar<bool>,
     tracked first: OpenInvariantCredit, tracked second: OpenInvariantCredit)
     requires old(permit).id() == p.pocket_name(), old(permit)@,
@@ -2209,6 +2223,8 @@ ROWS = [
     ("velc-base", "clock.rs", "nanos_from_micros", "us && us < 1_000_000", "us && us <= 1_000_000"),
     ("velc-base", "clock.rs", "nanos_from_micros", "Some(us * 1000)", "Some(us * 1024)"),
     ("velc-base", "vdso.rs", "get", "image.size - at < n", "image.size - at + 1 < n"),
+    ("velc-base", "vdso.rs", "get", "at > image.size - n", "at.saturating_sub(1) > image.size - n"),
+    ("velc-base", "vdso.rs", "get", "at > image.size - n", "at >= image.size - n"),
     ("velc-base", "vdso.rs", "same", "image.size - at <= text.len()", "image.size - at < text.len()"),
     ("velc-base", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),
@@ -3241,6 +3257,7 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    X86_RECORD_HEAD,
     ("core", STRING + "verified_scan.rs", "scan_set", "bits.record(0);", "bits.record(1);"),
     ("core", STRING + "verified_find.rs", "first_start", "if binary { n } else { usize::MAX }", "if binary { usize::MAX } else { n }"),
     ("core", STRING + "verified_find.rs", "matches", "if binary && pos>n-m", "if binary && pos>=n-m"),
@@ -3277,6 +3294,7 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "hex_word", "word*16+digit as u64", "word*15+digit as u64"),
     ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
     ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
@@ -3390,6 +3408,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ARM_RECORD_HEAD,
     ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),
     ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
     ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
@@ -3523,6 +3542,7 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
 else:
@@ -3537,6 +3557,10 @@ MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|013
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
 WHOLE = os.environ.get("MUTANTS_WHOLE") == "1"
 WHOLES = []
+# A wrong version can need a longer search than the right one until the failed
+# claim is found. A search that ends without an answer is still no refusal. The
+# right version keeps the limit of the ordinary proof.
+LONGER = ("--rlimit", "50")
 LOCK, RIGHT = threading.Lock(), {}
 
 
@@ -3622,7 +3646,8 @@ def refused(run, path, row, first, last):
 
 
 def proved(key, run):
-    """The function as it is passes the same command, asked once. Without this a
+    """The unchanged function passes isolated verification at the default resource
+    limit, checked once. Without this a
     function that never passes alone would seem to refuse every wrong version."""
     with LOCK:
         lock = RIGHT.setdefault(key, [threading.Lock(), None])
@@ -3699,17 +3724,17 @@ def check(row, command, below):
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.
         if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
-            def alone(source, where):
+            def alone(source, where, *more):
                 return subprocess.run(
-                    [*command, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
+                    [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
-            if (refused(alone(root, scratch), path, row, first, last)
+            if (refused(alone(root, scratch, *LONGER), path, row, first, last)
                     and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
         run = subprocess.run(
-            [*command, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
+            [*command, *LONGER, "--output-json", "--compile", "--crate-name", crate, "--crate-type", "lib",
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
@@ -3811,9 +3836,7 @@ def main():
         return test()
     rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
-    # A wrong version can need a longer search than the right one until the failed
-    # claim is found. A search that ends without an answer is still no refusal.
-    command = [str(verus / "verus"), "--rlimit", "50"]
+    command = [str(verus / "verus")]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
         if not 0 <= first < parts:
