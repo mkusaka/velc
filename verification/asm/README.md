@@ -668,9 +668,9 @@ For arbitrary argument registers and representable caller stacks, the
 straight-line queries compare each reachable GP and vector-save slot with
 its ABI register, and compare the initial offsets, first overflow pointer
 and cursor argument with the ABI. The x86-64 narrow scans' FP field (304)
-is unused by their pointer-only helpers; the hash pins it, not the ABI query.
-The SysV entry stack is 8 mod 16 and the first overflow word follows its
-return address; AAPCS64 starts aligned and
+is not the SysV `va_start` offset and their pointer-only helper does not
+read it; only the hash pins it. The SysV entry stack is 8 mod 16 and the
+first overflow word follows the return address. AAPCS64 starts aligned and
 uses the incoming SP for overflow. The only adapter writes are within the
 216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
 The SMT frame queries check the restoration of SP and, on Arm, the saved

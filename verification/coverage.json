@@ -9588,7 +9588,21 @@
   },
   {
     "symbols": [
-      "textdomain",
+      "textdomain"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "textdomain::textdomain",
+      "textdomain::put_back",
+      "text::domain::DomainGate::take",
+      "text::domain::DomainGate::put"
+    ],
+    "property": "Checks the default-domain ticket out of the exact acquired slot, checks the copy length and returns the updated or unchanged ticket before each guard release.",
+    "trust": "The live linked gate and initially empty domain record, the raw allocation and copy, write-read coherence for the guarded load, and the C input string.",
+    "remaining": "The catalog bindings and concurrent raw reads through the returned string are not proved by this ticket."
+  },
+  {
+    "symbols": [
       "bindtextdomain",
       "bind_textdomain_codeset"
     ],

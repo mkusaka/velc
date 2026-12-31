@@ -150,14 +150,15 @@ def query(arch, code, named, narrow, clause=None):
     check('cursor argument', bv(arg), bv(X86_ARGS[named] if x else named))
     check('cursor alignment', bv(ap % 8), bv(0))
     if x:
-        gp, vf, base = number(ap, 4), number(ap+4, 4), pointer(ap+16)
+        gp, base = number(ap, 4), pointer(ap+16)
         value('overflow pointer', ap+8, 8, '(bvadd sp (_ bv8 64))')
         check('GP offset', bv(gp), bv(named*8))
         spills = [(-8, 8, 'call-return'), *stores]
         for i, r in enumerate(X86_ARGS[named:]):
             value('GP spill', base+gp+8*i, 8, f'r{r}')
-        # Narrow scanf ignores the FP offset, so the hash alone pins it.
+        # The narrow scan helper ignores the shipped 304 field; only the hash pins it.
         if not narrow:
+            vf = number(ap+4, 4)
             check('FP offset', bv(vf), bv(48))
             for i in range(8):
                 value('vector spill', base+vf+16*i, 16, f'v{i}')
