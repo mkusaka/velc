@@ -31,9 +31,10 @@ Kani gives nothing to safety and termination here.
 `partly` means that some verified function takes part. Tests, also those on
 every argument, property tests and fuzzing count for nothing here.
 
-The calls come from the source by name, too many rather than too few, and
-between units by symbol. A method counts for every type that has one of this name,
-so some functions seem to call each other in a circle that do not.
+The calls come from the executable source by name, too many rather than too few,
+and between units by symbol. Parsed proof text supplies no calls. Known inherent
+methods use their stated receiver type; unresolved methods still count for every
+possible type with that name, so some apparent cycles are not real.
 Where nothing is found that could go on for ever, the instructions of the objects must have no
 system call and no call of a pointer either. What a symbol is comes from docs/porting/entries.tsv,
 which entries.py makes from the built libraries. That the proofs pass is the
@@ -86,6 +87,13 @@ LIBRARIES = {"core", "alloc", "std", "vstd", "usize", "isize", "f32", "f64", "f1
 # Words before a bracket that call nothing, also of proofs.
 NO_CALLS = set("let in if for match return while loop by ghost tracked old final assert assume requires ensures".split())
 AGAIN = re.compile(r"(?<![.\w])\d+b\b|\brep[a-z]*\b")
+# The scan of a C string for its end is a loop, although it stands in core.
+SCAN = re.compile(r"\bCStr::from_ptr\b")
+# Not the end of a range: `..f(x)` calls a function.
+METHOD = re.compile(r"(?<!\.)\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(")
+PATH_AT_END = re.compile(r"(?<![\w.:])((?:\w+::)*\w+)\s*$")
+FIELD_AT_END = re.compile(r"(?<![\w.:])(\w+(?:\.\w+)*)\s*$")
+NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
 
 
 def named(texts, limit=3):
@@ -175,6 +183,11 @@ class Unit:
         source = everything.source
         self.files = sorted(p for p in source.names.members[name] if arch in source.shipped(p).get(name, ()))
         by_name, self.made = source.index(self.files)
+        self.types = collections.defaultdict(list)
+        for path in self.files:
+            for type_name, fields in source.facts[path]["named_types"]:
+                counts = collections.Counter(field for field, _ in fields)
+                self.types[type_name].append({field: ty for field, ty in fields if counts[field] == 1})
 
         def there(key):
             f = source.facts[key[0]]["functions"][key[1]]
@@ -213,10 +226,15 @@ class Unit:
         """Functions of the unit, and names of functions of others, that this function may call."""
         if key not in self.edges:
             source, (path, index) = self.all.source, key
-            text = on(self.all.body(key), self.arch)
-            # An operator, or the end of a scope, needs a value of its type, which somebody has to name.
-            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", text) and (k[0] == path or source.named(path, k[0], kind, text))}
+            text = on(self.all.body(key, whole=False, executable=True), self.arch)
+            # A value's operator or destructor can be implicit, including for a parameter.
+            type_text = text + " " + " ".join(self.all.function(key)["types"])
+            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", type_text) and (k[0] == path or source.named(path, k[0], kind, type_text))}
             macros = " ".join(self.expansions(key))
+            calls = collections.defaultdict(list)
+            for m in METHOD.finditer(text):
+                calls[m[1]].append(m.start())
+            macro_methods = {m[1] for m in METHOD.finditer(macros)}
             used = self.all.used(key, macros, self.arch)
             given = set()
             whole = source.facts[path]["functions"][index]["path"]
@@ -233,7 +251,16 @@ class Unit:
             for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
                 short = re.split(r"\.|::", word)[-1]
                 if ("." if word.startswith(".") else "") + short in used:
-                    found.update(source.meant(self.by_name, path, word) or (self.macro.get(short, ()) if short in given or re.search(rf"(?<!\.)\b{short}\s*\(", text) else ()))
+                    choices = source.meant(self.by_name, path, word)
+                    if "::" in word:
+                        choices = self.qualified_choices(path, word, choices)
+                    elif not word.startswith(".") and any(k[0] == path and self.all.function(k)["path"] == word for k in choices):
+                        # A bare local name with a free definition cannot call an inherent method.
+                        choices = [k for k in choices if not self.types.get(self.all.function(k)["path"].rpartition("::")[0])]
+                    if word.startswith(".") and choices and short not in macro_methods:
+                        found.update(self.method_choices(key, text, short, choices, calls[short]))
+                    else:
+                        found.update(choices or (self.macro.get(short, ()) if short in given or re.search(rf"(?<!\.)\b{short}\s*\(", text) else ()))
             # `self.field.f()` in a method `f` is of the type of the field, which is not its own type.
             f = self.all.function(key)
             others = re.sub(rf"\bself\.\w+\.{f['name']}\(", "", text)
@@ -245,7 +272,7 @@ class Unit:
                     and all(module and module not in here for module in said):
                 found.discard(key)
             # A path that leads nowhere may be any function of this name, unless it is one of a library.
-            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", on(self.all.body(key, whole=False), self.arch) + macros):
+            for path_, short in re.findall(r"((?:\w+::)+)(\w+)\s*(?:::<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text + macros):
                 parts = path_.split("::")[:-1]
                 roots = {parts[0], *(full.split("::")[0] for alias, full in source.facts[path]["imports"] if alias == parts[0])}
                 if short in self.by_name and not roots & LIBRARIES and not source.meant(self.by_name, path, f"{parts[-1]}::{short}"):
@@ -256,9 +283,70 @@ class Unit:
             self.edges[key] = [*sorted(found), *sorted(word for word in far if not source.meant(self.by_name, path, word))]
         return self.edges[key]
 
+    def qualified_choices(self, path, word, choices):
+        """A call in a known module is not an associated function of an arbitrary type in it."""
+        module, _, name = word.rpartition("::")
+        if not choices or self.types.get(module):
+            return choices
+        source = self.all.source
+        imports = {target.split("::")[-1] for alias, target in source.facts[path]["imports"] if alias == module}
+        if len(imports) != 1 or any(self.types.get(home) for home in imports):
+            return choices
+        known = {q for q, _ in choices if pathlib.PurePath(q).stem in imports}
+        free = [k for k in choices if k[0] in known and self.all.function(k)["path"] == name]
+        return free if len(known) == 1 and len(free) == 1 else choices
+
+    def method_choices(self, key, text, name, choices, sites):
+        """Narrow only calls with a stated receiver type and an identifiable inherent method.
+
+        Every call site must resolve. Local inference, traits, macro expansions and
+        ambiguous names fall back to the same wide set as before.
+        """
+        function = self.all.function(key)
+        params = dict(function["parameters"])
+        if "self" in function["types"]:
+            params["self"] = function["path"].split("::")[-2]
+        narrowed = set()
+        for site in sites:
+            prefix = text[:site].rstrip()
+            ty = None
+            if word := FIELD_AT_END.search(prefix):
+                param, *fields = word[1].split(".")
+                if param in params and not re.search(rf"\b(?:let|for|match)\b[^;{{}}]*\b{param}\b|\|[^|\n]*\b{param}\b[^|\n]*\||\b{param}\b[^;{{}}]*=>", prefix):
+                    ty = params[param]
+                    for field in fields:
+                        owner = self.type_owner(ty)
+                        ty = self.types[owner][0].get(field) if owner else None
+            elif prefix.endswith(")"):
+                depth = 0
+                for i in range(len(prefix) - 1, -1, -1):
+                    depth += (prefix[i] == ")") - (prefix[i] == "(")
+                    if depth == 0:
+                        if word := PATH_AT_END.search(prefix[:i]):
+                            callee = word[1]
+                            targets = self.all.source.meant(self.by_name, key[0], callee)
+                            if len(targets) == 1 and callee not in params and not re.search(rf"\blet\b[^;{{}}]*\b{callee}\b", prefix[:word.start()]):
+                                ty = self.all.function(targets[0])["types"][-1]
+                        break
+            if not ty:
+                return choices
+            if name in {"addr", "with_addr"} and re.match(r"\*\s*(?:const|mut)\b", ty):
+                continue  # Inherent operations of Rust raw pointers, not package methods.
+            owner = self.type_owner(ty)
+            exact = {k for k in choices if self.all.function(k)["path"].split("::")[-2:-1] == [owner]}
+            if not exact:
+                return choices
+            narrowed |= exact
+        return narrowed if sites else choices
+
+    def type_owner(self, ty):
+        if (nominal := NOMINAL.fullmatch(ty or "")) and len(self.types[owner := nominal[1].split("::")[-1].strip()]) == 1:
+            return owner
+        return None
+
     def expansions(self, key):
         """What the macros of this unit that a function uses put there, and the functions that only a macro has."""
-        todo, seen = [self.all.body(key)], {}
+        todo, seen = [self.all.body(key, whole=False, executable=True)], {}
         while todo:
             text = todo.pop()
             for name in re.findall(r"(?<!\.)\b(\w+)\s*\(", text):
@@ -334,9 +422,10 @@ class Everything:
             self.units[name, arch] = Unit(self, name, arch)
         return self.units[name, arch]
 
-    def body(self, key, whole=True):
+    def body(self, key, whole=True, executable=False):
         """The text of a function without comments, or of its block."""
-        if (key, whole) not in self.bodies:
+        cache_key = key, whole, executable
+        if cache_key not in self.bodies:
             row, column, first, left, last, right = self.function(key)["place"]
             lines = self.lines[key[0]]
             if first == 0:
@@ -344,9 +433,17 @@ class Everything:
             else:
                 row, column = (row, column) if whole else (first, left)
                 part = [*lines[row - 1:last - 1], lines[last - 1][:right]]
+                if executable:
+                    for top, start, bottom, end in self.function(key)["erased"]:
+                        if (top, start) >= (row, column) and (bottom, end) <= (last, right) and (top, start) < (bottom, end):
+                            for line in range(top, bottom + 1):
+                                i = line - row
+                                lo = start if line == top else 0
+                                hi = end if line == bottom else len(part[i])
+                                part[i] = part[i][:lo] + " " * (hi - lo) + part[i][hi:]
                 text = "\n".join([part[0][column:], *part[1:]])
-            self.bodies[key, whole] = contracts.plain_text(text)
-        return self.bodies[key, whole]
+            self.bodies[cache_key] = contracts.plain_text(text)
+        return self.bodies[cache_key]
 
     def uses_text(self, path, macro):
         paths = {path}
@@ -404,8 +501,10 @@ class Everything:
     def used(self, key, more, arch):
         """The names that are called in a function, or stand where a value does: `f(`, `.f(`, `g(f)`, `[f, h]`."""
         def names(text):
-            return {dot + name for dot, name in re.findall(r"(\.?)\b([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)}
-        text = on(self.body(key, whole=False), arch)
+            calls = METHOD.findall(text)
+            values = re.findall(r"(?<![\w$])(?<!(?<!\.)\.)([A-Za-z_$]\w*)\s*(?:::\s*<[^()]*?>\s*)?(?=[(,);\]}]|as\b)", text)
+            return set(values) | {"." + name for name in calls}
+        text = on(self.body(key, whole=False, executable=True), arch)
         # A variable is no function: a name that is never called and that `let` introduces before any other use.
         own = {m[1] for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)\b([^;]*)", text)
                if not re.search(rf"\b{m[1]}\b", text[:m.start()] + m[2]) and not re.search(rf"\b{m[1]}\s*(?:::|\()", text)}
@@ -557,6 +656,8 @@ class Everything:
             if self.pointers(node[0], key):
                 callback.add(f["path"])
             if not self.verified(key) and {"loop", "while", "for"} & set(f["mentions"]) and LOOP.search(self.body(key)):
+                loops.add(f["path"])
+            if not self.verified(key) and SCAN.search(self.body(key)):
                 loops.add(f["path"])
             for row in self.rows[key]:
                 if arch not in row["_arches"]:
@@ -739,10 +840,71 @@ def summary(rows):
     return "\n".join(lines) + "\n"
 
 
+def wrong_calls(rows, path, source):
+    """The resolver must not erase executable calls along with proof text."""
+    example = r'''
+fn attribution_ghost_only() {}
+fn attribution_in_both() {}
+fn attribution_arm() {}
+#[inline(always)]
+fn attribution_inline() { attribution_in_both(); }
+trait AttributionCall { fn attribution_method(&self); }
+struct AttributionReceiver;
+impl AttributionCall for AttributionReceiver { fn attribution_method(&self) {} }
+impl AttributionReceiver { fn attribution_in_both(&self) {} }
+fn attribution_indirect(indirect: fn()) { indirect(); }
+fn attribution_dynamic(receiver: &dyn AttributionCall) { receiver.attribution_method(); }
+struct AttributionOther;
+impl AttributionOther { fn attribution_in_both(&self) {} }
+fn attribution_known(known: &AttributionReceiver) { known.attribution_in_both(); }
+fn attribution_mixed(known: &AttributionReceiver) {
+    let other = AttributionOther;
+    known.attribution_in_both();
+    other.attribution_in_both();
+}
+fn attribution_end(end: usize) -> usize { end }
+fn attribution_range(n: usize) { for _ in 0..attribution_end(n) {} }
+verus! {
+    fn attribution_test() {
+        proof { attribution_ghost_only(); attribution_in_both(); }
+        attribution_in_both();
+        attribution_inline();
+        #[cfg(target_arch = "aarch64")]
+        attribution_arm();
+    }
+}
+'''
+    after = Everything(rows, changed={path: source + example})
+    for arch in ledger.ARCHES:
+        unit = after.unit("core", arch)
+
+        def key(name):
+            found, = (k for k in unit.by_name[name] if k[0] == path)
+            return found
+
+        def calls(name):
+            return {after.function(k)["path"] if not isinstance(k, str) else k for k in unit.calls(key(name))}
+
+        expected = {"attribution_in_both", "attribution_inline"}
+        if arch == "aarch64":
+            expected.add("attribution_arm")
+        if calls("attribution_test") != expected or calls("attribution_inline") != {"attribution_in_both"}:
+            raise SystemExit(f"--test: ghost erasure lost or added a direct, inlined or cfg call on {arch}")
+        if "indirect" not in after.pointers(unit, key("attribution_indirect")) or not any(
+                name.endswith("::attribution_method") and "AttributionReceiver" in name for name in calls("attribution_dynamic")):
+            raise SystemExit(f"--test: indirect dispatch lost on {arch}")
+        one, other = "AttributionReceiver::attribution_in_both", "AttributionOther::attribution_in_both"
+        if calls("attribution_known") != {one} or not {one, other} <= calls("attribution_mixed"):
+            raise SystemExit(f"--test: a receiver without a stated type should keep every candidate on {arch}")
+        if "attribution_end" not in calls("attribution_range"):
+            raise SystemExit(f"--test: the call at the end of a range is lost on {arch}")
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
     source, doc = (ROOT / integer).read_text(), (ROOT / ASSUMPTIONS).read_text()
+    wrong_calls(rows, integer, source)
 
     def edit(right, bad):
         if source.count(right) != 1:
@@ -754,7 +916,7 @@ def wrong():
         return kind(everything.verdicts(name, arch)[at])
     right = Everything(rows)
     for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
-                           ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY),
+                           ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY), ("getlogin_r", 3, PARTLY),
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
         if kind(got := right.verdicts(name, "aarch64")[at]) != want:
             raise SystemExit(f"--test: {name} should be {want}, not {got}")
