@@ -426,10 +426,12 @@ jobs:
           run=$(mktemp -d "$WORK/run.XXXXXXXX")
           echo "RUN_DIR=$run" >>"$GITHUB_ENV"
           tar -x -C "$run" -f "$RUNNER_TEMP/library.tar.zst"
-      - name: Check binary64 kernel roundoff with Gappa
+      - name: Check binary64 kernel roundoff and analytic error
         if: matrix.name == 'numbers'
         timeout-minutes: 1
-        run: python3 verification/real-math/kernel-roundoff.py --out "$RUN_DIR/log/gappa"
+        run: |
+          python3 verification/real-math/kernel-roundoff.py --cosh-input --out "$RUN_DIR/log/gappa"
+          python3 verification/real-math/lanczos-real.py
       - name: Prove or compare with musl
         run: MUTANTS=${{ matrix.part }} tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$(cat "$WORK/verus.path")" ${{ matrix.groups }}
       - name: Check emitted machine code
