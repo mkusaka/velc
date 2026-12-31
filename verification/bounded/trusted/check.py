@@ -20,6 +20,7 @@ import mem_probe
 import mem_scalar
 import mem_wide
 import owners
+import stdio_vectors
 
 # Each row binds the complete clauses to the generated Rust assertion. An
 # edit to either clause needs a fresh review of the fixture and projection.
@@ -120,7 +121,7 @@ ROWS = {
         "            (#[trigger] final(target).at[a]).opt_value()\n"
         "                == MemContents::Init(source.at[a - to@.addr + from@.addr].value()),\n"
         "    opens_invariants none\n    no_unwind",
-        "to[i] == if (k..k + n).contains(&i) { from[j + i - k] } else { old[i] }",
+        "(to[i] == if (k..k + n).contains(&i) { from_before[j + i - k] } else { old[i] }) && from == from_before",
         "ptr::copy_nonoverlapping(from, to, n)", "ptr::copy_nonoverlapping(from, to, n.saturating_sub(1))"),
     ("velc-stdio", "buffer", "copy_within"): (
         BUFFER_COPY_REQUIRES + "        final(target).filled(to@.addr as int, to@.addr + n),\n"
@@ -143,7 +144,8 @@ ROWS = {
         "        bytes.filled(p@.addr as int, p@.addr + n),\n"
         "    ensures r@ == bytes.text(p@.addr as int, p@.addr + n),\n"
         "    opens_invariants none\n    no_unwind",
-        "r == &bytes[k..k + n]", "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
+        "r == &before[k..k + n] && bytes == before",
+        "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
     ("velc-stdio", "sink", "set_bytes"): (
         "requires holds(*old(cells),at,k+n),\n    ensures\n"
         "        holds(*final(cells),at,k+n),\n"
@@ -152,6 +154,22 @@ ROWS = {
         "    opens_invariants none\n    no_unwind",
         "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
         "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    ("velc-stdio", "sink", "whole"): (
+        "ensures\n        good(r.1@),r.1@.at==r.0,r.1@.cap==old(data).len(),r.1@.size==old(data).len(),r.1@.next==0,",
+        "r == base && data[i] == before[i]",
+        "data.as_mut_ptr()", "data.as_mut_ptr().wrapping_add(1)"),
+    ("velc-stdio", "sink", "broken"): (
+        "", "r == failed", "f.file().failed()", "!f.file().failed()"),
+    ("velc-stdio", "sink", "started"): (
+        "", "r == writing", "f.file().writes()", "!f.file().writes()"),
+    ("velc-stdio", "sink", "last_error"): (
+        "", "r == error", "*__errno_location()", "*__errno_location() ^ 1"),
+    ("velc-stdio", "reads", "buffer"): (
+        "ensures r@ == old(self)@, final(self)@ == final(r)@,\n        opens_invariants none\n        no_unwind",
+        "loan == before && changed == after", "unsafe { self.0.buffer() }",
+        "unsafe { let buf = self.0.buffer(); buf.unbuffered(); buf }"),
+    ("velc-stdio", "reads", "start"): (
+        "", "r && file.writes()", "streams::to_write(self.0)", "!streams::to_write(self.0)"),
     ("velc-stdio", "reads", "refuse"): (
         "ensures r == -1,", "r == -1", "streams::refuse(self.0, e)", "streams::refuse(self.0, e) + 1"),
     ("velc-base", "errno", "load"): (
@@ -168,6 +186,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **stdio_vectors.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -180,6 +199,8 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+# The whole() clause refers to its erased Places, not a concrete input pointer.
+WHOLE = ("velc-stdio", "sink", "whole")
 CLOBBER = {
     **owners.CLOBBER,
     **mem_scalar.CLOBBER,
@@ -188,6 +209,11 @@ CLOBBER = {
         "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::odd16(at, c.src.add(p)) }",
     ("velc-mem", "compare", "ymm_masks"):
         "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::ymm_same64(at, c.src.add(p)) }",
+    WHOLE: "{ if data.len() >= 2 { data.swap(0, 1); } data.as_mut_ptr() }",
+    ("velc-stdio", "buffer", "copy"):
+        "{ if n != 0 { from.cast_mut().write(from.read() ^ 1); } ptr::copy_nonoverlapping(from, to, n) }",
+    ("velc-stdio", "buffer", "lent"):
+        "{ if n != 0 { p.cast_mut().write(p.read() ^ 1); } slice::from_raw_parts(p, n) }",
 }
 MEM_SCALAR = set(mem_scalar.ROWS) | {("velc-mem", "lib", leaf) for leaf in ("remember", "remembered")}
 SPEC_HELPERS = {
@@ -203,6 +229,8 @@ SPEC_HELPERS = {
                           "9ccd4f853c86d34d5ff316fc2cd64ad053702934769d00aeb7db16c703031923"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
+    ("velc-stdio", "sink"): ("good", "426c133bacf3e69c5eff85dc4eb701a925b7baad938d8791d3fdf02c18faf658"),
     **owners.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
@@ -233,8 +261,8 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def property_name(contract):
-    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+def property_name(row, contract):
+    return "ensures" if row != WHOLE and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -246,7 +274,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(row, contract)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -300,7 +328,7 @@ def compare():
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
         if original[2]:
             start, end = original.span(2)
-            clause = "ensures" if property_name(expected) == "ensures" else "requires"
+            clause = "ensures" if re.search(r"\bensures\b", expected) else "requires"
             changed = text[:start] + expected.replace(clause, clause + " false,", 1) + text[end:]
         else:
             start = original.end() - 1
@@ -340,7 +368,7 @@ def model_probe(place, row, x86, wrong):
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} {property_name(contract)}"}
+    reasons = {f"{leaf} {property_name(row, contract)}"}
     if control == "clobber":
         bad = CLOBBER[row]
     if control == "uninit":

@@ -83,3 +83,6 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0067 Compare scalar wrappers with bytes from before the call](0067-kani-scalar-memory.md) | Adopted | Snapshots of both inputs as the oracle, and controls that change an input; on demand. |
 | 2026-12-31 | [0068 Check the wide comparison wrappers over staged ISA models](0068-kani-wide-masks.md) | Adopted | NEON, AVX2 and AVX-512 wrappers in Kani, and the models against native instructions on samples; on demand. |
 | 2026-12-31 | [0069 Check the CPU and aligned-byte probes](0069-kani-memory-probes.md) | Adopted | Aligned key and group probes, CPUID and XGETBV wrappers over models; the instructions stay premises; on demand. |
+| 2026-12-31 | [0070 Compare stdio leaves with bytes from before the call](0070-kani-stdio-oracles.md) | Adopted | Independent copies as the oracle for copy and lent, and two stream transitions; bounded objects. |
+| 2026-12-31 | [0071 Check what the vector calls of stdio forward](0071-kani-stdio-vectors.md) | Adopted | Pointers, lengths, order and replies of read and write vectors over modeled C calls; no kernel I/O. |
+| 2026-12-31 | [0072 Check four executable effects of the output sinks](0072-kani-sink-views.md) | Adopted | Window, error flag, start and the errno slot as values; erased rights and TLS stay outside. |
