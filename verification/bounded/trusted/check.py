@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import mem_probe
 import mem_scalar
 import mem_wide
 import owners
@@ -106,6 +107,7 @@ ROWS = {
         "unsafe { let (lo, hi) = raw::ymm_same64(c.dst.add(p), c.src.add(p)); (hi, lo) }"),
     **mem_scalar.ROWS,
     **mem_wide.ROWS,
+    **mem_probe.ROWS,
     ("velc-mem", "lib", "remembered"): (
         "ensures r == 255 || (r <= 2 && supported(r))", "r == 255 || (r <= 2 && r <= maximum)",
         "raw::LEVEL.load(core::sync::atomic::Ordering::Relaxed)",
@@ -187,17 +189,18 @@ CLOBBER = {
     ("velc-mem", "compare", "ymm_masks"):
         "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::ymm_same64(at, c.src.add(p)) }",
 }
-MEM_SCALAR = {row for row in ROWS if row in mem_scalar.ROWS or row[:2] == ("velc-mem", "lib")}
+MEM_SCALAR = set(mem_scalar.ROWS) | {("velc-mem", "lib", leaf) for leaf in ("remember", "remembered")}
 SPEC_HELPERS = {
     ("velc-base", "caller"): ("width place holds valued aligned within ends all rest lendable",
                               "5c8a0b73ce0e49ad31229276df769b1a0110cb72809e966bb9fb8e45efc4e6ab"),
     ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
     ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
     ("velc-base", "errno"): ("at", "d1f8757d7a6274683da92f9f2c1c64cc3462f66d0e7e5ae64a5aba18d1266ab2"),
-    ("velc-mem", "compare"): ("eq odd_bits", "c87941d885113959a584c919d0007a83c9f136911065603572ec98b69589d7dd"),
+    ("velc-mem", "compare"): ("eq odd_bits absent hit", "5e5a85fad06cb106900bbdcf738dfd3182835fbc421e106015738fbfd4d0bd28"),
     ("velc-ffi", "lanes"): ("byte_mark", "99e3377c9c90182a25968d14276e8be7ffb36855748aeaba90d57c15e5069975"),
-    ("velc-mem", "lib"): ("compares reads image d s supported avx2 avx512 processor",
-                          "acfa3b756c68d1a75accedcf77e5f100e6365caa62ffd70e04d1cdf203578345"),
+    ("velc-ffi", "lanes_x86_64"): ("byte_mark", "c37048a2e8f110a62d3e5498110b4f4a148528524a1e2350e8e1108692ea124c"),
+    ("velc-mem", "lib"): ("compares reads image d s supported avx2 avx512 processor readable",
+                          "9ccd4f853c86d34d5ff316fc2cd64ad053702934769d00aeb7db16c703031923"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     **owners.HELPERS,
@@ -264,7 +267,7 @@ def spec_digest(text, names):
 
 
 def raw_mask(text, leaf, digest):
-    bodies = re.findall(rf"(?ms)^pub\(super\) unsafe fn {leaf}\(.*?^\}}", text)
+    bodies = re.findall(rf"(?ms)^pub\([^\n)]+\) (?:unsafe )?fn {leaf}\b[^{{\n]*\{{.*?^\}}", text)
     if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
         raise SystemExit(f"{leaf}: assembly model needs review")
     return bodies[0]
@@ -284,6 +287,8 @@ def compare():
             raw_mask(text, leaf, digest)
     for module in mem_scalar.RAW_SHA:
         mem_scalar.raw_parts(source(bounded.ROOT, "velc-mem", module).read_text(), module)
+    for (unit, module, leaf), digest in mem_probe.RAW_SHA.items():
+        raw_mask(source(bounded.ROOT, unit, module).read_text(), leaf, digest)
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
@@ -310,6 +315,28 @@ def compare():
     instrument(*CSTR[:2], CSTR_FIXTURE.read_text(), native=True)
 
 
+def model_probe(place, row, x86, wrong):
+    flip = " ^ 1" if wrong else ""
+    if row[1] == "lib":
+        leaf, args = ("cpuid", "leaf") if row[2] == "identify" else ("xcr0", "")
+        target = ("velc-mem", "raw", leaf)
+        call = f"super::trusted::probe_model::{leaf}({args})"
+        body = f"{{ let (a, b, c) = {call}; (a ^ 1, b ^ 1, c ^ 1) }}" if wrong and leaf == "cpuid" else f"{{ {call}{flip} }}"
+    elif x86:
+        target = ("velc-ffi", "lanes_x86_64", "key_mask")
+        body = f"{{ unsafe {{ probe_model::marks::<1, ZERO>(p, key){flip} }} }}"
+    else:
+        target = ("velc-mem", "raw_aarch64", "equal_mask16")
+        body = f"{{ unsafe {{ probe_model::marks::<4, false>(block, key){flip} }} }}"
+    file = source(place, *target[:2])
+    text = file.read_text()
+    original = raw_mask(text, target[2], mem_probe.RAW_SHA[target])
+    text = text.replace(original, original.partition("{")[0] + body)
+    if row[1] != "lib":
+        text += '\n#[path = "../../../verification/bounded/trusted/probe_model.rs"]\nmod probe_model;\n'
+    file.write_text(text)
+
+
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
@@ -330,7 +357,7 @@ def run(row, control, kani, vstd, out):
     copied = place / trial.relative_to(bounded.ROOT)
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if control and not (control == "wrong" and row in mem_scalar.ROWS):
+    if control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS):
         start = declaration(data, row).end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
@@ -341,7 +368,9 @@ def run(row, control, kani, vstd, out):
         raw = source(place, unit, "raw" if x86 else "raw_aarch64")
         # Kani rejects InlineAsm before applying stubs. Replace only the
         # digest-checked assembly callees in the staged source.
-        if row in mem_scalar.ROWS:
+        if row in mem_probe.ROWS:
+            model_probe(place, row, x86, control == "model-wrong")
+        elif row in mem_scalar.ROWS:
             raw.write_text(mem_scalar.model(raw.read_text(), raw.stem, leaf if control == "wrong" else None))
         elif module == "compare":
             wide = row in mem_wide.ROWS
@@ -423,7 +452,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=(*SUITES, "mem-scalar", "mem-wide"), default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "mem-scalar", "mem-wide", "mem-probes"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -448,11 +477,14 @@ def main():
             rows = [row for row in ROWS if row in MEM_SCALAR and (x86 or row in mem_scalar.ROWS)]
         elif args.suite == "mem-wide":
             rows = [row for row in mem_wide.ROWS if mem_wide.ARCH.get(row[2], arch) == arch]
+        elif args.suite == "mem-probes":
+            rows = [row for row in mem_probe.ROWS if row[2] == "key_marks" or (row[1] == "lib") == x86]
         else:
-            rows = [row for row in ROWS if row not in MEM_SCALAR and row not in mem_wide.ROWS and row != CSTR
-                    and row[0] in SUITES[args.suite] and (row[0] != "velc-mem" or x86)]
+            rows = [row for row in ROWS if row not in MEM_SCALAR and row not in mem_wide.ROWS and row not in mem_probe.ROWS
+                    and row != CSTR and row[0] in SUITES[args.suite] and (row[0] != "velc-mem" or x86)]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
+        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]

@@ -145,3 +145,38 @@ fn check_equal_group() {
     let r = unsafe { equal_group(&c, p, isa) };
     ensures!(equal_group);
 }
+
+#[repr(align(16))]
+struct Aligned([u8; 16]);
+
+#[kani::proof]
+#[kani::unwind(17)]
+fn check_key_marks() {
+    let before: [u8; 16] = kani::any();
+    let mut data = Aligned(before);
+    let head = kani::any_where(|i: &usize| *i < 16);
+    let p = kani::any_where(|i: &usize| *i < 16 - head);
+    let left = head + p;
+    let j = kani::any_where(|i: &usize| *i < 16);
+    let frame = kani::any_where(|i: &usize| *i < 16);
+    let byte = kani::any();
+    let bits = if cfg!(target_arch = "aarch64") { 4 } else { 1 };
+    let src = unsafe { data.0.as_mut_ptr().add(head) };
+    let c = unsafe { super::super::lent(core::ptr::null_mut(), src, 16 - head) };
+    let mask = unsafe { key_marks(&c, p, left, byte) };
+    ensures!(key_marks);
+}
+
+#[cfg(target_arch = "aarch64")]
+#[kani::proof]
+#[kani::unwind(17)]
+fn check_group_absent() {
+    let before: [u8; 18] = kani::any();
+    let mut data = before;
+    let p = kani::any_where(|i: &usize| *i <= 2);
+    let frame = kani::any_where(|i: &usize| *i < data.len());
+    let byte = kani::any();
+    let c = unsafe { super::super::lent(core::ptr::null_mut(), data.as_mut_ptr(), data.len()) };
+    let r = unsafe { group_absent(&c, p, byte) };
+    ensures!(group_absent);
+}

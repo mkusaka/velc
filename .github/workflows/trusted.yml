@@ -8,7 +8,7 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, owners, mem-scalar, mem-wide]
+        options: [core, stdio, owners, mem-scalar, mem-wide, mem-probes]
         default: core
 # A work branch ending in -stdio runs stdio. The other sweeps are dispatch-only.
 permissions:
