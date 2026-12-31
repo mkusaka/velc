@@ -8,7 +8,7 @@ on:
       suite:
         description: Trusted leaves to check
         type: choice
-        options: [core, stdio, owners, mem-scalar, mem-wide, mem-probes]
+        options: [core, stdio, owners, mem-scalar, mem-wide, mem-probes, alloc-mapping]
         default: core
 # Work branch suffixes -stdio and -owners select their suite. The mem-* sweeps are dispatch-only.
 permissions:

@@ -15,6 +15,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
+import alloc_mapping
 import bounded
 import mem_probe
 import mem_scalar
@@ -168,6 +169,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **alloc_mapping.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -204,6 +206,9 @@ SPEC_HELPERS = {
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     **owners.HELPERS,
+    ("velc-alloc", "memory"): ("provenance has byte whole zero sound is base len", "37fe58f29e73d789fa60284639cf6afefc27e02c8dbf747f9850b40af2565d77"),
+    ("velc-alloc", "block"): ("valid header capacity start byte", "bbc8888307f5bf425928e5737a7f2dff5d33e86165d7c88efb6c7cf844e6e3da"),
+    ("velc-alloc", "pool"): ("serves", "9c673ab38452954b8efbc9a0c63537f2f4c55abd26caf5e44092eaaebebc2909"),
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
           "owners": ("velc-search", "velc-alloc", "velc-lock")}
@@ -233,8 +238,8 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def property_name(contract):
-    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+def property_name(contract, row):
+    return "ensures" if row not in alloc_mapping.ROWS and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -246,7 +251,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract, row)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -298,9 +303,11 @@ def compare():
             raise SystemExit(f"{unit}: expected exactly one suite")
         if not original or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
+        if row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES:
+            alloc_mapping.stage(bounded.closed(text, original.end() - 1), leaf)
         if original[2]:
             start, end = original.span(2)
-            clause = "ensures" if property_name(expected) == "ensures" else "requires"
+            clause = "ensures" if re.search(r"\bensures\b", expected) else "requires"
             changed = text[:start] + expected.replace(clause, clause + " false,", 1) + text[end:]
         else:
             start = original.end() - 1
@@ -340,7 +347,7 @@ def model_probe(place, row, x86, wrong):
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} {property_name(contract)}"}
+    reasons = {f"{leaf} {property_name(contract, row)}"}
     if control == "clobber":
         bad = CLOBBER[row]
     if control == "uninit":
@@ -357,10 +364,18 @@ def run(row, control, kani, vstd, out):
     copied = place / trial.relative_to(bounded.ROOT)
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS):
+    body_control = control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS)
+    stage_mapping = row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES
+    if body_control or stage_mapping:
         start = declaration(data, row).end() - 1
         body = bounded.closed(data, start)
-        data = data[:start] + body.replace(old, bad) + data[start + len(body):]
+        staged = alloc_mapping.stage(body, leaf, control == "model-wrong") if stage_mapping else body
+        if body_control:
+            staged = staged.replace(old, bad)
+        data = data[:start] + staged + data[start + len(body):]
+    if unit == "velc-alloc":
+        with source(place, unit, "lib").open("a") as root:
+            root.write('\n#[path = "../../../verification/bounded/trusted/alloc_model.rs"]\nmod alloc_model;\n')
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
     scope = module
     if unit == "velc-mem":
@@ -452,7 +467,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=(*SUITES, "mem-scalar", "mem-wide", "mem-probes"), default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "mem-scalar", "mem-wide", "mem-probes", "alloc-mapping"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -479,12 +494,16 @@ def main():
             rows = [row for row in mem_wide.ROWS if mem_wide.ARCH.get(row[2], arch) == arch]
         elif args.suite == "mem-probes":
             rows = [row for row in mem_probe.ROWS if row[2] == "key_marks" or (row[1] == "lib") == x86]
+        elif args.suite == "alloc-mapping":
+            rows = list(alloc_mapping.ROWS)
         else:
             rows = [row for row in ROWS if row not in MEM_SCALAR and row not in mem_wide.ROWS and row not in mem_probe.ROWS
-                    and row != CSTR and row[0] in SUITES[args.suite] and (row[0] != "velc-mem" or x86)]
+                    and row not in alloc_mapping.ROWS and row != CSTR and row[0] in SUITES[args.suite]
+                    and (row[0] != "velc-mem" or x86)]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
-        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS]
+        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS
+                   or (row in alloc_mapping.ROWS and row[2] in alloc_mapping.SITES)]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]
