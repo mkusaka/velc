@@ -120,7 +120,7 @@ SHUTTLE_WRONG = [
      "assertion: lost condition error"),
     (WAIT, "let relock = mutex_lock(unsafe { &*m }, false, ptr::null(), comer);", "let relock = 0;", ["interrupt8"],
      "assertion: condition returned without its mutex"),
-    (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "", ["rounds6"], "deadlock! blocked tasks:"),
+    (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "let _ = op;", ["rounds6"], "deadlock! blocked tasks:"),
     (LOCK, "self.release(Key(Tracked::assume_new()));", "", ["fork8"], "assertion: child lock was not reopened"),
     next(row for row in ROWS if "retire2" in row[3]),
 ]
