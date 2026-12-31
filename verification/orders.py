@@ -193,7 +193,7 @@ fn futex(a: &AtomicI32, _: usize, value: i32) { crate::kernel::wait_signed(a, va
 fn wake(a: *const AtomicI32) { crate::kernel::wake(a.addr(), 1); }
 pub fn new() -> Lock { Lock::new() }
 #[cfg(feature = "shuttle")]
-pub fn fork_copy(a: &Lock) -> Lock { Lock(AtomicI32::new(a.0.load(Ordering::Relaxed)), Ghost(None)) }
+pub fn fork_copy(a: &Lock) -> Lock { Lock(AtomicI32::new(a.0.load(Ordering::Relaxed)), Ghost::assume_new()) }
 pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
     let key = a.acquire();
     inside();
