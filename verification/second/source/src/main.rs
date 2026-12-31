@@ -24,7 +24,7 @@ fn render_item(source: &str, item: Item, verus: bool, prusti: bool) -> Result<St
     match item {
         Item::Fn(fun) => render(source, fun, verus, prusti),
         Item::Const(ref c)
-            if c.attrs.is_empty()
+            if c.attrs.iter().all(|a| a.path().is_ident("doc"))
                 && c.ensures.is_none()
                 && matches!(c.mode, verus_syn::FnMode::Default) =>
         {

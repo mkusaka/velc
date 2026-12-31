@@ -15,6 +15,7 @@ files = {
     },
     'catalogue': dict.fromkeys(('room', 'word', 'records', 'bound', 'find', 'nul'), 'cat/standalone'),
     'tzif': dict.fromkeys(('capacity', 'r_guard', 'read_be'), 'timezone/tzif'),
+    'tz-number': dict.fromkeys(('digit', 'TEXT', 'number'), 'timezone/standalone'),
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -56,6 +57,13 @@ loops = {
         r'(while i<b.len\(\)\s*\{)',
         'start <= i && i < b.len()',
         'forall(|j: usize| start <= j && j < i && j < b.len() ==> b[j] != 0)',
+    ),
+    'number': (
+        r'(while j<s.len\(\) && digit\(s\[j\]\)\s*\{)',
+        'i <= j && j < s.len()',
+        "b'0' <= s[j] && s[j] <= b'9'",
+        "forall(|k: usize| i <= k && k < j && k < s.len() ==> b'0' <= s[k] && s[k] <= b'9')",
+        'n == residue(s, i, j)',
     ),
     'read_be': (
         r'(while i<word.len\(\)\s*\{)',
@@ -119,6 +127,7 @@ old, new = {
     'regex-count': ('at += 1;', 'at += 2;'),
     'catalogue': ('i+=1;', 'i+=2;'),
     'tzif': ('acc=acc*256', 'acc=acc*255'),
+    'tz-number': ('j+=1;', 'j+=2;'),
 }[scope]
 if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')

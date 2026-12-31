@@ -1,0 +1,52 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+use core::ops::RangeInclusive;
+use prusti_contracts::{extern_spec, pure};
+
+// The standard library's inclusive range, including the empty case. The
+// cursor helpers only test newly constructed ranges, never iterated ones.
+#[extern_spec]
+impl RangeInclusive<u8> {
+    #[trusted]
+    #[pure]
+    fn start(&self) -> &u8;
+    #[trusted]
+    #[pure]
+    fn end(&self) -> &u8;
+    #[trusted]
+    #[pure]
+    fn is_empty(&self) -> bool;
+    #[trusted]
+    #[pure]
+    #[ensures(*result.start() == start && *result.end() == end && result.is_empty() == (start > end))]
+    fn new(start: u8, end: u8) -> Self;
+    #[trusted]
+    #[pure]
+    #[ensures(result == (!self.is_empty() && *self.start() <= *item && *item <= *self.end()))]
+    fn contains(&self, item: &u8) -> bool;
+}
+
+// Musl 1.2.6 __tz.c getint uses unsigned decimal arithmetic of width 32.
+// POSIX TZ describes decimal fields; wrapping is a compatibility choice for
+// overlong input, not an extension to the grammar of valid TZ strings.
+#[pure]
+#[prusti_contracts::requires(i <= j && j <= s.len())]
+#[prusti_contracts::ensures(result < 4294967296)]
+fn residue(s: &[u8], i: usize, j: usize) -> u64 {
+    if i == j { return 0; }
+    let c = s[j-1];
+    let digit = if c >= b'0' && c <= b'9' { (c-b'0') as u64 } else { 0 };
+    (10 * residue(s, i, j-1) + digit) % 4294967296
+}
+
+#[prusti_contracts::ensures(result == (b'0' <= b && b <= b'9'))]
+// shipped digit
+
+// shipped TEXT
+#[prusti_contracts::requires(i <= s.len() && s.len() <= TEXT)]
+#[prusti_contracts::ensures(i <= result.0 && result.0 <= s.len())]
+#[prusti_contracts::ensures(result.0 < s.len() ==> s[result.0] < b'0' || s[result.0] > b'9')]
+#[prusti_contracts::ensures(forall(|k: usize| i <= k && k < result.0 && k < s.len() ==> b'0' <= s[k] && s[k] <= b'9'))]
+#[prusti_contracts::ensures(result.1 == residue(s, i, result.0) as i64)]
+// shipped number

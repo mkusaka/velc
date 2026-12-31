@@ -38,7 +38,7 @@ case $scope in
         printf '%s\n' "$names_source" | sha256sum --check
         python3 stage-dns-fields.py "$exporter" "$tmp/checked.rs" traversal
         ;;
-    formats|readers|exponent|regex-count|catalogue|tzif|scanf-spec)
+    formats|readers|exponent|regex-count|catalogue|tzif|scanf-spec|tz-number)
         python3 stage-formats.py "$exporter" "$tmp/checked.rs" "$scope"
         ;;
     regex-digit)
@@ -158,6 +158,9 @@ case $scope in
         ;;
     scanf-spec)
         wrong scanf_plain_body "code=if code==b'S' {b's'} else {b'c'};" "code=if code==b'S' {b'c'} else {b's'};" '#[prusti_contracts::ensures(plain(old(f.peek()))'
+        ;;
+    tz-number)
+        wrong tz_number_body '(j,n as i64)' '(j,n as i64 + 1)' '#[prusti_contracts::ensures(result.1 == residue'
         ;;
     tzif)
         wrong tzif_word_spec 'result as u128 == network_word(b, offset, n)' 'result as u128 == network_word(b, offset, n) + 1' '#[prusti_contracts::ensures(result as u128 == network_word'

@@ -23,9 +23,10 @@ theorem packed_value (p : Pending) :
 -- wraps are inactive while the existing prefix is at most 24 bits.
 theorem push_value (v : U32) (c : U8) (h : c.val / 64 = 2) :
     push v c ⦃ r => v.val ≤ 16777215 → r.val = 64 * v.val + c.val % 64 ⦄ := by
-  simp only [push, lift, bind_tc_ok]
+  simp only [push, lift]
   step as ⟨d⟩
-  simp
+  have hsize : U32.size = 4294967296 := rfl
+  simp [hsize]
   omega
 
 #print axioms packed_marker
