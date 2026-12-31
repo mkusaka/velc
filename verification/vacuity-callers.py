@@ -23,7 +23,7 @@ from vacuity_caller_fixtures import ALIASED, NO_POST, catalog, dispositions, gap
 
 PIN = 'fb5279106582f89d3b3124a4650f55c31780443c'
 SOURCE_DEPS = {'velc-aio': ('velc-gate',), 'velc-mb': ('velc-ffi',),
-               'velc-stdio': ('velc-ffi', 'velc-string')}
+               'velc-stdio': ('velc-base', 'velc-ffi', 'velc-string')}
 CASES = {
     'wctype': {name: (', core::ptr::null_mut()' if name.startswith('__') else '')
                for name in ('wctype', 'wctrans', '__wctype_l', '__wctrans_l')},
