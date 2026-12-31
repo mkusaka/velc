@@ -124,8 +124,9 @@ macro_rules! word {
     };
 }
 word!(signed, AtomicI32, i32; R, R);
-// Keep the unsigned executable signature and its Tracked instantiations unchanged.
-word!(unsigned, AtomicU32, u32; super::super::Storage, #[cfg(verus_keep_ghost)]);
+// Verus keeps ghost stubs during code generation, but not ghost bodies.
+// Omit the new argument in both Verus and rustc code generation.
+word!(unsigned, AtomicU32, u32; super::super::Storage, #[cfg(verus_keep_ghost_body)]);
 
 verus! {
 

@@ -230,7 +230,7 @@ fn enter(rw: &RwLock, exclusive: bool, blocking: bool, until: *const Deadline, T
         let set;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            set = unsigned::exchange(word, observed, sleep, Ordering::AcqRel, Tracked(&mut c.word), #[cfg(verus_keep_ghost)] { Tracked(&mut transfer) });
+            set = unsigned::exchange(word, observed, sleep, Ordering::AcqRel, Tracked(&mut c.word), #[cfg(verus_keep_ghost_body)] { Tracked(&mut transfer) });
             proof {
                 if set is Ok {
                     mine = on_announce(&mut c, mine, inv.constant(), before);

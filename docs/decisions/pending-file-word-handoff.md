@@ -12,6 +12,9 @@ than introducing a second family of FILE atomics. Other callers of those
 contracts supply an empty transfer and discard the observation; this does
 not extend their proofs. The relaxed waiter-mark CAS touches an already
 held word, so it takes no slot. A terminal owner word is never acquired.
+Keep the original argument and result types in both code-generation passes:
+Verus retains ghost stubs there (`verus_keep_ghost`), so the added transfer
+argument and the proof-only tuple types use `verus_keep_ghost_body`.
 
 This checks only the owner word, not the contents of a FILE. Recursion uses
 the caller's existing ownership. A final manual C unlock needs the original
@@ -27,6 +30,7 @@ Revisit this mechanism if a path to a free word is added that is not
 initialization or a release of the slot. The successive-release litmus
 checks the same memory premise; the FILE proof controls individually
 weaken the two acquiring CASes and the release, and omit the deposit.
-The local Arm replay refused those four controls, double release, and a
-contended return with the wrong share (23.64 s, three jobs). It matched
-six affected objects byte for byte to `284315b9`.
+Also check double release and a contended return with the wrong share.
+The first code-generation trial emitted different `stdio.o` bytes despite
+keeping the executable operations unchanged. The added `Tracked` wrappers
+must be absent from the code-generation pass, not merely zero-sized.
