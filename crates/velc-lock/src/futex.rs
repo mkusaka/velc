@@ -171,12 +171,14 @@ macro_rules! kernel_calls {
 
         $crate::kernel_calls! { @wake $value; wake($at: $place => $id, $act, $n) if $given => $wake }
     };
-    (@wake $value:ident; wake($at:ident: $place:ty => $id:path, $act:ident, $n:ident) if $given:expr => $wake:block) => {
+    (@wake $value:ident; wake($at:ident: $place:ty => $id:path, $act:ident, $n:ident) if $given:expr => $wake:block
+     $(with ($right:ident: $witness:ty))?) => {
         verus! {
         #[verifier::external_body]
         #[verifier::atomic]
         #[inline(always)]
-        fn kernel_wake($at: $place, $act: usize, $n: $value, Tracked(line): Tracked<&mut Queue>)
+        fn kernel_wake($at: $place, $act: usize, $n: $value, Tracked(line): Tracked<&mut Queue>
+            $(, Tracked($right): Tracked<$witness>)?)
             requires
                 $id($at) == old(line)@.at, $act == old(line)@.flag + 1,
                 $n == 1 || $n == 0x7fffffff, $given,

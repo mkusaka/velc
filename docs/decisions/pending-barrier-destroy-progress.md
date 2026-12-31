@@ -39,6 +39,7 @@ The three barrier cases and five controls passed in 40 seconds
 ([x86-64](https://github.com/mkusaka/velc/actions/runs/52874254084));
 the [AArch64 replay](https://github.com/mkusaka/velc/actions/runs/52873193956) also passed. The preemption bounds are 4, 2 and 4 for `barrier2`, `barrier3` and `unmap2`.
 The atomic inventory retains both Acquire load sites (rustc and Verus).
+The pin must be a separate tracked argument: bundling it with the address changed AArch64's object ([52874566456](https://github.com/mkusaka/velc/actions/runs/52874566456)).
 
 ## Scope and comparison
 

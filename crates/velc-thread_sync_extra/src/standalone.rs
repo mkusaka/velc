@@ -95,19 +95,14 @@ mod leaving_futex {
     use super::*;
     use vm::guests::Guest;
 
-    type Name<'a> = (*const u32, Tracked<&'a Option<Guest>>);
-
     kernel_calls! {
         @wake u32;
-        wake(a: Name<'_> => leaving_name, op, n) if can_wake(a, op, n) => { rouse(a.0, op) }
+        wake(a: *const u32 => leaving_name, op, n) if n == 0x7fffffff && (op != 1 || pinned(pin)) => { rouse(a, op) }
+        with (pin: &Option<Guest>)
     }
 
     verus! {
-    spec fn leaving_name(a: Name<'_>) -> int { word_at(a.0 as usize) }
-
-    spec fn can_wake(a: Name<'_>, op: usize, n: u32) -> bool {
-        n == 0x7fffffff && (op != 1 || pinned(a.1@))
-    }
+    spec fn leaving_name(a: *const u32) -> int { word_at(a as usize) }
 
     pub(super) open spec fn pinned(pin: &Option<Guest>) -> bool {
         *pin is Some && (*pin)->0.id() == vm::names().guests
@@ -123,7 +118,7 @@ mod leaving_futex {
     {
         open_atomic_invariant!(rounds => s => {
             let ghost before = s;
-            kernel_wake((a, Tracked(pin)), op, i32::MAX as u32, Tracked(&mut s.leaving_queue));
+            kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.leaving_queue), Tracked(pin));
             proof { on_leaving_wake(&mut s, debt, rounds.constant(), before); }
         });
     }
