@@ -173,6 +173,8 @@ def build(tree, case, plan, wrong, verus, out, model):
         flags += ["--cfg", "genmc_imm"]
     if case == "sem":
         flags += ["--cfg", "genmc_sem"]
+    if case == "sem" or (case == "once" and model == "imm"):
+        flags += ["--cfg", "genmc_native_gate"]
     subprocess.run(["rustc", "--edition=2024", "--crate-type=lib", "--crate-name=velc_genmc", "--emit=llvm-ir",
                     f"-Copt-level={1 if case == 'barrier' else 2}", "-Cpanic=abort", "-Cdebuginfo=1", "-o", file,
                     "--extern", f"vstd={verus}/libvstd.rlib", "-L", f"dependency={verus}",
@@ -249,6 +251,9 @@ def main():
                 # Diagnose a post that returns without waking a queued waiter,
                 # not a post whose weak CAS retries reach the exploration bound.
                 options = [f"-unroll={unroll}", "-disable-spin-assume", "-disable-ipr"]
+            if case == "once" and models[0] == "imm":
+                # Keep the explicit wait diagnostic without nesting it in an inferred spin.
+                options += ["-disable-spin-assume"]
             if case == "cond":
                 options += ["-disable-function-inliner", "-disable-loop-jump-threading",
                             "-disable-load-annotation", "-disable-assume-propagation"]
