@@ -25,3 +25,10 @@ The repaired proof uses the library's entailment transitivity and invariant
 weakening lemmas; it adds no premise to that trial. The [focused run](https://github.com/mkusaka/velc/actions/runs/52915748131)
 verified 19 items and refused all eight controls in 45 seconds with four
 workers. Each new control fails its corresponding WF1 obligation.
+
+A ready door can be given back without a signal if its waiter wins the
+withdrawal race. A sealed count cannot discard a leaver that way. The
+history distinguishes these two roles. The selection carries the identity
+of its own counter, and the executing `ring_all` requires that counter's
+reclamation receipt. `on_open` cannot hand out a receipt from before its
+reclamation step; a native Verus control asks for exactly that wrong receipt.

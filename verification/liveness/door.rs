@@ -237,7 +237,7 @@ proof fn there_is_a_run()
     ensures exists|e: Execution<Door>| completion_runs().satisfied_by(e),
 {
     // The signal drops its own part and takes the stack loan back.
-    let first = Door { left: 1, asleep: 0, woken: 0, collecting: true, one: 0, over: false };
+    let first = Door { left: 1, asleep: 0, woken: 0, count: true, collecting: true, one: 0, over: false };
     let ready = Door { left: 0, collecting: false, ..first };
     let last = Door { over: true, ..ready };
     let e = Execution { nat_to_state: |i: nat| if i == 0 { first } else if i == 1 { ready } else { last } };

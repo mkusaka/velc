@@ -24,6 +24,8 @@ pub ghost struct Door {
     pub asleep: nat,
     /// Woken, but not yet returned by the kernel.
     pub woken: nat,
+    /// This door counts leavers for a signal, rather than serving a waiter.
+    pub count: bool,
     /// The signal still has its right to count more leavers.
     pub collecting: bool,
     /// Wakeups still owed.
@@ -36,7 +38,7 @@ impl Model for Door {
     /// A waiter starts sealed; a signal starts with its own part still counted.
     #[inline(always)]
     open spec fn start(self) -> bool {
-        self == Door { left: 1, asleep: 0, woken: 0, collecting: self.collecting, one: 0, over: false }
+        self == Door { left: 1, asleep: 0, woken: 0, count: self.count, collecting: self.count, one: 0, over: false }
     }
     #[inline(always)]
     open spec fn step(self, next: Self) -> bool { step(self, next) }
@@ -44,6 +46,7 @@ impl Model for Door {
 
 pub open spec fn sound(d: Door) -> bool {
     &&& d.asleep + d.woken <= 1
+    &&& d.collecting ==> d.count
     &&& d.asleep > 0 ==> !d.over && (d.left > 0 || d.one > 0)
     &&& d.woken > 0 ==> !d.over
     &&& d.over ==> d.left == 0 && !d.collecting
@@ -82,6 +85,7 @@ pub open spec fn wake_step(a: Door, b: Door) -> bool {
 /// All did their part, or the only one that did not is the thread itself.
 pub open spec fn end_step(a: Door, b: Door) -> bool {
     !a.over && a.asleep == 0 && a.woken == 0 && a.left <= 1
+        && (a.left == 0 || a.collecting || !a.count)
         && b == Door { left: 0, over: true, collecting: false, ..a }
 }
 
