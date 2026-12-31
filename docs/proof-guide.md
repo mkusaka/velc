@@ -23,12 +23,14 @@ their controls and costs.
 |---|---|---|---|
 | TLC (TLA+) | Can a composition over several objects and the kernel break a protocol invariant? | [`check.py`](../verification/protocols/check.py): fork across the gates of the library, and the life of a condition across a broadcast; hand-written models, not refinements ([0037](decisions/0037-protocol-model-checkers.md)). The [replay of fork](../tests/protocol/replay.py) and the [replay of the condition](../tests/protocol/condition-trace.py) run selected witnesses, not the whole search, against the built library | Models: pushes to `main`, `check/**` and work branches of the models, and pull requests ([workflow](../.github/workflows/protocols.yml)). Replays: in the test jobs of both CPUs |
 | Stateright | Can a protocol with typed phases and payloads reach a bad state? | [`thread-life/`](../verification/protocols/thread-life/README.md): creator, worker, disposer and kernel exit over two generations; one schedule is [replayed](../tests/protocol/replay.py); same limits ([0042](decisions/0042-thread-lifetime-state-search.md)) | As TLC |
-| Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)), and the bounds and status of its decoder; the bound of the packed state is imported from Lean ([0053](decisions/0053-decoder-proof-split.md)) | The leaves: pushes to `main` and to the two work branches that the [workflow](../.github/workflows/second-proof.yml) names, and pull requests to `main`, when they touch the paths listed there (the crate, the proof, the toolchain); and every start by hand. The decoder as well: on `work/pv-second-decoder`, or by hand with `decoder` selected |
+| Prusti | Does the same source meet a contract written independently, in another encoding? | [`verification/second/`](../verification/second/prove-mb.sh): two UTF-8 leaves of `velc-mb` ([0039](decisions/0039-independent-rust-provers.md)), and the bounds and status of its decoder; the bound of the packed state is imported from Lean ([0053](decisions/0053-decoder-proof-split.md)) | The leaves: pushes to `main` and to the two work branches that the [workflow](../.github/workflows/second-proof.yml) names, and pull requests to `main`, when they touch the paths listed there (the crate, the proof, the toolchain, the workflow); and every start by hand. The decoder as well: on `work/pv-second-decoder`, or by hand with `decoder` selected |
 | Aeneas and Lean | Does a function translated from the same Rust satisfy a theorem stated apart? | [`prove-marker.sh`](../verification/second/prove-marker.sh): the high bit of a pending decoder state, run before Prusti, which relies on it ([0053](decisions/0053-decoder-proof-split.md)) | With the decoder, by the same two routes |
 | Z3 on masks | Does a mask over a loaded block mark exactly the bytes that the scalar rule names? | [`mask-refinement.py`](../verification/mask-refinement.py): key search and string stop on 16 bytes, lifted by hand on both CPUs ([0055](decisions/0055-loaded-block-masks.md)) | On demand |
 | Alive2 | Does LLVM's optimized IR refine its input? | [`verification/alive2-arm.sh`](../verification/alive2-arm.sh): three loop-free ctype functions on AArch64; not MIR, not the assembly ([0040](decisions/0040-alive2-ctype.md)) | On demand |
-| Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): `rt_sigreturn`, the cancellation gate, `vfork` and `strlen` on both CPUs, `memset` on AArch64, each within the premises that its section names ([0036](decisions/0036-assembly-byte-model.md)) | [Full workflow](../.github/workflows/ci.yml), on the libraries that it built |
+| Z3 on instructions | Do the bytes in the library do what the entry must? | [`verification/asm/`](../verification/asm/README.md): the entries that its README lists for each CPU, each within the premises that its section names ([0036](decisions/0036-assembly-byte-model.md)) | [Full workflow](../.github/workflows/ci.yml), on the libraries that it built |
 | Gappa | Does the rounded evaluation of a kernel stay within a stated error of its exact value? | [`kernel-roundoff.py`](../verification/real-math/kernel-roundoff.py): seven graphs of binary64 kernels over selected domains; not approximation, reduction or full dispatch ([0048](decisions/0048-gappa-kernel-roundoff.md)) | [Full workflow](../.github/workflows/ci.yml), on AArch64 ([0057](decisions/0057-gappa-ci.md)) |
+| herd7 | Does Arm's own memory model allow a bad outcome for the instruction families that the build emitted? | [`herd.sh`](../verification/weak/herd.sh): small litmus programs of one to three threads; exchanges as one successful exclusive pair, futex compares as fragments; not the compiler, the wait queue or the whole library ([0059](decisions/0059-arm-litmus.md)) | [Full workflow](../.github/workflows/ci.yml), a job of its own on fragments from the native AArch64 build |
+| Shuttle | Can longer or larger sampled schedules break protocol logic under sequential consistency? | [`orders.py --shuttle`](../verification/orders.py): scenarios with up to eight threads over the functions extracted as for loom, random and PCT schedules at a fixed seed; samples only, no weak memory ([0060](decisions/0060-shuttle-orders.md)) | [Full workflow](../.github/workflows/ci.yml), on AArch64 with the proofs |
 | Vacuity check | Can the precondition hold, and does the contract refuse a wrong result? | [`verification/vacuity.py`](../verification/vacuity.py): the 30 scalar ctype entries ([0034](decisions/0034-ctype-vacuity.md)). [`vacuity-pthread.py`](../verification/vacuity-pthread.py): 41 pthread attribute entries, each with a concrete witness ([0052](decisions/0052-pthread-vacuity.md)) | On demand |
 
 The following are still trial questions, not checks of this tree. When a trial
@@ -36,13 +38,11 @@ lands, move its row up with a checked-in entry point, scope, negative control
 and cost. Prefer an upstream release pinned with a checked digest; read
 that version's documentation and check its license. A proof tool or harness
 must not add code to a shipped object. The [herd7 spot checks](weak-memory.md#how-far-the-test-goes)
-are historical evidence, not a repository herd7 runner.
+by hand are historical evidence; the herd7 row above is the check of this tree.
+GenMC was tried and not adopted ([0063](decisions/0063-genmc.md)).
 
 | Candidate | Ask it |
 |---|---|
-| Shuttle | Can longer or larger sampled schedules break protocol logic under sequential consistency? |
-| GenMC | Does bounded exploration under the selected weak-memory model find an execution missed by loom? |
-| herd7 | Does the chosen architecture model allow this litmus outcome for the emitted instruction sequence? |
 | Miri | Does executed unsafe Rust violate the interpreter's aliasing, provenance, initialization or race rules? |
 | Aeneas and Lean | Can larger kernels than the marker be extracted and proved? An extraction alone proves nothing. |
 | cvc5 | Can a second solver discharge the same obligations? This does not independently validate their encoding. |
@@ -141,8 +141,8 @@ make evidence
 On native Linux AArch64, use the work, references and verifier directories from
 [the AArch64 setup](aarch64.md#build-and-check), which assigns `WORK`, `REFS`
 and `VERUS`. `verify` runs the maps and proofs, including
-liveness, loom and the litmus and view checks. `bounded` is Kani and needs the
-bounded references. Build first for the object-based checks.
+liveness, loom, Shuttle and the litmus and view checks. `bounded` is Kani and
+needs the bounded references. Build first for the object-based checks.
 
 ```sh
 tools/aarch64/check.sh "$WORK" "$REFS" "$VERUS" build verify bounded
@@ -156,8 +156,8 @@ bash tools/lab/run.sh aarch64 bounded wait::queue_keeps_the_order
 bash tools/lab/run.sh aarch64 orders mutex2
 ```
 
-The named loom test runs only the positive case; omit `mutex2` to run the
-orders suite with its wrong versions. These are work checks, not release evidence. The [full workflow](../.github/workflows/ci.yml)
+A named loom test runs with the wrong versions paired with it; omit `mutex2` to
+run the whole orders suite. These are work checks, not release evidence. The [full workflow](../.github/workflows/ci.yml)
 runs separate verify, mutant and test jobs and the AArch64 bounded job. In
 [run 52839832776](https://github.com/mkusaka/velc/actions/runs/52839832776),
 x86-64 verify took about 7½ minutes, AArch64 verify about 12 minutes, and
