@@ -1,4 +1,6 @@
-# Follow a single blocking lock call
+# 0073: Follow a single blocking lock call
+
+**2026-12-31 · Adopted**
 
 A Room history counts acquisitions and sleepers but cannot tell which call
 acquired. The signed lock keeps the existing Room proof and records a second

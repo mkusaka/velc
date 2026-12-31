@@ -86,3 +86,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0070 Compare stdio leaves with bytes from before the call](0070-kani-stdio-oracles.md) | Adopted | Independent copies as the oracle for copy and lent, and two stream transitions; bounded objects. |
 | 2026-12-31 | [0071 Check what the vector calls of stdio forward](0071-kani-stdio-vectors.md) | Adopted | Pointers, lengths, order and replies of read and write vectors over modeled C calls; no kernel I/O. |
 | 2026-12-31 | [0072 Check four executable effects of the output sinks](0072-kani-sink-views.md) | Adopted | Window, error flag, start and the errno slot as values; erased rights and TLS stay outside. |
+| 2026-12-31 | [0073 Prove that one named wait for a signed lock ends](0073-lock-call-progress.md) | Adopted | Admission of one ticket under stated fairness once others stop taking the lock; not the return of a C call. |
