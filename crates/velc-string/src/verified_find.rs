@@ -410,6 +410,17 @@ unsafe fn critical(s:*const u8, m:usize, fold:bool, rev:bool,
 }
 
 
+/// Both orders share one copy of the loop with case folding.
+#[inline(never)]
+unsafe fn fold_critical(s:*const u8, m:usize, rev:bool,
+                        Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (out:Counted<(usize,usize)>)
+    requires mn.shows(s, raw), m == raw.len(), m > 0
+    ensures factor(orient(text(raw,true),rev),out.value.0 as int,out.value.1 as int),
+            0 <= out.pairs@ <= 2*(m as int)
+{
+    unsafe { critical(s,m,true,rev,Tracked(mn),Ghost(raw)) }
+}
+
 // A pivot carries only the split and period at runtime. The two logical
 // witnesses are the maxima of the ordered keys in opposite alphabet orders.
 #[allow(dead_code)] // The two ghost witnesses are erased after verification.
@@ -433,8 +444,11 @@ unsafe fn choose_pivot(s:*const u8, m:usize, fold:bool, Tracked(mn):Tracked<&Ext
     requires mn.shows(s, raw), m==raw.len(), m>0
     ensures chosen(text(raw,fold),w), 0 <= w.pairs@ <= 4*(m as int)
 {
-    let fwd=unsafe { critical(s,m,fold,false,Tracked(mn), Ghost(raw)) };
-    let back=unsafe { critical(s,m,fold,true,Tracked(mn), Ghost(raw)) };
+    let (fwd,back)=if fold {
+        unsafe { (fold_critical(s,m,false,Tracked(mn), Ghost(raw)),fold_critical(s,m,true,Tracked(mn), Ghost(raw))) }
+    } else {
+        unsafe { (critical(s,m,false,false,Tracked(mn), Ghost(raw)),critical(s,m,false,true,Tracked(mn), Ghost(raw))) }
+    };
     let (a,p)=fwd.value;
     let (b,q)=back.value;
     let ghost pairs=fwd.pairs@+back.pairs@;
@@ -1305,6 +1319,7 @@ unsafe fn short_length(needle:*const u8,Tracked(mn):Tracked<&Extent<u8>>,Ghost(r
 /// For strings, the logical haystack includes the first NUL (which cannot
 /// match a pattern byte). The logical needle excludes its terminator.
 #[inline(always)]
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
                           fold:bool, binary:bool, Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>)
     -> (result:super::verified_scan::ByPointer)
@@ -1327,10 +1342,14 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
             assert(raw[raw.len()-1]==0);
             assert(super::verified_scan::covers(raw,usize::MAX));
         }
-        let short=if fold { 5usize } else { unsafe { short_length(needle,Tracked(mn),Ghost(raw)) } };
-        let len=if short<=4 { short } else {
-            // The block scan reaches the NUL; it needs no scalar tail.
-            unsafe { super::verified_scan::skip_quiet::<false>(needle,0,usize::MAX,0,Tracked(mn), Ghost(raw)) }
+        let len=if fold {
+            unsafe { super::strlen(needle as *const core::ffi::c_char,Tracked(mn),Ghost(raw)) }
+        } else {
+            let short=unsafe { short_length(needle,Tracked(mn),Ghost(raw)) };
+            if short<=4 { short } else {
+                // The block scan reaches the NUL; it needs no scalar tail.
+                unsafe { super::verified_scan::skip_quiet::<false>(needle,0,usize::MAX,0,Tracked(mn), Ghost(raw)) }
+            }
         };
         proof {
             if len>=raw.len() {

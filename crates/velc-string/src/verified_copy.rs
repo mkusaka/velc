@@ -566,6 +566,7 @@ pub(super) struct CatPlaced {
 }
 
 #[inline(always)]
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 pub(super) unsafe fn cat_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md): Tracked<&mut Extent<u8>>,
     Ghost(dst): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>) -> (r: CatPlaced)
     requires old(md).shows(d as *const u8, dst), ms.shows(s, source),
@@ -574,17 +575,23 @@ pub(super) unsafe fn cat_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md):
         lcat_case(dst, source, old(md).image(), final(md).image(), size, r.len, r.dlen@, r.slen@)
 {
     let ghost old = md.image();
-    let dlen = unsafe { length::<8, true>(d as *const u8, size, Tracked(&*md), Ghost(dst)) };
-    if dlen == size {
-        let slen = unsafe { length::<4, false>(s, usize::MAX, Tracked(ms), Ghost(source)) };
-        let len = dlen + slen;
-        proof { assert(lcat_case(dst, source, old, old, size, len, dlen, slen)); }
-        return CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(slen) };
+    // The block scan alone finds the end: the scalar tail of length is not needed.
+    let dlen = unsafe { skip_quiet::<false>(d as *const u8, 0, size, 0, Tracked(&*md), Ghost(dst)) };
+    if dlen < size {
+        let cap = size-dlen-1;
+        proof { cap_fits_terminated(source, old.subrange(dlen as int, old.len() as int), cap); }
+        let end = unsafe { fit_prefix(d, s, dlen, cap, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
+        if end < cap {
+            let len = dlen + end;
+            proof { assert(lcat_case(dst, source, old, md.image(), size, len, dlen, end)); }
+            return CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(end) };
+        }
     }
-    let cap = size-dlen-1;
-    proof { cap_fits_terminated(source, old.subrange(dlen as int, old.len() as int), cap); }
-    let end = unsafe { fit_prefix(d, s, dlen, cap, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
-    let slen = if end < cap { end } else { unsafe { finish_length(s, end, Tracked(ms), Ghost(source)) } };
+    // Like musl, use the entry rather than a second copy of the scan.
+    let slen = unsafe { super::strlen(s as *const core::ffi::c_char, Tracked(ms), Ghost(source)) };
+    proof {
+        if dlen < size && slen < size-dlen-1 { assert(source[slen as int] != 0); }
+    }
     let len = dlen + slen;
     proof { assert(lcat_case(dst, source, old, md.image(), size, len, dlen, slen)); }
     CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(slen) }
