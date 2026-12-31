@@ -801,6 +801,42 @@ mapping ranges, and effects of the system calls themselves are premises.
 Wrong branch displacements and unmap number must give SAT and fail the byte
 pin; moving the actual private-entry symbol gives SAT with bytes unchanged.
 
+## Timer callback stack handoff
+
+`timer_context.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the two
+emitted tails containing `callback::begin` in the timer owner and cleanup
+in `crates/velc-postimer/src/callback.rs`. Musl 1.2.6's
+`src/time/timer_create.c:start` saves a `jmp_buf` with `setjmp` and
+`cleanup_fromsig` calls `longjmp` after renewing thread state. There is no
+handwritten timer assembly there. The shared effect is resuming the same
+owner on an earlier stack; musl resumes inside its signal loop with the
+saved nonvolatile context, while velc makes a fresh call to `serve`.
+
+| Transition | x86-64 | AArch64 |
+|---|---|---|
+| First entry | `lea` addresses the saved-SP slot at RSP+16; `mov` passes RSP as the timer; `mov` stores RSP; `call` enters `serve` | Two `add`s address the timer at SP+8 and its SP slot using X11 (the timer); `mov`/`str` save SP; `bl` enters `serve` |
+| Restart | `lea` addresses the slot in RBX's timer; `mov` passes that timer; `mov` reloads RSP; `call` enters `serve` | `add` addresses the slot in X19's timer; `mov` passes that timer; `ldr`/`mov` reload SP; `bl` enters `serve` |
+| Unexpected return | two `ud2` instructions | two `brk #1` instructions |
+
+The two x86-64 tails are 20 and 19 bytes; the Arm tails are 28 bytes each.
+Their calls must reach the named, sized `serve` function in both artifacts;
+only verified call displacements are canonicalized before SHA-256. The
+queries range over all representable aligned owner frames and prior stack
+word images. Together the store and load give the same SP for both calls;
+the timer argument is unchanged. The only data write is the one saved-SP
+word inside the owner frame, plus each x86-64 call's return word immediately
+below its pre-call RSP. There is no return to the relinquished cleanup frame.
+The tails leave the non-stack callee-saved registers and flags alone; BL
+sets LR for the new call. Neither tail has a cancellation window.
+
+The cutpoint assumes the emitted Rust prologues have established the owner
+frame (40 bytes on x86-64, 64 on Arm), X11 on Arm's first entry holds the
+timer, and RBX/X19 on restart holds the same live timer after renewal. The
+saved word survives until restart, and the owner stack has space for `serve`.
+The Rust cleanup, cancellation protocol, timer lifetime and `serve` are not
+modeled. Wrong save/reload slots and a bad stack switch must be SAT and
+fail SHA-256; each linked call displacement also has a refusal control.
+
 ## Linked interpreter entry
 
 ```sh
