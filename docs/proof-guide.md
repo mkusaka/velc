@@ -40,6 +40,10 @@ The elective `mb-resume-fields` scope checks the whole saved continuation
 state on the packer's domain, not just its payload; the raw C conversion entry
 is outside this proof ([decision](decisions/0110-decoder-continuation-state.md)).
 
+The elective `regex-count` scope checks the loop that reads a repeat count of
+`regcomp`: the maximal digit prefix, its value and cursor, or the refusal above
+255 ([decision](decisions/0120-pattern-reader-trials.md)).
+
 The following are still trial questions, not checks of this tree. When a trial
 lands, move its row up with a checked-in entry point, scope, negative control
 and cost. Prefer an upstream release pinned with a checked digest; read
