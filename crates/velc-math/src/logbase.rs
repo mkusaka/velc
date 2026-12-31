@@ -61,6 +61,13 @@ fn close2(i:u64)->(r:bool)
 {
  assert((0x3feea4af00000000<=i && i<0x3ff0b55900000000) ==
         (i.wrapping_sub(0x3feea4af00000000)<0x3ff0b55900000000u64-0x3feea4af00000000u64)) by(bit_vector);
+ #[cfg(target_arch = "aarch64")]
+ {
+    let top=(i>>48) as u16;
+    assert(0x3feea4af00000000<=i && i<0x3ff0b55900000000 ==> top.wrapping_sub(0x3fee)<=2)
+        by(bit_vector) requires top==(i>>48) as u16;
+    if top.wrapping_sub(0x3fee)>2 {return false;}
+ }
  0x3feea4af00000000<=i && i<0x3ff0b55900000000
 }
 #[inline(always)]
