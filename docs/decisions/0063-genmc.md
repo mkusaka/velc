@@ -1,4 +1,6 @@
-# Keep GenMC as a trial, not a repository check
+# 0063: Keep GenMC as a trial, not a repository check
+
+**2026-12-31 · Rejected**
 
 **Decision: not adopted.** GenMC adds useful LLVM-level weak-memory evidence,
 but this trial did not qualify the lock, semaphore, condition and once suite

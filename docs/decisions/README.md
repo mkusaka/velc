@@ -76,3 +76,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0060 Sample longer schedules with Shuttle](0060-shuttle-orders.md) | Adopted | Random and PCT schedules under sequential consistency beside the weak-memory search of Loom. |
 | 2026-12-31 | [0061 Keep the scalar tail of the short line scan](0061-short-line-input.md) | Rejected | An overlap load gains on cold 16-byte lines and loses 2 to 3 ns on lines of 8192 bytes. |
 | 2026-12-31 | [0062 Check the phase futex of a barrier, not just the count](0062-barrier-progress.md) | Adopted | A full round publishes its phase and wakes the sleepers; the return of a waiter and destroy stay outside. |
+| 2026-12-31 | [0063 Do not add GenMC beside Loom, herd7 and Shuttle](0063-genmc.md) | Rejected | It checks weak CAS and the SeqCst order over LLVM code; the larger models needed rewrites that lose the shipped source. |
