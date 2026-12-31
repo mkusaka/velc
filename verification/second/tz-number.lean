@@ -18,7 +18,8 @@ inductive ReadsNumber (s : Slice U8) : Nat → Nat → Nat → Nat → Prop wher
 @[step]
 theorem ascii_digit (b : U8) : digit b ⦃ r => r = true ↔ IsDigit b ⦄ := by
   unfold digit core.ops.range.RangeInclusive.new core.ops.range.RangeInclusive.contains
-  simp [IsDigit, core.cmp.PartialOrdU8, lift]
+  simp [IsDigit, core.cmp.impls.PartialOrdU8.le]
+  split <;> simp_all <;> scalar_tac
 
 def NumberStep (s : Slice U8) (p : Usize) (v : U64) :
     ControlFlow (Usize × U64) (Usize × U64) → Prop
@@ -30,7 +31,7 @@ def NumberStep (s : Slice U8) (p : Usize) (v : U64) :
 -- The radix control retains a bounded accumulator but changes its value.
 private theorem number_step (s : Slice U8) (p : Usize) (v : U64) (hv : v.val < 4294967296) :
     number_loop.body s p v ⦃ flow => NumberStep s p v flow ⦄ := by
-  unfold number_loop.body
+  simp only [number_loop.body]
   split
   · rename_i hp
     step as ⟨b, hb⟩
@@ -47,7 +48,7 @@ private theorem number_step (s : Slice U8) (p : Usize) (v : U64) (hv : v.val < 4
       step as ⟨sum⟩
       step as ⟨w⟩
       step as ⟨q⟩
-      simp only [NumberStep, spec_ok]
+      change q.val = p.val + 1 ∧ w.val < 4294967296 ∧ _
       refine ⟨?_, ?_, b, hbyte, ⟨lo, hi⟩, ?_⟩ <;> scalar_tac -- radix control
     · rename_i no
       simpa [NumberStep] using And.intro (ReadsNumber.stop (v := v.val) hbyte (fun hd => no (htest.mpr hd))) hv
@@ -80,10 +81,11 @@ theorem exact_tz_number (s : Slice U8) (p : Usize) :
   unfold number
   apply spec_bind (number_prefix s p 0#u64 (by decide))
   rintro ⟨q, w⟩ ⟨hw, hrange⟩
-  step as ⟨r⟩
-  have signed : r.val = Int.ofNat w.val := by scalar_tac
-  simp only [spec_ok, signed, Int.toNat_natCast, Int.natCast_nonneg, and_true]
-  simpa using hw
+  change w.val < 4294967296 at hrange
+  have fits : w.val ≤ IScalar.max .I64 := by scalar_tac
+  apply spec_bind (UScalar.hcast_inBounds_spec .I64 w fits)
+  intro r signed
+  simpa [signed] using hw
 
 #print axioms ascii_digit
 #print axioms exact_tz_number
