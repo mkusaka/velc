@@ -13,7 +13,7 @@ SEGMENT = "<IIQQQQQQ"
 SYMBOL = "<IBBHQQ"
 
 
-def function(image, machine, name, *, labels=(), span=None):
+def function(image, machine, name, *, labels=(), span=None, public=False):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
@@ -39,9 +39,11 @@ def function(image, machine, name, *, labels=(), span=None):
         return strings[string:strings.index(0, string)]
 
     hits = []
-    for string, info, _, index, value, size in symbols:
+    for string, info, visibility, index, value, size in symbols:
         if not index or text(string) != name:
             continue
+        if public and (info >> 4 not in (1, 2) or visibility not in (0, 3)):
+            raise ValueError("checked entry is not externally visible")
         _, typ, flags, base, offset, length, _, _, alignment, _ = sections[index]
         # A few assembly entry symbols have st_size=0. Only a caller with a
         # fixed decoded terminal instruction may supply an explicit span.
@@ -88,17 +90,119 @@ def function(image, machine, name, *, labels=(), span=None):
     return hits
 
 
-def locate(image, arch, symbol, *, span=None):
-    name = symbol.encode("ascii")
-    if image.startswith(b"!<arch>\n"):
-        files, _ = members(image, with_offsets=True)
+def require_index(index, symbol, member):
+    if {owner: count for (name, owner), count in index.items() if name == symbol} != {member: 1}:
+        raise ValueError(f"archive index does not name only {symbol} in its defining member")
+
+
+def defined_export(image, name):
+    """Return the public dynamic row, with its table tied to PT_DYNAMIC."""
+    def take(at, size):
+        if not 0 <= at <= at + size <= len(image):
+            raise ValueError("dynamic ELF range outside file")
+        return image[at:at + size]
+
+    _, kind, _, _, _, phoff, shoff, _, _, stride, phnum, shsize, shnum, _ = struct.unpack_from(HEADER, image)
+    if kind != 3 or stride != 56 or shsize != 64:
+        raise ValueError("expected an ELF DSO for the public export")
+    segments = list(struct.iter_unpack(SEGMENT, take(phoff, phnum * stride)))
+    sections = list(struct.iter_unpack(SECTION, take(shoff, shnum * shsize)))
+
+    def mapped(addr, size):
+        at, = [origin + addr - va for typ, _, origin, va, _, filesz, _, _ in segments
+               if typ == 1 and va <= addr <= addr + size <= va + filesz]
+        take(at, size)
+        return at
+
+    (_, _, at, va, _, size, _, _), = [h for h in segments if h[0] == 2]
+    if mapped(va, size) != at:
+        raise ValueError("PT_DYNAMIC disagrees with file-backed PT_LOAD")
+    tags = {}
+    for tag, value in struct.iter_unpack("<QQ", take(at, size)):
+        if tag == 0:
+            break
+        if tag in (5, 6, 10, 11, 0x6ffffff0):
+            if tag in tags:
+                raise ValueError("duplicate dynamic table tag")
+            tags[tag] = value
     else:
-        files = [("ELF", image, 0)]
-    hits = [(label, origin + at, code) for label, body, origin in files if name + b"\0" in body
-            for at, code, _, _ in function(body, MACHINE[arch], name, span=span)]
+        raise ValueError("unterminated dynamic table")
+    table, = [h for h in sections if h[1] == 11]
+    strings = sections[table[6]]
+    syms_at, syms_len, strings_at, strings_len = table[4], table[5], strings[4], strings[5]
+    if (not all(tag in tags for tag in (5, 6, 10, 11)) or tags[11] != struct.calcsize(SYMBOL)
+            or tags[10] != strings_len or mapped(tags[5], strings_len) != strings_at
+            or mapped(tags[6], syms_len) != syms_at):
+        raise ValueError("dynamic symbol and string tables disagree with PT_DYNAMIC")
+    pool = take(strings_at, strings_len)
+    (i, row), = [(i, row) for i, row in enumerate(struct.iter_unpack(SYMBOL, take(syms_at, syms_len)))
+                 if pool[row[0]:pool.index(0, row[0])] == name]
+    _, info, visibility, index, addr, size = row
+    if (not 0 < index < len(sections) or sections[index][2] & 6 != 6 or info & 15 != 2
+            or info >> 4 not in (1, 2) or visibility not in (0, 3)):
+        raise ValueError("dynamic symbol is not a public defined function")
+    if 0x6ffffff0 in tags:
+        version, = struct.unpack_from("<H", image, mapped(tags[0x6ffffff0] + i*2, 2))
+        if version & 0x8000:
+            raise ValueError("dynamic symbol is not the default version")
+    return addr, size, syms_at + i*struct.calcsize(SYMBOL)
+
+
+def locate(image, arch, symbol, *, span=None, public=False):
+    name = symbol.encode("ascii")
+    ar = image.startswith(b"!<arch>\n")
+    files, index = members(image, with_offsets=True) if ar else ([("ELF", image, 0)], None)
+    hits = [(label, origin + at, code, va) for label, body, origin in files if name + b"\0" in body
+            for at, code, va, _ in function(body, MACHINE[arch], name, span=span, public=public)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
-    return hits[0]
+    label, at, code, va = hits[0]
+    if public and ar:
+        if sum(member == label for member, _, _ in files) != 1:
+            raise ValueError("duplicate archive defining member name")
+        require_index(index, symbol, label)
+    if public and not ar and defined_export(image, name)[:2] != (va, len(code)):
+        raise ValueError("dynamic export does not point to checked function span")
+    return label, at, code
+
+
+def extra_index_entry(image, symbol):
+    """Add a same-name index row pointing elsewhere; keep member bytes fixed."""
+    head = image[8:68]
+    if head[:16].rstrip() != b"/":
+        raise ValueError("expected the leading GNU archive index for the control")
+    size = int(head[48:58])
+    count, = struct.unpack_from(">I", image, 68)
+    old_at = 68 + size + size % 2
+    names_at = 72 + 4*count
+    names = image[names_at:68+size].split(b"\0")[:count]
+    offsets = struct.unpack_from(f">{count}I", image, 72)
+    name = symbol.encode("ascii")
+    if name not in names:
+        raise ValueError("expected existing index symbol for control")
+    other = next((at for at, n in zip(offsets, names) if n != name and at != offsets[names.index(name)]), 0)
+    strings = b"\0".join([*names, name, b""])
+    size = 4 + 4*(count+1) + len(strings)
+    delta = 68 + size + size % 2 - old_at
+    data = struct.pack(f">{count+2}I", count+1, *(at+delta for at in offsets), other+delta if other else 0) + strings
+    return image[:56] + str(size).encode().ljust(10) + head[58:] + data + b"\n" * (size % 2) + image[old_at:]
+
+
+def public_control(image, arch, symbol):
+    if image.startswith(b"!<arch>\n"):
+        wrong = extra_index_entry(image, symbol)
+        reason = f"archive index does not name only {symbol} in its defining member"
+    else:
+        addr, _, at = defined_export(image, symbol.encode("ascii"))
+        wrong = image[:at+8] + struct.pack("<Q", addr+1) + image[at+16:]
+        reason = "dynamic export does not point to checked function span"
+    try:
+        locate(wrong, arch, symbol, public=True)
+    except ValueError as error:
+        if str(error) != reason:
+            raise
+    else:
+        raise ValueError(f"wrong public entry accepted: {reason}")
 
 
 def layout_controls():
