@@ -131,6 +131,22 @@ macro_rules! fused {
 fused!(fma64, f64, "d");
 fused!(fma32, f32, "s");
 
+/// `fma64(x, y, FNEG(z))` in the active floating-point environment, with one
+/// rounding. `FNEG` here means the architectural operation under the same FPCR,
+/// including its NaN sign rule. This contract concerns the scalar result and
+/// exceptions, not the unused upper lanes. See assumption FP1.
+#[inline(always)]
+pub fn fnmsub64(x: f64, y: f64, z: f64) -> f64 {
+    let r;
+    // SAFETY: A register-only scalar instruction, as used by musl's Arm log2.
+    unsafe {
+        asm!("fnmsub {r:d}, {x:d}, {y:d}, {z:d}",
+            r = lateout(vreg) r, x = in(vreg) x, y = in(vreg) y, z = in(vreg) z,
+            options(nomem, nostack));
+    }
+    r
+}
+
 macro_rules! compare {
     ($name:ident, $t:ty, $ins:literal, $m:literal, $cond:literal) => {
         #[inline(always)]
