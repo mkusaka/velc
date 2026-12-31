@@ -58,7 +58,7 @@ def relocation_overlaps(machine, start, end, at, kind):
     return lo < hi and at+lo < end and start < at+hi
 
 
-def function(image, machine, name, *, labels=(), span=None, public=False, relocatable=False):
+def function(image, machine, name, *, labels=(), aliases=(), span=None, public=False, relocatable=False):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
@@ -134,6 +134,16 @@ def function(image, machine, name, *, labels=(), span=None, public=False, reloca
                 raise ValueError(f"expected one label in the executable span: {label.decode('ascii')}")
             _, addr, symbol_at = found[0]
             points.append((addr - value, symbol_at))
+        for alias in aliases:
+            rows = [(i, row) for i, row in enumerate(symbols) if row[3] and text(row[0]) == alias]
+            if len(rows) != 1 or rows[0][1][3:] != (index, value, size):
+                raise ValueError(f'{alias.decode("ascii")} does not name the same ELF entry')
+            i, (_, ainfo, other, _, _, _) = rows[0]
+            binding = (ainfo >> 4, other)
+            allowed = ((2, 2),) if relocatable else ((0, 0), (0, 2), (1, 2), (2, 2))
+            if ainfo & 15 != 2 or binding not in allowed:
+                raise ValueError(f'{alias.decode("ascii")} is not private with the expected binding')
+            points.append((0, table[4] + i * struct.calcsize(SYMBOL)))
         hits.append((at, take(at, size), value, points))
     return hits
 
@@ -143,8 +153,8 @@ def require_index(index, symbol, member):
         raise ValueError(f"archive index does not name only {symbol} in its defining member")
 
 
-def defined_export(image, name):
-    """Return the public dynamic row, with its table tied to PT_DYNAMIC."""
+def defined_export(image, name, *, absent=False):
+    """Return a public dynamic row, or require absence, in the PT_DYNAMIC-backed table."""
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("dynamic ELF range outside file")
@@ -183,8 +193,13 @@ def defined_export(image, name):
             or mapped(tags[6], syms_len) != syms_at):
         raise ValueError("dynamic symbol and string tables disagree with PT_DYNAMIC")
     pool = take(strings_at, strings_len)
-    (i, row), = [(i, row) for i, row in enumerate(struct.iter_unpack(SYMBOL, take(syms_at, syms_len)))
-                 if pool[row[0]:pool.index(0, row[0])] == name]
+    hits = [(i, row) for i, row in enumerate(struct.iter_unpack(SYMBOL, take(syms_at, syms_len)))
+            if pool[row[0]:pool.index(0, row[0])] == name]
+    if absent:
+        if hits:
+            raise ValueError(f'{name.decode("ascii")} has a dynamic symbol')
+        return None
+    (i, row), = hits
     _, info, visibility, index, addr, size = row
     if (not 0 < index < len(sections) or sections[index][2] & 6 != 6 or info & 15 != 2
             or info >> 4 not in (1, 2) or visibility not in (0, 3)):

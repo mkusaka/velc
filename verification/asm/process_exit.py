@@ -6,7 +6,8 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import MACHINE, locate, members, public_control, require_index
+from elf import (HEADER, MACHINE, SECTION, defined_export, extra_index_entry, function,
+                 locate, members, public_control, require_index)
 from archive_check import Wrong
 from exec_variadic import flip, refuse, signed
 from strlen_x86 import bv
@@ -28,7 +29,7 @@ def require(ok):
 
 def smt(*bad):
     return '\n'.join(['(set-logic QF_BV)', *(f'(declare-const {r} (_ BitVec 64))'
-                for r in ('input', 'syscall-result', 'other')), f'(assert (or {" ".join(bad)}))', '(check-sat)'])
+                for r in ('input', 'syscall-result')), f'(assert (or {" ".join(bad)}))', '(check-sat)'])
 
 
 def x86_exit(code):
@@ -55,7 +56,8 @@ def arm_exit(code):
     def arg(i, x0):
         require(w[i] & 0xffe0ffff == 0xaa0003e0)
         source = w[i] >> 16 & 31
-        return {0: x0, 9: saved, 31: bv(0)}.get(source, 'other')
+        require(source in (0, 9, 31))
+        return {0: x0, 9: saved, 31: bv(0)}[source]
 
     # A returning SVC can replace x0; the preserved x9 is the source for
     # the next call. The zeroed x1–x5 also survive a returning Linux SVC.
@@ -67,9 +69,14 @@ def exit_queries(arch, code):
     x86 = arch == 'x86_64'
     group, thread, first, repeat, target, loop = (x86_exit if x86 else arm_exit)(code)
     gn, tn = (231, 60) if x86 else (94, 93)
-    return (smt(f'(distinct {bv(group)} {bv(gn)})', f'(distinct {first} {EXTENDED})'),
-            smt(f'(distinct {bv(thread)} {bv(tn)})', f'(distinct {repeat} {EXTENDED})'),
-            smt(f'(distinct {bv(target)} {bv(loop)})'))
+    checks = (smt(f'(distinct {bv(group)} {bv(gn)})', f'(distinct {first} {EXTENDED})'),
+              smt(f'(distinct {bv(thread)} {bv(tn)})', f'(distinct {repeat} {EXTENDED})'),
+              smt(f'(distinct {bv(target)} {bv(loop)})'))
+    if not x86:
+        require(target in (loop, loop+4))
+        retry = repeat if target == loop else 'syscall-result'
+        checks += (smt(f'(distinct {retry} {EXTENDED})'),)
+    return checks
 
 
 def crash_query(arch, code):
@@ -95,9 +102,10 @@ def prove(arch, exit_code, crash_code, z3):
                    (1, flip(exit_code, 33)), (2, flip(exit_code, 53)))
         fatal = flip(crash_code, 0, 0x64)
     else:
+        skip_restore = flip(exit_code, 68, 3)  # branch to +60, not +56
         mutants = ((0, flip(exit_code, 4, 32)), (0, flip(exit_code, 3, 0x40)),
                    (1, flip(exit_code, 60, 32)), (1, flip(exit_code, 58, 9)),
-                   (2, flip(exit_code, 68)))
+                   (2, skip_restore), (3, skip_restore))
         fatal = flip(crash_code, 5, 4)
     bad = [exit_queries(arch, code)[i] for i, code in mutants]
     bad.append(crash_query(arch, fatal))
@@ -108,6 +116,47 @@ def prove(arch, exit_code, crash_code, z3):
     for _, wrong in mutants:
         refuse(lambda: pin(arch, EXIT, wrong), f'{EXIT} instruction byte hash changed')
     refuse(lambda: pin(arch, CRASH, fatal), f'{CRASH} instruction byte hash changed')
+
+
+def crash_alias(image, arch, member, archive):
+    if archive:
+        rows, index = members(image, with_offsets=True)
+        require_index(index, LOCAL, member)
+        (obj, origin), = [(obj, origin) for label, obj, origin in rows if label == member]
+    else:
+        obj, origin = image, 0
+    (_, _, _, [(_, alias_row)]), = function(obj, MACHINE[arch], CRASH.encode(),
+                                            aliases=(LOCAL.encode(),), relocatable=archive)
+    if archive:
+        locate(image, arch, LOCAL)  # refuse a second definition in another member
+    else:
+        defined_export(image, LOCAL.encode(), absent=True)
+    return origin + alias_row
+
+
+def alias_controls(image, arch, member, archive, at):
+    value, = struct.unpack_from('<Q', image, at+8)
+    wrong = image[:at+8] + struct.pack('<Q', value+4) + image[at+16:]
+    refuse(lambda: crash_alias(wrong, arch, member, archive), f'{LOCAL} does not name the same ELF entry')
+    wrong = image[:at+4] + b'\x12\x00' + image[at+6:]  # GLOBAL FUNC DEFAULT
+    refuse(lambda: crash_alias(wrong, arch, member, archive), f'{LOCAL} is not private with the expected binding')
+    if archive:
+        wrong = extra_index_entry(image, LOCAL)
+        refuse(lambda: crash_alias(wrong, arch, member, True),
+               f'archive index does not name only {LOCAL} in its defining member')
+    else:
+        # Rename an unrelated dynamic export; the alias's own static row and
+        # both crash entries are unchanged.
+        old = b'pthread_condattr_destroy'
+        _, _, row = defined_export(image, old)
+        stridx, = struct.unpack_from('<I', image, row)
+        h = struct.unpack_from(HEADER, image)
+        tables = [struct.unpack_from(SECTION, image, h[6]+i*h[11]) for i in range(h[12])]
+        dynsym, = [s for s in tables if s[1] == 11]
+        start = tables[dynsym[6]][4] + stridx
+        require(image[start:start+len(old)+1] == old+b'\0')
+        wrong = image[:start] + LOCAL.encode().ljust(len(old), b'\0') + image[start+len(old):]
+        refuse(lambda: crash_alias(wrong, arch, member, False), f'{LOCAL} has a dynamic symbol')
 
 
 def main():
@@ -127,20 +176,16 @@ def main():
                         public_control(image, a.arch, name)
                 _, _, exit_code = locate(image, a.arch, EXIT, public=True)
                 crash = locate(image, a.arch, CRASH, public=True)
-                local = locate(image, a.arch, LOCAL)
-                if local[2] != crash[2] or not ar and local != crash:
-                    raise ValueError('private stack-check entry does not select the crash code')
-                if ar:
-                    rows, index = members(image)
-                    require_index(index, LOCAL, local[0])
-                    if sum(label == local[0] for label, _ in rows) != 1:
-                        raise ValueError('duplicate stack-check defining member')
+                alias_at = crash_alias(image, a.arch, crash[0], ar)
+                if i == 0:
+                    alias_controls(image, a.arch, crash[0], ar, alias_at)
                 pin(a.arch, EXIT, exit_code)
                 pin(a.arch, CRASH, crash[2])
+        # All artifacts were pinned to the same two instruction bodies.
         prove(a.arch, exit_code, crash[2], a.z3)
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'process exit: {exc}\n')
-    print(f'{a.arch}: exit group/status/fallback and crash UNSAT; wrong numbers, status, back edge and crash SAT; hashes and entry controls refused')
+    print(f'{a.arch}: exit requests and crash UNSAT; wrong raw operands, retry edge and crash SAT; hashes, entry and private alias controls refused')
 
 
 if __name__ == '__main__':

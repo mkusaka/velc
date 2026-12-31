@@ -4,16 +4,25 @@
 archive and native interpreter. Compare the exit syscall numbers, sign
 extension and loop edge with the runtime's verified request contract and
 musl's fallback. Check the first crash operation and the fallthrough trap,
-not Linux signal delivery. Reuse the pinned CI Z3 and ELF binding checks.
+not Linux signal delivery. Bind the weak hidden archive alias to its
+indexed crash entry by member, section, value and size, and require the
+interpreter alias to remain private and absent from its dynamic symbol
+table. Reuse the pinned CI Z3 and ELF binding checks.
 
 **Trial.** Native work run 52923227011 supplied the instruction bytes.
 Local ELF/archive fixtures reproduced the symbol spans and rejected wrong
-syscall numbers, status operands, back edge and crash instruction. The
-kernel-return assumption is deliberately weaker than successful termination:
-if the kernel keeps returning, the decoded loop repeats the same request.
+syscall numbers, raw status operands, back edge and crash instruction.
+The MOV-RDI and UXTW controls change only the raw request's upper bits.
+The Arm edge mutant skips the X0 restore and can pass the previous
+syscall's return value. Alias controls change only metadata, not code.
 No new tool is packaged or installed.
 
 **Limits.** The distinct `_exit` thunk that calls `_Exit` remains outside
-this check. `hlt` privilege and page-zero fault behavior are hardware and
-mapping premises. If the Arm store succeeds, the following BRK is still
-checked. Revisit the pins if the emitted instruction forms change.
+this check. Successful `exit_group` terminates the group, and successful
+raw `exit` terminates only the caller (and the process if it was the last
+thread). If both keep returning to the next instruction, only retry and
+nonreturn to the caller are established. User-mode `hlt` raises #GP; on
+Arm the page-zero store may fault, or it may succeed and then reach BRK.
+None of those exceptions proves delivery, fatal default disposition or
+process death if a handler or tracer intervenes. Revisit the pins if the
+emitted instruction forms change.
