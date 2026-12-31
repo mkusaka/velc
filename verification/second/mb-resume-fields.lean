@@ -36,7 +36,10 @@ theorem resume_pending (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32)
     (length : 1 ≤ p.left.val ∧ p.left.val ≤ 3) (kind : p.«class».val ≤ 4) :
     (do let w ← pack p; unpack w) = .ok p := by -- state fields control
   obtain ⟨w, hw, marker⟩ := packed_value p
-  rw [hw]
+  have saved : (do let z ← pack p; unpack z) = unpack w := by simp [hw]
+  have active : ¬w < 0x80000000#u32 := Nat.not_lt.mpr marker
+  rw [saved]
+  simp only [unpack, lift, if_neg active]
   obtain ⟨v, l, c⟩ := p
   change v.bv &&& 0xffff8000#32 = 0#32 at fit
   change 1 ≤ l.val ∧ l.val ≤ 3 at length
@@ -61,9 +64,7 @@ theorem resume_pending (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32)
   all_goals
     simp [pack, tags.1, tags.2.1, tags.2.2.1, tags.2.2.2.1, tags.2.2.2.2, length_tag, lift] at hw
     subst w
-    simp only [UScalar.val_or] at marker
-    have active := Nat.not_lt.mpr marker
-    simp (disch := decide) [unpack, lift, active, high_part, low_part, high_nat_part]
+    simp (disch := decide) [high_part, low_part, high_nat_part]
   all_goals try rfl
 
 #print axioms resume_pending
