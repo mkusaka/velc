@@ -3628,7 +3628,7 @@ def failed_post(run, path, first, last):
 def failed_file_admission(run, path):
     lines = path.read_text().splitlines()
     return any(kind == "assertion" and pathlib.Path(p).name == path.name and
-               lines[int(n) - 1].strip() == "assert(c.calls.trace.now().admitted.contains(key));"
+               lines[int(n) - 1].strip() == "assert(c.lock.calls.trace.now().admitted.contains(key));"
                for kind, p, n in REJECTED.findall(run.stderr))
 
 
