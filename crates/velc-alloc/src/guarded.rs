@@ -112,7 +112,7 @@ impl Guarded {
     /// making any claim about how the right came to this thread.
     #[verifier::external_body]
     #[inline(always)]
-    fn borrow(&self, key: Key, Tracked(ticket): Tracked<Ticket<Stored>>) -> (r: Hold<'_>)
+    fn check_out(&self, key: Key, Tracked(ticket): Tracked<Ticket<Stored>>) -> (r: Hold<'_>)
         requires key.opens(&self.locked), !key.slot_ready(), ticket.ticket_name() == self.pocket@.pocket_name(),
             ticket.stored_right().id == self.state.cell_tag(),
         ensures r.of(self), r.key == key, r.state() == ticket.stored_right().value,
@@ -144,7 +144,7 @@ impl Guarded {
     {
         proof { use_type_invariant(self); }
         let Tracked(ticket) = key.take_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()));
-        self.borrow(key, Tracked(ticket))
+        self.check_out(key, Tracked(ticket))
     }
 
     /// Get the lock, and with it the state.

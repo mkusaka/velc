@@ -1,11 +1,14 @@
 name: second-proof
 on:
   push:
-    branches: [main, 'work/pv-second-first', 'work/pv-second-decoder', 'work/pv-second-readers-stage*']
+    branches: [main, 'work/pv-second-first']
     paths:
       - 'crates/velc-mb/src/**'
       - 'crates/velc-regex/src/bounds.rs'
-      - 'verification/second/**'
+      - 'verification/second/mb-*.attrs'
+      - 'verification/second/regex-digit.attrs'
+      - 'verification/second/prove-mb.sh'
+      - 'verification/second/source/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
   pull_request:
@@ -13,9 +16,17 @@ on:
     paths:
       - 'crates/velc-mb/src/**'
       - 'crates/velc-regex/src/bounds.rs'
-      - 'verification/second/**'
+      - 'verification/second/mb-*.attrs'
+      - 'verification/second/regex-digit.attrs'
+      - 'verification/second/prove-mb.sh'
+      - 'verification/second/source/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
+  workflow_call:
+    inputs:
+      scope:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       scope:
@@ -28,7 +39,7 @@ permissions:
 jobs:
   independent:
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ (inputs.scope || startsWith(github.ref_name, 'work/pv-second-readers-stage') || github.ref_name == 'work/pv-second-decoder') && 30 || 5 }}
+    timeout-minutes: ${{ inputs.scope && 30 || 5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,9 +50,9 @@ jobs:
           time bash verification/second/prove-mb.sh leaves
           time bash verification/second/prove-mb.sh regex-digit
       - name: Extended independent proofs
-        if: inputs.scope || startsWith(github.ref_name, 'work/pv-second-readers-stage') || github.ref_name == 'work/pv-second-decoder'
+        if: inputs.scope
         env:
-          SCOPE: ${{ inputs.scope || (github.ref_name == 'work/pv-second-decoder' && 'decode') || 'all' }}
+          SCOPE: ${{ inputs.scope }}
         run: |
           if [[ $SCOPE == all ]]; then
             scopes=(decode dns-windows dns-fields formats exponent readers)

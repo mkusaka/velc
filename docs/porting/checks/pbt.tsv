@@ -18,7 +18,7 @@ crates/velc-alloc/src/allocator.rs:Drawer::take	pbt	velc-alloc/drawer	ok
 crates/velc-alloc/src/block.rs:remap	pbt	velc-alloc/remapped_block	ok	
 crates/velc-alloc/src/guarded.rs:Cell	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-alloc/src/guarded.rs:Cell::new	pbt	velc-alloc/guarded_state	ok	
-crates/velc-alloc/src/guarded.rs:Guarded::borrow	pbt	velc-alloc/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Guarded::check_out	pbt	velc-alloc/guarded_state	ok	
 crates/velc-alloc/src/guarded.rs:Guarded::join	pbt	velc-alloc/guarded_state	ok	
 crates/velc-alloc/src/memory.rs:Extent	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-alloc/src/memory.rs:copy	pbt	velc-alloc/zero_and_copy	ok	

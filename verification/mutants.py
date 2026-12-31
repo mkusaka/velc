@@ -3286,6 +3286,8 @@ X86_64_ROWS = [
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
     ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
+    ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
+    ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
     ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),
     ("strtod", "lib.rs", "scale_coefficient", "let sticky=more || (i!=0 && cut_words(d,skipped).1);", "let sticky=more;"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
@@ -3806,7 +3808,9 @@ def main():
         return test()
     rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
-    command = [str(verus / "verus")]
+    # A wrong version can need a longer search than the right one until the failed
+    # claim is found. A search that ends without an answer is still no refusal.
+    command = [str(verus / "verus"), "--rlimit", "50"]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
         if not 0 <= first < parts:

@@ -18,8 +18,11 @@ fn single_lane<T: Eq + core::fmt::Debug, const N: usize>(
             a[i] = x;
             for y in 0..=255 {
                 b[i] = y;
-                let expected = unsafe { native(a.as_ptr(), b.as_ptr()) };
-                let got = unsafe { modeled(a.as_ptr(), b.as_ptr()) };
+                let before = (a, b);
+                let expected = unsafe { native(a.as_mut_ptr(), b.as_mut_ptr()) };
+                assert_eq!((a, b), before, "native mask changed input bytes");
+                let got = unsafe { modeled(a.as_mut_ptr(), b.as_mut_ptr()) };
+                assert_eq!((a, b), before, "model mask changed input bytes");
                 assert_eq!(got, expected, "model mask differs from native instructions");
             }
         }
