@@ -26,7 +26,7 @@ private theorem read_byte (s : Slice U8) (p : Usize) :
     byte_at s p = .ok (s.val[p.val]?.getD 0#u8) := by
   have get : core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U8) s p = .ok s.val[p.val]? := rfl
   rw [byte_at, get]
-  cases h : s.val[p.val]? <;> simp [h, core.option.OptionShared0T.copied]
+  cases s.val[p.val]? <;> simp [core.option.OptionShared0T.copied]
 
 @[step]
 private theorem add_digit (m d : U32) (hm : m.val ≤ 255) (hd : d.val < 10) :
@@ -53,6 +53,7 @@ private theorem mapped_value (n : Option U32) (fit : bounded n) :
     have h : x.val ≤ IScalar.max .I32 := by simp [bounded, unsigned] at fit; scalar_tac
     have eq := (spec_ok _).mp (UScalar.hcast_inBounds_spec .I32 x h)
     simp only [unsigned, Option.map_some, eq]
+    rfl
 
 private def step_answer (s : Slice U8) (p : Usize) (n : Option U32) :
     ControlFlow (Usize × Option U32) (core.result.Result (Option I32 × Usize) I32) → Prop
@@ -68,7 +69,7 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
   | none =>
     have at_end : s.val.length ≤ p.val := List.getElem?_eq_none_iff.mp entry
     have drop := List.drop_eq_nil_of_le at_end
-    simp [entry, mapped, mapped_value n fit, step_answer, answer, drop, expected]
+    simp [mapped, mapped_value n fit, step_answer, answer, drop, expected]
   | some b =>
     have in_range : p.val < s.val.length := by
       by_contra h
@@ -78,12 +79,12 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
     have front : s.val.drop p.val = b :: s.val.drop (p.val+1) := by
       rw [List.getElem?_eq_getElem in_range, Option.some.injEq] at entry
       rw [List.drop_eq_getElem_cons in_range, entry]
-    simp only [entry, Option.getD_some, bind_tc_ok]
+    simp only [Option.getD_some, bind_ok]
     split
     · rename_i lo
       split
       · rename_i hi
-        simp only [lift, bind_tc_ok]
+        simp only [lift, bind_ok]
         step as ⟨d, hd⟩
         have m_fit : (core.option.Option.unwrap_or n 0#u32).val ≤ 255 := by rw [previous]; exact fit
         step as ⟨o, ho⟩
@@ -109,7 +110,7 @@ private theorem count_body_exact (s : Slice U8) (p : Usize) (n : Option U32) (fi
             have h := intent (some x) rfl
             by_contra bad
             simp [bad, unsigned] at h
-          simp only [core.option.Option.ok_or, bind_tc_ok]
+          simp only [core.option.Option.ok_or, bind_ok]
           step as ⟨q, hq⟩
           have shift : q.val = p.val + 1 := by scalar_tac
           have next_fit : bounded (some x) := by simpa [bounded, unsigned, eq] using limit
@@ -138,6 +139,6 @@ decreasing_by exact falls
 
 theorem count_exact (s : Slice U8) (p : Usize) :
     count s p ⦃ r => answer (expected p.val none (s.val.drop p.val)) r ⦄ := by
-  simpa only [count] using loop_exact s p none (by decide)
+  simpa only [count] using loop_exact s p none (by simp [bounded, unsigned])
 
 #print axioms count_exact

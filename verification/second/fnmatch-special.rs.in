@@ -5,32 +5,6 @@
 // model slice.get(usize)
 // include fnmatch closer
 
-// This proof uses PartialEq on Option<&u8> only. Its implementation uses
-// the default `ne` and compares the pointed-to bytes, not addresses.
-#[extern_spec]
-trait PartialEq<Rhs: ?Sized = Self> {
-    #[trusted]
-    #[pure]
-    fn eq(&self, other: &Rhs) -> bool;
-
-    #[trusted]
-    #[pure]
-    #[ensures(result == !self.eq(other))]
-    fn ne(&self, other: &Rhs) -> bool;
-}
-
-#[extern_spec]
-impl<'a> PartialEq for Option<&'a u8> {
-    #[trusted]
-    #[pure]
-    #[ensures(result == match (self, other) {
-        (Some(a), Some(b)) => **a == **b,
-        (None, None) => true,
-        _ => false,
-    })]
-    fn eq(&self, other: &Self) -> bool;
-}
-
 // POSIX bracket expressions and musl 1.2.6 pat_next: [: :], [. .] and
 // [= =] must close using the same punctuation that opens the inner form.
 // This byte-level scan does not resolve the name in a collation locale.
