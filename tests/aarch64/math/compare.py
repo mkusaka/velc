@@ -119,6 +119,27 @@ def compare(job):
     return name, total, dict(kinds), worst, samples
 
 
+def check_fused_sub(out):
+    source = HERE.parents[2] / "crates/velc-base/src/arch/fp.rs"
+    body = source.read_text()
+    opcode = 'asm!("fnmsub '
+    if body.count(opcode) != 1:
+        raise SystemExit("stale FNMSUB control")
+    probe = out / "fused_sub.rs"
+    probe.write_bytes((HERE / "fused_sub.rs").read_bytes())
+    for tag, text in (("right", body), ("wrong", body.replace(opcode, 'asm!("fmsub '))):
+        (out / "fp.rs").write_text(text)
+        exe = out / f"fused-sub-{tag}"
+        run("rustc", "--edition=2024", "-O", probe, "-o", exe)
+        if tag == "right":
+            print(run(exe, timeout=30).strip())
+        else:
+            wrong = subprocess.run([exe], capture_output=True, text=True, timeout=30)
+            if not wrong.returncode or "FNMSUB scalar result or flags" not in wrong.stderr:
+                raise SystemExit("FMSUB was not rejected by the FNMSUB comparison")
+            print("Wrong FMSUB rejected at the scalar comparison")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--objects", type=pathlib.Path, required=True)
@@ -133,6 +154,7 @@ def main():
         raise SystemExit("this comparison requires native Linux aarch64")
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
+    check_fused_sub(out)
     gcc = ["gcc", "-specs", args.musl / "lib/musl-gcc.specs"]
     probe = out / "probe.o"
     run(*gcc, "-std=gnu11", "-O2", "-fno-builtin", "-frounding-math", "-ffp-contract=off",
