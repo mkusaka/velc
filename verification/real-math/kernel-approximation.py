@@ -12,6 +12,8 @@ from pathlib import Path
 from runpy import run_path
 import time
 
+from sources import reviewed
+
 MODEL_SHA256 = {
     'log2-AArch64-near': '3d8ad651af8be0f53d254be2c6748d8e53ecf6bf1bd141f11bfcad20140c1344',
     'erf-tiny': 'e86b6f6d3e773ecee328f56d21768b7c55cd059a35ac2dd89b91538260e9655b',
@@ -61,12 +63,7 @@ def scaled(bounds, c):
 start = time.monotonic()
 root = Path(__file__).resolve().parents[2]
 g = run_path(str(root / 'verification/real-math/kernel-roundoff.py'))
-source = {}
-for file, digest in g['SOURCES'].items():
-    raw = (root / 'crates' / ('velc-' + file)).read_bytes()
-    if sha256(raw).hexdigest() != digest:
-        raise SystemExit(f'model source drift: {file}')
-    source[file] = raw.decode()
+source = {file: reviewed(file) for file in g['SOURCES']}
 models = {}
 for name, const, domain, rounding, code in g['models'](source):
     if name not in MODEL_SHA256:
