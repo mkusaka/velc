@@ -73,6 +73,13 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
+    ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
+    ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
+    ("stdio", "stdio_ext.rs", "__fpending", ".pending()", ".unread()"),
+    ("stdio", "stdio_ext.rs", "__fbufsize", ".capacity()", ".pending()"),
+    ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
+    ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "proof{let i=choose|i:int| stop(a,b,usize::MAX,i); assert(stop(b,a,usize::MAX,i));} "
      "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
