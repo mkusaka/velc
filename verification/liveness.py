@@ -27,7 +27,7 @@ TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
 MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12,
-          "barrier_round": 12}
+          "barrier_round": 12, "lock_calls": 7}
 # Model, file, right, wrong.
 ROWS = [
     # A post on a marked semaphore need not wake anybody.
@@ -56,6 +56,11 @@ ROWS = [
     ("lock", "crates/velc-lock/src/history.rs", "    &&& h[0].start()\n", ""),
     # The owner may keep the lock for ever.
     ("lock", f"{HERE}/lock.rs", ".and(release().weak_fairness(()))", ""),
+    # A quiescent caller can stall without release, wake, retry or named admission.
+    ("lock_calls", f"{HERE}/lock_calls.rs", ".and(generalized_weak_fairness(busy(), release_call()))", ""),
+    ("lock_calls", f"{HERE}/lock_calls.rs", ".and(generalized_weak_fairness(owes(), pay_wake()))", ""),
+    ("lock_calls", f"{HERE}/lock_calls.rs", ".and(generalized_weak_fairness(retry_enabled(), retry_call()))", ""),
+    ("lock_calls", f"{HERE}/lock_calls.rs", ".and(generalized_weak_fairness(can_claim(id), claim_call(id)))", ""),
     # The last owner forgets the mark.
     ("crowd", "crates/velc-lock/src/crowd_steps.rs", "all: a.all + if a.now.mark && !mark { 1nat } else { 0 }", "all: a.all"),
     # The work is done, and a thread begins it again.
@@ -108,6 +113,10 @@ ROWS = [
 
 # These mutants must reach and fail the affected fairness obligation.
 EXPECTED_FAILURES = {
+    ("lock_calls", ".and(generalized_weak_fairness(busy(), release_call()))"): ("assertion failed", "assert(always(lift_state(busy())).implies(eventually(lift_action(release_call()))).satisfied_by(t));"),
+    ("lock_calls", ".and(generalized_weak_fairness(owes(), pay_wake()))"): ("assertion failed", "assert(always(lift_state(owes())).implies(eventually(act)).satisfied_by(m));"),
+    ("lock_calls", ".and(generalized_weak_fairness(retry_enabled(), retry_call()))"): ("assertion failed", "assert(always(lift_state(retry_enabled())).implies(eventually(act)).satisfied_by(m));"),
+    ("lock_calls", ".and(generalized_weak_fairness(can_claim(id), claim_call(id)))"): ("assertion failed", "assert(always(lift_state(can_claim(id))).implies(eventually(act)).satisfied_by(m));"),
     ("once", ".and(start().weak_fairness(()))"): ("precondition not satisfied", "start().wf1((), spec, next_once(), idle(), running());"),
     ("once", ".and(end(true).weak_fairness(()))"): ("precondition not satisfied", "end(true).wf1((), spec, next, running(), done());"),
     ("once", ".and(wake().weak_fairness(()))"): ("precondition not satisfied", "wake().wf1((), spec, next, due, drained());"),
