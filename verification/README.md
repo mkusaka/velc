@@ -146,7 +146,7 @@ state for which the invariant does not hold.
 | `stdio`, the lock of a `FILE` | the same | the depth of a recursive lock |
 | `wait`, normal mutexes | the same, with the two words of a mutex; a thread that slept is counted and woken once; 0 from a lock call means that the thread owns the mutex or that only the depth changed, an error that it did not get it | robust and priority-inheriting mutexes; the depth of a recursive one |
 | `wait`, private conditions | with the ownership of every node and any number of waiters: the list keeps both ends, both links and the order; only the owner of the gate touches it; a waiter returns only with all of its memory, and a signal only when no leaving waiter needs its count; a thread that was signaled does not touch the condition again; a signal opens the door of each waiter that it took and wakes it; a waiter sleeps only while somebody still has to open its door or a wakeup is on its way | conditions that processes share, apart from their decisions; the C entries around `notify` and `wait_in_list`; the mutex inside a wait; masking of cancellation |
-| `thread_sync_extra`, barriers | the gate and round counts have a safety proof. On the registered, multi-party path, a filled round publishes its phase and wakes everyone still sleeping on that futex under P9. Count one returns the serial result without registration, publication or wake. Count drainage separately assumes P10, weak fairness of actual departures. Under P11 the sole destroyer reaches a successful zero observation and the private path has no further wait | shared-entry futex progress and individual waiter return; an observation ordered after the final drain; passing the shared destroyer's VM wait |
+| `thread_sync_extra`, barriers | the gate and round counts have a safety proof. On the registered, multi-party path, a filled round publishes its phase and wakes everyone still sleeping on that futex under P9 alone. Count one returns the serial result without registration, publication or wake. Drainage after publication needs only P10, weak fairness of actual departures. Under P11 the sole destroyer reaches a successful zero observation and the private path has no further wait | shared-entry futex progress and individual waiter return; an observation ordered after the final drain; passing the shared destroyer's VM wait |
 | `thread_sync_extra`, `pthread_once` | every change of the control is a step of the model; one thread at a time runs the function; a call that returns has evidence that somebody has done it, and `done_for_ever` shows that nobody begins it again; in the fair model retry follows cancellation, and after the last cancellation the control reaches done and its kernel wait queue empties | that the caller's function ends without the fairness premise; that individual C calls return |
 | `thread_sync_extra`, spin locks | at most one owner | that a thread which spins gets the lock at some time |
 | `sync`, reader-writer locks | every change is a step of the model, and the futex calls are part of that; a writer is alone; 0 from a lock call means that the thread has its part, an error that it has not; who removes the mark wakes everybody, with the operation that reaches them; under continuous demand and P7, some reader or writer gets in | individual admission: a writer may wait forever while overlapping readers keep the lock nonempty, as with musl 1.2.6 |
@@ -253,10 +253,11 @@ atomics, do not fit.
 ## Bounded checks
 
 `verification/bounded.py` runs [Kani](https://github.com/model-checking/kani)
-on shipped code with or without Verus proofs. A harness checks every value
-of its inputs within the sizes and step limits it names; its result does not
-extend beyond those limits. The harnesses in `verification/bounded` are compiled
-with `cfg(kani)` alone; the shipped objects do not change.
+on shipped code with or without Verus proofs. Filling gaps in Verus coverage
+is one use; the AVL, condition-queue and allocator harnesses also overlap it.
+A harness checks every input within its stated size and step limits. Its result
+does not extend beyond those limits. The harnesses in `verification/bounded` are
+compiled with `cfg(kani)` alone; the shipped objects do not change.
 
 | unit | for all | compared with |
 |---|---|---|

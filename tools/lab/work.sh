@@ -5,7 +5,8 @@
 #   verify UNIT...     prove and lint the units, and compare the objects of Verus and rustc
 #   mutants UNIT...    the wrong versions of the units; MUTANTS=K/N for a part
 #   bounded HARNESS... Kani (AArch64)
-#   orders TEST...     the weak memory litmus tests (AArch64)
+#   orders TEST...     the weak memory search with Loom (AArch64)
+#   shuttle TEST...    longer sequentially consistent schedules (AArch64)
 #   liveness MODEL... temporal proofs and their wrong versions (AArch64)
 #   contracts NAME...  the trusted functions against their contracts (AArch64)
 #   asm                check emitted machine code on freshly built artifacts
@@ -53,7 +54,10 @@ P
     bounded)
         python3 verification/bounded.py --kani "$REFS/kani" --vstd "$REFS/verus/source/vstd" --out "$out/bounded" \
             --jobs $((jobs / 2 + 1)) "$@" ;;
-    orders) python3 verification/orders.py --verus "$verus" --out "$out/orders" --jobs $((jobs / 2 + 1)) "$@" ;;
+    orders|shuttle)
+        model=()
+        if [[ $task == shuttle ]]; then model=(--shuttle); fi
+        python3 verification/orders.py --verus "$verus" --out "$out/$task" --jobs $((jobs / 2 + 1)) "${model[@]}" "$@" ;;
     liveness)
         { time python3 verification/liveness.py --verus "$verus" --tla "$REFS/verus-tla" --out "$out/liveness" --jobs 4 -- "$@"; } \
             2>&1 | tee "$out/log/liveness.log" ;;

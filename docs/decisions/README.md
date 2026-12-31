@@ -72,3 +72,8 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0056 Check ranked single-thread memory effects with Kani](0056-kani-base-state.md) | Adopted | Five leaves of `velc-base` that read or write one cell; part of the core suite. |
 | 2026-12-31 | [0057 Run the pinned Gappa check in the full AArch64 job](0057-gappa-ci.md) | Adopted | About two seconds; a changed kernel source stops the job until its model is read again. |
 | 2026-12-31 | [0058 Check TLS spills as disjoint intervals](0058-tlsdesc-frame.md) | Adopted | Register spills of the dynamic TLS resolver as intervals and names, not an SMT array; allocation and helpers are premises. |
+| 2026-12-31 | [0059 Check the Arm litmus with upstream herd7](0059-arm-litmus.md) | Adopted | Small Arm programs from the emitted code; a separate job of the full run, about 100 s. |
+| 2026-12-31 | [0060 Sample longer schedules with Shuttle](0060-shuttle-orders.md) | Adopted | Random and PCT schedules under sequential consistency beside the weak-memory search of Loom. |
+| 2026-12-31 | [0061 Keep the scalar tail of the short line scan](0061-short-line-input.md) | Rejected | An overlap load gains on cold 16-byte lines and loses 2 to 3 ns on lines of 8192 bytes. |
+| 2026-12-31 | [0062 Check the phase futex of a barrier, not just the count](0062-barrier-progress.md) | Adopted | A full round publishes its phase and wakes the sleepers; the return of a waiter and destroy stay outside. |
+| 2026-12-31 | [0063 Do not add GenMC beside Loom, herd7 and Shuttle](0063-genmc.md) | Rejected | It confirms weak CAS and the SeqCst order over LLVM code, but the semaphore model crashes the checker and two condition plans run out of time. |

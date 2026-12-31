@@ -49,13 +49,13 @@ What "forced" does not cover for the locks:
   the next (`close` and `reopen`).
 - The rounds of a barrier: that no count goes below zero, that a round begins when all
   have left the last one, and that nobody leaves before it is full are proved
-  (`rounds.rs`). On the registered, multi-party path, P9 gives publication
+  (`rounds.rs`). On the registered, multi-party path, P9 alone gives publication
   and a wake of everyone still asleep on the phase futex after a round fills.
-  With count one the call returns the serial result without registering,
-  publishing or waking. Count drainage uses the separate P10 premise. The
-  entering futex wait (`doze`, `rouse`) remains outside the proof. The
-  leaving futex and the destroyer's zero read are checked steps; P11 gives
-  progress to that read, not necessarily through the shared destroyer's VM wait.
+  Count one returns the serial result without registering, publishing or waking.
+  Count drainage starts from a published round and uses P10 alone. The entering
+  futex wait (`doze`, `rouse`) remains outside the proof. The leaving futex and
+  the destroyer's zero read are checked steps; P11 gives progress to that read,
+  not through the shared destroyer's VM wait.
 - The calls of `pthread_rwlock_*` and `pthread_mutex_*` share the ghost state by the promise C1 only, so
   a proof does not see that an unlock gives back what a lock got.
 - `pthread_once` calls a function of the caller. The proof has the thread that ran
