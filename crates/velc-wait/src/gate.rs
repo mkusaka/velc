@@ -135,7 +135,6 @@ impl Turns for Entrance<'_> {
         let tracked mut content = None;
         let want = lock_handoff(1, resumed);
         proof { small(want); }
-        // The proof hears of the order in which the exchange is made.
         let order = Acquire;
         let got;
         open_atomic_invariant!(inv => c => {
@@ -143,7 +142,7 @@ impl Turns for Entrance<'_> {
             got = seen::exchange(self.gate, 0, want, order, Tracked(&mut c.lock.word), Tracked(&mut *self.eyes.borrow_mut()));
             proof {
                 if got is Ok {
-                    let tracked (m, all) = on_enter(&mut c, mine.tracked_take(), inv.constant(), before, !resumed, order);
+                    let tracked (m, all) = on_enter(&mut c, mine.tracked_take(), &**self.eyes.borrow(), inv.constant(), before, !resumed);
                     mine = Some(m);
                     content = Some(all);
                 }
@@ -214,7 +213,7 @@ pub(super) fn unlock(gate: &AtomicU32, Tracked(inv): Tracked<&'static Gate>, Tra
     open_atomic_invariant!(inv => c => {
         let ghost before = c;
         old = seen::swap(gate, 0, order, Tracked(&mut c.lock.word), Tracked(eyes));
-        proof { share = on_exit(&mut c, share, content, inv.constant(), before, order); }
+        proof { share = on_exit(&mut c, share, content, &*eyes, inv.constant(), before); }
     });
     if unlock_wakes(old) { unpark(gate, Tracked(inv), Tracked(share)) } else { Tracked(share) }
 }

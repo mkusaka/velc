@@ -254,6 +254,7 @@ pub fn swap(a: &AtomicU32, new: u32, order: Ordering, Tracked(p): Tracked<&mut P
     ensures
         final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),
         passes(*old(p), *final(p), *old(eyes), *final(eyes), order),
+        final(eyes).receipt() == rmw_receipt(*old(p), *final(p), order),
     opens_invariants none
     no_unwind
 {

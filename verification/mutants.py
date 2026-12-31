@@ -204,6 +204,9 @@ ROWS = [
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
+    ("wait", "gate_state.rs", "on_enter", "    (share, s.content.tracked_take().open_acquired(eyes))", """    assert(eyes.receipt().read == Some(super::proof::view::Write { word: k.lock.word, index: last(before.lock.word).index - 1 }));
+    (share, s.content.tracked_take().open_acquired(eyes))"""),
+    ("wait", "gate_state.rs", "on_exit", "At::record_release(content, eyes, s.lock.word)", "At::record_release(content, eyes, before.lock.word)"),
     ("wait", "gate_state.rs", "on_return", "shared::on_return(&mut s.lock, share, k.lock, before.lock, end)",
      "if end is Left { share } else { shared::on_return(&mut s.lock, share, k.lock, before.lock, end) }"),
     ("wait", "normal.rs", "park", "else { on_return(&mut c, m, inv.constant(), before, End::Left) });", "else { m });"),

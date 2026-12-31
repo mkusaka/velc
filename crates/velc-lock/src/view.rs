@@ -5,7 +5,10 @@
 //! that write. It cannot use a receipt from another word or another write of
 //! the same value. No order on different words or release sequence is needed.
 #[cfg(verus_keep_ghost)]
-use super::word::{Permission, gets, gives, log};
+use super::{
+    super::seen::Eyes,
+    word::{Permission, gets, gives, log},
+};
 use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
 use core::sync::atomic::Ordering;
@@ -29,6 +32,31 @@ impl<R> At<R> {
     pub closed spec fn right(self) -> R { self.right }
     #[inline(always)]
     pub closed spec fn write(self) -> Write { self.write }
+
+    /// The caller supplies the initial resource before publishing the object.
+    #[inline(always)]
+    pub proof fn initial(tracked right: R, tracked word: &Permission) -> (tracked out: Self)
+        requires log(*word).len() == 1,
+        ensures out.right() == right, out.write() == last(*word),
+    {
+        Self { right, write: last(*word) }
+    }
+
+    #[inline(always)]
+    pub proof fn record_release(tracked right: R, tracked eyes: &Eyes, word: Permission) -> (tracked out: Self)
+        requires eyes.receipt().publication == Some(last(word)),
+        ensures out.right() == right, out.write() == last(word),
+    {
+        Self { right, write: last(word) }
+    }
+
+    #[inline(always)]
+    pub proof fn open_acquired(tracked self, tracked eyes: &Eyes) -> (tracked out: R)
+        requires eyes.receipt().read == Some(self.write()),
+        ensures out == self.right(),
+    {
+        self.right
+    }
 }
 
 /// Only an atomic operation fills in `read` and `sent`. The resource to send

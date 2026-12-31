@@ -295,6 +295,11 @@ receipt to open it. The waiter count still uses `Eyes` and `carries` and keeps
 its existing M8 premise. No protected caller data or robust or PI handoff is
 covered by the plain mutex receipt.
 
+The private condition gate publishes the actual list and its node rights in
+`At<Content>`. Its fresh owner can open that value only with the exact read
+receipt. This does not change the separate waiter words, their C promises,
+or the machine-order premise for a proof that connects them to the gate.
+
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with
 its specified reads-from chain. The first release reads initialization, the
