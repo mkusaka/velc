@@ -637,8 +637,10 @@ both SDK surfaces on AArch64. The archive checks the sole index for each
 entry, the six `__isoc99_*scanf` variadic aliases and the v-entry, and the
 single relocation each entry uses. The linked check ties the public exports
 and aliases to their executable spans and checks the actual call targets.
-Only the checked call displacement is canonicalized before hashing the
-entire entry. There are six distinct bodies on x86-64, four on AArch64.
+Only the checked linked call displacement is canonicalized before hashing
+an entire entry; the archive's relocation field is already canonical.
+This checks the ELF export table, not dynamic-loader symbol lookup.
+There are six distinct bodies on x86-64, four on AArch64.
 
 The musl 1.2.6 references are C, not handwritten instructions: the named
 wrappers in `src/stdio/`, the four variadic entries in `src/legacy/err.c`,
@@ -665,21 +667,25 @@ are not part of this check.
 For arbitrary argument registers and representable caller stacks, the
 straight-line queries compare each reachable GP and vector-save slot with
 its ABI register, and compare the initial offsets, first overflow pointer
-and cursor argument with the ABI. The SysV entry stack is 8 mod 16 and the
-first overflow word follows its return address; AAPCS64 starts aligned and
+and cursor argument with the ABI. The x86-64 narrow scans' FP field (304)
+is unused by their pointer-only helpers; the hash pins it, not the ABI query.
+The SysV entry stack is 8 mod 16 and the first overflow word follows its
+return address; AAPCS64 starts aligned and
 uses the incoming SP for overflow. The only adapter writes are within the
 216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
-On normal helper return the result register is intact, SP is balanced,
-and the caller's return PC and callee-saved registers are preserved (Arm
-explicitly spills and reloads x29/x30). x86-64 changes arithmetic flags,
-not DF; Arm's instructions preserve NZCV, but the helper may clobber it.
-The adapters themselves have no cancellation window. The helper must
-respect its ABI and leave the caller's save/return slots intact.
+The SMT frame queries check the restoration of SP and, on Arm, the saved
+x29/x30 pair. By the decoded instruction whitelist, a normal return also
+leaves the result and other callee-saved registers intact. x86-64 changes
+arithmetic flags, not DF; Arm's instructions preserve NZCV, but the helper
+may clobber it. The adapters introduce no deferred cancellation point.
+The helper must respect its ABI and leave the caller's save/return slots intact.
 
-Wrong initial GP offset, saved register, stack pointer for overflow,
-cursor argument register, and frame allocation/alignment must each give SAT
-for the corresponding template and fail SHA-256. Archive index, dynamic
-export and each linked call-displacement controls must also be refused.
+The entry premise alone must be SAT for every template. The wrong initial
+GP offset, GP or vector spill, overflow pointer, cursor argument register
+and call alignment must each separately violate its named clause (SAT)
+and fail SHA-256. A duplicate archive index, weak archive call reference,
+moved export, moved variadic alias and each redirected linked call must
+also be refused.
 
 ## Standalone clone trampoline
 
