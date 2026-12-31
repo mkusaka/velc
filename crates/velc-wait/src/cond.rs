@@ -269,6 +269,7 @@ fn count_out(left: *mut AtomicU32, Tracked(inv): Tracked<&'static Bell>, Tracked
     requires left == inv.constant().at, !inv.constant().up, share.has(inv.constant().book, part()),
     ensures r@.id() == share.id(), r@.has(inv.constant().book, nothing()),
 {
+    hide(super::proof::history::history);
     let at = left.addr();
     let tracked mut share = share;
     let old;

@@ -29,6 +29,11 @@ the old payload. The wrong versions put the node at the first write of the
 door, set it aside after the store, claim that the load read the first write,
 and weaken the store. Loom weakens the load in `once2`.
 
+With the new facts of a door, the version of `count_out` that wakes at the wrong
+count used up the solver limit on x86-64 before it was refused. That function
+hides the history of the lock now, as in
+[0118](0118-mutant-margin-option.md).
+
 A waiter that gives up and still gets its node from a signal that found it
 leaving takes it through the gate. The count that this signal waits for, the
 word that decides between signal and waiter, a common order of all these words
