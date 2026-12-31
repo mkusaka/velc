@@ -13,34 +13,49 @@ SEGMENT = "<IIQQQQQQ"
 SYMBOL = "<IBBHQQ"
 
 
+# Half-open write intervals relative to r_offset; see the psABI and linker
+# sources in README.md. Do not infer a width for an unlisted relocation.
+RELOCATION_WRITES = {
+    MACHINE['x86_64']: {
+        0: (0, 0),  # NONE
+        1: (0, 8),  # 64
+        2: (0, 4),  # PC32
+        4: (0, 4),  # PLT32
+        6: (0, 8),  # GLOB_DAT
+        8: (0, 8),  # RELATIVE
+        9: (-2, 4),  # GOTPCREL: GNU ld can change MOV to LEA at r_offset-2
+        41: (-2, 4),  # GOTPCRELX (also used in CRT objects)
+        42: (-3, 4),  # REX_GOTPCRELX (also used in CRT objects)
+    },
+    MACHINE['aarch64']: {
+        0: (0, 0),  # NONE
+        257: (0, 8),  # ABS64
+        261: (0, 4),  # PREL32
+        275: (0, 4),  # ADR_PREL_PG_HI21
+        277: (0, 4),  # ADD_ABS_LO12_NC
+        278: (0, 4),  # LDST8_ABS_LO12_NC
+        280: (0, 4),  # CONDBR19
+        282: (0, 4),  # JUMP26
+        283: (0, 4),  # CALL26
+        285: (0, 4),  # LDST32_ABS_LO12_NC
+        286: (0, 4),  # LDST64_ABS_LO12_NC
+        299: (0, 4),  # LDST128_ABS_LO12_NC
+        307: (0, 8),  # GOTREL64
+        311: (0, 4),  # ADR_GOT_PAGE
+        312: (0, 4),  # LD64_GOT_LO12_NC
+        1025: (0, 8),  # GLOB_DAT
+        1026: (0, 8),  # JUMP_SLOT
+        1027: (0, 8),  # RELATIVE
+    },
+}
+
+
 def relocation_overlaps(machine, start, end, at, kind):
-    """Fixed write ranges only; unknown and symbol-sized COPY writes fail closed."""
-    if kind == 0:
-        return False
-    if machine == MACHINE['x86_64']:
-        if kind in (1, 6, 7, 8, 16, 17, 18, 24, 25, 27, 28, 29, 30, 31, 33, 37, 38):
-            width = 8
-        elif kind in (2, 3, 4, 9, 10, 11, 19, 20, 21, 22, 23, 26, 32, 34):
-            width = 4
-        elif kind in (41, 42):
-            # GOTPCRELX can also rewrite the preceding instruction bytes.
-            at, width = at-3, 7
-        elif kind in (12, 13, 14, 15, 36):
-            width = {12: 2, 13: 2, 14: 1, 15: 1, 36: 16}[kind]
-        else:
-            raise ValueError(f'unsupported x86-64 relocation write range: {kind}')
-    else:
-        if kind in (257, 260, 1025, 1026, 1027, 1028, 1029, 1030, 1032):
-            width = 8
-        elif kind in (259, 262):
-            width = 2
-        elif kind == 1031:
-            width = 16
-        elif kind in (258, 261, *range(263, 314), *range(512, 574)):
-            width = 4
-        else:
-            raise ValueError(f'unsupported AArch64 relocation write range: {kind}')
-    return at < end and start < at+width
+    try:
+        lo, hi = RELOCATION_WRITES[machine][kind]
+    except KeyError:
+        raise ValueError(f'unsupported relocation write range: machine {machine}, type {kind}') from None
+    return lo < hi and at+lo < end and start < at+hi
 
 
 def function(image, machine, name, *, labels=(), span=None, public=False, relocatable=False):

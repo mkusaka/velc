@@ -8,10 +8,23 @@ For a work run without the full release verification, request
 The work task builds its own library; x86-64 work builds are rustc-only.
 
 The shared ELF reader requires ET_DYN and executable file-backed mapping for
-linked code, and ET_REL inside an archive. Relocation checks use the range of
-bytes a relocation can write, including the preceding bytes of x86-64
-GOTPCRELX relaxation where applicable. Unknown widths and symbol-sized writes
-are refused rather than treated as displacement-sized writes.
+linked code, and ET_REL inside an archive. Its relocation table is closed.
+Widths come from the [AMD64 psABI relocation table](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/e1ce098331da5dbd66e1ffc74162380bcc213236/x86-64-ABI/object-files.tex)
+(32-bit fields and 64-bit ELF words) and [AAELF64](https://github.com/ARM-software/abi-aa/blob/2025Q1/aaelf64/aaelf64.rst#relocations)
+(one instruction word or the specified data size, including eight bytes for
+`GOTREL64`). For GNU ld, `elf_x86_64_convert_load_reloc` in
+[binutils 2.44](https://gnu.googlesource.com/binutils-gdb/+/refs/tags/binutils-2_44/bfd/elf64-x86-64.c)
+can change the opcode of a plain GOTPCREL MOV to LEA at `r_offset-2`.
+GOTPCREL and GOTPCRELX have a write envelope of `[-2,4)`; the
+REX_GOTPCRELX form includes its prefix at `[-3,4)`. Arm's admitted instruction
+relocations do not span multiple words in
+[binutils 2.42](https://gnu.googlesource.com/binutils-gdb/+/refs/tags/binutils-2_42/bfd/elfnn-aarch64.c).
+Unlisted types, reserved numbers and symbol-sized writes are refused. This
+includes unneeded x86-64 TLS relaxations such as TLSGD, TLSLD, GOTTPOFF and
+GOTPC32_TLSDESC; linkers can rewrite beyond their nominal displacement
+(e.g. the TLS relaxation routines in [LLD 18.1.8](https://github.com/llvm/llvm-project/blob/llvmorg-18.1.8/lld/ELF/Arch/X86_64.cpp)).
+For a DSO the build must supply relocation sections that correspond to the
+loader's relocation tables; the reader does not establish that correspondence.
 
 ## Source inventory
 
@@ -853,7 +866,9 @@ frames and no skipped required cleanup. The Rust cancellation protocol,
 timer lifetime, renewal and `serve` are not modeled. Wrong save/reload slots
 and a bad stack switch must be SAT and fail SHA-256. Each bad linked call,
 an ET_REL interpreter substitute and an eight-byte archive relocation
-straddling the first byte of the tail must be refused.
+straddling the first byte of the tail must be refused. Controls also check
+GOTREL64 and a reserved Arm relocation, and refuse x86-64 TLSGD at the same
+preceding relocation site rather than treating it as a four-byte write.
 
 ## Linked interpreter entry
 

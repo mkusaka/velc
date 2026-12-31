@@ -78,8 +78,12 @@ def archive(arch, image, controls=False):
             field, = [origin+pos+8 for sec in sections if sec[1] == 4 and sec[7] == sym.shndx
                       for pos in range(sec[4], sec[4]+sec[5], 24)
                       if struct.unpack_from('<Q', blob, pos)[0] == start-4]
-            wrong = image[:field]+struct.pack('<I', 1 if x86 else 257)+image[field+4:]
-            refuse(lambda: archive(arch, wrong), 'expected only the call relocation overlapping the timer tail')
+            overlap = 'expected only the call relocation overlapping the timer tail'
+            kinds = ((1, overlap), (19, None)) if x86 else ((257, overlap), (307, overlap), (281, None))
+            for kind, reason in kinds:
+                wrong = image[:field]+struct.pack('<I', kind)+image[field+4:]
+                refuse(lambda: archive(arch, wrong), reason or
+                       f'unsupported relocation write range: machine {obj.machine}, type {kind}')
     return codes, [s.name.encode() for _, s in symbols]
 
 
@@ -193,7 +197,7 @@ def main():
     except (OSError, ValueError, Wrong, struct.error, subprocess.SubprocessError) as exc:
         p.exit(1, f'timer context: {exc}\n')
     print(f'{a.arch}: timer context stack and frame UNSAT; wrong slots and resume SAT; '
-          'hash, linked call, overlapping relocation and ET_REL controls refused')
+          'hash, linked call, wide/unsupported relocation and ET_REL controls refused')
 
 
 if __name__ == '__main__':
