@@ -2,8 +2,6 @@
 
 **2026-12-31 · Adopted**
 
-**2026-12-31 · Adopted with refusals**
-
 These trials reuse the pinned tools of
 [0039](0039-independent-rust-provers.md). No shipped Rust changes.
 
