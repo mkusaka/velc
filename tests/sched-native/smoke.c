@@ -38,6 +38,7 @@ static int owned_process(void)
     REQ(sched_rr_get_interval(-1,&ts.t)==-1 && errno==EINVAL && ts.t.tv_sec==5678);
     errno=72;
     REQ(CPU_COUNT_S(0,&bytes)==0 && errno==72);
+    REQ(CPU_COUNT_S(0,NULL)==0 && errno==72);
     for(unsigned b=0;b<256;b++) {
         p[0]=(unsigned char)b;
         REQ(CPU_COUNT_S(1,&bytes)==pop(b) && errno==72);
