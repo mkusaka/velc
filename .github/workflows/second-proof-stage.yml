@@ -22,4 +22,4 @@ jobs:
   independent:
     uses: ./.github/workflows/second-proof.yml
     with:
-      scope: ${{ github.ref_name == 'work/pv-second-decoder' && 'decode' || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage') && 'lean-readers' || startsWith(github.ref_name, 'work/pv-second-scanners-stage') && 'scanner-readers' || 'all' }}
+      scope: ${{ github.ref_name == 'work/pv-second-decoder' && 'decode' || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-dns-sections') && 'dns-sections' || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-mb-resume') && 'mb-resume' || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage') && 'lean-readers' || startsWith(github.ref_name, 'work/pv-second-scanners-stage') && 'scanner-readers' || 'all' }}
