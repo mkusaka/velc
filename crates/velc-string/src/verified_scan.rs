@@ -488,15 +488,18 @@ impl Bits {
     }
 
     #[inline(always)]
-    fn new() -> (r: Self)
-        ensures forall |q: u8| !#[trigger] r.has(q)
+    fn new(marked: bool) -> (r: Self)
+        ensures forall |q: u8| #[trigger] r.has(q) == marked
     {
-        let r = Bits { words: [0; 4] };
+        let word = if marked { u64::MAX } else { 0 };
+        let r = Bits { words: [word; 4] };
         proof {
-            assert forall |q: u8| !#[trigger] r.has(q) by {
+            assert forall |q: u8| #[trigger] r.has(q) == marked by {
                 let p = (q & 63u8) as u32;
                 assert(q >> 6u8 < 4u8) by (bit_vector);
-                assert(0u64 & (1u64 << p) == 0) by (bit_vector);
+                assert((q & 63u8) <= 63u8) by (bit_vector);
+                assert((word & (1u64 << p) != 0) == marked) by (bit_vector)
+                    requires p < 64, word == if marked { u64::MAX } else { 0 };
             }
         }
         r
@@ -514,8 +517,8 @@ impl Bits {
     }
 
     #[inline(always)]
-    fn record(&mut self, byte: u8)
-        ensures forall |q: u8| #[trigger] final(self).has(q) == (q == byte || old(self).has(q))
+    fn record(&mut self, byte: u8, marked: bool)
+        ensures forall |q: u8| #[trigger] final(self).has(q) == (if q == byte { marked } else { old(self).has(q) })
     {
         let ghost prev = *self;
         let shift = (byte & 63u8) as u32;
@@ -524,20 +527,22 @@ impl Bits {
             assert((byte & 63u8) <= 63) by (bit_vector);
         }
         let i = (byte >> 6) as usize;
-        let word = self.words[i] | (1u64 << shift);
+        let mask = 1u64 << shift;
+        let x = self.words[i];
+        let word = if marked { x | mask } else { x & !mask };
         self.words[i] = word;
         proof {
-            assert forall |q: u8| #[trigger] self.has(q) == (q == byte || prev.has(q)) by {
+            assert forall |q: u8| #[trigger] self.has(q) == (if q == byte { marked } else { prev.has(q) }) by {
                 let x = prev.words[(q >> 6u8) as int];
                 let r = (q & 63u8) as u32;
                 assert(q >> 6u8 < 4u8) by (bit_vector);
                 assert((q & 63u8) <= 63) by (bit_vector);
                 assert((q >> 6u8 == byte >> 6u8 && q & 63u8 == byte & 63u8) == (q == byte)) by (bit_vector);
                 if q >> 6u8 == byte >> 6u8 {
-                    assert(self.words[(q >> 6u8) as int] == (x | (1u64 << shift)));
-                    assert((x | (1u64 << shift)) & (1u64 << r) != 0 ==
-                        (shift == r || x & (1u64 << r) != 0)) by (bit_vector)
-                        requires shift < 64, r < 64;
+                    assert(self.words[(q >> 6u8) as int] == word);
+                    assert((word & (1u64 << r) != 0) == (if shift == r { marked } else { x & (1u64 << r) != 0 }))
+                        by (bit_vector) requires shift < 64, r < 64,
+                            word == if marked { x | (1u64 << shift) } else { x & !(1u64 << shift) };
                 } else {
                     assert(self.words[(q >> 6u8) as int] == x);
                 }
@@ -599,16 +604,17 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
     ensures span_result(view, values, accept, r)
 {
-    let mut bits = Bits::new();
+    let inverted = cfg!(target_arch = "x86_64") && accept;
+    let mut bits = Bits::new(inverted);
     let mut j = 0usize;
     proof {
         assert forall |q: u8| !#[trigger] includes(values, 0, q) by {}
     }
     loop
         invariant mv.shows(s, view), mw.shows(set, values), j <= values.len(), terminated(values), nonnul_prefix(values, j as int),
-            forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q)
+            forall |q: u8| #[trigger] bits.has(q) == (#[trigger] includes(values, j as int, q) != inverted)
         ensures set_end(values, j as int),
-            forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q)
+            forall |q: u8| #[trigger] bits.has(q) == (#[trigger] includes(values, j as int, q) != inverted)
         decreases values.len() - j
     {
         proof { within(values, usize::MAX, j); }
@@ -618,10 +624,10 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
             break;
         }
         let ghost before = bits;
-        bits.record(byte);
+        bits.record(byte, !inverted);
         proof {
-            assert forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, j + 1, q) by {
-                assert(bits.has(q) == (q == byte || before.has(q)));
+            assert forall |q: u8| #[trigger] bits.has(q) == (#[trigger] includes(values, j + 1, q) != inverted) by {
+                assert(bits.has(q) == (if q == byte { !inverted } else { before.has(q) }));
                 if q == byte { assert(values[j as int] == q); }
                 if includes(values, j + 1, q) {
                     let k = choose |k: int| 0 <= k < j + 1 && #[trigger] values[k] == q;
@@ -639,30 +645,37 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     if cfg!(target_arch = "x86_64") && !accept && j <= 1 {
         return unsafe { small_reject(s, set, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values), Ghost(j)) };
     }
-    // On x86 the membership test also stops the scan at NUL.
+    // On x86 the table marks stop bytes, including NUL, for either policy.
     proof { assert(!includes(values, j as int, 0)); }
-    if cfg!(target_arch = "x86_64") && !accept { bits.record(0); }
+    if cfg!(target_arch = "x86_64") && !accept { bits.record(0, true); }
+    let keep_mark = cfg!(target_arch = "aarch64") && accept;
     // SAFETY: the same readable views.
     let mut i = unsafe { skip_set(s, set, j, accept, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values)) };
     loop
         invariant mv.shows(s, view), mw.shows(set, values), i <= view.len(), terminated(view), nonnul_prefix(view, i as int),
             set_end(values, j as int),
-            cfg!(target_arch = "x86_64") ==> bits.has(0) != accept,
-            forall |q: u8| q != 0 ==> #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q),
+            inverted == (cfg!(target_arch = "x86_64") && accept),
+            keep_mark == (cfg!(target_arch = "aarch64") && accept),
+            cfg!(target_arch = "x86_64") ==> bits.has(0),
+            forall |q: u8| q != 0 ==> #[trigger] bits.has(q) == (#[trigger] includes(values, j as int, q) != inverted),
             forall |k: int| 0 <= k < i ==> #[trigger] includes(values, j as int, view[k]) == accept,
         decreases view.len() - i
     {
         proof { within(view, usize::MAX, i); }
         let byte = unsafe { observe(s, i, Tracked(mv), Ghost(view)) };
-        if (cfg!(target_arch = "aarch64") && byte == 0) || bits.test(byte) != accept {
-            proof { assert(span_result(view, values, accept, i)); }
+        if (cfg!(target_arch = "aarch64") && byte == 0) || bits.test(byte) != keep_mark {
+            proof {
+                if byte != 0 { assert(includes(values, j as int, byte) != accept); }
+                assert(span_result(view, values, accept, i));
+            }
             return i;
         }
         proof {
+            assert(byte != 0);
             assert(nonnul_prefix(view, i + 1));
             assert forall |k: int| 0 <= k < i + 1 implies
                 #[trigger] includes(values, j as int, view[k]) == accept by {
-                if k == i { assert(bits.has(view[k]) == accept); }
+                if k == i { assert(bits.has(view[k]) == keep_mark); }
             }
         }
         i += 1;
