@@ -239,6 +239,17 @@ pub fn sinhf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> 
         _ => m(h, a(y, d(y, a(y, 1.0)))),
     }
 }
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+fn coshf_exp(x: f32, expf: impl FnOnce(f32) -> f32) -> f32 {
+    let y = expf(x);
+    let sum = add32(y, div32(1.0, y));
+    if cfg!(target_arch = "x86_64") {
+        mul32(sum, 0.5)
+    } else {
+        mul32(0.5, sum)
+    }
+}
 #[inline(always)]
 pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> f32) -> f32 {
     use self::{add32 as a, div32 as d, mul32 as m};
@@ -253,15 +264,7 @@ pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> 
             let y = expm1f(x);
             a(1.0, d(m(y, y), m(2.0, a(1.0, y))))
         }
-        2 => {
-            let y = expf(x);
-            let sum = a(y, d(1.0, y));
-            if cfg!(target_arch = "x86_64") {
-                m(sum, 0.5)
-            } else {
-                m(0.5, sum)
-            }
-        }
+        2 => coshf_exp(x, expf),
         _ => large32(x, false, expf),
     }
 }
