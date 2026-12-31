@@ -45,7 +45,11 @@ use view::{At, last};
 #[cfg(verus_keep_ghost)]
 use vstd::{
     invariant::{AtomicInvariant, InvariantPredicate},
-    resource::{Loc, ghost_var::GhostVar},
+    resource::{
+        Loc,
+        ghost_var::GhostVar,
+        map::{GhostMapAuth, GhostPointsTo},
+    },
 };
 #[cfg(verus_keep_ghost)]
 use word::{signed, unsigned};
@@ -98,6 +102,8 @@ pub open spec fn marked() -> spec_fn(int) -> int {
 pub struct Signed;
 #[cfg(not(verus_keep_ghost))]
 pub struct Storage;
+#[cfg(not(verus_keep_ghost))]
+pub struct CallSeat;
 
 #[cfg(verus_keep_ghost)]
 verus! {
@@ -105,11 +111,69 @@ verus! {
 /// The protected storage is represented by its unique slot token. Clients can
 /// link a typed resource to this token without putting its type in `Lock`.
 pub type Storage = GhostVar<bool>;
-pub ghost struct SignedNames { pub lock: Names, pub slot: Loc }
+
+pub type CallSeat = GhostPointsTo<nat, ()>;
+
+/// Fresh tickets identify blocking calls independently of a lock's owner shares.
+pub tracked struct CallLedger {
+    pub trace: History<Calls>,
+    pub seats: GhostMapAuth<nat, ()>,
+}
+
+impl CallLedger {
+    #[inline(always)]
+    pub open spec fn valid(self, id: Loc, lock: Room) -> bool {
+        let s = self.trace.now();
+        &&& self.seats.id() == id && history(self.trace.all()) && s.lock == lock
+        &&& forall|i: nat| #[trigger] self.seats@.contains_key(i) ==> steps::pending(s, i)
+        &&& forall|i: nat| #[trigger] s.admitted.contains(i) ==> i < s.issued
+    }
+
+    #[inline(always)]
+    pub proof fn register(tracked &mut self, id: Loc, lock: Room) -> (tracked out: CallSeat)
+        requires old(self).valid(id, lock),
+        ensures final(self).valid(id, lock), out.id() == id,
+    {
+        let a = self.trace.now();
+        assert(!self.seats@.contains_key(a.issued) && !a.admitted.contains(a.issued));
+        let tracked out = self.seats.insert(a.issued, ());
+        let b = Calls { issued: a.issued + 1, ..a };
+        assert forall|i: nat| #[trigger] self.seats@.contains_key(i) implies steps::pending(b, i) by {
+            if i != a.issued { assert(old(self).seats@.contains_key(i)); }
+        }
+        self.trace.follow(b);
+        out
+    }
+
+    #[inline(always)]
+    pub proof fn record(tracked &mut self, tracked done: Option<CallSeat>, id: Loc, a: Room, b: Room)
+        requires
+            old(self).valid(id, a), steps::step(a, b),
+            done is Some ==> done->0.id() == id && b.taken == a.taken + 1,
+        ensures final(self).valid(id, b),
+    {
+        let before = self.trace.now();
+        if let Some(ticket) = done {
+            ticket.agree(&self.seats);
+            let seat = ticket.key();
+            assert(steps::pending(before, seat));
+            self.seats.delete_points_to(ticket);
+            assert(self.seats@ =~= old(self).seats@.remove(seat));
+            let after = Calls { lock: b, admitted: before.admitted.insert(seat), ..before };
+            assert(steps::admits_call(before, after, seat));
+            self.trace.follow(after);
+        } else {
+            self.trace.follow(Calls { lock: b, ..before });
+        }
+    }
+}
+
+pub ghost struct SignedNames { pub lock: Names, pub slot: Loc, pub calls: Loc }
 
 pub tracked struct SignedState {
     pub lock: State,
     pub available: Option<At<Storage>>,
+    pub calls: CallLedger,
 }
 
 pub struct SignedRule;
@@ -118,6 +182,7 @@ impl InvariantPredicate<SignedNames, SignedState> for SignedRule {
     #[inline(always)]
     open spec fn inv(k: SignedNames, s: SignedState) -> bool {
         &&& Rule::inv(k.lock, s.lock)
+        &&& s.calls.valid(k.calls, s.lock.history.now())
         &&& (s.lock.word.value() == free() <==> s.available is Some)
         &&& s.available is Some ==> s.available->0.right().id() == k.slot
             && s.available->0.right()@ && s.available->0.write() == last(s.lock.word)
