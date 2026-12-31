@@ -687,6 +687,7 @@ crate_words = {
     "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
+    "velc-lock/src/view.rs": {"uninterp": 1},  # the first write of an RMW suffix
     "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4, "assume_new": 1},
 }
 # Of each crate and machine: how many items are proved at least, and some of them.

@@ -4,7 +4,15 @@
 //! history of `crowd_steps.rs`, so every change of the word or the line is a
 //! `crowd_step`. Woken threads owe nothing, because all are awake. Nothing here
 //! is executed.
-use super::{crowd_steps::*, futex::*, history::*, ledger::*, word::Permission};
+use super::{
+    Storage,
+    crowd_steps::*,
+    futex::*,
+    history::*,
+    ledger::*,
+    view::{Transfer, Write, covers_publication, last, sequence_start},
+    word::{Permission, log},
+};
 use vstd::{invariant::*, prelude::*, resource::Loc};
 
 verus! {
@@ -23,6 +31,7 @@ pub tracked struct CrowdState {
     pub queue: Queue,
     pub book: Book,
     pub history: History<Crowd>,
+    pub ghost published: Option<Write>,
 }
 
 #[inline(always)]
@@ -51,6 +60,8 @@ impl InvariantPredicate<CrowdNames, CrowdState> for CrowdRule {
         &&& s.history.now() == crowd(k, s)
         &&& calm(crowd(k, s))
         &&& recorded(k, s.word, s.history.all())
+        &&& sequence_start(s.word) == 0 && log(s.word).len() > 0
+        &&& s.published matches Some(w) ==> w.word == k.word && 0 <= w.index <= last(s.word).index
         // So who finds with an acquire that it is done has evidence for it.
         &&& forall|v: int| #[trigger] s.word.relaxed().contains(v) ==> !(k.view)(v).done
         // A kernel without private futexes puts nobody to sleep.
@@ -80,6 +91,7 @@ pub open spec fn was(k: CrowdNames, past: Past<Crowd>, now: Meaning) -> bool {
 pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: spec_fn(int) -> Meaning) -> (tracked out: SharedCrowd)
     requires
         view(word.value()) == unused(), word.past() == set![word.value()], word.relaxed() == Set::<int>::empty(),
+        sequence_start(word) == 0, log(word).len() == 1,
         queue@ == (Line { at: word.id(), flag: queue@.flag, asleep: 0, woken: 0 }),
     ensures
         out.constant().word == word.id(), out.constant().flag == queue@.flag, out.constant().view == view,
@@ -87,7 +99,7 @@ pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: sp
     let tracked book = new_book();
     let tracked history = History::begin(Crowd { now: unused(), asleep: 0, all: 0 });
     let k = CrowdNames { word: word.id(), flag: queue@.flag, book: book.loc(), history: history.id(), view };
-    let tracked s = CrowdState { word, queue, book, history };
+    let tracked s = CrowdState { word, queue, book, history, published: None };
     assert(s.history.all()[0].now == view(s.word.value()));
     assert(word_state(view, s.history.all()[0].now));
     AtomicInvariant::new(k, s, 0)
@@ -98,6 +110,7 @@ pub proof fn open_crowd(tracked word: Permission, tracked queue: Queue, view: sp
 pub open spec fn crowd_same_but_word(a: CrowdState, b: CrowdState) -> bool {
     b == CrowdState { word: b.word, ..a } && b.word.id() == a.word.id()
         && b.word.past() == a.word.past().insert(b.word.value())
+        && sequence_start(b.word) == sequence_start(a.word) && log(b.word).len() == log(a.word).len() + 1
         && (forall|v: int| #[trigger] b.word.relaxed().contains(v) ==> a.word.relaxed().contains(v) || v == b.word.value())
 }
 
@@ -129,6 +142,7 @@ proof fn follow_crowd(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
             &&& !understood(k.flag) ==> next.asleep == 0
         },
     ensures CrowdRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, gets), final(s).word == old(s).word,
+        final(s).published == before.published,
 {
     let tracked out = settle(&mut s.book, share, k.book, had, total, gets);
     let next = crowd(k, *s);
@@ -157,16 +171,18 @@ proof fn follow_crowd(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
 
 /// The thread got its part of the lock.
 #[inline(always)]
-pub proof fn on_enter(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState, alone: bool)
-    -> (tracked out: Share)
+pub proof fn on_enter(tracked s: &mut CrowdState, tracked share: Share, tracked transfer: Transfer<Storage>,
+    k: CrowdNames, before: CrowdState, alone: bool) -> (tracked out: Share)
     requires
         CrowdRule::inv(k, before), crowd_same_but_word(before, *old(s)), share.has(k.book, nothing()),
+        before.published matches Some(w) ==> transfer.sequence() matches Some(receipt) && covers_publication(receipt, w),
         ({
             let (a, b) = ((k.view)(before.word.value()), (k.view)(old(s).word.value()));
             &&& !a.done && a.sole == 0 && (alone ==> a.held == 0)
             &&& b == if alone { Meaning { sole: 1, ..a } } else { Meaning { held: a.held + 1, ..a } }
         }),
     ensures CrowdRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, part(alone)),
+        final(s).published == before.published,
 {
     let t = totals(s.book);
     let next = Crowd { now: (k.view)(s.word.value()), ..crowd(k, before) };
@@ -176,10 +192,11 @@ pub proof fn on_enter(tracked s: &mut CrowdState, tracked share: Share, k: Crowd
 
 /// The thread gave its part back. It owes a wakeup of all if it removed the mark.
 #[inline(always)]
-pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, k: CrowdNames, before: CrowdState, alone: bool)
-    -> (tracked out: Share)
+pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, tracked transfer: Transfer<Storage>,
+    k: CrowdNames, before: CrowdState, alone: bool) -> (tracked out: Share)
     requires
         CrowdRule::inv(k, before), crowd_same_but_word(before, *old(s)), share.has(k.book, part(alone)), declared(k, old(s).word),
+        transfer.publication() == Some(last(old(s).word)),
         ({
             let (a, b) = ((k.view)(before.word.value()), (k.view)(old(s).word.value()));
             let left = if alone { 0nat } else { (a.held - 1) as nat };
@@ -191,7 +208,7 @@ pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, k: CrowdN
         CrowdRule::inv(k, *final(s)), out.id() == share.id(),
         out.has(k.book, if (k.view)(before.word.value()).mark && !(k.view)(old(s).word.value()).mark { owing_all() }
             else { nothing() }),
-        final(s).word == old(s).word,
+        final(s).word == old(s).word, final(s).published == transfer.publication(),
 {
     let (t, a) = (totals(s.book), crowd(k, before));
     let now = (k.view)(s.word.value());
@@ -199,7 +216,9 @@ pub proof fn on_exit(tracked s: &mut CrowdState, tracked share: Share, k: CrowdN
     let total = Counts { held: now.held, sole: now.sole, all: t.all + debt.all, ..t };
     let next = Crowd { now, all: total.all, ..a };
     assert(within(part(alone), t) ==> leave_step(a, next, alone, now.done));
-    follow_crowd(s, share, k, before, part(alone), debt, total)
+    let tracked out = follow_crowd(s, share, k, before, part(alone), debt, total);
+    s.published = transfer.publication();
+    out
 }
 
 /// The thread announced that it is going to sleep, or found the mark there.
@@ -213,6 +232,7 @@ pub proof fn on_announce(tracked s: &mut CrowdState, tracked share: Share, k: Cr
             has_owner(a) && b == Meaning { mark: true, ..a }
         }),
     ensures CrowdRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
+        final(s).published == before.published,
 {
     let next = Crowd { now: (k.view)(s.word.value()), ..crowd(k, before) };
     assert(announce_step(crowd(k, before), next));
@@ -226,7 +246,7 @@ pub proof fn on_crowd_sleep(tracked s: &mut CrowdState, k: CrowdNames, before: C
     requires
         CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), (k.view)(before.word.value()).mark,
         understood(k.flag), old(s).queue@ == (Line { asleep: before.queue@.asleep + 1, ..before.queue@ }),
-    ensures CrowdRule::inv(k, *final(s)),
+    ensures CrowdRule::inv(k, *final(s)), final(s).published == before.published,
 {
     let t = totals(s.book);
     let next = Crowd { asleep: s.queue@.asleep, ..crowd(k, before) };
@@ -240,7 +260,7 @@ pub proof fn on_crowd_sleep(tracked s: &mut CrowdState, k: CrowdNames, before: C
 pub proof fn on_crowd_return(tracked s: &mut CrowdState, k: CrowdNames, before: CrowdState, end: End)
     requires
         CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), ended(before.queue@, old(s).queue@, end),
-    ensures CrowdRule::inv(k, *final(s)),
+    ensures CrowdRule::inv(k, *final(s)), final(s).published == before.published,
 {
     let t = totals(s.book);
     let next = Crowd { asleep: s.queue@.asleep, ..crowd(k, before) };
@@ -259,6 +279,7 @@ pub proof fn on_crowd_wake(tracked s: &mut CrowdState, tracked share: Share, k: 
         CrowdRule::inv(k, before), crowd_same_but_queue(before, *old(s)), old(s).queue@.asleep == 0,
         share.has(k.book, owing_all()) || share.has(k.book, nothing()),
     ensures CrowdRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
+        final(s).published == before.published,
 {
     let t = totals(s.book);
     if share.has(k.book, nothing()) {

@@ -309,7 +309,12 @@ read can see the publication, but cannot see initialization unless the
 release or final acquire is weakened. A separate six-operation control
 replaces the middle RMW with a foreign relaxed load and store: C11 permits
 the old payload in that case, though Arm forbids it for this chain. These
-checks do not yet carry a right through the shipped reader-writer lock.
+checks support the suffix effect used by the proof of the owner word: a
+successful RMW keeps the start of the suffix, an acquire imports it through
+the immediate predecessor, and a release records its own index. The crowd
+invariant ensures the latest unlock is covered when a new share is given to
+a reader or writer. No exclusive access to protected C data is claimed, and
+the independent count of waiters is not in the owner-word order.
 
 - Trial 1 is worth keeping, and is in all proofs with several words now. It adds no trusted
   item and costs under 3 % of the work of the prover.

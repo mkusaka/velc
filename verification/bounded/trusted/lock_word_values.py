@@ -16,7 +16,9 @@ ROWS = {
         "match r { Ok(_) => before == from && after == to, Err(e) => e != from && after == before }",
         "a.compare_exchange(from, to, order, Ordering::Relaxed)", "a.compare_exchange(from, to ^ 1, order, Ordering::Relaxed)"),
     ("velc-lock", "word", "exchange_weak"): (
-        EXCHANGE + ",\n" + TAIL,
+        EXCHANGE + ",\n"
+        "                    r is Ok ==> transferred(*old(transfer), *final(transfer), *old(p), *final(p), order),\n"
+        "                    r is Err ==> *final(transfer) == *old(transfer),\n" + TAIL,
         "match r { Ok(_) => before == from && after == to, Err(_) => after == before }",
         "a.compare_exchange_weak(from, to, order, Ordering::Relaxed)",
         "a.compare_exchange_weak(from, to ^ 1, order, Ordering::Relaxed)"),

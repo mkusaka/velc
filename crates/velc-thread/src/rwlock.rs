@@ -198,13 +198,14 @@ fn enter(rw: &RwLock, exclusive: bool, blocking: bool, until: *const Deadline, T
         let observed = unsigned::glance(word);
         let sleep = match state::choose(observed, exclusive, blocking) {
             state::Intent::Acquire(next) => {
+                let tracked mut transfer = Transfer::<Storage>::prepare(None);
                 let got;
                 open_atomic_invariant!(inv => c => {
                     let ghost before = c;
-                    got = unsigned::exchange_weak(word, observed, next, Ordering::Acquire, Tracked(&mut c.word));
+                    got = unsigned::exchange_weak(word, observed, next, Ordering::Acquire, Tracked(&mut c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
                     proof {
                         if got is Ok {
-                            mine = on_enter(&mut c, mine, inv.constant(), before, exclusive);
+                            mine = on_enter(&mut c, mine, transfer, inv.constant(), before, exclusive);
                         }
                     }
                 });
@@ -290,13 +291,14 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
         // unmap it before the wake below, which then finds no memory. So who
         // gives back a shared lock does not trust the mark alone.
         let more = rw.shared != 0 && unsigned::glance(waiters) != 0;
+        let tracked mut transfer = Transfer::<Storage>::prepare(None);
         let done;
         open_atomic_invariant!(inv => c => {
             let ghost before = c;
-            done = unsigned::exchange_weak(word, old, next, Ordering::Release, Tracked(&mut c.word));
+            done = unsigned::exchange_weak(word, old, next, Ordering::Release, Tracked(&mut c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(transfer) });
             proof {
                 if done is Ok {
-                    mine = on_exit(&mut c, mine, inv.constant(), before, alone);
+                    mine = on_exit(&mut c, mine, transfer, inv.constant(), before, alone);
                 }
             }
         });
