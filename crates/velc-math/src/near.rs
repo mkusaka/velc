@@ -79,6 +79,10 @@ fn exp_path64(b:u64)->(r:u8)
        (m>0x7ff0000000000000 ==> h>=0x4043687a) &&
        (b>>63==0 && b>0x40862e42fefa39ef ==> h>=0x4043687a))
       by(bit_vector) requires m==b&0x7fffffffffffffff, h==(m>>32) as u32;
+    #[cfg(target_arch = "x86_64")]
+    if h<0x3ff0a2b2 {
+        return if h<0x3c900000 {3} else if h<=0x3fd62e42 {4} else {5};
+    }
     if h>=0x4043687a {
        if m>0x7ff0000000000000 {return 0;}
        if b>>63!=0 {return 1;}
