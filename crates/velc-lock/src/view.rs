@@ -71,8 +71,10 @@ impl<R> At<R> {
 /// A right that a thread put aside for its next release. It does not come back, so
 /// nothing that the thread does with it can follow that release. This is `pending` of
 /// `Transfer` for the operations that take `Eyes`.
+#[cfg(verus_keep_ghost)]
 pub tracked struct Staged<R> { right: R, ghost eyes: Eyes }
 
+#[cfg(verus_keep_ghost)]
 impl<R> Staged<R> {
     #[inline(always)]
     pub closed spec fn right(self) -> R { self.right }
