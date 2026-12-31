@@ -1,0 +1,21 @@
+# Private-condition doors: distinguish wake from return
+
+A wake removes the caller from the futex queue but has not returned its
+call. Record both in the same `Door` history as reclaiming the stack loan.
+The signal's count can grow while it is choosing waiters. Its own decrement
+hands back the only counting right; after that point the rank can only fall.
+A waiter's ready door never has that counting right.
+
+The temporal endpoint is the return of the loan, not C return. Use weak
+fairness of a contribution while the door still has outstanding parts,
+of an owed wake, of returning a woken caller from the kernel, and of the
+caller taking a drained door's loan with the queue empty. The rank is a
+natural number with no search bound. The theorem starts from a sealed door;
+it does not provide the signal that would open an unselected waiter. Nor
+does it compose the notify and withdraw paths or promise reacquisition of
+the application mutex.
+
+The controls for this trial allow adding a leaver after sealing or remove
+fairness of the kernel return or reclamation. Check the executing history
+attachment separately with native `verify wait` and compare its object to
+the same base without the proof changes.

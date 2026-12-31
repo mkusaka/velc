@@ -26,7 +26,7 @@ verus! {
 spec fn wake() -> Action<Door, (), ()> {
     Action {
         precondition: |i: (), s: Door| s.one > 0,
-        transition: |i: (), s: Door| (Door { one: (s.one - 1) as nat, asleep: 0, ..s }, ()),
+        transition: |i: (), s: Door| (Door { one: (s.one - 1) as nat, asleep: 0, woken: s.woken + s.asleep, ..s }, ()),
     }
 }
 
@@ -43,6 +43,25 @@ proof fn actions_are_steps(a: Door, b: Door)
     ensures
         wake().forward(())(a, b) ==> step(a, b),
         part().forward(())(a, b) ==> step(a, b),
+{
+}
+
+spec fn resume() -> Action<Door, (), ()> {
+    Action {
+        precondition: |_: (), s: Door| s.woken > 0,
+        transition: |_: (), s: Door| (Door { woken: (s.woken - 1) as nat, ..s }, ()),
+    }
+}
+
+spec fn reclaim() -> Action<Door, (), ()> {
+    Action {
+        precondition: |_: (), s: Door| !s.over && !s.collecting && s.left == 0 && s.asleep == 0 && s.woken == 0,
+        transition: |_: (), s: Door| (Door { over: true, ..s }, ()),
+    }
+}
+
+proof fn completion_actions_are_steps(a: Door, b: Door)
+    ensures resume().forward(())(a, b) ==> leave_step(a, b), reclaim().forward(())(a, b) ==> end_step(a, b),
 {
 }
 
@@ -101,6 +120,89 @@ pub proof fn the_thread_wakes_up(n: nat)
     leads_to_trans(spec, lift_state(sleeping(n)), lift_state(here), lift_state(goal));
 }
 
+/// A scheduled woken caller returns from the kernel. Once an observed zero
+/// can give back the stack loan, the caller eventually takes that step.
+pub closed spec fn completion_runs() -> TempPred<Door> {
+    runs().and(resume().weak_fairness(())).and(reclaim().weak_fairness(()))
+}
+
+pub open spec fn sealed(n: nat) -> StatePred<Door> {
+    |s: Door| !s.collecting && s.left == n
+}
+
+pub open spec fn reclaimed() -> StatePred<Door> { |s: Door| s.over }
+
+spec fn sound_steps() -> ActionPred<Door> {
+    |a: Door, b: Door| next()(a, b) && invariant()(a) && invariant()(b)
+}
+
+/// Once the signal relinquishes the right to add leavers, the count only drains.
+proof fn contributions_finish(n: nat)
+    ensures completion_runs().entails(lift_state(sealed(n)).leads_to(lift_state(sealed(0)))),
+{
+    let spec = completion_runs();
+    let after = sound_steps();
+    always_sound(after);
+    assert(spec.entails(always(lift_action(after))));
+    let rank = |k: nat| lift_state(sealed(k));
+    assert forall|k: nat| #![trigger rank(k)] k > 0 implies spec.entails(rank(k).leads_to(rank((k - 1) as nat))) by {
+        assert(spec.entails(part().weak_fairness(())));
+        assert(spec.entails(always(rank(k).implies(lift_state(part().pre(()))))));
+        part().wf1((), spec, after, sealed(k), sealed((k - 1) as nat));
+    }
+    leads_to_rank_step_one(spec, rank);
+    assert(spec.entails(rank(n).leads_to(rank(0))));
+}
+
+proof fn include_already(spec: TempPred<Door>, source: StatePred<Door>, pending: StatePred<Door>, target: StatePred<Door>)
+    requires
+        spec.entails(lift_state(pending).leads_to(lift_state(target))),
+        spec.entails(always(lift_state(source).implies(lift_state(pending).or(lift_state(target))))),
+    ensures spec.entails(lift_state(source).leads_to(lift_state(target))),
+{
+    let (s, p, t) = (lift_state(source), lift_state(pending), lift_state(target));
+    leads_to_self(t);
+    or_leads_to(spec, p, t, t);
+    always_implies_to_leads_to(spec, s, p.or(t));
+    leads_to_trans(spec, s, p.or(t), t);
+}
+
+/// This is the stack-loan endpoint of `await_leavers` and of a waiter whose
+/// door opens. It does not by itself admit a waiter to its application mutex.
+pub proof fn sealed_door_gives_back_its_memory(n: nat)
+    ensures completion_runs().entails(lift_state(sealed(n)).leads_to(lift_state(reclaimed()))),
+{
+    let spec = completion_runs();
+    let after = sound_steps();
+    always_sound(after);
+    assert(spec.entails(always(lift_state(invariant()))));
+    assert(spec.entails(always(lift_action(after))));
+    let sealed_zero = sealed(0);
+    let awake_zero = |s: Door| sealed_zero(s) && s.asleep == 0;
+    let idle = |s: Door| awake_zero(s) && s.woken == 0;
+    let pending_wake = |s: Door| sealed_zero(s) && s.asleep > 0 && sound(s);
+    let pending_return = |s: Door| awake_zero(s) && s.woken > 0 && sound(s);
+    let pending_read = |s: Door| idle(s) && !s.over;
+    let done = reclaimed();
+    let (z, a, r, d) = (lift_state(sealed_zero), lift_state(awake_zero), lift_state(idle), lift_state(done));
+    always_true(spec, lift_state(pending_wake).implies(lift_state(wake().pre(()))));
+    wake().wf1((), spec, after, pending_wake, awake_zero);
+    always_true(spec, lift_state(pending_return).implies(lift_state(resume().pre(()))));
+    resume().wf1((), spec, after, pending_return, idle);
+    always_true(spec, lift_state(pending_read).implies(lift_state(reclaim().pre(()))));
+    reclaim().wf1((), spec, after, pending_read, done);
+    assert(spec.entails(always(z.implies(lift_state(pending_wake).or(a)))));
+    assert(spec.entails(always(a.implies(lift_state(pending_return).or(r)))));
+    always_true(spec, r.implies(lift_state(pending_read).or(d)));
+    include_already(spec, sealed_zero, pending_wake, awake_zero);
+    include_already(spec, awake_zero, pending_return, idle);
+    include_already(spec, idle, pending_read, done);
+    leads_to_trans(spec, a, r, d);
+    leads_to_trans(spec, z, a, d);
+    contributions_finish(n);
+    leads_to_trans(spec, lift_state(sealed(n)), z, d);
+}
+
 proof fn always_true(spec: TempPred<Door>, p: TempPred<Door>)
     requires valid(p),
     ensures spec.entails(always(p)),
@@ -129,18 +231,31 @@ proof fn always_sound(after: ActionPred<Door>)
 
 /// The assumptions are not contradictory: there is such a run.
 proof fn there_is_a_run()
-    ensures exists|e: Execution<Door>| runs().satisfied_by(e),
+    ensures exists|e: Execution<Door>| completion_runs().satisfied_by(e),
 {
-    // The thread does its own part and sees that the door is open.
-    let first = Door { left: 1, asleep: 0, one: 0, over: false };
-    let last = Door { left: 0, asleep: 0, one: 0, over: false };
-    let e = Execution { nat_to_state: |i: nat| if i == 0 { first } else { last } };
+    // The signal drops its own part and takes the stack loan back.
+    let first = Door { left: 1, asleep: 0, woken: 0, collecting: true, one: 0, over: false };
+    let ready = Door { left: 0, collecting: false, ..first };
+    let last = Door { over: true, ..ready };
+    let e = Execution { nat_to_state: |i: nat| if i == 0 { first } else if i == 1 { ready } else { last } };
     assert forall|i: nat| #[trigger] lift_action(next()).satisfied_by(e.suffix(i)) by {
-        assert(own_step(first, last));
+        assert(own_step(first, ready));
+        assert(end_step(ready, last));
     }
     never(e, wake());
     eventually_never(e);
-    assert(runs().satisfied_by(e));
+    never(e, resume());
+    let enabled = lift_state(reclaim().pre(()));
+    let did = lift_action(reclaim().forward(()));
+    assert forall|i: nat| #[trigger] always(enabled).implies(eventually(did)).satisfied_by(e.suffix(i)) by {
+        execution_equality(e.suffix(i).suffix(0), e.suffix(i));
+        if i == 1 {
+            assert(did.satisfied_by(e.suffix(i).suffix(0)));
+        } else {
+            assert(!enabled.satisfied_by(e.suffix(i).suffix(0)));
+        }
+    }
+    assert(completion_runs().satisfied_by(e));
 }
 
 proof fn eventually_never(e: Execution<Door>)
