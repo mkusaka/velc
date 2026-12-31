@@ -22,6 +22,8 @@ import crates  # noqa: E402
 from vacuity_caller_fixtures import ALIASED, NO_POST, catalog, dispositions, gaps, latest, scalars  # noqa: E402
 
 PIN = 'fb5279106582f89d3b3124a4650f55c31780443c'
+SOURCE_DEPS = {'velc-aio': ('velc-gate',), 'velc-mb': ('velc-ffi',),
+               'velc-stdio': ('velc-ffi', 'velc-string')}
 CASES = {
     'wctype': {name: (', core::ptr::null_mut()' if name.startswith('__') else '')
                for name in ('wctype', 'wctrans', '__wctype_l', '__wctrans_l')},
@@ -88,8 +90,8 @@ def check(root, source, verus, opts, text, selector, dest, module='', failure=No
         copy = Path(tmp)
         shutil.copyfile(ROOT / 'rust-toolchain.toml', copy / 'rust-toolchain.toml')
         shutil.copytree(ROOT / target, copy / target)
-        if target == Path('crates/velc-aio'):
-            shutil.copytree(ROOT / 'crates/velc-gate', copy / 'crates/velc-gate')
+        for dep in SOURCE_DEPS.get(target.name, ()):
+            shutil.copytree(ROOT / 'crates' / dep, copy / 'crates' / dep)
         (copy / source).write_text(text)
         focus = ['--verify-only-module', module] if module else ['--verify-root']
         cmd = [str(verus / 'verus'), '--num-threads', '1', *focus, '--verify-function', selector,
