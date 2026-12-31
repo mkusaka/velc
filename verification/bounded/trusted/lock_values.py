@@ -56,9 +56,38 @@ ROWS = {
         "after == new", "a.store(new, order)", "a.store(new ^ 1, order)"),
 }
 
+WORD_EXCHANGE = (
+    "requires old(p).id() == id(a),\n"
+    "                ensures\n"
+    "                    final(p).id() == old(p).id(),\n"
+    "                    r is Ok ==> old(p).value() == from && changed(*old(p), *final(p), to as int) && noted(*old(p), *final(p), order),\n"
+    "                    r is Err ==> *final(p) == *old(p)"
+)
+WORD_TAIL = "                opens_invariants none\n                no_unwind"
+ROWS.update({
+    ("velc-lock", "word", "exchange"): (
+        WORD_EXCHANGE + " && r->Err_0 != from,\n" + WORD_TAIL,
+        "match r { Ok(_) => before == from && after == to, Err(e) => e != from && after == before }",
+        "a.compare_exchange(from, to, order, Ordering::Relaxed)", "a.compare_exchange(from, to ^ 1, order, Ordering::Relaxed)"),
+    ("velc-lock", "word", "exchange_weak"): (
+        WORD_EXCHANGE + ",\n" + WORD_TAIL,
+        "match r { Ok(_) => before == from && after == to, Err(_) => after == before }",
+        "a.compare_exchange_weak(from, to, order, Ordering::Relaxed)",
+        "a.compare_exchange_weak(from, to ^ 1, order, Ordering::Relaxed)"),
+    ("velc-lock", "word", "swap"): (
+        "requires old(p).id() == id(a),\n                ensures\n"
+        "                    final(p).id() == old(p).id(), r == old(p).value(), changed(*old(p), *final(p), new as int),\n"
+        "                    noted(*old(p), *final(p), order),\n" + WORD_TAIL,
+        "r == before && after == new", "a.swap(new, order)", "a.swap(new ^ 1, order)"),
+    ("velc-lock", "word", "recalled"): (
+        "requires p.id() == id(a),\n                ensures !p.relaxed().contains(r as int) ==> p.past().contains(r as int),\n"
+        + WORD_TAIL,
+        "r == before && after == before", "a.load(Ordering::Acquire)", "a.load(Ordering::Acquire) ^ 1"),
+})
+
 HELPERS = {
     ("velc-lock", "seen"): ("ready wider moored no_looser passes moored_but",
                             "52ee873fb57da920f0a0cc08504a31969a3ad93497ac91d40e1dd23d87212c80"),
-    ("velc-lock", "word"): ("gives gets changed value id log noted",
-                            "daa69c9582873e89b0b92e37cff851f730bf0a6651f2dc1c8788c0d4fbfd0031"),
+    ("velc-lock", "word"): ("gives gets changed value id log noted past relaxed",
+                            "b2ae535db997ad39d2a72622ccde4735d44a9eb86535a8e341e06185722cd8b2"),
 }
