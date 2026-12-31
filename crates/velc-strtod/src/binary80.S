@@ -43,32 +43,29 @@ __velc_hex80_stage:
     movabs rax, 0x8000000000000000
 .Lhex_zero_bias:
     mov [rsp+32], rax
-    // The normal binary80 factor 2^-37 converts the exact integer
-    // tail to the fixed-point value expected by the staged additions.
-    movabs rax, 0x8000000000000000
+    // Binary64 represents the tail factor 2^-37 exactly.
+    movabs rax, 0x3da0000000000000
     mov [rsp], rax
-    mov word ptr [rsp+8], 16346
     // Make a contiguous copy of the bias. The scale integer remains
     // at rsp+48 while the sign/exponent word occupies rsp+40.
     mov [rsp+48], ecx
     mov [rsp+40], dx
+    // Keep the bias below the sum until subtraction. The memory multiply
+    // leaves the peak x87 stack depth at three and does not alter RFLAGS.
+    fld tbyte ptr [rsp+32]
     fild qword ptr [rsp+16]
     test r8b,r8b
     jz .Lhex_xsign
     fchs
 .Lhex_xsign:
-    fld tbyte ptr [rsp+32]
-    faddp st(1),st(0)
+    fadd st(0),st(1)
     fild qword ptr [rsp+24]
-    fld tbyte ptr [rsp]
-    fmulp st(1),st(0)
-    test r8b,r8b
+    fmul qword ptr [rsp]
     jz .Lhex_ysign
     fchs
 .Lhex_ysign:
     faddp st(1),st(0)
-    fld tbyte ptr [rsp+32]
-    fsubp st(1),st(0)
+    fsubrp st(1),st(0)
     fstp tbyte ptr [rsp]
     xor eax,eax
     cmp qword ptr [rsp],0
