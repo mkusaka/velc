@@ -11,7 +11,9 @@ registry. The gap is the composition, not another proof of a lock word.
 ## Trial
 
 TLC v1.8.0 is MIT licensed. The release JAR's SHA-256 is pinned in the
-workflow, and the bundled `tlc2.TLC -help` documents the JSON trace and
+workflow. Upstream builds that file again with its commits (on 2026-12-31
+with the same counts and verdicts here), so the workflow keeps the pinned
+one in a cache; 1.7.4 does not change but has no JSON trace. Also, the bundled `tlc2.TLC -help` documents the JSON trace and
 single-worker options used here. The model search generated 877 states
 (624 distinct) at depth 48. TLC rejected forward prepare traversal and
 reported a deadlock with allocator-first closing. It can also export
