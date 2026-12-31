@@ -2,8 +2,6 @@
 
 **2026-12-31 · Adopted**
 
-**2026-12-31 · Adopted**
-
 **Decision.** Check the `_exit` relocation and ABI frame through the
 already-pinned `_Exit` entry. Decode the floating-environment saves,
 loads, rounding selectors and exception-flag updates, evaluating the modeled

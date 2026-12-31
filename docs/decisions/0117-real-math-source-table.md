@@ -2,8 +2,6 @@
 
 **2026-12-31 · Adopted**
 
-**2026-12-31 · Adopted**
-
 The certificates in `verification/real-math` pin the library sources that they
 model. Three scripts held 13 hashes for ten files, so a change to
 one file needed the same new hash in up to three places. A stale copy failed
