@@ -289,6 +289,21 @@ proof fn component_completion(e: Execution<Notification>, n: nat, view: spec_fn(
     }
 }
 
+proof fn counter_finishes(e: Execution<Notification>, n: nat, k: nat, t: nat)
+    requires notifying(n).satisfied_by(e), watching(counter_view(), lift_state(sealed(k))).satisfied_by(e.suffix(t)),
+    ensures eventually(counted()).satisfied_by(e.suffix(t)),
+{
+    let counter = counter_view();
+    let order = after_notify(n);
+    let s = e.suffix(t);
+    view_suffix(e, counter, t);
+    completion_fair_on_suffix(view_of(e, counter), t);
+    always_on_suffix(e, order, t);
+    component_completion(s, n, counter, None);
+    sealed_suffix_gives_back_its_memory(k);
+    progress_on_view(s, counter, completion_suffix(), lift_state(sealed(k)), lift_state(reclaimed()));
+}
+
 /// Every index in the finite selection has the same guarantee; no bound on
 /// the number of leavers or the number of chosen waiters is used by the proof.
 pub proof fn selection_reclaims(n: nat, k: nat, i: int)
@@ -301,7 +316,6 @@ pub proof fn selection_reclaims(n: nat, k: nat, i: int)
     let ready = ready_view(i);
     let start = watching(counter, lift_state(sealed(k)));
     let goal = watching(ready, lift_state(reclaimed()));
-    sealed_suffix_gives_back_its_memory(k);
     assert forall|e: Execution<Notification>| #[trigger] spec.satisfied_by(e) implies start.leads_to(goal).satisfied_by(e) by {
         let order = after_notify(n);
         let can_ring = counted().implies(ready_fair(n));
@@ -310,11 +324,7 @@ pub proof fn selection_reclaims(n: nat, k: nat, i: int)
         assert forall|t: nat| #[trigger] start.implies(eventually(goal)).satisfied_by(e.suffix(t)) by {
             let s = e.suffix(t);
             if start.satisfied_by(s) {
-                view_suffix(e, counter, t);
-                completion_fair_on_suffix(view_of(e, counter), t);
-                always_on_suffix(e, order, t);
-                component_completion(s, n, counter, None);
-                progress_on_view(s, counter, completion_suffix(), lift_state(sealed(k)), lift_state(reclaimed()));
+                counter_finishes(e, n, k, t);
                 let j = eventually_choose_witness_ex(s, counted());
                 let after = s.suffix(j);
                 execution_equality(after, e.suffix(t + j));
@@ -332,6 +342,66 @@ pub proof fn selection_reclaims(n: nat, k: nat, i: int)
                 eventually_intro_by_witness_ex(s, goal, j + r);
             }
         }
+    }
+}
+
+spec fn finished_prefix(take: nat) -> TempPred<Notification> {
+    counted().and(lift_state(|s: Notification| forall|i: int| 0 <= i < take ==> (#[trigger] s.ready[i]).over))
+}
+
+proof fn completion_is_stable(n: nat, p: TempPred<Notification>, view: spec_fn(Notification) -> Door, i: Option<int>)
+    requires
+        match i { Some(j) => 0 <= j < n && view == ready_view(j), None => view == counter_view() },
+        notifying(n).entails(p.leads_to(watching(view, lift_state(reclaimed())))),
+    ensures notifying(n).entails(p.leads_to(always(watching(view, lift_state(reclaimed()))))),
+{
+    let spec = notifying(n);
+    let step = after_notify(n);
+    let q = watching(view, lift_state(reclaimed()));
+    let preserve = q.and(step).implies(later(q));
+    assert forall|e: Execution<Notification>| #[trigger] preserve.satisfied_by(e) by {
+        if q.and(step).satisfied_by(e) {
+            let a = e.head();
+            let b = e.head_next();
+            if let Some(j) = i {
+                assert(cond_steps::step(a.ready[j], b.ready[j]));
+                step_is_sound(a.ready[j], b.ready[j]);
+            } else {
+                step_is_sound(a.counter, b.counter);
+            }
+            view_suffix(e, view, 1);
+        }
+    }
+    assert(spec.entails(always(preserve)));
+    leads_to_stable(spec, step, p, q);
+}
+
+/// All selected doors can be observed reclaimed at the same time, because
+/// reclamation is permanent and the selection is finite (including empty).
+pub proof fn every_selected_door_reclaims(n: nat, k: nat, take: nat)
+    requires take <= n,
+    ensures notifying(n).entails(watching(counter_view(), lift_state(sealed(k))).leads_to(always(finished_prefix(take)))),
+    decreases take,
+{
+    let spec = notifying(n);
+    let p = watching(counter_view(), lift_state(sealed(k)));
+    if take == 0 {
+        assert forall|e: Execution<Notification>| #[trigger] spec.satisfied_by(e) implies p.leads_to(counted()).satisfied_by(e) by {
+            assert forall|t: nat| #[trigger] p.implies(eventually(counted())).satisfied_by(e.suffix(t)) by {
+                if p.satisfied_by(e.suffix(t)) { counter_finishes(e, n, k, t); }
+            }
+        }
+        completion_is_stable(n, p, counter_view(), None);
+        temp_pred_equality(finished_prefix(take), counted());
+    } else {
+        let rest = (take - 1) as nat;
+        let i = rest as int;
+        let q = watching(ready_view(i), lift_state(reclaimed()));
+        every_selected_door_reclaims(n, k, rest);
+        selection_reclaims(n, k, i);
+        completion_is_stable(n, p, ready_view(i), Some(i));
+        leads_to_always_and(spec, p, finished_prefix(rest), q);
+        temp_pred_equality(finished_prefix(take), finished_prefix(rest).and(q));
     }
 }
 

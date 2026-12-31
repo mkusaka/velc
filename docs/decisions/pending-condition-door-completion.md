@@ -39,5 +39,8 @@ destructure only after taking the tracked tuple.
 The composition projects one notification onto its count and its fixed
 sequence of selected ready doors. The ready-door fairness premises are
 required only after completion of that count; the small projection lemmas
-preserve the clock of the parent execution. The control that drops fairness
-for the selected doors must fail the composition, not the count theorem.
+preserve the clock of the parent execution. Reclamation is permanent, so
+finite conjunction combines the individual completion times into a point
+where the count and every selected door have been reclaimed. This includes
+an empty selection. The control that drops fairness for the selected doors
+must fail the composition, not the count theorem.
