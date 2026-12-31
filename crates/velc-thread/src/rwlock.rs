@@ -269,6 +269,7 @@ fn leave(rw: &RwLock, Tracked(inv): Tracked<&SharedCrowd>, Tracked(share): Track
     requires of(rw, inv), owns(share, inv, part(alone)),
     ensures r.1@.id() == share.id(), owns(r.1@, inv, if r.0 { nothing() } else { part(alone) }),
 {
+    hide(velc_lock::proof::history::history);
     let (word, waiters) = (&rw.word, &rw.waiters);
     let at = address(word);
     let command = state::command(rw.shared, true);
