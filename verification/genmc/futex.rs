@@ -61,8 +61,7 @@ fn wait_word(word: &AtomicU32, value: u32, private: bool, timed: bool, mutex: bo
     let slot = unsafe { SLOTS.get_unchecked(id) };
     // The gate couples compare/enqueue with wake. An identity RMW observes
     // the latest modification of the word, without carrying publication.
-    // It is not a kernel load: this extra modification and one global
-    // bucket are limits of this LLVM-level abstraction.
+    // shortcut: one bucket and a synthetic RMW can add ordering, revisit for kernel-level checks.
     loop {
         take_gate();
         fence(SeqCst);
