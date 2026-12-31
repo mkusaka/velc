@@ -513,6 +513,7 @@ ROWS = [
     # The owner gives back what it did not see itself take.
     ("thread_sync_extra", "standalone.rs", "spin_wait", "            if got.is_ok() {", "            if got.is_ok() {\n let Tracked(new) = unsafe { seen::comer() }; proof { *eyes = new.body.eyes; }"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "a, 0, 1, Acquire", "a, 1, 1, Acquire"),
+    ("thread_sync_extra", "standalone.rs", "begin_once", "a, 0, 1, Acquire", "a, 0, 1, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "begin_once", "return (false, Tracked(mine),", "return (true, Tracked(mine),"),
     # It returns while another thread is still in the function.
     ("thread_sync_extra", "standalone.rs", "begin_once", "if finished {", "if finished || waiting {"),
@@ -773,6 +774,11 @@ ROWS = [
     ("wait", "normal.rs", "give_back", "exit_wakes(unlock_wakes(old), waiting)", "waiting != 0"),
     # The end of a thread calls a function that the key does not have.
     ("velc-thread", "keys.rs", "take", "value.addr() == 0 || dtor.addr() == 0 ||", "value.addr() == 0 ||"),
+    ("velc-lock", "crowd.rs", "on_exit", "s.published = transfer.publication();", "s.published = None;"),
+    ("velc-thread", "rwlock.rs", "enter", "word, observed, next, Ordering::Acquire", "word, observed, next, Ordering::Relaxed"),
+    ("velc-thread", "rwlock.rs", "leave", "word, old, next, Ordering::Release", "word, old, next, Ordering::Relaxed"),
+    ("velc-thread", "rwlock.rs", "enter", "mine = on_enter(&mut c, mine, transfer,", """assert(before.published is Some ==> transfer.read() == before.published);
+                            mine = on_enter(&mut c, mine, transfer,"""),
     ("velc-thread", "rwlock.rs", "enter", "word, observed, next,", "word, next, next,"),
     ("velc-thread", "rwlock.rs", "tell", "if wake || more {", "if more {"),
     ("velc-thread", "rwlock.rs", "leave", "word, old, next,", "word, old, old,"),

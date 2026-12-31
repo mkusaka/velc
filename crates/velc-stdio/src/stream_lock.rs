@@ -99,6 +99,7 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Marked>, Tracked(share
     requires of_unsigned(a, inv, marked(), 128), has(share, inv, nothing()), call.id() == inv.constant().lock.calls,
     ensures r@.0.id() == share.id(), has(r@.0, inv, owner()), holds_slot(r@.1, inv),
 {
+    hide(velc_lock::proof::history::history);
     let pending = mark_waiter(id);
     proof { high_bit(pending); }
     let tracked mut mine = share;

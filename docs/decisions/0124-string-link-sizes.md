@@ -35,7 +35,9 @@ case that was at or below musl is above 1.10 times musl.
 0.74 of musl) and up to 1.23 on AArch64 (0.34 to 1.06 of musl). A match at the
 first byte was slower than musl before and still is: 1.05 to 1.19 on x86-64,
 1.95 to 2.37 on AArch64. `strlcat` with a full 8-byte buffer takes 1.78 and
-1.31 times the base, 0.62 and 0.55 of musl. `bsearch`, whose code is
+1.31 times the base, 0.62 and 0.55 of musl; on x86-64 8 and 250 bytes take
+1.19 (0.68 of musl), and two copies that musl did faster already are 1.10 and
+1.11 (up to 2.10 and 1.37 of musl). `bsearch`, whose code is
 unchanged, measured 1.11 to 1.12 of musl on x86-64 in all three new programs;
 the base measured 1.01, 1.11 and 1.00. An unchanged short `strspn` takes 1.13
 times the base on AArch64 (0.95 of musl).
