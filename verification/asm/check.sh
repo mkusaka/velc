@@ -25,7 +25,8 @@ case "$arch" in
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
             memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
         done
-        time -p python3 -B verification/asm/memset_x86.py "${memset[@]}" --z3 "$z3" ;;
+        time -p python3 -B verification/asm/memset_x86.py "${memset[@]}" --z3 "$z3"
+        time -p python3 -B verification/asm/memcmp_x86.py "$lib" --z3 "$z3" ;;
     aarch64)
         time -p python3 -B verification/asm/startup.py "$arch" "$lib" --z3 "$z3"
         time -p python3 -B verification/asm/ld_start.py "$arch" "$lib/libc.so" --z3 "$z3"
