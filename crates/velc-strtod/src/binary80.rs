@@ -915,10 +915,9 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
         Ok(a) => a,
         Err(done) => return done,
     };
-    // Carry the radix past the x87 control-word read so the decimal limb path folds away.
-    let hex = a.hex;
-    let (r, e, f) = if hex {
-        numeric80(hex, a, rounding())
+    // This arm needs no decimal limb path, even across the x87 mode read.
+    let (r, e, f) = if a.hex {
+        numeric80(true, a, rounding())
     } else if a.digits == 0 {
         (Result80::from_parts(0, 0, a.negative), 0, 0)
     } else {
