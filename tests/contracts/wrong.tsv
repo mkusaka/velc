@@ -10,6 +10,7 @@ velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_s
 velc-lock/signed_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both
 velc-lock/unsigned_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both
 velc-alloc/guarded_state	crates/velc-alloc/src/guarded.rs	self.locked.release(key);	drop(key);	both
+thread_sync_extra/extra_objects	crates/velc-thread_sync_extra/src/standalone.rs	{\n    a.as_ptr()\n}\n\n/// The phase word	{\n    a.as_ptr().wrapping_add(1)\n}\n\n/// The phase word	both
 textdomain/domain_cell	crates/velc-textdomain/src/standalone.rs	core::ptr::copy(src, dest, n)	core::ptr::copy(src, dest, if n == 2 { n - 1 } else { n })	both
 glob/glob_status	crates/velc-glob/src/system.rs	unsafe {lstat(path.start(),&mut s)==0}	unsafe {stat(path.start(),&mut s)==0}	both
 resolver/expanded_name	crates/velc-resolver/src/name.rs	range.start.add(at), to.	range.start, to.	both

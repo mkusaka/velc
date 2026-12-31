@@ -265,7 +265,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "barrier_wake(op)", "129"),
-    ("thread_sync_extra", "standalone.rs", "enter", "park(a, op,", "park(a, op + 1,"),
+    ("thread_sync_extra", "standalone.rs", "park_gate", "park(a, op,", "park(a, op + 1,"),
     ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))",
      "Tracked(no_share(inv.constant().lock.book))"),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),
@@ -285,6 +285,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned,", "&b.phase, phase,"),
     # A thread leaves before the round is full, or twice.
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
+    ("thread_sync_extra", "standalone.rs", "destroy_count", "if left == 0 { on_destroy_zero", "if left != 0 { on_destroy_zero"),
+    ("thread_sync_extra", "standalone.rs", "wake", "kernel_wake(a, op, i32::MAX as u32,", "kernel_wake(a, 129, i32::MAX as u32,"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
     ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        let Tracked(mine)", "if op != 0 {\n        let Tracked(mine)"),
     ("thread_sync_extra", "standalone.rs", "depart", "        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));\n",
