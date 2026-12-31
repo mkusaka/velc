@@ -27,6 +27,11 @@ It covers neither arbitrary joint vectors nor every CPU. Unlike the
 single-pass Kani model of group equality, native x86-64 runs each
 available SSE2, AVX2 and AVX-512 branch independently.
 
-Dispatch `mem-wide` to measure the sweep, keeping the core push gate.
+Trial 52867421080 passed the native checks and rejected every native
+mutant on both runners, including AVX-512. The Kani job reported success
+but reused one artifact name for its wide harnesses; keep the checks and
+rerun with distinct receipt names before giving Kani credit. Four-worker
+suite times were 104 s AArch64 and 47 s x86-64, with below one second for
+each native sweep. Dispatch `mem-wide`, keeping the core push gate.
 Local replay: `python3 verification/bounded/trusted/check.py --suite
 mem-wide` with the pinned Kani and vstd workflow inputs.

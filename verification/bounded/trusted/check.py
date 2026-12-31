@@ -351,8 +351,8 @@ def run(row, control, kani, vstd, out):
             for mask, digest in masks.items():
                 original = raw_mask(modeled, mask, digest)
                 prefix = original.partition("{")[0]
-                name = "odd64" if mask == "zmm_odd64" else mask
-                modeled = modeled.replace(original, prefix + f"{{ unsafe {{ mask_model::{name}(a, b) }} }}")
+                model_fn = "odd64" if mask == "zmm_odd64" else mask
+                modeled = modeled.replace(original, prefix + f"{{ unsafe {{ mask_model::{model_fn}(a, b) }} }}")
             raw.write_text(modeled + f'\n#[path = "../../../verification/bounded/trusted/{model}.rs"]\nmod mask_model;\n')
         lanes = "lanes_x86_64" if x86 else "lanes"
         root = place / "mem.rs"
