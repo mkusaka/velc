@@ -36,7 +36,8 @@ FIELD_RESULT = {
     'aio_return': ('r == result.value()',
                    '*ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result))',
                    'ptr_ref(cb.with_addr(cb.addr() + RESULT_OFFSET) as *const isize, Tracked(result)).wrapping_add(1)'),
-    'pthread_mutex_init': ('r == mutex_disposition(attr_kind(a))', '0', '-1'),
+    'pthread_mutex_init': (('r == mutex_disposition(attr_kind(a))', 'r != 0 ==> *final(slot) == *old(slot)'),
+                           '0', '-1'),
 }
 
 
@@ -109,13 +110,15 @@ def check(root, source, verus, opts, text, selector, dest, module='', failure=No
                 or v['verified'] != len(expected) or entries != set(expected)):
             raise ValueError(f'{dest.name}: witness inventory mismatch: {entries} {run.stderr[-2000:]}')
     else:
-        message, line = failure
+        message, lines = failure
+        lines = {lines} if isinstance(lines, int) else set(lines)
         errors = [e for s in run.stderr.splitlines() if s.startswith('{')
                   if (e := json.loads(s)).get('level') == 'error' and e.get('spans')]
-        if not (run.returncode and v['errors'] and errors and all(e['message'] == message and any(
-            s['is_primary'] and os.path.normpath(s['file_name']) == str(source) and s['line_start'] == line
-            for s in e['spans']) for e in errors)):
-            raise ValueError(f'{dest.name}: {message} not at expected span: {run.stderr[-2000:]}')
+        observed = [(e['message'], os.path.normpath(s['file_name']), s['line_start'])
+                    for e in errors for s in e['spans'] if s['is_primary']]
+        if not (run.returncode and v['errors'] == len(errors) == len(observed)
+                and set(observed) == {(message, str(source), line) for line in lines}):
+            raise ValueError(f'{dest.name}: {message} not at expected spans {sorted(lines)}: {run.stderr[-2000:]}')
 
 
 def string_groups():
@@ -169,11 +172,12 @@ def header_bounds(text, name):
 def wrong_result(text, name):
     post, good, bad = FIELD_RESULT.get(name, ('r == 0', '0', '-1'))
     tail, body = header_bounds(text, name)
-    line = 1 + text[:text.index(post, tail, body)].count('\n')
+    posts = (post,) if isinstance(post, str) else post
+    lines = tuple(1 + text[:text.index(clause, tail, body)].count('\n') for clause in posts)
     end = text.index('\n}', body)
     if not text[body:end].endswith('\n    ' + good):
         raise ValueError(f'{name}: unexpected terminal result')
-    return text[:end-len(good)] + bad + text[end:], line
+    return text[:end-len(good)] + bad + text[end:], lines
 
 
 def false_post(text, name):
