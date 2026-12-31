@@ -91,6 +91,14 @@ def checked_item(marker):
             raise SystemExit(f'{name} loop anchor changed')
         annotations = ''.join(f'prusti_contracts::body_invariant!({i});' for i in invariants)
         item = re.sub(anchor, lambda m: m[1] + annotations, item)
+    if name == 'count':
+        anchor = 'Ok((n.map(|n| n as i32), at))'
+        if item.count(anchor) != 1:
+            raise SystemExit('count result anchor changed')
+        witness = ('prusti_contracts::prusti_assert!(match n {'
+                   'None => at == old(at), Some(v) => old(at) < at && at <= text.len() && '
+                   'v <= 255 && v == repeat_value(text, old(at), at)});')
+        item = item.replace(anchor, witness + anchor)
     return item
 
 
