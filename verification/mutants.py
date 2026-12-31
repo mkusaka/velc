@@ -254,7 +254,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next,", "&b.arrived, leaving,"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving,", "&b.leaving, limit,"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving,", "&b.entering, limit,"),
-    ("thread_sync_extra", "standalone.rs", "turn_phase", "&b.phase, turned,", "&b.phase, phase,"),
+    ("thread_sync_extra", "standalone.rs", "turn_phase", "&b.phase, turned,", "&b.phase, 1 - turned,"),
     # A thread leaves before the round is full, or twice.
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),

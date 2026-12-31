@@ -910,12 +910,12 @@ spec fn stays(ticket: Place, inner: Inner, k: RoundNames) -> bool {
 
 /// Lets the threads of the full round go. Everything before is visible to who reads the new phase.
 #[inline(always)]
-fn turn_phase(b: &Barrier, phase: u32, Tracked(rounds): Tracked<&Rounds>, Tracked(d): Tracked<&mut Desk>,
+fn turn_phase(b: &Barrier, turned: u32, Tracked(rounds): Tracked<&Rounds>, Tracked(d): Tracked<&mut Desk>,
     Tracked(ticket): Tracked<&mut Place>, Tracked(eyes): Tracked<&mut Eyes>)
     requires
         rounds.constant().phase == unsigned::id(&b.phase), rounds.constant().all > 0,
         desk(*old(d), rounds.constant(), seen_by(*old(eyes), rounds.constant())), old(d).stage@.turning == 2,
-        phase == old(d).stage@.round % 2, old(ticket).id() == rounds.constant().stays, !old(ticket).value().go,
+        turned == (old(d).stage@.round + 1) % 2, old(ticket).id() == rounds.constant().stays, !old(ticket).value().go,
     ensures
         desk(*final(d), rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         final(d).arrived == old(d).arrived,
@@ -924,7 +924,6 @@ fn turn_phase(b: &Barrier, phase: u32, Tracked(rounds): Tracked<&Rounds>, Tracke
         final(ticket).value() == (Stay { go: true, ..old(ticket).value() }),
 {
     let ghost k = rounds.constant();
-    let turned = next_phase(phase);
     open_atomic_invariant!(rounds => s => {
         proof { settled(&s, d, k, seen_by(*eyes, k)); }
         let ghost (before, saw) = (s, *eyes);
@@ -966,13 +965,14 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
             write(&b.leaving, leaving, Release, Tracked(&mut s.leaving), Tracked(eyes));
             proof { on_full(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
+        let turned = next_phase(phase);
         open_atomic_invariant!(rounds => s => {
             proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
             let ghost (before, saw) = (s, *eyes);
             write(&b.entering, leaving, Release, Tracked(&mut s.entering), Tracked(eyes));
             proof { on_count(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
-        turn_phase(b, phase, Tracked(rounds), Tracked(&mut desk), Tracked(&mut ticket), Tracked(eyes));
+        turn_phase(b, turned, Tracked(rounds), Tracked(&mut desk), Tracked(&mut ticket), Tracked(eyes));
         #[cfg(verus_keep_ghost)]
         wake_phase(&b.phase, barrier_wake(op), Tracked(rounds), Tracked(&mut desk), Tracked(eyes));
         #[cfg(not(verus_keep_ghost))]
