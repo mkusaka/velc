@@ -1273,10 +1273,10 @@ crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:3d30820497	e549
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:5e65f3901f	e5499b1d5c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:e401835fdb	e5499b1d5c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-fn:327ef87622	e5499b1d5c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_scan.rs:scan_set:unsafe-block:10328bfe93	c2fecd9bca	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_scan.rs:scan_set:unsafe-block:7630ffcc9c	c2fecd9bca	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_scan.rs:scan_set:unsafe-block:b7ff429a18	c2fecd9bca	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_scan.rs:scan_set:unsafe-fn:6f6e6c7f67	c2fecd9bca	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_scan.rs:scan_set:unsafe-block:10328bfe93	2afef681df	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_scan.rs:scan_set:unsafe-block:7630ffcc9c	2afef681df	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_scan.rs:scan_set:unsafe-block:b7ff429a18	2afef681df	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_scan.rs:scan_set:unsafe-fn:6f6e6c7f67	2afef681df	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:1a635e130c	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:7cb76b0780	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:skip_equal:unsafe-block:a9bab22032	75e186f2a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
