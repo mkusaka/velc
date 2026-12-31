@@ -1051,6 +1051,32 @@ Wrong syscall number, error cutoff, errno offset or EINTR decoding must
 give SAT and fail the pin. An off-target error branch is refused by the
 decoder; an extra archive index entry is refused by the binding check.
 
+## AArch64 binary128 tail forwards
+
+`quad_forward.py ARCHIVE INTERPRETER` checks the four naked entries. Each
+complete body is one `B` instruction. The split archive must index both the
+wrapper and its target; the wrapper has exactly one `R_AARCH64_JUMP26`
+relocation with zero addend and the required target symbol. In the
+interpreter, the signed immediate must reach the exact distinct target
+entry, and both public dynamic rows must match the checked instructions.
+Only after this check is the linked immediate erased for the SHA-256 pin;
+the raw archive instruction is pinned without normalization.
+
+Musl 1.2.6 implements these names in C, not with naked assembly. `ldexpl`
+forwards to `scalbnl`, and `nexttowardl` to `nextafterl`. Under the Arm LP64
+ABI, its `llrintl` and `lrintl` use the same inexact handling around
+`rintl`, with equal-width integer bounds; its `llroundl` and `lroundl`
+both convert `roundl` to the same 64-bit ABI result. Velc tails to the
+corresponding owner rather than emitting a second conversion body.
+
+For every ABI entry state, `B` preserves all argument and saved registers,
+SP and its alignment, LR, NZCV and floating state. It does not read or
+write data memory and introduces no cancellation window. This is a
+single-instruction contract at the transfer, not a numerical proof of
+any target body or a statement about its own side effects. Wrong archive
+addends, changed linked displacements, `BL` instead of `B`, and a moved
+public export are independently refused.
+
 ## Timer callback stack handoff
 
 `timer_context.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the two
