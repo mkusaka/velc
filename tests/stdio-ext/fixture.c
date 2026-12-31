@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <errno.h>
 #include <stdio.h>
 #include <stdio_ext.h>
 #include <stdlib.h>
@@ -23,6 +24,9 @@ int main(void){
  ck(fgetc(f)==EOF&&feof(f));__fseterr(f);ck(__fpurge(f)==0);state("status retained",f);
  clearerr(f);
  printf("locking %d %d %d\n",__fsetlocking(f,FSETLOCKING_QUERY),__fsetlocking(f,FSETLOCKING_INTERNAL),__fsetlocking(f,FSETLOCKING_BYCALLER));
+ errno=179;
+ ck(__fsetlocking(f,FSETLOCKING_BYCALLER)==0 && errno==179);
+ ck(__fsetlocking(f,FSETLOCKING_QUERY)==0 && errno==179);
  ck(fclose(f)==0);
  f=tmpfile();ck(f!=NULL);setlinebuf(f);state("line",f);
  ck(fputs("line\n",f)>=0);state("line flushed",f);

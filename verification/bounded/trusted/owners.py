@@ -47,7 +47,7 @@ ROWS = {
         "        forall|i: int| 0 <= i < n ==> #[trigger] final(bytes).byte(p@.addr + i) == Some(0u8),",
         "i >= n || bytes[k + i] == 0", "p.write_bytes(0, n)", "p.write_bytes(1, n)"),
     ("velc-lock", "locked", "open"): (
-        "requires key.opens(&self.lock),\n        ensures r.state().good(),", "loan.state_mut().0 % 2 == 0",
+        "requires key.opens(&self.lock), key.slot_ready(),\n        ensures r.state().good(),", "loan.state_mut().0 % 2 == 0",
         "&mut *self.inside.0.get()", "self.inside.0.get().write_bytes(1, 1); &mut *self.inside.0.get()"),
     ("velc-lock", "locked", "open_alone"): (
         "requires sample.unthreaded(),\n        ensures r.state().good(),", "loan.state_mut().0 % 2 == 0",

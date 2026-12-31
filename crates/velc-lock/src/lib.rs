@@ -6,6 +6,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod locked;
+pub mod pocket;
 pub mod seen;
 pub mod sleeping;
 pub mod threads;

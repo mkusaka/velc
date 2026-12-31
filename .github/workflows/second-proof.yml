@@ -1,39 +1,71 @@
 name: second-proof
 on:
   push:
-    branches: [main, 'work/pv-second-first', 'work/pv-second-decoder']
+    branches: [main, 'work/pv-second-first']
     paths:
       - 'crates/velc-mb/src/**'
-      - 'verification/second/**'
+      - 'crates/velc-regex/src/bounds.rs'
+      - 'verification/second/mb-*.attrs'
+      - 'verification/second/regex-digit.attrs'
+      - 'verification/second/prove-mb.sh'
+      - 'verification/second/source/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
   pull_request:
     branches: [main]
     paths:
       - 'crates/velc-mb/src/**'
-      - 'verification/second/**'
+      - 'crates/velc-regex/src/bounds.rs'
+      - 'verification/second/mb-*.attrs'
+      - 'verification/second/regex-digit.attrs'
+      - 'verification/second/prove-mb.sh'
+      - 'verification/second/source/**'
       - 'rust-toolchain.toml'
       - '.github/workflows/second-proof.yml'
+  workflow_call:
+    inputs:
+      scope:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
-      decoder:
-        description: Include the composed multibyte decoder proof
-        type: boolean
-        default: false
+      scope:
+        description: Independent proof or whole sweep
+        type: choice
+        default: all
+        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers, lean-readers]
 permissions:
   contents: read
 jobs:
-  prusti:
+  independent:
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ (inputs.decoder || github.ref_name == 'work/pv-second-decoder') && 15 || 5 }}
+    timeout-minutes: ${{ inputs.scope == 'all' && 45 || inputs.scope && 30 || 5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify multibyte leaves independently
-        run: time bash verification/second/prove-mb.sh
-      - name: Verify decoder bounds and status independently
-        if: inputs.decoder || github.ref_name == 'work/pv-second-decoder'
+      - name: Routine independent proofs
+        timeout-minutes: 5
+        run: |
+          time bash verification/second/prove-mb.sh leaves
+          time bash verification/second/prove-mb.sh regex-digit
+      - name: Extended independent proofs
+        if: inputs.scope
         env:
-          PRUSTI_ASSERT_TIMEOUT: '2000'
-        run: time bash verification/second/prove-mb.sh decode
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          lean=(dns-exact tzif-lean decimal-steps)
+          case $SCOPE in
+            all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}") ;;
+            lean-readers) scopes=("${lean[@]}") ;;
+            *) scopes=("$SCOPE") ;;
+          esac
+          for scope in "${scopes[@]}"; do
+            echo "::group::$scope"
+            case $scope in
+              decode) time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope" ;;
+              dns-exact|tzif-lean|decimal-steps) time bash verification/second/prove-marker.sh "$scope" ;;
+              *) time bash verification/second/prove-mb.sh "$scope" ;;
+            esac
+            echo "::endgroup::"
+          done

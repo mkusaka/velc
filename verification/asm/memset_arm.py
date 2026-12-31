@@ -8,7 +8,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import locate
+from elf import locate, public_control
 from strlen_arm import logical_immediate
 from strlen_x86 import bv
 
@@ -275,7 +275,7 @@ def solve(code, z3, only=None):
 
 
 def pinned(image):
-    member, offset, code = locate(image, "aarch64", "memset")
+    member, offset, code = locate(image, "aarch64", "memset", public=True)
     if hashlib.sha256(code).hexdigest() != PIN:
         raise ValueError("AArch64 memset byte hash changed")
     return member, offset, code
@@ -286,6 +286,7 @@ def check(files, z3):
     for path in files:
         image = path.read_bytes()
         member, offset, code = pinned(image)
+        public_control(image, "aarch64", "memset")
         controls = []
         for label, at, xor in (("entry", 0x34, 1 << 10), ("vector-loop", 0x84, (64 ^ 32) << 10), ("zero-loop", 0x140, 1)):
             word, = struct.unpack_from("<I", code, at)
@@ -308,7 +309,7 @@ def check(files, z3):
             checked = code
         elif code != checked:
             raise ValueError("AArch64 memset differs across the checked files")
-        print(f"{path.name}({member}): AArch64 memset entry and both loops UNSAT; wrong store, stride and ZVA address SAT; hash refused")
+        print(f"{path.name}({member}): AArch64 memset entry and both loops UNSAT; wrong store, stride and ZVA address SAT; hash and public-entry controls refused")
 
 
 def main():

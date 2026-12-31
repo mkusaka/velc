@@ -1,10 +1,13 @@
-//! The lock of a class with the state behind it. Only this file knows that the
-//! state is in memory which others can reach. Who has the lock gets it as a
-//! `Hold`, which holds the key too, so the use of the state ends with the lock.
+//! The lock of a class with the state behind it. The typed right rests in the
+//! pocket while the lock is free. Only the storage slot received by an acquire
+//! can take the right out; release requires it to have been put back.
 use super::pool::{Shape, State};
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicUsize, Ordering};
-use velc_lock::sleeping::{Key, Lock};
+use velc_lock::{
+    pocket::{Pocket, Ticket},
+    sleeping::{Key, Lock},
+};
 use vstd::prelude::*;
 
 #[cfg(velc_allocator_fork_probe)]
@@ -15,17 +18,31 @@ unsafe extern "C" {
 
 verus! {
 
-/// The state of a class. Only the owner of its lock may look inside.
 #[verifier::external_body]
 struct Cell(UnsafeCell<State>);
 
+/// The contents of one cell; absent while an exclusive reference is in use.
+#[allow(dead_code)] // Read by proofs.
+tracked struct Stored { ghost id: int, ghost value: State }
+
 impl Cell {
     uninterp spec fn shape(self) -> Shape;
+    uninterp spec fn cell_tag(self) -> int;
+
+    #[verifier::external_body]
+    #[inline(always)]
+    const fn new(state: State, Ghost(shape): Ghost<Shape>) -> (r: (Self, Tracked<Stored>))
+        ensures r.0.shape() == shape, r.1@.id == r.0.cell_tag(), r.1@.value == state,
+    {
+        (Self(UnsafeCell::new(state)), Tracked::assume_new())
+    }
 }
 
 pub(super) struct Guarded {
     locked: Lock,
     state: Cell,
+    #[allow(dead_code)] // Read by proofs.
+    pocket: Tracked<Pocket<Stored>>,
 }
 
 /// The state of a class whose lock the thread has, and the key of that lock.
@@ -33,13 +50,17 @@ pub(super) struct Guarded {
 pub(super) struct Hold<'a> {
     state: &'a mut State,
     key: Key,
+    #[allow(dead_code)] // Read by proofs.
+    vacant: Tracked<Ticket<()>>,
 }
 
 impl Hold<'_> {
     pub(super) closed spec fn state(self) -> State { *self.state }
 
-    /// It came from this lock.
-    pub(super) closed spec fn of(self, from: &Guarded) -> bool { self.key.opens(&from.locked) }
+    /// It came from this lock and its right is not in the pocket.
+    pub(super) closed spec fn of(self, from: &Guarded) -> bool {
+        self.key.opens(&from.locked) && !self.key.slot_ready() && self.vacant@.ticket_name() == from.pocket@.pocket_name()
+    }
 
     /// The state, as long as the lock is not given back.
     #[inline(always)]
@@ -58,7 +79,7 @@ impl Hold<'_> {
 #[cold]
 #[inline(never)]
 fn contended(lock: &Lock, spread: Option<&AtomicUsize>) -> (r: Key)
-    ensures r.opens(lock),
+    ensures r.opens(lock), r.slot_ready(),
 {
     if let Some(s) = spread {
         if s.load(Ordering::Relaxed) < super::pool::BANKS {
@@ -71,28 +92,59 @@ fn contended(lock: &Lock, spread: Option<&AtomicUsize>) -> (r: Key)
 impl Guarded {
     pub(super) closed spec fn shape(self) -> Shape { self.state.shape() }
 
-    #[verifier::external_body]
+    #[verifier::type_invariant]
+    spec fn wf(self) -> bool {
+        self.locked.storage_slot() == Some(self.pocket@.pocket_name())
+            && self.pocket@.pocket_rule() == (|s: Stored| s.id == self.state.cell_tag() && s.value.valid(self.shape()))
+    }
+
     pub(super) const fn new(state: State, Ghost(shape): Ghost<Shape>) -> (r: Self)
         requires state.valid(shape),
         ensures r.shape() == shape,
     {
-        Self { locked: Lock::new(), state: Cell(UnsafeCell::new(state)) }
+        let (state, Tracked(right)) = Cell::new(state, Ghost(shape));
+        let ghost id = state.cell_tag();
+        let tracked (pocket, slot) = Pocket::new(|s: Stored| s.id == id && s.value.valid(shape), right);
+        Self { locked: Lock::with_storage(Tracked(slot)), state, pocket: Tracked(pocket) }
     }
 
-    /// The state as the last owner of the lock left it, for the present one.
+    /// Convert this cell's memory right into a unique reference, without
+    /// making any claim about how the right came to this thread.
     #[verifier::external_body]
     #[inline(always)]
-    fn open(&self, key: Key) -> (r: Hold<'_>)
-        requires key.opens(&self.locked),
-        ensures r.of(self), r.state().valid(self.shape()),
+    fn check_out(&self, key: Key, Tracked(ticket): Tracked<Ticket<Stored>>) -> (r: Hold<'_>)
+        requires key.opens(&self.locked), !key.slot_ready(), ticket.ticket_name() == self.pocket@.pocket_name(),
+            ticket.stored_right().id == self.state.cell_tag(),
+        ensures r.of(self), r.key == key, r.state() == ticket.stored_right().value,
     {
-        // SAFETY: there is one key at a time, and `leave` takes it back together
-        // with this reference.
+        // SAFETY: the key and the tracked right belong to this cell and are consumed.
         unsafe {
             #[cfg(velc_allocator_fork_probe)]
             __test_alloc_class_acquired();
-            Hold { state: &mut *self.state.0.get(), key }
+            Hold { state: &mut *self.state.0.get(), key, vacant: Tracked::assume_new() }
         }
+    }
+
+    /// End the unique reference. The memory right records the final contents,
+    /// not the old value from before the borrow.
+    #[verifier::external_body]
+    #[inline(always)]
+    fn join(&self, hold: Hold<'_>) -> (r: (Key, Tracked<Ticket<Stored>>))
+        requires hold.of(self),
+        ensures r.0 == hold.key, r.1@.ticket_name() == hold.vacant@.ticket_name(),
+            r.1@.stored_right().id == self.state.cell_tag(), r.1@.stored_right().value == hold.state(),
+    {
+        (hold.key, Tracked::assume_new())
+    }
+
+    #[inline(always)]
+    fn open(&self, mut key: Key) -> (r: Hold<'_>)
+        requires key.opens(&self.locked), key.slot_ready(),
+        ensures r.of(self), r.state().valid(self.shape()),
+    {
+        proof { use_type_invariant(self); }
+        let Tracked(ticket) = key.take_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()));
+        self.check_out(key, Tracked(ticket))
     }
 
     /// Get the lock, and with it the state.
@@ -112,7 +164,10 @@ impl Guarded {
     pub(super) fn leave(&self, hold: Hold<'_>)
         requires hold.of(self), hold.state().valid(self.shape()),
     {
-        self.locked.release(hold.key);
+        proof { use_type_invariant(self); }
+        let (mut key, Tracked(ticket)) = self.join(hold);
+        key.put_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()), Tracked(ticket));
+        self.locked.release(key);
     }
 }
 

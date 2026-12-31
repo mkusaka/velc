@@ -16,7 +16,9 @@ static void string(const char *s){
   put(0);entries++;
 }
 static void descriptor(void){
+  errno=113;
   const struct lconv *v=localeconv();
+  if(!v||localeconv()!=v||errno!=113){failed=1;return;}
   const char * const data[]={v->decimal_point,v->thousands_sep,v->grouping,v->int_curr_symbol,
    v->currency_symbol,v->mon_decimal_point,v->mon_thousands_sep,v->mon_grouping,v->positive_sign,v->negative_sign};
   const char state[]={v->int_frac_digits,v->frac_digits,v->p_cs_precedes,v->p_sep_by_space,

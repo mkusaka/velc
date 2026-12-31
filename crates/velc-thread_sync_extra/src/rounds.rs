@@ -261,6 +261,8 @@ pub proof fn settled(tracked s: &State, tracked d: &Desk, k: RoundNames, m: Mark
     requires Rule::inv(k, *s), desk(*d, k, m),
     ensures
         s.stage@ == d.stage@, m.phase >= log(s.phase).len() - 1, d.stage@.round >= 0,
+        s.phase.id() == k.phase, s.leaving.id() == k.leaving, s.entering.id() == k.entering, s.phase.relaxed().is_empty(),
+        s.phase_queue@.at == k.phase, s.phase_queue@.flag == phase_flag(k),
         log(s.phase).len() == d.stage@.round + 1, last(s.phase) == d.stage@.round % 2,
         d.stage@.clear ==> m.leaving >= log(s.leaving).len() - 1,
         d.stage@.turning == 1 ==> m.entering >= log(s.entering).len() - 1,
@@ -559,6 +561,13 @@ pub proof fn on_leaving_wake(tracked s: &mut State, tracked debt: Share, k: Roun
     let tracked _paid = settle(&mut s.leaving_book, debt, k.leaving_book, owing_all(),
         Counts { all: (t.all - 1) as nat, ..t }, nothing());
     record(s, k, before);
+}
+
+#[inline(always)]
+pub proof fn leaving_line(tracked s: &State, k: RoundNames)
+    requires Rule::inv(k, *s),
+    ensures s.leaving.id() == k.leaving, s.leaving_queue@.at == k.leaving, s.leaving_queue@.flag == phase_flag(k),
+{
 }
 
 pub proof fn on_destroy_zero(tracked s: &mut State, k: RoundNames, place: int)

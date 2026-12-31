@@ -154,6 +154,16 @@ ROWS = [
     requires t.read() == Some(Write { index: right.write().index + 1, ..right.write() }),
 { t.open(right); }"""),
     ("velc-lock", "view.rs", None, "", "proof fn shared_receipt() { crate::seen::everywhere::<Transfer<()>>(); }"),
+    ("velc-alloc", "guarded.rs", "leave",
+     "        key.put_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()), Tracked(ticket));\n", ""),
+    ("velc-lock", "pocket.rs", None, "", """proof fn take_twice<R>(tracked p: &Pocket<R>, tracked permit: &mut GhostVar<bool>,
+    tracked first: OpenInvariantCredit, tracked second: OpenInvariantCredit)
+    requires old(permit).id() == p.pocket_name(), old(permit)@,
+    opens_invariants [p.namespace()],
+{
+    let tracked _one = p.take(permit, first);
+    let tracked _two = p.take(permit, second);
+}"""),
     # A thread forgets that it has to wake another one, or that it was woken.
     ("velc-lock", LOCK, "give_back", "unpark(a, 129, Tracked(inv), Tracked(share))", "Tracked(no_share(inv.constant().lock.book))"),
     ("velc-lock", LOCK, "queue", "        proof { mine = after; }", "        proof { mine = no_share(inv.constant().lock.book); }"),
@@ -196,6 +206,8 @@ ROWS = [
 {
     live_marked(a)
 }"""),
+    ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
+    ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Shared>, Tracked(share): Tracked<Share>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(share, inv, owner()),
 {
@@ -257,6 +269,8 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned,", "&b.phase, phase,"),
     # A thread leaves before the round is full, or twice.
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
+    ("thread_sync_extra", "standalone.rs", "destroy_count", "if left == 0 { on_destroy_zero", "if left != 0 { on_destroy_zero"),
+    ("thread_sync_extra", "standalone.rs", "wake", "kernel_wake(a, op, i32::MAX as u32,", "kernel_wake(a, 129, i32::MAX as u32,"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
     ("thread_sync_extra", "standalone.rs", "depart", "if op == 0 {\n        let Tracked(mine)", "if op != 0 {\n        let Tracked(mine)"),
     ("thread_sync_extra", "standalone.rs", "depart", "        let Tracked(_call) = vm::leave(Tracked(guest.tracked_unwrap()), Tracked(eyes));\n",
@@ -1905,6 +1919,7 @@ ROWS = [
     ("wctype", "fnlocale.rs", "special", "== b']' { return Some((k, j)); }", "== b'[' { return Some((k, j)); }"),
     ("wctype", "fnlocale.rs", "set_end", "i == 1 && kind == b':'", "i == 1 && kind == b'.'"),
     ("wctype", "fnlocale.rs", "set_end", "} else {\n            i += 1;\n        }", "} else {\n            i += 0;\n        }"),
+    ("velc-c", "stdlib.rs", "rand", "rng::rand(velc_lock::threads::MODE.threaded())", "!rng::rand(velc_lock::threads::MODE.threaded())"),
     ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
     ("velc-misc", "subopt.rs", "match_key", "b.char_at(m)==61", "b.char_at(m)==44"),
     ("velc-misc", "subopt.rs", "getsubopt", "if found {", "if !found {"),
@@ -2854,6 +2869,8 @@ spec"""),
     ("net_unit", "ip.rs", "write_text", "            to.set(n,0);\n            true", "            to.set(n+1,0);\n            true"),
     ("net_unit", "ip.rs", "read_address", "Room::new(dst,16)", "Room::new(dst,15)"),
     ("net_unit", "query.rs", "question", "else {dest.len() as i32}", "else {dest.len() as i32+1}"),
+    ("mb", "locale_ext.rs", "const", "decimal_point: &[b'.', 0]", "decimal_point: &[b',', 0]"),
+    ("mb", "locale_ext.rs", "const", "flags: C_POSIX_FLAGS }", "flags: [C_POSIX_FLAGS[0] - 1; 14] }"),
     ("mb", "uchar.rs", "save_high", "Some((c as u32-0xd7c0)*1024)", "Some((c as u32-0xd7c0)*1023)"),
     ("mb", "lib.rs", "length_tag", "{0x030c0000} else", "{0x03000000} else"),
     # A byte behind the bound or the zero, a character behind the room, and wrong counts.
@@ -3258,6 +3275,9 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
+    ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
+    ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
     ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),
     ("strtod", "lib.rs", "scale_coefficient", "let sticky=more || (i!=0 && cut_words(d,skipped).1);", "let sticky=more;"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
@@ -3778,7 +3798,9 @@ def main():
         return test()
     rows = asked(args.units, ROWS)
     verus = pathlib.Path(args.verus) if args.verus else pathlib.Path(shutil.which("verus")).resolve().parent
-    command = [str(verus / "verus")]
+    # A wrong version can need a longer search than the right one until the failed
+    # claim is found. A search that ends without an answer is still no refusal.
+    command = [str(verus / "verus"), "--rlimit", "50"]
     if part := os.environ.get("MUTANTS"):
         first, parts = map(int, part.split("/"))
         if not 0 <= first < parts:

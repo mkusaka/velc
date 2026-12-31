@@ -121,7 +121,7 @@ SHUTTLE_WRONG = [
      "assertion: lost condition error"),
     (WAIT, "let relock = mutex_lock(unsafe { &*m }, false, ptr::null(), comer);", "let relock = 0;", ["interrupt8"],
      "assertion: condition returned without its mutex"),
-    (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "", ["rounds6"], "deadlock! blocked tasks:"),
+    (EXTRA, "rouse(name_of(&b.phase), barrier_wake(op));", "let _ = op;", ["rounds6"], "deadlock! blocked tasks:"),
     (LOCK, "self.release(Key(Tracked::assume_new()));", "", ["fork8"], "assertion: child lock was not reopened"),
     next(row for row in ROWS if "retire2" in row[3]),
 ]
@@ -181,20 +181,20 @@ def sources(tree, row=None):
     def emit(name, text):
         (tree / f"{name}.rs").write_text(text.replace("loom::", "crate::backend::"))
 
-    for name in ("proof", "word", "view", "futex"):
+    for name in ("proof", "word", "view", "futex", "pocket"):
         # Several modules have a copy, and a crate exports a macro once.
         text = re.sub(r"^#\[macro_export\]\n", "", read(f"velc-lock/src/{name}.rs"), flags=re.M)
         emit(name, re.sub(r"^pub use (\w+;|futex::\{crowd_parking)", r"pub(crate) use \1", text, flags=re.M))
     pause = ("core::hint::spin_loop();", "loom::thread::yield_now();")
     lock = read(LOCK)
     lock = replace(lock[:lock.index("// Plain `inline`")], pause, ("SPINS: u32 = 100", "SPINS: u32 = 1"),
-                   ("const fn new", "fn new"))
+                   ("const fn new", "fn new"), ("const fn with_storage", "fn with_storage"))
     emit("lock", "\n".join(l for l in lock.splitlines() if not l.startswith("//!")) + """
 fn futex(a: &AtomicI32, _: usize, value: i32) { crate::kernel::wait_signed(a, value); }
 fn wake(a: *const AtomicI32) { crate::kernel::wake(a.addr(), 1); }
 pub fn new() -> Lock { Lock::new() }
 #[cfg(feature = "shuttle")]
-pub fn fork_copy(a: &Lock) -> Lock { Lock(AtomicI32::new(a.0.load(Ordering::Relaxed))) }
+pub fn fork_copy(a: &Lock) -> Lock { Lock(AtomicI32::new(a.0.load(Ordering::Relaxed)), Ghost::assume_new()) }
 pub fn with(a: &Lock, _: u32, inside: &dyn Fn()) {
     let key = a.acquire();
     inside();

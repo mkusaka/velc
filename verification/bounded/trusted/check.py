@@ -16,7 +16,11 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import bounded
+import mem_probe
+import mem_scalar
+import mem_wide
 import owners
+import stdio_vectors
 
 # Each row binds the complete clauses to the generated Rust assertion. An
 # edit to either clause needs a fresh review of the fixture and projection.
@@ -90,22 +94,34 @@ ROWS = {
     ("velc-mem", "compare", "odd16"): (
         "requires c.compares(), p + 16 <= c.n\n"
         "    ensures forall |j: u16| j < 16 ==> (#[trigger] eq(c, p + j) == ((x >> j) & 1 == 0))",
-        "(x >> j & 1 == 0) == (a[p + j] == unsafe { src.add(p + j).read() })",
+        "a[frame] == a_before[frame] && b[frame] == b_before[frame] && "
+        "(x >> j & 1 == 0) == (same || a_before[p + j] == b_before[p + j])",
         "unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) }", "unsafe { raw::odd16(c.dst.add(p), c.src.add(p)) ^ 1 }"),
     ("velc-mem", "compare", "ymm_masks"): (
         "requires c.compares(), p + 64 <= c.n, supported(1)\n"
         "    ensures forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + j) == ((r.0 >> j) & 1 == 1)),\n"
         "        forall |j: u32| j < 32 ==> (#[trigger] eq(c, p + 32 + j) == ((r.1 >> j) & 1 == 1)),",
-        "(r.0 >> j & 1 == 1) == (a[p + j] == unsafe { src.add(p + j).read() }) && "
-        "(r.1 >> j & 1 == 1) == (a[p + 32 + j] == unsafe { src.add(p + 32 + j).read() })",
+        "a[frame] == a_before[frame] && b[frame] == b_before[frame] && "
+        "(r.0 >> j & 1 == 1) == (same || a_before[p + j] == b_before[p + j]) && "
+        "(r.1 >> j & 1 == 1) == (same || a_before[p + 32 + j] == b_before[p + 32 + j])",
         "unsafe { raw::ymm_same64(c.dst.add(p), c.src.add(p)) }",
         "unsafe { let (lo, hi) = raw::ymm_same64(c.dst.add(p), c.src.add(p)); (hi, lo) }"),
+    **mem_scalar.ROWS,
+    **mem_wide.ROWS,
+    **mem_probe.ROWS,
+    ("velc-mem", "lib", "remembered"): (
+        "ensures r == 255 || (r <= 2 && supported(r))", "r == 255 || (r <= 2 && r <= maximum)",
+        "raw::LEVEL.load(core::sync::atomic::Ordering::Relaxed)",
+        "raw::LEVEL.load(core::sync::atomic::Ordering::Relaxed) ^ 4"),
+    ("velc-mem", "lib", "remember"): (
+        "requires level <= 2, supported(level)", "r == level",
+        "raw::LEVEL.store(level, core::sync::atomic::Ordering::Relaxed)", "let _ = level;"),
     ("velc-stdio", "buffer", "copy"): (
         BUFFER_COPY_REQUIRES + "        forall|a: int| to@.addr <= a < to@.addr + n ==>\n"
         "            (#[trigger] final(target).at[a]).opt_value()\n"
         "                == MemContents::Init(source.at[a - to@.addr + from@.addr].value()),\n"
         "    opens_invariants none\n    no_unwind",
-        "to[i] == if (k..k + n).contains(&i) { from[j + i - k] } else { old[i] }",
+        "(to[i] == if (k..k + n).contains(&i) { from_before[j + i - k] } else { old[i] }) && from == from_before",
         "ptr::copy_nonoverlapping(from, to, n)", "ptr::copy_nonoverlapping(from, to, n.saturating_sub(1))"),
     ("velc-stdio", "buffer", "copy_within"): (
         BUFFER_COPY_REQUIRES + "        final(target).filled(to@.addr as int, to@.addr + n),\n"
@@ -128,7 +144,8 @@ ROWS = {
         "        bytes.filled(p@.addr as int, p@.addr + n),\n"
         "    ensures r@ == bytes.text(p@.addr as int, p@.addr + n),\n"
         "    opens_invariants none\n    no_unwind",
-        "r == &bytes[k..k + n]", "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
+        "r == &before[k..k + n] && bytes == before",
+        "slice::from_raw_parts(p, n)", "slice::from_raw_parts(p, n.saturating_sub(1))"),
     ("velc-stdio", "sink", "set_bytes"): (
         "requires holds(*old(cells),at,k+n),\n    ensures\n"
         "        holds(*final(cells),at,k+n),\n"
@@ -137,6 +154,22 @@ ROWS = {
         "    opens_invariants none\n    no_unwind",
         "to[i] == if (k..k + n).contains(&i) { value } else { old[i] }",
         "ptr::write_bytes(at.add(k),b,n)", "ptr::write_bytes(at.add(k),b^1,n)"),
+    ("velc-stdio", "sink", "whole"): (
+        "ensures\n        good(r.1@),r.1@.at==r.0,r.1@.cap==old(data).len(),r.1@.size==old(data).len(),r.1@.next==0,",
+        "r == base && data[i] == before[i]",
+        "data.as_mut_ptr()", "data.as_mut_ptr().wrapping_add(1)"),
+    ("velc-stdio", "sink", "broken"): (
+        "", "r == failed", "f.file().failed()", "!f.file().failed()"),
+    ("velc-stdio", "sink", "started"): (
+        "", "r == writing", "f.file().writes()", "!f.file().writes()"),
+    ("velc-stdio", "sink", "last_error"): (
+        "", "r == error", "*__errno_location()", "*__errno_location() ^ 1"),
+    ("velc-stdio", "reads", "buffer"): (
+        "ensures r@ == old(self)@, final(self)@ == final(r)@,\n        opens_invariants none\n        no_unwind",
+        "loan == before && changed == after", "unsafe { self.0.buffer() }",
+        "unsafe { let buf = self.0.buffer(); buf.unbuffered(); buf }"),
+    ("velc-stdio", "reads", "start"): (
+        "", "r && file.writes()", "streams::to_write(self.0)", "!streams::to_write(self.0)"),
     ("velc-stdio", "reads", "refuse"): (
         "ensures r == -1,", "r == -1", "streams::refuse(self.0, e)", "streams::refuse(self.0, e) + 1"),
     ("velc-base", "errno", "load"): (
@@ -153,6 +186,7 @@ ROWS = {
         "ensures lendable(r as *mut u8,1),", "r.addr() > 0 && r.addr() < usize::MAX",
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
+    **stdio_vectors.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -165,17 +199,38 @@ AT_NULL = ("velc-base", "auxv", "read_pair")
 AT_NULL_READ = "let val=if key==0 { 0 } else { unsafe { at.add(1).read() } };"
 CSTR = ("velc-base", "caller", "slice")
 CSTR_FIXTURE = HERE / "base_caller_native.rs"
+# The whole() clause refers to its erased Places, not a concrete input pointer.
+WHOLE = ("velc-stdio", "sink", "whole")
+CLOBBER = {
+    **owners.CLOBBER,
+    **mem_scalar.CLOBBER,
+    **mem_wide.CLOBBER,
+    ("velc-mem", "compare", "odd16"):
+        "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::odd16(at, c.src.add(p)) }",
+    ("velc-mem", "compare", "ymm_masks"):
+        "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::ymm_same64(at, c.src.add(p)) }",
+    WHOLE: "{ if data.len() >= 2 { data.swap(0, 1); } data.as_mut_ptr() }",
+    ("velc-stdio", "buffer", "copy"):
+        "{ if n != 0 { from.cast_mut().write(from.read() ^ 1); } ptr::copy_nonoverlapping(from, to, n) }",
+    ("velc-stdio", "buffer", "lent"):
+        "{ if n != 0 { p.cast_mut().write(p.read() ^ 1); } slice::from_raw_parts(p, n) }",
+}
+MEM_SCALAR = set(mem_scalar.ROWS) | {("velc-mem", "lib", leaf) for leaf in ("remember", "remembered")}
 SPEC_HELPERS = {
     ("velc-base", "caller"): ("width place holds valued aligned within ends all rest lendable",
                               "5c8a0b73ce0e49ad31229276df769b1a0110cb72809e966bb9fb8e45efc4e6ab"),
     ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
     ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
     ("velc-base", "errno"): ("at", "d1f8757d7a6274683da92f9f2c1c64cc3462f66d0e7e5ae64a5aba18d1266ab2"),
-    ("velc-mem", "compare"): ("eq", "77291847ed0b359213dc55fd3ede6db17f3aa6bb347893665726ae4cac83efb6"),
-    ("velc-mem", "lib"): ("compares reads image d s supported avx2 processor",
-                          "28cd51ec58ff6510b55da456812178f55d48be922b6887f2eb0614bf239d2ccd"),
+    ("velc-mem", "compare"): ("eq odd_bits absent hit", "5e5a85fad06cb106900bbdcf738dfd3182835fbc421e106015738fbfd4d0bd28"),
+    ("velc-ffi", "lanes"): ("byte_mark", "99e3377c9c90182a25968d14276e8be7ffb36855748aeaba90d57c15e5069975"),
+    ("velc-ffi", "lanes_x86_64"): ("byte_mark", "c37048a2e8f110a62d3e5498110b4f4a148528524a1e2350e8e1108692ea124c"),
+    ("velc-mem", "lib"): ("compares reads image d s supported avx2 avx512 processor readable",
+                          "9ccd4f853c86d34d5ff316fc2cd64ad053702934769d00aeb7db16c703031923"),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
+    ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
+    ("velc-stdio", "sink"): ("good", "426c133bacf3e69c5eff85dc4eb701a925b7baad938d8791d3fdf02c18faf658"),
     **owners.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
@@ -187,8 +242,14 @@ def source(root, unit, module):
     return root / "crates" / unit / "src" / f"{module}.rs"
 
 
-def declaration(text, leaf, x86):
-    cfg = '#[cfg(target_arch = "x86_64")]\n' if x86 else ""
+def declaration(text, row):
+    unit, _, leaf = row
+    arch = None
+    if unit == "velc-mem":
+        arch = "x86_64" if leaf in ("odd16", "ymm_masks") else mem_wide.ARCH.get(leaf)
+        if leaf == "odd16_arm":
+            leaf = "odd16"
+    cfg = f'#[cfg(target_arch = "{arch}")]\n' if arch else ""
     pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
                rf" *[^\n]*\bfn {leaf}\b(?:(?!\b(?:requires|ensures)\b)[^{{])*"
                r"(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
@@ -200,8 +261,8 @@ def fixture(unit, module):
     return HERE / f"{unit.removeprefix('velc-')}_{module}.rs"
 
 
-def property_name(contract):
-    return "ensures" if re.search(r"\bensures\b", contract) else "effect"
+def property_name(row, contract):
+    return "ensures" if row != WHOLE and re.search(r"\bensures\b", contract) else "effect"
 
 
 def instrument(unit, module, text, native=False):
@@ -213,7 +274,7 @@ def instrument(unit, module, text, native=False):
         if text.count(marker) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: expected exactly one assertion site")
         assertion = "assert!" if native else "kani::assert"
-        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(contract)}");')
+        text = text.replace(marker, f'{assertion}({predicate}, "{leaf} {property_name(row, contract)}");')
     if "ensures!(" in text:
         raise SystemExit(f"{unit}/{module}: unknown assertion site")
     return text
@@ -233,10 +294,10 @@ def spec_digest(text, names):
     return sha256("\n".join(declarations).encode()).hexdigest()
 
 
-def raw_mask(text, leaf):
-    bodies = re.findall(rf"(?ms)^pub\(super\) unsafe fn {leaf}\(.*?^\}}", text)
-    if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != X86_MASKS[leaf]:
-        raise SystemExit(f"x86-64 {leaf}: assembly model needs review")
+def raw_mask(text, leaf, digest):
+    bodies = re.findall(rf"(?ms)^pub\([^\n)]+\) (?:unsafe )?fn {leaf}\b[^{{\n]*\{{.*?^\}}", text)
+    if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
+        raise SystemExit(f"{leaf}: assembly model needs review")
     return bodies[0]
 
 
@@ -246,25 +307,33 @@ def compare():
         if spec_digest(text, names) != expected:
             raise SystemExit(f"{unit}/{module}: projected spec helpers changed")
     raw = source(bounded.ROOT, "velc-mem", "raw").read_text()
-    for leaf in X86_MASKS:
-        raw_mask(raw, leaf)
+    for leaf, digest in X86_MASKS.items():
+        raw_mask(raw, leaf, digest)
+    for module, masks in mem_wide.RAW_SHA.items():
+        text = source(bounded.ROOT, "velc-mem", module).read_text()
+        for leaf, digest in masks.items():
+            raw_mask(text, leaf, digest)
+    for module in mem_scalar.RAW_SHA:
+        mem_scalar.raw_parts(source(bounded.ROOT, "velc-mem", module).read_text(), module)
+    for (unit, module, leaf), digest in mem_probe.RAW_SHA.items():
+        raw_mask(source(bounded.ROOT, unit, module).read_text(), leaf, digest)
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
-        x86 = unit == "velc-mem"
-        original = declaration(text, leaf, x86)
-        if sum(unit in units for units in SUITES.values()) != 1:
+        row = (unit, module, leaf)
+        original = declaration(text, row)
+        if row not in MEM_SCALAR and sum(unit in units for units in SUITES.values()) != 1:
             raise SystemExit(f"{unit}: expected exactly one suite")
         if not original or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
         if original[2]:
             start, end = original.span(2)
-            clause = "ensures" if property_name(expected) == "ensures" else "requires"
+            clause = "ensures" if re.search(r"\bensures\b", expected) else "requires"
             changed = text[:start] + expected.replace(clause, clause + " false,", 1) + text[end:]
         else:
             start = original.end() - 1
             changed = text[:start] + f"\n{original[1]}    ensures false,\n{original[1]}" + text[start:]
-        found = declaration(changed, leaf, x86)
+        found = declaration(changed, row)
         if found is not None and (found[2] or "") == expected:
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
@@ -274,12 +343,34 @@ def compare():
     instrument(*CSTR[:2], CSTR_FIXTURE.read_text(), native=True)
 
 
+def model_probe(place, row, x86, wrong):
+    flip = " ^ 1" if wrong else ""
+    if row[1] == "lib":
+        leaf, args = ("cpuid", "leaf") if row[2] == "identify" else ("xcr0", "")
+        target = ("velc-mem", "raw", leaf)
+        call = f"super::trusted::probe_model::{leaf}({args})"
+        body = f"{{ let (a, b, c) = {call}; (a ^ 1, b ^ 1, c ^ 1) }}" if wrong and leaf == "cpuid" else f"{{ {call}{flip} }}"
+    elif x86:
+        target = ("velc-ffi", "lanes_x86_64", "key_mask")
+        body = f"{{ unsafe {{ probe_model::marks::<1, ZERO>(p, key){flip} }} }}"
+    else:
+        target = ("velc-mem", "raw_aarch64", "equal_mask16")
+        body = f"{{ unsafe {{ probe_model::marks::<4, false>(block, key){flip} }} }}"
+    file = source(place, *target[:2])
+    text = file.read_text()
+    original = raw_mask(text, target[2], mem_probe.RAW_SHA[target])
+    text = text.replace(original, original.partition("{")[0] + body)
+    if row[1] != "lib":
+        text += '\n#[path = "../../../verification/bounded/trusted/probe_model.rs"]\nmod probe_model;\n'
+    file.write_text(text)
+
+
 def run(row, control, kani, vstd, out):
     unit, module, leaf = row
     contract, _, old, bad = ROWS[row]
-    reasons = {f"{leaf} {property_name(contract)}"}
+    reasons = {f"{leaf} {property_name(row, contract)}"}
     if control == "clobber":
-        bad = owners.CLOBBER[row]
+        bad = CLOBBER[row]
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
         message = "Undefined Behavior: Reading from an uninitialized pointer of type"
@@ -294,28 +385,38 @@ def run(row, control, kani, vstd, out):
     copied = place / trial.relative_to(bounded.ROOT)
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
-    if control:
-        start = declaration(data, leaf, unit == "velc-mem").end() - 1
+    if control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS):
+        start = declaration(data, row).end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
     scope = module
     if unit == "velc-mem":
-        # Kani 0.69's internal MIR conversion rejects InlineAsm even when
-        # the harness asks it to stub that function. Model just those two
-        # callees in the staged source, after checking the assembly text.
-        raw = source(place, unit, "raw")
-        modeled = raw.read_text()
-        for mask in X86_MASKS:
-            original = raw_mask(modeled, mask)
-            prefix = original.partition("{")[0]
-            modeled = modeled.replace(original, prefix + f"{{ unsafe {{ mask_model::{mask}(a, b) }} }}")
-        raw.write_text(modeled + '\n#[path = "../../../verification/bounded/trusted/x86_masks.rs"]\nmod mask_model;\n')
+        x86 = platform.machine() == "x86_64"
+        raw = source(place, unit, "raw" if x86 else "raw_aarch64")
+        # Kani rejects InlineAsm before applying stubs. Replace only the
+        # digest-checked assembly callees in the staged source.
+        if row in mem_probe.ROWS:
+            model_probe(place, row, x86, control == "model-wrong")
+        elif row in mem_scalar.ROWS:
+            raw.write_text(mem_scalar.model(raw.read_text(), raw.stem, leaf if control == "wrong" else None))
+        elif module == "compare":
+            wide = row in mem_wide.ROWS
+            masks = mem_wide.RAW_SHA[raw.stem] if wide else X86_MASKS
+            model = "wide_masks" if wide else "x86_masks"
+            modeled = raw.read_text()
+            for mask, digest in masks.items():
+                original = raw_mask(modeled, mask, digest)
+                prefix = original.partition("{")[0]
+                model_fn = "odd64" if mask == "zmm_odd64" else mask
+                modeled = modeled.replace(original, prefix + f"{{ unsafe {{ mask_model::{model_fn}(a, b) }} }}")
+            raw.write_text(modeled + f'\n#[path = "../../../verification/bounded/trusted/{model}.rs"]\nmod mask_model;\n')
+        lanes = "lanes_x86_64" if x86 else "lanes"
         root = place / "mem.rs"
-        root.write_text('#![no_std]\n#[path = "crates/velc-ffi/src/lanes_x86_64.rs"]\nmod lanes;\n'
+        root.write_text(f'#![no_std]\n#[path = "crates/velc-ffi/src/{lanes}.rs"]\nmod lanes;\n'
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
-        scope = f"memory::{module}"
+        scope = "memory" if module == "lib" else f"memory::{module}"
     elif unit in STANDALONE:
         below = {name.replace("-", "_"): out / "below" / name for name in STANDALONE[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
@@ -379,7 +480,7 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=SUITES, default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "mem-scalar", "mem-wide", "mem-probes"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
@@ -398,10 +499,20 @@ def main():
         if args.suite == "stdio":
             bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
-                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        arch = platform.machine()
+        x86 = arch == "x86_64"
+        if args.suite == "mem-scalar":
+            rows = [row for row in ROWS if row in MEM_SCALAR and (x86 or row in mem_scalar.ROWS)]
+        elif args.suite == "mem-wide":
+            rows = [row for row in mem_wide.ROWS if mem_wide.ARCH.get(row[2], arch) == arch]
+        elif args.suite == "mem-probes":
+            rows = [row for row in mem_probe.ROWS if row[2] == "key_marks" or (row[1] == "lib") == x86]
+        else:
+            rows = [row for row in ROWS if row not in MEM_SCALAR and row not in mem_wide.ROWS and row not in mem_probe.ROWS
+                    and row != CSTR and row[0] in SUITES[args.suite] and (row[0] != "velc-mem" or x86)]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
-        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in owners.CLOBBER]
+        checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
+        checks += [pool.submit(run, row, "model-wrong", kani, vstd, out) for row in rows if row in mem_probe.ROWS]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
         ran = [check.result() for check in checks]

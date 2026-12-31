@@ -116,7 +116,9 @@ mod leaving_futex {
             rounds.constant().leaving == word_at(a as usize), op == phase_flag(rounds.constant()) + 1,
             debt.has(rounds.constant().leaving_book, owing_all()), op == 1 ==> pinned(pin),
     {
+        hide(rounds_sound);
         open_atomic_invariant!(rounds => s => {
+            proof { leaving_line(&s, rounds.constant()); }
             let ghost before = s;
             kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.leaving_queue), Tracked(pin));
             proof { on_leaving_wake(&mut s, debt, rounds.constant(), before); }
@@ -841,11 +843,13 @@ fn destroy_count(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(r
     requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), moored(*old(eyes)),
     ensures moored(*final(eyes)),
 {
+    hide(rounds_sound);
     loop
         invariant turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), moored(*eyes),
     {
         let left;
         open_atomic_invariant!(rounds => s => {
+            proof { leaving_line(&s, rounds.constant()); }
             let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
             left = value;
             proof { if left == 0 { on_destroy_zero(&mut s, rounds.constant(), place); } }
@@ -961,7 +965,9 @@ fn wake_phase(a: &AtomicU32, op: usize, Tracked(rounds): Tracked<&Rounds>, Track
         desk(*final(d), rounds.constant(), seen_by(*eyes, rounds.constant())), final(d).arrived == old(d).arrived,
         final(d).stage@ == (Stage { phase_woken: old(d).stage@.round, ..old(d).stage@ }),
 {
+    hide(rounds_sound);
     open_atomic_invariant!(rounds => s => {
+        proof { settled(&s, d, rounds.constant(), seen_by(*eyes, rounds.constant())); }
         let ghost before = s;
         kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.phase_queue));
         proof { on_phase_wake(&mut s, d, rounds.constant(), before, seen_by(*eyes, rounds.constant())); }
@@ -1019,9 +1025,11 @@ fn count_left(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracke
         moored(*final(eyes)),
         rests(*final(desk), rounds.constant(), seen_by(*final(eyes), rounds.constant())), r == 0 ==> final(desk).stage@.clear,
 {
+    hide(rounds_sound);
     let n;
     open_atomic_invariant!(rounds => s => {
         let ghost (k, saw) = (rounds.constant(), *eyes);
+        proof { settled(&s, &*desk, k, seen_by(saw, k)); }
         let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
         n = value;
         proof { on_look(&mut s, desk, k, place, seen_by(saw, k), seen_by(*eyes, k)); }
@@ -1047,6 +1055,8 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
+    // The step lemmas carry the round invariant; keeping it closed bounds the mutant queries.
+    hide(rounds_sound);
     let (limit, op) = route;
     let ghost k = rounds.constant();
     let tracked mut desk = desk;

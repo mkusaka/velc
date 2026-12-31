@@ -17,8 +17,9 @@ crates/velc-alloc/src/allocator.rs:Drawer::put	pbt	velc-alloc/drawer	ok
 crates/velc-alloc/src/allocator.rs:Drawer::take	pbt	velc-alloc/drawer	ok	
 crates/velc-alloc/src/block.rs:remap	pbt	velc-alloc/remapped_block	ok	
 crates/velc-alloc/src/guarded.rs:Cell	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-alloc/src/guarded.rs:Guarded::new	pbt	velc-alloc/guarded_state	ok	
-crates/velc-alloc/src/guarded.rs:Guarded::open	pbt	velc-alloc/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Cell::new	pbt	velc-alloc/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Guarded::check_out	pbt	velc-alloc/guarded_state	ok	
+crates/velc-alloc/src/guarded.rs:Guarded::join	pbt	velc-alloc/guarded_state	ok	
 crates/velc-alloc/src/memory.rs:Extent	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-alloc/src/memory.rs:copy	pbt	velc-alloc/zero_and_copy	ok	
 crates/velc-alloc/src/memory.rs:map	pbt	velc-alloc/mapping	ok	
@@ -207,7 +208,6 @@ crates/velc-lock/src/locked.rs:Locked::new	pbt	velc-lock/locked_state	ok	no ensu
 crates/velc-lock/src/locked.rs:Locked::open	pbt	velc-lock/locked_state	ok	
 crates/velc-lock/src/locked.rs:Locked::open_alone	pbt	velc-lock/locked_state	ok	
 crates/velc-lock/src/proof.rs:live_marked	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/proof.rs:live_signed	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:Eyes	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:Hand	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-lock/src/seen.rs:add_one	pbt	velc-lock/seen_word	ok	
@@ -219,6 +219,7 @@ crates/velc-lock/src/seen.rs:read	pbt	velc-lock/seen_word	ok
 crates/velc-lock/src/seen.rs:subtract_one	pbt	velc-lock/seen_word	ok	
 crates/velc-lock/src/seen.rs:swap	pbt	velc-lock/seen_word	ok	
 crates/velc-lock/src/seen.rs:write	pbt	velc-lock/seen_word	ok	
+crates/velc-lock/src/sleeping.rs:live_signed	pbt		not-executable	ghost: it returns only the invariant linking the live word and its slot; no value to compare
 crates/velc-lock/src/sleeping.rs:pause	pbt		not-executable	a hint to the processor: no result and no contract
 crates/velc-lock/src/vm.rs:words	pbt	velc-lock/vm_words	ok	
 crates/velc-lock/src/word.rs:Permission	pbt		not-executable	a type: it has no body and no contract of its own

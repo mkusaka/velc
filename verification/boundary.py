@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
     "crates/velc-wctype/src/standalone.rs": "wctype wctrans __wctype_l __wctrans_l",
-    "crates/velc-c/src/stdlib.rs": "getsubopt rand_r",
+    "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
     "crates/velc-avl/src/standalone.rs": "tsearch",
@@ -70,6 +70,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stdio.rs": "vsnprintf vsprintf",
+    "crates/velc-stdio/src/stdio_ext.rs": "__fsetlocking __freadable",
     "crates/velc-stdio/src/stream_lock.rs": "contended enter kernel_tid leave",
     "crates/velc-stdio/src/streams.rs": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
     "crates/velc-thread_unit/src/standalone.rs": "__velc_equal",
@@ -84,6 +85,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-path/src/lib.rs": "basename dirname",
     "crates/velc-setxid/src/standalone.rs": "initgroups",
     "crates/velc-termios/src/standalone.rs": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
+    "crates/velc-mb/src/locale_ext.rs": "localeconv",
     "crates/velc-linux/src/path.rs": "getcwd realpath",
     "crates/velc-c/src/string.rs": "strdup strndup",
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
@@ -102,6 +104,8 @@ RLIMITS = {
 # safety and their contracts are proved; verification/liveness has models of
 # when some of them end.
 ENDLESS = {
+    # Weak compare-exchange can fail while another draw or reseed changes the word.
+    "crates/velc-os/src/rng.rs": "rand",
     # The kernel or another thread ends the operations.
     "crates/velc-aio/src/list.rs": "wait",
     # A signal can interrupt every read.

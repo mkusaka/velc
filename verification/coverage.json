@@ -4041,8 +4041,15 @@
     "remaining": "Verify complete table contents, references and lifetimes."
   },
   {
+    "symbols": ["localeconv"],
+    "classification": "checked-logic",
+    "anchors": ["mb::multibyte::locale_ext::localeconv"],
+    "property": "Returns a permanent initialized POSIX lconv record: decimal point dot followed by NUL, nine empty strings, and fourteen native CHAR_MAX bytes.",
+    "trust": "Native LP64 layout and thin-reference ABI; C callers do not modify the returned record or strings.",
+    "remaining": "No locale-dependent data beyond the built-in profile."
+  },
+  {
     "symbols": [
-      "localeconv",
       "duplocale",
       "__duplocale",
       "freelocale",
@@ -4696,19 +4703,20 @@
     "remaining": "Prove pointer projections and lifecycle of opaque action list."
   },
   {
-    "symbols": [
-      "rand",
-      "srand"
-    ],
+    "symbols": ["rand"],
     "classification": "checked-logic",
-    "anchors": [
-      "os::rng::initial",
-      "os::rng::advance",
-      "os::rng::output"
-    ],
-    "property": "Exact 32-bit reseed, 64-bit congruence and 31-bit extraction.",
-    "trust": "Rust atomic lowering and integrated linearization argument; no whole-function proof or concurrency theorem.",
-    "remaining": "Machine-check CAS linearizability and C-call memory model."
+    "anchors": ["c::stdlib::rand", "os::rng::rand", "os::rng::advance", "os::rng::output"],
+    "property": "Every returned value is in [0, RAND_MAX]. Both draw paths apply the proved 64-bit recurrence and 31-bit extraction to the state used for the accepted draw.",
+    "trust": "The Rust atomic interface and thread-mode snapshot; hardware supplies the observed state and compare-exchange result.",
+    "remaining": "No concurrent sequence, CAS linearizability, or retry termination proof."
+  },
+  {
+    "symbols": ["srand"],
+    "classification": "checked-logic",
+    "anchors": ["os::rng::initial"],
+    "property": "The reseed arithmetic is exact for every 32-bit seed.",
+    "trust": "The ordinary entry stores the computed seed through a native atomic.",
+    "remaining": "No proof of the published value across C calls or concurrent reseeds."
   },
   {
     "symbols": [
@@ -7551,6 +7559,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strtod::float_parse::cut_words",
+      "strtod::float_parse::hex_window",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::sign_exp",
       "strtod::float_parse::binary80::hex_shape",
@@ -7588,7 +7597,7 @@
       "strtod::float_parse::binary80::floor_dec80_image",
       "strtod::float_parse::lexer_first_nonzero"
     ],
-    "property": "Checked binary80 significand/exponent/sign, checked sticky-bit reduction at the supplied hexadecimal cut, staged input selection, radix-cell multiplication and bounded search arithmetic. The compact_ok, round_carry and exponent80 anchors apply to the separate exact IEEE build. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
+    "property": "Checked binary80 significand/exponent/sign, x86-64 hexadecimal two-word alignment and cut given the bit length, sticky-bit reduction at the supplied cut, staged input selection, radix-cell multiplication and bounded search arithmetic. The compact_ok, round_carry and exponent80 anchors apply to the separate exact IEEE build. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
     "trust": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
     "remaining": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior."
   },
@@ -8290,6 +8299,7 @@
       "strtod::float_parse::wide_source::project_end",
       "strtod::float_parse::up",
       "strtod::float_parse::cut_words",
+      "strtod::float_parse::hex_window",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::workspace::floor_order",
       "strtod::float_parse::binary80::workspace::midpoint",
@@ -8316,7 +8326,7 @@
       "strtod::float_parse::binary80::floor_dec80_admitted",
       "strtod::float_parse::binary80::floor_dec80_image"
     ],
-    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset, binary80 workspace midpoint and checked sticky-bit reduction at the supplied hexadecimal cut. The up and round_carry anchors apply to the separate exact IEEE build. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset, binary80 workspace midpoint, x86-64 hexadecimal two-word alignment and cut given the bit length, and sticky-bit reduction at the supplied cut. The up and round_carry anchors apply to the separate exact IEEE build. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
@@ -9212,15 +9222,30 @@
       "__fseterr",
       "__fpurge",
       "fpurge",
-      "__fsetlocking",
       "_flushlbf",
       "setlinebuf"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native buffer/status query, reset or dispatch. Intentionally no locking policy change for __fsetlocking, as pinned musl.",
+    "property": "Native buffer/status query, reset or dispatch.",
     "trust": "Caller supplies a live FILE and valid custom buffer when applicable; FILE locking, raw storage and native I/O.",
     "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
+  },
+  {
+    "symbols": ["__freadable"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadable", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
+    "symbols": ["__fsetlocking"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
+    "property": "Returns zero for every mode without accessing the stream, changing locking policy, or touching errno.",
+    "trust": "Native C ABI and pinned musl compatibility behavior.",
+    "remaining": "Does not implement a locking-policy query or transition."
   },
   {
     "symbols": [
@@ -11342,7 +11367,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadable",
       "__freadahead",
       "__freading",
       "__freadptr",

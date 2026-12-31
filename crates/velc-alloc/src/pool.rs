@@ -1,10 +1,10 @@
 //! Bounded, lazily mapped pools for the most common small allocations.
 //!
-//! A class owns its slab, except the slots that the program has. `State::valid`
-//! says so, and holds whenever the lock is free. That one thread at a time has
-//! the state, and that a published class is written before it is seen, is trusted
-//! (`guarded.rs`, `Berth`): the proofs of the lock and of the atomics do not give a
-//! right to other memory.
+//! A class owns its slab except the slots in use; `State::valid` holds while
+//! the class lock is free. The lock checks the slot handoff, and `guarded.rs`
+//! checks checkout and return of the cell right. The raw cell bridge and the
+//! binding to the initially full slot are trusted. `Berth` has a separate
+//! trusted publication contract for the class itself.
 #![allow(clippy::collapsible_if)] // Verus has no `let` in a condition.
 #![allow(clippy::question_mark)] // The branches stay in sight.
 use core::ptr;

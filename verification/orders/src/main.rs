@@ -121,6 +121,8 @@ mod extra;
 mod lock;
 // Copied modules cannot each export the macro; its helper still uses the crate root.
 pub(crate) use lock::proof::futex::kernel_calls;
+#[path = "velc/pocket.rs"]
+mod pocket;
 #[path = "velc/stream.rs"]
 mod stream;
 #[path = "velc/sync.rs"]
