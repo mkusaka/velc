@@ -36,7 +36,7 @@ private theorem label_iff {s : Slice U8} {p e : Nat} {b : U8}
     NameEnds s p e ↔ NameEnds s (p + b.val + 1) e := by
   constructor
   · intro accepted
-    cases accepted <;> simp_all <;> scalar_tac
+    cases accepted <;> simp_all; scalar_tac
   · exact .label h hnz hlo
 
 private theorem grammar_fits {s : Slice U8} {p e : Nat} (h : NameEnds s p e) :
@@ -52,7 +52,7 @@ private theorem grammar_fits {s : Slice U8} {p e : Nat} (h : NameEnds s p e) :
   | label _ _ _ _ ih => omega
 
 private def Answers (s : Slice U8) (p : Usize) (r : Option Usize) : Prop :=
-  ∀ e, NameEnds s p.val e ↔ some e = r.map Usize.val
+  ∀ e, NameEnds s p.val e ↔ some e = r.map (fun q => q.val)
 
 private def GrammarStep (s : Slice U8) (p : Usize) : ControlFlow Usize (Option Usize) → Prop
   | .done r => Answers s p r
@@ -91,9 +91,13 @@ private theorem name_step_exact (s : Slice U8) (p : Usize) :
           split
           · step as ⟨q, hq⟩
             have next : q.val = p.val + b.val + 1 := by scalar_tac
-            have room : q.val ≤ s.length := by simp_all; omega
+            have room : q.val ≤ s.length := by simp_all
             have advances : p.val < q.val := by omega
-            simp [GrammarStep, Fits, room, advances, label_iff hbyte hnz lo, next]
+            have meaning : ∀ e, NameEnds s p.val e ↔ NameEnds s q.val e := by
+              intro e
+              rw [next]
+              exact label_iff hbyte hnz lo
+            simpa [GrammarStep] using (show Fits s p q ∧ _ from ⟨⟨advances, room⟩, meaning⟩)
           · simp [GrammarStep, Answers, label_iff hbyte hnz lo]
             intro e he
             have hr := grammar_fits he

@@ -17,7 +17,7 @@ def template(name):
     return Path(__file__).with_name(name).read_text()
 
 
-def stage(input_template, source, output):
+def stage(input_template, source, output, expected):
     content = template(input_template)
     content = content.replace('// model slice.get(usize)', template('slice-get.rs.in'))
     content = content.replace('// include get16', template('dns-get16.rs.in'))
@@ -26,8 +26,8 @@ def stage(input_template, source, output):
         content = content.replace('// include record windows', windows.replace('// shipped wire_records ', '// shipped '))
     marker = re.compile(r'^// shipped (\w+)$', re.M)
     names = marker.findall(content)
-    if not names or len(set(names)) != len(names):
-        raise SystemExit('missing or ambiguous DNS field source marker')
+    if names != expected:
+        raise SystemExit(f'{input_template}: expected DNS source markers {expected}, got {names}')
     proof = marker.sub(lambda m: emit(source, [m[1]]).rstrip('\n'), content)
     if input_template == 'dns-traversal.rs.in':
         loop = re.compile(r'(while i<count\s*\{)')
@@ -48,7 +48,7 @@ def stage(input_template, source, output):
 
 
 dst = Path(destination)
-stage('dns-wire.rs.in', root / 'wire.rs', dst.with_name('wire.rs'))
+stage('dns-wire.rs.in', root / 'wire.rs', dst.with_name('wire.rs'), ['decode16', 'decode32'])
 if traversal:
     file = dst.with_name('wire_names.rs')
     names = ['octets', 'skip']
@@ -64,10 +64,15 @@ if traversal:
     if emit(file, names, '--prusti') != original:
         raise SystemExit('source mismatch: DNS name theorem input')
     file.write_text(annotated.replace(contract, '#[prusti_contracts::trusted]\n' + contract))
-    proof, names, original = stage('dns-traversal.rs.in', root / 'wire_records.rs', dst)
+    proof, names, original = stage(
+        'dns-traversal.rs.in', root / 'wire_records.rs', dst,
+        ['get16', 'advance', 'header_len', 'record_start', 'next_record', 'skip'],
+    )
     control, mutant = 'if question {at=data;}', 'if question {at=name;}'
 else:
-    proof, names, original = stage('dns-fields.rs.in', root / 'wire_records.rs', dst)
+    proof, names, original = stage(
+        'dns-fields.rs.in', root / 'wire_records.rs', dst, ['get16', 'get32', 'Header', 'header'],
+    )
     control, mutant = 'Header{id,flags,counts:[a,b,c,d]}', 'Header{id:flags,flags:id,counts:[a,b,c,d]}'
 if proof.count(control) != 1:
     raise SystemExit('stale DNS source control')
