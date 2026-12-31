@@ -16,10 +16,9 @@ theorem packed_payload (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32) :
   all_goals simp [lift, BitVec.and_or_distrib_right, keep]
 
 theorem unpacked_payload (w : U32) :
-    ∃ p, unpack w = .ok p ∧ p.v.bv = w.bv &&& 0x7fff#32 := by
-  simp only [unpack, lift, bind_tc_ok]
-  repeat' (first | split | simp only [bind_tc_ok])
-  all_goals exact ⟨_, rfl, rfl⟩ -- unpack mask control
+    ∃ p, unpack w = .ok p ∧ p.v.bv = w.bv &&& 0x7fff#32 := by -- unpack mask control
+  simp only [unpack, lift]
+  repeat' (first | simp | split)
 
 theorem resume_payload (p : Pending) (fit : p.v.bv &&& 0xffff8000#32 = 0#32) :
     ∃ w q, pack p = .ok w ∧ unpack w = .ok q ∧ q.v = p.v := by

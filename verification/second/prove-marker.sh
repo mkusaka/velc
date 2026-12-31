@@ -196,7 +196,7 @@ PY
         wrong_body "$input" original.rs 'let w=c|n|v;' 'let w=c|n|(v & 0x3fff);' \
             'pack payload' 'unsolved goals' "${items[@]}"
         wrong_body "$input" original.rs 'v:w&0x7fff' 'v:w&0x3fff' \
-            'unpack mask' '(type mismatch|tactic .*rfl.*failed|application type mismatch)' "${items[@]}"
+            'unpack mask' 'unsolved goals' "${items[@]}"
     fi
     exit
 fi

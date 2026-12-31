@@ -88,7 +88,7 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
           simpa [SectionStep] using And.intro more (And.intro hj exact_entry) -- question step control
         · rename_i hr
           have hfalse : question = false := by cases question <;> simp_all
-          have data_val : data.val = n.val + 10 := by simpa only [hr, ↓reduceIte] using start.1
+          have data_val : data.val = n.val + 10 := by simpa [hfalse] using start.1
           step as ⟨length_at, hat⟩
           have at_val : length_at.val = n.val + 8 := by scalar_tac
           step as ⟨length, hl⟩
@@ -97,7 +97,7 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
             have refused : ∀ e, ¬EntryEnds s question p.val e := by
               intro e he
               have layout := ((entry e).mp he).2
-              simp only [hr, ↓reduceIte] at layout
+              simp only [hr] at layout
               obtain ⟨w, hword, _⟩ := layout
               have impossible := (hl w).mp (by simpa only [at_val] using hword)
               simp at impossible
@@ -108,7 +108,7 @@ private theorem section_body (s : Slice U8) (question : Bool) (p : Usize) (i cou
             have payload (e : Nat) : EntryEnds s question p.val e ↔
                 e = data.val + length.val ∧ e ≤ s.length := by
               rw [entry e]
-              simp only [hr, ↓reduceIte, word, data_val]
+              simp only [hr, word, data_val]
               constructor
               · rintro ⟨h, w, rfl, eq⟩
                 exact ⟨eq, h⟩
