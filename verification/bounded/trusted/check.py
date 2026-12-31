@@ -302,7 +302,7 @@ def run(row, control, kani, vstd, out):
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
-    scope = module
+    scope = "sleeping::proof::word" if (unit, module) == ("velc-lock", "word") else module
     if unit == "velc-mem":
         # Kani 0.69's internal MIR conversion rejects InlineAsm even when
         # the harness asks it to stub that function. Model just those two

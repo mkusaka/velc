@@ -20,5 +20,8 @@ larger executions, how spurious failures arise, permissions or ordering.
 The fixture uses only scalar pre-call expectations. There are no loops or
 expensive callees to justify function or loop contracts here.
 
+The first owners run, 52874994061, found none of the four harnesses
+because the runner used the re-exported module instead of the definition
+path `sleeping::proof::word`. That selection failure is not control evidence.
 Replay `python3 verification/bounded/trusted/check.py --suite owners`
 with the pinned workflow inputs. No core push gate or verdict changes.
