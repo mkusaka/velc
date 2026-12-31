@@ -28,7 +28,9 @@ sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/porting/structure"
 SYMBOLS = ROOT / "target/structure"
-sys.path.insert(0, str(ROOT / "tools/ledger"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/ledger")]
+from archive_check import X86_HOOKS
+
 MARK = "velc-structure-symbols"
 ARCHES = ("aarch64", "x86_64")
 HEAP = "malloc calloc realloc reallocarray free aligned_alloc memalign posix_memalign valloc malloc_usable_size".split()
@@ -704,6 +706,8 @@ def assignment(symbols, source, links, crates, rows, measure=False, named=()):
                     several[r[0], arch].add(unit)
                     (defaults if r[1] == "WEAK" else strong).add((r[0], arch))
     hooks = {w for k, w in place if k == "hook"}
+    if "x86_64" not in symbols:
+        hooks.difference_update(X86_HOOKS)
     double = {n for (n, _), u in several.items() if len({place[defined(x, n)] for x in u if ("unit", x) in place}) > 1} if not wrong else hooks
     # Two units assigned to the same future crate can already share an archive hook.
     double.update(n for n, arch in defaults & strong if len(several[n, arch]) > 1)
@@ -881,6 +885,8 @@ def planted(symbols, source):
         ("two crates define it: dlopen", without("hook dlopen")),
         ("is no hook: strlen", lambda crates, rows, _: rows.append({**next(r for r in rows if r["what"] == "hook dlopen"), "what": "hook strlen"})),
     )
+    if "x86_64" in symbols:
+        cases += tuple((f"two crates define it: {name}", without(f"hook {name}")) for name in X86_HOOKS)
     failed, links = 0, linked(symbols, source)[0]
     for says, plant in cases:
         crates, rows, named = table("crates.tsv"), table("assignment.tsv"), table("public-calls.tsv")
