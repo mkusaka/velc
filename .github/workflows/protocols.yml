@@ -14,12 +14,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Upstream builds the v1.8.0 file again with its commits. The cache keeps the one with this hash.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tla2tools.jar
+          key: tla2tools-649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf
       - name: Fetch pinned TLC
         run: |
-          curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' \
+          [[ -f $RUNNER_TEMP/tla2tools.jar ]] || curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' \
             https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
             -o "$RUNNER_TEMP/tla2tools.jar"
-          echo "660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --quiet -
+          echo "649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --quiet -
       - name: Check protocol models and controls
         run: time python3 verification/protocols/check.py "$RUNNER_TEMP/tla2tools.jar"
       - name: Check the thread lifecycle model and control
