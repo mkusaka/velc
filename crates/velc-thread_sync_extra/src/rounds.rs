@@ -248,6 +248,7 @@ pub proof fn settled(tracked s: &State, tracked d: &Desk, k: RoundNames, m: Mark
     requires Rule::inv(k, *s), desk(*d, k, m),
     ensures
         s.stage@ == d.stage@, m.phase >= log(s.phase).len() - 1, d.stage@.round >= 0,
+        s.phase.id() == k.phase, s.leaving.id() == k.leaving, s.entering.id() == k.entering, s.phase.relaxed().is_empty(),
         log(s.phase).len() == d.stage@.round + 1, last(s.phase) == d.stage@.round % 2,
         d.stage@.clear ==> m.leaving >= log(s.leaving).len() - 1,
         d.stage@.turning == 1 ==> m.entering >= log(s.entering).len() - 1,

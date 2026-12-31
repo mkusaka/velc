@@ -254,7 +254,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next,", "&b.arrived, leaving,"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving,", "&b.leaving, limit,"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving,", "&b.entering, limit,"),
-    ("thread_sync_extra", "standalone.rs", "turn_phase", "&b.phase, turned,", "&b.phase, 1 - turned,"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned,", "&b.phase, phase,"),
     # A thread leaves before the round is full, or twice.
     ("thread_sync_extra", "standalone.rs", "await_turn", "if now != phase {", "if now == phase {"),
     ("thread_sync_extra", "standalone.rs", "meet", "if !serial {", "if serial {"),
@@ -380,7 +380,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "register", "&b.arrived, next, Release", "&b.arrived, next, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.leaving, leaving, Release", "&b.leaving, leaving, Relaxed"),
     ("thread_sync_extra", "standalone.rs", "register", "&b.entering, leaving, Release", "&b.entering, leaving, Relaxed"),
-    ("thread_sync_extra", "standalone.rs", "turn_phase", "&b.phase, turned, Release", "&b.phase, turned, Relaxed"),
+    ("thread_sync_extra", "standalone.rs", "register", "&b.phase, turned, Release", "&b.phase, turned, Relaxed"),
     # A desk of another time, and two desks for one gate.
     ("thread_sync_extra", "standalone.rs", "meet", "        let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));",
      """        let Tracked(new) = unsafe { seen::comer() };

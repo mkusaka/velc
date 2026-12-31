@@ -908,30 +908,6 @@ spec fn stays(ticket: Place, inner: Inner, k: RoundNames) -> bool {
     ticket.id() == k.stays && inner.id() == k.inner && ticket.key() == inner.key() && !ticket.value().entered
 }
 
-/// Lets the threads of the full round go. Everything before is visible to who reads the new phase.
-#[inline(always)]
-fn turn_phase(b: &Barrier, turned: u32, Tracked(rounds): Tracked<&Rounds>, Tracked(d): Tracked<&mut Desk>,
-    Tracked(ticket): Tracked<&mut Place>, Tracked(eyes): Tracked<&mut Eyes>)
-    requires
-        rounds.constant().phase == unsigned::id(&b.phase), rounds.constant().all > 0,
-        desk(*old(d), rounds.constant(), seen_by(*old(eyes), rounds.constant())), old(d).stage@.turning == 2,
-        turned == (old(d).stage@.round + 1) % 2, old(ticket).id() == rounds.constant().stays, !old(ticket).value().go,
-    ensures
-        desk(*final(d), rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
-        final(d).arrived == old(d).arrived,
-        final(d).stage@ == (Stage { round: old(d).stage@.round + 1, turning: 0, ..old(d).stage@ }),
-        final(ticket).id() == old(ticket).id(), final(ticket).key() == old(ticket).key(),
-        final(ticket).value() == (Stay { go: true, ..old(ticket).value() }),
-{
-    let ghost k = rounds.constant();
-    open_atomic_invariant!(rounds => s => {
-        proof { settled(&s, d, k, seen_by(*eyes, k)); }
-        let ghost (before, saw) = (s, *eyes);
-        write(&b.phase, turned, Release, Tracked(&mut s.phase), Tracked(eyes));
-        proof { on_turn(&mut s, d, ticket, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
-    });
-}
-
 /// Adds the thread to the round, and begins the next one if it is the last. It
 /// has the gate. The second answer is the one of `told`.
 #[inline(always)]
@@ -944,6 +920,8 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
+    // The steps below carry it. With it open, a wrong version runs out of resources before it is refused.
+    hide(rounds_sound);
     let (limit, op) = route;
     let ghost k = rounds.constant();
     let tracked mut desk = desk;
@@ -972,7 +950,12 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
             write(&b.entering, leaving, Release, Tracked(&mut s.entering), Tracked(eyes));
             proof { on_count(&mut s, &mut desk, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
         });
-        turn_phase(b, turned, Tracked(rounds), Tracked(&mut desk), Tracked(&mut ticket), Tracked(eyes));
+        open_atomic_invariant!(rounds => s => {
+            proof { settled(&s, &desk, k, seen_by(*eyes, k)); }
+            let ghost (before, saw) = (s, *eyes);
+            write(&b.phase, turned, Release, Tracked(&mut s.phase), Tracked(eyes));
+            proof { on_turn(&mut s, &mut desk, &mut ticket, k, before, seen_by(saw, k), seen_by(*eyes, k)); }
+        });
         #[cfg(verus_keep_ghost)]
         wake_phase(&b.phase, barrier_wake(op), Tracked(rounds), Tracked(&mut desk), Tracked(eyes));
         #[cfg(not(verus_keep_ghost))]
