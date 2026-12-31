@@ -150,6 +150,8 @@ def validate(known):
                 direct.append(stream_query)
             if symbol == "localeconv" and "velc_mb::multibyte::locale_ext::localeconv" in known:
                 direct.append("velc_mb::multibyte::locale_ext::localeconv")
+            if symbol == "vsscanf" and "velc_scan::scanner::vsscanf" in known:
+                direct.append("velc_scan::scanner::vsscanf")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             # The byte entries themselves; their other names are aliases in the ELF.
@@ -179,6 +181,7 @@ def main():
                            ("velc_aio", "aio_error"), ("velc_aio", "aio_return"), ("velc_termios", "grantpt"),
                            ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
+                           ("velc_scan::scanner", "vsscanf"),
                            ("velc_stdio::streams::stdio_ext", "__fsetlocking"),
                            ("velc_stdio::streams::stdio_ext", "__freadable"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),

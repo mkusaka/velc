@@ -2,7 +2,7 @@
 //! order of effects is that of musl: a directive reads, then allocates, then
 //! stores. Formats, arguments and destinations are the caller's obligation.
 #![allow(clippy::manual_range_contains)]
-use super::caller::{Room, Text};
+use super::caller::{Cells, Room, Text};
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use vstd::prelude::*;
@@ -493,7 +493,7 @@ fn directive(f:&[u8],p:&mut usize)->(r:Option<Spec>)
 /// The arguments of a call: a pointer for each conversion that stores.
 #[repr(transparent)]
 #[verifier::external_body]
-struct Args(VaList);
+pub struct Args(VaList);
 impl Args {
     /// The next argument.
     ///
@@ -546,7 +546,7 @@ fn leading_decimal<S: Source>(c: &mut Item<S>, f: &Text<u8>) -> (r: Option<(Size
     Some((if long { Size::Long } else { Size::Int }, if long { 3 } else { 2 }, n, value))
 }
 
-spec fn no_percent(f:Seq<u8>)->bool {
+pub open spec fn no_percent(f:Seq<u8>)->bool {
     forall|i:int| 0<=i<f.len() ==> #[trigger] f[i]!=37
 }
 
@@ -699,15 +699,22 @@ unsafe fn converted<S:Source>(c:&mut Item<S>,code:u8,size:Size,dest:*mut u8)->Re
 }
 }
 const _: () = assert!(core::mem::size_of::<FloatValue>() == 16);
+verus! {
 /// # Safety
 /// `f` is a string and `args` a list of what it names.
-unsafe fn run<S: Source>(source: S, f: *const c_char, args: *mut VaList) -> i32 {
-    // SAFETY: the contract.
-    let (f, args) = unsafe { (Text::bytes(f.cast()), &mut *args.cast::<Args>()) };
+unsafe fn run<S: Source>(source: S, f: Text<u8>, args: &mut Args) -> (r: i32)
+    requires f.rest().len() < usize::MAX,
+    ensures f.rest().len() <= u32::MAX ==> -1 <= r && 2 * r <= f.rest().len(),
+        no_percent(f.rest()) ==> (r == -1 || r == 0) && *final(args) == *old(args),
+        f.rest().len() == 0 ==> r == 0,
+{
+    let _span = f.span();
+    proof { _span.apart(); }
     let mut matches = 0;
     // SAFETY: the contract.
     let end = unsafe { scan(&mut Item::new(source), f, args, &mut matches) };
-    fail(matches, end == Err(Fail::Input))
+    fail(matches, matches!(end, Err(Fail::Input)))
+}
 }
 
 verus! {
@@ -828,12 +835,34 @@ impl Drop for Reader<'_> {
     }
 }
 
+const _: () = assert!(core::mem::size_of::<Tracked<&Cells<u8>>>() == 0);
+verus! {
+pub open spec fn length(bytes: Cells<u8>) -> int {
+    choose|n: int| super::caller::ends(bytes, n)
+}
+pub open spec fn supplied(at: *const u8, bytes: Cells<u8>) -> bool {
+    &&& super::caller::holds(bytes, at as *mut u8, length(bytes) + 1)
+    &&& super::caller::ends(bytes, length(bytes))
+}
 /// # Safety
 /// Valid C input/format, va_list, and pointed-to output objects matching
 /// the conversion and sized for the full field.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vsscanf(s: *const c_char, f: *const c_char, args: *mut VaList) -> i32 {
-    unsafe { run(Chars::new(Text::bytes(s.cast())), f, args) }
+pub unsafe extern "C" fn vsscanf(s: *const u8, f: *const u8, args: &mut Args,
+    Tracked(input): Tracked<&Cells<u8>>, Tracked(format): Tracked<&Cells<u8>>) -> (r: i32)
+    requires supplied(s, *input), supplied(f, *format),
+    ensures length(*format) <= u32::MAX ==> -1 <= r && 2 * r <= length(*format),
+        no_percent(super::caller::content(*format, length(*format))) ==>
+            (r == -1 || r == 0) && *final(args) == *old(args),
+        length(*format) == 0 ==> r == 0,
+{
+    proof { broadcast use vstd::layout::layout_of_primitives; assert(super::caller::width::<u8>() == 1); }
+    let text = Text::known(s, Ghost(length(*input)), Tracked(input));
+    let fmt = Text::known(f, Ghost(length(*format)), Tracked(format));
+    unsafe { run(Chars::new(text), fmt, args) }
+}
 }
 /// # Safety
 /// Live FILE, valid format, va_list and writable destination fields matching the format.
@@ -842,7 +871,7 @@ pub unsafe extern "C" fn vfscanf(stream: *mut c_void, f: *const c_char, args: *m
     let Some(reader) = (unsafe { Reader::hold(stream) }) else {
         return -1;
     };
-    unsafe { run(reader, f, args) }
+    unsafe { run(reader, Text::bytes(f.cast()), &mut *args.cast()) }
 }
 /// # Safety
 /// Valid format, va_list, and destination memory; stdin is a live FILE.

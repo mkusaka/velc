@@ -1344,6 +1344,8 @@ ROWS = [
     ("scan", "lib.rs", "modifier", "(Size::Byte,2)", "(Size::Byte,1)"),
     ("scan", "lib.rs", "signed", "u64::MAX-self.value+1", "u64::MAX-self.value"),
     ("scan", "lib.rs", "fail", "input&&count==0 {-1}", "input {-1}"),
+    ("scan", "lib.rs", "run", "let mut matches = 0;", "let mut matches = 1;"),
+    ("scan", "lib.rs", "vsscanf", "run(Chars::new(text), fmt, args)", "run(Chars::new(fmt), text, args)"),
     ("scan", "lib.rs", "decode_outcome", "code==usize::MAX-1{1}", "code==usize::MAX-2{1}"),
     ("scan", "lib.rs", "alloc_extend", "Some(2*cap+1)", "Some(2*cap)"),
     ("scan", "lib.rs", "alloc_extent", "Some(n*4)", "Some(n*2)"),

@@ -13018,13 +13018,11 @@
       "__isoc99_sscanf",
       "__isoc99_vfscanf",
       "__isoc99_vscanf",
-      "__isoc99_vsscanf",
       "fscanf",
       "scanf",
       "sscanf",
       "vfscanf",
-      "vscanf",
-      "vsscanf"
+      "vscanf"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -13041,11 +13039,39 @@
       "scan::scanner::modifier",
       "scan::scanner::observed",
       "scan::scanner::radix",
+      "scan::scanner::run",
       "scan::scanner::scan",
       "scan::scanner::space",
       "scan::scanner::width_digit"
     ],
-    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately.",
+    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The shared runner applies the input-failure rule and returns at least -1 under the same length bound.",
+    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
+    "remaining": "A contract for the whole function."
+  },
+  {
+    "symbols": ["__isoc99_vsscanf", "vsscanf"],
+    "classification": "checked-logic",
+    "anchors": [
+      "scan::scanner::Sum::signed",
+      "scan::scanner::accum",
+      "scan::scanner::admits",
+      "scan::scanner::alloc_extend",
+      "scan::scanner::alloc_extent",
+      "scan::scanner::alloc_initial",
+      "scan::scanner::decode",
+      "scan::scanner::decode_outcome",
+      "scan::scanner::fail",
+      "scan::scanner::listed",
+      "scan::scanner::modifier",
+      "scan::scanner::observed",
+      "scan::scanner::radix",
+      "scan::scanner::run",
+      "scan::scanner::scan",
+      "scan::scanner::space",
+      "scan::scanner::vsscanf",
+      "scan::scanner::width_digit"
+    ],
+    "property": "From the supplied terminated input and format, vsscanf returns between -1 and half the format length for formats up to UINT32_MAX bytes. Without a percent sign it returns -1 or zero and preserves the internal argument cursor. An empty format returns zero and the scanner leaves its input item unchanged.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
     "remaining": "A contract for the whole function."
   },

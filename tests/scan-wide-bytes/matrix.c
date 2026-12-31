@@ -99,6 +99,11 @@ int main(int argc,char **argv) {
      ||mprotect(pages+20480,4096,PROT_NONE))return 91;
  wchar_t *dst=(wchar_t *)(pages+4096)-CELLS;
  char *inend=pages+12288,*fend=pages+20480;
+ inend[-1]=fend[-1]=0;
+ if(vs(inend-1,fend-1)!=0||vs(inend-1,"x")!=EOF||vs("x",fend-1)!=0)return 96;
+ char digits[8]={0};
+ if(vs("12345678","%c%c%c%c%c%c%c%c",digits,digits+1,digits+2,digits+3,
+       digits+4,digits+5,digits+6,digits+7)!=8||memcmp(digits,"12345678",8))return 97;
  for(int loc=0;loc<2;loc++){
   if(!setlocale(LC_ALL,loc?"C.UTF-8":"C"))return 2;
   for(size_t i=0;i<sizeof inputs/sizeof inputs[0];i++)for(size_t j=0;j<sizeof patterns/sizeof patterns[0];j++)
