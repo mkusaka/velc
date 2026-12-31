@@ -29,9 +29,15 @@ fn path_value(k:i32)->(r:Option<i64>)
  0=>Some(8),1..=3=>Some(255),4|5|14..=18=>Some(4096),
  6|7|9|20=>Some(1),8=>Some(0),10|11|12|19=>Some(-1),13=>Some(64),_=>None
 }}
+spec fn conf_selector(k:i32)->Option<bool> {
+ if k==0{Some(true)}else if k==1 || k==5 || 1116<=k<=1151{Some(false)}else{None}
+}
+spec fn conf_length(k:i32)->int {
+ match conf_selector(k) { Some(true) => 14, Some(false) => 1, None => 0 }
+}
 #[allow(clippy::manual_range_contains)]
 fn conf_kind(k:i32)->(r:Option<bool>)
- ensures r==if k==0{Some(true)}else if k==1 || k==5 || 1116<=k<=1151{Some(false)}else{None}
+ ensures r==conf_selector(k),
 {if k==0{Some(true)}else if k==1 || k==5 || (1116<=k && k<=1151){Some(false)}else{None}}
 
 fn conf_budget(path:bool,n:usize)->(r:(usize,usize))
@@ -86,12 +92,18 @@ pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
 {
     path_query(k)
 }
-}
+
 /// # Safety
-/// A nonzero len requires output storage writable for at least the smaller
-/// of the named configuration string length (including NUL) and len.
+/// For a supported selector and nonzero length, lend only the writable
+/// prefix that is filled, including room for its terminating zero.
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> usize {
+pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> (r: usize)
+    requires
+        len != 0 && conf_length(k) != 0 ==>
+            caller::lendable(out as *mut u8, if len < conf_length(k) { len as int } else { conf_length(k) }),
+    ensures r == conf_length(k),
+{
     let Some(path) = conf_kind(k) else {
         set_errno(22);
         return 0;
@@ -99,11 +111,10 @@ pub unsafe extern "C" fn confstr(k: i32, out: *mut c_char, len: usize) -> usize 
     let (total, copied) = conf_budget(path, len);
     if len != 0 {
         // SAFETY: the contract.
-        answer(unsafe { Room::new(out.cast(), copied + 1) }, copied);
+        answer(unsafe { Room::new(out as *mut u8, copied + 1) }, copied);
     }
     total
 }
-verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn getpagesize() -> (r: i32)
