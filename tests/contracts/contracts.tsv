@@ -452,13 +452,15 @@ crates/velc-thread/src/jump.rs:kernel_mask	common	555e11068c84	velc-thread/jump_
 crates/velc-thread/src/jump.rs:resume	common	9335d5f02b2a		it never returns; tests/ calls it through longjmp
 crates/velc-thread/src/keys.rs:End::close	common	17d303d6798c		promises no value; orders ends2 runs its order, with a wrong version
 crates/velc-thread/src/keys.rs:End::deletions	common	f47ac3f37511		promises no value; orders ends2 runs its order
-crates/velc-thread/src/keys.rs:End::function	common	010493c70970		promises no value; orders ends2 runs its order
-crates/velc-thread/src/keys.rs:End::open	common	29b54a127ab0		promises no value; orders ends2 runs its order
-crates/velc-thread/src/keys.rs:Place::empty	common	82a8ca609c00		promises no value; orders ends2 runs its order
+crates/velc-thread/src/keys.rs:End::function	common	010493c70970		promises no value; orders ends2 runs its order and verification/weak/litmus.py reads it from the source, with a wrong version
+crates/velc-thread/src/keys.rs:End::open	common	29b54a127ab0		promises no value; orders ends2 runs its order and verification/weak/litmus.py reads it from the source, with a wrong version
+crates/velc-thread/src/keys.rs:Place::empty	common	82a8ca609c00		promises no value; orders ends2 runs its order and verification/weak/litmus.py reads it from the source, with a wrong version
 crates/velc-thread/src/keys.rs:Place::set_value	common	50a6927c8fd9	velc-thread/own_slots	
 crates/velc-thread/src/keys.rs:Place::value	common	9e1147c28e8e	velc-thread/own_slots	
 crates/velc-thread/src/keys.rs:end	common	f4ccf05d918e		promises no value; the index is below 128 by its precondition, which Verus proves at each call
 crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten	
+crates/velc-thread/src/keys.rs:mark	common	6b39c3db59ee		promises no value; a word of the record that only the thread and its handlers use
+crates/velc-thread/src/keys.rs:marked	common	7e2eb566473b		promises no value; a word of the record that only the thread and its handlers use; tests/aarch64/threads/keys.c refuses a thread end without it
 crates/velc-thread/src/keys.rs:place	common	1e4cbf0c3300	velc-thread/own_slots	
 crates/velc-thread/src/rwlock.rs:address	common	186a57b5684b	velc-thread/rwlock_objects	
 crates/velc-thread/src/rwlock.rs:deadline_of	common	44f688896414	velc-thread/rwlock_objects	
