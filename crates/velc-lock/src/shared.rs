@@ -127,6 +127,7 @@ proof fn advance(tracked s: &mut State, tracked share: Share, tracked done: Opti
         final(s).history.id() == old(s).history.id(), history(final(s).history.all()),
         final(s).history.now() == next, sound(next), step(old(s).history.now(), next),
 {
+    hide(super::history::history);
     let tracked out = settle(&mut s.book, share, k.book, had, total, gets);
     step_is_sound(s.history.now(), next);
     s.calls.record(done, k.calls, s.history.now(), next);
@@ -163,9 +164,10 @@ pub proof fn on_take(tracked s: &mut State, tracked share: Share, k: Names, befo
         step(before.history.now(), final(s).history.now()), final(s).history.now().taken == before.history.now().taken + 1,
         done is Some ==> final(s).calls.trace.now().admitted.contains(done->0.key()),
 {
+    hide(super::history::history);
     let (t, a) = (totals(s.book), s.history.now());
     let next = Room { v: owned(), held: a.held + 1, taken: a.taken + 1, ..a };
-    assert(next.asleep == a.asleep) by (compute_only);
+    assert(next.asleep == a.asleep);
     assert(take_step(a, next));
     advance(s, share, done, k, nothing(), owner(), Counts { held: t.held + 1, ..t }, next)
 }
@@ -186,6 +188,7 @@ pub proof fn on_claim(tracked s: &mut State, tracked share: Share, k: Names, bef
         (k.view)(before.word.value()) == free() ==> final(s).history.now().taken == before.history.now().taken + 1,
         done is Some ==> final(s).calls.trace.now().admitted.contains(done->0.key()),
 {
+    hide(super::history::history);
     let (t, a) = (totals(s.book), s.history.now());
     let used = if share.has(k.book, nothing()) { 0nat } else { 1 };
     let got = if (k.view)(before.word.value()) == free() { 1nat } else { 0 };
@@ -206,6 +209,7 @@ pub proof fn on_release(tracked s: &mut State, tracked share: Share, k: Names, b
         out.has(k.book, if (k.view)(before.word.value()) == awaited() { owing() } else { nothing() }),
         step(before.history.now(), final(s).history.now()),
 {
+    hide(super::history::history);
     let (t, a) = (totals(s.book), s.history.now());
     let debt = if (k.view)(before.word.value()) == awaited() { 1nat } else { 0 };
     let next = Room { v: free(), held: (a.held - 1) as nat, one: a.one + debt, ..a };
