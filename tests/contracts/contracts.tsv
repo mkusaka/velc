@@ -13,7 +13,7 @@ crates/velc-alloc/src/allocator.rs:Drawer::put	common	56eea5e95296	velc-alloc/dr
 crates/velc-alloc/src/allocator.rs:Drawer::take	common	3ce0bf8c7d65	velc-alloc/drawer	
 crates/velc-alloc/src/block.rs:remap	common	ff29a408b2fb	velc-alloc/remapped_block	
 crates/velc-alloc/src/guarded.rs:Guarded::new	common	fe1248c1977d	velc-alloc/guarded_state	
-crates/velc-alloc/src/guarded.rs:Guarded::open	common	8e07c5053a56	velc-alloc/guarded_state	
+crates/velc-alloc/src/guarded.rs:Guarded::open	common	d3dc56010f6d	velc-alloc/guarded_state	
 crates/velc-alloc/src/memory.rs:copy	common	e3b2f7773d9e	velc-alloc/zero_and_copy	
 crates/velc-alloc/src/memory.rs:map	common	2a8004b912d4	velc-alloc/mapping	
 crates/velc-alloc/src/memory.rs:unmap	common	46390ebc92f5	velc-alloc/mapping	
@@ -169,10 +169,10 @@ crates/velc-linux/src/path.rs:shift	common	586f72a2d19f	linux/path_buffers
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wait	common	dd633cf5dd50		its contract is only about ghost steps: the order in which the word and the queue of the kernel change
 crates/velc-lock/src/futex.rs:kernel_calls!::kernel_wake	common	b4d795d7e8b3		its contract is only about the ghost queue of the kernel
 crates/velc-lock/src/locked.rs:Locked::new	common	87ad5b21ff5f	velc-lock/locked_state	
-crates/velc-lock/src/locked.rs:Locked::open	common	fba5a3387726	velc-lock/locked_state	
+crates/velc-lock/src/locked.rs:Locked::open	common	52a288b6d5f0	velc-lock/locked_state	
 crates/velc-lock/src/locked.rs:Locked::open_alone	common	10855b7ddb2e	velc-lock/locked_state	
 crates/velc-lock/src/proof.rs:live_marked	common	ed31b25e52df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-lock/src/proof.rs:live_signed	common	03acf5d443f7		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-lock/src/proof.rs:live_signed	common	d0a12b95ad04		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-lock/src/seen.rs:add_one	common	388af7b3ddf3	velc-lock/seen_word	
 crates/velc-lock/src/seen.rs:comer	common	7893dade7622		only ghost state: there is no code
 crates/velc-lock/src/seen.rs:exchange	common	8907c9dce3a1	velc-lock/seen_word	
@@ -184,10 +184,10 @@ crates/velc-lock/src/seen.rs:swap	common	4009847d658e	velc-lock/seen_word
 crates/velc-lock/src/seen.rs:write	common	73ad1fb74347	velc-lock/seen_word	
 crates/velc-lock/src/sleeping.rs:pause	common	134a2eef9c95		a hint to the processor: no result and no contract
 crates/velc-lock/src/vm.rs:words	common	683dd5e67095	velc-lock/vm_words	
-crates/velc-lock/src/word.rs:word!::$module::exchange	common	545e8a8d61e9	velc-lock/signed_word velc-lock/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::exchange	common	1d91800224e3	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	bde8ac7715d9	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	common	387a5484aff2	velc-lock/signed_word velc-lock/unsigned_word	
-crates/velc-lock/src/word.rs:word!::$module::swap	common	9df68180c317	velc-lock/signed_word velc-lock/unsigned_word	
+crates/velc-lock/src/word.rs:word!::$module::swap	common	88a8fabacb9a	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	f2fd4e2c45a3	mb/marks_of_odd_bytes	
 crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	2588db1ba5dc	mb/widen_16	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	94c3b8d975f1	mb/widen_two_4	
