@@ -667,6 +667,43 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
 }
 
 
+// Keep the scalar accept and general-set scans out of the one-byte dispatch.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
+    Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
+    requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
+    ensures span_result(view, values, false, r)
+{
+    if cfg!(target_arch = "x86_64") {
+        proof { within(values, usize::MAX, 0); }
+        let c = unsafe { observe(set, 0, Tracked(mw), Ghost(values)) };
+        if c != 0 {
+            proof {
+                assert(nonnul_prefix(values, 1));
+                within(values, usize::MAX, 1);
+            }
+            if unsafe { observe(set, 1, Tracked(mw), Ghost(values)) } == 0 {
+                let r = unsafe { skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view)) };
+                proof {
+                    assert(view.len() <= isize::MAX);
+                    assert(set_end(values, 1));
+                    assert forall |b: u8| #[trigger] includes(values, 1, b) == (b == c) by {
+                        if includes(values, 1, b) {
+                            let j = choose |j: int| 0 <= j < 1 && #[trigger] values[j] == b;
+                            assert(j == 0);
+                        }
+                        if b == c { assert(values[0] == b); }
+                    }
+                    assert(span_result(view, values, false, r));
+                }
+                return r;
+            }
+        }
+    }
+    unsafe { scan_set(s, set, false, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values)) }
+}
+
 pub(super) open spec fn digit(x: u8) -> bool { 48 <= x && x <= 57 }
 pub(super) open spec fn nonzero_digit(x: u8) -> bool { 49 <= x && x <= 57 }
 pub(super) open spec fn all_digits(v: Seq<u8>, from: int, end: int) -> bool {
@@ -885,7 +922,7 @@ pub(super) unsafe fn pointer_set(s: *const u8, set: *const u8,
         r.found@ is None ==> exists |i: usize| #[trigger] span_result(view,delimiters,false,i) &&
             view[i as int] == 0
 {
-    let stop = unsafe { scan_set(s,set,false,Tracked(mv), Ghost(view),Tracked(mw), Ghost(delimiters)) };
+    let stop = unsafe { scan_reject(s,set,Tracked(mv), Ghost(view),Tracked(mw), Ghost(delimiters)) };
     let b = unsafe { observe(s,stop,Tracked(mv), Ghost(view)) };
     if b == 0 { materialize(s as *mut u8,None) } else { materialize(s as *mut u8,Some(stop)) }
 }

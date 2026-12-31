@@ -3239,6 +3239,7 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "verified_scan.rs", "scan_reject", "usize::MAX, c, Tracked(mv)", "usize::MAX, c ^ 1, Tracked(mv)"),
     ("core", STRING + "verified_scan.rs", "scan_set", "bits.record(0);", "bits.record(1);"),
     ("core", STRING + "verified_find.rs", "first_start", "if binary { n } else { usize::MAX }", "if binary { usize::MAX } else { n }"),
     ("core", STRING + "verified_find.rs", "matches", "if binary && pos>n-m", "if binary && pos>=n-m"),
