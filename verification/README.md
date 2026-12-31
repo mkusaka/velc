@@ -165,7 +165,12 @@ commit. A model there has no transition relation of its own: it uses the steps
 file of the unit. The invariant of the shipped code holds a history that only
 such a step can extend, and the model shows that these histories are the
 beginnings of its runs. The progress itself is a theorem about the model. The
-library is a tool of the proof and is not part of any shipped object.
+library is a tool of the proof and is not part of any shipped object. Under
+P12 a sealed private-condition door eventually gives its stack loan back,
+for any number of outstanding parts. The model distinguishes a futex wake
+from return out of the kernel. This is not a theorem that an unselected
+waiter gets a signal, that `notify` and its leavers make progress end to
+end, or that the waiter reacquires its application mutex.
 
 [The list of assumptions](../docs/assumptions.md) says what is taken for granted
 about futexes, scheduling, signals and memory, where, and which test covers it.

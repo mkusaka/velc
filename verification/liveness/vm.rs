@@ -156,27 +156,6 @@ pub proof fn some_wait_clears(k: nat, seen: nat)
     leads_to_trans(spec, start, initial, goal);
 }
 
-/// An action that occurs at `when` and stays disabled thereafter meets WF.
-proof fn once_then_idle(e: Execution<Vm>, action: Action<Vm, (), ()>, when: nat)
-    requires
-        lift_action(action.forward(())).satisfied_by(e.suffix(when)),
-        forall|i: nat| i > when ==> !#[trigger] lift_state(action.pre(())).satisfied_by(e.suffix(i)),
-    ensures action.weak_fairness(()).satisfied_by(e),
-{
-    let enabled = lift_state(action.pre(()));
-    let occurs = lift_action(action.forward(()));
-    assert forall|i: nat| #[trigger] always(enabled).implies(eventually(occurs)).satisfied_by(e.suffix(i)) by {
-        if i <= when {
-            let j = (when - i) as nat;
-            execution_equality(e.suffix(i).suffix(j), e.suffix(when));
-            assert(occurs.satisfied_by(e.suffix(i).suffix(j)));
-        } else {
-            execution_equality(e.suffix(i).suffix(0), e.suffix(i));
-            assert(!enabled.satisfied_by(e.suffix(i).suffix(0)));
-        }
-    }
-}
-
 /// One waiter can complete and then stutter forever without another demand.
 pub proof fn one_wait_can_finish()
     ensures exists|e: Execution<Vm>| #[trigger] quiescent_demand(0).satisfied_by(e)

@@ -26,7 +26,7 @@ VERUS = "fb5279106582f89d3b3124a4650f55c31780443c"
 TLA = "ff97d67bd2dd1e3f277dbf182d4c907aa7b0eee8"
 LIBRARY_ITEMS = 145
 # Model: the least number of verified items.
-MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 10, "once": 12, "rwlock": 14, "vm": 12,
+MODELS = {"sem": 15, "lock": 11, "crowd": 13, "mutex": 12, "door": 19, "once": 12, "rwlock": 14, "vm": 12,
           "barrier_round": 16, "lock_calls": 14}
 # Model, file, right, wrong.
 ROWS = [
@@ -109,6 +109,11 @@ ROWS = [
     ("door", "crates/velc-wait/src/cond_steps.rs", "a.left > 0 && a.asleep == 0 && b == Door { left: a.left + 1", "a.left > 0 && b == Door { left: a.left + 1"),
     # Somebody never does its part.
     ("door", f"{HERE}/door.rs", ".and(part().weak_fairness(()))", ""),
+    # A sealed signal can still admit more leavers, or a woken caller never reclaims its loan.
+    ("door", "crates/velc-wait/src/cond_steps.rs", "..a } && a.collecting", "..a }"),
+    ("door", f"{HERE}/door.rs", ".and(resume().weak_fairness(()))", ""),
+    ("door", f"{HERE}/door.rs", ".and(reclaim().weak_fairness(()))", ""),
+    ("door", f"{HERE}/door.rs", ".and(always(counted().implies(ready_fair(n))))", ""),
     # A shipped history may contain what is no step of the model.
     ("door", "crates/velc-lock/src/history.rs", "0 <= i < h.len() - 1 ==> (#[trigger] h[i]).step(h[i + 1])",
      "0 <= i < h.len() - 2 ==> (#[trigger] h[i]).step(h[i + 1])"),
@@ -117,6 +122,10 @@ ROWS = [
 
 # These mutants must reach and fail the affected fairness obligation.
 EXPECTED_FAILURES = {
+    ("door", "..a } && a.collecting"): ("precondition not satisfied", "part().wf1((), spec, after, sealed(k), sealed((k - 1) as nat));"),
+    ("door", ".and(resume().weak_fairness(()))"): ("precondition not satisfied", "resume().wf1((), spec, after, pending_return, idle);"),
+    ("door", ".and(reclaim().weak_fairness(()))"): ("precondition not satisfied", "reclaim().wf1((), spec, after, pending_read, done);"),
+    ("door", ".and(always(counted().implies(ready_fair(n))))"): ("assertion failed", "assert(always(can_ring).satisfied_by(e));"),
     ("lock_calls", ".and(generalized_weak_fairness(busy(), release_call()))"): ("assertion failed", "assert(always(lift_state(busy())).implies(eventually(lift_action(release_call()))).satisfied_by(t));"),
     ("lock_calls", ".and(generalized_weak_fairness(owes(), pay_wake()))"): ("assertion failed", "assert(always(lift_state(owes())).implies(eventually(act)).satisfied_by(m));"),
     ("lock_calls", ".and(generalized_weak_fairness(retry_enabled(), retry_call()))"): ("assertion failed", "assert(always(lift_state(retry_enabled())).implies(eventually(act)).satisfied_by(m));"),

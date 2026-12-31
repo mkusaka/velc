@@ -91,9 +91,14 @@ pub tracked struct BellState {
     pub many: GhostVarAuth<nat>,
 }
 
-pub open spec fn door(s: BellState) -> Door {
+pub open spec fn door(s: BellState, k: BellNames) -> Door {
     let t = totals(s.book);
-    Door { left: t.up, asleep: s.queue@.asleep, one: t.one, over: s.room is None }
+    Door { left: t.up, asleep: s.queue@.asleep, woken: s.queue@.woken,
+        count: !k.up, collecting: t.taken > 0, one: t.one, over: s.room is None }
+}
+
+pub open spec fn reclaimed(p: Past<Door>, k: BellNames) -> bool {
+    p.id() == k.history && p.state().over
 }
 
 pub struct BellRule;
@@ -123,7 +128,7 @@ impl InvariantPredicate<BellNames, BellState> for BellRule {
             &&& k.up && t.up == 0 ==> s.gift is Some && gift(s.gift->0, k.node)
         }
         &&& s.history.id() == k.history && history(s.history.all())
-        &&& s.history.now() == door(s) && sound(door(s))
+        &&& s.history.now() == door(s, k) && sound(door(s, k))
         // A kernel without private futexes puts nobody to sleep.
         &&& !understood(128) ==> s.queue@.asleep == 0
         // Only the thread that waits lets others take part.
@@ -175,7 +180,7 @@ pub proof fn open_bell(tracked c: Cell, a: &AtomicU32, at: *mut AtomicU32, up: b
     let tracked mine = settle(&mut book, no_share(at_book), at_book, nothing(), right(up), right(up));
     let ghost total = sum(right(up), first(up));
     let tracked first = settle(&mut book, no_share(at_book), at_book, nothing(), total, first(up));
-    let tracked history = History::begin(Door { left: 1, asleep: 0, one: 0, over: false });
+    let tracked history = History::begin(Door { left: 1, asleep: 0, woken: 0, count: !up, collecting: !up, one: 0, over: false });
     let tracked (many, tally) = GhostVarAuth::new(0nat);
     let k = BellNames { word: unsigned::id(a), at, up, node, book: at_book, history: history.id(), many: many.id() };
     let tracked s = BellState { word: c.word, room: Some(c.room), gift: None, queue: c.queue, book, history, many };
@@ -281,7 +286,7 @@ pub proof fn on_own(tracked s: &mut BellState, tracked mine: Share, tracked part
     let (t, a) = (totals(s.book), s.history.now());
     let u = Counts { up: (t.up - 1) as nat, held: 0, ..t };
     let tracked _ = settle(&mut s.book, part_of, k.book, leading(), u, nothing());
-    let next = Door { left: (a.left - 1) as nat, ..a };
+    let next = Door { left: (a.left - 1) as nat, collecting: false, ..a };
     assert(within(early(), u) ==> own_step(a, next));
     advance(s, mine, k, early(), waiter(), Counts { taken: 0, sole: 1, ..u }, next)
 }
@@ -315,7 +320,7 @@ pub proof fn on_return(tracked s: &mut BellState, tracked share: Share, k: BellN
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, waiter()),
 {
     let (t, a) = (totals(s.book), s.history.now());
-    let next = Door { asleep: s.queue@.asleep, ..a };
+    let next = Door { asleep: s.queue@.asleep, woken: s.queue@.woken, ..a };
     assert(a == next || leave_step(a, next));
     advance(s, share, k, nothing(), waiter(), Counts { sole: 1, ..t }, next)
 }
@@ -328,40 +333,44 @@ pub proof fn on_wake(tracked s: &mut BellState, tracked share: Share, k: BellNam
     ensures BellRule::inv(k, *final(s)), out.id() == share.id(), out.has(k.book, nothing()),
 {
     let (t, a) = (totals(s.book), s.history.now());
-    let next = Door { one: (a.one - 1) as nat, asleep: 0, ..a };
+    let next = Door { one: (a.one - 1) as nat, asleep: 0, woken: s.queue@.woken, ..a };
     assert(within(owing(), t) ==> wake_step(a, next));
     advance(s, share, k, owing(), nothing(), Counts { one: next.one, ..t }, next)
 }
 
 /// The thread saw that the door is open and takes all memory back.
-pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNames) -> (tracked out: (PointsTo<AtomicU32>, Option<Gift>))
+pub proof fn on_open(tracked s: &mut BellState, tracked share: Share, k: BellNames)
+    -> (tracked out: (PointsTo<AtomicU32>, Option<Gift>, Past<Door>))
     requires BellRule::inv(k, *old(s)), share.has(k.book, waiter()), old(s).word.past().contains(0),
     ensures
         BellRule::inv(k, *final(s)), out.0.ptr() == k.at, k.up ==> out.1 is Some && gift(out.1->0, k.node),
+        reclaimed(out.2, k),
 {
     let (t, a) = (totals(s.book), s.history.now());
-    let next = Door { left: 0, over: true, ..a };
+    let next = Door { left: 0, over: true, collecting: false, ..a };
     assert(within(waiter(), t) ==> end_step(a, next));
     let tracked _ = advance(s, share, k, waiter(), nothing(), Counts { sole: 0, ..t }, next);
     let tracked mut given = None;
     vstd::modes::tracked_swap(&mut given, &mut s.gift);
-    (s.room.tracked_take(), given)
+    let tracked done = s.history.remember(s.history.all().len() - 1);
+    (s.room.tracked_take(), given, done)
 }
 
 /// Nobody else has a part, so the thread ends the door without looking.
 pub proof fn on_alone(tracked s: &mut BellState, tracked mine: Share, tracked part_of: Share, k: BellNames)
-    -> (tracked out: PointsTo<AtomicU32>)
+    -> (tracked out: (PointsTo<AtomicU32>, Past<Door>))
     requires
         BellRule::inv(k, *old(s)), mine.has(k.book, right(k.up)), part_of.has(k.book, first(k.up)),
-    ensures BellRule::inv(k, *final(s)), out.ptr() == k.at,
+    ensures BellRule::inv(k, *final(s)), out.0.ptr() == k.at, reclaimed(out.1, k),
 {
     let (t, a) = (totals(s.book), s.history.now());
     let u = Counts { up: (t.up - 1) as nat, sure: if k.up { t.sure } else { 0 }, ..t };
     let tracked _ = settle(&mut s.book, part_of, k.book, first(k.up), u, nothing());
-    let next = Door { left: 0, over: true, ..a };
+    let next = Door { left: 0, over: true, collecting: false, ..a };
     assert(within(right(k.up), u) ==> end_step(a, next));
     let tracked _ = advance(s, mine, k, right(k.up), nothing(), Counts { taken: 0, sole: 0, ..u }, next);
-    s.room.tracked_take()
+    let tracked done = s.history.remember(s.history.all().len() - 1);
+    (s.room.tracked_take(), done)
 }
 
 
@@ -461,6 +470,7 @@ pub open spec fn chosen(c: Chosen, node: *mut Links) -> bool {
 pub tracked struct Choices {
     pub list: List,
     pub all: Map<*mut Links, Chosen>,
+    pub ghost counter: BellNames,
 }
 
 pub open spec fn choices(c: Choices, first: Edge, last: Edge) -> bool {

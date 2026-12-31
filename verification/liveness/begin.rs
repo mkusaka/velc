@@ -1,7 +1,8 @@
 //! The histories that shipped code keeps are the beginnings of the runs that the
 //! models speak about. The models include this file; it is no model itself.
 use super::history::*;
-use verus_temporal_logic::{defs::*, rules::execution_equality};
+use verus_temporal_logic::{action::Action, defs::*, rules::{entails_apply_ex, eventually_choose_witness_ex,
+    eventually_intro_by_witness_ex, execution_equality, implies_apply_ex, leads_to_unfold_ex}};
 use vstd::prelude::*;
 
 verus! {
@@ -33,6 +34,55 @@ pub proof fn always_on_suffix<T>(e: Execution<T>, p: TempPred<T>, i: nat)
     assert forall|j: nat| #[trigger] p.satisfied_by(e.suffix(i).suffix(j)) by {
         execution_equality(e.suffix(i + j), e.suffix(i).suffix(j));
         assert(p.satisfied_by(e.suffix(i + j)));
+    }
+}
+
+/// Take a component's history on the same clock as the composite execution.
+pub open spec fn view_of<T, U>(e: Execution<T>, view: spec_fn(T) -> U) -> Execution<U> {
+    Execution { nat_to_state: |i: nat| view((e.nat_to_state)(i)) }
+}
+
+pub open spec fn watching<T, U>(view: spec_fn(T) -> U, p: TempPred<U>) -> TempPred<T> {
+    TempPred::new(|e: Execution<T>| p.satisfied_by(view_of(e, view)))
+}
+
+pub proof fn view_suffix<T, U>(e: Execution<T>, view: spec_fn(T) -> U, i: nat)
+    ensures view_of(e.suffix(i), view) == view_of(e, view).suffix(i),
+{
+    execution_equality(view_of(e.suffix(i), view), view_of(e, view).suffix(i));
+}
+
+pub proof fn progress_on_view<T, U>(e: Execution<T>, view: spec_fn(T) -> U, spec: TempPred<U>, p: TempPred<U>, q: TempPred<U>)
+    requires watching(view, spec).satisfied_by(e), watching(view, p).satisfied_by(e), spec.entails(p.leads_to(q)),
+    ensures eventually(watching(view, q)).satisfied_by(e),
+{
+    let v = view_of(e, view);
+    entails_apply_ex(v, spec, p.leads_to(q));
+    leads_to_unfold_ex(v, p, q);
+    implies_apply_ex(v, p, eventually(q));
+    let at = eventually_choose_witness_ex(v, q);
+    view_suffix(e, view, at);
+    eventually_intro_by_witness_ex(e, watching(view, q), at);
+}
+
+/// One scheduled occurrence can discharge weak fairness if the action then stays disabled.
+pub proof fn once_then_idle<T>(e: Execution<T>, action: Action<T, (), ()>, when: nat)
+    requires
+        lift_action(action.forward(())).satisfied_by(e.suffix(when)),
+        forall|i: nat| i > when ==> !#[trigger] lift_state(action.pre(())).satisfied_by(e.suffix(i)),
+    ensures action.weak_fairness(()).satisfied_by(e),
+{
+    let enabled = lift_state(action.pre(()));
+    let occurs = lift_action(action.forward(()));
+    assert forall|i: nat| #[trigger] always(enabled).implies(eventually(occurs)).satisfied_by(e.suffix(i)) by {
+        if i <= when {
+            let j = (when - i) as nat;
+            execution_equality(e.suffix(i).suffix(j), e.suffix(when));
+            assert(occurs.satisfied_by(e.suffix(i).suffix(j)));
+        } else {
+            execution_equality(e.suffix(i).suffix(0), e.suffix(i));
+            assert(!enabled.satisfied_by(e.suffix(i).suffix(0)));
+        }
     }
 }
 
