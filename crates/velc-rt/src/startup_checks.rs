@@ -314,10 +314,11 @@ pub(super) const DTV_IMAGE:usize=2376;
 pub(super) const TID_OFFSET:usize=48;
 pub(super) const CLEARTID_OFFSET:usize=232;
 pub(super) const KEYS_OFFSET:usize=320;
+pub(super) const ROBUST_HEAD:usize=136;
 
 #[derive(Copy,Clone)]
 pub(super) struct Record {
-    pub tp:usize, pub image:usize, pub dtv:usize, pub keys:usize, pub clear:usize
+    pub tp:usize, pub image:usize, pub dtv:usize, pub keys:usize, pub clear:usize, pub head:usize
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -335,6 +336,7 @@ pub(super) fn new_record(
         &&& b.dtv as int==b.tp as int+DTV_OFFSET && b.dtv%8==0
         &&& b.dtv as int+8==b.tp as int+DTV_IMAGE && b.dtv as int+272<=b.tp as int+TCB_BYTES && b.keys as int+2048<=b.dtv
         &&& b.clear as int==b.tp as int+CLEARTID_OFFSET && b.clear%4==0
+        &&& b.head as int==b.tp as int+136 && b.head%8==0 && b.head as int+24<=b.tp as int+TCB_BYTES
         &&& b.keys as int==b.tp as int+KEYS_OFFSET && b.keys%8==0
         &&& b.keys as int+2048<=map as int+len && b.clear as int+4<=b.keys
         &&& map as int+len<=usize::MAX
@@ -346,7 +348,7 @@ pub(super) fn new_record(
     if len!=total {return None;}
     let Some(place)=tcb_place(map,len,offset,align,source,filesz) else {return None;};
     let tp=place.tp;
-    Some(Record{tp,image:place.image,dtv:tp+DTV_OFFSET,keys:tp+KEYS_OFFSET,clear:tp+CLEARTID_OFFSET})
+    Some(Record{tp,image:place.image,dtv:tp+DTV_OFFSET,keys:tp+KEYS_OFFSET,clear:tp+CLEARTID_OFFSET,head:tp+ROBUST_HEAD})
 }
 
 #[inline(always)]

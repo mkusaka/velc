@@ -79,6 +79,8 @@ POST_ONLY = [
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
     ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
 ]
+X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
+ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
 ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
@@ -1805,6 +1807,10 @@ ROWS = [
     ("dirfd", "scan.rs", "collect", "Ghost(n as int)", "Ghost(n + 8)"),
     ("dirfd", "checks.rs", "record", "|| cursor % 8 != 0 ", ""),
     ("timezone", "standalone.rs", "unchanged", "if new==0 {return i>0;}", ""),
+    ("timezone", "tzif.rs", "upper_bound", "if e<=t {", "if e<t {"),
+    ("timezone", "tzif.rs", "historical_wall_band", "if t-ty.east<time_at", "if t-ty.east<=time_at"),
+    ("timezone", "tzif.rs", "file_type", "let after=if !local {", "let after=if local {"),
+    ("timezone", "tzif.rs", "band_type", "if prev.dst!=now.dst {", "if prev.dst==now.dst {"),
     ("timezone", "tzif.rs", "layout", "second.is_none() && h.version==0", "second.is_none()"),
     ("timezone", "standalone.rs", "unchanged", "while i<key.len()", "while i<=key.len()"),
     # A character behind the terminator.
@@ -3253,6 +3259,7 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    X86_RECORD_HEAD,
     ("core", STRING + "verified_scan.rs", "scan_set", "bits.record(0);", "bits.record(1);"),
     ("core", STRING + "verified_find.rs", "first_start", "if binary { n } else { usize::MAX }", "if binary { usize::MAX } else { n }"),
     ("core", STRING + "verified_find.rs", "matches", "if binary && pos>n-m", "if binary && pos>=n-m"),
@@ -3289,6 +3296,7 @@ X86_64_ROWS = [
     ("ldso", "audit.rs", "fits", "    if page == 0 { return false; }\n", ""),
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
+    ("strtod", "lib.rs", "hex_word", "word*16+digit as u64", "word*15+digit as u64"),
     ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
     ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
@@ -3402,6 +3410,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ARM_RECORD_HEAD,
     ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),
     ("core", MEM + "compare.rs", "first_byte", "if b == byte { return i; }", ""),
     ("stdio", "float128.rs", "render128_into", "    let sig=sig&0x1_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\n", ""),
@@ -3535,6 +3544,7 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
 else:

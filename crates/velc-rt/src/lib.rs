@@ -391,6 +391,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
         dtv: p.record + checks::DTV_OFFSET,
         keys: p.record + checks::KEYS_OFFSET,
         clear: p.record + checks::CLEARTID_OFFSET,
+        head: p.head,
     });
     #[cfg(target_arch = "x86_64")]
     let created = checks::new_record(
@@ -431,12 +432,8 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
         tp.add(56).cast::<i32>().write(2);
         super::cancel_state::CancelState::initialize_at(tp);
         tp.add(128).cast::<usize>().write(r.keys);
-        let Some((head, _, _)) = checks::robust_words(r.tp) else {
-            // SAFETY: the unfinished record is still private and is never used again.
-            let _ = syscall3(11, map, template.envelope, 0);
-            return 0;
-        };
-        ptr::with_exposed_provenance_mut::<usize>(head).write(head);
+        // Placement already bounded and aligned the robust-list head.
+        ptr::with_exposed_provenance_mut::<usize>(r.head).write(r.head);
         tp.add(checks::DTV_OFFSET)
             .cast::<usize>()
             .write(usize::from(template.present));
