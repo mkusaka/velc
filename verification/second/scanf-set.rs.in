@@ -1,0 +1,45 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+use prusti_contracts::pure;
+
+#[pure]
+fn word(s: &[i32], i: usize) -> i32 {
+    if i < s.len() { s[i] } else { 0 }
+}
+
+// POSIX fwscanf and musl 1.2.6 vfwscanf: the caret is optional and a
+// bracket at the beginning of the set is a member, not a delimiter.
+#[pure]
+#[prusti_contracts::requires(i <= s.len())]
+#[prusti_contracts::ensures(i <= result && result <= s.len())]
+fn members(s: &[i32], i: usize) -> usize { if word(s, i) == 94 { i + 1 } else { i } }
+
+#[pure]
+#[prusti_contracts::requires(i <= s.len())]
+#[prusti_contracts::ensures(i <= result && result <= s.len())]
+fn search(s: &[i32], i: usize) -> usize {
+    let start = members(s, i);
+    if word(s, start) == 93 { start + 1 } else { start }
+}
+
+// include scanf cursor model
+}
+
+// shipped Set
+impl<'a> Set<'a> {
+    #[prusti_contracts::requires(f.at <= f.full.len())]
+    #[prusti_contracts::ensures(f.full === old(f.full) && f.at <= f.full.len())]
+    #[prusti_contracts::ensures(match result {
+        Some(Set::Listed(s, invert)) => s.full === f.full && s.at == members(f.full, old(f.at)) &&
+            invert == (word(f.full, old(f.at)) == 94) && f.at > search(f.full, old(f.at)) &&
+            f.full[f.at-1] == 93 &&
+            forall(|j: usize| search(f.full, old(f.at)) <= j && j < f.at-1 && j < f.full.len() ==>
+                f.full[j] != 93 && f.full[j] != 0),
+        Some(_) => false,
+        None => search(f.full, old(f.at)) <= f.at && word(f.full, f.at) == 0 &&
+            forall(|j: usize| search(f.full, old(f.at)) <= j && j < f.at && j < f.full.len() ==>
+                f.full[j] != 93 && f.full[j] != 0),
+    })]
+    // shipped Set::parse
+}

@@ -2,31 +2,10 @@
 #![forbid(unsafe_code)]
 #![feature(slice_index_methods)]
 
-// model slice.get(usize)
-
 // C11 7.22.1.3, POSIX strtod, and musl 1.2.6 floatscan.c: the base-ten
 // exponent is a run of decimal digits. This helper starts after any sign.
 // The cap is velc's internal limit, not the limit on valid input digits.
-const CAP: i64 = 4294967296;
-
-#[pure]
-#[prusti_contracts::requires(start <= end && end <= s.len())]
-#[prusti_contracts::ensures(0 <= result && result <= CAP)]
-fn magnitude(s: &[u8], start: usize, end: usize) -> i64 {
-    if start == end { return 0; }
-    let b = s[end-1];
-    let d = if b'0' <= b && b <= b'9' { (b-b'0') as i64 } else { 0 };
-    let prefix = magnitude(s, start, end-1);
-    if prefix > (CAP-d)/10 { CAP } else { 10*prefix+d }
-}
-
-#[prusti_contracts::ensures((result < 10) == (b'0' <= x && x <= b'9'))]
-#[prusti_contracts::ensures(result < 10 ==> result + 48 == x as u32)]
-// shipped digit
-
-#[prusti_contracts::requires(i < s.len())]
-#[prusti_contracts::ensures(result == s[i])]
-// shipped observed
+// include decimal digit and slice contracts
 
 #[prusti_contracts::requires(start <= s.len())]
 #[prusti_contracts::ensures(start <= result.1 && result.1 <= s.len())]

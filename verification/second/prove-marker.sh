@@ -32,6 +32,13 @@ case $scope in
         module=DecimalSteps
         input=$tmp/rust/src/lib.rs
         ;;
+    tz-lean-number)
+        shipped=../../crates/velc-timezone/src/standalone.rs
+        items=(digit TEXT number)
+        crate=tz_number
+        module=TzNumber
+        input=$tmp/rust/src/lib.rs
+        ;;
     tzif-lean)
         shipped=../../crates/velc-timezone/src/tzif.rs
         items=(capacity r_guard read_be)
@@ -68,6 +75,19 @@ backend=$tmp/aeneas/backends/lean
 unset CARGO_TARGET_DIR
 translate() {
     (cd rust; "$tmp/aeneas/charon" cargo --preset=aeneas --dest-file="$tmp/$crate.llbc")
+    if [[ $scope == tz-lean-number ]]; then
+        aeneas/aeneas -backend lean -split-files "$crate.llbc"
+        mkdir -p "$module"
+        mv Types.lean Funs.lean "$module/"
+        cp "$here/tz-range.lean" "$module/FunsExternal.lean"
+        for part in Types FunsExternal Funs; do
+            local file="$module/$part.lean"
+            if grep -Ewn 'axiom|sorry' "$file"; then return 1; fi
+            cat "$file"
+            (cd "$backend"; lake env sh -c 'export LEAN_PATH="$1:$LEAN_PATH"; exec lean --root="$1" -o "$1/$2.olean" "$1/$2.lean"' _ "$tmp" "$module/$part")
+        done
+        return
+    fi
     aeneas/aeneas -backend lean "$crate.llbc"
     if grep -nw sorry "$module.lean"; then return 1; fi
     cat "$module.lean"
@@ -87,6 +107,38 @@ wrong() {
     echo "PASS Lean rejected a false marker obligation: ${1##*/}"
 }
 translate
+if [[ $scope == tz-lean-number ]]; then
+    cp "$here/tz-number.lean" Check.lean
+    prove "$tmp/Check.lean" | tee axioms.log
+    for theorem in ascii_digit exact_tz_number; do
+        grep -Ex "'$theorem' (does not depend on any axioms|depends on axioms: \[([[:space:]]*(propext|Quot\.sound|Classical\.choice),?)*\])" axioms.log
+    done
+    python3 - <<'PY'
+from pathlib import Path
+p = Path('rust/src/lib.rs')
+s = p.read_text()
+assert s.count('n*10+d') == 1
+p.write_text(s.replace('n*10+d', 'n*9+d'))
+PY
+    "$exporter" "$input" "${items[@]}" > "$tmp/wrong-input.rs"
+    if cmp -s "$tmp/original.rs" "$tmp/wrong-input.rs"; then
+        echo 'source comparison accepted a changed TZ radix' >&2
+        exit 1
+    else
+        [[ $? == 1 ]]
+    fi
+    translate
+    if prove "$tmp/Check.lean" > wrong.log 2>&1; then
+        echo 'Lean accepted a changed TZ radix' >&2
+        exit 1
+    fi
+    cat wrong.log
+    line=$(awk '/scalar_tac -- radix control/ {print NR}' Check.lean)
+    [[ $line =~ ^[0-9]+$ ]]
+    grep -Eq "Check\.lean:$line:[0-9]+: error: scalar_tac failed to prove" wrong.log
+    echo 'PASS source and Lean refused the changed TZ radix'
+    exit
+fi
 if [[ $scope == decimal-steps ]]; then
     cp "$here/decimal-steps.lean" Check.lean
     prove "$tmp/Check.lean" | tee axioms.log
