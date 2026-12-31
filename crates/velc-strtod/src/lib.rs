@@ -1679,16 +1679,17 @@ fn scale_coefficient(d:&[u64],used:usize)->(r:(u128,u32,bool))
     (head,shift+skipped as u32,sticky)
 }
 
+// The binary80 and narrower conversions need the same width operation.
 #[inline(never)]
-fn width_words<const N:usize>(words:&[u64;N],used:usize)->(width:i32)
-    requires used<=N,N<=i32::MAX as int/64
+fn width_words(words:&[u64],used:usize)->(width:i32)
+    requires used<=words@.len(),words@.len()<=i32::MAX as int/64
     ensures 0<=width<=64*(used as int),
        canonical(words@,used) ==> (
          (width==0 <==> words_value(words@.take(used as int))==0) &&
          (width>0 ==> (pow2((width-1) as nat) as int)<=words_value(words@.take(used as int))<
           pow2(width as nat) as int))
 {
-    if used==0 || used>N {
+    if used==0 || used>words.len() {
         assert(words_value(words@.take(0))==0);
         return 0;
     }
