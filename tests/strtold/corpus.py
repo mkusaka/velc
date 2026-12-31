@@ -18,6 +18,11 @@ def lines():
                 "12.345", "1.2345e1","1e1000000", "-1e1000000","1e-1000000","-1e-1000000",
                 "18446744073709551615","18446744073709551616","18446744073709551617","0x1.0000000000000001p0"]
     for neg in ("","-"):
+        # The first word fills after 16 significant digits, not 16 input bytes.
+        for n in (15,16,17,18):
+            for word in ('f'*n, '1'+'0'*(n-1), '8'+'0'*(n-2)+'1'):
+                yield f"{neg}0x000{word}p-37!"
+                yield f"{neg}0X.000{word.upper()}P+37!"
         # The 17-digit prefix ends at a halfway bit. Move the cut across a word.
         for lead in '1248':
             half=lead+'.'+'0'*15+lead

@@ -10,6 +10,12 @@ padded on the right. The caller's bit length and the whole x87 policy
 are not proved by this helper. The binary32/64 hexadecimal power-of-two test
 uses `low_bit`, not `cut_words`.
 
+The bounded binary80 reader builds the first 16 significant hex digits
+in one word. `hex_word` proves the exact append for a prefix below 2^60
+and a digit below 16. The parser, outside this proof, counts significant
+digits rather than bytes. Starting with digit 17 it uses the limb loop;
+the 300-digit limit and the discarded tail are unchanged.
+
 Dropping lower-word sticky contribution was accepted by the former
 unchecked implementation and is rejected by the actual new postcondition.
 Pairing targets the finite hex rounding neighborhood on both sides of the
