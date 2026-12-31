@@ -263,7 +263,7 @@ ROWS = [
     ("thread_sync_extra", "standalone.rs", "enter", "gate_handoff(resumed)", "gate_handoff(false)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "if gate_waiting(old)", "if !gate_waiting(old)"),
     ("thread_sync_extra", "standalone.rs", "give_back", "barrier_wake(op)", "129"),
-    ("thread_sync_extra", "standalone.rs", "enter", "park(a, op,", "park(a, op + 1,"),
+    ("thread_sync_extra", "standalone.rs", "park_gate", "park(a, op,", "park(a, op + 1,"),
     ("thread_sync_extra", "standalone.rs", "give_back", "unpark(a, barrier_wake(op), Tracked(inv), Tracked(share))",
      "Tracked(no_share(inv.constant().lock.book))"),
     ("thread_sync_extra", "standalone.rs", "meet", "gate_lock(&b.gate, op,", "gate_lock(&b.gate, 128,"),

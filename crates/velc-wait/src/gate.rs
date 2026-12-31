@@ -127,6 +127,7 @@ impl Turns for Entrance<'_> {
 
     #[inline(always)]
     fn turn(&mut self, kept: Self::Kept) -> (r: Result<Self::Got, Self::Kept>) {
+        hide(super::proof::history::history);
         let (resumed, Tracked(share)) = kept;
         let _id = self.id;
         let Tracked(inv) = self.inv;
