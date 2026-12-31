@@ -1332,8 +1332,6 @@ crates/velc-timezone/src/standalone.rs:leap	fuzz	tests/fuzz tzif	ok	aarch64 3/3 
 crates/velc-timezone/src/standalone.rs:legacy_timezone	fuzz	tests/fuzz tzif	ok	aarch64 2/2 regions
 crates/velc-timezone/src/standalone.rs:low32	fuzz	tests/fuzz tz	ok	aarch64 2/2 regions
 crates/velc-timezone/src/standalone.rs:low32	fuzz	tests/fuzz tzif	ok	aarch64 2/2 regions
-crates/velc-timezone/src/standalone.rs:map	fuzz	tests/fuzz tz	ok	aarch64 2/2 regions
-crates/velc-timezone/src/standalone.rs:map	fuzz	tests/fuzz tzif	ok	aarch64 1/2 regions
 crates/velc-timezone/src/standalone.rs:map_file	fuzz	tests/fuzz tz	ok	aarch64 4/5 regions
 crates/velc-timezone/src/standalone.rs:map_file	fuzz	tests/fuzz tzif	ok	aarch64 3/5 regions
 crates/velc-timezone/src/standalone.rs:month_length	fuzz	tests/fuzz tz	ok	aarch64 5/7 regions
@@ -1368,8 +1366,6 @@ crates/velc-timezone/src/standalone.rs:same_tz	fuzz	tests/fuzz tz	ok	aarch64 3/4
 crates/velc-timezone/src/standalone.rs:same_tz	fuzz	tests/fuzz tzif	ok	aarch64 3/4 regions
 crates/velc-timezone/src/standalone.rs:selected	fuzz	tests/fuzz tz	ok	aarch64 8/8 regions
 crates/velc-timezone/src/standalone.rs:selected	fuzz	tests/fuzz tzif	ok	aarch64 7/8 regions
-crates/velc-timezone/src/standalone.rs:set_errno	fuzz	tests/fuzz tz	ok	aarch64 1/1 regions
-crates/velc-timezone/src/standalone.rs:set_errno	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:size_of_file	fuzz	tests/fuzz tz	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:size_of_file	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:skip	fuzz	tests/fuzz tz	ok	aarch64 2/2 regions
@@ -1382,8 +1378,6 @@ crates/velc-timezone/src/standalone.rs:tzset_core	fuzz	tests/fuzz tz	ok	aarch64 
 crates/velc-timezone/src/standalone.rs:tzset_core	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:unchanged	fuzz	tests/fuzz tz	ok	aarch64 4/4 regions
 crates/velc-timezone/src/standalone.rs:unchanged	fuzz	tests/fuzz tzif	ok	aarch64 4/4 regions
-crates/velc-timezone/src/standalone.rs:unmap	fuzz	tests/fuzz tz	ok	aarch64 1/1 regions
-crates/velc-timezone/src/standalone.rs:unmap	fuzz	tests/fuzz tzif	ok	aarch64 1/1 regions
 crates/velc-timezone/src/standalone.rs:wall_to_utc	fuzz	tests/fuzz tz	ok	aarch64 4/4 regions
 crates/velc-timezone/src/standalone.rs:wall_to_utc	fuzz	tests/fuzz tzif	ok	aarch64 4/4 regions
 crates/velc-timezone/src/standalone.rs:year_of	fuzz	tests/fuzz tz	ok	aarch64 5/5 regions
