@@ -124,10 +124,10 @@ fn contend(a: &AtomicU32, id: u32, Tracked(inv): Tracked<&Signed>, Tracked(share
         let mut ready = wait == previous;
         if !ready {
             let set;
-            let tracked mut transfer = Transfer::<()>::prepare(None);
+            let tracked mut transfer = Transfer::<Storage>::prepare(None);
             open_atomic_invariant!(inv => c => {
                 let ghost before = c.lock;
-                set = unsigned::exchange::<()>(a, previous, wait, Ordering::Relaxed, Tracked(&mut c.lock.word), Tracked(&mut transfer));
+                set = unsigned::exchange::<Storage>(a, previous, wait, Ordering::Relaxed, Tracked(&mut c.lock.word), Tracked(&mut transfer));
                 proof {
                     if set is Ok {
                         mine = on_claim(&mut c.lock, mine, inv.constant().lock, before, None);
@@ -178,10 +178,10 @@ fn abandon(a: &AtomicU32, Tracked(inv): Tracked<&Signed>)
     requires of_unsigned(a, inv, marked(), 128),
 {
     let Tracked(share) = arrive(Tracked(inv));
-    let tracked mut transfer = Transfer::<()>::prepare(None);
+    let tracked mut transfer = Transfer::<Storage>::prepare(None);
     open_atomic_invariant!(inv => c => {
         let ghost before = c.lock;
-        let _old = unsigned::swap::<()>(a, ENDED, Ordering::Relaxed, Tracked(&mut c.lock.word), Tracked(&mut transfer));
+        let _old = unsigned::swap::<Storage>(a, ENDED, Ordering::Relaxed, Tracked(&mut c.lock.word), Tracked(&mut transfer));
         proof {
             // Terminal value: no later acquire can take a slot from this word.
             c.available = None;
