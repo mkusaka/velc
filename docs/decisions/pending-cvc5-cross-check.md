@@ -38,7 +38,10 @@ encoding of the bad-copy control gave cvc5 unknown and is not a SAT control.
 Run 52866854750 selected only x86-64 `core`; controls passed and 512/515 raw
 checks were UNSAT, but zero of 431 project functions met the evidence rule,
 so it failed. The earlier timing-receipt-only runs are superseded: those
-numbers cannot establish raw UNSAT or absence of SAT.
+numbers cannot establish raw UNSAT or absence of SAT. On the integration
+base, `pleval runtime velc-c` in 52868704696 gave raw cvc5 UNSAT 143/143
+and 145/145, with raw evidence in both encodings for 135/135 x86-64 and
+137/137 AArch64 functions (37.6 s and 78.6 s including setup).
 
 Keep on demand: `python3 verification/solver-cross.py --verus VERUS_DIR
 --out SCRATCH [UNIT ...]`. Revisit a cheap, matched-query gate only if the

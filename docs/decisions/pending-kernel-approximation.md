@@ -39,6 +39,8 @@ supplied `expm1` belong to [0,1] and differ by at most delta, the combine's
 secant gain is at most 3/8, giving total error at most 2^-47 + 3*delta/8.
 The deliberately smaller gain 1/4 is false at the pair (1,1/2). The local
 run under Python `-O` took 0.078 s for the six bounds and their controls.
+Run 52867673146 repeated these checks in 0.053 s on x86-64 and 0.168 s
+on AArch64.
 
 Keep as a companion to Gappa; the proofs need no new CI machine or package.
 Separately, AArch64 run 52867113023 ran all seven Gappa controls and compared
