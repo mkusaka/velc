@@ -4309,7 +4309,7 @@
       "value"
     ],
     "external_type": "struct Place",
-    "sha256": "c95843be81ca33ed8d2fdcdfdbef8bfcf73ec9ed11b1ef79f947aa8e6fdeb182"
+    "sha256": "4e5265a2595bfa4964d71f8324d54cb2848c314d03bbca79c7e833c43328c0d8"
   },
   "crates/velc-thread/src/lib.rs": {
     "sha256": "315556a9867bb907c8356fa38b4804b5f77d52ad2b16603ea775b2a33bb31c09"
