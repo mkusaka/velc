@@ -70,18 +70,31 @@ fn messages() -> *mut c_char { c"messages".as_ptr().cast_mut() }
 #[inline(always)]
 fn current(Tracked(ticket): Tracked<&Ticket<DomainContents>>) -> (p: *mut c_char)
     requires ticket.ticket_name() == default_domain_ticket(),
-    ensures p@.addr == ticket.stored_right().address,
+    ensures match ticket.stored_right().pointer {
+        Some(published) => (p@.addr, p@.provenance) == published,
+        None => p@.addr == 0,
+    },
 {
     DOMAIN.load(Ordering::Relaxed)
 }
 
+#[allow(dead_code)]
+tracked struct SourceSpan {
+    ghost pointer: *const c_char,
+    ghost bytes: Seq<u8>,
+}
+
+/// # Safety
+/// `name` points to a readable, terminated C string that stays readable and
+/// unchanged until the copy consumes the span or the caller discards it.
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn source(name: *const c_char) -> (r: (*const c_char, usize, Ghost<Seq<u8>>))
-    ensures r.0 == name, r.2@.len() == r.1 + 1, r.2@.last() == 0,
+unsafe fn source(name: *const c_char) -> (r: (*const c_char, usize, Tracked<SourceSpan>))
+    requires name@.addr != 0,
+    ensures r.0@ == name@, r.2@.pointer@ == name@, r.2@.bytes.len() == r.1 + 1, r.2@.bytes.last() == 0,
 {
     let s = unsafe { CStr::from_ptr(name) };
-    (s.as_ptr(), s.to_bytes().len(), Ghost::assume_new())
+    (s.as_ptr(), s.to_bytes().len(), Tracked::assume_new())
 }
 
 #[allow(dead_code)]
@@ -91,7 +104,7 @@ tracked struct DomainBlock { ghost pointer: *mut c_char }
 #[inline(always)]
 fn allocate() -> (r: (*mut c_char, Tracked<Option<DomainBlock>>))
     ensures r.1@ is Some <==> r.0@.addr != 0,
-        r.1@ matches Some(b) ==> b.pointer == r.0,
+        r.1@ matches Some(b) ==> b.pointer@ == r.0@,
 {
     (unsafe { malloc(256) }.cast::<c_char>(), Tracked::assume_new())
 }
@@ -102,19 +115,21 @@ fn long_name() {
     unsafe { __errno_location().write(22) }
 }
 
-/// The raw copy may overlap its source. In the allocation case this is also
-/// the first publication; later owners keep the pointer at the same address.
+/// The raw copy may overlap its source. The span describes the bytes before
+/// the copy, including the terminator. Only the fresh block or the ticket's
+/// published pointer, with its original provenance, authorizes the destination.
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn install(src: *const c_char, dest: *mut c_char, n: usize, fresh: bool,
-    Ghost(bytes): Ghost<Seq<u8>>, Tracked(block): Tracked<Option<DomainBlock>>,
+    Tracked(span): Tracked<SourceSpan>, Tracked(block): Tracked<Option<DomainBlock>>,
     Tracked(ticket): Tracked<Ticket<DomainContents>>) -> (r: Tracked<Ticket<DomainContents>>)
     requires ticket.ticket_name() == default_domain_ticket(),
-        0 < n <= 256, bytes.len() == n, bytes.last() == 0, dest@.addr != 0,
-        fresh == (ticket.stored_right().address == 0),
-        fresh ==> (block matches Some(b) && b.pointer == dest),
-        !fresh ==> dest@.addr == ticket.stored_right().address,
-    ensures r@.ticket_name() == ticket.ticket_name(), r@.stored_right().address == dest@.addr, r@.stored_right().bytes == bytes,
+        0 < n <= 256, span.pointer@ == src@, span.bytes.len() == n, span.bytes.last() == 0, dest@.addr != 0,
+        fresh == ticket.stored_right().pointer.is_none(),
+        fresh ==> (block matches Some(b) && b.pointer@ == dest@),
+        !fresh ==> ticket.stored_right().pointer == Some((dest@.addr, dest@.provenance)),
+    ensures r@.ticket_name() == ticket.ticket_name(), r@.stored_right().pointer == Some((dest@.addr, dest@.provenance)),
+        r@.stored_right().bytes == span.bytes,
 {
     unsafe { core::ptr::copy(src, dest, n) };
     if fresh {
@@ -130,7 +145,8 @@ fn put_back(gate: &DomainGate, guard: &mut Guard<'_>, Tracked(ticket): Tracked<T
     ensures final(guard).guard_word() == gate.domain_word(), final(guard).guard_key().opens(gate.domain_word()),
         final(guard).guard_key().slot_ready(),
 {
-    gate.put(guard.borrow_guard_key(), Tracked(ticket));
+    // SAFETY: return the ticket to the original key without moving the key.
+    gate.put(unsafe { guard.borrow_guard_key() }, Tracked(ticket));
 }
 
 /// # Safety
@@ -142,13 +158,15 @@ fn put_back(gate: &DomainGate, guard: &mut Guard<'_>, Tracked(ticket): Tracked<T
 pub unsafe extern "C" fn textdomain(name: *const c_char) -> *mut c_char {
     let gate = registered_domain();
     let mut guard = gate.lock_word().checked_guard();
-    let Tracked(ticket) = gate.take(guard.borrow_guard_key());
+    // SAFETY: take and put only borrow this key. All four exits restore its slot
+    // before the guard drops. This C entry does not unwind.
+    let Tracked(ticket) = gate.take(unsafe { guard.borrow_guard_key() });
     if name.addr() == 0 {
         put_back(gate, &mut guard, Tracked(ticket));
         assert(guard.guard_key().slot_ready());
         return __gettextdomain();
     }
-    let (src, len, Ghost(bytes)) = unsafe { source(name) };
+    let (src, len, Tracked(span)) = unsafe { source(name) };
     let Some(n) = domain_count(len) else {
         long_name();
         put_back(gate, &mut guard, Tracked(ticket));
@@ -163,7 +181,7 @@ pub unsafe extern "C" fn textdomain(name: *const c_char) -> *mut c_char {
         assert(guard.guard_key().slot_ready());
         return dest;
     }
-    let ticket = unsafe { install(src, dest, n, fresh, Ghost(bytes), Tracked(block), Tracked(ticket)) };
+    let ticket = unsafe { install(src, dest, n, fresh, Tracked(span), Tracked(block), Tracked(ticket)) };
     put_back(gate, &mut guard, ticket);
     assert(guard.guard_key().slot_ready());
     dest

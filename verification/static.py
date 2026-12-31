@@ -313,7 +313,7 @@ units = {
 }
 # A permission may only appear from nothing where a trusted body says so.
 conjured = {
-    ("textdomain", "standalone"): 2,
+    ("textdomain", "standalone"): 3,
     ("base", "errno"): 1,
     ("sem", "standalone"): 3, ("lock", "proof"): 1, ("lock", "sleeping"): 2, ("wait", "standalone"): 6, ("lock", "vm"): 1, ("lock", "seen"): 1,
     ("wait", "normal"): 1, ("wait", "owner"): 1, ("wait", "gate"): 2, ("thread", "rwlock"): 2,
@@ -644,7 +644,7 @@ crate_words = {
     # what a thread has seen, the thread itself, and the atomic operations that say so
     "velc-lock/src/seen.rs": {"verifier::external_body": 11, "uninterp": 6, "unsafe": 1, "assume_new": 2, "verifier::atomic": 8},
     # a pause, the futex call, and a lock that stays closed beyond a call
-    "velc-lock/src/sleeping.rs": {"verifier::external_body": 4, "verifier::exec_allows_no_decreases_clause": 1, "uninterp": 1, "unsafe": 4, "assume_new": 2, "asm!": 2},
+    "velc-lock/src/sleeping.rs": {"verifier::external_body": 4, "verifier::exec_allows_no_decreases_clause": 1, "uninterp": 1, "unsafe": 5, "assume_new": 2, "asm!": 2},
     # the list of the threads, their number and the mode, which no proof has
     "velc-lock/src/threads.rs": {"unsafe": 8},
     # the two words and the futex call

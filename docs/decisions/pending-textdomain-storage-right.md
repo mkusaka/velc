@@ -11,8 +11,10 @@ runtime lock would change both the object bytes and the exclusion protocol
 with catalog readers. Instead, initialize an erased pocket next to the
 original lock word and let the existing signed handoff carry its slot.
 An explicit final release merged Arm's return paths and changed the object.
-Keep the original RAII drop and check restoration on each return; the
-`ManuallyDrop` adapter only packs and projects the original key.
+A scoped update helper also changed the Arm return layout. Keep the original
+RAII drop and check restoration on each return. Projecting its key is unsafe:
+callers may neither move nor replace it and must restore readiness before
+any drop. The adapter only projects the `ManuallyDrop` field.
 
 The checked update borrows the ticket for this particular cell, keeps the
 published address stable, and returns the old ticket on queries, long names,
@@ -23,7 +25,9 @@ close and reopen; the model does not join separate C calls across a fork.
 
 The raw boundaries remain the ELF import, the C string and malloc calls,
 the supported errno write, the overlap-safe copy and first pointer store,
-and the pointer load. The relaxed load under the lock uses write-read
+and the pointer load. The copy consumes the source span for its exact pointer
+and extent. The matching allocation or recorded pointer provenance governs
+the destination, so overlap remains permitted. The relaxed load under the lock uses write-read
 coherence after acquiring the published ticket. The successive-release
 case in `verification/weak/litmus.py` checks that premise under a fixed
 reads-from chain, not a general theorem about atomics or raw C pointers.
@@ -39,6 +43,7 @@ states. Run 52875658041 built in 63.73 s and reached a forbidden predicate in
 9.19 s, but the old listing parser rejected `Never 0 0`. Keep its nonempty
 listing check for normal cases. The last-owner checks instead require a
 newest-value witness for each fixed chain, including the relaxed controls.
+Validate each batch's exact report tags before combining the results.
 
 Revisit if the exact object comparison, weak/strong archive extraction, or
 wrong-version controls fail. The proof must not require a stronger order

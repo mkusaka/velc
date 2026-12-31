@@ -4,19 +4,22 @@ use velc_lock::{
     sleeping::{Key, Lock},
 };
 use vstd::prelude::*;
+use vstd::raw_ptr::Provenance;
 
 verus! {
 
 #[allow(dead_code)]
 pub tracked struct DomainContents {
-    pub ghost address: int,
+    pub ghost pointer: Option<(usize, Provenance)>,
     pub ghost bytes: Seq<u8>,
 }
 
 #[inline(always)]
 pub open spec fn domain_valid(s: DomainContents) -> bool {
-    if s.address == 0 { s.bytes.len() == 0 }
-    else { 0 < s.bytes.len() <= 256 && s.bytes.last() == 0 }
+    match s.pointer {
+        None => s.bytes.len() == 0,
+        Some(p) => p.0 != 0 && 0 < s.bytes.len() <= 256 && s.bytes.last() == 0,
+    }
 }
 
 #[repr(C)]
@@ -36,7 +39,7 @@ impl DomainGate {
     #[allow(clippy::new_without_default)]
     #[inline(always)]
     pub const fn new() -> Self {
-        let tracked initial = DomainContents { address: 0, bytes: Seq::empty() };
+        let tracked initial = DomainContents { pointer: None, bytes: Seq::empty() };
         let tracked (pocket, slot) = Pocket::new(|s: DomainContents| domain_valid(s), initial);
         Self { word: Lock::with_storage(Tracked(slot)), pocket: Tracked(pocket) }
     }

@@ -157,7 +157,15 @@ ROWS = [
     ("velc-alloc", "guarded.rs", "leave",
      "        key.put_storage::<Stored>(Ghost(&self.locked), Tracked(self.pocket.borrow()), Tracked(ticket));\n", ""),
     ("textdomain", "standalone.rs", "textdomain", "    put_back(gate, &mut guard, ticket);\n", ""),
+    ("textdomain", "standalone.rs", "textdomain", """        put_back(gate, &mut guard, Tracked(ticket));
+        assert(guard.guard_key().slot_ready());
+        return __gettextdomain();""", """        assert(guard.guard_key().slot_ready());
+        return __gettextdomain();"""),
     ("textdomain", "standalone.rs", "textdomain", "install(src, dest, n, fresh,", "install(src, dest, n - 1, fresh,"),
+    ("textdomain", "standalone.rs", "textdomain", "install(src, dest, n, fresh,", "install(dest as *const c_char, dest, n, fresh,"),
+    ("textdomain", "standalone.rs", None, "", """fn safe_loan(guard: &mut Guard<'_>) {
+    let _key = guard.borrow_guard_key();
+}"""),
     ("textdomain", "standalone.rs", "choose_domain", "{match published {Some(p)=>p,None=>fallback}}",
      "{match published {Some(_p)=>fallback,None=>fallback}}"),
     ("velc-lock", "pocket.rs", None, "", """proof fn take_twice<R>(tracked p: &Pocket<R>, tracked permit: &mut GhostVar<bool>,

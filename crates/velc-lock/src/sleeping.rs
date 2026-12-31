@@ -404,9 +404,12 @@ impl<'a> Guard<'a> {
         Self { lock, key: ManuallyDrop::new(key) }
     }
 
+    /// # Safety
+    /// Do not move or replace this key. Restore this guard's original key,
+    /// with its slot ready, before the guard can be dropped on any path.
     #[verifier::external_body]
     #[inline(always)]
-    pub fn borrow_guard_key(&mut self) -> (r: &mut Key)
+    pub unsafe fn borrow_guard_key(&mut self) -> (r: &mut Key)
         ensures *r == old(self).guard_key(), *final(r) == final(self).guard_key(),
             final(self).guard_word() == old(self).guard_word(),
     {
