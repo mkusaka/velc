@@ -325,8 +325,8 @@ each overlap direction. Every issued load and store stays inside its own
 region. An access takes its bytes from the original source snapshot: for
 an overlap loop, a load must lie in the unprocessed band, beyond any
 prior copied bytes in that direction and clear of any earlier store in the
-fragment. At a back edge the stores extend the processed prefix or suffix,
-leaving the next unprocessed band intact. At every return the union covers
+fragment. At a directional back edge the stores extend the processed prefix
+or suffix, leaving the next unprocessed band intact. At every return the union covers
 any chosen destination offset; on the equality path the original image
 already has the desired values. The invariant advances at each back edge,
 not an unroll over selected lengths or overlap distances. SP, LR and
