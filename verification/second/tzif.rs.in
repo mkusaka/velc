@@ -1,0 +1,38 @@
+#![no_std]
+#![forbid(unsafe_code)]
+#![feature(slice_index_methods)]
+
+// model slice.get(usize)
+// model slice.get(range)
+
+// Musl 1.2.6 zi_read32 and the 64-bit transition combine, RFC 9636 §3.2:
+// decode words most-significant octet first. Every byte string of the given
+// width is a valid word; turning it into a signed time is a later step.
+#[pure]
+fn modulus(width: usize) -> u128 {
+    match width {
+        0 => 0x1, 1 => 0x1_00, 2 => 0x1_0000, 3 => 0x1_000000,
+        4 => 0x1_00000000, 5 => 0x1_0000000000, 6 => 0x1_000000000000,
+        7 => 0x1_00000000000000, _ => 0x1_0000000000000000,
+    }
+}
+
+#[pure]
+#[prusti_contracts::requires(width <= 8 && offset as u128 + width as u128 <= b.len() as u128)]
+#[prusti_contracts::ensures(result < modulus(width))]
+fn network_word(b: &[u8], offset: usize, width: usize) -> u128 {
+    if width == 0 { return 0; }
+    network_word(b, offset, width-1) * 256 + b[offset+width-1] as u128
+}
+
+#[prusti_contracts::requires(n < 8)]
+#[prusti_contracts::ensures(result as u128 + 1 == modulus(n))]
+// shipped capacity
+
+#[prusti_contracts::requires(n <= 8 && (a as u128) < modulus(n))]
+#[prusti_contracts::ensures(result == a)]
+// shipped r_guard
+
+#[prusti_contracts::requires(1 <= n && n <= 8 && offset as u128 + n as u128 <= b.len() as u128)]
+#[prusti_contracts::ensures(result as u128 == network_word(b, offset, n))]
+// shipped read_be

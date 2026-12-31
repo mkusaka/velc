@@ -13,6 +13,7 @@ files = {
         'accum': 'regex/bounds', 'count': 'regex/parse',
     },
     'catalogue': dict.fromkeys(('room', 'word', 'records', 'bound', 'find', 'nul'), 'cat/standalone'),
+    'tzif': dict.fromkeys(('capacity', 'r_guard', 'read_be'), 'timezone/tzif'),
     'readers': {
         'observed': 'fnmatch/lib', 'find_closing': 'fnmatch/lib',
         'peek': 'timezone/standalone', 'skip': 'timezone/standalone',
@@ -49,6 +50,12 @@ loops = {
         'start <= i && i < b.len()',
         'forall(|j: usize| start <= j && j < i && j < b.len() ==> b[j] != 0)',
     ),
+    'read_be': (
+        r'(while i<word.len\(\)\s*\{)',
+        'i < word.len() && word.len() == n',
+        'forall(|j: usize| j < word.len() && j < n ==> word[j] == b[offset+j])',
+        'acc as u128 == network_word(b, offset, i)',
+    ),
     'find_closing': (
         r'(while j<n && n-j>=2\s*\{)',
         'start <= j && j < n && n == p.len() && n-j >= 2',
@@ -84,6 +91,8 @@ if '// model slice.get(usize)' in template:
     template = template.replace('// model slice.get(usize)', Path(__file__).with_name('slice-get.rs.in').read_text())
 if '// model Option::copied' in template:
     template = template.replace('// model Option::copied', Path(__file__).with_name('option-copied.rs.in').read_text())
+if '// model slice.get(range)' in template:
+    template = template.replace('// model slice.get(range)', Path(__file__).with_name('slice-range.rs.in').read_text())
 if scope == 'regex-count':
     template = template.replace('// repeat-digit contract', Path(__file__).with_name('regex-digit.attrs').read_text())
 proof = re.sub(r'^// shipped (\w+)$', checked_item, template, flags=re.M)
@@ -99,6 +108,7 @@ old, new = {
     'exponent': ('p+=1;', 'p+=2;'),
     'regex-count': ('at += 1;', 'at += 2;'),
     'catalogue': ('i+=1;', 'i+=2;'),
+    'tzif': ('acc=acc*256', 'acc=acc*255'),
 }[scope]
 if proof.count(old) != 1:
     raise SystemExit(f'stale {scope} source control')

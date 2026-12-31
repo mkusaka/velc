@@ -1,0 +1,12 @@
+// Rust's documented slice.get(start..end) returns exactly that subrange.
+#[extern_spec]
+unsafe impl<T> SliceIndex<[T]> for core::ops::Range<usize> {
+    #[trusted]
+    #[pure]
+    #[ensures(match result { Some(value) =>
+        self.start <= self.end && self.end <= slice.len() && value.len() == self.end - self.start &&
+        forall(|j: usize| j < value.len() && j < self.end - self.start ==> value[j] === slice[self.start+j]),
+        None => self.start > self.end || self.end > slice.len(),
+    })]
+    fn get(self, slice: &[T]) -> Option<&[T]>;
+}
