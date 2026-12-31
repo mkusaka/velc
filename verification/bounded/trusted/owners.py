@@ -22,6 +22,14 @@ ROWS = {
         "        r.0 == h as *mut *mut Table, r.1@.ptr() == r.0, r.1@.is_init(),\n"
         "        r.1@.value()@.addr != 0 ==> r.2@ is Some && (r.2@->0).valid(r.1@.value()),",
         "p == h.cast()", "&raw mut (*h).tab", "(&raw mut (*h).unused).cast()"),
+    ("velc-search", "table", "zeroed"): (
+        "requires 0 < n, n * 16 <= isize::MAX,\n"
+        "    ensures r.0@.addr != 0 ==> r.1@ is Some && {\n"
+        "        let block = r.1@->0;\n"
+        "        &&& block.owns(r.0, n as int) && block.filled(n as int)\n"
+        "        &&& forall|i: int| 0 <= i < n ==> !named((#[trigger] block.items[i]).value())\n    },",
+        "seen == (n, 16) && r == expected && entry.key == want && entry.data == want.cast()",
+        "calloc(n, 16)", "calloc(n, 8)"),
     ("velc-search", "table", "key"): (
         "requires _lent.at() == p,\n    ensures r.rest() == _lent.text(), r.rest().len() < usize::MAX,",
         "n == N - 1 && n < usize::MAX && text.char_at(i) == before[i] && bytes == before",
@@ -67,7 +75,8 @@ CLOBBER = {
 HELPERS = {
     ("velc-search", "array"): ("room items base width spot steady equal takes sized content lendable",
                               "9c0c31d47b6e5128a707b63c77541a06234bcf963ed3d0f5aaab8b6a3132ffb5"),
-    ("velc-search", "table"): ("at text seated", "50d8b4abef5ca0ef10f9e421e831f13eac5cfb8fda3ac79373029dc289f829ac"),
+    ("velc-search", "table"): ("at text seated named", "3a1174daf987cfed8abd6915c84d5644c4d9da77b50b09be26f3c7f897d54ed1"),
+    ("velc-base", "heap"): ("owns filled", "0f89f7edf87e6f0f6601d4cbd30323d4e0f887d1045e4d715d7625bc42189074"),
     ("velc-alloc", "memory"): ("provenance has byte", "d437a956e90911b043a07688a08f546dd11e443c11f438d24b699a75fdef0683"),
     ("velc-lock", "locked"): ("good state", "b029f819d92c85a595a622d330d12980b8a41c87507101e36858fed8c2693b2e"),
 }

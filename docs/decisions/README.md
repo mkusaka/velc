@@ -95,3 +95,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2026-12-31 | [0079 Prove that one named wait for the lock of a stream ends](0079-file-lock-progress.md) | Adopted | The ticket of 0073 on the nonrecursive FILE lock, under the same fairness; not the return of flockfile. |
 | 2026-12-31 | [0080 Check the x86-64 disjoint copy with word residues](0080-x86-copy-residues.md) | Adopted | Integer residues follow each loaded word to its store; overlapping memmove stays outside the claim. |
 | 2026-12-31 | [0081 Check the emitted memcmp of AArch64 by byte kernels](0081-memcmp-byte-kernels.md) | Adopted | Exact equality masks per 128-byte block, then the first unsigned difference. |
+| 2026-12-31 | [0082 Preserve the native search test oracles](0082-search-native-oracles.md) | Adopted | Snapshots before the call for matches, key, zeroed and field; a local calloc model for zeroed in Kani. |
+| 2026-12-31 | [0083 Check the three AVL callback bridges natively](0083-avl-callback-oracles.md) | Adopted | Forwarding, counts and answers of compare, visit and reclaim; no ownership. |
+| 2026-12-31 | [0084 Check six executable lock projections on the current word contracts](0084-kani-lock-projections.md) | Adopted | One-thread values of the word operations, Locked::new and vm::words; no receipts and no ordering. |
+| 2026-12-31 | [0085 Check variadic exec entry adapters at the helper ABI](0085-variadic-abi-adapter.md) | Adopted | Register slots, overflow address and restored stack of execl, execle and execlp; the scan and exec are premises. |

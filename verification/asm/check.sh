@@ -21,6 +21,7 @@ case "$arch" in
             time -p python3 -B verification/asm/clone_raw.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/jump_frame.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/sigjump.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/exec_variadic.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
             memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
@@ -39,6 +40,7 @@ case "$arch" in
         time -p python3 -B verification/asm/clone_raw.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/jump_frame.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/sigjump.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/exec_variadic.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/tlsdesc.py "$arch" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
