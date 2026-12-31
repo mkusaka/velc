@@ -293,8 +293,12 @@ pub extern "C" fn log2(x: f64) -> f64 {
     // The table's binary64 reciprocal suffices with one rounding.
     #[cfg(target_arch = "aarch64")]
     let r = fma64(b(z), iv, -1.);
+    // The table logs are multiples of 2^-42 and |k + la| < 1076, so the sum is exact.
+    #[cfg(target_arch = "aarch64")]
+    let t3 = a(k as f64, la);
     #[cfg(target_arch = "aarch64")]
     let (t1, t2) = scaled(r, ih, il);
+    #[cfg(target_arch = "x86_64")]
     let t3 = a(k as f64, la);
     let hi = a(t3, t1);
     let lo = a(a(s(t3, hi), t1), t2);
