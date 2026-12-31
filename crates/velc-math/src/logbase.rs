@@ -200,9 +200,23 @@ fn widen(x: f32) -> f64 {
 /// `r / ln 2` as a head and tail. The pinned source selects this fused form
 /// whenever the target has a fast FMA, which AArch64 always has.
 #[inline(always)]
-fn scaled(r: f64, ih: f64, il: f64) -> (f64, f64) {
+fn scaled<const TABLE: bool>(r: f64, ih: f64, il: f64) -> (f64, f64) {
     let hi = m(r, ih);
-    (hi, a(m(r, il), fma64(r, ih, -hi)))
+    let lo = m(r, il);
+    let residual = if TABLE {
+        let residual;
+        // SAFETY: As in musl 1.2.6's AArch64 log2, the register-only FNMSUB
+        // negates the rounded head before the fused addition in the active mode.
+        unsafe {
+            core::arch::asm!("fnmsub {out:d}, {r:d}, {ih:d}, {hi:d}",
+                out = lateout(vreg) residual, r = in(vreg) r,
+                ih = in(vreg) ih, hi = in(vreg) hi, options(nomem, nostack));
+        }
+        residual
+    } else {
+        fma64(r, ih, -hi)
+    };
+    (hi, a(lo, residual))
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -243,7 +257,7 @@ pub extern "C" fn log2(x: f64) -> f64 {
         #[cfg(target_arch = "x86_64")]
         let lo = a(m(rl, ih), m(r, il));
         #[cfg(target_arch = "aarch64")]
-        let (hi, lo) = scaled(r, ih, il);
+        let (hi, lo) = scaled::<false>(r, ih, il);
         let r2 = q(r);
         let r4 = q(r2);
         let p = m(r2, a(c(0), m(r, c(1))));
@@ -294,7 +308,7 @@ pub extern "C" fn log2(x: f64) -> f64 {
     #[cfg(target_arch = "aarch64")]
     let r = fma64(b(z), iv, -1.);
     #[cfg(target_arch = "aarch64")]
-    let (t1, t2) = scaled(r, ih, il);
+    let (t1, t2) = scaled::<true>(r, ih, il);
     let t3 = a(k as f64, la);
     let hi = a(t3, t1);
     let lo = a(a(s(t3, hi), t1), t2);

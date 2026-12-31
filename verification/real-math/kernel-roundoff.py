@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GAPPA_PACKAGE = "gappa_1.4.1-1_arm64.deb"
 GAPPA_SHA256 = "e42d37d450f8b51cec8c586c18b765ae4fd0ecd18383a989d0ee979f5a76e73e"
 SOURCES = {
-    "math/src/logbase.rs": "e0a31b7a6870a65acb8ac535ad7bd9080a9332f5aa00de93d47c7a7a76f51b86",
+    "math/src/logbase.rs": "1720295ec59680fb9c17b67cb5b3052c8f04d1d6df028ef27e4251b5bca38d1a",
     "math/src/logbase/table.rs": "cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c",
     "math/src/exp.rs": "1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205",
     "math/src/hyper.rs": "b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226",
