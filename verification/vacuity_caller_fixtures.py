@@ -81,14 +81,24 @@ def gaps(arch):
 
     tid, untid = cell('tid', 'AtomicI32', 4, 8, 48, 320, backing='VacuityThreadMemory')
     out, unout = cell('out', 'i32', 4, 4)
+    name, (clock, _) = make('pthread_getcpuclockid', tid + out + write('tid', 'AtomicI32::new(1)'),
+        'unsafe { pthread_getcpuclockid(tid_base as *const u8, out_ptr, Tracked(&tid_slot), Tracked(&mut out_slot)) }',
+        unout + untid)
+    # Isolate the output mismatch from allocation and cleanup obligations.
+    wrong_clock = '''#[allow(dead_code)]
+fn vacuity_pthread_getcpuclockid(target: *const u8, Tracked(t): Tracked<&PointsTo<AtomicI32>>,
+    Tracked(out): Tracked<&mut PointsTo<i32>>)
+    requires target@.addr + 48 <= usize::MAX, t.is_init(),
+        t.ptr() == target.with_addr((target@.addr + 48) as usize) as *mut AtomicI32,
+        old(out).ptr()@.addr != 0,
+{
+    let _ = unsafe { pthread_getcpuclockid(target, core::ptr::null_mut(), Tracked(t), Tracked(out)) };
+}
+'''
     yield ('thread_meta', None, '', '#[repr(C)]\nstruct VacuityThreadMemory { _words: [u64; 40] }\n'
            'global layout VacuityThreadMemory is size == 320, align == 8;\n'
            'global layout AtomicI32 is size == 4, align == 4;\n'
-           'global layout i32 is size == 4, align == 4;', dict([make('pthread_getcpuclockid', tid + out +
-           write('tid', 'AtomicI32::new(1)'),
-           'unsafe { pthread_getcpuclockid(tid_base as *const u8, out_ptr, Tracked(&tid_slot), Tracked(&mut out_slot)) }',
-           unout + untid, 'unsafe { pthread_getcpuclockid(tid_base as *const u8, core::ptr::null_mut(), '
-           'Tracked(&tid_slot), Tracked(&mut out_slot)) }')]))
+           'global layout i32 is size == 4, align == 4;', {name: (clock, wrong_clock)})
 
     byte, unbyte = cell('byte', 'u8', 1, 1, 0, 2)
     field, unfield = cell('mnt', 'VacuityOptions', 8, 8, 24, 40)
