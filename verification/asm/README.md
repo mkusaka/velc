@@ -1010,6 +1010,52 @@ A wrong static offset, warm data offset or cold reload offset must give SAT
 in its own query and UNSAT in the other two. The check also rejects the
 corresponding changed artifact hashes and a wrong linked helper call.
 
+## Thread errno address and identity syscalls
+
+`tls_identity.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the complete
+public `__errno_location`, `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`
+and `getegid` in each native split archive and interpreter. The archive
+index and ELF export address must select the exact pinned, relocation-free
+function. This does not check dynamic-loader symbol lookup.
+
+`__errno_location` compares with the `errno_pointer` contract's executable
+address calculation: the current thread record plus 52. Musl 1.2.6
+`src/errno/__errno_location.c` computes its own `struct pthread` field;
+its corresponding `arch/*/pthread_arch.h` supplies the same `fs:0` load
+or `mrs ...,tpidr_el0`. Velc does the following:
+
+| CPU | Instructions in order | Thread record premise |
+|---|---|---|
+| x86-64 | `mov rax,fs:[0]`; `add rax,52`; `ret` | FS:0 is initialized and contains the current record pointer |
+| AArch64 | `mrs x8,tpidr_el0`; `sub x0,x8,2588`; `ret` | The current record starts 2640 bytes below TPIDR_EL0 |
+
+The query quantifies over all thread pointer and memory words and checks
+both the segment-relative byte address of the x86-64 load and the returned
+64-bit pointer arithmetic. It does not prove the thread pointer premises,
+allocation, provenance, or the erased `own_errno` right. The routines
+make no data writes; x86-64 `add` changes arithmetic flags, not DF, and
+Arm `sub` does not change NZCV.
+
+The six identity wrappers in musl `src/unistd/` and `arch/*/syscall_arch.h`
+load the same native syscall numbers and issue `syscall` or `svc 0` with no
+operation arguments. Velc's x86-64 bodies first load EAX, then clear EDI,
+ESI, EDX and R10D with XOR; the PID pair also clears R8D and R9D. In contrast,
+musl's no-argument gate need not clear these registers. On Arm, velc clears
+X0, loads W8, then clears X1–X5; musl's gate has only the number operand.
+Each emitted body ends with the kernel entry followed by `ret`. The query
+checks the syscall number and the emitted zero-operand slots for arbitrary
+incoming register values. Kernel result semantics are assumed; the decoded
+return leaves the low 32 result bits for C. The kernel's ignored extra
+registers are not inputs to these operations.
+
+No body changes a callee-saved register, writes its frame, or introduces
+a cancellation point. x86-64 `ret` consumes the original return slot,
+`xor` changes arithmetic flags, and `syscall` can clobber RCX/R11. Arm SP
+and X30 stay unchanged in user code and its instructions preserve NZCV.
+Wrong TLS offsets, each wrong syscall number, and omitted operand zeros
+must give SAT. The changed bytes, a duplicate archive index and a moved
+public export are refused independently.
+
 ## Cancellable syscall assembly gate
 
 ```sh
