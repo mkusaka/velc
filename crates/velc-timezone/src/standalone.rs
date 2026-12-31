@@ -8,6 +8,7 @@ use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering::Relaxed};
 use velc_base::auxv;
 use velc_base::caller;
+use velc_base::errno::{errno, set_errno};
 use velc_base::files;
 use velc_lock::sleeping;
 use vstd::prelude::*;
@@ -44,7 +45,6 @@ const _: () = assert!(
 
 unsafe extern "C" {
     fn getenv(name: *const c_char) -> *mut c_char;
-    fn __errno_location() -> *mut c_int;
     fn __gmtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
     fn __asctime_r(tm: *const Tm, buf: *mut c_char) -> *mut c_char;
     fn asctime(tm: *const Tm) -> *mut c_char;
@@ -629,11 +629,6 @@ extern "C" fn __velc_timezone_fork_gate(phase: i32) {
 }
 core::arch::global_asm!(".hidden __velc_timezone_fork_gate");
 
-fn set_errno(e: c_int) {
-    // SAFETY: the runtime owns one slot for each thread.
-    unsafe { __errno_location().write(e) };
-}
-
 /// One mapped zone file. The bytes stay valid until TZ changes.
 struct ZoneFile {
     mapping: Mapping,
@@ -1141,12 +1136,30 @@ unsafe extern "C" fn __localtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm
     }
 }
 
+verus! {
+/// Commit the caller's date only after conversion and choose the errno to write.
+#[inline(always)]
+fn commit_time(tm:&mut Tm,temp:Tm,t:i64,saved:c_int,status:Result<(),c_int>)->(r:(i64,c_int))
+    ensures match status {
+        Ok(()) => *final(tm)==temp && r==(t,saved),
+        Err(e) => *final(tm)==*old(tm) && r==(-1i64,e),
+    },
+{
+    match status {
+        Ok(()) => {
+            *tm=temp;
+            (t,saved)
+        },
+        Err(e)=>(-1,e),
+    }
+}
+}
+
 /// # Safety
 /// Input valid writable tm with initialized C clock, calendar and DST fields.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
-    // SAFETY: the runtime owns one slot for each thread.
-    let saved = unsafe { __errno_location().read() };
+    let saved = errno();
     // SAFETY: the contract.
     let tm = unsafe { &mut *tm };
     // SAFETY: the contract.
@@ -1165,17 +1178,10 @@ unsafe extern "C" fn mktime(tm: *mut Tm) -> c_long {
         }
     };
     let t = wall_to_utc(naive, isdst, rule.now.dst, rule.now.east, rule.opposite);
-    match convert(t, &mut temp) {
-        Ok(()) => {
-            *tm = temp;
-            set_errno(saved);
-            t
-        }
-        Err(e) => {
-            set_errno(e);
-            -1
-        }
-    }
+    let status = convert(t, &mut temp);
+    let (seconds, error) = commit_time(tm, temp, t, saved, status);
+    set_errno(error);
+    seconds
 }
 
 /// # Safety
