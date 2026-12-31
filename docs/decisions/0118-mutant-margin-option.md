@@ -2,8 +2,6 @@
 
 **2026-12-31 · Adopted**
 
-**2026-12-31 · Trial**
-
 [0108](0108-barrier-mutant-margin.md) found wrong versions that Verus refused
 only after another proof attempt hit the resource limit. Ordinary mutation
 runs report whether the right obligation rejects the edit. They do not tell
