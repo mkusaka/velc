@@ -1047,7 +1047,7 @@ pub fn cells_of(s: &[u8]) -> (r: (*const u8, Tracked<&Cells<u8>>))
 /// The slice of these bytes. The pinned vstd has no such step.
 #[verifier::external_body]
 #[inline(always)]
-fn slice_of(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
+pub fn slice_of(at: *const u8, n: usize, Tracked(cells): Tracked<&Cells<u8>>) -> (r: &[u8])
     requires n <= isize::MAX, aligned(at as *mut u8), holds(*cells, at as *mut u8, n as int), valued(*cells, n as int),
     ensures r.len() == n, forall|i: int| 0 <= i < n ==> #[trigger] r@[i] == cells.map[i].value(),
 {

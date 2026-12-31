@@ -9725,8 +9725,15 @@
     "remaining": "No model of kernel scheduling, privileged adjustments, or external process targets."
   },
   {
+    "symbols": ["__sched_cpucount"],
+    "classification": "checked-logic",
+    "anchors": ["thread_meta::__sched_cpucount", "thread_meta::cpu_count", "thread_meta::count_step", "thread_meta::count_byte"],
+    "property": "Counts the set bits in exactly the supplied bytes with wrapping C int accumulation; zero size reads no memory.",
+    "trust": "The caller lends the live initialized input range, and the existing slice conversion borrows those bytes. The ghost argument is erased by the C ABI.",
+    "remaining": "Does not query online CPUs or make a scheduler or migration guarantee."
+  },
+  {
     "symbols": [
-      "__sched_cpucount",
       "sched_get_priority_max",
       "sched_get_priority_min",
       "sched_getcpu",
@@ -9737,12 +9744,9 @@
     "anchors": [
       "thread_meta::sched_number",
       "thread_meta::sched_word",
-      "thread_meta::count_byte",
-      "thread_meta::count_step",
-      "thread_meta::cpu_count",
       "thread_meta::error"
     ],
-    "property": "Linux x86-64 syscall routes/signed input and errno plus exact byte bit count and wrapping C integer accumulation over the entire executable byte slice.",
+    "property": "Linux syscall routes, signed input and errno decisions.",
     "trust": "Kernel scheduler/CPU/interval observations, C buffer validity and raw syscall ABI.",
     "remaining": "No vDSO getcpu optimization, migration/affinity promises, privileged setters or ENOSYS-only exported placeholder functions."
   },

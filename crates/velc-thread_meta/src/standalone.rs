@@ -629,17 +629,40 @@ pub extern "C" fn sched_getcpu() -> i32 {
     ));
     if status == 0 { cpu as i32 } else { status }
 }
+verus! {
+spec fn affinity_bytes(cells: caller::Cells<u8>, size: nat) -> Seq<u8> {
+    Seq::new(size, |i: int| cells.map[i].value())
+}
+
+#[inline(always)]
+pub closed spec fn affinity_count(cells: caller::Cells<u8>, size: nat) -> i32 {
+    cpu_prefix(affinity_bytes(cells, size), size) as u32 as i32
+}
+
 /// # Safety
-/// A nonzero size requires a valid readable byte range of exactly that size.
+/// A nonzero size requires a live, initialized, readable byte range of that
+/// size in one allocation. No other access may change its bytes during the call.
+/// A zero size does not access the pointer or borrow storage.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8) -> i32 {
+pub unsafe extern "C" fn __sched_cpucount(size: usize, set: *const u8,
+    Tracked(cells): Tracked<Option<&caller::Cells<u8>>>) -> (r: i32)
+    requires size != 0 ==> size <= isize::MAX && cells is Some &&
+        caller::aligned(set as *mut u8) && caller::holds(*cells->0, set as *mut u8, size as int) &&
+        caller::valued(*cells->0, size as int),
+    ensures r == if size == 0 { 0i32 } else { affinity_count(*cells->0, size as nat) },
+{
     if size == 0 {
         return 0;
     }
-    // A valid allocated C byte range on this ABI is at most isize::MAX.
-    let bytes = unsafe { caller::bytes(set, size) };
+    let tracked cells = cells.tracked_unwrap();
+    let bytes = caller::slice_of(set, size, Tracked(cells));
+    assert(bytes@ =~= affinity_bytes(*cells, size as nat));
     cpu_count(bytes) as i32
 }
+}
+const _: () = assert!(core::mem::size_of::<Tracked<Option<&caller::Cells<u8>>>>() == 0);
 
 verus! {
 /// # Safety
