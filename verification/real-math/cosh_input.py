@@ -9,7 +9,7 @@ import struct
 HASHES = {
     'math/src/near.rs': 'abe2f01e568b1ea8714412913212e834eaaee933d4c945f9f27bfd25a92a2524',
     'math/src/hyper.rs': 'b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226',
-    'base/src/arch/fp.rs': 'e67e8d136b43bbb561ee54e3c0df56595a0e9910bfe81143770d260a90d148d0',
+    'base/src/arch/fp.rs': 'f221e4d396da6401806f3d2645746ab10f355a62319b2849d0b10c6efd16dab8',
     'c/src/math.rs': 'f6ab9c71d86f88a0cda3123bfffc26290265afe01b250d3b3cb14d508d054319',
 }
 LOW, HIGH = Q(1, 2**26), Q(1, 4)

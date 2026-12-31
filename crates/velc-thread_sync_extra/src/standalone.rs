@@ -1066,8 +1066,9 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
-    // The step lemmas carry the round invariant; keeping it closed bounds the mutant queries.
+    // The step lemmas carry the round invariant and history.
     hide(rounds_sound);
+    hide(proof::history::history);
     let (limit, op) = route;
     let ghost k = rounds.constant();
     let tracked mut desk = desk;
@@ -1163,6 +1164,7 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
         turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), stays(stay.0, stay.1, rounds.constant()), stay.0.value().go,
     ensures moored(*final(eyes)),
 {
+    hide(proof::history::history);
     let ghost k = rounds.constant();
     let tracked (mut ticket, inner) = stay;
     let tracked mut guest = None;

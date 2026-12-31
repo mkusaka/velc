@@ -1,4 +1,4 @@
-# 0108: Check all fields of the saved UTF-8 continuation state
+# 0110: Check all fields of the saved UTF-8 continuation state
 
 **2026-12-31 · Adopted**
 

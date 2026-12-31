@@ -599,7 +599,7 @@ crate_words = {
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
     "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
-    "velc-base/src/arch/fp.rs": {"unsafe": 16, "asm!": 16},  # one instruction each
+    "velc-base/src/arch/fp.rs": {"unsafe": 17, "asm!": 17},  # includes the fused residual (FP1)
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block

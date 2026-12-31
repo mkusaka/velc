@@ -95,7 +95,7 @@ for filename, blob in RAW.items():
     if sha256(blob).hexdigest() != GRAPH['SOURCES'][filename]:
         raise SystemExit(f'source drift: {filename}')
 gamma = RAW['gamma/src/standalone.rs']
-if sha256(gamma).hexdigest() != '0d06c6dec5a923788043a1985794c461a0af9cd0541a030af4f011f8994b1da6':
+if sha256(gamma).hexdigest() != '3fb81264c4bf307cda94f11c15154e9ec091d7b9964e5d5ff88fa9d917222d64':
     raise SystemExit('review the ideal Lanczos formula after gamma source drift')
 GAMMA = gamma.decode()
 

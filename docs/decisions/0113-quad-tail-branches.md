@@ -1,4 +1,6 @@
-# Check the four naked binary128 forwarders
+# 0113: Check the four naked binary128 forwarders
+
+**2026-12-31 · Adopted**
 
 **Decision.** Use the existing ELF reader and a one-instruction decoder
 for AArch64 `B`. Validate the archive's `R_AARCH64_JUMP26` provider and
