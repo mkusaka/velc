@@ -177,6 +177,7 @@ case $scope in
         ;;
     fnmatch-special)
         wrong fnmatch_kind_body 'Some((kind, j))' "Some((b'=', j))" '#[prusti_contracts::ensures(match result {'
+        wrong fnmatch_open_body "Some(&b'[')" "Some(&b'(')" '#[prusti_contracts::ensures(match result {'
         ;;
     regex-digit)
         wrong regex_digit_body 'n <= 255' 'n < 255' '#[prusti_contracts::ensures(match result { Some(n)'
