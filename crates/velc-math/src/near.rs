@@ -84,7 +84,10 @@ fn exp_path64(b:u64)->(r:u8)
        if b>>63!=0 {return 1;}
        if b>0x40862e42fefa39ef {return 2;}
     }
-    if h<0x3c900000 {3} else if h<=0x3fd62e42 {4} else if h<0x3ff0a2b2 {5} else {6}
+    #[cfg(target_arch = "x86_64")]
+    { if h<0x3c900000 {3} else if h>=0x3ff0a2b2 {6} else if h<=0x3fd62e42 {4} else {5} }
+    #[cfg(target_arch = "aarch64")]
+    { if h<0x3c900000 {3} else if h<=0x3fd62e42 {4} else if h<0x3ff0a2b2 {5} else {6} }
 }
 #[inline(always)]
 fn exp_path32(b:u32)->(r:u8)
