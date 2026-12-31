@@ -26,4 +26,6 @@ its stronger result in the Arm fragment is not a premise of the proof. The
 proof controls weaken either endpoint, require the immediate predecessor
 instead of a sequence, or forget to record the release. No new external body
 is needed; the RMW contracts gain the suffix effect. The code-generation
-passes do not execute any operation on these receipts.
+passes do not execute any operation on these receipts. Keep weak CAS
+monomorphic: the trial's signed type parameter lost its only inference site
+after erasure, so neither native Kani runner could compile the value harness.

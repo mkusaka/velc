@@ -16,9 +16,9 @@
 //! them: the mutex, the barrier, the condition and the count of `vm.rs`. Who ties words
 //! together with the operations here has to exclude that pair: `docs/weak-memory.md`.
 //!
-//! Swap and strong CAS attach the caller's staged right to a release write,
-//! and give an acquire a receipt for the exact write it reads (`view.rs`).
-//! This uses direct release/acquire synchronization, not an order across words.
+//! Swap and successful CAS can attach a staged right to a release write.
+//! An acquire receives a receipt for the write it reads, and a separate
+//! receipt for its RMW suffix (`view.rs`). Neither orders different words.
 #![allow(dead_code)]
 use core::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use vstd::prelude::*;
@@ -59,8 +59,8 @@ macro_rules! word {
             #[verifier::external_body]
             #[verifier::atomic]
             #[inline(always)]
-            pub fn exchange_weak $(<$param>)?(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
-                #[cfg(verus_keep_ghost)] Tracked(transfer): Tracked<&mut Transfer<$resource>>) -> (r: Result<$value, $value>)
+            pub fn exchange_weak(a: &$atomic, from: $value, to: $value, order: Ordering, Tracked(p): Tracked<&mut Permission>,
+                #[cfg(verus_keep_ghost)] Tracked(transfer): Tracked<&mut Transfer<super::super::Storage>>) -> (r: Result<$value, $value>)
                 requires old(p).id() == id(a),
                 ensures
                     final(p).id() == old(p).id(),
