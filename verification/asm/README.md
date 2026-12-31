@@ -7,6 +7,25 @@ For a work run without the full release verification, request
 `bash tools/lab/run.sh x86_64 asm` or `bash tools/lab/run.sh aarch64 asm`.
 The work task builds its own library; x86-64 work builds are rustc-only.
 
+The shared ELF reader requires ET_DYN and executable file-backed mapping for
+linked code, and ET_REL inside an archive. Its relocation table is closed.
+Widths come from the [AMD64 psABI relocation table](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/e1ce098331da5dbd66e1ffc74162380bcc213236/x86-64-ABI/object-files.tex)
+(32-bit fields and 64-bit ELF words) and [AAELF64](https://github.com/ARM-software/abi-aa/blob/2025Q1/aaelf64/aaelf64.rst#relocations)
+(one instruction word or the specified data size, including eight bytes for
+`GOTREL64`). For GNU ld, `elf_x86_64_convert_load_reloc` in
+[binutils 2.44](https://gnu.googlesource.com/binutils-gdb/+/refs/tags/binutils-2_44/bfd/elf64-x86-64.c)
+can change the opcode of a plain GOTPCREL MOV to LEA at `r_offset-2`.
+GOTPCREL and GOTPCRELX have a write envelope of `[-2,4)`; the
+REX_GOTPCRELX form includes its prefix at `[-3,4)`. Arm's admitted instruction
+relocations do not span multiple words in
+[binutils 2.42](https://gnu.googlesource.com/binutils-gdb/+/refs/tags/binutils-2_42/bfd/elfnn-aarch64.c).
+Unlisted types, reserved numbers and symbol-sized writes are refused. This
+includes unneeded x86-64 TLS relaxations such as TLSGD, TLSLD, GOTTPOFF and
+GOTPC32_TLSDESC; linkers can rewrite beyond their nominal displacement
+(e.g. the TLS relaxation routines in [LLD 18.1.8](https://github.com/llvm/llvm-project/blob/llvmorg-18.1.8/lld/ELF/Arch/X86_64.cpp)).
+For a DSO the build must supply relocation sections that correspond to the
+loader's relocation tables; the reader does not establish that correspondence.
+
 ## Source inventory
 
 ```sh
@@ -637,8 +656,10 @@ both SDK surfaces on AArch64. The archive checks the sole index for each
 entry, the six `__isoc99_*scanf` variadic aliases and the v-entry, and the
 single relocation each entry uses. The linked check ties the public exports
 and aliases to their executable spans and checks the actual call targets.
-Only the checked call displacement is canonicalized before hashing the
-entire entry. There are six distinct bodies on x86-64, four on AArch64.
+Only the checked linked call displacement is canonicalized before hashing
+an entire entry; the archive's relocation field is already canonical.
+This checks the ELF export table, not dynamic-loader symbol lookup.
+There are six distinct bodies on x86-64, four on AArch64.
 
 The musl 1.2.6 references are C, not handwritten instructions: the named
 wrappers in `src/stdio/`, the four variadic entries in `src/legacy/err.c`,
@@ -665,24 +686,26 @@ are not part of this check.
 For arbitrary argument registers and representable caller stacks, the
 straight-line queries compare each reachable GP and vector-save slot with
 its ABI register, and compare the initial offsets, first overflow pointer
-and cursor argument with the ABI. One field is excepted: the x86-64 narrow
-scans store 304 as the initial FP offset, which is not the value that the
-SysV `va_start` prescribes. The check pins it as an unused field: their
-helper takes only pointers and does not read it. The SysV entry stack is 8 mod 16 and the
-first overflow word follows its return address; AAPCS64 starts aligned and
+and cursor argument with the ABI. The x86-64 narrow scans' FP field (304)
+is not the SysV `va_start` offset and their pointer-only helper does not
+read it. The model compares it independently as an implementation literal,
+and the hash also pins it. The SysV entry stack is 8 mod 16 and the
+first overflow word follows the return address. AAPCS64 starts aligned and
 uses the incoming SP for overflow. The only adapter writes are within the
 216/88-byte x86-64 frame plus the call's return word, or the 240-byte Arm frame.
-On normal helper return the result register is intact, SP is balanced,
-and the caller's return PC and callee-saved registers are preserved (Arm
-explicitly spills and reloads x29/x30). x86-64 changes arithmetic flags,
-not DF; Arm's instructions preserve NZCV, but the helper may clobber it.
-The adapters themselves have no cancellation window. The helper must
-respect its ABI and leave the caller's save/return slots intact.
+The SMT frame queries check the restoration of SP and, on Arm, the saved
+x29/x30 pair. By the decoded instruction whitelist, a normal return also
+leaves the result and other callee-saved registers intact. x86-64 changes
+arithmetic flags, not DF; Arm's instructions preserve NZCV, but the helper
+may clobber it. The adapters introduce no deferred cancellation point.
+The helper must respect its ABI and leave the caller's save/return slots intact.
 
-Wrong initial GP offset, saved register, stack pointer for overflow,
-cursor argument register, and frame allocation/alignment must each give SAT
-for the corresponding template and fail SHA-256. Archive index, dynamic
-export and each linked call-displacement controls must also be refused.
+The entry premise alone must be SAT for every template. The wrong initial
+GP offset, GP or vector spill, overflow pointer, cursor argument register,
+call alignment and narrow implementation literal must each separately violate
+its named clause (SAT) and fail SHA-256. A duplicate archive index, weak archive call reference,
+moved export, moved variadic alias and each redirected linked call must
+also be refused.
 
 ## Standalone clone trampoline
 
@@ -803,6 +826,49 @@ of the scratch argument registers, signal blocking, ownership, the input
 mapping ranges, and effects of the system calls themselves are premises.
 Wrong branch displacements and unmap number must give SAT and fail the byte
 pin; moving the actual private-entry symbol gives SAT with bytes unchanged.
+
+## Timer callback stack handoff
+
+`timer_context.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the two
+emitted tails containing `callback::begin` in the timer owner and cleanup
+in `crates/velc-postimer/src/callback.rs`. Musl 1.2.6's
+`src/time/timer_create.c:start` saves a `jmp_buf` with `setjmp` and
+`cleanup_fromsig` calls `longjmp` after renewing thread state. There is no
+handwritten timer assembly there. The shared effect is resuming the same
+owner on an earlier stack; musl resumes inside its signal loop with the
+saved nonvolatile context, while velc makes a fresh call to `serve`.
+
+| Transition | x86-64 | AArch64 |
+|---|---|---|
+| First entry | `lea` addresses the saved-SP slot at RSP+16; `mov` passes RSP as the timer; `mov` stores RSP; `call` enters `serve` | Two `add`s address the timer at SP+8 and its SP slot using X11 (the timer); `mov`/`str` save SP; `bl` enters `serve` |
+| Restart | `lea` addresses the slot in RBX's timer; `mov` passes that timer; `mov` reloads RSP; `call` enters `serve` | `add` addresses the slot in X19's timer; `mov` passes that timer; `ldr`/`mov` reload SP; `bl` enters `serve` |
+| Unexpected return | two `ud2` instructions | two `brk #1` instructions |
+
+The two x86-64 tails are 20 and 19 bytes; the Arm tails are 28 bytes each.
+Their calls must reach the named, sized `serve` function in both artifacts;
+only verified call displacements are canonicalized before SHA-256. The
+queries range over all representable aligned owner frames and prior stack
+word images. Together the store and load give the same SP for both calls;
+the timer argument is unchanged. The only data write is the one saved-SP
+word inside the owner frame, plus each x86-64 call's return word immediately
+below its pre-call RSP. There is no return to the relinquished cleanup frame.
+The tails leave the non-stack callee-saved registers and flags alone; BL
+sets LR for the new call. Neither tail introduces a deferred cancellation
+point. The thread entry and renewal establish deferred mode, not the byte model.
+
+The cutpoint assumes the emitted Rust prologues have established the owner
+frame (40 bytes on x86-64, 64 on Arm), X11 on Arm's first entry holds the
+timer, and RBX/X19 on restart holds the same live timer after renewal. The
+saved word survives until restart, and the owner stack has space for `serve`.
+On restart, the old `serve`, exit and cleanup frames are abandoned below
+that owner frame. The caller must ensure no surviving access to those
+frames and no skipped required cleanup. The Rust cancellation protocol,
+timer lifetime, renewal and `serve` are not modeled. Wrong save/reload slots
+and a bad stack switch must be SAT and fail SHA-256. Each bad linked call,
+an ET_REL interpreter substitute and an eight-byte archive relocation
+straddling the first byte of the tail must be refused. Controls also check
+GOTREL64 and a reserved Arm relocation, and refuse x86-64 TLSGD at the same
+preceding relocation site rather than treating it as a four-byte write.
 
 ## Linked interpreter entry
 
@@ -970,6 +1036,52 @@ base, so subtracting that word gives a thread-pointer-relative result.
 A wrong static offset, warm data offset or cold reload offset must give SAT
 in its own query and UNSAT in the other two. The check also rejects the
 corresponding changed artifact hashes and a wrong linked helper call.
+
+## Thread errno address and identity syscalls
+
+`tls_identity.py ARCH ARCHIVE INTERPRETER --z3 Z3` checks the complete
+public `__errno_location`, `getpid`, `getppid`, `getuid`, `geteuid`, `getgid`
+and `getegid` in each native split archive and interpreter. The archive
+index and ELF export address must select the exact pinned, relocation-free
+function. This does not check dynamic-loader symbol lookup.
+
+`__errno_location` compares with the `errno_pointer` contract's executable
+address calculation: the current thread record plus 52. Musl 1.2.6
+`src/errno/__errno_location.c` computes its own `struct pthread` field;
+its corresponding `arch/*/pthread_arch.h` supplies the same `fs:0` load
+or `mrs ...,tpidr_el0`. Velc does the following:
+
+| CPU | Instructions in order | Thread record premise |
+|---|---|---|
+| x86-64 | `mov rax,fs:[0]`; `add rax,52`; `ret` | FS:0 is initialized and contains the current record pointer |
+| AArch64 | `mrs x8,tpidr_el0`; `sub x0,x8,2588`; `ret` | The current record starts 2640 bytes below TPIDR_EL0 |
+
+The query quantifies over all thread pointer and memory words and checks
+both the segment-relative byte address of the x86-64 load and the returned
+64-bit pointer arithmetic. It does not prove the thread pointer premises,
+allocation, provenance, or the erased `own_errno` right. The routines
+make no data writes; x86-64 `add` changes arithmetic flags, not DF, and
+Arm `sub` does not change NZCV.
+
+The six identity wrappers in musl `src/unistd/` and `arch/*/syscall_arch.h`
+load the same native syscall numbers and issue `syscall` or `svc 0` with no
+operation arguments. Velc's x86-64 bodies first load EAX, then clear EDI,
+ESI, EDX and R10D with XOR; the PID pair also clears R8D and R9D. In contrast,
+musl's no-argument gate need not clear these registers. On Arm, velc clears
+X0, loads W8, then clears X1–X5; musl's gate has only the number operand.
+Each emitted body ends with the kernel entry followed by `ret`. The query
+checks the syscall number and the emitted zero-operand slots for arbitrary
+incoming register values. Kernel result semantics are assumed; the decoded
+return leaves the low 32 result bits for C. The kernel's ignored extra
+registers are not inputs to these operations.
+
+No body changes a callee-saved register, writes its frame, or introduces
+a cancellation point. x86-64 `ret` consumes the original return slot,
+`xor` changes arithmetic flags, and `syscall` can clobber RCX/R11. Arm SP
+and X30 stay unchanged in user code and its instructions preserve NZCV.
+Wrong TLS offsets, each wrong syscall number, and omitted operand zeros
+must give SAT. The changed bytes, a duplicate archive index and a moved
+public export are refused independently.
 
 ## Cancellable syscall assembly gate
 

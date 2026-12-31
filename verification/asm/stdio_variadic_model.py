@@ -113,7 +113,7 @@ def arm(code):
     return -pre, release, stores, ap, arg, (fp, lr)
 
 
-def query(arch, code, named, narrow):
+def query(arch, code, named, narrow, clause=None):
     x = arch == 'x86_64'
     alloc, release, stores, ap, arg, restore = x86(code, narrow) if x else arm(code)
     frame = f'(bvsub sp {bv(alloc)})'
@@ -121,16 +121,19 @@ def query(arch, code, named, narrow):
     vals = {(p, n): v for p, n, v in stores}
     failures = []
 
-    def check(actual, expected):
-        failures.append(f'(distinct {actual} {expected})')
+    def fails(reason, expression):
+        failures.append((reason, expression))
 
-    def value(at, width, expected):
+    def check(reason, actual, expected):
+        fails(reason, f'(distinct {actual} {expected})')
+
+    def value(reason, at, width, expected):
         got = vals.get((at, width), f'absent{width}')
         if isinstance(got, tuple):
             got = addr(got[1])
         elif isinstance(got, int):
             got = bv(got % (1 << (8*width)), width*8)
-        check(got, expected)
+        check(reason, got, expected)
 
     def number(at, width):
         v = vals.get((at, width), None)
@@ -142,50 +145,54 @@ def query(arch, code, named, narrow):
         require(isinstance(v, tuple))
         return v[1]
 
-    check(addr(release), 'sp')
-    check(f'((_ extract 3 0) {frame})', '#x0')
-    check(bv(arg), bv(X86_ARGS[named] if x else named))
-    check(bv(ap % 8), bv(0))
+    check('restore', addr(release), 'sp')
+    check('call alignment', f'((_ extract 3 0) {frame})', '#x0')
+    check('cursor argument', bv(arg), bv(X86_ARGS[named] if x else named))
+    check('cursor alignment', bv(ap % 8), bv(0))
     if x:
-        gp, vf, base = number(ap, 4), number(ap+4, 4), pointer(ap+16)
-        value(ap+8, 8, '(bvadd sp (_ bv8 64))')
-        check(bv(gp), bv(named*8))
-        # 304 is not an ABI offset: narrow scans save no FP registers and their
-        # helper does not read this field, so its shipped value is only pinned.
-        check(bv(vf), bv(304 if narrow else 48))
+        gp, base = number(ap, 4), pointer(ap+16)
+        value('overflow pointer', ap+8, 8, '(bvadd sp (_ bv8 64))')
+        check('GP offset', bv(gp), bv(named*8))
         spills = [(-8, 8, 'call-return'), *stores]
         for i, r in enumerate(X86_ARGS[named:]):
-            value(base+gp+8*i, 8, f'r{r}')
-        if not narrow:
+            value('GP spill', base+gp+8*i, 8, f'r{r}')
+        vf = number(ap+4, 4)
+        # Narrow scanf ignores this implementation literal; it is not a SysV offset.
+        if narrow:
+            check('implementation FP literal', bv(vf), bv(304))
+        else:
+            check('FP offset', bv(vf), bv(48))
             for i in range(8):
-                value(base+vf+16*i, 16, f'v{i}')
+                value('vector spill', base+vf+16*i, 16, f'v{i}')
     else:
-        value(ap, 8, 'sp')
+        value('overflow pointer', ap, 8, 'sp')
         gtop, vtop, gp, vf = pointer(ap+8), pointer(ap+16), number(ap+24, 4), number(ap+28, 4)
-        check(bv(gp), bv((named-8)*8))
-        check(bv(vf), bv(-128))
+        check('GP offset', bv(gp), bv((named-8)*8))
+        check('FP offset', bv(vf), bv(-128))
         for i, r in enumerate(range(named, 8)):
-            value(gtop+gp+8*i, 8, f'r{r}')
+            value('GP spill', gtop+gp+8*i, 8, f'r{r}')
         for i in range(8):
-            value(vtop+vf+16*i, 16, f'v{i}')
+            value('vector spill', vtop+vf+16*i, 16, f'v{i}')
         spills = stores
-        value(0, 8, 'r29')
-        value(8, 8, 'r30')
-        check(bv(restore[0]), bv(29))
-        check(bv(restore[1]), bv(30))
+        value('restore', 0, 8, 'r29')
+        value('restore', 8, 8, 'r30')
+        check('restore', bv(restore[0]), bv(29))
+        check('restore', bv(restore[1]), bv(30))
 
     # Include CALL's pushed word, but not the incoming return slot above the frame.
     extent = (96 if narrow else 224) if x else 240
     # Once each relative interval lies in [-extent, 0], sp >= extent
     # makes translation to physical addresses nonwrapping and order-preserving.
     for at, width, _ in stores:
-        failures.append(str(not 0 <= at < at+width <= alloc).lower())
+        fails('frame', str(not 0 <= at < at+width <= alloc).lower())
     for at, width, _ in spills:
-        failures.append(str(not -extent <= at-alloc < at+width-alloc <= 0).lower())
-        check(bv(at % width), bv(0))
+        fails('frame', str(not -extent <= at-alloc < at+width-alloc <= 0).lower())
+        check('frame', bv(at % width), bv(0))
     ordered = sorted(spills, key=lambda store: store[0])
     for (at, w, _), (nxt, _, _) in zip(ordered, ordered[1:]):
-        failures.append(str(at+w > nxt).lower())
+        fails('frame', str(at+w > nxt).lower())
+    checks = [expr for reason, expr in failures if clause is None or reason == clause]
+    require(clause == 'entry' or checks)
     decls = [(f'r{r}', 64) for r in range(32)] + [(f'v{v}', 128) for v in range(8)]
     decls += [('sp', 64), ('absent8', 64), ('absent16', 128)]
     return '\n'.join(('(set-logic QF_BV)',
@@ -193,4 +200,4 @@ def query(arch, code, named, narrow):
         f'(assert (= ((_ extract 3 0) sp) {"#x8" if x else "#x0"}))',
         f'(assert (bvuge sp {bv(extent)}))',
         *(['(assert (bvugt (bvadd sp (_ bv8 64)) sp))'] if x else []),
-        f'(assert (or {" ".join(failures)}))', '(check-sat)'))
+        *([f'(assert (or {" ".join(checks)}))'] if checks else []), '(check-sat)'))

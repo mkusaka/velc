@@ -109,8 +109,10 @@ substitute for current proofs.
   holder of the lock reaches it is trusted.
 * The search of `execvp`, `ttyname_r`, `confstr`, `wmemset` and the walk of `sendmsg`
   over control messages are proved for every input and size: each store is in the
-  buffer, and each path that goes to the kernel ends in it. The argument lists of
-  `execl` and its kin come from assembly and are not proved, only their copy.
+  buffer, and each path that goes to the kernel ends in it. The [machine-code
+  check](asm/README.md#variadic-execl-execle-and-execlp-entry-adapters) checks
+  the assembly handoff to the `execl` family helper on both CPUs; it does not
+  check the raw sentinel scan that supplies the arguments to the verified copy.
 * `strftime` and `wcsftime` are proved from the C entry on, for every format, every
   value in `struct tm` and every text of a locale: no element outside the size
   given is written, there is a zero in it unless the size is zero or `wcsftime`

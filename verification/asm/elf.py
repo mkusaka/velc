@@ -13,15 +13,62 @@ SEGMENT = "<IIQQQQQQ"
 SYMBOL = "<IBBHQQ"
 
 
-def function(image, machine, name, *, labels=(), span=None, public=False):
+# Half-open write intervals relative to r_offset; see the psABI and linker
+# sources in README.md. Do not infer a width for an unlisted relocation.
+RELOCATION_WRITES = {
+    MACHINE['x86_64']: {
+        0: (0, 0),  # NONE
+        1: (0, 8),  # 64
+        2: (0, 4),  # PC32
+        4: (0, 4),  # PLT32
+        6: (0, 8),  # GLOB_DAT
+        8: (0, 8),  # RELATIVE
+        9: (-2, 4),  # GOTPCREL: GNU ld can change MOV to LEA at r_offset-2
+        41: (-2, 4),  # GOTPCRELX (also used in CRT objects)
+        42: (-3, 4),  # REX_GOTPCRELX (also used in CRT objects)
+    },
+    MACHINE['aarch64']: {
+        0: (0, 0),  # NONE
+        257: (0, 8),  # ABS64
+        261: (0, 4),  # PREL32
+        275: (0, 4),  # ADR_PREL_PG_HI21
+        277: (0, 4),  # ADD_ABS_LO12_NC
+        278: (0, 4),  # LDST8_ABS_LO12_NC
+        280: (0, 4),  # CONDBR19
+        282: (0, 4),  # JUMP26
+        283: (0, 4),  # CALL26
+        285: (0, 4),  # LDST32_ABS_LO12_NC
+        286: (0, 4),  # LDST64_ABS_LO12_NC
+        299: (0, 4),  # LDST128_ABS_LO12_NC
+        307: (0, 8),  # GOTREL64
+        311: (0, 4),  # ADR_GOT_PAGE
+        312: (0, 4),  # LD64_GOT_LO12_NC
+        1025: (0, 8),  # GLOB_DAT
+        1026: (0, 8),  # JUMP_SLOT
+        1027: (0, 8),  # RELATIVE
+    },
+}
+
+
+def relocation_overlaps(machine, start, end, at, kind):
+    try:
+        lo, hi = RELOCATION_WRITES[machine][kind]
+    except KeyError:
+        raise ValueError(f'unsupported relocation write range: machine {machine}, type {kind}') from None
+    return lo < hi and at+lo < end and start < at+hi
+
+
+def function(image, machine, name, *, labels=(), span=None, public=False, relocatable=False):
     def take(at, size):
         if not 0 <= at <= at + size <= len(image):
             raise ValueError("ELF range outside file")
         return image[at:at + size]
 
     ident, kind, arch, _, _, phoff, start, _, _, phsize, phnum, stride, count, _ = struct.unpack_from(HEADER, image)
-    if ident[:7] != b"\x7fELF\x02\x01\x01" or kind not in (1, 3) or arch != machine or stride != 64:
-        raise ValueError("expected ELF64 relocatable object or DSO of the requested architecture")
+    if kind != (1 if relocatable else 3):
+        raise ValueError('expected ELF ET_REL archive member' if relocatable else 'expected ELF ET_DYN interpreter')
+    if ident[:7] != b"\x7fELF\x02\x01\x01" or arch != machine or stride != 64:
+        raise ValueError("expected ELF64 of the requested architecture")
     sections = list(struct.iter_unpack(SECTION, take(start, count * stride)))
     segments = []
     if kind == 3:
@@ -75,7 +122,8 @@ def function(image, machine, name, *, labels=(), span=None, public=False):
             if h[1] == 19:
                 raise ValueError("packed relocations are not supported")
             fmt = "<QQq" if h[1] == 4 else "<QQ"
-            if any(value - 15 <= row[0] < value + size for row in struct.iter_unpack(fmt, take(*h[4:6]))):
+            if any(relocation_overlaps(arch, value, end, row[0], row[1] & 0xffffffff)
+                   for row in struct.iter_unpack(fmt, take(*h[4:6]))):
                 raise ValueError("relocation in or near the checked function")
         points = []
         for label in labels:
@@ -153,7 +201,7 @@ def locate(image, arch, symbol, *, span=None, public=False):
     ar = image.startswith(b"!<arch>\n")
     files, index = members(image, with_offsets=True) if ar else ([("ELF", image, 0)], None)
     hits = [(label, origin + at, code, va) for label, body, origin in files if name + b"\0" in body
-            for at, code, va, _ in function(body, MACHINE[arch], name, span=span, public=public)]
+            for at, code, va, _ in function(body, MACHINE[arch], name, span=span, public=public, relocatable=ar)]
     if len(hits) != 1:
         raise ValueError(f"{symbol}: expected one definition, found {len(hits)}")
     label, at, code, va = hits[0]
@@ -228,19 +276,24 @@ def layout_controls():
                     + struct.pack(SECTION, 0, 2, 0, 0, symbols_at, len(symbols), 2, 1, 8, 24))
         return (head + load).ljust(text_at, b"\0") + text + strings + symbols + sections
 
+    def get(image, kind):
+        (_, body, _, _), = function(image, MACHINE[arm], name.encode(), relocatable=(kind == 1))
+        return body
+
     for kind in (1, 3):
-        if locate(fixture(kind), arm, name)[2] != code:
+        if get(fixture(kind), kind) != code:
             raise ValueError("ELF layout control lost its positive case")
-    for image, reason in (
-        (fixture(1, skip=1), "misaligned AArch64 instruction range"),
-        (fixture(1, alignment=1), "misaligned AArch64 instruction range"),
-        (fixture(3, skip=1), "misaligned AArch64 instruction range"),
-        (fixture(3, perms=4), "DSO function is not in an executable file-backed PT_LOAD"),
-        (fixture(3, file_trim=1), "DSO function is not in an executable file-backed PT_LOAD"),
-        (fixture(3, file_delta=1), "DSO section and PT_LOAD file offsets disagree"),
+    for image, kind, reason in (
+        (fixture(1), 3, 'expected ELF ET_DYN interpreter'),
+        (fixture(1, skip=1), 1, "misaligned AArch64 instruction range"),
+        (fixture(1, alignment=1), 1, "misaligned AArch64 instruction range"),
+        (fixture(3, skip=1), 3, "misaligned AArch64 instruction range"),
+        (fixture(3, perms=4), 3, "DSO function is not in an executable file-backed PT_LOAD"),
+        (fixture(3, file_trim=1), 3, "DSO function is not in an executable file-backed PT_LOAD"),
+        (fixture(3, file_delta=1), 3, "DSO section and PT_LOAD file offsets disagree"),
     ):
         try:
-            locate(image, arm, name)
+            get(image, kind)
         except ValueError as error:
             if str(error) != reason:
                 raise
