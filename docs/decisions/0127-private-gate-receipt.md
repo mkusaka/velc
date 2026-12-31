@@ -29,8 +29,8 @@ with an empty list at its first write is still the promise of the caller (C1).
 
 The wrong versions open the list with an older receipt, put it at the write
 before the release, set it aside only after the release, and weaken either
-order. In the exit of the gate the history of the lock is hidden: without that,
-the version with the older write used up the solver limit before it was refused.
+order. In the exit of the gate the history of the lock is hidden: without that, in
+an earlier draft, the version with the older write used up the solver limit first.
 See [0118](0118-mutant-margin-option.md).
 
 This does not cover the words of the waiters
