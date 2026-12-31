@@ -1,4 +1,6 @@
-# Check TLS spills as disjoint intervals
+# 0058: Check TLS spills as disjoint intervals
+
+**2026-12-31 · Adopted**
 
 The interpreter's dynamic TLS resolver must preserve registers across a
 helper call even though that call uses an ordinary C ABI. Its frame contains
