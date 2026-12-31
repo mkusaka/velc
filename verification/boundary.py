@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
     "crates/velc-wctype/src/standalone.rs": "wctype wctrans __wctype_l __wctrans_l",
-    "crates/velc-c/src/stdlib.rs": "getsubopt rand_r",
+    "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
     "crates/velc-avl/src/standalone.rs": "tsearch",
@@ -104,6 +104,8 @@ RLIMITS = {
 # safety and their contracts are proved; verification/liveness has models of
 # when some of them end.
 ENDLESS = {
+    # Weak compare-exchange can fail while another draw or reseed changes the word.
+    "crates/velc-os/src/rng.rs": "rand",
     # The kernel or another thread ends the operations.
     "crates/velc-aio/src/list.rs": "wait",
     # A signal can interrupt every read.

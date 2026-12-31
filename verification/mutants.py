@@ -1894,6 +1894,7 @@ ROWS = [
     ("wctype", "fnlocale.rs", "special", "== b']' { return Some((k, j)); }", "== b'[' { return Some((k, j)); }"),
     ("wctype", "fnlocale.rs", "set_end", "i == 1 && kind == b':'", "i == 1 && kind == b'.'"),
     ("wctype", "fnlocale.rs", "set_end", "} else {\n            i += 1;\n        }", "} else {\n            i += 0;\n        }"),
+    ("velc-c", "stdlib.rs", "rand", "rng::rand(velc_lock::threads::MODE.threaded())", "!rng::rand(velc_lock::threads::MODE.threaded())"),
     ("velc-c", "stdlib.rs", "getsubopt", "Tracked(out), Ghost(n), Tracked(bytes)", "Tracked(out), Ghost(n + 1), Tracked(bytes)"),
     ("velc-misc", "subopt.rs", "match_key", "b.char_at(m)==61", "b.char_at(m)==44"),
     ("velc-misc", "subopt.rs", "getsubopt", "if found {", "if !found {"),

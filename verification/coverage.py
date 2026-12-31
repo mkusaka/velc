@@ -174,7 +174,7 @@ def main():
                            ("velc_thread_sync_extra", "pthread_spin_unlock"), ("velc_thread_meta", "pthread_getcpuclockid"),
                            ("velc_thread_meta::reference_disposition", "pthread_setconcurrency"),
                            ("velc_aio", "aio_error"), ("velc_aio", "aio_return"),
-                           ("velc_mb::multibyte::locale_ext", "localeconv"),
+                           ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
                            ("velc_stdio::streams::stdio_ext", "__fsetlocking"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
