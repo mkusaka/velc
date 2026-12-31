@@ -15,6 +15,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
+import alloc_bits
 import alloc_handles
 import bounded
 import owners
@@ -155,6 +156,7 @@ ROWS = {
         "unsafe{strerror(*__errno_location())}", "unsafe{let _=strerror(*__errno_location());core::ptr::null()}"),
     **owners.ROWS,
     **alloc_handles.ROWS,
+    **alloc_bits.ROWS,
 }
 # Only the ISA-specific assembly callees are modeled. A change to a whole
 # routine (including operand constraints) requires review of its model.
@@ -196,6 +198,7 @@ SPEC_HELPERS = {
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     **owners.HELPERS,
     **alloc_handles.HELPERS,
+    **alloc_bits.HELPERS,
 }
 SUITES = {"core": ("velc-base", "velc-mem"), "stdio": ("velc-stdio",),
           "owners": ("velc-search", "velc-alloc", "velc-lock")}
@@ -206,11 +209,13 @@ def source(root, unit, module):
     return root / "crates" / unit / "src" / f"{module}.rs"
 
 
-def declaration(text, leaf, x86):
-    cfg = '#[cfg(target_arch = "x86_64")]\n' if x86 else ""
-    pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
-               rf" *[^\n]*\bfn {leaf}\b(?:(?!\b(?:requires|ensures)\b)[^{{])*"
-               r"(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
+def declaration(text, row):
+    unit, _, leaf = row
+    cfg = '#[cfg(target_arch = "x86_64")]\n' if unit == "velc-mem" else ""
+    attribute = "" if row in alloc_bits.ROWS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    qualifier = r'(?:pub(?:\([^()]+\))?|const|unsafe|extern "C")'
+    pattern = (rf"(?ms)^{re.escape(cfg)}( *){attribute} *(?:{qualifier} +)*fn {leaf}\b"
+               r"(?:(?!\b(?:requires|ensures)\b)[^{])*(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
     matches = list(re.finditer(pattern, text))
     return matches[0] if len(matches) == 1 else None
 
@@ -270,8 +275,8 @@ def compare():
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
-        x86 = unit == "velc-mem"
-        original = declaration(text, leaf, x86)
+        row = (unit, module, leaf)
+        original = declaration(text, row)
         if sum(unit in units for units in SUITES.values()) != 1:
             raise SystemExit(f"{unit}: expected exactly one suite")
         if not original or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
@@ -283,7 +288,7 @@ def compare():
         else:
             start = original.end() - 1
             changed = text[:start] + f"\n{original[1]}    ensures false,\n{original[1]}" + text[start:]
-        found = declaration(changed, leaf, x86)
+        found = declaration(changed, row)
         if found is not None and (found[2] or "") == expected:
             raise SystemExit(f"{unit}/{module}::{leaf}: contract drift control was accepted")
     if source(bounded.ROOT, *AT_NULL[:2]).read_text().count(AT_NULL_READ) != 1:
@@ -314,7 +319,7 @@ def run(row, control, kani, vstd, out):
     copied.write_text(instrument(unit, module, trial.read_text()))
     data = file.read_text()
     if control:
-        start = declaration(data, leaf, unit == "velc-mem").end() - 1
+        start = declaration(data, row).end() - 1
         body = bounded.closed(data, start)
         data = data[:start] + body.replace(old, bad) + data[start + len(body):]
     file.write_text(data + f'\n#[cfg(kani)]\n#[path = "../../../verification/bounded/trusted/{trial.name}"]\nmod trusted;\n')
@@ -335,6 +340,11 @@ def run(row, control, kani, vstd, out):
                         '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = f"memory::{module}"
+    elif row in alloc_bits.ROWS:
+        root = place / "allocator.rs"
+        root.write_text(f'#![no_std]\n#[path = "{file.relative_to(place).as_posix()}"]\nmod pool_logic;\n'
+                        '#[path = "crates/velc-alloc/src/plan.rs"]\nmod plan;\n')
+        bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
     elif unit in STANDALONE:
         below = {name.replace("-", "_"): out / "below" / name for name in STANDALONE[unit]}
         bounded.package(place, place.name, source(place, unit, "standalone"), below, vstd, "[workspace]\n")
@@ -398,11 +408,11 @@ def main():
     cli.add_argument("--vstd", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
-    cli.add_argument("--suite", choices=SUITES, default="core")
+    cli.add_argument("--suite", choices=(*SUITES, "alloc-bits"), default="core")
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
-    print(f"Matched {len(ROWS)} trusted body rows; all requires/ensures drift controls refused", flush=True)
+    print(f"Matched {len(ROWS)} body rows; all requires/ensures drift controls refused", flush=True)
     if args.contracts_only:
         return 0
     if not all((args.kani, args.vstd, args.out)):
@@ -417,8 +427,11 @@ def main():
         if args.suite == "stdio":
             bounded.package(lock, "velc_lock", source(bounded.ROOT, "velc-lock", "lib"), {"velc_base": base}, vstd)
     with ThreadPoolExecutor(args.jobs) as pool:
-        rows = [row for row in ROWS if row != CSTR and row[0] in SUITES[args.suite]
-                and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
+        if args.suite == "alloc-bits":
+            rows = list(alloc_bits.ROWS)
+        else:
+            rows = [row for row in ROWS if row not in alloc_bits.ROWS and row != CSTR and row[0] in SUITES[args.suite]
+                    and (row[0] != "velc-mem" or platform.machine() == "x86_64")]
         checks = [pool.submit(run, row, control, kani, vstd, out) for control in ("", "wrong") for row in rows]
         checks += [pool.submit(run, row, "clobber", kani, vstd, out) for row in rows if row in CLOBBER]
         if args.suite == "core":
