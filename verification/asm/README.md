@@ -2,7 +2,7 @@
 
 CI runs `check.sh` on the output of its existing builds: the split archives
 and native interpreter DSOs on both targets, plus the hosted x86-64 DSO for
-`strlen`, `memset`, and `memcmp`. The script also runs the controls. It does not produce an object.
+the emitted memory functions checked below. The script also runs the controls. It does not produce an object.
 For a work run without the full release verification, request
 `bash tools/lab/run.sh x86_64 asm` or `bash tools/lab/run.sh aarch64 asm`.
 The work task builds its own library; x86-64 work builds are rustc-only.
@@ -190,6 +190,72 @@ and 50 TZCNT sites (TZCNT includes the legacy BSF encodings). A nearby-preload
 scan flagged only `memcmp` as a zero-source candidate. The `strlen` model
 above independently excludes zero at its scan. The diagnostic did not
 establish zero-source reachability or exclusion for the other functions.
+
+## Emitted AArch64 `memcmp`
+
+```sh
+python3 verification/asm/memcmp_arm.py "$SDK/lib/libc.a" "$SDK/lib/libc.so" --z3 "$VERUS/z3"
+```
+
+Checks all 1116 emitted bytes from the archive and interpreter against the
+portable unsigned first-byte difference used by `comparing` in
+`crates/velc-mem/src/lib.rs`. For any two stable, readable, non-wrapping
+ranges (possibly overlapping), return zero when equal or subtract the
+first different pair as unsigned bytes. Checks the public index/export
+and full byte pin. There is no stack frame, call, store, callee-saved
+register change or cancellation window; comparison flags are scratch.
+
+The bit-vector lift proves that the loaded 16/64-byte masks mark exactly
+matching bytes, and that the 128-byte XOR/OR/UMAXP test is zero exactly
+when the entire block matches. Separate index lemmas connect RBIT/CLZ
+and its scalar sentinel to the first set byte, nibble or bit. The routing
+model uses an arbitrary first mismatch offset, or length for equality.
+It checks the bounds and corresponding offsets of each load, preserves
+that offset through head/tail and loop paths, and verifies each terminal
+zero or unsigned subtraction. Its four loop cutpoints advance strictly
+or go to a narrower scan; it does not unroll lengths to a finite bound.
+Ordinary little-endian AArch64 memory and stable observed bytes are
+premises; the mask proofs start from arbitrary successfully loaded values.
+
+Wrong SHRN/AND/OR and wrong branch, load address and cursor stride give
+SAT and fail the artifact hash. A wrong scalar sentinel gives SAT in its
+lemma. Separate metadata-only controls fail the public entry checks.
+
+## Emitted x86-64 `memcpy`
+
+```sh
+python3 verification/asm/memcpy_x86.py target --z3 "$VERUS_DIR/z3"
+```
+
+Checks disjoint copy in `libvelc.a`, `libc.so`, and `libvelc.so` across
+all four profiles, against the `velc-mem` contract. The destination is
+exclusively writable, the source stable, both ranges non-wrapping in
+ordinary memory, and DF is clear on entry (SysV). For any length and bit
+patterns under those premises, the destination gets every byte at the
+same offset, the return is the original destination, and no copy-path
+access exceeds either range. `REP MOVSB` is modeled as the forward copy
+of exactly the decoded RCX count, including its pointer and count updates.
+
+The decoder covers the disjoint paths of the 2041/2057/1320-byte bodies
+(252/253/215 visited instructions). The entry proof excludes the backward
+branch for disjoint ranges. Entry and universal 128-byte loop-step queries
+establish an already copied prefix, advances and bounds; they are not a
+finite-length unroll. The archive index and dynamic export must select the
+pinned bodies. For dispatched variants the two cache references and two
+cold calls must resolve to the same checked dispatch targets as `memcmp`
+before hashing. The hash covers the full body, including overlap paths not
+checked semantically. Neither the detector nor dynamic hash lookup is modeled.
+
+The dispatched body saves RBX/R14/R15 in three slots, maintains 16-byte
+call alignment and restores the saved registers before RET; the SSE2 body
+needs no frame. Only the destination, spill slots and cold call return slot
+are written by the checked body. The detector can write its cache and own
+frame and must satisfy the feature and ABI assumptions used for `memcmp`.
+Arithmetic flags and SIMD temporaries are caller-clobbered. There is no
+cancellation point. A wrong store displacement, REP count, and loop stride
+each give SAT and fail the pin. Metadata-only controls alter the public
+index or export; another control independently redirects each linked
+displacement.
 
 ## Emitted AArch64 `memcpy`
 
