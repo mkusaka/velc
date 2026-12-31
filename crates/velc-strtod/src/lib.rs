@@ -304,6 +304,7 @@ fn divide_digit(rest:u64,word:u64,d:u64)->(r:(u64,u64))
     let r=t%d;
     proof {
         vstd::arithmetic::div_mod::lemma_fundamental_div_mod(t as int,d as int);
+        vstd::arithmetic::mul::lemma_mul_is_commutative(d as int,q as int);
         assert(q<=u32::MAX) by(nonlinear_arith) requires
             t as int==(q as int)*d+r, (t as int)<(d as int)*0x1_0000_0000int,d>0,r>=0;
     }
@@ -1762,6 +1763,7 @@ fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize
             prepend_word(top,low);
             prepend_word(empty,d);
             assert(av==(d as int)*q+r && bv==d);
+            vstd::arithmetic::mul::lemma_mul_is_commutative(bv,q as int);
             vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(av,bv,q as int,r as int);
         }
         a[0]=r;
