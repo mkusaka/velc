@@ -254,3 +254,18 @@ def catalog():
         make('pthread_spin_destroy', dest + write('word', 'AtomicU32::new(0)'),
              'pthread_spin_destroy(word_ptr)', undest)]))
     yield 'termios', None, '', '', calls([('grantpt', '0')])
+
+    # Replace replay-only witnesses with actual calls to the reference dispositions.
+    null, mut = 'core::ptr::null()', 'core::ptr::null_mut()'
+    yield 'net', 'crates/velc-net_unit/src/ether.rs', 'ether', '', calls([
+        ('ether_hostton', f'{null}, {mut}'), ('ether_line', f'{null}, {mut}, {mut}'),
+        ('ether_ntohost', f'{mut}, {null}')])
+    yield 'accounts', 'crates/velc-accounts/src/reference_empty.rs', 'reference_empty', '', calls([
+        (n, '') for n in ('gethostid', 'lckpwdf', 'ulckpwdf')])
+    yield 'thread_meta', 'crates/velc-thread_meta/src/reference_disposition.rs', 'reference_disposition', '', calls([
+        ('pthread_getconcurrency', ''), ('pthread_mutex_getprioceiling', f'{null}, {mut}'),
+        ('pthread_mutex_setprioceiling', f'{mut}, 0, {mut}')])
+    yield 'velc_c', 'crates/velc-c/src/pthread.rs', 'pthread', '', dict([
+        make('pthread_rwlock_destroy', '', f'unsafe {{ pthread_rwlock_destroy({mut}) }}')])
+    yield 'netdb', 'crates/velc-netdb/src/res_state.rs', 'res_state', '', calls([('res_init', '')])
+    yield 'sem', None, '', '', calls([('sem_destroy', mut)])
