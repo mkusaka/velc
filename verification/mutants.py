@@ -2219,6 +2219,8 @@ ROWS = [
     ("velc-base", "clock.rs", "nanos_from_micros", "us && us < 1_000_000", "us && us <= 1_000_000"),
     ("velc-base", "clock.rs", "nanos_from_micros", "Some(us * 1000)", "Some(us * 1024)"),
     ("velc-base", "vdso.rs", "get", "image.size - at < n", "image.size - at + 1 < n"),
+    ("velc-base", "vdso.rs", "get", "at > image.size - n", "at.saturating_sub(1) > image.size - n"),
+    ("velc-base", "vdso.rs", "get", "at > image.size - n", "at >= image.size - n"),
     ("velc-base", "vdso.rs", "same", "image.size - at <= text.len()", "image.size - at < text.len()"),
     ("velc-base", "vdso.rs", "find", "offset != 0 || size > usize::MAX - base", "offset != 0"),
     ("posix", "checks.rs", "rename_plan", "if flags==0{264}", "if flags!=0{264}"),

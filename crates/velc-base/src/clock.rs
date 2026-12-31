@@ -34,8 +34,10 @@ const CLOCK_REALTIME: i32 = 0;
 #[inline(always)]
 pub unsafe fn raw(clock: i32, out: *mut Timespec) -> usize {
     // Some vDSOs answer an error for a clock that the system call supports.
-    if let Some(r @ (0 | -22)) = vdso::clock_gettime(clock, out) {
-        return r as usize;
+    match vdso::clock_gettime(clock, out) {
+        Some(0) => return 0,
+        Some(-22) => return EINVAL.wrapping_neg(),
+        _ => {}
     }
     let to = out as usize;
     // SAFETY: the caller's contract.
