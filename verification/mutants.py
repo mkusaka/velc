@@ -1806,6 +1806,7 @@ ROWS = [
 }"""),
     ("dirfd", "scan.rs", "collect", "Ghost(n as int)", "Ghost(n + 8)"),
     ("dirfd", "checks.rs", "record", "|| cursor % 8 != 0 ", ""),
+    ("timezone", "standalone.rs", "copy_zone_bytes", "if dst[n]!=byte", "if dst[n]<byte"),
     ("timezone", "standalone.rs", "unchanged", "if new==0 {return i>0;}", ""),
     ("timezone", "tzif.rs", "upper_bound", "if e<=t {", "if e<t {"),
     ("timezone", "tzif.rs", "historical_wall_band", "if t-ty.east<time_at", "if t-ty.east<=time_at"),
