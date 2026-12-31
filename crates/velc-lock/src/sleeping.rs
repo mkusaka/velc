@@ -123,8 +123,8 @@ fn queue(a: &AtomicI32, Tracked(inv): Tracked<&Signed>, Tracked(share): Tracked<
     requires of_signed(a, inv), signed_has(share, inv, nothing()), call.id() == inv.constant().lock.calls,
     ensures r@.0.id() == share.id(), signed_has(r@.0, inv, owner()), ready(r@.1, inv),
 {
-    let tracked mut mine = share;
     hide(proof::history::history);
+    let tracked mut mine = share;
     let tracked mut call = Some(call);
     let mut spins = SPINS;
     while spins != 0
