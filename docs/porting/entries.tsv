@@ -1413,11 +1413,11 @@ erf	x86_64	erf	code	-	velc_erf::tail64
 erfc	aarch64	erf	code	-	exp velc_erf::near64::COEFFICIENTS
 erfc	x86_64	erf	code	-	velc_erf::tail64
 erfcf	aarch64	erf	code	-	velc_erf::tail32
-erfcf	x86_64	erf	code	-	expf
+erfcf	x86_64	erf	code	-	velc_erf::tail32
 erfcl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow erfc
 erfcl	x86_64	erf	code	-	expl fabsl
 erff	aarch64	erf	code	-	velc_erf::tail32
-erff	x86_64	erf	code	-	expf
+erff	x86_64	erf	code	-	velc_erf::tail32
 erfl	aarch64	quad	code	-	<velc_quad::soft::Q>::narrow erf
 erfl	x86_64	erf	code	-	expl fabsl velc_erf::erf80_key
 err	aarch64	stdio	code	-	verr
