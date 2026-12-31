@@ -388,9 +388,10 @@ with the buffer first.
 | I30 | Open premise of `caller::filled`: every byte must already be initialized before `slice::from_raw_parts_mut::<u8>` makes the slice. Its `asm!` block is a comment and initializes nothing. The Rust Reference's [rules for inline assembly](https://doc.rust-lang.org/reference/inline-assembly.html#rules-for-inline-assembly) require the compiler to treat the block as opaque, not to assume a write took place. The allocation must stay live and exclusive for the lifetime of the loan. This is not a C/POSIX obligation: a writable resolver answer (`query.rs:255`) need not be initialized, and fresh gettext catalogue storage from `malloc` (`gettext.rs:302`) is not initialized by the allocator contract. | `filled` in `crates/velc-base/src/caller.rs`; resolver, mount-entry lines (`velc-mntent`), gettext catalogues and random state (`velc-random`) | Miri cannot execute the assembly. With the same no-write runtime effect staged as a no-op, recursive validation rejects the one-byte uninitialized slice. |
 
 For I16, `strcspn`, `strpbrk`, `strsep`, `strtok_r` and `strtok` use the keyed
-scan for a one-byte reject set on both targets. musl 1.2.6 uses an aligned
-word scan via `__strchrnul` for the same case. Accept sets and multi-byte
-reject sets do not take this path.
+scan for a one-byte reject set on both targets, and x86-64 also uses it for
+an empty reject set. The x86-64 path calls the hidden `__strchrnul`, where
+musl 1.2.6 also uses an aligned word scan. Accept sets and multi-byte reject
+sets do not take this path.
 
 Tests named `threads/`, `stdio/`, `regex/`, `gaps/` and `dynamic/` are in the directories of
 `tests/aarch64` with these names. `run.py` there runs them with musl and with

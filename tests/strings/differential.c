@@ -173,7 +173,11 @@ static void exercise(void) {
     CHECK(candidate.cspn(s,set)==1024,c,count);
     CHECK(!candidate.pbrk(s,set),c,count);
   }
-  if(checks-before!=2*255*5) fail("missing guarded set cases");
+  char *subject=at(a,1026,1), *empty=at(b,1,1);
+  memset(subject,'x',1025);subject[1025]=*empty=0;
+  CHECK(candidate.cspn(subject,empty)==1025,1025,0);
+  CHECK(!candidate.pbrk(subject,empty),1025,0);
+  if(checks-before!=2*255*5+2) fail("missing guarded set cases");
   for (size_t i=0;i<45000;i++) {
     size_t n=i<520?i%65:next()%1024, m=i%5?next()%384:n;
     char *s=at(a,n+1,(unsigned)i), *t=at(b,m+1,(unsigned)i^1);

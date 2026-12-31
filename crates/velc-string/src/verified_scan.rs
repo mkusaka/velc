@@ -669,7 +669,7 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
 
 // Keep the scalar accept and general-set scans out of the one-byte dispatch.
 #[cfg_attr(target_arch = "x86_64", inline(never))]
-#[cfg_attr(target_arch = "aarch64", inline(always))]
+#[cfg_attr(target_arch = "aarch64", inline(always), allow(clippy::unnecessary_cast))]
 pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
     requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
@@ -678,27 +678,39 @@ pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
     if cfg!(target_arch = "x86_64") {
         proof { within(values, usize::MAX, 0); }
         let c = unsafe { observe(set, 0, Tracked(mw), Ghost(values)) };
-        if c != 0 {
+        let small = if c == 0 { true } else {
             proof {
                 assert(nonnul_prefix(values, 1));
                 within(values, usize::MAX, 1);
             }
-            if unsafe { observe(set, 1, Tracked(mw), Ghost(values)) } == 0 {
-                let r = unsafe { skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view)) };
-                proof {
-                    assert(view.len() <= isize::MAX);
-                    assert(set_end(values, 1));
-                    assert forall |b: u8| #[trigger] includes(values, 1, b) == (b == c) by {
-                        if includes(values, 1, b) {
-                            let j = choose |j: int| 0 <= j < 1 && #[trigger] values[j] == b;
-                            assert(j == 0);
-                        }
-                        if b == c { assert(values[0] == b); }
-                    }
-                    assert(span_result(view, values, false, r));
-                }
-                return r;
+            (unsafe { observe(set, 1, Tracked(mw), Ghost(values)) }) == 0
+        };
+        if small {
+            // Like musl, use the hidden entry rather than a second copy of the block scan.
+            let at = unsafe { super::strchrnul(s as *const core::ffi::c_char, c as core::ffi::c_int,
+                Tracked(mv), Ghost(view)) };
+            let ghost hit = choose |hit: Option<usize>| #[trigger] first_match(view, c, true, hit) &&
+                selected(s as *mut u8, ByPointer { ptr: at as *mut u8, found: Ghost(hit) });
+            proof {
+                mv.place_of();
+                crate::caller::layouts();
+                assert(hit.is_some());
+                assert((at as usize) as int == (s as usize) as int + hit.unwrap());
             }
+            let r = (at as usize) - (s as usize);
+            proof {
+                let end = if c == 0 { 0int } else { 1int };
+                assert(set_end(values, end));
+                assert forall |b: u8| #[trigger] includes(values, end, b) == (c != 0 && b == c) by {
+                    if includes(values, end, b) {
+                        let j = choose |j: int| 0 <= j < end && #[trigger] values[j] == b;
+                        assert(j == 0);
+                    }
+                    if c != 0 && b == c { assert(values[0] == b); }
+                }
+                assert(span_result(view, values, false, r));
+            }
+            return r;
         }
     }
     unsafe { scan_set(s, set, false, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values)) }

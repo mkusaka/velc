@@ -129,6 +129,7 @@ unsafe extern "C" fn strchr(s: *const c_char, c: c_int, Tracked(m): Tracked<&Ext
 
 /// # Safety
 /// Source points to a readable nul-terminated string.
+#[cfg_attr(target_arch = "x86_64", inline(never))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__strchrnul"))]
