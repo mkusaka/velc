@@ -373,10 +373,49 @@ impl Lock {
     }
 }
 
+verus! {
+
 pub struct Guard<'a> {
     lock: &'a Lock,
     key: ManuallyDrop<Key>,
 }
+
+impl Lock {
+    /// A guard whose key can briefly lend its slot to checked code.
+    #[inline(always)]
+    pub fn checked_guard(&self) -> (r: Guard<'_>)
+        ensures r.guard_word() == self, r.guard_key().opens(self), r.guard_key().slot_ready(),
+    {
+        Guard::pack(self, self.acquire())
+    }
+}
+
+impl<'a> Guard<'a> {
+    #[inline(always)]
+    pub closed spec fn guard_word(self) -> &'a Lock { self.lock }
+    #[inline(always)]
+    pub uninterp spec fn guard_key(self) -> Key;
+
+    #[verifier::external_body]
+    #[inline(always)]
+    fn pack(lock: &'a Lock, key: Key) -> (r: Self)
+        ensures r.guard_word() == lock, r.guard_key() == key,
+    {
+        Self { lock, key: ManuallyDrop::new(key) }
+    }
+
+    #[verifier::external_body]
+    #[inline(always)]
+    pub fn borrow_guard_key(&mut self) -> (r: &mut Key)
+        ensures *r == old(self).guard_key(), *final(r) == final(self).guard_key(),
+            final(self).guard_word() == old(self).guard_word(),
+    {
+        &mut self.key
+    }
+}
+
+}
+
 impl Drop for Guard<'_> {
     #[inline(always)]
     fn drop(&mut self) {

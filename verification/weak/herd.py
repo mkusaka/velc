@@ -12,7 +12,8 @@ import shutil
 import subprocess
 import tempfile
 
-from litmus import BUFFERED, HANDED, KNOWN, LITMUS, ORDER, SLEPT, K, Program, R, START, X
+from litmus import (BUFFERED, HANDED, KNOWN, LAST_OWNER_ORDERS, LITMUS, LOCK_READS_FROM,
+                    ORDER, SLEPT, K, Program, R, START, X, lock_handoff)
 
 
 class A64:
@@ -101,6 +102,13 @@ def not_ordered(program):
 def cases():
     for name, threads, reads, verdicts in LITMUS:
         yield name, Program(*threads), [reads], verdicts[2]
+    for release, acquire, stale in LAST_OWNER_ORDERS:
+        program = lock_handoff(release, acquire)
+        prefix = f"last owner {release}/{acquire}"
+        yield f"{prefix}, newest", program, [{**LOCK_READS_FROM, 6: 3}], True
+        yield f"{prefix}, older", program, [{**LOCK_READS_FROM, 6: 0}], stale
+        if not stale:
+            yield f"{prefix}, initial", program, [{**LOCK_READS_FROM, 6: START}], False
     for name, threads, verdicts in ORDER:
         program = Program(*threads)
         yield name, program, not_ordered(program), verdicts[2]
