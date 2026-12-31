@@ -901,24 +901,26 @@ fn convert80_compact(
     Some((r, e, a.end, f))
 }
 
+// Only the hexadecimal path needs a coefficient here; the decimal workspace rereads the span.
 #[inline(never)]
-#[cold]
-fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
-    // Keep all 300 hex digits in one pass. Decimal needs only the span:
-    // its digits are read from the original input by the workspace.
-    let mut parsed = if MUSL_COMPAT {
+fn parse80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> Parsed<24> {
+    if MUSL_COMPAT {
         parse::<24, COMPAT_DEC, false>(bytes, strict)
     } else {
         parse::<24, DEC80, false>(bytes, strict)
-    };
+    }
+}
+
+#[inline(never)]
+#[cold]
+fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
+    let mut parsed = parse80_bounded(bytes, strict);
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,
         Err(done) => return done,
     };
-    // Carry the radix past the x87 control-word read so the decimal limb path folds away.
-    let hex = a.hex;
-    let (r, e, f) = if hex {
-        numeric80(hex, a, rounding())
+    let (r, e, f) = if a.hex {
+        numeric80(true, a, rounding())
     } else if a.digits == 0 {
         (Result80::from_parts(0, 0, a.negative), 0, 0)
     } else {
