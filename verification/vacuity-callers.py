@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / 'tools/aarch64'), str(ROOT / 'tools')]
 import build  # noqa: E402
 import crates  # noqa: E402
-from vacuity_caller_fixtures import gaps  # noqa: E402
+from vacuity_caller_fixtures import gaps, scalars  # noqa: E402
 
 PIN = 'fb5279106582f89d3b3124a4650f55c31780443c'
 CASES = {
@@ -117,7 +117,8 @@ def audit(work, unit, source, module, layout, entries, opts, verus, out):
     prefix = module + '::' if module else ''
     expected = [prefix + 'vacuity_' + n.lstrip('_') for n in entries]
     body = ''.join(good for good, _ in entries.values())
-    check(work, source, verus, opts, prelude + body + '}\n', 'vacuity_*', out / f'{unit}-witnesses',
+    tag = f'{unit}-{source.stem}'
+    check(work, source, verus, opts, prelude + body + '}\n', 'vacuity_*', out / f'{tag}-witnesses',
           module=module, expected=expected)
     for name, (_, bad) in entries.items():
         if bad:
@@ -127,8 +128,11 @@ def audit(work, unit, source, module, layout, entries, opts, verus, out):
 
     def refuse(n):
         decl, = re.finditer(rf'(?m)^\s*(?:pub\s+)?(?:unsafe\s+)?extern "C" fn {re.escape(n)}\(', text)
-        body_start = text.index('\n{', decl.end())
-        spec = re.search(r'(?m)^[ \t]+ensures\b', text[decl.end():body_start])
+        tail = decl.end()
+        same_line = text[tail:text.index('\n', tail)]
+        spec = re.search(r'\bensures\b', same_line)
+        if not spec:
+            spec = re.search(r'(?m)^[ \t]+ensures\b', text[tail:text.index('\n{', tail)])
         if not spec:
             raise ValueError(f'no explicit ensures for {n}')
         post = decl.end() + spec.end()
@@ -138,7 +142,7 @@ def audit(work, unit, source, module, layout, entries, opts, verus, out):
 
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(refuse, entries))
-    print(f'{unit}: {len(entries)} witnesses and false postconditions refused; '
+    print(f'{tag}: {len(entries)} witnesses and false postconditions refused; '
           f'{sum(bool(bad) for _, bad in entries.values())} wrong callers refused', flush=True)
 
 
@@ -146,14 +150,16 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--verus', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--gaps', action='store_true', help='check additional tracked and scalar callers instead of NUL strings')
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument('--gaps', action='store_true', help='check tracked caller-state gaps instead of NUL strings')
+    modes.add_argument('--scalar', action='store_true', help='check simple value witnesses instead of NUL strings')
     args = p.parse_args()
     arch = platform.machine()
     if platform.system() != 'Linux' or arch not in ('x86_64', 'aarch64'):
         raise SystemExit('native Linux required')
     verus, out = args.verus.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    groups = list(gaps(arch) if args.gaps else string_groups())
+    groups = list(gaps(arch) if args.gaps else scalars() if args.scalar else string_groups())
     wanted = {name: unit for unit, _, _, _, funcs in groups for name in funcs}
     with (ROOT / 'docs/porting/proof-map.tsv').open() as f:
         seen = {r['function']: r['unit'] for r in csv.DictReader(f, delimiter='\t') if r['arch'] == arch
@@ -183,7 +189,7 @@ def main():
                 print(f'{unit}: {e}', file=sys.stderr, flush=True)
                 failed.append(unit)
         below.imports('verus')
-    print(f'{len(groups)-len(failed)}/{len(groups)} units audited (inventory: {len(wanted)} bodies) '
+    print(f'{len(groups)-len(failed)}/{len(groups)} groups audited (inventory: {len(wanted)} bodies) '
           f'in {time.monotonic()-started:.1f}s')
     return bool(failed)
 

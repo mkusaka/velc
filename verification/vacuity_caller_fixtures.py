@@ -79,9 +79,10 @@ def gaps(arch):
            'global layout VacuityBarrierMemory is size == 32, align == 8;\n'
            'global layout AtomicU32 is size == 4, align == 4;', dict(entries))
 
-    tid, untid = cell('tid', 'AtomicI32', 4, 8, 48, 320, backing='Thread')
+    tid, untid = cell('tid', 'AtomicI32', 4, 8, 48, 320, backing='VacuityThreadMemory')
     out, unout = cell('out', 'i32', 4, 4)
-    yield ('thread_meta', None, '', 'global layout Thread is size == 320, align == 8;\n'
+    yield ('thread_meta', None, '', '#[repr(C)]\nstruct VacuityThreadMemory { _words: [u64; 40] }\n'
+           'global layout VacuityThreadMemory is size == 320, align == 8;\n'
            'global layout AtomicI32 is size == 4, align == 4;\n'
            'global layout i32 is size == 4, align == 4;', dict([make('pthread_getcpuclockid', tid + out +
            write('tid', 'AtomicI32::new(1)'),
@@ -117,3 +118,26 @@ def gaps(arch):
         yield 'core', 'crates/velc-string/src/width.rs', 'strings::wide::column_width', '', dict([
             make('wcswidth', '', 'unsafe { wcswidth(core::ptr::null(), 0, Tracked(None), Ghost(Seq::empty())) }', '',
                  'unsafe { wcswidth(core::ptr::null(), 1, Tracked(None), Ghost(Seq::empty())) }')])
+
+
+def scalars():
+    def calls(names):
+        return dict(make(n, '', f'{n}({args})') for n, args in names)
+
+    yield 'core', 'crates/velc-integer/src/lib.rs', 'integer', '', calls([
+        (n, '3, 2' if n.endswith('div') else '5')
+        for n in ('abs', 'div', 'ffs', 'ffsl', 'ffsll', 'imaxabs', 'imaxdiv', 'labs', 'ldiv', 'llabs', 'lldiv')])
+    yield 'core', 'crates/velc-string/src/width.rs', 'strings::wide::column_width', '', calls([('wcwidth', '65')])
+    yield 'confquery', None, '', '', calls([('getpagesize', '')])
+    yield 'sysadmin', None, '', '', calls([('issetugid', '')])
+    yield 'thread_meta', 'crates/velc-thread_meta/src/reference_disposition.rs', 'reference_disposition', '', calls([
+        ('pthread_setconcurrency', '0')])
+    yield 'velc_c', 'crates/velc-c/src/signal.rs', 'signal', '', calls([
+        ('__libc_current_sigrtmin', ''), ('__libc_current_sigrtmax', '')])
+    yield 'velc_c', 'crates/velc-c/src/complex.rs', 'complex', '', calls([
+        (n, ('C32' if n.endswith('f') else 'C64') + ' { re: 1.0, im: 0.0 }')
+        for n in ('creal', 'crealf', 'cimag', 'cimagf')])
+    yield 'net', 'crates/velc-net_unit/src/ip.rs', 'ip', '', calls([
+        (n, '0x1234') for n in ('htonl', 'htons', 'ntohl', 'ntohs')])
+    yield 'net', 'crates/velc-net_unit/src/legacy.rs', 'legacy', '', calls([
+        ('inet_lnaof', '0x01020304'), ('inet_netof', '0x01020304'), ('inet_makeaddr', '1, 2')])
