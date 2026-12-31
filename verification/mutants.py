@@ -494,8 +494,9 @@ ROWS = [
 {
     let s;
     let tracked past;
+    let tracked mut receipt = ReleaseRead::empty();
     open_atomic_invariant!(inv => c => {
-        s = unsigned::recalled(a, Tracked(&c.word));
+        s = unsigned::recalled(a, Tracked(&c.word), #[cfg(verus_keep_ghost)] { velc_lock::word_transfer!(receipt) });
         proof { past = if s == 3 { recall(&c, inv.constant(), 3) } else { c.history.remember(0) }; }
     });
     (s, Tracked(past))
@@ -574,6 +575,25 @@ ROWS = [
     ("wait", "cond.rs", "choose_waiters", "            set_left(node, at, Tracked(&mut own));\n", ""),
     ("wait", "cond.rs", "choose_waiters", "                add_one(left, Tracked(&mut c.word), Tracked(eyes));\n", ""),
     ("wait", "cond.rs", "notify", "= if leaving {", "= if !leaving {"),
+    # The memory of a waiter: put at an older write, put aside only after the store that opens
+    # the door, and taken with the receipt of the first write.
+    ("wait", "cond.rs", "ring", "given.publish(&*eyes, c.word)", "given.publish(&*eyes, before.word)"),
+    ("wait", "cond.rs", "ring", """    let tracked given = Staged::stage(given, &*eyes);
+    let tracked mut open = None;
+    open_atomic_invariant!(inv => c => {
+        proof { share = on_use(&mut c, share, inv.constant(), part()); }
+        let ghost before = c;
+        store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
+        proof {
+            share = on_part(&mut c, share, inv.constant(), before, Some(given.publish(""", """    let tracked mut open = None;
+    open_atomic_invariant!(inv => c => {
+        proof { share = on_use(&mut c, share, inv.constant(), part()); }
+        let ghost before = c;
+        store_at(ready, 0, Release, Tracked(c.room.tracked_borrow()), Tracked(&mut c.word), Tracked(eyes));
+        proof {
+            let tracked given = Staged::stage(given, &*eyes);
+            share = on_part(&mut c, share, inv.constant(), before, Some(given.publish("""),
+    ("wait", "cond_state.rs", "on_open", "receipt.found()->0.index == 1", "receipt.found()->0.index == 0"),
     ("wait", "cond.rs", "ring", "store_at(ready, 0,", "store_at(ready, 1,"),
     # A waiter begins with an open door.
     ("wait", "standalone.rs", "const", "const SHUT: u32 = 1;", "const SHUT: u32 = 0;"),

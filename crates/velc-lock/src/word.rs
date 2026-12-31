@@ -31,7 +31,7 @@ macro_rules! word {
             use super::super::view::Transfer;
             #[cfg(verus_keep_ghost)]
             #[allow(unused_imports)]
-            use super::super::view::transferred;
+            use super::super::view::{ReleaseRead, recalls_at, transferred};
             verus! {
 
             #[inline(always)]
@@ -100,13 +100,16 @@ macro_rules! word {
 
             /// The same, as evidence that the word had the value, if no write without a
             /// release ever put it there. This load is an acquire, so the write that it
-            /// finds comes before it in every order of events.
+            /// finds comes before it in every order of events. The receipt says which one it is.
             #[verifier::external_body]
             #[verifier::atomic]
             #[inline(always)]
-            pub fn recalled(a: &$atomic, Tracked(p): Tracked<&Permission>) -> (r: $value)
+            pub fn recalled(a: &$atomic, Tracked(p): Tracked<&Permission>,
+                #[cfg(verus_keep_ghost)] Tracked(receipt): Tracked<&mut ReleaseRead>) -> (r: $value)
                 requires p.id() == id(a),
-                ensures !p.relaxed().contains(r as int) ==> p.past().contains(r as int),
+                ensures
+                    !p.relaxed().contains(r as int) ==> p.past().contains(r as int),
+                    recalls_at(*final(receipt), *p, r as int),
                 opens_invariants none
                 no_unwind
             {

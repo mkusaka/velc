@@ -293,8 +293,14 @@ The gate of a private condition passes on the list of waiters and the rights
 to their nodes in the same way. Its operations take `Eyes`, so the receipt
 is a part of what these say, and no argument was added. The owner puts the
 list aside before the release swap, and cannot get it back before an acquire
-has read that swap. The words of each waiter and the count of a signal are
-separate from this, and joining them to the gate still needs M8.
+has read that swap.
+
+The door of a waiter passes on its node in the same way, by a store and a
+load. The word has two writes at most: the first one closes the door and the
+other, a release, opens it. A load with an acquire that finds the door open
+therefore read that store. The count of a signal and the word that decides
+who a waiter belongs to have no such receipt, and joining any of these words
+to the gate still needs M8.
 
 The successive-release litmus in `verification/weak/litmus.py` enumerates the
 executions of one program (three threads, two words, seven operations) with

@@ -33,7 +33,8 @@ order. In the exit of the gate the history of the lock is hidden: without that,
 the version with the older write used up the solver limit before it was refused.
 See [0118](0118-mutant-margin-option.md).
 
-This does not cover the words of the waiters, the count of leaving waiters,
+This does not cover the words of the waiters
+([the door](pending-private-door-receipt.md)), the count of leaving waiters,
 their common order with the gate (M8), or the data of the program. The same
 receipt for the plain mutex was tried on an earlier base and is not part of
 this. Revisit the receipt if an operation is added that frees the gate without

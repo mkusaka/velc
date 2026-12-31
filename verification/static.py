@@ -539,7 +539,8 @@ LOCKS = (
     "sleeping::proof::shared::on_take sleeping::proof::shared::on_wake sleeping::proof::shared::open_lock "
     "sleeping::proof::shared::restock sleeping::proof::steps::step_is_sound sleeping::proof::told "
     "sleeping::proof::view::Transfer::prepare sleeping::proof::view::Transfer::open sleeping::proof::view::Transfer::sent_right "
-    "sleeping::proof::view::At::initial sleeping::proof::view::At::open_acquired "
+    "sleeping::proof::view::At::initial sleeping::proof::view::At::open_acquired sleeping::proof::view::At::open_recalled "
+    "sleeping::proof::view::ReleaseRead::empty "
     "sleeping::proof::view::Staged::stage sleeping::proof::view::Staged::publish "
     "sleeping::proof::word::signed::glance sleeping::proof::word::signed::observe "
     "sleeping::proof::word::unsigned::glance sleeping::proof::word::unsigned::observe sleeping::queue "
@@ -740,7 +741,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (163, ERRNO + " auxv::get auxv::find alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
                 ("velc-base", "x86_64"): (161, ERRNO + " auxv::get auxv::find alone::Raw::clone clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
-                ("velc-lock", "aarch64"): (88, LOCKS), ("velc-lock", "x86_64"): (88, LOCKS),
+                ("velc-lock", "aarch64"): (90, LOCKS), ("velc-lock", "x86_64"): (90, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),

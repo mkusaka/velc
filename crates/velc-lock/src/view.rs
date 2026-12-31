@@ -66,6 +66,40 @@ impl<R> At<R> {
     {
         self.right
     }
+
+    /// A load of the thread read this write with an acquire.
+    #[inline(always)]
+    pub proof fn open_recalled(tracked self, tracked receipt: ReleaseRead) -> (tracked out: R)
+        requires receipt.found() == Some(self.write()),
+        ensures out == self.right(),
+    {
+        self.right
+    }
+}
+
+/// The write that an acquiring load read, which need not be the last one. Like the
+/// receipt in a `Transfer` it stays with its thread.
+pub tracked struct ReleaseRead { ghost found: Option<Write>, ghost thread: PhantomData<*mut ()> }
+
+impl ReleaseRead {
+    #[inline(always)]
+    pub closed spec fn found(self) -> Option<Write> { self.found }
+
+    #[inline(always)]
+    pub proof fn empty() -> (tracked out: Self)
+        ensures out.found() is None,
+    {
+        Self { found: None, thread: PhantomData }
+    }
+}
+
+/// The load found `value`: at which write, if every write of it released.
+#[inline(always)]
+pub open spec fn recalls_at(receipt: ReleaseRead, p: Permission, value: int) -> bool {
+    if p.relaxed().contains(value) { receipt.found() is None }
+    else {
+        receipt.found() matches Some(w) && w.word == p.id() && 0 <= w.index < log(p).len() && log(p)[w.index] == value
+    }
 }
 
 /// A right that a thread put aside for its next release. It does not come back, so
