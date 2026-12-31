@@ -1,0 +1,22 @@
+// model slice.get(usize)
+
+const CAP: i64 = 4294967296;
+
+#[pure]
+#[prusti_contracts::requires(start <= end && end <= s.len())]
+#[prusti_contracts::ensures(0 <= result && result <= CAP)]
+fn magnitude(s: &[u8], start: usize, end: usize) -> i64 {
+    if start == end { return 0; }
+    let b = s[end-1];
+    let d = if b'0' <= b && b <= b'9' { (b-b'0') as i64 } else { 0 };
+    let prefix = magnitude(s, start, end-1);
+    if prefix > (CAP-d)/10 { CAP } else { 10*prefix+d }
+}
+
+#[prusti_contracts::ensures((result < 10) == (b'0' <= x && x <= b'9'))]
+#[prusti_contracts::ensures(result < 10 ==> result + 48 == x as u32)]
+// shipped digit
+
+#[prusti_contracts::requires(i < s.len())]
+#[prusti_contracts::ensures(result == s[i])]
+// shipped observed

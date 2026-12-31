@@ -1,12 +1,13 @@
 name: second-proof-stage
 on:
   push:
-    branches: ['work/pv-second-decoder', 'work/pv-second-readers-stage*', 'work/pv-second-lean-readers-stage*']
+    branches: ['work/pv-second-decoder', 'work/pv-second-readers-stage*', 'work/pv-second-lean-readers-stage*', 'work/pv-second-scanners-stage*']
     paths:
       - 'crates/velc-mb/src/**'
       - 'crates/velc-net_unit/src/wire*.rs'
       - 'crates/velc-regex/src/bounds.rs'
       - 'crates/velc-stdio/src/format_grammar.rs'
+      - 'crates/velc-stdio/src/wide_print.rs'
       - 'crates/velc-stdio/src/wide_scan.rs'
       - 'crates/velc-strtod/src/lib.rs'
       - 'crates/velc-fnmatch/src/lib.rs'
@@ -22,4 +23,11 @@ jobs:
   independent:
     uses: ./.github/workflows/second-proof.yml
     with:
-      scope: ${{ github.ref_name == 'work/pv-second-decoder' && 'decode' || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage') && 'lean-readers' || 'all' }}
+      scope: >-
+        ${{ github.ref_name == 'work/pv-second-decoder' && 'decode'
+        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-dns-sections') && 'lean-readers-dns-sections'
+        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage-mb-resume') && 'lean-readers-mb-resume'
+        || startsWith(github.ref_name, 'work/pv-second-lean-readers-stage') && 'lean-readers'
+        || startsWith(github.ref_name, 'work/pv-second-scanners-stage-sections') && 'section-readers'
+        || startsWith(github.ref_name, 'work/pv-second-scanners-stage') && 'scanner-readers'
+        || 'all' }}

@@ -674,7 +674,7 @@ fn scale_five<const W: usize>(a: &mut Big<W>, mut power: i64) {
 }
 
 #[inline(always)]
-fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
+fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80, i32, i32) {
     let negative = a.negative;
     if a.n.n == 0 {
         return (Result80::from_parts(0, 0, negative), 0, 0);
@@ -684,17 +684,17 @@ fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
         .scale
         .saturating_add(4 * a.digits as i64)
         .saturating_sub(32);
-    let early_under = if a.hex {
+    let early_under = if hex {
         hscale < i64::from(QMIN) - 128
     } else {
         dpos < i64::from(QMIN) - 128
     };
-    let early_over = if a.hex {
+    let early_over = if hex {
         hscale > i64::from(-QMIN)
     } else {
         dpos > i64::from(-QMIN / 2)
     };
-    if MUSL_COMPAT && a.hex {
+    if MUSL_COMPAT && hex {
         #[cfg(not(velc_fp_exact_ieee))]
         if a.hex_early && early_under && masked_hex80_x87_precision() {
             // The nonzero guard above precedes the lexical cutoff, as in
@@ -708,9 +708,9 @@ fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
             };
             return (out, 0, 0);
         }
-        return reference_hex(&a, mode, early_under, early_over);
+        return reference_hex(a, mode, early_under, early_over);
     }
-    if !a.hex
+    if !hex
         && (dpos > 4934
             || if MUSL_COMPAT {
                 early_under
@@ -726,7 +726,7 @@ fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
             false,
         );
     }
-    if a.hex {
+    if hex {
         let e = a.scale.saturating_add(i64::from(a.n.bits()) - 1);
         if e > i64::from(EMAX) || e < i64::from(QMIN - 2) {
             return far(
@@ -743,7 +743,7 @@ fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
         }
     }
     let mut d = Big::zero();
-    if !a.hex && a.scale > 0 {
+    if !hex && a.scale > 0 {
         let checked = if W >= 16 && W <= (i32::MAX as usize / 64) {
             compact_scale_numerator(&mut a.n.d, a.n.n, a.digits, a.scale)
         } else {
@@ -755,22 +755,22 @@ fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
             scale_five(&mut a.n, a.scale);
         }
     }
-    if !a.hex && W >= 16 && (-240..=240).contains(&a.scale) {
+    if !hex && W >= 16 && (-240..=240).contains(&a.scale) {
         d.n = compact_pow5(&mut d.d, a.scale);
     } else {
         d.append(1, 1);
-        if !a.hex && a.scale < 0 {
+        if !hex && a.scale < 0 {
             scale_five(&mut d, -a.scale);
         }
     }
 
     if MUSL_COMPAT {
-        return reference_dec(&a, &d, mode, early_over);
+        return reference_dec(a, &d, mode, early_over);
     }
     let floor = a.n.ratio_floor(&d);
     let e = floor + a.scale as i32;
     if e > EMAX {
-        return far(negative, true, mode, early_over, a.hex);
+        return far(negative, true, mode, early_over, hex);
     }
     let mut enc = e.max(EMIN);
     let quant = enc - 63;
@@ -792,10 +792,10 @@ fn numeric80<const W: usize>(mut a: Num<W>, mode: u32) -> (Result80, i32, i32) {
         enc += 1;
     }
     if enc > EMAX {
-        return far(negative, true, mode, early_over, a.hex);
+        return far(negative, true, mode, early_over, hex);
     }
     let exp = exponent80(q, enc);
-    let err = if exp == 0 && inexact && (!MUSL_COMPAT || !a.hex || q == 0) {
+    let err = if exp == 0 && inexact && (!MUSL_COMPAT || !hex || q == 0) {
         34
     } else {
         0
@@ -889,13 +889,16 @@ fn convert80_compact(
             }
         }
     }
-    let parsed = parse::<16, 100, true>(bytes, strict);
-    if let Parsed::Num(ref n) = parsed
-        && !compact_ok(n.hex, n.scale)
-    {
+    let mut parsed = parse::<16, 100, true>(bytes, strict);
+    let a = match number_or_special(&mut parsed) {
+        Ok(a) => a,
+        Err(done) => return Some(done),
+    };
+    if !compact_ok(a.hex, a.scale) {
         return None;
     }
-    Some(interpret(parsed))
+    let (r, e, f) = numeric80(a.hex, a, rounding());
+    Some((r, e, a.end, f))
 }
 
 #[inline(never)]
@@ -903,25 +906,29 @@ fn convert80_compact(
 fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
     // Keep all 300 hex digits in one pass. Decimal needs only the span:
     // its digits are read from the original input by the workspace.
-    let parsed = if MUSL_COMPAT {
+    let mut parsed = if MUSL_COMPAT {
         parse::<24, COMPAT_DEC, false>(bytes, strict)
     } else {
         parse::<24, DEC80, false>(bytes, strict)
     };
-    let a = match parsed {
-        Parsed::Num(n) if !n.hex => n,
-        other => return interpret(other),
+    let a = match number_or_special(&mut parsed) {
+        Ok(a) => a,
+        Err(done) => return done,
     };
-    let k = a.end;
-    if a.digits == 0 {
-        return (Result80::from_parts(0, 0, a.negative), 0, k, 0);
-    }
-    let (r, e, f) = decimal_bounded(bytes, a, rounding());
-    (r, e, k, f)
+    // Carry the radix past the x87 control-word read so the decimal limb path folds away.
+    let hex = a.hex;
+    let (r, e, f) = if hex {
+        numeric80(hex, a, rounding())
+    } else if a.digits == 0 {
+        (Result80::from_parts(0, 0, a.negative), 0, 0)
+    } else {
+        decimal_bounded(bytes, a, rounding())
+    };
+    (r, e, a.end, f)
 }
 
 #[inline(never)]
-fn decimal_bounded(bytes: &(impl Units + ?Sized), a: Num<24>, mode: u32) -> (Result80, i32, i32) {
+fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Result80, i32, i32) {
     let dpos = a.scale.saturating_add(a.digits as i64);
     let neg = a.negative;
     let low = if MUSL_COMPAT { -16573 } else { -4952 };
@@ -1150,16 +1157,14 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
 }
 
 #[inline(always)]
-fn interpret<const W: usize>(parsed: Parsed<W>) -> (Result80, i32, usize, i32) {
-    match parsed {
-        Parsed::Invalid(e) => (Result80::from_parts(0, 0, false), e, 0, 0),
-        Parsed::Inf(n, k) => (Result80::from_parts(J, 0x7fff, n), 0, k, 0),
-        Parsed::Nan(k) => (Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, k, 0),
-        Parsed::Num(a) => {
-            let k = a.end;
-            let (ret, e, flags) = numeric80(a, rounding());
-            (ret, e, k, flags)
-        }
+fn number_or_special<const W: usize>(
+    parsed: &mut Parsed<W>,
+) -> Result<&mut Num<W>, (Result80, i32, usize, i32)> {
+    match *parsed {
+        Parsed::Invalid(e) => Err((Result80::from_parts(0, 0, false), e, 0, 0)),
+        Parsed::Inf(n, k) => Err((Result80::from_parts(J, 0x7fff, n), 0, k, 0)),
+        Parsed::Nan(k) => Err((Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, k, 0)),
+        Parsed::Num(ref mut a) => Ok(a),
     }
 }
 

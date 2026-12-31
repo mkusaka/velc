@@ -157,6 +157,7 @@ fn give_back(a: &AtomicU32, Tracked(inv): Tracked<&Marked>, Tracked(held): Track
     requires of_unsigned(a, inv, marked(), 128), has(held.0, inv, owner()), holds_slot(held.1, inv),
     ensures r@.id() == held.0.id(), has(r@, inv, nothing()),
 {
+    hide(velc_lock::proof::history::history);
     let tracked (mut share, slot) = held;
     let tracked mut transfer = Transfer::<Storage>::prepare(Some(slot));
     let old;

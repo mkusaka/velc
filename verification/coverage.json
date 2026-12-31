@@ -4367,19 +4367,32 @@
   {
     "symbols": [
       "call_once",
-      "pthread_barrier_destroy",
       "pthread_once"
     ],
     "classification": "checked-logic",
     "anchors": [
       "thread_sync_extra::once_state",
-      "thread_sync_extra::barrier_route",
       "thread_sync_extra::begin_once",
       "thread_sync_extra::end_once"
     ],
-    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again. pthread_barrier_destroy uses the checked private/shared operation selection.",
-    "trust": "The call of the C function and its cleanup handler, the destruction path, a live object and the futex contracts of docs/assumptions.md.",
-    "remaining": "No end-to-end proof of barrier destruction or individual once-call return."
+    "property": "pthread_once: a call that returns has evidence that the function was done, and nobody begins it again.",
+    "trust": "The call of the C function and its cleanup handler, a live object and the futex contracts of docs/assumptions.md.",
+    "remaining": "No proof of individual once-call return."
+  },
+  {
+    "symbols": [
+      "pthread_barrier_destroy"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "thread_sync_extra::pthread_barrier_destroy",
+      "thread_sync_extra::barrier_route",
+      "thread_sync_extra::destroy_count",
+      "thread_sync_extra::park_leaving"
+    ],
+    "property": "P11 gives progress to the sole destroyer's successful leaving-count observation. The real leaving queue, last departure's wake obligation and zero observation are steps of the model. The private path has no further wait.",
+    "trust": "The sole valid destroyer supplies a live initialized barrier with no blocked participants, excludes new users and still needs its first zero observation. The runtime futex, mapping and memory premises and temporal fairness are in docs/assumptions.md.",
+    "remaining": "The observed zero may be older than the final drain. No proof of shared destroyer's VM-wait completion or memory reclamation."
   },
   {
     "symbols": [
@@ -4398,9 +4411,9 @@
       "thread_sync_extra::park_phase",
       "thread_sync_extra::wake_phase"
     ],
-    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9 and P10. Count one returns the serial result without these steps.",
-    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, and the weak fairness of P9 and P10 for phase progress.",
-    "remaining": "The phase result is not an individual return guarantee. No progress proof for the shared-entry or leaving futex waits, a missing or dead participant, or destruction."
+    "property": "The gate follows the lock model, and round registration, phase changes and round counts have safety proofs. On the registered, multi-party path, a full round publishes its phase and wakes all remaining phase-futex sleepers under P9 alone. Count one returns the serial result without these steps. P10 gives count drainage after publication.",
+    "trust": "One ghost state for all callers of a live initialized barrier, the futex and memory rules of docs/assumptions.md, P9 for phase progress and P10 for actual departures.",
+    "remaining": "The pthread_barrier_destroy row covers the modeled leaving queue and the destroyer's first successful zero observation under P11. No proof of general admission to a round, individual waiter return, shared-entry futex progress, or completion of the shared destroyer's VM wait."
   },
   {
     "symbols": [
@@ -7550,6 +7563,7 @@
     "anchors": [
       "strtod::float_parse::cut_words",
       "strtod::float_parse::hex_window",
+      "strtod::float_parse::hex_word",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::sign_exp",
       "strtod::float_parse::binary80::hex_shape",
@@ -7587,7 +7601,7 @@
       "strtod::float_parse::binary80::floor_dec80_image",
       "strtod::float_parse::lexer_first_nonzero"
     ],
-    "property": "Checked binary80 significand/exponent/sign, x86-64 hexadecimal two-word alignment and cut given the bit length, sticky-bit reduction at the supplied cut, staged input selection, radix-cell multiplication and bounded search arithmetic. The compact_ok, round_carry and exponent80 anchors apply to the separate exact IEEE build. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
+    "property": "Checked binary80 significand/exponent/sign, x86-64 hexadecimal digit append given a prefix below 2^60 and a digit below 16, two-word alignment and cut given the bit length, sticky-bit reduction at the supplied cut, staged input selection, radix-cell multiplication and bounded search arithmetic. The compact_ok, round_carry and exponent80 anchors apply to the separate exact IEEE build. Compact decimal compatibility ratio normalization derives the u64 quotient bound and exact staged quotient and residual cell for positive canonical operands with a spare denominator limb. Checked bounded reduced-precision admission isolates a normal, unclipped exponent/digit window and uses the same exact radix-cell reconstruction model. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64. The selected first retained nonzero lexical transition is checked locally; the raw generic loop remains outside this contract.",
     "trust": "Raw C input and endptr provenance, exact threshold stream refinement, capped-cell uncertainty policy, x87 ABI/assembly, and hardware fenv state are not proved.",
     "remaining": "The live compact signed-scale denominator construction establishes exact positive canonical 5^max(-scale,0) and at least a spare limb. Compact ASCII mantissa projection and bounded digit accumulation now prove exact value, zero or positive canonical limbs and capacity. The positive-scale admission checks that lexical width and proves exact bounded powers-of-five scaling, preserving the prior path when not admitted. The actual default finite compact plan composes projected lexical sign, mantissa, capped signed exponent and scale with both canonical operands and exact x87 staging quotient/cell. Compact operand assembly has exact checked signed binary80 images, quarter-cell encoding and bounded scale; native ABI offsets are compile-time asserted. For the admitted compact default path, reduced-PC lexical metadata prove first-nine-digit/last-nonzero cells, ordinary integer shortcut selection and exact base-1e9 quotient seed limbs. Native 24/53/64 rounding and flags are tested; hardware sequencing and compatibility outside compact remain unproved. Remaining: verify complete rounding, hardware x87 transport and flags, general large decimal workspace and across-policy behavior."
   },
@@ -8204,17 +8218,20 @@
     "remaining": "No independent kernel/accounting trace proof."
   },
   {
-    "symbols": [
-      "pathconf",
-      "fpathconf"
-    ],
+    "symbols": ["pathconf"],
     "classification": "checked-logic",
-    "anchors": [
-      "confquery::path_value"
-    ],
-    "property": "Verified exact pinned path/fd selector map, unsupported versus indefinite values.",
-    "trust": "Pinned musl constants and errno TLS write.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl."
+    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname.",
+    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+  },
+  {
+    "symbols": ["fpathconf"],
+    "classification": "checked-logic",
+    "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor.",
+    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
   },
   {
     "symbols": [
@@ -8222,13 +8239,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "confquery::confstr",
       "confquery::conf_kind",
       "confquery::conf_budget",
       "confquery::answer"
     ],
-    "property": "Selector and length; every store is in the part of the buffer that the length allows, with a zero at the end.",
-    "trust": "The C caller's buffer.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "Returns the full length including NUL for a supported selector or zero otherwise. Writes only within the selected output prefix, and calls no writer for zero length or an unsupported selector.",
+    "trust": "The caller's writable, exclusive output prefix when used; the existing room and thread errno bridges.",
+    "remaining": "The entry does not expose a postcondition for each stored byte or the TLS errno value."
   },
   {
     "symbols": [
@@ -8290,6 +8308,7 @@
       "strtod::float_parse::up",
       "strtod::float_parse::cut_words",
       "strtod::float_parse::hex_window",
+      "strtod::float_parse::hex_word",
       "strtod::float_parse::binary80::round_carry",
       "strtod::float_parse::binary80::workspace::floor_order",
       "strtod::float_parse::binary80::workspace::midpoint",
@@ -8316,7 +8335,7 @@
       "strtod::float_parse::binary80::floor_dec80_admitted",
       "strtod::float_parse::binary80::floor_dec80_image"
     ],
-    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset, binary80 workspace midpoint, x86-64 hexadecimal two-word alignment and cut given the bit length, and sticky-bit reduction at the supplied cut. The up and round_carry anchors apply to the separate exact IEEE build. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
+    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent and original wchar_t end offset, binary80 workspace midpoint, x86-64 hexadecimal digit append given a prefix below 2^60 and a digit below 16, two-word alignment and cut given the bit length, and sticky-bit reduction at the supplied cut. The up and round_carry anchors apply to the separate exact IEEE build. Bounded hex admission proves the original signed radix position and strict pre-normalization cutoff from the live digit and fraction counters, preserving the old path outside masked PC24/53/64.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
@@ -9206,9 +9225,6 @@
   },
   {
     "symbols": [
-      "__flbf",
-      "__fbufsize",
-      "__fpending",
       "__fseterr",
       "__fpurge",
       "fpurge",
@@ -9228,6 +9244,62 @@
     "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
     "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
     "remaining": "Does not test the underlying descriptor or predict future read success."
+  },
+  {
+    "symbols": ["__fwriting"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fwriting", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::writing"],
+    "property": "Returns one for a stream marked nonreadable or with an active write window, and zero otherwise. The nonreadable path reads only the flags.",
+    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
+    "remaining": "Does not prove the transitions that set the access flags or activate the write window."
+  },
+  {
+    "symbols": ["__freading"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freading", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::reading"],
+    "property": "Returns one for a stream marked nonwritable or with an active read window, and zero otherwise. The nonwritable path reads only the flags.",
+    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
+    "remaining": "Does not prove the transitions that set the access flags or activate the read window."
+  },
+  {
+    "symbols": ["__freadahead"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadahead", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::unread"],
+    "property": "Returns the number of unread bytes in the buffer, including pushed-back bytes, without accessing those bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not predict how much the underlying stream can supply."
+  },
+  {
+    "symbols": ["__fpending"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fpending", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::pending"],
+    "property": "Returns the number of buffered output bytes that have not been sent, without accessing those bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not predict whether those bytes will be sent successfully."
+  },
+  {
+    "symbols": ["__fbufsize"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fbufsize", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::capacity"],
+    "property": "Returns the current buffer capacity, without reading or writing the buffered bytes.",
+    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
+    "remaining": "Does not establish when buffer configuration may be changed."
+  },
+  {
+    "symbols": ["__flbf"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__flbf", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the stream's line-buffering word is nonnegative; reads only that word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not check when buffered bytes are flushed."
+  },
+  {
+    "symbols": ["__fwritable"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__fwritable", "stdio::streams::stdio_ext::read_field"],
+    "property": "Returns one exactly when the no-write flag is clear; reads only the initialized flags word.",
+    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
+    "remaining": "Does not test the underlying descriptor or predict future write success."
   },
   {
     "symbols": ["__fsetlocking"],
@@ -11371,11 +11443,7 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadahead",
-      "__freading",
       "__freadptr",
-      "__fwritable",
-      "__fwriting",
       "clearerr",
       "clearerr_unlocked",
       "dprintf",

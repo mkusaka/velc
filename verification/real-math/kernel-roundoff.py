@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GAPPA_PACKAGE = "gappa_1.4.1-1_arm64.deb"
 GAPPA_SHA256 = "e42d37d450f8b51cec8c586c18b765ae4fd0ecd18383a989d0ee979f5a76e73e"
 SOURCES = {
-    "math/src/logbase.rs": "f3f68ea750ff2602dc067975c0eb156077d28ec965754da5053511dbe514141a",
+    "math/src/logbase.rs": "e0a31b7a6870a65acb8ac535ad7bd9080a9332f5aa00de93d47c7a7a76f51b86",
     "math/src/logbase/table.rs": "cb2c2083f1fba8df832f3f5a7ce7e15635135cb548cf4abd11b3448f3088677c",
     "math/src/exp.rs": "1b310e108a0053a1023f5e49aa93828c8d391ece31ae88345d396a6826d05205",
     "math/src/hyper.rs": "b735bcdf122899a7907ba681dc63da6b17f737eef87596fe44fdaa7c8ef5e226",
@@ -135,6 +135,7 @@ def unpack_gappa(package, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--cosh-input", action="store_true", help="also check direct expm1 and compose the cosh bounds")
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine() != "aarch64":
         parser.error("the pinned Gappa package requires native AArch64 Linux")
@@ -144,6 +145,13 @@ def main():
         if hashlib.sha256(raw).hexdigest() != digest:
             raise SystemExit(f"review the model after a change to {file}")
         src[file] = raw.decode()
+    trials = list(models(src))
+    if args.cosh_input:
+        from cosh_input import model
+        if not any((name, pre, power) == ("cosh-expm1-combine", "x in [0,1]", 47)
+                   for name, _, pre, power, _ in trials):
+            raise SystemExit("cosh combine no longer supplies the required domain and bound")
+        trials.append(model(ROOT))
     args.out.mkdir(parents=True, exist_ok=True)
     failures = 0
     with tempfile.TemporaryDirectory(prefix="gappa-pinned-") as tmp:
@@ -153,12 +161,15 @@ def main():
                         f"https://ports.ubuntu.com/ubuntu-ports/pool/universe/g/gappa/{GAPPA_PACKAGE}",
                         "-o", str(package)], check=True, timeout=30)
         gappa = unpack_gappa(package, directory / "tool")
-        for model in models(src):
+        for trial in trials:
             try:
-                check(str(gappa), *model, args.out)
+                check(str(gappa), *trial, args.out)
             except (ValueError, subprocess.TimeoutExpired) as e:
                 print(e, flush=True)
                 failures += 1
+    if args.cosh_input and not failures:
+        print("cosh: absolute error <= 2^-46 for 2^-26 <= |x| <= 1/4; "
+              "ideal expm1 error <= 2^-60 and dropped coefficient refused at 1/4")
     return bool(failures)
 
 

@@ -19,7 +19,7 @@ invariant, and also if ghost state goes from one invariant to another.
 | object | words | tied by | atomic steps in proofs | writes without a release |
 |---|---|---|---:|---:|
 | mutex | `held`, `waiters` | one invariant | 6 | 1 |
-| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 13 | 1 |
+| barrier | `gate`, `arrived`, `phase`, `leaving`, `entering` | one invariant for three, the desk for the others | 14 | 1 |
 | `vm.rs` | `inside`, `waiting` | one invariant | 6 | 0 |
 | condition | `gate`, and the words of each waiter and signal | the content of the gate and the shares, which go between three kinds of invariants | 10 | 1 |
 

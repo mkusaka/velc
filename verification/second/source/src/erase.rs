@@ -61,7 +61,8 @@ impl<'ast> visit::Visit<'ast> for Erase {
 impl Erase {
     fn loop_clauses(&mut self, clauses: [Option<proc_macro2::Span>; 5]) {
         if self.verus {
-            self.edits.extend(clauses.into_iter().flatten().map(|c| c.byte_range()));
+            self.edits
+                .extend(clauses.into_iter().flatten().map(|c| c.byte_range()));
         }
     }
 }
@@ -119,6 +120,9 @@ mod tests {
         assert_eq!(extract(ordinary, false, true), ordinary);
         assert_ne!(extract(ordinary, false, true), "{  }");
         let literal = "{let ghost g=0; let mut i=0; loop invariant i>=g, decreases n-i, {if i==n {break;} i+=1;}}";
-        assert_eq!(extract(literal, true, false), "{ let mut i=0; loop   {if i==n {break;} i+=1;}}");
+        assert_eq!(
+            extract(literal, true, false),
+            "{ let mut i=0; loop   {if i==n {break;} i+=1;}}"
+        );
     }
 }

@@ -85,7 +85,8 @@ ROWS = [
     (POOL, "self.0.load(Ordering::Acquire)", "self.0.load(Ordering::Relaxed)", ["berth2"], READ),
     (POOL, "cast_mut(), Ordering::Release)", "cast_mut(), Ordering::Relaxed)", ["berth2"], READ),
     # The last thread ends the barrier although others still use it.
-    (EXTRA, "if left == 0 {", "if left == 0 || op != 0 {", ["barrier2"], "assertion failed: extra::untouched(&b.0)"),
+    (EXTRA, "let left = b.leaving.load(Acquire);\n        if left == 0 {",
+     "let left = b.leaving.load(Acquire);\n        if left == 0 || op != 0 {", ["barrier2"], "assertion failed: extra::untouched(&b.0)"),
     # A thread returns from a shared barrier and unmaps it before the others are done.
     (EXTRA, "if n == 0 {\n                break;", "if n != 100 {\n                break;", ["unmap2"], "assertion: still used"),
     (EXTRA, "vm::enter(Tracked(call), Tracked(eyes))", "Tracked::<Present>::assume_new()", ["unmap2"], DEADLOCK),
@@ -437,9 +438,11 @@ const TAKEN: u32 = 16;
                                          " pthread_spin_unlock relax"), pause)
         + functions(unit, "once_state once_restore once_notify live_once look begin_once wake_waiters leave_once end_once"
                 " gate_handoff gate_waiting barrier_wake barrier_route registered told next_phase"
-                " last_leaver enter unpark give_back gate_lock gate_unlock live_barrier doze rouse name_of"
+                " last_leaver park_gate enter unpark give_back gate_lock gate_unlock live_barrier doze rouse name_of"
                 " count_left current register await_turn depart meet")
-          .replace("a: *const u32,", "a: *const AtomicU32,").replace("-> *const u32", "-> *const AtomicU32").replace("a.as_ptr()", "a")
+          .replace("a: *const u32,", "a: *const AtomicU32,")
+          .replace("-> *const u32", "-> *const AtomicU32")
+          .replace("(r: *const u32)", "(r: *const AtomicU32)").replace("a.as_ptr()", "a")
         + structure(unit, "Barrier")
         + functions(unit, "pthread_barrier_wait pthread_barrier_destroy") + """
 fn futex(a: &AtomicU32, operation: usize, value: u32) { futex_addr(a, operation, value) }

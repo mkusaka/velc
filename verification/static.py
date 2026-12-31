@@ -37,7 +37,7 @@ units = {
         "value": "binary decimal_step finish_literal",
         "grammar": "skip take decimal precedence operator primary bin select expr evaluate"}),
     "cat": (71, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
-    "confquery": (8, {"": "path_value conf_kind conf_budget page_size getpagesize table_limit answer"}),
+    "confquery": (8, {"": "pathconf fpathconf path_query path_value confstr conf_kind conf_budget page_size getpagesize table_limit answer"}),
     "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
     "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
     "ftw": (54, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
@@ -126,7 +126,7 @@ units = {
         "object": "Blank::new Blank::count Blank::fill Owned::take Owned::is_a_value Owned::free value",
         "room": "Room::new Room::set put inside copy cut",
     }),
-    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window scale_coefficient space digit limb append_split append_words divide_pair divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape hex_window cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter divide_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint floor_order", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
+    "strtod": (263, {"scaled": "increment normal_bits", "limbs": "divide_step double_step halve_step", "float_parse": "scale_window scale_coefficient space digit limb append_split hex_word append_words divide_pair divide_words_five tight_words divide_and_trim_five up exponent_digits zero_negative exception_policy half_carry_policy guard_shape hex_window cut_words observed lower lc prefix strict_exp strict_infinity scan_flags below_quarter divide_digit plain_end fast_start small_decimal scale_exact norm_int small_bits hex_early_underflow lexer_fraction_digit lexer_keep_digit lexer_drop_digit lexer_first_nonzero lexer_generic_keep", "float_parse::binary80": "sign_exp round_carry infinity80 hex_shape dec_shape pow5_word decimal_capacity compact_ok exponent80 fast_fields floor_dec80_admitted floor_dec80_image early_dec80_underflow masked_hex80_pc_word masked_dec80_underflow_pc_word", "float_parse::binary80::workspace": "cell_product origin midpoint floor_order", "float_parse::wide_source": "project unit wide_prefix wide_exp project_end"}),
     "event": (8, {"":"decode legacy valid_size word_status ctl_id signed_word fd_signal_args fd_signal_options"}),
     "accounts": (83, {
         "reference_empty": "gethostid lckpwdf ulckpwdf setspent endspent getspent",
@@ -245,7 +245,7 @@ units = {
                    "splice fcntl_plan ones8 affinity_count extra_conf memory_pages signal_stack legacy_conf sysinfo_plan prctl_words arch_prctl_words personality_words"),
     }),
     "stdio": (703, {
-        "streams::stdio_ext": "__fsetlocking __freadable read_field",
+        "streams::stdio_ext": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting borrow_buffer read_field",
         "sink": ("claim others none reach add_one add_bytes add_equal Array::new Array::over Array::cap Array::push Array::rest Array::store Array::store_equal "
                  "Array::widen Array::widen_equal send Target::room Target::is_stream Target::put_bytes Target::put_unit Target::put_equal "
                  "Out::limit Out::new Out::len Out::bytes Out::piece Out::unit Out::repeat Out::flood Out::fill Out::admits Out::release Out::terminate"),
@@ -799,7 +799,7 @@ makers = {
     "velc-cat/src/gettext.rs": {"reopen": 1},
     "velc-dl/src/standalone.rs": {"claim": 1},
     "velc-linux/src/linux.rs": {"comer": 3},
-    "velc-lock/src/futex.rs": {"kernel_calls": 1},
+    "velc-lock/src/futex.rs": {"kernel_calls": 2},
     "velc-lock/src/locked.rs": {"reopen": 1},
     "velc-lock/src/proof.rs": {"kernel_calls": 1},
     "velc-lock/src/sleeping.rs": {"live_signed": 2, "kernel_calls": 1},
@@ -820,7 +820,8 @@ makers = {
     "velc-sysadmin/src/standalone.rs": {"from_word": 1},
     "velc-thread_unit/src/standalone.rs": {"comer": 2, "from_word": 2},
     "velc-thread_meta/src/standalone.rs": {"from_word": 1},
-    "velc-thread_sync_extra/src/standalone.rs": {"comer": 4, "recalled": 1, "kernel_calls": 1},
+    # The two destroy definitions are mutually exclusive under cfg.
+    "velc-thread_sync_extra/src/standalone.rs": {"comer": 5, "recalled": 1, "kernel_calls": 2},
     "velc-timezone/src/standalone.rs": {"reopen": 1},
     "velc-thread/src/keys.rs": {"reopen": 1},
     "velc-wait/src/cond.rs": {"recalled": 1, "kernel_calls": 2},
@@ -967,7 +968,7 @@ def check_file(owner, path, prefix):
             "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
                       "res_state": "res_init"}.get(path.stem, ""),
             "civil": "__month_to_secs __year_to_secs",
-            "confquery": "getpagesize",
+            "confquery": "getpagesize pathconf fpathconf confstr",
             "sysadmin": "issetugid",
             "thread_meta": {"reference_disposition": "pthread_setconcurrency pthread_getconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
                             "standalone": "pthread_getcpuclockid"}.get(path.stem, ""),
@@ -1003,10 +1004,10 @@ def check_file(owner, path, prefix):
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_init mtx_unlock",
                      "standalone": "pthread_mutex_destroy pthread_mutex_init __pthread_mutex_unlock"}.get(path.stem, ""),
-            "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
+            "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal",
             "aio": "aio_error aio_return",
-            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
+            "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get(prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):

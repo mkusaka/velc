@@ -5,7 +5,10 @@ use vstd::raw_ptr::{PointsTo, ptr_ref};
 
 verus! {
 const FLAG_OFFSET: usize = 16;
+const LINE_OFFSET: usize = 36;
+const BUFFER_OFFSET: usize = 40;
 const NO_READ: u32 = 4;
+const NO_WRITE: u32 = 8;
 
 spec fn field_at<T>(p: *const u8, off: usize, field: &PointsTo<T>) -> bool {
     p@.addr + off <= usize::MAX && field.is_init() &&
@@ -20,19 +23,13 @@ fn read_field<T: Copy>(p: *const u8, off: usize, Tracked(field): Tracked<&Points
     *ptr_ref(p.with_addr(p.addr() + off) as *const T, Tracked(field))
 }
 }
-const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags) && NO_READ == F_NORD);
+const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
+const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR);
+const _: () = assert!(LINE_OFFSET == core::mem::offset_of!(File, line_byte));
+const _: () = assert!(BUFFER_OFFSET == core::mem::offset_of!(File, buffer));
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __freading(p: *const c_void) -> i32 {
-    let f = unsafe { file(p) };
-    i32::from(f.has(F_NOWR) || f.reads())
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __fwriting(p: *const c_void) -> i32 {
-    let f = unsafe { file(p) };
-    i32::from(f.has(F_NORD) || f.writes())
-}
 verus! {
 /// # Safety
 /// Borrow only the aligned initialized flags word of a live stream, unchanged during the call.
@@ -45,27 +42,134 @@ unsafe extern "C" fn __freadable(p: *const u8, Tracked(flags): Tracked<&PointsTo
 {
     (read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32) as i32
 }
-}
+
+/// # Safety
+/// Borrow only the aligned initialized flags word of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fwritable(p: *const c_void) -> i32 {
-    i32::from(!unsafe { file(p) }.has(F_NOWR))
+unsafe extern "C" fn __fwritable(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>) -> (r: i32)
+    requires field_at(p, FLAG_OFFSET, flags),
+    ensures r == if flags.value() & NO_WRITE == 0 { 1i32 } else { 0i32 },
+{
+    (read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_WRITE == 0u32) as i32
 }
+
+/// # Safety
+/// Borrow only the aligned initialized line-buffering word of a live stream, unchanged during the call.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __flbf(p: *const c_void) -> i32 {
-    i32::from(unsafe { file(p) }.line_byte.get() >= 0)
+unsafe extern "C" fn __flbf(p: *const u8, Tracked(line): Tracked<&PointsTo<i32>>) -> (r: i32)
+    requires field_at(p, LINE_OFFSET, line),
+    ensures r == if line.value() >= 0 { 1i32 } else { 0i32 },
+{
+    (read_field::<i32>(p, LINE_OFFSET, Tracked(line)) >= 0i32) as i32
 }
+
+#[inline(always)]
+fn borrow_buffer(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: &Buffer)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures *r == buffer.value(),
+{
+    ptr_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *const Buffer, Tracked(buffer))
+}
+
+/// # Safety
+/// Borrow the aligned initialized flags word of a live stream and, if it permits
+/// writing, the aligned, initialized, valid `Buffer` metadata. The caller excludes
+/// mutation and conflicting access to either loan for the call.
+/// See [I32](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fbufsize(p: *const c_void) -> usize {
-    unsafe { file(p) }.capacity()
+unsafe extern "C" fn __freading(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>,
+    Tracked(buffer): Tracked<Option<&PointsTo<Buffer>>>) -> (r: i32)
+    requires
+        field_at(p, FLAG_OFFSET, flags),
+        flags.value() & NO_WRITE == 0 ==> buffer is Some && field_at(p, BUFFER_OFFSET, buffer->0),
+    ensures
+        r == if flags.value() & NO_WRITE != 0 || buffer->0.value()@.reading { 1i32 } else { 0i32 },
+{
+    let reading = if read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_WRITE != 0u32 {
+        true
+    } else {
+        let tracked field = buffer.tracked_unwrap();
+        borrow_buffer(p, Tracked(field)).reading()
+    };
+    reading as i32
 }
+
+/// # Safety
+/// Borrow the aligned initialized flags word of a live stream and, if it permits
+/// reading, the aligned, initialized, valid `Buffer` metadata. The caller excludes
+/// mutation and conflicting access to either loan for the call.
+/// See [I32](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fpending(p: *const c_void) -> usize {
-    unsafe { file(p) }.pending()
+unsafe extern "C" fn __fwriting(p: *const u8, Tracked(flags): Tracked<&PointsTo<u32>>,
+    Tracked(buffer): Tracked<Option<&PointsTo<Buffer>>>) -> (r: i32)
+    requires
+        field_at(p, FLAG_OFFSET, flags),
+        flags.value() & NO_READ == 0 ==> buffer is Some && field_at(p, BUFFER_OFFSET, buffer->0),
+    ensures
+        r == if flags.value() & NO_READ != 0 || buffer->0.value()@.writing { 1i32 } else { 0i32 },
+{
+    let writing = if read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32 {
+        true
+    } else {
+        let tracked field = buffer.tracked_unwrap();
+        borrow_buffer(p, Tracked(field)).writing()
+    };
+    writing as i32
 }
+
+/// # Safety
+/// Borrow the aligned, initialized, valid `Buffer` metadata of a live stream.
+/// The caller excludes mutation and conflicting access to the loan for the call.
+/// See [I31](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __freadahead(p: *const c_void) -> usize {
-    unsafe { file(p) }.unread()
+unsafe extern "C" fn __fbufsize(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: usize)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures r == buffer.value()@.capacity,
+{
+    borrow_buffer(p, Tracked(buffer)).capacity()
 }
+
+/// # Safety
+/// Borrow the aligned, initialized, valid `Buffer` metadata of a live stream.
+/// The caller excludes mutation and conflicting access to the loan for the call.
+/// See [I31](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __fpending(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: usize)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures r == buffer.value()@.pending.len(),
+{
+    borrow_buffer(p, Tracked(buffer)).pending()
+}
+
+/// # Safety
+/// Borrow the aligned, initialized, valid `Buffer` metadata of a live stream.
+/// The caller excludes mutation and conflicting access to the loan for the call.
+/// See [I31](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __freadahead(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (r: usize)
+    requires field_at(p, BUFFER_OFFSET, buffer),
+    ensures r == buffer.value()@.unread.len(),
+{
+    borrow_buffer(p, Tracked(buffer)).unread()
+}
+}
+const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
+const _: () = assert!(core::mem::size_of::<Tracked<Option<&PointsTo<Buffer>>>>() == 0);
+
 /// The unread bytes in the buffer, valid until the next operation. `size` is
 /// left alone if there are none.
 #[unsafe(no_mangle)]

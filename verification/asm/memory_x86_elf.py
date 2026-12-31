@@ -2,7 +2,8 @@
 import hashlib
 import struct
 
-from elf import HEADER, MACHINE, SECTION, SEGMENT, SYMBOL, defined_export, extra_index_entry, function, members, require_index
+from elf import (HEADER, MACHINE, SECTION, SEGMENT, SYMBOL, defined_export, extra_index_entry,
+                 function, members, relocation_overlaps, require_index)
 from archive_check import Elf
 
 X86 = MACHINE['x86_64']
@@ -30,7 +31,7 @@ def archive(image, symbol, fields):
     if sec.type != 1 or sec.flags & 6 != 6 or not 0 <= sym.value < end <= len(sec.data):
         raise ValueError(f'{symbol} not in executable archive bytes')
     fixes = sorted((at-sym.value, kind, obj.symbols[n], add) for at,n,kind,add in obj.relocations[sym.shndx]
-                   if sym.value-15 <= at < end)
+                   if relocation_overlaps(obj.machine, sym.value, end, at, kind))
     if len(fixes) != len(fields):
         raise ValueError(f'wrong {symbol} dispatch relocation count')
     for (at, kind, ref, add), (off, which) in zip(fixes, fields, strict=True):

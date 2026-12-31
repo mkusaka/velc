@@ -91,6 +91,44 @@ kernel_calls! {
     }
     wake(a: &AtomicU32 => unsigned::id, op, n) if true => { futex(a, op, n) }
 }
+
+#[cfg(verus_keep_ghost)]
+mod leaving_futex {
+    use super::*;
+    use vm::guests::Guest;
+
+    kernel_calls! {
+        @wake u32;
+        wake(a: *const u32 => leaving_name, op, n) if n == 0x7fffffff && (op != 1 || pinned(pin)) => { rouse(a, op) }
+        with (pin: &Option<Guest>)
+    }
+
+    verus! {
+    spec fn leaving_name(a: *const u32) -> int { word_at(a as usize) }
+
+    pub(super) open spec fn pinned(pin: &Option<Guest>) -> bool {
+        *pin is Some && (*pin)->0.id() == vm::names().guests
+    }
+
+    /// A private wake needs only the address. A shared wake keeps the mapping pinned.
+    #[inline(always)]
+    pub(super) fn wake(a: *const u32, op: usize, Tracked(rounds): Tracked<&Rounds>, Tracked(debt): Tracked<Share>,
+        Tracked(pin): Tracked<&Option<Guest>>)
+        requires
+            rounds.constant().leaving == word_at(a as usize), op == phase_flag(rounds.constant()) + 1,
+            debt.has(rounds.constant().leaving_book, owing_all()), op == 1 ==> pinned(pin),
+    {
+        hide(rounds_sound);
+        open_atomic_invariant!(rounds => s => {
+            proof { leaving_line(&s, rounds.constant()); }
+            let ghost before = s;
+            kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.leaving_queue), Tracked(pin));
+            proof { on_leaving_wake(&mut s, debt, rounds.constant(), before); }
+        });
+    }
+    }
+}
+
 dozing! { unsigned, AtomicU32, u32; Gate; c => c.lock.word, c.lock.queue }
 crowd_parking! { unsigned, AtomicU32, u32; wake(a: &AtomicU32 => unsigned::id) }
 
@@ -614,6 +652,17 @@ extern "C" fn pthread_spin_unlock(a: &AtomicU32, inv: Tracked<&Spin>,
     0
 }
 
+/// Check the futex command without opening the round or gate invariant.
+#[inline(always)]
+fn park_gate(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share): Tracked<Share>)
+    -> (r: Tracked<Share>)
+    requires guards(a, inv, op as int), awaits(share, inv.constant()),
+    ensures r@.id() == share.id(), awaits(r@, inv.constant()),
+{
+    let (_, after) = park(a, op, 2, core::ptr::null::<u8>(), Tracked(inv), Tracked(share));
+    after
+}
+
 /// Returns as the owner of the gate of a barrier, with the desk.
 #[inline(always)]
 #[verifier::exec_allows_no_decreases_clause]
@@ -659,7 +708,7 @@ fn enter(a: &AtomicU32, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(share):
                 }
             }
         });
-        let (_, Tracked(after)) = park(a, op, 2, core::ptr::null::<u8>(), Tracked(inv), Tracked(mine.tracked_unwrap()));
+        let Tracked(after) = park_gate(a, op, Tracked(inv), Tracked(mine.tracked_unwrap()));
         proof { mine = Some(after); }
     }
 }
@@ -755,10 +804,11 @@ pub extern "C" fn pthread_barrier_init(p: *mut [u32; 8], a: Option<&u32>, count:
     0
 }
 }
+#[cfg(not(verus_keep_ghost))]
 #[unsafe(no_mangle)]
 /// # Safety
-/// A live barrier with no new entrants during destruction. The thread that is
-/// told to be the last may destroy it at once, so this waits for the others.
+/// An initialized, live barrier with no thread blocked on it. The caller is the
+/// sole destroyer and excludes new users. Participants may still be retiring a round.
 pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
     // SAFETY: the caller gives a live barrier.
     let b = unsafe { &*p };
@@ -778,6 +828,55 @@ pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> i32 {
 }
 
 verus! {
+#[cfg(verus_keep_ghost)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+/// # Safety
+/// An initialized, live barrier with no thread blocked on it. The caller is the
+/// sole destroyer and excludes new users. `seated` only checks the pointer shape;
+/// the C entry supplies lifetime and ownership assumptions, not a reclamation right.
+pub unsafe extern "C" fn pthread_barrier_destroy(p: *mut Barrier) -> (r: i32)
+    requires seated(p, 8),
+    ensures r == 0,
+{
+    // SAFETY: the caller gives a live barrier and enters this call from C.
+    let (b, Tracked(inv), Tracked(rounds)) = unsafe { live_barrier(p) };
+    let Tracked(from) = unsafe { seen::comer() };
+    let tracked mut from = from;
+    let (_, op) = barrier_route(b.limit_minus_one);
+    destroy_count(b, op, Tracked(inv), Tracked(rounds), Tracked(&mut from.body.eyes));
+    if op == 0 {
+        vm::wait(Tracked(from));
+    }
+    0
+}
+
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn destroy_count(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rounds>,
+    Tracked(eyes): Tracked<&mut Eyes>)
+    requires turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), moored(*old(eyes)),
+    ensures moored(*final(eyes)),
+{
+    hide(rounds_sound);
+    loop
+        invariant turns(b, rounds, inv), op == gate_flag(b.limit_minus_one), moored(*eyes),
+    {
+        let left;
+        open_atomic_invariant!(rounds => s => {
+            proof { leaving_line(&s, rounds.constant()); }
+            let (value, Ghost(place)) = read(&b.leaving, Acquire, Tracked(&s.leaving), Tracked(eyes));
+            left = value;
+            proof { if left == 0 { on_destroy_zero(&mut s, rounds.constant(), place); } }
+        });
+        if left == 0 {
+            return;
+        }
+        park_leaving(&b.leaving, op, left, Tracked(rounds));
+    }
+}
+
 /// The bit of the futex operations for this barrier, from `pthread_barrier_init`.
 spec fn gate_flag(limit: u32) -> int { if limit >= 0x80000000 { 0 } else { 128 } }
 
@@ -821,7 +920,9 @@ fn rouse(a: *const u32, op: usize) {
 
 #[verifier::external_body]
 #[inline(always)]
-fn name_of(a: &AtomicU32) -> *const u32 {
+fn name_of(a: &AtomicU32) -> (r: *const u32)
+    ensures word_at(r as usize) == unsigned::id(a),
+{
     a.as_ptr()
 }
 
@@ -880,11 +981,54 @@ fn wake_phase(a: &AtomicU32, op: usize, Tracked(rounds): Tracked<&Rounds>, Track
         desk(*final(d), rounds.constant(), seen_by(*eyes, rounds.constant())), final(d).arrived == old(d).arrived,
         final(d).stage@ == (Stage { phase_woken: old(d).stage@.round, ..old(d).stage@ }),
 {
+    hide(rounds_sound);
     open_atomic_invariant!(rounds => s => {
+        proof { settled(&s, d, rounds.constant(), seen_by(*eyes, rounds.constant())); }
         let ghost before = s;
         kernel_wake(a, op, i32::MAX as u32, Tracked(&mut s.phase_queue));
         proof { on_phase_wake(&mut s, d, rounds.constant(), before, seen_by(*eyes, rounds.constant())); }
     });
+}
+
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+#[verifier::loop_isolation(false)]
+fn park_leaving(a: &AtomicU32, op: usize, count: u32, Tracked(rounds): Tracked<&Rounds>)
+    requires rounds.constant().leaving == unsigned::id(a), op == phase_flag(rounds.constant()), count > 0,
+{
+    let tracked mut seat = Some(ticket());
+    let ghost id = seat->0.id();
+    let tracked mut credit = vstd::invariant::create_open_invariant_credit();
+    let _ = kernel_wait(a, op, count, core::ptr::null::<u8>(), Ghost(id)) atomically loop |update|
+        invariant seat is Some, seat->0.id() == id,
+    {
+        let tracked mut more = None;
+        open_atomic_invariant!(credit => rounds => s => {
+            let ghost before = s;
+            match update((s.leaving, s.leaving_queue, seat.tracked_take())) {
+                Ok((word, queue, end)) => {
+                    s.leaving = word;
+                    s.leaving_queue = queue;
+                    on_leaving_return(&mut s, rounds.constant(), before, end@);
+                }
+                Err((word, queue, ticket, another)) => {
+                    s.leaving = word;
+                    s.leaving_queue = queue;
+                    if ticket.inside() {
+                        on_leaving_sleep(&mut s, rounds.constant(), before);
+                    } else {
+                        on_leaving_return(&mut s, rounds.constant(), before, End::Left);
+                    }
+                    seat = Some(ticket);
+                    more = Some(another);
+                }
+            }
+        });
+        match more {
+            None => break,
+            Some(another) => credit = another,
+        }
+    };
 }
 
 /// The threads of the last round that did not leave. The desk remembers a 0, which
@@ -927,7 +1071,7 @@ fn register(b: &Barrier, route: (u32, usize), phase: u32, Tracked(inv): Tracked<
         rests(r.2@, rounds.constant(), seen_by(*final(eyes), rounds.constant())), wider(*old(eyes), *final(eyes)),
         stays(r.3@.0, r.3@.1, rounds.constant()), r.3@.0.value().go == r.0, r.3@.0.value().round == desk.stage@.round,
 {
-    // The steps below carry it. With it open, a wrong version runs out of resources before it is refused.
+    // The step lemmas carry the round invariant; keeping it closed bounds the mutant queries.
     hide(rounds_sound);
     let (limit, op) = route;
     let ghost k = rounds.constant();
@@ -1059,16 +1203,21 @@ fn depart(b: &Barrier, op: usize, Tracked(inv): Tracked<&Gate>, Tracked(rounds):
             });
         }
     }
-    // Destroy may see the zero at once. Then only the address is used.
+    // Destroy may see zero at once. A private wake only names the address;
+    // a shared wake still holds the VM pin that keeps its mapping live.
     let at = name_of(&b.leaving);
     let old;
+    let tracked mut debt = None;
     open_atomic_invariant!(rounds => s => {
         let ghost before = s;
         proof { counted(&s, &ticket, k); }
         old = subtract_one(&b.leaving, AcqRel, Tracked(&mut s.leaving), Tracked(eyes));
-        proof { on_go(&mut s, ticket, k, before); }
+        proof { debt = Some(on_go(&mut s, ticket, k, before)); }
     });
     if last_leaver(old) {
+        #[cfg(verus_keep_ghost)]
+        leaving_futex::wake(at, barrier_wake(op), Tracked(rounds), Tracked(debt.tracked_unwrap()), Tracked(&guest));
+        #[cfg(not(verus_keep_ghost))]
         rouse(at, barrier_wake(op));
     }
     if op == 0 {
@@ -1084,12 +1233,13 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
     requires turns(b, rounds, inv), holds(share, inv, nothing()), calls(call), moored(*old(eyes)),
     ensures moored(*final(eyes)), r.1@.id() == share.id(), holds(r.1@, inv, nothing()),
 {
-    // Before the route, so that both compilers make the same code.
+    // Decide the single-party path before computing the futex operation.
     let word = b.limit_minus_one;
-    if barrier_route(word).0 == 0 {
+    let limit = word % 0x8000_0000;
+    if limit == 0 {
         return (true, Tracked(share));
     }
-    let (limit, op) = barrier_route(word);
+    let (_, op) = barrier_route(word);
     let ghost (k, me) = (rounds.constant(), share.id());
     let tracked mut mine = Some(share);
     let tracked mut desk = None;
@@ -1109,6 +1259,9 @@ fn meet(b: &Barrier, Tracked(inv): Tracked<&Gate>, Tracked(rounds): Tracked<&Rou
         }
         let Tracked(rest) = gate_unlock(&b.gate, op, Tracked(inv), Tracked(held), Tracked(got), Tracked(eyes));
         proof { mine = Some(rest); }
+        #[cfg(verus_keep_ghost)]
+        park_leaving(&b.leaving, op, n, Tracked(rounds));
+        #[cfg(not(verus_keep_ghost))]
         doze(&b.leaving, op, n);
     }
     // Admission is serialized. A following generation cannot pass the gate

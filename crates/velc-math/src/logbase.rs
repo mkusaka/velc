@@ -20,10 +20,10 @@ verus! {
 fn log2_normal(i:u64)->(r:bool)
  ensures r==(0x0010_0000_0000_0000<=i<0x7ff0_0000_0000_0000)
 {
-    let high=(i>>48) as u16;
-    assert((high.wrapping_sub(0x10)<0x7fe0)==(0x0010_0000_0000_0000<=i && i<0x7ff0_0000_0000_0000))
-        by(bit_vector) requires high==(i>>48) as u16;
-    high.wrapping_sub(0x10)<0x7fe0
+    let high=(i>>52) as u32;
+    assert((high.wrapping_sub(1)<0x7fe)==(0x0010_0000_0000_0000<=i && i<0x7ff0_0000_0000_0000))
+        by(bit_vector) requires high==(i>>52) as u32;
+    high.wrapping_sub(1)<0x7fe
 }
 #[inline(always)]
 fn route64(i:u64, ten:bool)->(r:u8)

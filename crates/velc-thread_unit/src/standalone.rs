@@ -610,8 +610,7 @@ unsafe extern "C" fn __velc_child_start(p: *mut Thread) -> ! {
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
-    let p = current();
-    cancel_lease::retire_self();
+    let p = cancel_lease::retire_self();
     unsafe {
         (*p).cancel.begin_exit();
         loop {

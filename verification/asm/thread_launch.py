@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import HEADER, MACHINE, SECTION, SYMBOL, function, members, require_index
+from elf import HEADER, MACHINE, SECTION, SYMBOL, function, members, relocation_overlaps, require_index
 from archive_check import Elf, Wrong
 
 NAME = "__velc_thread_launch"
@@ -59,7 +59,7 @@ def archive(image, arch):
     fixes = []
     ref_info = None
     for at, i, kind, addend in obj.relocations[s.shndx]:
-        if s.value-15 <= at < s.value+s.size:
+        if relocation_overlaps(obj.machine, s.value, s.value+s.size, at, kind):
             ref = obj.symbols[i]
             if ref.name == HELPER and obj is not helper:
                 # A weak undefined reference does not extract another archive member.
