@@ -118,27 +118,28 @@ fn render_method(
             if f.sig.ident != name {
                 continue;
             }
-            let lifetimes_only = match &ty.path.segments[0].arguments {
-                PathArguments::None => true,
-                PathArguments::AngleBracketed(args) => args
-                    .args
-                    .iter()
-                    .all(|a| matches!(a, GenericArgument::Lifetime(_))),
+            // The harness transplants a method into a plain inherent impl.
+            let params = &imp.generics.params;
+            let plain_receiver = match &ty.path.segments[0].arguments {
+                PathArguments::None => params.is_empty(),
+                PathArguments::AngleBracketed(args) => {
+                    args.colon2_token.is_none()
+                        && args.args.len() == params.len()
+                        && params.iter().zip(&args.args).all(|(p, a)| {
+                            matches!((p, a), (GenericParam::Lifetime(p), GenericArgument::Lifetime(a))
+                                if p.attrs.is_empty() && p.bounds.is_empty() && p.lifetime.ident == a.ident)
+                        })
+                }
                 PathArguments::Parenthesized(_) => false,
             };
             if found.is_some()
-                || !lifetimes_only
+                || !plain_receiver
                 || !imp.attrs.is_empty()
                 || imp.trait_.is_some()
                 || imp.defaultness.is_some()
                 || imp.unsafety.is_some()
                 || imp.constness.is_some()
                 || imp.generics.where_clause.is_some()
-                || imp
-                    .generics
-                    .params
-                    .iter()
-                    .any(|p| !matches!(p, GenericParam::Lifetime(_)))
                 || f.defaultness.is_some()
             {
                 return Err(format!(
@@ -238,6 +239,28 @@ mod tests {
         assert!(render_method(text, &items, "C", "parse", false).is_err());
         items.push(items[1].clone());
         assert!(render_method(text, &items, "B", "parse", false).is_err());
+    }
+
+    #[test]
+    fn method_rejects_lifetime_constraints_and_specialized_receivers() {
+        for (head, accepted) in [
+            ("impl<'a> A<'a>", true),
+            ("impl<'a: 'static> A<'a>", false),
+            ("impl A<'static>", false),
+            ("impl<'a, 'b> A<'b, 'a>", false),
+        ] {
+            let text = format!("{head} {{ fn parse() -> u8 {{ 1 }} }}");
+            let items = [(verus_syn::parse_str::<Item>(&text).unwrap(), false)];
+            let result = render_method(&text, &items, "A", "parse", false);
+            if accepted {
+                assert!(result.unwrap().contains("{ 1 }"));
+            } else {
+                assert_eq!(
+                    result.unwrap_err(),
+                    "ambiguous or unsupported implementation of A::parse"
+                );
+            }
+        }
     }
 }
 
