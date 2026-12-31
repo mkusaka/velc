@@ -76,8 +76,10 @@ fn borrow_buffer(p: *const u8, Tracked(buffer): Tracked<&PointsTo<Buffer>>) -> (
 }
 
 /// # Safety
-/// Borrow the initialized flags word and, if it permits writing, the initialized
-/// buffer metadata of a live stream. Neither borrowed field changes during the call.
+/// Borrow the aligned initialized flags word of a live stream and, if it permits
+/// writing, the aligned, initialized, valid `Buffer` metadata. The caller excludes
+/// mutation and conflicting access to either loan for the call.
+/// See [I32](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
@@ -99,8 +101,10 @@ unsafe extern "C" fn __freading(p: *const u8, Tracked(flags): Tracked<&PointsTo<
 }
 
 /// # Safety
-/// Borrow the initialized flags word and, if it permits reading, the initialized
-/// buffer metadata of a live stream. Neither borrowed field changes during the call.
+/// Borrow the aligned initialized flags word of a live stream and, if it permits
+/// reading, the aligned, initialized, valid `Buffer` metadata. The caller excludes
+/// mutation and conflicting access to either loan for the call.
+/// See [I32](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
@@ -122,7 +126,9 @@ unsafe extern "C" fn __fwriting(p: *const u8, Tracked(flags): Tracked<&PointsTo<
 }
 
 /// # Safety
-/// Borrow the initialized buffer metadata of a live stream, unchanged during the call.
+/// Borrow the aligned, initialized, valid `Buffer` metadata of a live stream.
+/// The caller excludes mutation and conflicting access to the loan for the call.
+/// See [I31](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
@@ -134,7 +140,9 @@ unsafe extern "C" fn __fbufsize(p: *const u8, Tracked(buffer): Tracked<&PointsTo
 }
 
 /// # Safety
-/// Borrow the initialized buffer metadata of a live stream, unchanged during the call.
+/// Borrow the aligned, initialized, valid `Buffer` metadata of a live stream.
+/// The caller excludes mutation and conflicting access to the loan for the call.
+/// See [I31](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
@@ -146,7 +154,9 @@ unsafe extern "C" fn __fpending(p: *const u8, Tracked(buffer): Tracked<&PointsTo
 }
 
 /// # Safety
-/// Borrow the initialized buffer metadata of a live stream, unchanged during the call.
+/// Borrow the aligned, initialized, valid `Buffer` metadata of a live stream.
+/// The caller excludes mutation and conflicting access to the loan for the call.
+/// See [I31](../../../docs/assumptions.md#what-comes-from-c-callers-files-and-the-network).
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
