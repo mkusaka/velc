@@ -33,7 +33,7 @@ on:
         description: Independent proof or whole sweep
         type: choice
         default: all
-        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers, lean-readers, scanner-readers, dns-sections, mb-resume, mb-resume-fields, section-readers]
+        options: [all, decode, dns-windows, dns-fields, formats, exponent, readers, lean-readers, scanner-readers, dns-sections, mb-resume, mb-resume-fields, regex-count, section-readers]
 permissions:
   contents: read
 jobs:
@@ -58,7 +58,7 @@ jobs:
           scanner=(decimal-small scanf-set catalogue tz-lean-number)
           sections=(dns-sections mb-resume)
           case $SCOPE in
-            all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}" "${scanner[@]}" "${sections[@]}" mb-resume-fields) ;;
+            all) scopes=(decode dns-windows dns-fields formats exponent readers "${lean[@]}" "${scanner[@]}" "${sections[@]}" mb-resume-fields regex-count) ;;
             lean-readers) scopes=("${lean[@]}") ;;
             lean-readers-dns-sections) scopes=("${lean[@]}" dns-sections) ;;
             lean-readers-mb-resume) scopes=("${lean[@]}" mb-resume) ;;
@@ -70,7 +70,7 @@ jobs:
             echo "::group::$scope"
             case $scope in
               decode) time PRUSTI_ASSERT_TIMEOUT=2000 bash verification/second/prove-mb.sh "$scope" ;;
-              dns-exact|dns-sections|mb-resume|mb-resume-fields|tzif-lean|decimal-steps|tz-lean-number) time bash verification/second/prove-marker.sh "$scope" ;;
+              dns-exact|dns-sections|mb-resume|mb-resume-fields|regex-count|tzif-lean|decimal-steps|tz-lean-number) time bash verification/second/prove-marker.sh "$scope" ;;
               *) time bash verification/second/prove-mb.sh "$scope" ;;
             esac
             echo "::endgroup::"
