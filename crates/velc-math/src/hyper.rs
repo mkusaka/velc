@@ -297,7 +297,11 @@ pub fn coshf(x: f32, expf: impl FnOnce(f32) -> f32, expm1f: impl FnOnce(f32) -> 
                 m(0.5, sum)
             }
         }
-        _ => large32(x, false, expf),
+        _ => {
+            #[cfg(target_arch = "x86_64")]
+            core::hint::cold_path();
+            large32(x, false, expf)
+        }
     }
 }
 #[inline(always)]
