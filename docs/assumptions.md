@@ -90,7 +90,7 @@ These are used for progress only, never for the claims about counts and owners.
 
 | | assumption | used by | test |
 |---|---|---|---|
-| P1 | A thread that owes a wakeup gets to make it (weak fairness of `wake_one`, `wake_all`, `wake`) | all models | every thread test hangs if not |
+| P1 | A thread that owes a wakeup gets to make it (weak fairness of `wake_one`, `wake_all`, `wake`) | all models except the aggregate admission to a reader-writer lock, which needs P7 only | every thread test hangs if not |
 | P2 | Some woken thread gets to look at the word again (weak fairness of `look`, `claim`, `take`). This includes that the loop of a weak exchange ends: it may fail for no reason or because others are faster, but not for ever | sem, lock, mutex | the same |
 | P3 | An owner releases the lock at some time | lock, mutex | none; it is a condition on the caller |
 | P5 | A thread that has a part of a door gives it back at some time (weak fairness of `part`) | the model `door`. In the code these threads first have to get the gate, or have it | `threads/signals.c` |
