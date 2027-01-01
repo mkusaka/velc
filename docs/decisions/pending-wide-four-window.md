@@ -34,8 +34,11 @@ its address moved by 116 bytes, losing 16-byte alignment in all three.
 Do not adopt that trial. Zero initialization removed its unrolled warmup
 but the inline variant (53121507573) still lost 2.01 ns for strtol,
 1.22 ns for pow and 3.47 ns for fprintf-str at the 112-byte placement.
-Keep the shorter loop but test it out of line, so its layout no longer
-depends on the old generic short-needle loop's register allocation.
+Outlining this loop (53122372037) slowed every surveyed Arm search shape
+and still lost about 2 ns for strtol in two placements. Refuse it as well.
+The next trial screens by the last word first, reading the preceding three
+only when that word matches. They are already in the validated prefix.
+The short-search matrix also covers sparse and early matches.
 The initial x86-64
 assembly check (53090537001) caught
 the shifted line number of the unchanged alias assembly. Refresh the

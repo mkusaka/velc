@@ -574,7 +574,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 }
 
 #[cfg(target_arch="aarch64")]
-#[inline(never)]
+#[inline(always)]
 fn first_four(p:*const i32,q:*const i32,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,4)
@@ -584,42 +584,45 @@ fn first_four(p:*const i32,q:*const i32,
         None=>forall|i:int|0<=i&&i+4<=n ==> !#[trigger] segment(a,b,i,4)
     }
 {
-    // A zero in the initial window cannot match the nonzero needle.
-    let mut x=0;
-    let mut y=0;
-    let mut z=0;
+    // Screen a window by its last word; only check its prefix when that hits.
     let a0=read(q,0,Tracked(mb),Ghost(b));
     let a1=read(q,1,Tracked(mb),Ghost(b));
     let a2=read(q,2,Tracked(mb),Ghost(b));
     let a3=read(q,3,Tracked(mb),Ghost(b));
     let mut i=0usize;
-    proof{assert(a0!=0);}
     loop
         invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=n,
-            x==(if i>=3 {a[i-3]}else{0}),y==(if i>=2 {a[i-2]}else{0}),z==(if i>=1 {a[i-1]}else{0}),
-            a0!=0,a0==b[0],a1==b[1],a2==b[2],a3==b[3],
+            a0==b[0],a1==b[1],a2==b[2],a3==b[3],
             forall|j:int|0<=j<i-3 ==> !#[trigger] segment(a,b,j,4)
         decreases n-i
     {
         let w=read(p,i,Tracked(ma),Ghost(a));
         if w==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
-        if w==a3 && z==a2 && y==a1 && x==a0 {
-            proof{assert(i>=3);assert(segment(a,b,i-3,4));}
-            return Some(i-3);
-        }
-        proof{
-            if i>=3 {
+        if w==a3 && i>=3 {
+            let x=read(p,i-3,Tracked(ma),Ghost(a));
+            let y=read(p,i-2,Tracked(ma),Ghost(a));
+            let z=read(p,i-1,Tracked(ma),Ghost(a));
+            if z==a2 && y==a1 && x==a0 {
+                proof{assert(segment(a,b,i-3,4));}
+                return Some(i-3);
+            }
+            proof{
                 assert(!segment(a,b,i-3,4)) by {
                     if segment(a,b,i-3,4) {
-                        assert(a[i-3+0]==b[0] && a[i-3+1]==b[1] && a[i-3+2]==b[2] && a[i-3+3]==b[3]);
+                        assert(a[i-3+0]==b[0] && a[i-3+1]==b[1] && a[i-3+2]==b[2]);
+                    }
+                }
+            }
+        } else {
+            proof{
+                if i>=3 {
+                    assert(!segment(a,b,i-3,4)) by {
+                        if segment(a,b,i-3,4) {assert(a[i-3+3]==b[3]);}
                     }
                 }
             }
         }
-        x=y;
-        y=z;
-        z=w;
         i+=1;
     }
 }
