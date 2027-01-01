@@ -580,8 +580,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::verified_scan::scan_set",
+      "strings::verified_scan::scan_reject",
+      "strings::verified_scan::materialize",
       "strings::verified_copy::mark_token",
-      "strings::verified_copy::token_slot"
+      "strings::verified_copy::token_pointers",
+      "strings::verified_copy::token_slot",
+      "extent::load",
+      "extent::store"
     ],
     "property": "Skip policy, token and continuation, exact delimiter update and logical slot transition.",
     "trust": "Pointer slot reads/writes and global atomic serialization are external.",
@@ -8713,7 +8719,9 @@
       "strings::wide::wide_ops::materialize",
       "strings::wide::wide_ops::apply_token",
       "strings::wide::wide_ops::token",
-      "strings::wide::wide_ops::pointer"
+      "strings::wide::wide_ops::pointer",
+      "extent::load",
+      "extent::store"
     ],
     "classification": "checked-logic",
     "property": "Verified reentrant wide token plan, single delimiter overwrite, pointer offsets and caller slot continuation state. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
