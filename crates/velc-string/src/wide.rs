@@ -480,7 +480,7 @@ spec fn segment(a:Seq<i32>,b:Seq<i32>,base:int,n:int)->bool {
     forall|j:int|0<=j<n ==> #[trigger] a[base+j]==b[j]
 }
 #[inline(always)]
-unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:usize)
+unsafe fn counted_window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:usize)
     requires ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len()
     ensures r<=n,(r==n)==segment(a,b,base as int,n as int)
 {
@@ -498,6 +498,27 @@ unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracke
         i+=1;
     }
     i
+}
+
+#[inline(always)]
+unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
+    requires ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len()
+    ensures r==segment(a,b,base as int,n as int)
+{
+    let mut i=0;
+    while i<n
+        invariant ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len(),i<=n,
+            segment(a,b,base as int,i as int)
+        decreases n-i
+    {
+        if read(p,base+i,Tracked(ma),Ghost(a))!=read(q,i,Tracked(mb),Ghost(b)){
+            proof{assert(a[base+i]!=b[i as int]);}
+            return false;
+        }
+        proof{assert(segment(a,b,base as int,i+1));}
+        i+=1;
+    }
+    true
 }
 
 proof fn word_segment(a:Seq<i32>,b:Seq<i32>,n:int,m:int,i:int)
@@ -583,7 +604,7 @@ unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):
         decreases top+1-j
     {
         if read(p,j,Tracked(ma),Ghost(a))==head && read(p,j+m-1,Tracked(ma),Ghost(a))==tail {
-            let matched=unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+            let matched=unsafe{counted_window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
             if matched==m {return Some(j);}
             if matched>0 {
                 let Some(rest)=debit(left,j-charged,2*m,matched) else {
@@ -650,33 +671,6 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
     true
 }
 
-#[inline(always)]
-fn next_tail(p:*const i32,from:usize,key:i32,Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=n
-    ensures from<=r<=n,a[r as int]==0||a[r as int]==key,
-        forall|j:int|from<=j<r ==> #[trigger] a[j]!=key
-{
-    let mut i=from;
-    loop
-        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i<=n,
-            forall|j:int|from<=j<i ==> #[trigger] a[j]!=key
-        decreases n-i
-    {
-        let mut k=0usize;
-        while k<4
-            invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i+k<=n,k<=4,
-                forall|j:int|from<=j<i+k ==> #[trigger] a[j]!=key
-            decreases 4-k
-        {
-            let word=read(p,i+k,Tracked(ma),Ghost(a));
-            if word==0||word==key {return i+k;}
-            proof{assert(i+k<n);}
-            k+=1;
-        }
-        i+=k;
-    }
-}
-
 #[inline(never)]
 fn first_tail<const BUDGET:bool>(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
@@ -710,22 +704,14 @@ fn first_tail<const BUDGET:bool>(p:*const i32,q:*const i32,m:usize,
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
-        if !BUDGET {
-            let at=next_tail(p,i,key,Ghost(n),Tracked(ma),Ghost(a));
-            proof{
-                assert forall|j:int|0<=j<at-end implies !#[trigger] segment(a,b,j,m as int) by {
-                    if j>=i-end && segment(a,b,j,m as int) {assert(a[j+end]==b[end as int]);}
-                }
-            }
-            i=at;
-        }
         let word=read(p,i,Tracked(ma),Ghost(a));
         if word==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
         if word==key {
             let j=i-end;
             if read(p,j,Tracked(ma),Ghost(a))==head {
-                let matched=unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+                let matched=if BUDGET {unsafe{counted_window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
+                    else if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {end} else {0};
                 if matched==end {
                     proof{assert(segment(a,b,j as int,m as int));}
                     return Some(j);

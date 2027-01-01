@@ -1320,11 +1320,12 @@ crates/velc-string/src/wide.rs:find:unsafe-block:26abf5a25d	ccb36f40e1	A	verus: 
 crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	e533782254	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_short:unsafe-fn:10d5160adb	e533782254	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_substring:unsafe-block:f8180217e3	7d938ae300	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_substring:unsafe-fn:154cfa8bed	7d938ae300	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_tail:unsafe-block:15ccfa392b	e64de10c84	A	verus: proven here			high	reading	the same terminated haystack before the bounded fallback
-crates/velc-string/src/wide.rs:first_tail:unsafe-block:35ea7b03a5	e64de10c84	A	verus: proven here			high	reading	the next candidate lies at or before the first NUL
-crates/velc-string/src/wide.rs:first_tail:unsafe-block:da8bf37738	e64de10c84	A	verus: proven here			high	reading	the last word is inside the extent, so the preceding window is readable
+crates/velc-string/src/wide.rs:first_substring:unsafe-block:b88163e869	d7b134343f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_substring:unsafe-fn:154cfa8bed	d7b134343f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:15ccfa392b	75eaa4286c	A	verus: proven here			high	reading	the same terminated haystack before the bounded fallback
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:35ea7b03a5	75eaa4286c	A	verus: proven here			high	reading	the next candidate lies at or before the first NUL
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:6d3adf882b	75eaa4286c	A	verus: proven here			high	reading	the checked right endpoint bounds this prefix comparison
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:da8bf37738	75eaa4286c	A	verus: proven here			high	reading	the last word is inside the extent, so the preceding window is readable
 crates/velc-string/src/wide.rs:in_source:unsafe-fn:9fc73c018d	ab45e59085	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:length:unsafe-block:9a073721eb	e56ccfa6bb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:length:unsafe-fn:9d69f6ad98	e56ccfa6bb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -1406,7 +1407,8 @@ crates/velc-string/src/wide.rs:wcsxfrm_l:unchecked-attribute:de041ae9bd	de041ae9
 crates/velc-string/src/wide.rs:wcsxfrm_l:unsafe-block:05f1dd3bec	de041ae9bd	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	forwards the caller loans to the verified copy
 crates/velc-string/src/wide.rs:width:unsafe-block:80e51744ea	99a8379065	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:width:unsafe-fn:0eac04bbd7	99a8379065	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:window:unsafe-fn:c1cea0cf10	1ad27c972d	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:counted_window:unsafe-fn:3ca342e253	fc646eb6cf	A	verus: proven here			high	reading	bounded comparison reports the length of the matching prefix
+crates/velc-string/src/wide.rs:window:unsafe-fn:abfdc0542e	24448b453c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:words4:unsafe-block:38924f1afd	836284b7a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:words4:unsafe-fn:5a424b8936	836284b7a5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:words_in_block:unsafe-block:91fe6eec2d	6ea2f43a53	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
