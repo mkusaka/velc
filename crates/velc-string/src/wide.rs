@@ -751,7 +751,8 @@ fn first_tail_budget(p:*const i32,q:*const i32,m:usize,
     }
 }
 
-#[inline(never)]
+#[cfg_attr(target_arch="aarch64", inline(never))]
+#[cfg_attr(target_arch="x86_64", inline(always))]
 unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8,from<=n
