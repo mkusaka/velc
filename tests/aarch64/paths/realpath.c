@@ -56,6 +56,14 @@ int main(int argc, char **argv)
 		free(r);
 		if (unlink("long-link") || rmdir(p)) return 6;
 	}
+	/* getcwd overwrites the completed walk, including when cwd promotes the result. */
+	memset(name, 'n', sizeof name - 1);
+	name[sizeof name - 1] = 0;
+	snprintf(p, sizeof p, "%s/%s", name, name);
+	if (mkdir(name, 0755) || mkdir(p, 0755) || chdir(p)) return 7;
+	if (!getcwd(p, sizeof p) || !realpath(".", out) || strcmp(out, p)) return 8;
+	if (!realpath("../../a/f", out) || strncmp(out, root, skip) || strcmp(out + skip, "/a/f")) return 9;
+	if (chdir(root)) return 10;
 	unsigned good = 0;
 	for (unsigned long i = 0; i < strtoul(argv[2], 0, 10); i++) {
 		if (chdir(root) || chdir(dirs[next(7)])) return 2;

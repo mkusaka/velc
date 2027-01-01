@@ -91,6 +91,16 @@ fn result(w: u64, unlink: bool) -> (r: (i64,i32))
     if e==0 {(w as i64,0)} else {(-1,if unlink && e==1 {13} else {e})}
 }
 }
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn native_call(mut r: u64, p0: u64, p1: u64, p2: u64, p3: u64, p4: u64) -> u64 {
+    unsafe {
+        asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,
+             in("r10")p3,in("r8")p4,lateout("rcx")_,lateout("r11")_,options(nostack));
+    }
+    r
+}
+
 #[inline]
 fn call(op: Op, a: [u64; 5]) -> i64 {
     let [p0, p1, p2, p3, p4] = a;
@@ -102,8 +112,9 @@ fn call(op: Op, a: [u64; 5]) -> i64 {
     } else {
         unsafe {
             #[cfg(target_arch = "x86_64")]
-            asm!("syscall",inlateout("rax")r,in("rdi")p0,in("rsi")p1,in("rdx")p2,
-             in("r10")p3,in("r8")p4,lateout("rcx")_,lateout("r11")_,options(nostack));
+            {
+                r = native_call(r, p0, p1, p2, p3, p4);
+            }
             #[cfg(target_arch = "aarch64")]
             {
                 r = crate::arch::syscall(

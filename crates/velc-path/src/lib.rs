@@ -10,14 +10,27 @@ use crate::caller::{own_string, Cells};
 use crate::strings::length;
 use vstd::prelude::*;
 verus! {
-/// Here is a text `/` or `.` that nobody may write. Two calls may give two places.
-uninterp spec fn literal_at(slash:bool,p:*mut u8)->bool;
+/// Bytes at a pointer obtained from an immutable static pair, not a write permission.
+uninterp spec fn static_pair(p: *mut u8) -> Seq<u8>;
+spec fn literal_at(slash: bool, p: *mut u8) -> bool {
+    static_pair(p) == if slash { seq![b'/', 0u8] } else { seq![b'.', 0u8] }
+}
 #[verifier::external_body]
 #[inline(always)]
-fn literal(slash:bool)->(p:*mut u8)
-    ensures literal_at(slash,p),
+fn literal_ptr(bytes: &'static [u8; 2]) -> (p: *mut u8)
+    ensures static_pair(p) == bytes@,
+    opens_invariants none
+    no_unwind
 {
-    if slash {c"/".as_ptr().cast_mut().cast()}else{c".".as_ptr().cast_mut().cast()}
+    bytes.as_ptr().cast_mut()
+}
+#[inline(always)]
+fn literal(slash: bool) -> (p: *mut u8)
+    ensures literal_at(slash, p),
+{
+    let bytes: &'static [u8; 2] = if slash { &[b'/', 0] } else { &[b'.', 0] };
+    proof { assert(bytes@ =~= seq![bytes@[0], bytes@[1]]); }
+    literal_ptr(bytes)
 }
 #[cfg_attr(not(verus_keep_ghost), allow(dead_code))] // Fields of the proof.
 struct PathResult { p:*mut u8, image:Ghost<Seq<Option<u8>>>, cells:Tracked<Cells<u8>> }

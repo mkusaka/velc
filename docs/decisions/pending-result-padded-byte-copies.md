@@ -11,7 +11,7 @@ zero bound needs no accessible byte. U3 erases the loans.
 
 O2/O3 justify scalar offsets and reads. Checked pointer addition and
 range arithmetic feed the actual volatile store and padding operands;
-O5 and V4 are the narrow ordinary-memory and machine premises. The
+O6 and V4 are the narrow ordinary-memory and machine premises. The
 padding lift checks progress and the frame at each scalar or vector
 step, including the overlapping last ARM vector. Change a stored byte,
 the padding count, a C return, the weak alias and a real tail instruction

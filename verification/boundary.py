@@ -489,7 +489,7 @@ def inspect(path, data):
                 name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll", "wcscoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
-                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "strxfrm_l", "stpcpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "strxfrm_l", "stpcpy", "stpncpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
                     raise ValueError(f"unexpected scan marking in {path}: {name}")
             elif first.strip() not in {

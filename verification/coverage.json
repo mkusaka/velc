@@ -555,7 +555,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Copies up to n bytes or through the first NUL, then pads the remainder of n with zero and preserves later bytes. Returns the destination, or its first written NUL/end of the n-byte window for stpncpy, with destination provenance.",
-    "trust": "I14 for disjoint writable and initialized source extents (no bytes for n=0), U3 for erasure, O2/O3 for scalar addresses and reads, O5 for the exact volatile store, V4 for native zero padding. The AArch64 scan also uses I16 for its page-local source loads.",
+    "trust": "I14 for disjoint writable and initialized source extents (no bytes for n=0), U3 for erasure, O2/O3 for scalar addresses and reads, O6 for the exact volatile store, V4 for native zero padding. The AArch64 scan also uses I16 for its page-local source loads.",
     "remaining": "None for x86-64; AArch64 still needs its source mask and two-window copy refinement."
   },
   {
@@ -757,9 +757,9 @@
     "classification": "checked-logic",
     "anchors": [
       "intparse::strtol", "intparse::strtoll", "intparse::strtoimax", "intparse::strtoul", "intparse::strtoull", "intparse::strtoumax",
-      "intparse::scanner::scan", "intparse::convert", "intparse::store_end", "intparse::report", "base::errno::set_framed"
+      "intparse::scanner::prefix", "intparse::scanner::scan", "intparse::convert", "intparse::store_end", "intparse::report", "base::errno::set_framed"
     ],
-    "property": "Pinned base/sign selection, exact value or saturated endpoint and maximal digit span. The optional end slot receives the original source with the selected offset, or the untouched start for no conversion. A successful conversion leaves errno unchanged; the error branch stores the selected EINVAL or ERANGE once.",
+    "property": "Pinned base/sign selection, exact value or saturated endpoint, and maximal digit span. With a valid base the stored pointer names the selected initialized byte of the original input, including its terminator when selected; on an invalid base it is the unexamined start. A successful conversion leaves errno unchanged; the error branch stores the selected EINVAL or ERANGE once.",
     "trust": "I1 for the initialized stable prefix on valid bases and separate writable non-null end slot, U3 for erased rights, A9 for the current-thread write frame and operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity. The archive and DSO identify six weak names with their checked owners.",
     "remaining": "No concurrent signal-handler errno claim."
   },
@@ -2519,6 +2519,7 @@
     "anchors": [
       "path::basename",
       "path::dirname",
+      "path::literal",
       "path::scans::width",
       "path::scans::reverse",
       "path::scans::offset",
@@ -2527,8 +2528,8 @@
       "path::scans::clear_tail"
     ],
     "property": "Checked exact dot/root versus same-input pointer selection from the first C terminator and maximal non-slash component. For nonempty paths the executable workers prove complete returned modeled byte image: basename zeros precisely the trailing slash interval; dirname either keeps all bytes and returns the selected literal, or zeroes exactly one parent separator and returns the original pointer. Includes all-slash paths and correct source provenance.",
-    "trust": "Per-call raw C memory observation, individual byte reads/store image update, actual read-only literal address/content and availability of writable input and lifetime; no OS path access or cross-call memory model.",
-    "remaining": "Independently connect the primitive C memory and literal observations to the compiler and hardware memory model."
+    "trust": "Per-call C memory observation, byte reads and stores, writable input and lifetime. O5 projects the actual immutable static pair without a write loan; it does not guarantee address identity across calls.",
+    "remaining": "No whole public result proof. The AArch64 dirname scan separately depends on its quiet block mask."
   },
   {
     "symbols": [
@@ -5305,6 +5306,9 @@
     ],
     "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. On x86-64 only, the scaled window proves the three-word input cut and the shift and sticky bit for omitted whole words given the active length. The scaled path proves the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
+    "remaining_by_target": {
+      "aarch64": "Compose the native text lexer and end pointer with software binary128 scaling and destination rounding. Prove the range, rounding-mode and FPSR effects of the selected path."
+    },
     "remaining": "On x86-64 only, the low-bit walk identifies the least set bit of a nonzero coefficient; AArch64 does not compile it. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },
   {
@@ -7558,6 +7562,9 @@
     ],
     "property": "Default x86-64 binary80: exact lexical coefficient and exponent on the one-word front, and exact quotient, remainder class, three radix seed cells and binary scale on a certified cut (scale -27 through 27). The decimal fallback checks packed cells of the supplied projection, initialized spans, scaling loop measures, exact retained value before replacement, the terminal three cells, scale and occupied-tail class, and short-operation operand bounds. The physical cut is not an exact quotient of the original decimal for noncanonical cells (M112). The hex window checks the supplied bit cut.",
     "trust": "Raw C input and endptr provenance, the general lexer supplying the projection and clipping state, native x87 ABI/assembly and fenv effects, and M111 only after an actual full-ring replacement.",
+    "remaining_by_target": {
+      "aarch64": "Compose the native long-double lexer and end pointer with the software binary128 conversion, range rules and FPSR effects."
+    },
     "remaining": "Compose the general lexer and entry with the checked projection and scaling, refine the same clipped recurrence to musl without the replacement premise, and prove x87 transport and effects. The old broader compact exact-quotient theorem is not claimed for the default ring."
   },
   {
@@ -8247,6 +8254,9 @@
     ],
     "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision. On x86-64 only, the scaled decimal coefficient cut is checked given the active length.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
+    "remaining_by_target": {
+      "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 intermediate, rounding to the destination, and FPSR effects."
+    },
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
   {
@@ -8276,6 +8286,9 @@
     ],
     "property": "Source-backed wide ASCII projection, keyword/exponent primitives and original wchar_t end offset. Default x86-64 binary80 shares the one-word exact cut certificate and the occupied-ring contracts with strtold: packing, value preservation without a scaling replacement, loop measures, exact terminal cells, scale and occupied-tail class, not a general exact quotient of the original number (M112).",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, the general lexical join, x87 staging and machine ABI, and M111 only after an actual full-ring replacement.",
+    "remaining_by_target": {
+      "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 conversion, range rules and FPSR effects."
+    },
     "remaining": "Prove full wide lexical and numeric composition and x87 effects; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
   {
@@ -11802,7 +11815,7 @@
     "symbols": ["aio_error"],
     "classification": "checked-logic",
     "anchors": ["aio::aio_error", "aio::visible_status"],
-    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result.",
+    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result on AArch64 and x86-64.",
     "trust": "Live aligned initialized atomic status field, Linux aiocb layout, and the atomic load model.",
     "remaining": "No proof of which concurrent store the load observes or when the operation completes."
   },
@@ -11810,7 +11823,7 @@
     "symbols": ["aio_return"],
     "classification": "checked-logic",
     "anchors": ["aio::aio_return"],
-    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block.",
+    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block. Kani checks the result on AArch64 and x86-64.",
     "trust": "Linux aiocb layout and a stable readable field after observing completion.",
     "remaining": "No proof of the worker supplying this field or of the caller observing completion."
   },
@@ -11818,7 +11831,7 @@
     "symbols": ["issetugid"],
     "classification": "checked-logic",
     "anchors": ["sysadmin::issetugid"],
-    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector on AArch64 and x86-64.",
     "trust": "The startup auxiliary vector and its kernel and loader origin.",
     "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
@@ -13071,11 +13084,12 @@
       "scan::scanner::scan",
       "scan::scanner::space",
       "scan::scanner::width_digit",
+      "strtod::limbs::words::prepacked_short80",
       "strtod::limbs::words::scale80",
       "strtod::limbs::words::cut80",
       "strtod::scaled::exact_cut80::certify"
     ],
-    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately. For default x86-64 binary80, the shared ring checks scaling of admitted occupied cells, its termination and the exact physical cut; the admitted one-word front certifies the exact quotient and half cell.",
+    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately. For default x86-64 binary80, the shared ring checks prepacked small-integer admission, scaling of admitted occupied cells, its termination and the exact physical cut; the admitted one-word front certifies the exact quotient and half cell.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps; the cross-unit input shape, x87 ABI and effects, and M111 only after an actual binary80 scaling replacement.",
     "remaining": "A contract for the whole function."
   },
@@ -13867,6 +13881,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strtod::limbs::words::prepacked_short80",
       "strtod::limbs::words::scale80",
       "strtod::limbs::words::cut80",
       "strtod::scaled::exact_cut80::certify",

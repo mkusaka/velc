@@ -21,7 +21,7 @@ TRUST = {
     "representation": {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
     "rounding": {"mx_round32", "mx_round64"},
-    "path": {"literal"},
+    "path": {"literal_ptr"},
     "verified_copy": {"put_at", "pad_at"},
     "mem": {"Memory"},  # the right to the memory of a call
     "transfer": {"pair", "disjoint_rep", "fixed"},

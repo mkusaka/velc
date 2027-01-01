@@ -3,9 +3,9 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-strtod/src/. "$d/"
-for fun in normalize80 radix_seed_cells;do
-    if [[ $fun == normalize80 ]]; then
-        sed 's/Decimal80::Short(first, power, 1)/Decimal80::Short(first, power, 2)/' crates/velc-strtod/src/ring_words.rs >"$d/ring_words.rs"
+for fun in short_operand radix_seed_cells;do
+    if [[ $fun == short_operand ]]; then
+        sed 's/if point<9 {(power,1)}/if point<9 {(power,2)}/' crates/velc-strtod/src/ring_words.rs >"$d/ring_words.rs"
         src=ring_words.rs
         module=limbs::words
     else

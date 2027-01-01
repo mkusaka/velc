@@ -51,7 +51,7 @@ const _: () = assert!(
 );
 
 #[inline(always)]
-fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let r;
     unsafe {
         #[cfg(target_arch = "x86_64")]

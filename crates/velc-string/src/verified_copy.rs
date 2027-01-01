@@ -35,7 +35,7 @@ proof fn can_access(s: Seq<u8>, d: Image, n: usize, i: usize)
     }
 }
 
-/// One volatile byte store at the checked address (O5).
+/// One volatile byte store at the checked address (O6).
 #[verifier::external_body]
 #[inline(always)]
 unsafe fn put_at(at: *mut u8, b: u8, Ghost(i): Ghost<int>, Tracked(md): Tracked<&mut Extent<u8>>)

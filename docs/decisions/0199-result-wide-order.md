@@ -1,4 +1,4 @@
-# Pending: Record the wide comparison results
+# 0199: Record the wide comparison results
 
 **2027-01-01 · Adopted**
 

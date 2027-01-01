@@ -1098,6 +1098,72 @@ pub(crate) enum Decimal80 {
     Cut(Cut80),
 }
 
+#[inline(always)]
+fn short_operand(point:i32)->(r:(u32,u32))
+    requires 1<=point<18,
+    ensures 0<r.0<=100_000_000,
+        if point==9 {r==(1u32,0u32)}
+        else if point<9 {r.1==1 && r.0==pow(10,(9-point) as nat)}
+        else {r.1==2 && r.0==pow(10,(point-9) as nat)},
+{
+    if point==9 { return (1,0); }
+    let shift=if point<9 {point} else {point-9};
+    let (power,unit)=decimal_shift(shift);
+    proof {
+        assert(pow(10,8)==100_000_000) by {reveal_with_fuel(pow,9);}
+        if shift<8 {lemma_pow_increases(10, shift as nat,8);}
+        if shift>1 {lemma_pow_increases(10,(9-shift) as nat,8);}
+    }
+    if point<9 {(power,1)} else {(unit,2)}
+}
+
+/// A prepacked long item has a full head cell. Musl's `lnz < 9 && lnz <= rp`
+/// requires zero following cells and at least `9 - min(rp, 8)` head zeroes.
+#[inline(never)]
+pub(crate) fn prepacked_short80(words:&Words,full:usize,partial:u32,point:i32)->(r:Option<(u32,u32,u32)>)
+    requires filling(words@,full as int,partial as int),
+        full>0 || partial>0, word(words@,0,0)>0,
+    ensures r.is_some() <==> {
+        let len=full as int+if partial==0 {0int} else {1int};
+        full>0 && 1<=point<18 &&
+        word(words@,0,0) as int % pow(10,(if point<9 {9-point} else {1}) as nat)==0 &&
+        (forall|j:int|1<=j<len ==> #[trigger] word(words@,0,j)==0)
+    },
+    r.is_some() ==> {
+        let (first,factor,op)=r.unwrap();
+        first==word(words@,0,0) && 0<first<1_000_000_000 && 0<factor<=100_000_000 &&
+        (if point==9 {factor==1 && op==0}
+         else if point<9 {op==1 && factor==pow(10,(9-point) as nat)}
+         else {op==2 && factor==pow(10,(point-9) as nat)})
+    },
+{
+    if full==0 || !matches!(point,1..=17) {return None;}
+    let len=full+if partial==0 {0} else {1};
+    let first=load(words,0,0,Ghost(len as int));
+    let (factor,op)=short_operand(point);
+    let modulus=if point<9 {factor} else {10};
+    proof {assert(pow(10,1)==10) by(compute);}
+    if !first.is_multiple_of(modulus) {return None;}
+    let mut j=1;
+    while j<len
+        invariant 1<=j<=len, occupied(words@,0,len as int),
+            len as int==full as int+if partial==0 {0int} else {1int},
+            forall|k:int|1<=k<j ==> #[trigger] word(words@,0,k)==0,
+        decreases len-j,
+    {
+        let cell=load(words,0,j,Ghost(len as int));
+        if cell!=0 {
+            proof {
+                assert(word(words@,0,j as int)==cell);
+                assert(!(forall|k:int|1<=k<len ==> #[trigger] word(words@,0,k)==0)) by {let k=j as int;}
+            }
+            return None;
+        }
+        j+=1;
+    }
+    Some((first,factor,op))
+}
+
 /// Scale filled limbs in place, shared with the scanner's prepacked input.
 #[inline(always)]
 pub(crate) fn scale80(words: &mut Words, full: usize, partial: u32, point: i32) -> Cut80
@@ -1151,15 +1217,8 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool) -> (
                     requires 0 < first < p, pad > 0, p*pad == 1_000_000_000;
                 first * pad
             };
-            if point == 9 { return Some(Decimal80::Short(first, 1, 0)); }
-            let shift = if point < 9 { point } else { point-9 };
-            let (power, unit) = decimal_shift(shift);
-            proof {
-                assert(pow(10,8) == 100_000_000) by { reveal_with_fuel(pow, 9); }
-                if shift < 8 { lemma_pow_increases(10, shift as nat, 8); }
-                if shift > 1 { lemma_pow_increases(10, (9-shift) as nat, 8); }
-            }
-            return Some(if point < 9 { Decimal80::Short(first, power, 1) } else { Decimal80::Short(first, unit, 2) });
+            let (factor,op)=short_operand(point);
+            return Some(Decimal80::Short(first,factor,op));
         }
         Some(Decimal80::Cut(scale80(&mut words, full, partial, point)))
     } else {
