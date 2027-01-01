@@ -91,7 +91,7 @@ missing.extend("velc::memory::extra::"+name for name in
 for mod, funcs in {
     "errors": "text_index render",
     "verified_find": "critical fold_critical agree far_step choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
-    "verified_scan": "materialize pointer_first pointer_last pointer_set",
+    "verified_scan": "materialize pointer_first pointer_last pointer_set scan_reject",
     "verified_copy": "copy_return token_pointers token_slot",
 }.items():
     for func in funcs.split():
@@ -106,7 +106,7 @@ x86_items = {
 }
 for module, items in {
     **({} if arm else x86_items),
-    "extent": "store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",

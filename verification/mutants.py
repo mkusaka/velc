@@ -3705,34 +3705,38 @@ def module(root, path):
     return "::".join(places.pop()) if len(places) == 1 else None
 
 
-def failed_post(run, path, first, last):
+def diagnostic_path(path, cwd):
+    return (pathlib.Path(cwd) / path).resolve()
+
+
+def failed_post(run, path, first, last, cwd):
     return {kind for kind, p, line in REJECTED.findall(run.stderr)
-            if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {"postcondition"}
+            if diagnostic_path(p, cwd) == path and first <= int(line) <= last} == {"postcondition"}
 
 
-def failed_file_admission(run, path):
+def failed_file_admission(run, path, cwd):
     lines = path.read_text().splitlines()
-    return any(kind == "assertion" and pathlib.Path(p).name == path.name and
+    return any(kind == "assertion" and diagnostic_path(p, cwd) == path and 0 < int(n) <= len(lines) and
                lines[int(n) - 1].strip() == "assert(c.lock.calls.trace.now().admitted.contains(key));"
                for kind, p, n in REJECTED.findall(run.stderr))
 
 
-def refused(run, path, row, first, last):
+def refused(run, path, row, first, last, cwd):
     """The verifier refuses the function: a failed proof, or a right used twice."""
-    if row == FILE_CALL and not failed_file_admission(run, path):
+    if row == FILE_CALL and not failed_file_admission(run, path, cwd):
         return False
-    if row in POST_ONLY and not failed_post(run, path, first, last):
+    if row in POST_ONLY and not failed_post(run, path, first, last, cwd):
         return False
-    moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
-    if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode:
+    moved = [(diagnostic_path(p, cwd), int(n)) for p, n in MOVED.findall(run.stderr)]
+    if any(p == path and first <= n <= last for p, n in moved) and run.returncode:
         return True
     try:
         result = json.loads(run.stdout)["verification-results"]
     except (ValueError, KeyError):
         return False
-    places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
+    places = [(diagnostic_path(p, cwd), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
     return bool(run.returncode and not result.get("success") and result.get("errors")
-                and any(p == path.name and first <= n <= last for p, n in places))
+                and any(p == path and first <= n <= last for p, n in places))
 
 
 def proved(key, run):
@@ -3782,7 +3786,7 @@ def check(row, command, below, run_wrong=subprocess.run):
     relative = file if core or file.startswith("velc-") else f"{folder}/src/{file}"
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch, source_tree(below.out, scratch, relative) as tree:
         shutil.copy(ROOT / "rust-toolchain.toml", scratch)
-        path = tree / relative
+        path = (tree / relative).resolve()
         root = tree / ("velc-ffi/src/lib.rs" if core else f"{folder}/src/{'lib' if whole else 'standalone'}.rs")
         text = path.read_text()
         if name is None and not right:
@@ -3798,7 +3802,8 @@ def check(row, command, below, run_wrong=subprocess.run):
                 return label, f"stale row: text occurs {text[start:end].count(right)} times"
             at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
-            first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
+            first = text.count("\n", 0, start) + 1
+            last = text.count("\n", 0, end) + 1 + wrong.count("\n") - right.count("\n")
         if (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
             # Prove the changed dependency and the other imports with it. The
             # caller of the macro must fail, not one of its dependencies.
@@ -3819,8 +3824,8 @@ def check(row, command, below, run_wrong=subprocess.run):
                     [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
-            if (refused(alone(root, scratch, *LONGER), path, row, first, last)
-                    and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
+            if (refused(alone(root, scratch, *LONGER), path, row, first, last, scratch)
+                    and proved((unit, file, name), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
         run = run_wrong(
@@ -3828,12 +3833,12 @@ def check(row, command, below, run_wrong=subprocess.run):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
-        if row == FILE_CALL and not failed_file_admission(run, path):
+        if row == FILE_CALL and not failed_file_admission(run, path, scratch):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
-        if row in POST_ONLY and not failed_post(run, path, first, last):
+        if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
-        moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
-        if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
+        moved = [(diagnostic_path(p, scratch), int(n)) for p, n in MOVED.findall(run.stderr)]
+        if any(p == path and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
             return label, None
         try:
             result = json.loads(run.stdout)["verification-results"]
@@ -3843,14 +3848,14 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "an object was written"
         if run.returncode == 0 or result.get("success") or not result.get("errors"):
             return label, "accepted or not compiled: " + run.stderr[:300]
-        places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
+        places = [(diagnostic_path(p, scratch), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
         if macro:
             # The verifier names the line where the unit calls the macro.
-            called = {(p.name, n) for p in root.parent.rglob("*.rs") for n, line in enumerate(p.read_text().splitlines(), 1)
+            called = {(p.resolve(), n) for p in root.parent.rglob("*.rs") for n, line in enumerate(p.read_text().splitlines(), 1)
                       if (line.startswith("defined! {") and macro in line.split() if file == ENTRY else line.startswith(f"{macro}!"))}
             if not called & set(places):
                 return label, f"rejected elsewhere: {places or run.stderr[:300]}"
-        elif not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
+        elif not (places and name == "const") and not any(p == path and (name is None or first <= n <= last) for p, n in places):
             return label, f"rejected elsewhere: {places or run.stderr[:300]}"
     return label, None
 
@@ -3926,6 +3931,16 @@ def test():
         if (collections.Counter(r for rows in groups for r in rows) != collections.Counter(ROWS)
                 or sum(len(functions(rows)) for rows in groups) != len(functions(ROWS))):
             raise SystemExit(f"lost, duplicated or split a function in {n} parts")
+    # A failure in a different module with the same basename and line is not a refusal.
+    cwd = ROOT
+    path = ROOT / "crates/one/src/lib.rs"
+    result = json.dumps({"verification-results": {"success": False, "errors": 1}})
+    for place, wanted in ((str(path), True), ("crates/one/src/lib.rs", True), ("crates/two/src/lib.rs", False)):
+        for message in ("error: postcondition not satisfied", "error[E0382]: use of moved value"):
+            run = subprocess.CompletedProcess([], 1, result, f"{message}\n --> {place}:12:")
+            if refused(run, path, None, 12, 12, cwd) != wanted:
+                raise SystemExit(f"wrong refusal for {place}: {message}")
+    print("same-basename diagnostic swap rejected")
     # A later wrong version must see neither a previous edit nor its compiler output.
     relative = "velc-base/src/lib.rs"
     original = (ROOT / "crates" / relative).read_bytes()
