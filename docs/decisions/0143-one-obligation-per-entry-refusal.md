@@ -12,8 +12,11 @@ fixture checks all of those against the rebuilt import path.
 The contract check index accepts only top-level declarations. This avoids
 claiming that a check in a target-gated parent module exists on both CPUs.
 The fixture adds exactly such a parent; the checker now refuses it. It also
-refuses the other macro delimiters and an attribute that it cannot read, and
-reads an attribute however it is spaced.
+refuses the other macro delimiters, an attribute that it cannot read, a raw
+identifier and code that is not ASCII. The index looks at the text and is not
+a Rust parser: it finds a mistake before a run. What binds is the native
+runner on each CPU, which compares the checks linked into the program with
+the table.
 
 Return the `logb` and `logbf` branch expressions directly. This fixes the
 plain Cargo Clippy diagnostic without changing their contracts, operations or
