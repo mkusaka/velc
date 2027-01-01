@@ -88,20 +88,24 @@ proof fn value_frame(before: Seq<MaybeUninit<u32>>, after: Seq<MaybeUninit<u32>>
 /// No truncation or interpretation of the exponent is done in this pass.
 pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
     requires occupied(old(words)@, head as int, len as int),
-        forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000,
-    ensures occupied(final(words)@, head as int, len as int), carry <= 536870912,
+        forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) < 0x40000000,
+    ensures occupied(final(words)@, head as int, len as int), carry < 0x40000000,
+        (forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000)
+            ==> carry <= 536870912,
         forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) <= 1_000_000_000,
         value(old(words)@, head as int, 0, len as int) * 536870912 ==
             value(final(words)@, head as int, 0, len as int) + carry * pow(1_000_000_000, len as nat),
 {
     let ghost original = words@;
+    let ghost ordinary = forall|j: int| 0 <= j < len ==> #[trigger] word(original, head as int, j) <= 1_000_000_000;
     let mut k = len;
     let mut carry = 0;
     while k != 0
-        invariant k <= len < LIMBS, head < LIMBS, carry <= 536870912,
-            original.len() == LIMBS,
+        invariant k <= len < LIMBS, head < LIMBS, carry < 0x40000000,
+            original.len() == LIMBS, ordinary ==> carry <= 536870912,
             occupied(words@, head as int, len as int),
-            forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
+            forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) < 0x40000000,
+            forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
             forall|j: int| 0 <= j < k ==>
                 #[trigger] words@[cell(head as int, j)] == original[cell(head as int, j)],
             value(original, head as int, k as int, len as int) * 536870912 ==
@@ -111,20 +115,30 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
         k -= 1;
         let ghost before = words@;
         let v = load(words, head, k, Ghost(len as int));
-        assert(word(words@, head as int, k as int) == v);
-        assert(word(words@, head as int, k as int) <= 1_000_000_000);
+        proof {
+            let h = head as int;
+            let i = k as int;
+            assert(word(before, h, i) == v);
+            assert(word(before, h, i) < 0x40000000);
+            assert(original[cell(h, i)] == before[cell(h, i)]);
+            if ordinary { assert(word(original, h, i) <= 1_000_000_000); }
+        }
         let next = double_step(v, carry);
         store(words, head, k, next.0);
         proof {
             let h = head as int;
             let i = k as int;
             let n = len as int;
-            assert(original[cell(h, i)] == before[cell(h, i)]);
             assert forall|j: int| 0 <= j < len implies
                 (#[trigger] words@[cell(h, j)]).as_option().is_some() by {
                 if j != i { assert(before[cell(h, j)].as_option().is_some()); }
             }
             assert forall|j: int| 0 <= j < len implies
+                #[trigger] word(words@, h, j) < 0x40000000 by {
+                if j == i { assert(word(words@, h, j) == next.0); }
+                else { assert(word(before, h, j) < 0x40000000); }
+            }
+            assert forall|j: int| k <= j < len implies
                 #[trigger] word(words@, h, j) <= 1_000_000_000 by {
                 if j == i { assert(word(words@, h, j) == next.0); }
                 else { assert(word(before, h, j) <= 1_000_000_000); }

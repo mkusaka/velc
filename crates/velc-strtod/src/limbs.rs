@@ -46,25 +46,27 @@ fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
     }
     (limb/power+carry,unit*(limb%power))
 }
-/// One step of a multiplication by 2^29 from the lowest limb up. As in musl a
-/// limb may become 10^9 itself.
+/// One step of a multiplication by 2^29 from the lowest limb up. A cell
+/// merged at the end of a full ring can exceed the ordinary radix bound.
 #[inline(always)]
 fn double_step(limb:u32,carry:u32)->(r:(u32,u32))
-    requires limb<=1000000000,carry<=536870912
-    ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<=536870912
+    requires limb<0x40000000,carry<0x40000000
+    ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<0x40000000,
+        limb<=1000000000 && carry<=536870912 ==> r.1<=536870912,
 {
-    assert((limb as u64)<<29==limb as u64*536870912) by(bit_vector) requires limb<=1000000000;
+    assert((limb as u64)<<29==limb as u64*536870912) by(bit_vector) requires limb<0x40000000;
     let v=((limb as u64)<<29)+carry as u64;
     if v>1000000000{((v%1000000000) as u32,(v/1000000000) as u32)}else{(v as u32,0)}
 }
 /// One step of a division by two or by 2^9 from the highest limb down.
 #[inline(always)]
 fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
-    requires shift==1||shift==9,limb<=1000000000,
+    requires shift==1||shift==9,limb<0x40000000,
         carry<=1000000000-(if shift==1{500000000int}else{1953125})
     ensures ({let unit=if shift==1{500000000int}else{1953125};
         limb*unit+carry*1000000000==r.0*1000000000+r.1&&r.1<=1000000000-unit}),
-        r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
+        r.0<0x40000000,
+        limb<=1000000000 ==> r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
 {
     assert(shift==1 ==> limb>>1u32==limb/2&&limb&1u32==limb%2) by(bit_vector);
     assert(limb>>9u32==limb/512&&limb&511u32==limb%512) by(bit_vector);
@@ -77,6 +79,21 @@ fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
         else{assert(rest==limb%512&&unit==1953125&&unit*rest<=1953125*511);}
     }
     ((limb>>s)+carry,unit*rest)
+}
+
+/// At saturation, musl replaces (a, b) by the one retained cell a | b.
+/// Give the signed error before shifting the radix point, in units of b.
+#[inline(always)]
+fn merge_tail(a:u32,b:u32)->(r:u32)
+    requires a<0x40000000,b<0x40000000,
+    ensures r==a|b,r<0x40000000,
+        -(b as int)<=r*1000000000-(a*1000000000+b)<=b*999999999,
+        r==0 <==> a==0 && b==0,
+{
+    let r=a|b;
+    assert(a|b<0x40000000 && a<=a|b && (a|b)-a<=b && ((a|b)==0 <==> a==0 && b==0))
+        by(bit_vector) requires a<0x40000000,b<0x40000000;
+    r
 }
 }
 
@@ -183,7 +200,8 @@ impl<'a> Ring<'a> {
                 a = a.wrapping_sub(1) & MASK;
                 if a == z {
                     z = z.wrapping_sub(1) & MASK;
-                    x[z.wrapping_sub(1) & MASK] |= x[z & MASK];
+                    let prev = z.wrapping_sub(1) & MASK;
+                    x[prev] = merge_tail(x[prev], x[z & MASK]);
                 }
                 x[a & MASK] = carry;
             }
@@ -223,7 +241,8 @@ impl<'a> Ring<'a> {
                     x[z & MASK] = carry;
                     z = (z + 1) & MASK;
                 } else {
-                    x[z.wrapping_sub(1) & MASK] |= 1;
+                    let prev = z.wrapping_sub(1) & MASK;
+                    x[prev] = merge_tail(x[prev], 1);
                 }
             }
         }
