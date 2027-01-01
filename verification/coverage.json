@@ -9803,9 +9803,9 @@
     "symbols": ["__sched_cpucount"],
     "classification": "checked-logic",
     "anchors": ["thread_meta::__sched_cpucount", "thread_meta::cpu_count", "thread_meta::count_step", "thread_meta::count_byte"],
-    "property": "Counts the set bits in exactly the supplied bytes with wrapping C int accumulation; zero size reads no memory.",
-    "trust": "The caller lends the live initialized input range; each read borrows its cell. The ghost argument is erased by the C ABI.",
-    "remaining": "Does not query online CPUs or make a scheduler or migration guarantee."
+    "property": "Returns the population count of all bits in exactly the supplied bytes, narrowed once to the signed low 32 bits as in musl. Zero size returns zero without reading storage or requiring a loan.",
+    "trust": "For a nonempty range the caller lends live initialized bytes; each read borrows its cell. U3 erases the ghost loan.",
+    "remaining": "None for the CPU_COUNT_S result; querying online CPUs is not part of this interface."
   },
   {
     "symbols": [
