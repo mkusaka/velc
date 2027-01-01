@@ -98,7 +98,10 @@ exec static RECYCLED: [[[Drawer; 8]; 8]; 5]
 // the previous user pointer was aligned. Keep at most one such idle mapping.
 exec static DIRECT_PAGE_CACHE: [Drawer; 1]
     ensures DIRECT_PAGE_CACHE[0].len() == DIRECT_PAGE as int,
-{ [Drawer::empty(Ghost(DIRECT_PAGE as int))] }
+{
+    let drawer = Drawer::empty(Ghost(DIRECT_PAGE as int));
+    [drawer]
+}
 
 /// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
 /// was used before.
