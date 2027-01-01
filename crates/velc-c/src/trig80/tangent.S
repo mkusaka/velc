@@ -54,51 +54,39 @@
     fld tbyte ptr [rsp+32]
     fld tbyte ptr [rsp+32]
     fmulp st(1),st(0)
-    fstp tbyte ptr [rsp+48]
+    // Keep the rounded fourth power below the active Horner accumulator.
     fld qword ptr [rip+.Ltan_t33]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t29]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t25]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t21]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t17]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t13]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t9]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fld tbyte ptr [rip+.Ltan_t5]
     faddp st(1),st(0)
     fstp tbyte ptr [rsp+64]
     fld qword ptr [rip+.Ltan_t31]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t27]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t23]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t19]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t15]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t11]
-    fld tbyte ptr [rsp+48]
-    fmulp st(1),st(0)
+    fmul st(0),st(1)
     fld tbyte ptr [rip+.Ltan_t7]
     faddp st(1),st(0)
+    fstp st(1)
     fld tbyte ptr [rsp+32]
     fmulp st(1),st(0)
     fstp tbyte ptr [rsp+80]
