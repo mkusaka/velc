@@ -190,15 +190,15 @@ impl Ring {
         &&& self.limbs<LIMBS-3 ==> self.x@[self.limbs as int]<ten(self.part as int)
         &&& forall|i:int| self.limbs<i<LIMBS-3 ==> #[trigger] self.x@[i]==0
     }
-    /// The number is not zero.
-    spec fn some(self)->bool {exists|i:int| 0<=i<LIMBS-3 && #[trigger] self.x@[i]!=0}
+    /// The stored significand starts at its first nonzero digit.
+    spec fn some(self)->bool { self.x@[0] != 0 && (self.limbs > 0 || self.part > 0) }
     #[inline(always)]
     fn push(&mut self,d:u8)
         requires old(self).wf(),48<=d<=57
-        ensures final(self).wf(),old(self).some() || d!=48 ==> final(self).some()
+        ensures final(self).wf(),
+            old(self).some() || old(self).limbs == 0 && old(self).part == 0 && d != 48 ==> final(self).some(),
     {
         let ghost first=d;
-        let ghost before=self.x@;
         let d=(d-48) as u32;
         // As in musl, one digit stands for all that do not fit.
         if self.limbs<LIMBS-3 {
@@ -218,9 +218,9 @@ impl Ring {
             assert(self.x@[LIMBS-4]!=0);
         }
         proof {
-            if exists|i:int| 0<=i<LIMBS-3 && #[trigger] before[i]!=0 {
-                let i=choose|i:int| 0<=i<LIMBS-3 && #[trigger] before[i]!=0;
-                assert(self.x@[i]!=0);
+            if old(self).some() || old(self).limbs == 0 && old(self).part == 0 && first != 48 {
+                assert(self.x@[0] != 0);
+                assert(self.limbs > 0 || self.part > 0);
             }
         }
     }
@@ -283,7 +283,9 @@ fn long<S:Source>(c:&mut Item<S>,text:&Token<'_>,kept:usize,rest:Rest)->Result<F
     let mut i=text.len-kept;
     while i<text.len
         invariant text.wf(),0<kept<=text.len,text.len-kept<=i<=text.len,ring.wf(),
-            49<=text.byte(text.len-kept)<=57,i>text.len-kept ==> ring.some()
+            49<=text.byte(text.len-kept)<=57,
+            i==text.len-kept ==> ring.limbs == 0 && ring.part == 0,
+            i>text.len-kept ==> ring.some(),
         decreases text.len-i
     {
         let d=text.stored(i);
