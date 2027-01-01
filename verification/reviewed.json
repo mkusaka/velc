@@ -8526,7 +8526,7 @@
     "sha256": "4d93db631b7e56413d118d956ca57076cb666152c12bdb7d6dff83d1aaddc88d"
   },
   "tests/strtod/BINARY80_EDGES.md": {
-    "sha256": "a032d68d4c70e8a1101beb144b27571f5ddd6ac6c38809b2c0231239fc3adc7c"
+    "sha256": "86f4e329cd42338573800752e55289486a1a23b1cb10682ea8d9c7c7b1b86198"
   },
   "tests/strtod/BITLENGTH.md": {
     "sha256": "5baf48e6a307c86231df109e2e7b005728c54abdddda7d4a82262eaa7edc9b5e"
@@ -8550,7 +8550,7 @@
     "sha256": "6fcc2d4d667e1247a5f280c3ae1ccc91ec50341250541e6d2314d33abeafbebb"
   },
   "tests/strtod/RATIO_STAGE.md": {
-    "sha256": "dc20dcd0bd6d3a7f3a82418a830b0fea2f0b053624f4f259a8da888e9d3f0741"
+    "sha256": "4b51a99c2a266ff1097a5acaec4ac222c96ffbcc448bb25022220859245b1689"
   },
   "tests/strtod/REDUCED_PC.md": {
     "sha256": "5d01dbb772ce439edc032f64be1130613008e36c87169b6da5ae485a9614c2ae"
