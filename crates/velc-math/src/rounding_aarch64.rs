@@ -4,6 +4,9 @@
 //! the rounding itself; `floor`, `ceil`, `trunc`, `round` and `nearbyint`
 //! do not. The integer conversions saturate and raise invalid out of range.
 use super::fp;
+#[cfg(verus_keep_ghost)]
+use velc_base::fp_round::{arm_i64, arm_lrint};
+use vstd::prelude::*;
 
 macro_rules! round_exports {
     ($($name:ident, $t:ty, $op:ident;)*) => {$(
@@ -28,22 +31,69 @@ round_exports! {
     nearbyintf, f32, nearbyint32;
 }
 
-macro_rules! integer_exports {
-    ($($name:ident, $t:ty, |$x:ident| $value:expr;)*) => {$(
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        #[unsafe(link_section = concat!(".text.velc.", stringify!($name)))]
-        pub extern "C" fn $name($x: $t) -> i64 {
-            $value
-        }
-    )*};
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.lrint")]
+pub extern "C" fn lrint(x: f64) -> (r: i64)
+    ensures arm_lrint(f64_to_bits(x) as int, 52, 1023, r),
+{
+    fp::to_i64_64(fp::rint64(x))
 }
-integer_exports! {
-    lrint, f64, |x| fp::to_i64_64(fp::rint64(x));
-    llrint, f64, |x| fp::to_i64_64(fp::rint64(x));
-    lrintf, f32, |x| fp::to_i64_32(fp::rint32(x));
-    llrintf, f32, |x| fp::to_i64_32(fp::rint32(x));
-    lround, f64, |x| fp::round_i64_64(x);
-    llround, f64, |x| fp::round_i64_64(x);
-    lroundf, f32, |x| fp::round_i64_32(x);
-    llroundf, f32, |x| fp::round_i64_32(x);
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.llrint")]
+pub extern "C" fn llrint(x: f64) -> (r: i64)
+    ensures arm_lrint(f64_to_bits(x) as int, 52, 1023, r),
+{
+    fp::to_i64_64(fp::rint64(x))
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.lrintf")]
+pub extern "C" fn lrintf(x: f32) -> (r: i64)
+    ensures arm_lrint(f32_to_bits(x) as int, 23, 127, r),
+{
+    fp::to_i64_32(fp::rint32(x))
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.llrintf")]
+pub extern "C" fn llrintf(x: f32) -> (r: i64)
+    ensures arm_lrint(f32_to_bits(x) as int, 23, 127, r),
+{
+    fp::to_i64_32(fp::rint32(x))
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.lround")]
+pub extern "C" fn lround(x: f64) -> (r: i64)
+    ensures r as int == arm_i64(f64_to_bits(x) as int, 52, 1023, 4),
+{
+    fp::round_i64_64(x)
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.llround")]
+pub extern "C" fn llround(x: f64) -> (r: i64)
+    ensures r as int == arm_i64(f64_to_bits(x) as int, 52, 1023, 4),
+{
+    fp::round_i64_64(x)
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.lroundf")]
+pub extern "C" fn lroundf(x: f32) -> (r: i64)
+    ensures r as int == arm_i64(f32_to_bits(x) as int, 23, 127, 4),
+{
+    fp::round_i64_32(x)
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.llroundf")]
+pub extern "C" fn llroundf(x: f32) -> (r: i64)
+    ensures r as int == arm_i64(f32_to_bits(x) as int, 23, 127, 4),
+{
+    fp::round_i64_32(x)
+}
 }

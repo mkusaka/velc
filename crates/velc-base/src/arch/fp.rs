@@ -11,6 +11,9 @@
 //! decides NaN propagation when both operands are quiet NaNs.
 #![allow(dead_code)]
 use core::arch::asm;
+#[cfg(verus_keep_ghost)]
+use crate::fp_round::{arm_i64, arm_rint};
+use vstd::prelude::*;
 
 /// The same table, at an address that the compiler does not see through. It
 /// then loads neighbours in pairs from one base, where it would otherwise
@@ -81,9 +84,6 @@ unary!(trunc64, f64, f64, "frintz", "d", "d");
 unary!(trunc32, f32, f32, "frintz", "s", "s");
 unary!(round64, f64, f64, "frinta", "d", "d");
 unary!(round32, f32, f32, "frinta", "s", "s");
-// Rounds in the active mode and raises inexact.
-unary!(rint64, f64, f64, "frintx", "d", "d");
-unary!(rint32, f32, f32, "frintx", "s", "s");
 // Rounds in the active mode without raising inexact.
 unary!(nearbyint64, f64, f64, "frinti", "d", "d");
 unary!(nearbyint32, f32, f32, "frinti", "s", "s");
@@ -106,11 +106,64 @@ macro_rules! to_integer {
 }
 to_integer!(to_i32_64, f64, i32, "fcvtzs", "d", "w");
 to_integer!(to_i32_32, f32, i32, "fcvtzs", "s", "w");
-to_integer!(to_i64_64, f64, i64, "fcvtzs", "d", "x");
-to_integer!(to_i64_32, f32, i64, "fcvtzs", "s", "x");
-// Rounds half away from zero, then converts.
-to_integer!(round_i64_64, f64, i64, "fcvtas", "d", "x");
-to_integer!(round_i64_32, f32, i64, "fcvtas", "s", "x");
+
+// Each reviewed leaf below expands to one instruction, with the same register
+// class, output constraint and effects as the unannotated conversions above.
+macro_rules! scalar_round {
+    ($x:ident, $ins:literal, $f:literal, $t:literal, $class:ident) => {{
+        let r;
+        unsafe {
+            asm!(concat!($ins, " {r:", $t, "}, {x:", $f, "}"),
+                 r = lateout($class) r, x = in(vreg) $x, options(nomem, nostack));
+        }
+        r
+    }};
+}
+
+verus! {
+#[verifier::external_body]
+#[inline(always)]
+pub fn rint64(x: f64) -> (r: f64)
+    ensures arm_rint(f64_to_bits(x) as int, f64_to_bits(r) as int, 52, 1023),
+{
+    scalar_round!(x, "frintx", "d", "d", vreg)
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn rint32(x: f32) -> (r: f32)
+    ensures arm_rint(f32_to_bits(x) as int, f32_to_bits(r) as int, 23, 127),
+{
+    scalar_round!(x, "frintx", "s", "s", vreg)
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn to_i64_64(x: f64) -> (r: i64)
+    ensures r as int == arm_i64(f64_to_bits(x) as int, 52, 1023, 3),
+{
+    scalar_round!(x, "fcvtzs", "d", "x", reg)
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn to_i64_32(x: f32) -> (r: i64)
+    ensures r as int == arm_i64(f32_to_bits(x) as int, 23, 127, 3),
+{
+    scalar_round!(x, "fcvtzs", "s", "x", reg)
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn round_i64_64(x: f64) -> (r: i64)
+    ensures r as int == arm_i64(f64_to_bits(x) as int, 52, 1023, 4),
+{
+    scalar_round!(x, "fcvtas", "d", "x", reg)
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn round_i64_32(x: f32) -> (r: i64)
+    ensures r as int == arm_i64(f32_to_bits(x) as int, 23, 127, 4),
+{
+    scalar_round!(x, "fcvtas", "s", "x", reg)
+}
+}
 
 macro_rules! fused {
     ($name:ident, $t:ty, $m:literal) => {

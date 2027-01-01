@@ -16,6 +16,8 @@ mod contracts;
 pub mod environment;
 pub mod errno;
 pub mod files;
+#[cfg(verus_keep_ghost)]
+pub mod fp_round;
 pub mod gate;
 pub mod heap;
 pub mod plain;
