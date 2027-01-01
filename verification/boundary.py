@@ -50,6 +50,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/math.rs": "nan nanf",
+    "crates/velc-math/src/decomp.rs": "modf modff",
     "crates/velc-math/src/core.rs": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
                                      "pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "

@@ -90,6 +90,8 @@ FLOAT_ENTRIES = [
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
+    ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
+    ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
     ("thread_meta", "standalone.rs", "__sched_cpucount", "cpu_count(set, size, Tracked(cells)) as i32", "cpu_count(set, size, Tracked(cells)) as i32 ^ 1"),
     ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
@@ -110,7 +112,6 @@ POST_ONLY = [
 X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
 ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
 ROWS = [
-    *FLOAT_ENTRIES,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
     ("velc-alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),

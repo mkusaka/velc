@@ -4,7 +4,9 @@
 use super::fp::{add32, add64, div32, div64, mul32, mul64, zero32, zero64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+use super::{decode_binary32, decode_binary64, encode_binary32, encode_binary64};
 use vstd::prelude::*;
+use vstd::raw_ptr::{PointsTo, ptr_mut_write};
 
 verus! {
 #[allow(unused_imports)]
@@ -1058,10 +1060,67 @@ fn logb_bits32(bits: u32) -> (out: (u8, i32))
     (0, e as i32 - 127)
 }
 
+/// # Safety
+/// `integral` must point to a valid writable floating-point object.
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn modf(x: f64, integral: *mut f64, Tracked(slot): Tracked<&mut PointsTo<f64>>) -> (r: f64)
+    requires old(slot).ptr() == integral,
+    ensures
+        final(slot).ptr() == integral,
+        final(slot).is_init(),
+        {
+            let bits = f64_to_bits(x);
+            let whole = f64_to_bits(final(slot).value());
+            let frac = f64_to_bits(r);
+            let mag = bits & 0x7fff_ffff_ffff_ffff;
+            whole >> 63 == bits >> 63 && frac >> 63 == bits >> 63 &&
+                if mag >> 52 == 2047 {
+                    whole == bits && frac == if mag == 0x7ff0_0000_0000_0000 {
+                        bits & 0x8000_0000_0000_0000
+                    } else { bits }
+                } else {
+                    exact_truncation(dyadic64(bits), dyadic64(whole), dyadic64(frac), unit(52, 1023))
+                }
+        },
+{
+    let (whole, frac) = split_frac64(encode_binary64(x));
+    ptr_mut_write(integral, Tracked(slot), decode_binary64(whole));
+    decode_binary64(frac)
 }
 
-// Hardware bit transport, real scalar FP effects and valid C output stores
-// are the trust boundary for these public wrappers.
+/// # Safety
+/// `integral` must point to a valid writable floating-point object.
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn modff(x: f32, integral: *mut f32, Tracked(slot): Tracked<&mut PointsTo<f32>>) -> (r: f32)
+    requires old(slot).ptr() == integral,
+    ensures
+        final(slot).ptr() == integral,
+        final(slot).is_init(),
+        {
+            let bits = f32_to_bits(x);
+            let whole = f32_to_bits(final(slot).value());
+            let frac = f32_to_bits(r);
+            let mag = bits & 0x7fff_ffff;
+            whole >> 31 == bits >> 31 && frac >> 31 == bits >> 31 &&
+                if mag >> 23 == 255 {
+                    whole == bits && frac == if mag == 0x7f80_0000 {
+                        bits & 0x8000_0000
+                    } else { bits }
+                } else {
+                    exact_truncation(dyadic32(bits), dyadic32(whole), dyadic32(frac), unit(23, 127))
+                }
+        },
+{
+    let (whole, frac) = split_frac32(encode_binary32(x));
+    ptr_mut_write(integral, Tracked(slot), decode_binary32(whole));
+    decode_binary32(frac)
+}
+
+}
+
+// Hardware bit transport and scalar FP effects are the trust boundary for these wrappers.
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn nextafter(
     x: f64,
@@ -1123,19 +1182,6 @@ pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32) -> f64 {
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-/// # Safety
-/// `integral` must point to a valid writable floating-point object.
-pub unsafe extern "C" fn modf(x: f64, integral: *mut f64) -> f64 {
-    let (a, b) = split_frac64(x.to_bits());
-    unsafe {
-        integral.write(f64::from_bits(a));
-    }
-    f64::from_bits(b)
-}
-
-// Hardware bit transport, real scalar FP effects and valid C output stores
-// are the trust boundary for these public wrappers.
-#[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn nextafterf(
     x: f32,
     #[cfg_attr(target_arch = "aarch64", allow(unused_mut))] mut y: f32,
@@ -1193,17 +1239,6 @@ pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32) -> f32 {
         }
     }
     f32::from_bits(bits)
-}
-
-#[cfg_attr(not(test), unsafe(no_mangle))]
-/// # Safety
-/// `integral` must point to a valid writable floating-point object.
-pub unsafe extern "C" fn modff(x: f32, integral: *mut f32) -> f32 {
-    let (a, b) = split_frac32(x.to_bits());
-    unsafe {
-        integral.write(f32::from_bits(a));
-    }
-    f32::from_bits(b)
 }
 
 // Do not write MXCSR manually; a real operation preserves sticky flags and
