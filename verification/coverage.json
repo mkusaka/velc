@@ -4687,14 +4687,10 @@
       "posix_spawnattr_setflags",
       "posix_spawnattr_destroy",
       "posix_spawnattr_getpgroup",
-      "posix_spawnattr_getschedparam",
-      "posix_spawnattr_getschedpolicy",
       "posix_spawnattr_getsigdefault",
       "posix_spawnattr_getsigmask",
       "posix_spawnattr_init",
       "posix_spawnattr_setpgroup",
-      "posix_spawnattr_setschedparam",
-      "posix_spawnattr_setschedpolicy",
       "posix_spawnattr_setsigdefault",
       "posix_spawnattr_setsigmask"
     ],
@@ -4710,15 +4706,19 @@
       "spawn::posix_spawnattr_getsigdefault",
       "spawn::posix_spawnattr_setsigdefault",
       "spawn::posix_spawnattr_getsigmask",
-      "spawn::posix_spawnattr_setsigmask",
-      "spawn::posix_spawnattr_getschedparam",
-      "spawn::posix_spawnattr_setschedparam",
-      "spawn::posix_spawnattr_getschedpolicy",
-      "spawn::posix_spawnattr_setschedpolicy"
+      "spawn::posix_spawnattr_setsigmask"
     ],
-    "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
+    "property": "Zero image, field updates and reads, and flag rejection without change.",
     "trust": "Native attributes initialized by posix_spawnattr_init and distinct writable outputs. Signal sets have a valued low word and 120 opaque bytes copied without requiring initialized integers.",
     "remaining": "Composition with the child process."
+  },
+  {
+    "symbols": ["posix_spawnattr_getschedparam", "posix_spawnattr_setschedparam", "posix_spawnattr_getschedpolicy", "posix_spawnattr_setschedpolicy"],
+    "classification": "checked-logic",
+    "anchors": ["spawn::posix_spawnattr_getschedparam", "spawn::posix_spawnattr_setschedparam", "spawn::posix_spawnattr_getschedpolicy", "spawn::posix_spawnattr_setschedpolicy"],
+    "property": "Each pinned musl scheduler attribute entry returns ENOSYS directly and does not read or change the attribute, input, output or errno.",
+    "trust": "Native C ABI and platform ENOSYS value.",
+    "remaining": "None for the pinned C result and effects."
   },
   {
     "symbols": [

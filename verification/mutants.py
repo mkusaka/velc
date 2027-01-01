@@ -123,6 +123,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
+      for op in ("get", "set") for field in ("param", "policy")),
     ("velc-c", "pthread.rs", "pthread_attr_setscope", "scope_result(n)", "scope_result(n ^ 1)"),
     ("velc-c", "pthread.rs", "pthread_attr_getscope", "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)"),
     ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
