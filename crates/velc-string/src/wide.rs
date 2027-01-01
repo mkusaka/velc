@@ -555,7 +555,7 @@ unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):
             return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
         }
         left-=matched;
-        proof{spent+=matched;}
+        proof{spent=spent+matched;}
         j+=1;
     }
     None
@@ -659,7 +659,7 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
                     return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
                 }
                 left-=matched;
-                proof{spent+=matched;}
+                proof{spent=spent+matched;}
             } else {
                 proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
                 // On a short needle, don't keep screening by an unselective tail.
@@ -711,7 +711,7 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
             }
             if matched-1<left {
                 left-=matched-1;
-                proof{spent+=matched-1;}
+                proof{spent=spent+matched-1;}
             }
         }
         proof{

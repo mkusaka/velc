@@ -5,7 +5,7 @@ use crate::extent::load;
 
 verus! {
 pub(in super::super) open spec fn words(raw:Seq<i32>,n:int)->Seq<int> {
-    Seq::new(n, |i:int| raw[i] as int)
+    Seq::new(n as nat, |i:int| raw[i] as int)
 }
 
 #[inline(never)]
@@ -28,10 +28,10 @@ fn critical_words(s:*const i32,m:usize,rev:bool,Tracked(mem):Tracked<&Extent<i32
             active(v,k as int,j as int,r as int,p as int),0<=pairs<=k+j+r-1
         decreases m-k,m-(j+r)
     {
-        let ghost prev=k+j+r;
+        let ghost prev=(k as int)+(j as int)+(r as int);
         let a=load(s,k+r,Tracked(mem),Ghost(raw));
         let b=load(s,j+r,Tracked(mem),Ghost(raw));
-        proof {pairs+=1;assert(v[k+r]==if rev {255-a as int}else{a as int});assert(v[j+r]==if rev {255-b as int}else{b as int});}
+        proof {pairs=pairs+1;assert(v[k+r]==if rev {255-a as int}else{a as int});assert(v[j+r]==if rev {255-b as int}else{b as int});}
         if a==b {
             proof{repeat_or_extend(v,k as int,j as int,r as int,p as int);}
             if r+1==p {j+=p;r=0;} else {r+=1;}
@@ -132,11 +132,11 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
             let x=load(p,pos+j,Tracked(ma),Ghost(a));
             let y=load(q,j,Tracked(mb),Ghost(b));
             if x!=y {proof{assert(h[pos+j]!=v[j as int]);}break;}
-            proof{work+=1;assert(section(h,v,pos as int,w.k as int,j+1));}
+            proof{work=work+1;assert(section(h,v,pos as int,w.k as int,j+1));}
             j+=1;
         }
         if j<m {
-            proof{work+=1;right_skip(h,v,pos as int,w,j as int);}
+            proof{work=work+1;right_skip(h,v,pos as int,w,j as int);}
             pos+=j+1-w.k;
             memo=0;
         } else {
@@ -152,7 +152,7 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
                 k-=1;
                 let x=load(p,pos+k,Tracked(ma),Ghost(a));
                 let y=load(q,k,Tracked(mb),Ghost(b));
-                proof{work+=1;}
+                proof{work=work+1;}
                 if x!=y {proof{assert(!occurs(h,v,pos as int));}hit=false;break;}
                 proof{assert(section(h,v,pos as int,k as int,m as int));}
             }

@@ -33,3 +33,5 @@ unexcluded start with Two-Way over checked wide elements. Reuse the byte
 finder's pure factorization, skip, periodicity and budget lemmas; its byte
 execution is unchanged. Measure object bytes, the original 160 cases and
 the interior-mismatch cases before adoption. No new trusted body.
+The first verifier runs (53137925632, 53137930024) stopped on ghost integer
+typing, before proving any of the new functions.
