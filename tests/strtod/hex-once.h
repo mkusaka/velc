@@ -190,6 +190,9 @@ static __attribute__((unused)) int hex_once_item(struct hex_once *h, const char 
 }
 
 #ifndef HEX_ONCE
+#if LDBL_MANT_DIG == 64
+#define HEX_ONCE(changed) (0 && (changed))
+#else
 static int rounds_twice;
 static __attribute__((constructor)) void find_rounds_twice(void)
 {
@@ -201,18 +204,28 @@ static __attribute__((constructor)) void find_rounds_twice(void)
 }
 #define HEX_ONCE(changed) ((changed) && rounds_twice)
 #endif
+#endif
 
 #ifndef HEX_RANGE
 static int leaves_errno;
 static __attribute__((constructor)) void find_leaves_errno(void)
 {
 	errno = 0;
+#if LDBL_MANT_DIG == 64
+	leaves_errno = strtof("1.1e-45", 0) == 0x1p-149f && errno != ERANGE;
+#else
 	leaves_errno = strtof("0x1p128", 0) == __builtin_inff() && errno != ERANGE;
+#endif
 	errno = 0;
 	feclearexcept(FE_ALL_EXCEPT);
 }
+#if LDBL_MANT_DIG == 64
+#define HEX_RANGE(silent) (0 && (silent))
+#define HEX_TINY(underflow) (0 && (underflow))
+#else
 #define HEX_RANGE(silent) ((silent) && leaves_errno)
 #define HEX_TINY(underflow) ((underflow) && leaves_errno)
+#endif
 #define DEC_TINY(underflow) ((underflow) && leaves_errno)
 #endif
 
