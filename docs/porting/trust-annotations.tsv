@@ -1912,12 +1912,12 @@ crates/velc-intparse/src/standalone.rs:strtoull:unsafe-block:09a7139041	b132810d
 crates/velc-intparse/src/standalone.rs:strtoumax:unsafe-fn:842b0a9427	7332d4958e	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
 crates/velc-intparse/src/standalone.rs:strtoumax:unchecked-attribute:7332d4958e	7332d4958e	D	boundary: linker	none		high	reading	Verus does not look at no_mangle and link_section, which only give the function its name and section
 crates/velc-intparse/src/standalone.rs:strtoumax:unsafe-block:09a7139041	7332d4958e	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of the C function
-crates/velc-intparse/src/standalone.rs:atoi:unsafe-fn:b70b3df804	c69b992587	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
-crates/velc-intparse/src/standalone.rs:atoi:unchecked-attribute:c69b992587	c69b992587	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
-crates/velc-intparse/src/standalone.rs:atol:unsafe-fn:6d6bb6947c	bda4cd5522	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
-crates/velc-intparse/src/standalone.rs:atol:unchecked-attribute:bda4cd5522	bda4cd5522	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
-crates/velc-intparse/src/standalone.rs:atoll:unsafe-fn:4c8c805a1f	7f2e04fc10	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
-crates/velc-intparse/src/standalone.rs:atoll:unchecked-attribute:7f2e04fc10	7f2e04fc10	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
+crates/velc-intparse/src/standalone.rs:atoi:unsafe-fn:b70b3df804	c49130e645	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
+crates/velc-intparse/src/standalone.rs:atoi:unchecked-attribute:c49130e645	c49130e645	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
+crates/velc-intparse/src/standalone.rs:atol:unsafe-fn:6d6bb6947c	617cc9acd8	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
+crates/velc-intparse/src/standalone.rs:atol:unchecked-attribute:617cc9acd8	617cc9acd8	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
+crates/velc-intparse/src/standalone.rs:atoll:unsafe-fn:4c8c805a1f	731ff11435	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows initialized immutable input through the first zero
+crates/velc-intparse/src/standalone.rs:atoll:unchecked-attribute:731ff11435	731ff11435	D	boundary: linker	none		high	reading	the attributes only give the entry its name and section
 crates/velc-intparse/src/standalone.rs:associate:unsafe-fn:ea9acb104e	8b7a6e159c	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
 crates/velc-intparse/src/standalone.rs:associate:unsafe-block:bfcce1ce91	8b7a6e159c	D	boundary: C caller, whose promise the contract states	C caller		high	reading	hands on the promise of `prefix`
 crates/velc-intparse/src/standalone.rs:store_end:unsafe-fn:20fec50f17	cd51ed2cf4	D	boundary: C caller, whose promise the contract states	C caller		high	reading	takes the right to one pointer from `lend`; the store is proved
