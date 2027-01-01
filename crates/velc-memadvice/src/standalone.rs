@@ -146,6 +146,17 @@ pub extern "C" fn munlockall() -> i32 {
     call(Op::UnlockAll, 0, 0, 0, false)
 }
 
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn native_remap(mut r: u64, start: usize, len: usize, prot: u64, offset: usize, flags: u64) -> u64 {
+    unsafe {
+        asm!("syscall", inlateout("rax") r, in("rdi") start,
+             in("rsi") len, in("rdx") prot, in("r10") offset, in("r8") flags,
+             lateout("rcx") _, lateout("r11") _, options(nostack));
+    }
+    r
+}
+
 /// # Safety
 /// The caller owns and synchronizes the entire affected mapping, and
 /// authorizes changing its backing-page offsets as defined by Linux.
@@ -162,9 +173,9 @@ pub unsafe extern "C" fn remap_file_pages(
     let mut r = number(Op::RemapFile);
     unsafe {
         #[cfg(target_arch = "x86_64")]
-        asm!("syscall", inlateout("rax") r, in("rdi") addr as usize,
-             in("rsi") len, in("rdx") prot, in("r10") offset, in("r8") flags,
-             lateout("rcx") _, lateout("r11") _, options(nostack));
+        {
+            r = native_remap(r, addr as usize, len, prot, offset, flags);
+        }
         #[cfg(target_arch = "aarch64")]
         {
             r = crate::arch::syscall(

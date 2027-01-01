@@ -12,7 +12,7 @@ and the [assumptions](assumptions.md).
 |---|---|---|
 | Verus | Does this body meet its contract for every permitted input? Are accesses, writes and termination justified? Does an atomic step preserve the invariant? | Only participating code; caller rights, external bodies, the machine and kernel model remain premises. |
 | verus-tla | Does a modeled protocol make progress under stated fairness? | The models use shipped transition definitions ([0049](decisions/0049-verus-tla-progress.md), [0050](decisions/0050-reader-writer-and-vm-progress.md), [0062](decisions/0062-barrier-progress.md)); progress of the model is not termination of the C call. |
-| Kani | Does the shipped Rust meet the assertion of the harness, including on paths outside Verus? | The larger harnesses run on AArch64 in the full workflow; [trusted leaves](../.github/workflows/trusted.yml) run on both CPUs ([0043](decisions/0043-kani-trusted-leaves.md), [0045](decisions/0045-x86-comparison-masks.md)), those of stdio and the ownership leaves on demand ([0044](decisions/0044-kani-stdio-memory.md), [0054](decisions/0054-kani-ownership-leaves.md)). State the oracle or property, input sizes, unwind bounds, stubs and target; do not generalize a bounded result. |
+| Kani | Does the shipped Rust meet the assertion of the harness, including on paths outside Verus? | The full workflow runs each listed harness on its native target; [trusted leaves](../.github/workflows/trusted.yml) run on both CPUs ([0043](decisions/0043-kani-trusted-leaves.md), [0045](decisions/0045-x86-comparison-masks.md)), those of stdio and the ownership leaves on demand ([0044](decisions/0044-kani-stdio-memory.md), [0054](decisions/0054-kani-ownership-leaves.md)). State the oracle or property, input sizes, unwind bounds, stubs and target; do not generalize a bounded result. |
 | loom | Can the modeled threads violate an ordering or handoff property? | Two or three threads, often with preemption bounds; it treats `SeqCst` as `AcqRel` here. No claim that every shipped order is necessary. |
 | Python litmus search | Does a small memory-model program contradict an ordering assumption? | Enumerates the documented programs and executions, not arbitrary programs or the Linux implementation. |
 
@@ -163,12 +163,14 @@ For a focused Actions run from a pushed `work/*` branch:
 ```sh
 bash tools/lab/run.sh x86_64 mutants core
 bash tools/lab/run.sh aarch64 bounded wait::queue_keeps_the_order
+bash tools/lab/run.sh x86_64 bounded wait::queue_keeps_the_order
 bash tools/lab/run.sh aarch64 orders mutex2
 ```
 
 A named loom test runs with the wrong versions paired with it; omit `mutex2` to
 run the whole orders suite. These are work checks, not release evidence. The [full workflow](../.github/workflows/ci.yml)
-runs separate verify, mutant and test jobs and the AArch64 bounded job. In
+runs separate verify, mutant, test and bounded jobs. The proof map reads the
+native harness lists, not a verdict inherited from another architecture. In
 [run 52839832776](https://github.com/mkusaka/velc/actions/runs/52839832776),
 x86-64 verify took about 7½ minutes, AArch64 verify about 12 minutes, and
 AArch64 bounded about 18 minutes (job elapsed times, not per-function budgets).

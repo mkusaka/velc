@@ -1,0 +1,29 @@
+# Run bounded Kani checks on the native target they cover
+
+**2027-01-01 · Adopted in stages**
+
+The bounded suite used to run only on AArch64 by repository choice, not
+because pinned Kani 0.69.0 lacked x86-64 support. The trusted-leaf workflow
+already used that release on both targets. Keep the existing AArch64 suite
+and admit x86-64 harnesses only for the implementation they execute.
+[`bounded.py`](../../verification/bounded.py) drives both selection and
+proof-map attribution. The latter grants only result credit, within the
+harness domain. The x86-64 oracle takes native syscall numbers and ABI
+rules from musl 1.2.6, not from the implementation under check.
+
+The first x86-64 trial ran 35 harnesses and 33 existing controls in 9m00s
+(run 53194797981). Adding missing controls took 10m03s (53195391751).
+The older runner accepted a pointer-bounds check as the refusal for a
+buffer allocation mutant. That is not the requested result assertion:
+check capacity on allocation failure before using it as a pointer bound.
+The native gate requires a harness assertion, not just a failing solver run.
+A separate x86-64 run checked nine shared syscall harnesses and nine
+wrong versions in 55 seconds (53196250237).
+
+Model only the existing instruction and uncancelled-thread boundaries;
+removing assembly from the Kani build does not establish anything about
+instruction encoding or kernel behavior. `quad` checks Arm binary128,
+not the binary80 or assembly paths on x86-64. More expensive harnesses
+remain on demand when they would turn the bounded job into the longest
+check. A native harness and an assertion-level refusal are needed before
+adding a target to the list.

@@ -75,7 +75,12 @@ X86 = {
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
     "execpath": "all",
+    "filexfer": "all",
+    "identity": "all",
     "mb": HARNESSES["mb"],
+    "memadvice": HARNESSES["memadvice"],
+    "net_unit": HARNESSES["net_unit"],
+    "posixmq": "all",
     "postimer": "all",
     "process": "all",
     "procfd": HARNESSES["procfd"],
@@ -88,8 +93,10 @@ X86 = {
     "sysadmin": HARNESSES["sysadmin"],
     "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
+    "vector": HARNESSES["vector"],
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
+    "xattr": "all",
 }
 
 
@@ -269,6 +276,13 @@ X86_ROWS = [
     ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
     ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all"),
+    ("identity", "standalone.rs", "read_res_ids(ReadId::Group, real_out, effective, saved)",
+     "read_res_ids(ReadId::User, real_out, effective, saved)", "all"),
+    ("memadvice", "standalone.rs", "call(Op::Lock, p as usize, n, 0, false)", "call(Op::Unlock, p as usize, n, 0, false)", "all"),
+    ("memadvice", "standalone.rs", "if !advise_kernel(a) {", "if !advise_kernel(0) {", "advice"),
+    ("net_unit", "sockets.rs", "if checks::socket_fallback(r, kind) {", "if checks::socket_fallback(r, 0) {", "new_socket"),
+    ("vector", "vector.rs", "positional(328, fd, iov, count, offset, checks::RWF_NOAPPEND)",
+     "positional(328, fd, iov, count, offset, 0)", "write_at"),
     ("postimer", "standalone.rs", "syscall(100, out as usize, 0, 0, 0)", "syscall(100, 0, 0, 0, 0)", "all"),
     ("procfd", "standalone.rs", "raw(73, fd as usize, op as usize, 0)", "raw(73, op as usize, fd as usize, 0)", "all"),
     ("sysadmin", "standalone.rs", "auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0", "auxv::find(11).0 != auxv::find(12).0", "secure"),
@@ -415,8 +429,15 @@ def check_anchors():
 def assertion_refused(log, unit):
     """Only Rust assertions in this harness or its syscall oracle count."""
     files = {unit, {"velc-alloc": "alloc", "velc-base": "buffer", "velc-c": "rng"}.get(unit), "calls"}
-    failures = re.findall(r'^Failed Checks: assertion failed: (.+)\n File: "[^"\n]*verification/bounded/([^/"\n]+)\.rs",', log, re.M)
-    return any(file in files and predicate != "COUNT < MOST" for predicate, file in failures)
+    for failed in re.split(r"^Failed Checks: ", log, flags=re.M)[1:]:
+        description, _, location = failed.partition('\n File: "')
+        if (description == "assertion failed" or description.startswith("assertion failed: ")) and (
+            description != "assertion failed: COUNT < MOST"
+        ):
+            file = re.match(r'[^"\n]*verification/bounded/([^/"\n]+)\.rs",', location)
+            if file and file[1] in files:
+                return True
+    return False
 
 
 def main():

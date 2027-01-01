@@ -135,6 +135,18 @@ pub unsafe extern "C" fn chroot(path: *const c_char) -> i32 {
     result(raw(number(3), path.expose_provenance(), 0))
 }
 
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn native_read(n: usize, a: usize, b: usize, c: usize) -> usize {
+    let call;
+    unsafe {
+        asm!("syscall", inlateout("rax") n => call,
+             in("rdi") a, in("rsi") b, in("rdx") c,
+             lateout("rcx") _, lateout("r11") _, options(nostack));
+    }
+    call
+}
+
 // One Linux snapshot syscall for all three IDs. The caller's pointers are
 // never dereferenced in Rust; the kernel owns write order, partial failures
 // and EFAULT. The read-only route is independent of the setter interlock.
@@ -143,9 +155,10 @@ fn read_res_ids(kind: ReadId, real_out: *mut u32, effective: *mut u32, saved: *m
     let call;
     unsafe {
         #[cfg(target_arch = "x86_64")]
-        asm!("syscall", inlateout("rax") read_number(kind) => call,
-             in("rdi") real_out.expose_provenance(), in("rsi") effective.expose_provenance(), in("rdx") saved.expose_provenance(),
-             lateout("rcx") _, lateout("r11") _, options(nostack));
+        {
+            call = native_read(read_number(kind), real_out.expose_provenance(),
+                effective.expose_provenance(), saved.expose_provenance());
+        }
         #[cfg(target_arch = "aarch64")]
         {
             call = crate::arch::syscall(

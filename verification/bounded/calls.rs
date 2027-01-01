@@ -74,6 +74,10 @@ pub unsafe fn kernel(
 // These leaves in the x86-64 build contain only the instruction. The shorter
 // signatures omit the trailing registers that musl's syscall does not use.
 #[cfg(target_arch = "x86_64")]
+pub fn words2(n: usize, a: usize, b: usize) -> usize {
+    unsafe { kernel(n, a, b, 0, 0, 0, 0) }
+}
+#[cfg(target_arch = "x86_64")]
 pub fn words3(n: usize, a: usize, b: usize, c: usize) -> usize {
     unsafe { kernel(n, a, b, c, 0, 0, 0) }
 }
@@ -92,6 +96,14 @@ pub fn words6(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usi
 #[cfg(target_arch = "x86_64")]
 pub fn array6(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> usize {
     unsafe { kernel(n, a, b, c, d, e, f) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn u64_words5(n: u64, a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 {
+    words5(n as usize, a as usize, b as usize, c as usize, d as usize, e as usize) as u64
+}
+#[cfg(target_arch = "x86_64")]
+pub fn u64_words6(n: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 {
+    words6(n as usize, a as usize, b as usize, c as usize, d as usize, e as usize, f as usize) as u64
 }
 
 pub unsafe extern "C" fn errno() -> *mut i32 {
@@ -221,7 +233,8 @@ macro_rules! calls {
     ($harness:ident, $native:path, $errno:path $(, $point:path)?: $($rows:tt)*) => {
         calls! { $harness, $native => calls::kernel, $errno $(, $point)?: $($rows)* }
     };
-    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)?: $($kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
+    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)?: $(#[$attr:meta])* $($kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
+        $(#[$attr])*
         #[kani::proof]
         #[kani::unwind(8)]
         #[kani::stub($native, $model)]
