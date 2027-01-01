@@ -61,6 +61,7 @@ crates/velc-base/src/caller.rs:lend	common	1a0bf221dfe1		ghost: it returns only 
 crates/velc-base/src/caller.rs:lend_valued	common	a80c2539cebf		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:own_string	common	d6849b9c59df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:prefix	common	3b9c302e4006		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:ptr_add	common	e238b0fc6ec9	core/address_of_element	
 crates/velc-base/src/caller.rs:show	common	7573c0e70a0f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	common	8ef9fb710b39	velc-base/slices_and_cells	
 crates/velc-base/src/environment.rs:environ	common	1918ee3ee0b6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -120,7 +121,6 @@ crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_ch
 crates/velc-env/src/decisions.rs:enlarge	common	c4d67fc4b031	env/environment_grows	
 crates/velc-env/src/decisions.rs:environment	common	a039a248df87		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	common	98692f88d225	execpath/exec_attempt	
-crates/velc-ffi/src/extent.rs:element	common	f15ab30d9125	core/address_of_element	
 crates/velc-ftw/src/system.rs:Callback::visit	common	9b81b76a6af9	ftw/caller_function	
 crates/velc-ftw/src/system.rs:Dir::close	common	12f43b23db58	ftw/directory_stream	
 crates/velc-ftw/src/system.rs:Dir::open	common	9a8c098f820b	ftw/directory_stream	

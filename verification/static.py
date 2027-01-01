@@ -443,7 +443,7 @@ trust = {
     ("strftime", "wide"): {"parse", "widen"},  # wcstoul and mbstowcs
     # Arrays and strings of the C caller, memcpy, an array that is known to have values,
     # a slice as rights and rights as a slice.
-    ("base", "caller"): {"lend", "lend_valued", "show", "prefix", "own_string", "cells_of", "slice_of", "over", "slice", "first", "filled", "copy", "array"},
+    ("base", "caller"): {"ptr_add", "lend", "lend_valued", "show", "prefix", "own_string", "cells_of", "slice_of", "over", "slice", "first", "filled", "copy", "array"},
     # errno, the argument list, the objects it names, and the stream.
     ("scan", "lib"): {"errno", "Args", "next", "again", "promised", "Stream", "refill"},
     # The storage of an item, the array of the C caller, and mbrtowc.
@@ -597,7 +597,8 @@ crate_words = {
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
     # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
-    "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
+    "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 40, "verifier::external_body": 14,
+                                 "uninterp": 1, "assume_new": 9, "asm!": 1},
     "velc-base/src/plain.rs": {"unsafe": 10, "verifier::external_body": 2},
     "velc-c/src/fcntl.rs": {"unsafe": 3, "global_asm!": 1, "verifier::assume_unsupported_attributes": 1, "no_mangle": 1, "extern": 1},
     "velc-c/src/unistd.rs": {"unsafe": 8, "no_mangle": 3, "extern": 3, "global_asm!": 1},

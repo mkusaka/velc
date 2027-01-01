@@ -121,6 +121,7 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *FLOAT_ENTRIES,

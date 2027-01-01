@@ -3,15 +3,15 @@ use super::*;
 use crate::pbt::*;
 
 check!(address_of_element, 5000, |d| {
-    // Nothing is loaded, so any address of an array that does not wrap will do.
-    let n = d.size(1, isize::MAX as usize / 16);
+    let n = d.size(1, 64);
     let i = d.size(0, n - 1);
     macro_rules! of {
         ($t:ty) => {
+            let mut array = [0 as $t; 64];
+            let p = array.as_mut_ptr();
             let w = size_of::<$t>();
-            let at = d.size(1, (usize::MAX - n * w) / w) * w;
-            let p = core::ptr::without_provenance_mut::<$t>(at);
-            ensure!(element(p, i, vstd::prelude::Tracked::assume_new_fallback(|| -> &Extent<$t> { panic!() })).addr() == at + i * w);
+            ensure!(element(p, i, vstd::prelude::Tracked::assume_new_fallback(|| -> &Extent<$t> { panic!() })).addr() == p.addr() + i * w);
+            ensure!(unsafe { ptr_add(p, 64) }.addr() == p.addr() + 64 * w);
         };
     }
     of!(u8);

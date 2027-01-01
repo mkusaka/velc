@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # A review tripwire, not a proof that unannotated code is verified. In
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
-    "extent": {"element"},
     "length": {"observe", "quiet_marks"},
     "verified_scan": {"stop_marks"},
     "verified_find": {"observe"},
@@ -111,7 +110,7 @@ x86_items = {
 for module, items in {
     **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
         "math::selection": "fmax fmaxf fmin fminf"} if arm else x86_items),
-    "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "element load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",

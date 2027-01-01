@@ -1183,4 +1183,33 @@ pub fn tail_mut<T>(s: &mut [T], k: usize) -> (r: &mut [T])
     unsafe { s.get_unchecked_mut(k..) }
 }
 
+/// Bounds of the live allocation named by a borrowed pointer's provenance.
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+pub uninterp spec fn allocation_bounds(provenance: Provenance) -> (int, int);
+
+/// A nonzero range lies in one live allocation; its end may be one past.
+#[inline(always)]
+pub open spec fn in_allocation<T>(p: *mut T, bytes: int) -> bool {
+    let (lo, hi) = allocation_bounds(p@.provenance);
+    bytes == 0 || (0 <= lo <= p@.addr && 0 < bytes
+        && p@.addr + bytes <= hi <= usize::MAX && hi - lo <= isize::MAX)
+}
+
+/// Rust's in-bounds pointer addition, without reading or writing the allocation.
+///
+/// # Safety
+/// A nonzero offset must stay within the live allocation of `p`.
+#[verifier::external_body]
+#[inline(always)]
+pub unsafe fn ptr_add<T>(p: *mut T, i: usize) -> (r: *mut T)
+    requires in_allocation(p, i * width::<T>()),
+    ensures r == place(p, i as int),
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: the offset is either zero or fits in one allocation.
+    unsafe { p.add(i) }
+}
+
 }
