@@ -546,10 +546,10 @@ proof fn known_end(a:Seq<i32>,start:int)->(n:int)
 
 #[inline(always)]
 unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
-        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:usize)
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
     requires ma.shows(p,a),mb.shows(q,b), z(a,usize::MAX), first_nul(a,n),
         first_nul(b,m as int),j+1<=n,1<=m,segment(a,b,j as int,1)
-    ensures (r==m) == (j+m<=n && segment(a,b,j as int,m as int)),r<=m
+    ensures r == (j+m<=n && segment(a,b,j as int,m as int))
 {
     let mut k=1;
     while k<m
@@ -561,7 +561,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
         let wanted=read(q,k,Tracked(mb),Ghost(b));
         if word!=wanted{
             proof{assert(a[j+k]!=b[k as int]);}
-            return k;
+            return false;
         }
         proof{
             assert(b[k as int]!=0);
@@ -570,26 +570,24 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
         }
         k+=1;
     }
-    k
+    true
 }
 
-#[cfg(target_arch="aarch64")]
 #[inline(never)]
-fn first_tail(p:*const i32,q:*const i32,m:usize,from:usize,
+fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m,from<=n
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
     ensures match r{
-        Some(j)=>from<=j&&j+m<=n&&segment(a,b,j as int,m as int)
-            && forall|i:int|from<=i<j ==> !#[trigger] segment(a,b,i,m as int),
-        None=>forall|i:int|from<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+        Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
+            && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
+        None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
     }
 {
     let end=m-1;
-    let limit=from+end;
-    let mut i=from;
-    while i<limit
-        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i<=limit,i<=n,end==m-1,limit==from+end
-        decreases limit-i
+    let mut i=0usize;
+    while i<end
+        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=end,i<=n,end==m-1
+        decreases end-i
     {
         if read(p,i,Tracked(ma),Ghost(a))==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
@@ -598,9 +596,9 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,from:usize,
     let key=read(q,end,Tracked(mb),Ghost(b));
     // Consider a window only after its last word has been read before NUL.
     loop
-        invariant ma.shows(p,a),mb.shows(q,b),first_nul(a,n),n<=ceiling(),from+end<=i<=n,
+        invariant ma.shows(p,a),mb.shows(q,b),first_nul(a,n),n<=ceiling(),end<=i<=n,
             end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,
-            forall|j:int|from<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
+            forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
         let word=read(p,i,Tracked(ma),Ghost(a));
@@ -623,7 +621,7 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,from:usize,
 #[inline(never)]
 unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
@@ -632,11 +630,9 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
 {
     let head=read(q,0,Tracked(mb),Ghost(b));
     let mut j=0;
-    #[cfg(target_arch="aarch64")]
-    let mut repeated=false;
     loop
-        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),
-            head==b[0],head!=0,2<=m,j<=n,
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
+            head==b[0],head!=0,2<=m<=8,j<=n,
             forall|i:int|0<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
@@ -648,15 +644,8 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
         proof{assert(j<n);}
         if word==head {
             proof{assert(segment(a,b,j as int,1));}
-            let matched=unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
-            if matched==m {return Some(j);}
-            // Repeated deep failures make the other end a better filter.
-            #[cfg(target_arch="aarch64")]
-            if matched>=3 {
-                if repeated {
-                    return first_tail(p,q,m,j+1,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-                }
-                repeated=true;
+            if unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
+                return Some(j);
             }
         }
         proof{
@@ -745,10 +734,27 @@ unsafe fn substring(p:*const i32,q:*const i32,
             },
         };
     }
-    if cfg!(target_arch="aarch64")||m<=8 {
+    #[cfg(target_arch="aarch64")]
+    let low_diversity=if m>=4 {
+        let x=read(q,0,Tracked(mb),Ghost(b));
+        let y=read(q,1,Tracked(mb),Ghost(b));
+        let u=read(q,2,Tracked(mb),Ghost(b));
+        let v=read(q,3,Tracked(mb),Ghost(b));
+        // Two distinct values or fewer: a head hit does little filtering.
+        let other=if y!=x {y} else if u!=x {u} else {v};
+        (u==x||u==other)&&(v==x||v==other)
+    } else {false};
+    #[cfg(not(target_arch="aarch64"))]
+    let low_diversity=false;
+    if low_diversity||m<=8 {
         let ghost n:int;
         proof{n=known_end(a,0);}
-        return match unsafe{first_short(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
+        let found=if low_diversity {
+            first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
+        } else {
+            unsafe{first_short(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+        };
+        return match found{
             Some(j)=>{
                 let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
                 proof{

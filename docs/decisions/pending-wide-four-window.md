@@ -54,6 +54,7 @@ new private callee, but the checked entry list still named the old one.
 With that fixed, all 160 cases met musl (53127964230), but natural text and
 some `ab..b` cases lost against the old search. Refuse the last-only route.
 Looking ahead after each head hit (53128775563) lost every `a..ab` case to
-musl and its proof failed. Instead, retain the first-word scan until two
-candidate windows fail after matching at least three words; then switch
-the remaining search to the general last-word scan.
+musl and its proof failed. Switching after two deep failures (53129618218)
+still lost on 16 pathological and 19 common cases. Next, choose the
+last-word screen at setup for low-diversity prefixes; keep the old scan
+otherwise. The choice does not constrain needle length or result.
