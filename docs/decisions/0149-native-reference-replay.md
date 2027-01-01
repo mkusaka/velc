@@ -22,7 +22,10 @@ musl count, and require one complete matching count. For apps, run a fresh
 musl suite once only when every different row is a musl failure whose Velc
 counterpart passed; require the replay to match Velc. Missing, skipped and
 untested rows and differing first-pass successes do not qualify, and there is
-no replay after a Velc run in which a program ended by a signal, even if
-musl's did too. Keep and print the
+no replay after a Velc run with a recorded exit status of a signal, even if
+musl's shows one too. BusyBox's and make's own runners report a test that
+ended by a signal as a plain failure, so this rule does not see it there. The
+replay excuses only rows that Velc passed: a row that fails alike under both
+libraries counts as equal with or without a replay, as it did before. Keep and print the
 initial discrepancy. Known equal failure rows in app suites still compare
 as before. No runtime or review-pin changes are part of this test fix.
