@@ -395,14 +395,31 @@ pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(by
 }
 
 use core::sync::atomic::{AtomicU8, Ordering};
-static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
-#[unsafe(no_mangle)]
+verus! {
+exec static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
+
 /// The seven-byte buffer is reused. Callers must copy before another call or
 /// externally synchronize any concurrent use of the returned C buffer.
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
 pub extern "C" fn l64a(x: c_long) -> *mut c_char {
     let (encoded, n) = a64_encode(x as u32);
-    for (slot, &c) in L64_RESULT.iter().zip(encoded.iter()).take(n + 1) {
-        slot.store(c, Ordering::Relaxed);
+    let mut i = 0usize;
+    let ghost mut written = Seq::<u8>::empty();
+    while i <= n
+        invariant n <= 6, i <= n + 1, encoded[n as int] == 0,
+            written == encoded@.take(i as int),
+        decreases n + 1 - i,
+    {
+        let byte = encoded[i];
+        L64_RESULT[i].store(byte, Ordering::Relaxed);
+        proof {
+            assert(written.push(byte) =~= encoded@.take(i as int + 1));
+            written = written.push(byte);
+        }
+        i += 1;
     }
-    L64_RESULT[0].as_ptr().cast()
+    assert(written.len() == n + 1 && written[n as int] == 0);
+    (&L64_RESULT[0] as *const AtomicU8) as *mut c_char
+}
 }

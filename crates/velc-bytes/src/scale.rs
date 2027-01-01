@@ -208,15 +208,12 @@ pub fn scalbn(x: f64, n: i32) -> (r: f64)
     let p = plan(n, 1023, 53);
     let stage = u64::from(p.stage) << 52;
     let mut y = x;
-    let mut i = 0u32;
-    while i < p.repeat
-        invariant i <= p.repeat <= 2, prefix64(x, stage, i as nat, y),
-        decreases p.repeat - i,
+    for i in 0..p.repeat
+        invariant prefix64(x, stage, i as nat, y),
     {
         let next = arm_scale_step64(y, stage);
         assert(prefix64(x, stage, i as nat + 1, next));
         y = next;
-        i += 1;
     }
     let r = arm_scale_step64(y, u64::from(p.final_word) << 52);
     assert(schedule64(x, p.stage, p.final_word, p.repeat, y, r));
@@ -230,15 +227,12 @@ pub fn scalbnf(x: f32, n: i32) -> (r: f32)
     let p = plan32(n);
     let stage = scale32_word(p.stage);
     let mut y = x;
-    let mut i = 0u32;
-    while i < p.repeat
-        invariant i <= p.repeat <= 2, prefix32(x, stage, i as nat, y),
-        decreases p.repeat - i,
+    for i in 0..p.repeat
+        invariant prefix32(x, stage, i as nat, y),
     {
         let next = arm_scale_step32(y, stage);
         assert(prefix32(x, stage, i as nat + 1, next));
         y = next;
-        i += 1;
     }
     let r = arm_scale_step32(y, scale32_word(p.final_word));
     assert(schedule32(x, p.stage, p.final_word, p.repeat, y, r));

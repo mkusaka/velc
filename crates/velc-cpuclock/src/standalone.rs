@@ -27,12 +27,15 @@ fn cpu_ticks(s:i64,n:i64)->(r:Option<i64>)
  let m=s*1000000;
  if u>i64::MAX-m{None}else{Some(m+u)}
 }
+#[inline(always)]
+pub closed spec fn elapsed_word(t: i64, base: i64) -> int {
+    let d = t as int - base as int;
+    if d > i64::MAX { d - 18446744073709551616 }
+    else if d < i64::MIN { d + 18446744073709551616 }
+    else { d }
+}
 fn seconds_difference(t:i64,base:i64)->(d:i64)
- ensures d as int==if t as int-base as int>i64::MAX{
- (t as int-base as int)-18446744073709551616
- }else if (t as int-base as int) < i64::MIN{
- (t as int-base as int)+18446744073709551616
- }else{t as int-base as int}
+ ensures d as int == elapsed_word(t, base),
 {t.wrapping_sub(base)}
 
 fn cpu_id(pid:i32)->(id:i32)
@@ -89,9 +92,16 @@ pub extern "C" fn clock() -> i64 {
     cpu_ticks(t.s, t.n).unwrap_or(-1)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn difftime(t: i64, base: i64) -> f64 {
-    let diff = seconds_difference(t, base);
+verus! {
+
+// H4 is a per-invocation relation, not an effect-free floating-point cast.
+pub uninterp spec fn native_seconds(diff: i64, result: f64) -> bool;
+
+#[verifier::external_body]
+#[inline(always)]
+fn convert_elapsed(diff: i64) -> (result: f64)
+    ensures native_seconds(diff, result),
+{
     let result: f64;
     // Match the pinned native signed conversion including MXCSR and FE_INEXACT.
     #[cfg(target_arch = "aarch64")]
@@ -104,6 +114,15 @@ pub extern "C" fn difftime(t: i64, base: i64) -> f64 {
         asm!("cvtsi2sd {out}, {d}",out=lateout(xmm_reg)result,d=in(reg)diff,options(nostack));
     }
     result
+}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn difftime(t: i64, base: i64) -> (r: f64)
+    ensures native_seconds(elapsed_word(t, base) as i64, r),
+{
+    convert_elapsed(seconds_difference(t, base))
+}
 }
 /// # Safety
 /// out must point to writable native clockid_t storage on success.

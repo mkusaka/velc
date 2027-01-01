@@ -49,6 +49,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
+    "crates/velc-c/src/fenv_x86_entry.rs": "fesetenv",
+    "crates/velc-cpuclock/src/standalone.rs": "difftime",
     "crates/velc-c/src/math.rs": "nan nanf scalbn scalbnf",
     "crates/velc-math/src/decomp.rs": "modf modff frexp frexpf nextafter nextafterf logb logbf",
     "crates/velc-math/src/core.rs": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
@@ -94,7 +96,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "crates/velc-wintparse/src/standalone.rs": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax a64l",
+    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax a64l l64a",
 }
 ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
@@ -491,9 +493,9 @@ def inspect(path, data):
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
-            if path == "crates/velc-intparse/src/standalone.rs" and tail.startswith('pub unsafe extern "C" fn a64l('):
+            if path == "crates/velc-intparse/src/standalone.rs" and tail.startswith(('pub unsafe extern "C" fn a64l(', 'pub extern "C" fn l64a(')):
                 if first.strip() != "#[unsafe(no_mangle)]":
-                    raise ValueError(f"unexpected a64l marking in {path}")
+                    raise ValueError(f"unexpected printable-long entry marking in {path}")
             elif path in (
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
                 "crates/velc-netdb/src/reference_empty.rs",

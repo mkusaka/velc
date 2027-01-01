@@ -72,7 +72,8 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
 SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
-ASSERT_ONLY = [SRAND_INPUT]
+L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", "while i <= n", "while i < n")
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -104,6 +105,7 @@ X86_DECOMP = [
 POST_ONLY = [
     *FLOAT_ENTRIES,
     ("velc-os", "rng.rs", "srand", "let value = initial(seed);", "let value = initial(seed ^ 1);"),
+    ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
@@ -3676,11 +3678,15 @@ ARM_SCALING = [
     ("velc-c", "math.rs", "scalbn/2", "scale::scalbn(x, n)", "scale::scalbn(x, 0)"),
     ("velc-c", "math.rs", "scalbnf/2", "scale::scalbnf(x, n)", "scale::scalbnf(x, 0)"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_SCALING]
+X86_ENV = [
+    ("velc-bytes", "fenv.rs", "checked_fesetenv_x86", "if env.addr() == usize::MAX", "if true"),
+    ("velc-c", "fenv_x86_entry.rs", "fesetenv", "\n    r\n", "\n    r ^ 1\n"),
+]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_SCALING, *X86_ENV]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_ENV
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 

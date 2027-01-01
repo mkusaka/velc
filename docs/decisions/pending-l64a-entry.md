@@ -1,0 +1,14 @@
+# Check the stores at the l64a entry
+
+**2027-01-01 · Trial**
+
+The C entry proves that it uses the checked digits, writes only the prefix
+through the terminator into the existing seven-byte buffer, and finishes
+that loop. It does not establish publication to another thread, the
+lifetime of a saved result across another call, or the contents a concurrent
+reader sees. The C caller must still serialize access or copy the result.
+No new executable trust or C precondition is intended.
+
+Skipping the terminator must fail the prefix assertion. The C callers in
+`tests/printable-long/fixture.c` and `tests/aarch64/gaps/texts.c` call `l64a`.
+The object baseline is `61089ff16b9764250eea4076cffe87aa2a27e7c2b64165086bd10d150e3e469a`.

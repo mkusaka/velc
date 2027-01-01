@@ -20,3 +20,6 @@ x86-64 (53130536051) and the Arm `velc_bytes` object, but the initial Arm
 old definitions. The x86-64 work verifier stopped at the math-source hash
 (53130529615). The two certificate consumers still see the same modeled
 source expressions, and only that file's certificate hash is renewed.
+The second Arm trial proved the entries (53131189053), but the equivalent
+`while` changed the emitted `scalblnf` schedule in the C crate (53131195078).
+The checked loop now uses the original Rust range traversal.
