@@ -323,6 +323,7 @@ strtod-parity: build
 	bash tests/strtod/early-dec80-underflow.sh target/velc
 	bash tests/strtod/early-dec80-pc64.sh target/velc
 	bash tests/strtod/early-hex80.sh target/velc
+	bash tests/strtod/hex-range-traps.sh target/velc
 	bash tests/strtod/lexer-fraction-negative.sh
 	bash tests/strtod/lexer-significant-negative.sh
 	bash tests/strtod/normal-dec80-overflow.sh target/velc
