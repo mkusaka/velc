@@ -19,7 +19,10 @@ model observes its initialized lock word while the local is live. The
 number, register order, and operation are the statements of musl 1.2.6;
 only the kernel's reply and writes are modeled. Swapping the two output
 slots, changing the futex operation, and skipping the probe are controls.
-No new executing trust or C caller obligation is added.
+No new executing trust or C caller obligation is added. The first probe
+trial stopped at Rust's mutable-static reference diagnostic (53207626481);
+copy the recorded option into a local before testing it. It was not a
+control refusal.
 
 Audit the complete rows as wrapper results, not premises. Standalone call
 rows check native numbers, argument words, call count, cancellation route

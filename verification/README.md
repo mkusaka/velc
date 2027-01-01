@@ -318,8 +318,15 @@ x86-64 `utimensat` check also observes the two legacy timevals at the call;
 `tcgetattr` admits only zero or an error from Linux. None of these models
 checks how a kernel makes those choices or interacts with other threads.
 
-The proof map gives x86-64 217 complete and 48 limited result verdicts.
-Of the 230 complete AArch64 names, nine are limited on x86-64: `epoll_create`,
+At the rollout base the proof map gave x86-64 217 complete and 48 limited
+result verdicts. Step 125 gives some of those results higher-priority Verus
+verdicts; the review also limits `rand` and `srand` to the exercised
+reseeded serial sequence. For the probes of robust and PI mutex attributes,
+Kani checks native registers, cache behavior, and the wrapper result over
+zero-or-error kernel replies in one thread. The multibyte harnesses do
+not use `mbrtowc`, `mbrtoc16` or `c16rtomb` with an internal state (`ps == NULL`).
+
+Of the original complete AArch64 names, nine are limited on x86-64: `epoll_create`,
 `epoll_create1`, `epoll_pwait`, `epoll_wait`, `eventfd`, `signalfd`,
 `inotify_init`, `inotify_init1`, and `tcgetattr`. The six event names and two
 inotify names have the finite transcript and int-or-error reply bound;

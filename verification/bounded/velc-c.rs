@@ -39,7 +39,8 @@ fn kernel(number: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: us
     let error: usize = kani::any();
     kani::assume(error < 4096);
     unsafe {
-        kani::assert(PROBE.is_none(), "mutex probe issued twice");
+        let previous = PROBE;
+        kani::assert(previous.is_none(), "mutex probe issued twice");
         if a != 0 && a == PI_SLOT {
             let lock = core::ptr::with_exposed_provenance::<u32>(a);
             kani::assert(
