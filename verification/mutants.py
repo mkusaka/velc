@@ -124,6 +124,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("dirfd", "io.rs", "native_id", "let op = call.nr;",
+     "let op = if call.nr == 102 { 104 } else { call.nr };"),
     *(("netdb", "reference_empty.rs", name, "core::ptr::null_mut()", "core::ptr::null_mut::<u8>().with_addr(1)")
       for name in "gethostent getnetent getnetbyaddr getnetbyname getservent".split()),
     *(("stdio", "stdio_ext.rs", name, right, wrong) for name, right, wrong in (

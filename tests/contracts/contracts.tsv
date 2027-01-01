@@ -46,6 +46,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_64	aarch64	20034c9eb626		inlined FCVTA
 crates/velc-base/src/arch/fp.rs:to_i64_32	aarch64	3362ceb9f59d		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	aarch64	8d1b0b6e9cb3		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/mod.rs:native_tp	aarch64	e29492cd963e		inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
+crates/velc-base/src/arch/syscall.rs:native_syscall	aarch64	2d8c0bd2d799	dirfd/identity_query	
 crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
 crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
@@ -116,6 +117,7 @@ crates/velc-crypt/src/des.rs:stored	common	35b908062b99	crypt/crypt_block_key
 crates/velc-crypt/src/standalone.rs:elsewhere	common	66c1097f52fa	crypt/crypt_elsewhere	
 crates/velc-crypt/src/standalone.rs:shared	common	544191f1b698	crypt/crypt_shared	
 crates/velc-dirfd/src/io.rs:entries	common	ebc0bdbab90b	dirfd/dirfd_entries	
+crates/velc-dirfd/src/io.rs:raw	x86_64	f509b91ba147	dirfd/identity_query	
 crates/velc-dirfd/src/names.rs:Copied::free	common	6d6fd656d140	dirfd/copied_record	
 crates/velc-dirfd/src/names.rs:Copied::new	common	6b7d7a4946ea	dirfd/copied_record	
 crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_choice	

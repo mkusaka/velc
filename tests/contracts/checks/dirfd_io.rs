@@ -2,6 +2,29 @@
 use super::*;
 use crate::pbt::*;
 
+check!(identity_query, 1000, |d| {
+    unsafe extern "C" {
+        #[link_name = "getuid"] fn linked_uid() -> u32;
+        #[link_name = "getgid"] fn linked_gid() -> u32;
+        #[link_name = "geteuid"] fn linked_euid() -> u32;
+        #[link_name = "getegid"] fn linked_egid() -> u32;
+        #[link_name = "getpgrp"] fn linked_pgrp() -> i32;
+    }
+    let (nr, local, linked) = match d.raw() % 5 {
+        0 => (102, getuid(), linked_uid()),
+        1 => (104, getgid(), linked_gid()),
+        2 => (107, geteuid(), linked_euid()),
+        3 => (108, getegid(), linked_egid()),
+        _ => (121, getpgrp() as u32, linked_pgrp() as u32),
+    };
+    ensure!(local == linked && raw(nr, 0, 0, 0, 0) as u32 == linked);
+    #[cfg(target_arch = "aarch64")]
+    {
+        let native = match nr { 102 => 174, 104 => 176, 107 => 175, 108 => 177, _ => 155 };
+        ensure!(crate::arch::native_syscall(native, 0, 0, 0, 0, 0, 0) as u32 == linked);
+    }
+});
+
 check!(dirfd_entries, 1000, |d| {
     d.fill(0);
     let p = d.place(0, checks::DIR_CAP, 1);

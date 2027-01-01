@@ -337,6 +337,7 @@ trust = {
     ("base", "errno"): {"Mine", "place", "load", "store"},
     ("base", "raw"): {"current_tp", "set_errno"},
     ("base", "mod"): {"native_tp"},
+    ("base", "syscall"): {"native_syscall"},
     ("base", "plain"): {"open_call", "close_on_exec"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
@@ -452,7 +453,7 @@ trust = {
     # Directory streams, fnmatch, a copied component, the kind of a file, and the
     # function of the C caller.
     ("glob", "system"): {"Dir", "Pattern", "open", "read", "close", "new", "matches", "free", "mode", "there", "Handler", "ask"},
-    ("dirfd", "io"): {"entries"},  # getdents64
+    ("dirfd", "io"): {"entries", "raw"},  # getdents64 and zero-argument identity queries
     ("dirfd", "names"): {"Copied", "new", "free"},  # a copy of a record, from malloc to free
     ("dirfd", "scan"): {"Choice", "takes"},  # the function of the C caller
     # 16 bytes at once on AArch64.
@@ -622,7 +623,7 @@ crate_words = {
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
     "velc-base/src/arch/mod.rs": {"unsafe": 5, "asm!": 2, "verifier::external_body": 1},
     "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 10},
-    "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
+    "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1, "verifier::external_body": 1, "uninterp": 1},
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
     "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
@@ -1014,7 +1015,7 @@ def check_file(owner, path, prefix, home):
             "thread_meta": {"reference_disposition": "pthread_setconcurrency pthread_getconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
                             "standalone": "pthread_getcpuclockid __sched_cpucount"}.get(path.stem, ""),
             "spawn": SPAWN_ENTRIES,
-            "dirfd": "dirfd telldir",
+            "dirfd": {"directory": "dirfd telldir", "io": "getuid getgid geteuid getegid"}.get(path.stem, ""),
             "textdomain": "__gettextdomain textdomain",
             "makeshim": "ctermid",
             "search": "insque remque",

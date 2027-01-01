@@ -6,6 +6,7 @@
 //! timed or flag-taking successors, as musl does.
 use super::aarch64_numbers::native;
 use core::arch::asm;
+use vstd::prelude::*;
 
 const AT_FDCWD: usize = -100isize as usize;
 const AT_REMOVEDIR: usize = 0x200;
@@ -37,10 +38,16 @@ impl<T> Word for *mut T {
     }
 }
 
+verus! {
+/// A reply to one native scalar identity operation, with no particular value specified.
+pub uninterp spec fn native_identity_reply(number: usize, out: usize) -> bool;
+
 /// Issue a syscall by its native AArch64 number.
 ///
 /// # Safety
 /// The arguments must satisfy the memory contract of the selected operation.
+/// Verified callers may use only the scalar identity operations below.
+#[verifier::external_body]
 #[inline(always)]
 pub unsafe fn native_syscall(
     number: usize,
@@ -50,7 +57,13 @@ pub unsafe fn native_syscall(
     d: usize,
     e: usize,
     f: usize,
-) -> usize {
+) -> (out: usize)
+    requires (number == 155 || 174 <= number <= 177),
+        a == 0, b == 0, c == 0, d == 0, e == 0, f == 0,
+    ensures native_identity_reply(number, out),
+    opens_invariants none
+    no_unwind
+{
     let out;
     // SAFETY: memory effects are the kernel's; not marked nomem or pure.
     unsafe {
@@ -58,6 +71,7 @@ pub unsafe fn native_syscall(
              in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));
     }
     out
+}
 }
 
 /// Issue the kernel operation whose x86_64 number is `op`.

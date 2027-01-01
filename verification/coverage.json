@@ -2418,12 +2418,17 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "dirfd::io::getuid",
+      "dirfd::io::getgid",
+      "dirfd::io::geteuid",
+      "dirfd::io::getegid",
+      "dirfd::io::native_id",
       "dirfd::lifecycle::identity_call",
       "dirfd::lifecycle::unsigned_id"
     ],
-    "property": "Native identity number selection and 32-bit low-word projection.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "All four C entries select the correct zero-argument identity operation and project the low 32 bits of its reply. The AArch64 route proves the translation feeding the native syscall operand.",
+    "trust": "I35: the scalar identity syscall uses no caller memory and returns a reply to that operation. Native ABI checks cover the exported names and instructions.",
+    "remaining": "No new proof of kernel credential values, syscall completion, or result parity."
   },
   {
     "symbols": [
@@ -2435,8 +2440,8 @@
       "dirfd::lifecycle::signed_id"
     ],
     "property": "Native process-group selector and signed 32-bit low-word projection.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "trust": "I35 for the shared scalar getpgid(0) query; the outer getpgrp entry is ordinary Rust.",
+    "remaining": "Verify the outer entry without claiming a kernel process-group value or completion."
   },
   {
     "symbols": [

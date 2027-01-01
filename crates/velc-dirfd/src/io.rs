@@ -11,28 +11,36 @@ unsafe extern "C" {
     fn fstatat(fd: c_int, path: *const c_char, output: *mut c_void, flags: c_int) -> c_int;
 }
 
+#[cfg(target_arch = "x86_64")]
+verus! {
+/// Associates this kernel reply with its identity operation, without specifying its value.
+pub(crate) uninterp spec fn identity_reply(n: usize, r: usize) -> bool;
+
+/// Only zero-argument identity queries have a verified-call contract.
+#[verifier::external_body]
 #[inline(always)]
-pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> (r: usize)
+    requires (n == 102 || n == 104 || n == 107 || n == 108 || n == 121),
+        a == 0, b == 0, c == 0, d == 0,
+    ensures identity_reply(n, r),
+    opens_invariants none
+    no_unwind
+{
     let r;
     unsafe {
-        #[cfg(target_arch = "x86_64")]
         asm!("syscall",inlateout("rax") n=>r,in("rdi") a,in("rsi") b,in("rdx") c,
              in("r10") d,lateout("rcx") _,lateout("r11") _,options(nostack));
-        #[cfg(target_arch = "aarch64")]
-        {
-            r = crate::arch::syscall(
-                crate::arch::Word::word(n),
-                crate::arch::Word::word(a),
-                crate::arch::Word::word(b),
-                crate::arch::Word::word(c),
-                crate::arch::Word::word(d),
-                0,
-                0,
-            ) as _;
-        }
     }
     r
 }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { crate::arch::syscall(n, a, b, c, d, 0, 0) }
+}
+
 verus! {
 /// Store errno. The result is -1.
 #[inline(always)]
@@ -55,22 +63,51 @@ pub(crate) fn ret(r: usize) -> isize {
     if e != 0 { errno(e) } else { r as isize }
 }
 
-#[inline(always)]
-fn native_id(id: Identity) -> u64 {
-    let call = state::identity_call(id);
-    raw(call.nr, call.a0, 0, 0, 0) as u64
+verus! {
+#[cfg(target_arch = "aarch64")]
+spec fn identity_reply(op: usize, out: usize) -> bool {
+    crate::arch::native_identity_reply(crate::arch::identity_number(op), out)
 }
 
-macro_rules! ids {
-    ($($name:ident = $kind:ident;)*) => {$(
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        pub extern "C" fn $name()->u32 {
-            state::unsigned_id(native_id(Identity::$kind))
-        }
-    )*}
+#[inline(always)]
+fn native_id(id: Identity) -> (r: u64)
+    ensures identity_reply(state::identity_number(id), r as usize),
+{
+    let call = state::identity_call(id);
+    let op = call.nr;
+    #[cfg(target_arch = "x86_64")]
+    { raw(op, call.a0, 0, 0, 0) as u64 }
+    #[cfg(target_arch = "aarch64")]
+    {
+        let n = crate::arch::native_number(op);
+        // SAFETY: the checked selector names a scalar identity query and all arguments are zero.
+        unsafe { crate::arch::native_syscall(n, call.a0, 0, 0, 0, 0, 0) as u64 }
+    }
 }
-ids! {
-    getuid=User; getgid=Group; geteuid=EffectiveUser; getegid=EffectiveGroup;
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn getuid() -> u32 {
+    state::unsigned_id(native_id(Identity::User))
+}
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn getgid() -> u32 {
+    state::unsigned_id(native_id(Identity::Group))
+}
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn geteuid() -> u32 {
+    state::unsigned_id(native_id(Identity::EffectiveUser))
+}
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn getegid() -> u32 {
+    state::unsigned_id(native_id(Identity::EffectiveGroup))
+}
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]

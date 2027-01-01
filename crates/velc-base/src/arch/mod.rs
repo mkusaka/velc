@@ -14,6 +14,11 @@ pub mod fp;
 mod syscall;
 mod valist;
 
+#[cfg(verus_keep_ghost)]
+pub use aarch64_numbers::identity_number;
+pub use aarch64_numbers::native as native_number;
+#[cfg(verus_keep_ghost)]
+pub use syscall::native_identity_reply;
 #[allow(unused_imports)] // Each component uses its own subset.
 pub use syscall::{Word, native_syscall, syscall, syscall_through};
 #[allow(unused_imports)]

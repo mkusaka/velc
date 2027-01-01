@@ -130,13 +130,17 @@ pub fn seek_complete(meta:&mut DirMeta,op:Position,kernel_result:i64)
 pub enum Identity { User, Group, EffectiveUser, EffectiveGroup, ProcessGroup }
 pub struct IdCall { pub nr:usize,pub a0:usize }
 
+pub open spec fn identity_number(id: Identity) -> usize {
+    match id {
+        Identity::User => 102usize, Identity::Group => 104usize,
+        Identity::EffectiveUser => 107usize, Identity::EffectiveGroup => 108usize,
+        Identity::ProcessGroup => 121usize,
+    }
+}
+
 #[inline(always)]
 pub fn identity_call(id:Identity)->(r:IdCall)
-    ensures r.a0==0, r.nr==match id {
-        Identity::User=>102usize, Identity::Group=>104usize,
-        Identity::EffectiveUser=>107usize, Identity::EffectiveGroup=>108usize,
-        Identity::ProcessGroup=>121usize,
-    },
+    ensures r.a0==0, r.nr==identity_number(id),
 {
     let nr=match id {
         Identity::User=>102, Identity::Group=>104,
