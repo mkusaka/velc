@@ -758,11 +758,12 @@
     "anchors": [
       "intparse::scanner::prefix",
       "intparse::scanner::scan",
-      "intparse::convert"
+      "intparse::convert",
+      "intparse::store_end"
     ],
-    "property": "Sign and base, maximal consumed digit span, exact magnitude when representable, first mathematical overflow digit (every preceding prefix fits), saturated result and selected end offset/errno.",
-    "trust": "C-string binding, raw reads, end pointer and TLS errno stores, linker aliases.",
-    "remaining": "Prove slot write frame, static alias call ABI and errno state transition."
+    "property": "Sign and base, maximal consumed digit span, exact magnitude when representable, first mathematical overflow digit (every preceding prefix fits), saturated result and selected end offset/errno. The actual stored end pointer names the scanner-selected initialized byte of the original input, including its terminator when selected.",
+    "trust": "I1 for caller C string and optional writable output slot; A9 and native TLS boundaries for errno; linker aliases.",
+    "remaining": "Prove the public result and errno state transition; this change checks the end-pointer safety composition only."
   },
   {
     "symbols": ["atoi"],
