@@ -474,6 +474,7 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
+    ("math", "core"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
     # The argument list, strerror, and bytes that have a value as a slice.
@@ -656,7 +657,7 @@ crate_words = {
     # The shared math folder: only bits is compiled both ways.
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
-    "velc-math/src/core.rs": {"unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/core.rs": {"verifier::external_body": 4, "verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
     "velc-math/src/decomp.rs": {"unsafe": 26, "no_mangle": 10, "extern": 10, "asm!": 13},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse.rs": {"unsafe": 4, "asm!": 2, "no_mangle": 2, "extern": 2},
@@ -764,7 +765,7 @@ def check_crate(crate, homes):
         folder, source = home.parent.name, path.read_text()
         name = f"{folder}/src/{path.relative_to(home)}"
         if path.suffix == ".rs":
-            check_file(folder.removeprefix("velc-"), path, crate)
+            check_file(folder.removeprefix("velc-"), path, crate, home)
             source = moved.bare(source, marks=True)
         elif path.suffix != ".S":
             raise SystemExit(f"neither Rust nor assembly: {name}")
@@ -790,7 +791,7 @@ def check_proofs(crate, machine, report):
 
 # `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
-COMERS = {("thread_unit", "release"), ("stdio", "byte_guard")}
+COMERS = {("thread_unit", "standalone.rs", "release"), ("stdio", "streams.rs", "byte_guard")}
 
 
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
@@ -861,11 +862,12 @@ def check_makers(crates):
         raise SystemExit(f"review who makes a right from nothing: {wrong}")
 
 
-def check_comers(owner, path, source):
-    found = []
+def check_comers(owner, path, source, home):
+    file, found = path.relative_to(home).as_posix(), []
     for use in re.finditer(r"(?<!fn )\b(?:comer|caller)\(\)", source):
         head = list(re.finditer(r"^[ \t]*([^\n]*)\bfn (\w+)", source[:use.start()], re.M))[-1]
-        if 'extern "C"' not in head[1] and (owner, head[2]) not in COMERS and (owner, path.stem) != ("lock", "seen"):
+        if ('extern "C"' not in head[1] and (owner, file) != ("lock", "seen.rs")
+                and (owner, file, head[2]) not in COMERS):
             raise SystemExit(f"a thread comes from C in {head[2]}: {path}")
         found.append(head.start())
     if len(set(found)) != len(found):
@@ -897,16 +899,18 @@ def check_source(prefix):
     crates = Path(__file__).resolve().parents[1] / "crates"
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
+    if not files:
+        raise SystemExit(f"no Rust sources for {prefix}")
     # Some units still include the lock sources.
     if any("velc-lock/src" in path.read_text() for _, path in files):
         files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
     if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
         files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
     for owner, path in files:
-        check_file(owner, path, prefix)
+        check_file(owner, path, prefix, path.parent)
 
 
-def check_file(owner, path, prefix):
+def check_file(owner, path, prefix, home):
     """One file that the unit or crate `prefix` has."""
     source = re.sub(r"//[^\n]*", "", path.read_text())
     if (owner, path.stem) == ("base", "contracts"):
@@ -927,7 +931,7 @@ def check_file(owner, path, prefix):
         conjuring -= 1
     if conjuring != conjured.get((owner, path.stem), 0):
         raise SystemExit(f"review ghost state from nothing: {path}")
-    check_comers(owner, path, source)
+    check_comers(owner, path, source, home)
     marker = "verifier::assume_unsupported_attributes"
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
@@ -949,6 +953,9 @@ def check_file(owner, path, prefix):
                                 r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
+        if (owner, path.stem) == ("math", "core"):
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                                r'pub extern "C" fn (\w+)', source)
         if (owner, path.stem) == ("mb", "locale_ext"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'extern "C" fn (localeconv)\b', source)
@@ -1000,6 +1007,7 @@ def check_file(owner, path, prefix):
             "setxid": "initgroups",
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "mb": "localeconv" if path.stem == "locale_ext" else "",
+            "math": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf" if path.stem == "core" else "",
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",
@@ -1013,13 +1021,33 @@ def check_file(owner, path, prefix):
             "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
-        }.get(prefix, "").split()
+        }.get("math" if prefix == "velc-math" else prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
             raise SystemExit(f"review linker-only attributes in {path}")
 
 
 def main():
-    if sys.argv[1] == "--source":
+    if sys.argv[1:] == ["--test"]:
+        check_source("mb")
+        try:
+            check_source("no-such-unit")
+        except SystemExit as error:
+            if str(error) != "no Rust sources for no-such-unit":
+                raise
+        else:
+            raise SystemExit("accepted an unknown source unit")
+        example = "fn byte_guard() { comer(); }"
+        home = CRATES / "velc-stdio/src"
+        check_comers("stdio", home / "streams.rs", example, home)
+        try:
+            check_comers("stdio", home / "other.rs", example, home)
+        except SystemExit as error:
+            if "a thread comes from C in byte_guard" not in str(error):
+                raise
+        else:
+            raise SystemExit("accepted byte_guard in the wrong file")
+        print("unknown source unit and wrong-file caller rejected")
+    elif sys.argv[1] == "--source":
         for name in sys.argv[2:]:
             check_source(name)
         check_makers(CRATES)

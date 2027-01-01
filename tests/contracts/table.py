@@ -29,25 +29,33 @@ FORWARDS = {"runtime": "velc-base/open_named_file velc-base/own_errno_word",
             "stdio": "core/loaded_byte core/zero_or_key",
             "velc-c": "velc-base/open_named_file velc-base/own_errno_word velc-thread/rwlock_objects"}
 HEAD = ["place", "target", "contract", "check", "why not"]
-NAME = re.compile(r"(\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
+NAME = re.compile(r"((?:\. *|(?:[A-Za-z_]\w* *:: *)*)\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
 
 
 def read():
     lines = [l.split("\t") for l in TABLE.read_text().splitlines()] if TABLE.exists() else [HEAD]
     if lines[0] != HEAD or any(len(l) != len(HEAD) for l in lines):
         raise SystemExit(f"{TABLE.name}: every line needs {len(HEAD)} columns")
-    return {(l[0], l[1]): l[2:] for l in lines[1:]}
+    rows = {}
+    for place, target, *fields in lines[1:]:
+        if (place, target) in rows:
+            raise SystemExit(f"{TABLE.name}: duplicate contract: {place} {target}")
+        rows[place, target] = fields
+    return rows
 
 
 def written():
     """The checks that exist: {unit/name: file}."""
-    found = {}
+    found, seen = {}, set()
     for path in sorted((HERE / "checks").glob("*.rs")):
         text = path.read_text()
         unit = re.match(r"//! hooks: (\S+) (\S+)\n", text)
-        for name in re.findall(r"^\s*check!\((\w+),", text, re.M):
-            if found.setdefault(f"{unit[1]}/{name}", path) != path:
-                raise SystemExit(f"{unit[1]}/{name}: twice")
+        for arch, name in re.findall(r'^(?:#\[cfg\(target_arch = "(aarch64|x86_64)"\)\]\s*)?^\s*check!\((\w+),', text, re.M):
+            key = f"{unit[1]}/{name}"
+            variants = {(key, a) for a in ([arch] if arch else ["aarch64", "x86_64"])}
+            if variants & seen or found.setdefault(key, path) != path:
+                raise SystemExit(f"{key}: twice")
+            seen.update(variants)
     return found
 
 
@@ -81,19 +89,54 @@ class Source:
         while todo:
             path, text = todo.pop(0)
             # Its own name may be that of a specification elsewhere.
-            for name in NAME.findall(re.sub(r"\bfn \w+", "fn", text)):
-                # What the file means is there in every unit that includes the file.
-                units = [files for files in self.names.members.values() if path in files]
-                near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, [])
-                        if g["ghost"] and g["contract"] and all(p in files for files in units)]
-                crate = path.split("/")[1]
-                near = ([x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near)
+            for word in NAME.findall(re.sub(r"\bfn \w+", "fn", text)):
+                near = self.specs(path, re.sub(r"\s+", "", word).split("::"))
                 for p, g in near:
                     if (p, g["path"], g["digest"]) not in seen:
                         seen.add((p, g["path"], g["digest"]))
                         parts.append(g["contract"])
                         todo.append((p, g["contract"]))
         return [parts[0], *sorted(parts[1:])]
+
+    def specs(self, path, parts):
+        # What the file means is there in every unit that includes the file.
+        units = [files for files in self.names.members.values() if path in files]
+        crate = path.split("/")[1]
+        names = self.names.of(path)["fn"]
+
+        def candidates(name):
+            return [(p, g) for p, g in names.get(name, [])
+                    if g["ghost"] and g["contract"] and all(p in files for files in units)]
+
+        imports = {tuple(full.split("::") + parts[1:]) for alias, full in self.names.facts[path]["imports"]
+                   if alias == parts[0] and not parts[0].startswith(".")}
+        if len(parts) > 1 or imports:
+            exact = []
+            for full in imports or {tuple(parts)}:
+                for p, g in candidates(full[-1]):
+                    folder = pathlib.PurePosixPath(p)
+                    tail = tuple(g["path"].split("::"))
+                    if tail[-1] != full[-1]:
+                        continue
+                    if full[0] == "self" and full[1:] == tail and p == path:
+                        exact.append((p, g))
+                        continue
+                    relative = full[0] in {"self", "super", "crate"}
+                    lead = full[1:] if relative else full
+                    if len(lead) <= len(tail) or relative and folder.parts[1] != crate:
+                        continue
+                    homes = self.names.mounted.get(p, set()) | {folder.stem}
+                    base = (folder.parts[1].replace("-", "_"), *folder.parts[3:-1])
+                    paths = [(*base, home, *tail) for home in homes]
+                    if folder.stem in {"lib", "standalone", "mod"}:
+                        paths.append((*base, *tail))
+                    if any(lead == s[-len(lead):] for s in paths):
+                        exact.append((p, g))
+            if exact:
+                return exact
+            # Shortcut: unresolved re-exports and receiver types keep the prior broad lookup.
+        near = candidates(parts[-1].removeprefix("."))
+        return ([x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near)
 
 
 def digest(parts):

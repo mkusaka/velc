@@ -18,6 +18,7 @@ TRUST = {
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
+    "core": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
     "mem": {"Memory"},  # the right to the memory of a call
@@ -91,7 +92,7 @@ missing.extend("velc::memory::extra::"+name for name in
 for mod, funcs in {
     "errors": "text_index render",
     "verified_find": "critical fold_critical agree far_step choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
-    "verified_scan": "materialize pointer_first pointer_last pointer_set",
+    "verified_scan": "materialize pointer_first pointer_last pointer_set scan_reject",
     "verified_copy": "copy_return token_pointers token_slot",
 }.items():
     for func in funcs.split():
@@ -106,7 +107,7 @@ x86_items = {
 }
 for module, items in {
     **({} if arm else x86_items),
-    "extent": "store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
@@ -122,6 +123,7 @@ for module, items in {
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
     "ctype::table": "mask case_slot masks cases bias",
+    "math": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "math::logbase": "route64 route32 close2 reduce64 reduce32 reduce_ten64 reduce_ten32",
     "math::inverse": "inv_route inv_head",
     "math::cbrt": "magnitude64 magnitude32 route64 route32 seed64 seed32 upward_grid",

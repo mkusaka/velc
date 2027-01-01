@@ -45,6 +45,7 @@ import csv
 import functools
 import json
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -148,6 +149,8 @@ def closed(text, at):
 
 
 ONLY = re.compile(r'#\[cfg\((not\()?target_arch\s*=\s*"(\w+)"\)?\)\]')
+IF_ARCH = re.compile(r'\bif\s+cfg!\(\s*target_arch\s*=\s*"(\w+)"\s*\)\s*(&&\s*!?\w+\s*)?\{')
+ELSE = re.compile(r'\s*else\b\s*')
 
 
 def on(text, arch):
@@ -167,6 +170,21 @@ def on(text, arch):
             if depth == 0 and c in ";,}":
                 break
         text, at = text[:m.start()] + text[at:], m.start()
+    at = 0
+    # shortcut: other cfg! expressions stay conservative until their conditions are modeled.
+    while m := IF_ARCH.search(text, at):
+        at = m.end()
+        if m[1] == arch and m[2]:
+            continue
+        yes = closed(text, at - 1)
+        end = at - 1 + len(yes)
+        no = "{}"
+        if other := ELSE.match(text, end):
+            if text[other.end():other.end() + 1] != "{":
+                continue  # Do not detach an else-if chain.
+            no = closed(text, other.end())
+            end = other.end() + len(no)
+        text, at = text[:m.start()] + (yes if m[1] == arch else no) + text[end:], m.start()
     return text
 
 
@@ -289,6 +307,12 @@ class Unit:
         if not choices or self.types.get(module):
             return choices
         source = self.all.source
+        declared = {posixpath.normpath(f"{path.rpartition('/')[0]}/{file}")
+                    for alias, file, *_ in source.facts[path]["modules"] if alias == module}
+        if len(declared) == 1:
+            free = [k for k in choices if k[0] in declared and self.all.function(k)["path"] == name]
+            if len(free) == 1:
+                return free
         imports = {target.split("::")[-1] for alias, target in source.facts[path]["imports"] if alias == module}
         if len(imports) != 1 or any(self.types.get(home) for home in imports):
             return choices
@@ -848,6 +872,10 @@ def wrong_calls(rows, path, source):
 fn attribution_ghost_only() {}
 fn attribution_in_both() {}
 fn attribution_arm() {}
+fn attribution_x86() {}
+fn attribution_cfg_branch() {
+    if cfg!(target_arch = "x86_64") { attribution_x86(); } else { attribution_arm(); }
+}
 #[inline(always)]
 fn attribution_inline() { attribution_in_both(); }
 trait AttributionCall { fn attribution_method(&self); }
@@ -896,6 +924,8 @@ verus! {
             expected.add("attribution_arm")
         if calls("attribution_test") != expected or calls("attribution_inline") != {"attribution_in_both"}:
             raise SystemExit(f"--test: ghost erasure lost or added a direct, inlined or cfg call on {arch}")
+        if calls("attribution_cfg_branch") != {"attribution_arm" if arch == "aarch64" else "attribution_x86"}:
+            raise SystemExit(f"--test: cfg! branch attributed to the wrong target on {arch}")
         if "indirect" not in after.pointers(unit, key("attribution_indirect")) or not any(
                 name.endswith("::attribution_method") and "AttributionReceiver" in name for name in calls("attribution_dynamic")):
             raise SystemExit(f"--test: indirect dispatch lost on {arch}")
@@ -961,11 +991,22 @@ def wrong():
     again = Everything(rows, changed={path: text.replace("wmem::wmemset(", "wmemset(")})
     if (circle in right.verdicts("wmemset", "aarch64")[3], circle in again.verdicts("wmemset", "aarch64")[3]) != (False, True):
         raise SystemExit("--test: only an entry that names itself calls itself")
+    # The Arm vector helpers share names with the conversion drivers in the calling file.
+    _, edges, _, _ = right.closure("mbsnrtowcs", "aarch64")
+    callees = {(k[0], right.function(k)["path"]) for (_, caller), to in edges.items()
+               if right.function(caller)["path"] == "run" for _, k in to}
+    for name in ("widen", "widen_part"):
+        if ("crates/velc-mb/src/wide16_aarch64.rs", name) not in callees or ("crates/velc-mb/src/lib.rs", name) in callees:
+            raise SystemExit(f"--test: run does not resolve wide16::{name} to its declared module")
     # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
     if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
         raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")
     for text, want in (("{ #[cfg(target_arch = \"x86_64\")] { a(1); } b(2) }", "{  b(2) }"), ("#[cfg(not(target_arch = \"aarch64\"))] let x = [a(1); 2]; b(x)", " b(x)"),
-                       ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2):
+                       ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2,
+                       ('if cfg!(target_arch = "x86_64") { x86() } else { arm() }', '{ arm() }'),
+                       ('if cfg!(target_arch = "aarch64") { arm() } else { x86() }', '{ arm() }'),
+                       ('if cfg!(target_arch = "x86_64") && !reverse { x86() }', '{}'),
+                       ('if cfg!(target_arch = "aarch64") && !reverse { arm() }',) * 2):
         if on(text, "aarch64") != want:
             raise SystemExit(f"--test: {text!r} becomes {on(text, 'aarch64')!r}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]
