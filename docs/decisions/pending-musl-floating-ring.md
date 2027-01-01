@@ -140,6 +140,37 @@ like musl. Keep the existing scanner policy distinct from the corrected
 text conversion. The witness, midpoint and upper neighbor run against
 both providers in the native binary80 suite.
 
+**Capacity bound.** For a *truncating* ring, let `p` be the radix position
+in decimal digits, `e` the inverse binary scale, and `L` the number of
+retained base-10^9 cells at a discard. Its discard unit is
+`d = 2^e * 10^(p-9L)`. The binary80 half-cell grid for a positive exact
+value with floor exponent `E` has unit `2^max(E-64,-16446)`. It suffices
+that `p-9L <= 0` and `e+p-9L <= max(E-64,-16446)`: the discard unit then
+divides the grid unit. A truncation stays in the same half-cell on that
+grid, because its lower endpoint is a multiple of `d`. The sticky bit
+is the previous bit OR whether the truncation discarded anything.
+
+With a nonzero leading cell after alignment, the representative is at
+least `2^e * 10^(p-9)`. For `-5004 <= p <= 0`, `10 < 2^4` gives
+`E >= e+4(p-9)`, so `9L >= 100-3p` suffices. For `p >= 9`, `10 > 2^3`
+gives `9L >= 91-2p`. At `p < -5004` the operation is still in the
+input or upscale phase (`e <= 0`), and `e+p-9L <= -16446` suffices
+regardless of the normalized exponent. At input, before alignment, the
+lower bound is `10^(p-1)` and the same bounds are conservative. Thus
+1,680 retained cells suffice throughout the musl binary80 exponent
+admission range for *downward truncation*. It is a bound on equality of
+rounding-grid intervals, not equality of every intermediate cell.
+
+A literal OR is not downward truncation. Increasing the capacity from
+2,048 to 4,096 does not make it safe: the integer coefficient
+`(2^64+5)*5^16446*10^25322-1` with exponent `-41768` is 36,837 digits,
+and the 4,096-cell recurrence rounds it up instead of down. With a literal
+compatibility ring the proved value must therefore be the value of the
+retained, sticky-marked *surrogate*, not a claim of correct rounding of the
+original text. The 16,384-byte array alone also leaves no frame space in
+the existing guarded 16 KiB test. The ordinary current workspace array is
+8,216 B before the caller, other locals and saved registers.
+
 **Policy.** Keep `velc_fp_exact_ieee` and its existing controls in their
 separate build. The default production path still needs explicit
 preservation of M27 (one hex rounding), M105–M107 (range reporting), and

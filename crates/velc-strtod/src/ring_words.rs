@@ -262,6 +262,45 @@ fn prepend(words: &mut Words, head: usize, Ghost(len): Ghost<int>, carry: u32) -
     prev
 }
 
+/// Make room for a leading carry. The two policies select different
+/// representatives at a full ring; neither treats a merged cell as a digit.
+#[inline(always)]
+fn drop_low(words: &mut Words, head: usize, len: usize, scan: bool) -> (sticky: bool)
+    requires bounded_span(old(words)@, head as int, len as int), len >= 2,
+    ensures bounded_span(final(words)@, head as int, len as int-1),
+        sticky == (!scan && word(old(words)@, head as int, len as int-1) != 0),
+        !scan ==> value(old(words)@, head as int, 0, len as int) ==
+            value(final(words)@, head as int, 0, len as int-1) * 1_000_000_000
+                + word(old(words)@, head as int, len as int-1),
+        scan ==> value(final(words)@, head as int, 0, len as int-1) ==
+            value(old(words)@, head as int, 0, len as int-2) * 1_000_000_000
+                + (word(old(words)@, head as int, len as int-2) | word(old(words)@, head as int, len as int-1)),
+{
+    let i = len-2;
+    let b = prefix_cell(words, head, len, i+1);
+    let ghost before = words@;
+    if !scan {
+        proof { value_push(before, head as int, 0, len as int-1); }
+        return b != 0;
+    }
+    let a = prefix_cell(words, head, len, i);
+    let v = merge_tail(a, b);
+    store(words, head, i, v);
+    assert forall|j: int| 0 <= j < len-1 implies
+        (#[trigger] words@[cell(head as int, j)]).as_option().is_some() by {
+        if j != i { assert(before[cell(head as int, j)].as_option().is_some()); }
+    }
+    assert forall|j: int| 0 <= j < len-1 implies
+        #[trigger] word(words@, head as int, j) < 0x40000000 by {
+        if j != i { assert(word(before, head as int, j) < 0x40000000); }
+    }
+    proof {
+        value_frame(before, words@, head as int, 0, i as int);
+        value_push(words@, head as int, 0, i as int);
+    }
+    false
+}
+
 /// Binary80 uses three base-10^9 cells before the point. This pass proves
 /// span safety and termination; composing omitted digits at the cut is separate.
 pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: ScaleState)
@@ -299,24 +338,7 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: 
         }
         if carry != 0 {
             if s.len == LIMBS-1 {
-                let i = s.len-2;
-                let b = prefix_cell(words, h, s.len, i+1);
-                if scan {
-                    let a = prefix_cell(words, h, s.len, i);
-                    let v = merge_tail(a, b);
-                    let ghost before_merge = words@;
-                    store(words, h, i, v);
-                    assert forall|j: int| 0 <= j < s.len-1 implies
-                        (#[trigger] words@[cell(h as int, j)]).as_option().is_some() by {
-                        if j != i { assert(before_merge[cell(h as int, j)].as_option().is_some()); }
-                    }
-                    assert forall|j: int| 0 <= j < s.len-1 implies
-                        #[trigger] word(words@, h as int, j) < 0x40000000 by {
-                        if j != i { assert(word(before_merge, h as int, j) < 0x40000000); }
-                    }
-                } else {
-                    s.sticky |= b != 0;
-                }
+                s.sticky |= drop_low(words, h, s.len, scan);
                 s.len -= 1;
             }
             s.head = prepend(words, h, Ghost(s.len as int), carry);
@@ -384,6 +406,9 @@ fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bo
             value(old(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
         (r.1 || carry == 0) ==> value(final(words)@, head as int, 0, len as int) ==
             value(old(words)@, head as int, 0, len as int),
+        scan && len == LIMBS-1 && carry > 0 ==> value(final(words)@, head as int, 0, len as int) ==
+            value(old(words)@, head as int, 0, len as int-1)*1_000_000_000
+                + (word(old(words)@, head as int, len as int-1) | 1),
         len == 0 ==> (carry > 0 ==> r.0 == 1 && word(final(words)@, head as int, 0) == carry),
         len > 0 ==> word(final(words)@, head as int, 0) == word(old(words)@, head as int, 0),
 {
@@ -414,10 +439,8 @@ fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bo
         }
     }
     proof {
-        if n == len+1 {
-            value_frame(before, words@, head as int, 0, len as int);
-            value_push(words@, head as int, 0, len as int);
-        }
+        value_frame(before, words@, head as int, 0, i as int);
+        value_push(words@, head as int, 0, i as int);
     }
     (n, false)
 }
