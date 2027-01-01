@@ -3804,6 +3804,28 @@ fn wide_result(
         },
     )
 }
+// Keep the extra limb workspace off the ordinary path. Distance is in half
+// guard quanta; the negative 0.5/1.5 cancellation windows have distinct widths.
+#[cold]
+#[inline(never)]
+fn decimal_guard(two: &mut Big, d: &Big, negative: bool, mode: u32, q: u64, cmp: i32) -> bool {
+    let guard = if cmp >= 0 {
+        two.sub(d);
+        two.shift(64)
+    } else {
+        let mut delta = d.clone();
+        delta.sub(two);
+        delta.shift(64)
+    };
+    let (guard_width, exclude_boundary) = guard_shape(negative, mode, q, cmp);
+    let mut envelope = d.clone();
+    if guard_width != 1 {
+        envelope.append(u64::from(guard_width), 0);
+    }
+    let exact_guard_boundary = exclude_boundary && guard.cmp(&d.shift(1)) == 0;
+    guard.cmp(&envelope) < 0 && !exact_guard_boundary
+}
+
 fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let sign = f.sign(a.negative);
     if a.n.n == 0 {
@@ -3914,36 +3936,12 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         }
         let q = rem.div_small_quot(&d);
         let inexact = rem.n != 0 || a.sticky;
-        let two = rem.shift(1);
+        let mut two = rem.shift(1);
         let cmp = two.cmp(&d);
-        let x87_tie = if MUSL_COMPAT && !a.hex && q <= 1 {
-            let delta = if cmp >= 0 {
-                let mut v = two;
-                v.sub(&d);
-                v
-            } else {
-                let mut v = d.clone();
-                v.sub(&two);
-                v
-            };
-            // x87 fractional-correction boundary measured against the
-            // pinned reference. Distance is in half guard quanta; the
-            // negative 0.5/1.5 cancellation windows have distinct widths.
-            let (guard_width, exclude_boundary) = guard_shape(a.negative, mode, q, cmp);
-            let mut envelope = d.clone();
-            if guard_width != 1 {
-                envelope.append(u64::from(guard_width), 0);
-            }
-            let guard = delta.shift(64);
-            let exact_guard_boundary = if exclude_boundary {
-                guard.cmp(&d.shift(1)) == 0
-            } else {
-                false
-            };
-            guard.cmp(&envelope) < 0 && !exact_guard_boundary
-        } else {
-            false
-        };
+        let x87_tie = MUSL_COMPAT
+            && !a.hex
+            && q <= 1
+            && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
         (q, inexact, cmp, x87_tie)
     };
     let half = half_carry_policy(
