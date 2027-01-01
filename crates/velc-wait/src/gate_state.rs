@@ -220,7 +220,7 @@ pub proof fn open_gate(tracked word: Permission, tracked queue: Queue, tracked h
     assert(content.wf(k)) by {
         assert(content.members@ == Map::<*mut Links, BellNames>::empty());
     }
-    let tracked content = At::initial(content, &word);
+    let tracked (word, content) = At::initial(content, word);
     let tracked s = GateState { lock: State { word, queue, pool, book, history, calls }, content: Some(content) };
     AtomicInvariant::new(k, s, 0)
 }

@@ -360,10 +360,16 @@ sed 's/0xA2F983/0xA2F982/' crates/velc-math/src/trig.rs >"$temp/corrupt-trig.rs"
 if python3 verification/trig_certificate.py "$temp/corrupt-trig.rs" >"$temp/corrupt-trig.log" 2>&1; then exit 1; fi
 grep -q AssertionError "$temp/corrupt-trig.log"; echo 'PASS corrupt binary64 table rejected'
 
+# The decomposition module needs the same representation boundary and SSE
+# helper in a control crate as in the shipped core.
+stage_decomp() {
+    mkdir -p "$temp/$1"
+    cp crates/velc-math/src/decomp{,_sse}.rs "$temp/$1/"
+    printf '#![no_std]\nuse velc_math::representation::{decode_binary32, decode_binary64, encode_binary32, encode_binary64};\nmod decomp;\n' >"$temp/$1/$2.rs"
+}
+
 # Alter the exponent returned by the exported ilogb/logb normal-input path.
-mkdir -p "$temp/ilogb"
-cp crates/velc-math/src/decomp.rs "$temp/ilogb/"
-printf '#![no_std]\nmod decomp;\n' >"$temp/ilogb/standalone.rs"
+stage_decomp ilogb standalone
 sed -i 's/(0, e as i32 - 1023)/(0, e as i32 - 1022)/' "$temp/ilogb/decomp.rs"
 ! cmp -s crates/velc-math/src/decomp.rs "$temp/ilogb/decomp.rs"
 if verus --output-json --compile --crate-name velc_ilogb --crate-type lib \
@@ -374,8 +380,10 @@ if verus --output-json --compile --crate-name velc_ilogb --crate-type lib \
     exit 1
 fi
 test ! -e "$temp/ilogb.o"
-grep -q 'postcondition not satisfied' "$temp/ilogb.stderr"
-grep -q 'decomp.rs' "$temp/ilogb.stderr"
+if ! grep -q 'postcondition not satisfied' "$temp/ilogb.stderr" || ! grep -q 'decomp.rs' "$temp/ilogb.stderr"; then
+    tail -n 30 "$temp/ilogb.stderr" >&2
+    exit 1
+fi
 echo 'PASS ilogb intentional proof failure, no emitted object'
 
 # Exercise the actual mixed-precision step, not a copied spec.
@@ -758,9 +766,7 @@ grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "
 echo 'PASS csqrt intentional proof failure, no emitted object'
 
 # Corrupt the exponent of the actual fractional output from modf.
-mkdir -p "$temp/decomp-values"
-cp crates/velc-math/src/decomp.rs "$temp/decomp-values/"
-printf '#![no_std]\nmod decomp;\n' >"$temp/decomp-values/lib.rs"
+stage_decomp decomp-values lib
 sed -i 's/let ep = exp - shift as u64;/let ep = exp - shift as u64 + 1;/' "$temp/decomp-values/decomp.rs"
 ! cmp -s crates/velc-math/src/decomp.rs "$temp/decomp-values/decomp.rs"
 if verus --output-json --compile --crate-name velc_math_decomp --crate-type lib \
@@ -768,7 +774,10 @@ if verus --output-json --compile --crate-name velc_math_decomp --crate-type lib 
     -Ccodegen-units=1 --emit obj -o "$temp/decomp-values.o" "$temp/decomp-values/lib.rs" \
     >"$temp/decomp-values.json" 2>"$temp/decomp-values.stderr"; then exit 1; fi
 test ! -e "$temp/decomp-values.o"
-grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/decomp-values.stderr"
+if ! grep -Eq 'requires not satisfied|postcondition not satisfied|assertion failed' "$temp/decomp-values.stderr"; then
+    tail -n 30 "$temp/decomp-values.stderr" >&2
+    exit 1
+fi
 echo 'PASS decomp_values intentional proof failure, no emitted object'
 
 python3 verification/mutation_receipts.py seal "$temp" target/tests/global-mutation-owners.json

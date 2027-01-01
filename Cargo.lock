@@ -7,8 +7,16 @@ name = "velc"
 version = "0.1.0-dev"
 dependencies = [
  "velc-base",
+ "velc-math",
 ]
 
 [[package]]
 name = "velc-base"
 version = "0.1.0-dev"
+
+[[package]]
+name = "velc-math"
+version = "0.1.0-dev"
+dependencies = [
+ "velc-base",
+]

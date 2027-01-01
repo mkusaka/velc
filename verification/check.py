@@ -18,6 +18,8 @@ TRUST = {
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
+    "representation": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
+    "decomp_sse": {"fp_effect32", "fp_effect64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
     "mem": {"Memory"},  # the right to the memory of a call
@@ -91,13 +93,14 @@ missing.extend("velc::memory::extra::"+name for name in
 for mod, funcs in {
     "errors": "text_index render",
     "verified_find": "critical fold_critical agree far_step choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
-    "verified_scan": "materialize pointer_first pointer_last pointer_set",
+    "verified_scan": "materialize pointer_first pointer_last pointer_set scan_reject",
     "verified_copy": "copy_return token_pointers token_slot",
 }.items():
     for func in funcs.split():
         full=f"velc::strings::{mod}::{func}"
         if full not in data["func-details"]:
             missing.append(full)
+decomp_x86 = "frexp frexpf nextafter nextafterf logb logbf "
 x86_items = {
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
     "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
@@ -106,7 +109,7 @@ x86_items = {
 }
 for module, items in {
     **({} if arm else x86_items),
-    "extent": "store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
@@ -123,13 +126,14 @@ for module, items in {
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
     "ctype::table": "mask case_slot masks cases bias",
+    "math": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "math::logbase": "route64 route32 close2 reduce64 reduce32 reduce_ten64 reduce_ten32",
     "math::inverse": "inv_route inv_head",
     "math::cbrt": "magnitude64 magnitude32 route64 route32 seed64 seed32 upward_grid",
     "math::near": "log_path log_reduce64 log_reduce32 exp_path64 exp_path32 scale64 scale32",
     "math::inverse32": "angle_bits asin_route acos_route truncate_root",
     "math::hypot": "order64 order32 route64 route32 factor64 factor32",
-    "math::decomp": "step64 step32 normalize64 normalize32 split_exp64 split_exp32 split_frac64 split_frac32 frexp_value modf_tails modf_middle scaled_remainder low_remainder exact_shift64 logb_top64 logb_top32 logb_bits64 logb_bits32",
+    "math::decomp": ("" if arm else decomp_x86) + "modf modff step64 step32 normalize64 normalize32 split_exp64 split_exp32 split_frac64 split_frac32 frexp_value modf_tails modf_middle scaled_remainder low_remainder exact_shift64 logb_top64 logb_top32 logb_bits64 logb_bits32",
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math::bits": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "given read width reverse fill_byte",

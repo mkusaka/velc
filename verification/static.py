@@ -474,6 +474,8 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
+    ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
     # The argument list, strerror, and bytes that have a value as a slice.
@@ -615,7 +617,7 @@ crate_words = {
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/complex.rs": {"unsafe": 20, "no_mangle": 17, "extern": 18, "global_asm!": 1, "include_str!": 1,
-                              "verifier::assume_unsupported_attributes": 4},
+                              "verifier::assume_unsupported_attributes": 8},
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
     "velc-c/src/quotient_entry.rs": {"unsafe": 4, "no_mangle": 1, "extern": 1},
     "velc-c/src/math.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 79, "no_mangle": 60, "extern": 77, "global_asm!": 14, "include_str!": 10, "asm!": 1},
@@ -656,8 +658,10 @@ crate_words = {
     # The shared math folder: only bits is compiled both ways.
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
-    "velc-math/src/core.rs": {"unsafe": 10, "no_mangle": 10, "extern": 10},
-    "velc-math/src/decomp.rs": {"unsafe": 26, "no_mangle": 10, "extern": 10, "asm!": 13},
+    "velc-math/src/core.rs": {"verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/representation.rs": {"verifier::external_body": 4},
+    "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 24, "no_mangle": 15, "extern": 15, "asm!": 1},
+    "velc-math/src/decomp_sse.rs": {"uninterp": 2, "verifier::external_body": 2, "unsafe": 2, "asm!": 16},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse.rs": {"unsafe": 4, "asm!": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse32.rs": {"unsafe": 8, "asm!": 6, "no_mangle": 2, "extern": 2},
@@ -715,6 +719,7 @@ GETTERS = ("pthread_attr_getdetachstate pthread_attr_getguardsize pthread_attr_g
            "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared")
 PLAIN_ATTR = SETTERS + " " + GETTERS + " pthread_rwlockattr_init"
 ATTR_ENTRIES = PLAIN_ATTR + " pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init"
+COMPLEX_ENTRIES = " complex::conj complex::conjf complex::cproj complex::cprojf"
 ENTRIES = "complex::crealf complex::creal complex::cimagf complex::cimag fcntl::__velc_open_plain fcntl::__velc_open_plain::as_agreed errno::__errno_location errno::__errno_location::as_agreed pthread::pthread_rwlockattr_destroy pthread::pthread_rwlock_destroy setjmp::__sigsetjmp_tail setjmp::longjmp signal::__libc_current_sigrtmin signal::__libc_current_sigrtmax pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
 ENTRIES += " math::nan math::nanf" + "".join(f" pthread::{name}" for name in ATTR_ENTRIES.split())
 ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::Guarded::new guarded::Guarded::open "
@@ -747,12 +752,12 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 **{("velc-os", m): (19, "rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
-                ("velc-math", "aarch64"): (327, MATH),
-                ("velc-math", "x86_64"): (368, MATH + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
+                ("velc-math", "aarch64"): (327, MATH + COMPLEX_ENTRIES),
+                ("velc-math", "x86_64"): (368, MATH + COMPLEX_ENTRIES + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (10, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room domain::DomainGate::new domain::DomainGate::lock_word domain::DomainGate::take domain::DomainGate::put") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (63, ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r") for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r") for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -764,7 +769,7 @@ def check_crate(crate, homes):
         folder, source = home.parent.name, path.read_text()
         name = f"{folder}/src/{path.relative_to(home)}"
         if path.suffix == ".rs":
-            check_file(folder.removeprefix("velc-"), path, crate)
+            check_file(folder.removeprefix("velc-"), path, crate, home)
             source = moved.bare(source, marks=True)
         elif path.suffix != ".S":
             raise SystemExit(f"neither Rust nor assembly: {name}")
@@ -790,7 +795,7 @@ def check_proofs(crate, machine, report):
 
 # `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
-COMERS = {("thread_unit", "release"), ("stdio", "byte_guard")}
+COMERS = {("thread_unit", "standalone.rs", "release"), ("stdio", "streams.rs", "byte_guard")}
 
 
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
@@ -861,11 +866,12 @@ def check_makers(crates):
         raise SystemExit(f"review who makes a right from nothing: {wrong}")
 
 
-def check_comers(owner, path, source):
-    found = []
+def check_comers(owner, path, source, home):
+    file, found = path.relative_to(home).as_posix(), []
     for use in re.finditer(r"(?<!fn )\b(?:comer|caller)\(\)", source):
         head = list(re.finditer(r"^[ \t]*([^\n]*)\bfn (\w+)", source[:use.start()], re.M))[-1]
-        if 'extern "C"' not in head[1] and (owner, head[2]) not in COMERS and (owner, path.stem) != ("lock", "seen"):
+        if ('extern "C"' not in head[1] and (owner, file) != ("lock", "seen.rs")
+                and (owner, file, head[2]) not in COMERS):
             raise SystemExit(f"a thread comes from C in {head[2]}: {path}")
         found.append(head.start())
     if len(set(found)) != len(found):
@@ -897,16 +903,18 @@ def check_source(prefix):
     crates = Path(__file__).resolve().parents[1] / "crates"
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
+    if not files:
+        raise SystemExit(f"no Rust sources for {prefix}")
     # Some units still include the lock sources.
     if any("velc-lock/src" in path.read_text() for _, path in files):
         files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
     if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
         files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
     for owner, path in files:
-        check_file(owner, path, prefix)
+        check_file(owner, path, prefix, path.parent)
 
 
-def check_file(owner, path, prefix):
+def check_file(owner, path, prefix, home):
     """One file that the unit or crate `prefix` has."""
     source = re.sub(r"//[^\n]*", "", path.read_text())
     if (owner, path.stem) == ("base", "contracts"):
@@ -927,7 +935,7 @@ def check_file(owner, path, prefix):
         conjuring -= 1
     if conjuring != conjured.get((owner, path.stem), 0):
         raise SystemExit(f"review ghost state from nothing: {path}")
-    check_comers(owner, path, source)
+    check_comers(owner, path, source, home)
     marker = "verifier::assume_unsupported_attributes"
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
@@ -949,6 +957,9 @@ def check_file(owner, path, prefix):
                                 r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
+        if (owner, path.stem) == ("math", "core"):
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                                r'pub extern "C" fn (\w+)', source)
         if (owner, path.stem) == ("mb", "locale_ext"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'extern "C" fn (localeconv)\b', source)
@@ -987,7 +998,7 @@ def check_file(owner, path, prefix):
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
             "velc-alloc": "malloc free realloc malloc_usable_size",
-            "velc-c": {"complex": "crealf creal cimagf cimag",
+            "velc-c": {"complex": "crealf creal cimagf cimag conj conjf cproj cprojf",
                        "errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,
@@ -1000,6 +1011,8 @@ def check_file(owner, path, prefix):
             "setxid": "initgroups",
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "mb": "localeconv" if path.stem == "locale_ext" else "",
+            "math": {"core": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
+                     "decomp": "modf modff frexp frexpf nextafter nextafterf logb logbf"}.get(path.stem, ""),
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",
@@ -1013,13 +1026,33 @@ def check_file(owner, path, prefix):
             "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
-        }.get(prefix, "").split()
+        }.get("math" if prefix == "velc-math" else prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
             raise SystemExit(f"review linker-only attributes in {path}")
 
 
 def main():
-    if sys.argv[1] == "--source":
+    if sys.argv[1:] == ["--test"]:
+        check_source("mb")
+        try:
+            check_source("no-such-unit")
+        except SystemExit as error:
+            if str(error) != "no Rust sources for no-such-unit":
+                raise
+        else:
+            raise SystemExit("accepted an unknown source unit")
+        example = "fn byte_guard() { comer(); }"
+        home = CRATES / "velc-stdio/src"
+        check_comers("stdio", home / "streams.rs", example, home)
+        try:
+            check_comers("stdio", home / "other.rs", example, home)
+        except SystemExit as error:
+            if "a thread comes from C in byte_guard" not in str(error):
+                raise
+        else:
+            raise SystemExit("accepted byte_guard in the wrong file")
+        print("unknown source unit and wrong-file caller rejected")
+    elif sys.argv[1] == "--source":
         for name in sys.argv[2:]:
             check_source(name)
         check_makers(CRATES)
