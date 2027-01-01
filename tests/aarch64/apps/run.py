@@ -57,8 +57,8 @@ def source(name, args, work):
     return work / "src"
 
 
-# Each application returns {side: [(test, result)]}. `place(side, tree, exe)`
-# gives a copy of the built tree whose program is linked with that library.
+# Each application's suite emits (test, result) rows. Context.compare runs it
+# against both libraries in separate copies of the built tree.
 
 def lua(ctx):
     src = ctx.source
@@ -170,27 +170,38 @@ class Context:
         self.interpreter.symlink_to((self.args.musl / "lib" if side == "musl" else self.args.velc) / "libc.so")
 
     def compare(self, run, program):
-        out = {}
-        for side in ("musl", "velc"):
-            # Both runs use the same path, so that messages agree.
+        def observe(side, label):
+            # Every run gets a fresh tree at the same path.
             tree = self.work / "run"
             shutil.copytree(self.source, tree, symlinks=True)
             if self.dynamic:
                 self.select(side)
             elif side == "velc":
                 shutil.copy2(tree / (program + ".velc"), tree / program)
-            out[side] = run(tree)
-            tree.rename(self.work / ("run-" + side))
-        return out
+            rows = run(tree)
+            tree.rename(self.work / ("run-" + label))
+            return rows
+
+        musl, velc = observe("musl", "musl"), observe("velc", "velc")
+        differ, extra = differences(musl, velc)
+        row = {}
+        if differ and not extra and all(failed(t, a) and b != "(absent)" and not failed(t, b) for t, a, b in differ):
+            retry, extra_retry = differences(observe("musl", "musl-repeat"), velc)
+            row["musl_replay"] = {"first": differ, "different": retry + extra_retry}
+            if not retry and not extra_retry:
+                differ = []
+        return {**row, "total": len(musl), "same": len(musl) - len(differ),
+                "fail_under_musl": sum(r.startswith(("FAIL", "Error", "(absent")) for _, r in musl),
+                "different": differ + extra}
 
 
-def one(job):
-    name, mode, args = job
-    try:
-        sides = {"lua": lua, "make": make, "busybox": busybox, "sqlite": sqlite}[name](Context(name, mode, args))
-    except (RuntimeError, subprocess.TimeoutExpired) as error:
-        return {"app": name, "mode": mode, "error": str(error)[-3000:]}
-    musl, velc = sides["musl"], sides["velc"]
+def failed(test, result):
+    if test == "exit" or test.endswith(" exit"):
+        return result != "0"
+    return result.startswith(("FAIL", "Error"))
+
+
+def differences(musl, velc):
     seen, differ = {}, []
     for test, result in velc:
         seen.setdefault(test, []).append(result)
@@ -200,9 +211,16 @@ def one(job):
         if got != result:
             differ.append([test, result, got])
     extra = [[t, "(absent)", r] for t, rs in seen.items() for r in rs]
-    bad = sum(bool(re.match(r"FAIL|Error|\(absent", r)) for _, r in musl)
-    return {"app": name, "mode": mode, "total": len(musl), "same": len(musl) - len(differ),
-            "fail_under_musl": bad, "different": differ + extra}
+    return differ, extra
+
+
+def one(job):
+    name, mode, args = job
+    try:
+        result = {"lua": lua, "make": make, "busybox": busybox, "sqlite": sqlite}[name](Context(name, mode, args))
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        return {"app": name, "mode": mode, "error": str(error)[-3000:]}
+    return {"app": name, "mode": mode, **result}
 
 
 def main():
@@ -230,6 +248,10 @@ def main():
             continue
         print(row["app"], row["mode"], f"lines {row['total']}, same {row['same']}, "
               f"failing under musl {row['fail_under_musl']}, different {len(row['different'])}")
+        if "musl_replay" in row:
+            replay = row["musl_replay"]
+            verdict = "still differs" if replay["different"] else "matches the first Velc run"
+            print(f"   musl replay {verdict}; first differences: {replay['first'][:12]}")
         for item in row["different"][:12]:
             print("   ", *(str(x)[:300] for x in item), sep=" | ")
     return any("error" in r or r["different"] for r in rows)
