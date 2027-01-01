@@ -55,6 +55,7 @@ sys.path[:0] = [str(ROOT / "tools/ledger"), str(ROOT / "verification")]
 import bounded  # noqa: E402
 import contracts  # noqa: E402
 import ledger  # noqa: E402
+from rust_text import block_end, mask  # noqa: E402
 
 TABLE = "docs/porting/proof-map.tsv"
 SUMMARY = "docs/porting/proof-summary.md"
@@ -94,6 +95,9 @@ SCAN = re.compile(r"\bCStr::from_ptr\b")
 METHOD = re.compile(r"(?<!\.)\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(")
 PATH_AT_END = re.compile(r"(?<![\w.:])((?:\w+::)*\w+)\s*$")
 FIELD_AT_END = re.compile(r"(?<![\w.:])(\w+(?:\.\w+)*)\s*$")
+OPERATORS = {"add", "sub", "mul", "div", "rem", "neg", "eq", "ne", "cmp", "partial_cmp"}
+TRANSPORT = re.compile(r"\{\s*(?:\w+\(\s*\w+\s*::\s*[A-Z][A-Z_0-9]*\s*\)\s*\}|"
+                       r"unsafe\s*\{\s*(?:\w+::)*transmute\s*::\s*<[\w\s,]+>\s*\(\s*\w+\s*\)\s*\}\s*\})")
 NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
 
 
@@ -151,40 +155,49 @@ def closed(text, at):
 ONLY = re.compile(r'#\[cfg\((not\()?target_arch\s*=\s*"(\w+)"\)?\)\]')
 IF_ARCH = re.compile(r'\bif\s+cfg!\(\s*target_arch\s*=\s*"(\w+)"\s*\)\s*(&&\s*!?\w+\s*)?\{')
 ELSE = re.compile(r'\s*else\b\s*')
+MACRO_GROUP = re.compile(r'\b\w+\s*!\s*(?:\w+\s+)?[({\[]')
 
 
 def on(text, arch):
     """The text of a function without the blocks and statements that are for another machine."""
-    at = 0
+    code, at = mask(text), 0
     while m := ONLY.search(text, at):
         at = m.end()
+        if code[m.start()] != "#":
+            continue
         if (m[2] == arch) != bool(m[1]):
             continue
         depth = 0
         while at < len(text):
-            c, at = text[at], at + 1
+            c, at = code[at], at + 1
             depth += (c in "{([") - (c in "})]")
             if depth < 0:  # the last expression of a block
                 at -= 1
                 break
             if depth == 0 and c in ";,}":
                 break
-        text, at = text[:m.start()] + text[at:], m.start()
+        text, code, at = text[:m.start()] + text[at:], code[:m.start()] + code[at:], m.start()
     at = 0
     # shortcut: other cfg! expressions stay conservative until their conditions are modeled.
     while m := IF_ARCH.search(text, at):
         at = m.end()
-        if m[1] == arch and m[2]:
+        if code[m.start():m.start() + 2] != "if" or code[at - 1] != "{" or m[1] == arch and m[2]:
             continue
-        yes = closed(text, at - 1)
-        end = at - 1 + len(yes)
-        no = "{}"
-        if other := ELSE.match(text, end):
-            if text[other.end():other.end() + 1] != "{":
-                continue  # Do not detach an else-if chain.
-            no = closed(text, other.end())
-            end = other.end() + len(no)
-        text, at = text[:m.start()] + (yes if m[1] == arch else no) + text[end:], m.start()
+        if any((block_end(code, macro.end() - 1) or len(code)) > m.start()
+               for macro in MACRO_GROUP.finditer(code, 0, m.start())):
+            continue  # Tokens passed to a macro need not be an executing conditional.
+        end = block_end(code, at - 1)
+        if end is None:
+            continue
+        chosen = (at - 1, end) if m[1] == arch else None
+        if other := ELSE.match(code, end):
+            start = other.end()
+            if code[start:start + 1] != "{" or (end := block_end(code, start)) is None:
+                continue  # Do not detach an else-if chain or an unknown block.
+            if m[1] != arch:
+                chosen = start, end
+        text = text[:m.start()] + (text[slice(*chosen)] if chosen else "{}") + text[end:]
+        code, at = mask(text), m.start()
     return text
 
 
@@ -245,10 +258,14 @@ class Unit:
         if key not in self.edges:
             source, (path, index) = self.all.source, key
             text = on(self.all.body(key, whole=False, executable=True), self.arch)
-            # A value's operator or destructor can be implicit, including for a parameter.
-            type_text = text + " " + " ".join(self.all.function(key)["types"])
-            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", type_text) and (k[0] == path or source.named(path, k[0], kind, type_text))}
+            # Destruction and coercions may be implicit. Mere use of an associated
+            # constant is not arithmetic, even when its type implements operators.
             macros = " ".join(self.expansions(key))
+            type_text = text + " " + " ".join(self.all.function(key)["types"])
+            transport = not macros and TRANSPORT.fullmatch(mask(text).strip())
+            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", type_text)
+                     and (k[0] == path or source.named(path, k[0], kind, type_text))
+                     and (not transport or self.all.function(k)["name"] not in OPERATORS)}
             calls = collections.defaultdict(list)
             for m in METHOD.finditer(text):
                 calls[m[1]].append(m.start())
@@ -271,7 +288,7 @@ class Unit:
                 if ("." if word.startswith(".") else "") + short in used:
                     choices = source.meant(self.by_name, path, word)
                     if "::" in word:
-                        choices = self.qualified_choices(path, word, choices)
+                        choices = self.qualified_choices(key, text, word, choices)
                     elif not word.startswith(".") and any(k[0] == path and self.all.function(k)["path"] == word for k in choices):
                         # A bare local name with a free definition cannot call an inherent method.
                         choices = [k for k in choices if not self.types.get(self.all.function(k)["path"].rpartition("::")[0])]
@@ -301,18 +318,27 @@ class Unit:
             self.edges[key] = [*sorted(found), *sorted(word for word in far if not source.meant(self.by_name, path, word))]
         return self.edges[key]
 
-    def qualified_choices(self, path, word, choices):
+    def qualified_choices(self, caller, text, word, choices):
         """A call in a known module is not an associated function of an arbitrary type in it."""
+        path = caller[0]
         module, _, name = word.rpartition("::")
         if not choices or self.types.get(module):
             return choices
         source = self.all.source
-        declared = {posixpath.normpath(f"{path.rpartition('/')[0]}/{file}")
-                    for alias, file, *_ in source.facts[path]["modules"] if alias == module}
-        if len(declared) == 1:
-            free = [k for k in choices if k[0] in declared and self.all.function(k)["path"] == name]
-            if len(free) == 1:
-                return free
+        fact = source.facts[path]
+        declared = [(file, cfg) for alias, file, around, cfg in fact["modules"] if alias == module and not around]
+        f = self.all.function(caller)
+        if declared and (f["path"] != f["name"] or re.search(r"\b(?:use|mod|fn|macro_rules)\b", mask(text))
+                         or re.search(rf"::\s*{module}\s*::", mask(text))
+                         or re.search(rf"\b{module}\b", self.all.body(caller).split("{", 1)[0])):
+            return choices  # The file's outer mount need not be what an inner scope names.
+        if len(declared) == 1 and not any(alias == module for alias, _ in fact["imports"]):
+            file, cfg = declared[0]
+            mounted = posixpath.normpath(f"{path.rpartition('/')[0]}/{file}")
+            if self.arch in source.shipped(path, cfg).get(self.name, ()):
+                free = [k for k in choices if k[0] == mounted and self.all.function(k)["path"] == name]
+                if len(free) == 1:
+                    return free
         imports = {target.split("::")[-1] for alias, target in source.facts[path]["imports"] if alias == module}
         if len(imports) != 1 or any(self.types.get(home) for home in imports):
             return choices
@@ -328,6 +354,15 @@ class Unit:
         """
         function = self.all.function(key)
         params = dict(function["parameters"])
+        if sites and all(re.match(r"\.\s*\w+\s*\(\s*\)", text[site:]) and
+                         (receiver := FIELD_AT_END.search(text[:site].rstrip())) and receiver[1] in params for site in sites):
+            # The explicit call has no ordinary arguments, even if the receiver's
+            # type is ambiguous. Keep old candidates if no matching arity is known.
+            possible = [k for k in choices if not any(not re.match(r"(?:Ghost|Tracked)\s*<", t)
+                        for _, t in self.all.function(k)["parameters"])
+                        or "#[cfg" in self.all.body(k).split("requires", 1)[0]]
+            owners = {self.all.function(k)["path"].rpartition("::")[0] for k in possible}
+            choices = [k for k in choices if k in possible or self.all.function(k)["path"].rpartition("::")[0] not in owners]
         if "self" in function["types"]:
             params["self"] = function["path"].split("::")[-2]
         narrowed = set()
@@ -468,7 +503,7 @@ class Everything:
                                 hi = end if line == bottom else len(part[i])
                                 part[i] = part[i][:lo] + " " * (hi - lo) + part[i][hi:]
                 text = "\n".join([part[0][column:], *part[1:]])
-            self.bodies[cache_key] = contracts.plain_text(text)
+            self.bodies[cache_key] = mask(text, literals=False) if executable else contracts.plain_text(text)
         return self.bodies[cache_key]
 
     def uses_text(self, path, macro):
@@ -784,6 +819,8 @@ class Everything:
                 measured = {self.function(key)["path"] for _, key in nodes
                             if self.verified(key) and {"loop", "while", "for"} & set(self.function(key)["mentions"])}
                 ends = f"{FORM}, not by Verus" + (f"; by Verus only the loops of {named(measured)}" if measured else "")
+            if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
+                ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
     @staticmethod
@@ -876,6 +913,10 @@ fn attribution_x86() {}
 fn attribution_cfg_branch() {
     if cfg!(target_arch = "x86_64") { attribution_x86(); } else { attribution_arm(); }
 }
+fn attribution_literal() {
+    let _ = r#"if cfg!(target_arch = "x86_64") {"#;
+    attribution_in_both();
+}
 #[inline(always)]
 fn attribution_inline() { attribution_in_both(); }
 trait AttributionCall { fn attribution_method(&self); }
@@ -926,6 +967,8 @@ verus! {
             raise SystemExit(f"--test: ghost erasure lost or added a direct, inlined or cfg call on {arch}")
         if calls("attribution_cfg_branch") != {"attribution_arm" if arch == "aarch64" else "attribution_x86"}:
             raise SystemExit(f"--test: cfg! branch attributed to the wrong target on {arch}")
+        if calls("attribution_literal") != {"attribution_in_both"}:
+            raise SystemExit(f"--test: raw string swallowed a call on {arch}")
         if "indirect" not in after.pointers(unit, key("attribution_indirect")) or not any(
                 name.endswith("::attribution_method") and "AttributionReceiver" in name for name in calls("attribution_dynamic")):
             raise SystemExit(f"--test: indirect dispatch lost on {arch}")
@@ -936,6 +979,46 @@ verus! {
             raise SystemExit(f"--test: a rebound parameter should keep every candidate on {arch}")
         if "attribution_end" not in calls("attribution_range"):
             raise SystemExit(f"--test: the call at the end of a range is lost on {arch}")
+
+
+def wrong_attribution(rows, right):
+    caller, mounted = "crates/velc-mb/src/lib.rs", "crates/velc-mb/src/wide16_aarch64.rs"
+    nested = '''
+mod reviewer {
+    mod wide16 { pub(super) fn review_helper() { loop {} } }
+    fn review_call() { wide16::review_helper(); }
+}
+'''
+    scan = "crates/velc-strtod/src/lib.rs"
+    text = right.source.text[scan]
+    if "fn decimal_guard(" not in text:
+        # As in the outlined branch, a real conversion reaches the helper.
+        head = re.search(r"(?m)^fn numeric\([^\n]+\{", text)[0]
+        text = text.replace(head, head + "\n    let _ = decimal_guard();", 1) + "\nfn decimal_guard() -> bool { true }\n"
+    quad = "crates/velc-quad/src/abi.rs"
+    after = Everything(rows, changed={caller: right.source.text[caller] + nested,
+                                     mounted: right.source.text[mounted] + "\npub(super) fn review_helper() {}\n",
+                                     quad: right.source.text[quad] + "\nfn review_quad_neg(q: Q) -> Q { -q }\n",
+                                     scan: text})
+    unit = after.unit("mb", "aarch64")
+    k, = unit.by_name["review_call"]
+    if not {(caller, "reviewer::wide16::review_helper"), (mounted, "review_helper")} <= {
+            (callee[0], after.function(callee)["path"]) for callee in unit.calls(k) if not isinstance(callee, str)}:
+        raise SystemExit("--test: a root path mount displaced a nested function")
+
+    def names(entry, arch):
+        return {after.function(k)["path"] for _, k in after.closure(entry, arch)[1]}
+
+    if {"<Q as Neg>::neg", "copysign", "binary!::$name"} & names("nanl", "aarch64"):
+        raise SystemExit("--test: a NaN constant is not an operator call")
+    quad_unit = after.unit("quad", "aarch64")
+    negate, = quad_unit.by_name["review_quad_neg"]
+    if not any(not isinstance(k, str) and after.function(k)["path"] == "<Q as Neg>::neg" for k in quad_unit.calls(negate)):
+        raise SystemExit("--test: real quad negation lost")
+    if "decimal_guard" in names("dlclose", "x86_64") or "decimal_guard" not in names("strtod", "x86_64"):
+        raise SystemExit("--test: an empty printf method call cannot reach the scanf conversion")
+    if kind(right.verdicts("mbsnrtowcs", "aarch64")[3]) != PARTLY:
+        raise SystemExit("--test: Arm mbsnrtowcs needs direct C-entry termination evidence")
 
 
 def wrong():
@@ -953,6 +1036,7 @@ def wrong():
         everything = Everything(change.pop("rows", rows), change.pop("whole", frozenset()), **change)
         return kind(everything.verdicts(name, arch)[at])
     right = Everything(rows)
+    wrong_attribution(rows, right)
     for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
                            ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY), ("getlogin_r", 3, PARTLY),
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
@@ -1006,7 +1090,8 @@ def wrong():
                        ('if cfg!(target_arch = "x86_64") { x86() } else { arm() }', '{ arm() }'),
                        ('if cfg!(target_arch = "aarch64") { arm() } else { x86() }', '{ arm() }'),
                        ('if cfg!(target_arch = "x86_64") && !reverse { x86() }', '{}'),
-                       ('if cfg!(target_arch = "aarch64") && !reverse { arm() }',) * 2):
+                       ('if cfg!(target_arch = "aarch64") && !reverse { arm() }',) * 2,
+                       ('stage!(if cfg!(target_arch = "x86_64") { x86() } else { arm() })',) * 2):
         if on(text, "aarch64") != want:
             raise SystemExit(f"--test: {text!r} becomes {on(text, 'aarch64')!r}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]

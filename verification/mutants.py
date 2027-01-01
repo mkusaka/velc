@@ -33,7 +33,9 @@ import threading
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/ledger")]
+import ledger
+from rust_text import block_end, mask
 import crates  # noqa: E402
 
 # unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
@@ -3680,29 +3682,79 @@ def body(text, name):
     raise ValueError(f"no end of {name}")
 
 
-def module(root, path):
-    """The module that the file is in, as Verus names it; None if it is in no or in several places."""
-    found = []
+MODULE_ITEM = re.compile(r'((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?\bmod\s+(\w+)\s*([;{])|[({\[]')
+CFG = re.compile(r'#\!?\[\s*cfg\s*\((.*?)\)\s*\]', re.S)
 
-    def visit(file, name, beside):
-        if file == path:
-            found.append(name)
-        if len(name) > 6 or not file.exists():
-            return
-        # Only what stands at the begin of a line: a module inside braces is not looked for.
-        for place, child in re.findall(r'^(?:#\[path ?= ?"([^"]+)"\]\n)?(?:#\[[^\n]*\]\n)*(?:pub(?:\([^)]*\))? )?mod (\w+);',
-                                       file.read_text(), re.M):
-            if place:
-                there = (file.parent / place).resolve()
-                visit(there, [*name, child], there.parent)
+
+def module(root, path, machine, command=()):
+    """Return definite local membership and, separately, a unique verifier module name."""
+    root, path = root.resolve(), path.resolve()
+    places = {}
+    flags = {right for left, right in zip(command, command[1:]) if left == "--cfg"}
+    enabled = {f'target_arch="{machine}"', "verus_keep_ghost", "verus_keep_ghost_body", *flags} | {
+        n for n in ledger.KNOWN if ledger.KNOWN[n]}
+    unsupported_mount = re.compile(r'cfg_attr\s*\([^\]]*\b(?:cfg\s*\(|path\s*=)')
+
+    def active(attrs):
+        unknown = False
+        for pred in CFG.findall(attrs):
+            try:
+                tree = ledger.parse(pred)
+            except ledger.Stop:
+                unknown = True
+                continue
+            atoms = ledger.atoms(tree)
+            if all(n in enabled or n in ledger.KNOWN or n in {"test", "kani"}
+                   or n.startswith("target_arch=") for n in atoms):
+                if not ledger.holds(tree, enabled):
+                    return False
             else:
-                here = beside if file == root or beside == file.parent else file.parent / file.stem
-                own = here / f"{child}.rs"
-                visit(own if own.exists() else here / child / "mod.rs", [*name, child], own.parent)
+                unknown = True
+        # A cfg_attr can itself add a cfg; keep such mounts possible, not definite.
+        return None if unknown or unsupported_mount.search(attrs) else True
 
-    visit(root, [], root.parent)
-    places = {tuple(f) for f in found}
-    return "::".join(places.pop()) if len(places) == 1 else None
+    def visit(file, name, home, certainty, seen):
+        if file in seen or not file.is_file():
+            return
+        text = file.read_text()
+        code = mask(text)
+        inner = re.match(r'(?:\s*#!\[[^\]]*\])*', code)
+        status = active(text[:inner.end()])
+        if status is False:
+            return
+        certainty = certainty and status is True
+        if file == path:
+            places[name] = places.get(name, False) or certainty
+            return
+
+        def walk(start, end, scope, home, definite, inline=False):
+            while m := MODULE_ITEM.search(code, start, end):
+                start = m.end()
+                if m[1] is None:
+                    start = block_end(code, m.start()) or end
+                    continue
+                attrs = text[m.start(1):m.end(1)]
+                status = active(attrs)
+                child = (*scope, m[2])
+                if m[3] == "{":
+                    close = block_end(code, start - 1) or end
+                    if status is not False:
+                        walk(start, close - 1, child, home / m[2], definite and status is True, True)
+                    start = close
+                elif status is not False:
+                    if mount := re.search(r'#\[\s*path\s*=\s*"([^"]+)"\s*\]', attrs):
+                        there = ((home if inline else file.parent) / mount[1]).resolve()
+                        child_home = there.parent
+                    else:
+                        there, child_home = home / f"{m[2]}.rs", home / m[2]
+                        if not there.exists():
+                            there = child_home / "mod.rs"
+                    visit(there.resolve(), child, child_home, definite and status is True, seen | {file})
+
+        walk(inner.end(), len(code), name, home, certainty)
+
+    visit(root, (), root.parent, True, set())
+    return any(places.values()), "::".join(next(iter(places))) if len(places) == 1 and any(places.values()) else None
 
 
 def diagnostic_path(path, cwd):
@@ -3804,7 +3856,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first = text.count("\n", 0, start) + 1
             last = text.count("\n", 0, end) + 1 + wrong.count("\n") - right.count("\n")
-        if (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
+        local, inside = module(root.resolve(), path, below.machine, command)
+        if not local and (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
             # Prove the changed dependency and the other imports with it. The
             # caller of the macro must fail, not one of its dependencies.
             wrongly = crates.Crates(below.uses, pathlib.Path(scratch), pathlib.Path(scratch) / "made", below.verus, below.machine, below.shared)
@@ -3812,13 +3865,14 @@ def check(row, command, below, run_wrong=subprocess.run):
                 if problem := wrongly.verify(one)[1]:
                     return label, f"{one} itself does not pass, so the row belongs there: {problem[:300]}"
             command = [*plain, *wrongly.imports("verus", unit if whole else None)]
-            macro = re.findall(r"^macro_rules! (\w+)", text[:at], re.M)[-1]
+            macros = re.findall(r"^macro_rules! (\w+)", text[:at], re.M) if name else []
+            macro = macros[-1] if macros else None
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
         # First the changed function alone, which is the same question to the solver as in
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.
-        if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
+        if name and name != "const" and not WHOLE and inside is not None:
             def alone(source, where, *more):
                 return (run_wrong if more else subprocess.run)(
                     [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
@@ -3911,8 +3965,65 @@ def shard(rows, first, parts):
     return [r for r in rows if owner[group(r)] == first]
 
 
+def test_mounts():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory() as scratch:
+        tree = pathlib.Path(scratch) / "crates"
+        caller = tree / "velc-fixture/src/standalone.rs"
+        imported = tree / "velc-base/src/lib.rs"
+        caller.parent.mkdir(parents=True)
+        imported.parent.mkdir(parents=True)
+        relative = "velc-base/src/lib.rs"
+        original = "macro_rules! witness { () => { true }; }\n"
+        imported.write_text(original)
+        mount = f'#[path = "{imported}"] mod active;'
+        dormant = f'#[cfg(test)]\n#[path = "{imported}"] mod dormant;\n'
+        caller.write_text(f'mod nested {{\n    {mount}\n}}\n{dormant}')
+        assert module(caller, imported, "aarch64") == (True, "nested::active")
+        caller.write_text(caller.read_text() + f'mod other {{\n    {mount}\n}}\n')
+        assert module(caller, imported, "aarch64") == (True, None)
+
+        @contextlib.contextmanager
+        def copied(_cache, work, _relative):
+            yield pathlib.Path(shutil.copytree(tree, pathlib.Path(work) / "crates"))
+
+        for prefix in ("", dormant.replace(str(imported), "../../velc-base/src/lib.rs")):
+            caller.write_text(prefix + "witness!();\n")
+            assert module(caller, imported, "aarch64") == (False, None)
+            order = []
+            lower = SimpleNamespace(uses={"velc-base": ()}, out=tree.parent, verus="verus", machine="aarch64", shared=None,
+                                    imports=lambda *_: ["original-imports"])
+
+            def changed(_uses, work, *_args):
+                assert (work / "crates" / relative).read_text() == original.replace("true", "false")
+                def verify(crate):
+                    order.append(crate)
+                    return None, None
+                return SimpleNamespace(uses=lower.uses, verify=verify, imports=lambda *_: ["changed-imports"])
+
+            def diagnostic(args, **options):
+                assert order == ["velc-base"] and "changed-imports" in args and "original-imports" not in args
+                file = pathlib.Path(args[-1])
+                line = len(prefix.splitlines()) + 1
+                result = json.dumps({"verification-results": {"success": False, "errors": 1}})
+                return subprocess.CompletedProcess(args, 1, result, f"error: postcondition not satisfied\n --> {file}:{line}:")
+
+            with patch.dict(globals(), source_tree=copied), patch.object(crates, "Crates", changed):
+                _, failure = check(("fixture", relative, "const", "true", "false"), [], lower, diagnostic)
+                assert failure is None, failure
+    math = ROOT / "crates/velc-math/src"
+    core = ROOT / "crates/velc-ffi/src/lib.rs"
+    for arch in ledger.ARCHES:
+        assert module(core, math / "core.rs", arch) == (True, "math")
+        assert module(math / "lib.rs", math / "core.rs", arch) == (False, None)
+    print("dormant mount rebuilds the changed import; ambiguous local mounts are not isolated")
+
+
 def test():
     """Names that have no row are refused, alone and beside others."""
+    test_mounts()
     rows, bad = [("one", 1), ("two", 2), ("one", 3)], 0
     for units, want in (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
                         (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None)):

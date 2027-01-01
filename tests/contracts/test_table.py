@@ -1,7 +1,7 @@
-"""Negative fixtures for contract and mutation assignments, independent of the ledger."""
+"""Negative fixtures for contract identity and mutation assignments."""
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import table
@@ -19,19 +19,46 @@ for row, bad in [(own, "typo" + own), (own, own.removesuffix(" {unit}")),
     assert table.mutation_rows(text.replace(row, bad), checks), bad
     print("rejected:", bad)
 
-source = table.Source.__new__(table.Source)
-caller = "crates/velc-test/src/left.rs"
-right = "crates/velc-test/src/right.rs"
-spec = lambda body: {"path": "same", "ghost": True, "contract": body, "digest": body}
-local, other = "spec fn same () { false }", "spec fn same () { true }"
-functions = {"same": [(caller, spec(local)), (right, spec(other))]}
-source.names = SimpleNamespace(members={"test": {caller, right}}, mounted={},
-                               facts={caller: {"imports": [("renamed", "super::right::same")]}, right: {"imports": []}},
-                               of=lambda _: {"fn": functions})
-for expression, expected in (("right :: same ()", other), ("renamed ()", other), ("same ()", local)):
-    contract = f"fn trusted () ensures {expression}"
-    assert source.whole(caller, contract) == [contract, expected], expression
-print("same-named spec and import alias resolved")
+sys.path.insert(0, str(table.ROOT / "tools/ledger"))
+import ledger
+
+caller = "crates/velc-test/src/lib.rs"
+mounted = "crates/velc-test/src/mounted.rs"
+source_text = '''
+#[path = "mounted.rs"] mod choice;
+mod nested {
+    mod choice { verus! { pub(super) spec fn same() -> bool { false } } }
+    verus! {
+        #[verifier::external_body]
+        fn trusted() ensures choice::same() {}
+    }
+}
+verus! {
+    #[verifier::external_body]
+    fn trusted() ensures choice::same() {}
+}
+'''
+with TemporaryDirectory() as scratch:
+    root = Path(scratch)
+    (root / caller).parent.mkdir(parents=True)
+    (root / mounted).write_text("verus! { pub(super) spec fn same() -> bool { true } }")
+
+    def contracts(text):
+        (root / caller).write_text(text)
+        facts = ledger.scan(root, [caller, mounted])
+        ways, mounts = ledger.reach(facts, [("test", caller, set(ledger.ARCHES))], root)
+        source = table.Source.__new__(table.Source)
+        source.names = ledger.Names(facts, ways, mounts)
+        return {f["path"]: source.whole(caller, f["contract"], f["path"].rpartition("::")[0])
+                for f in facts[caller]["functions"] if f["name"] == "trusted"}
+
+    control = contracts(source_text)
+    assert "{ true }" in " ".join(control["trusted"]) and "{ false }" not in " ".join(control["trusted"])
+    assert "{ false }" in " ".join(control["nested::trusted"])
+    edited = contracts(source_text.replace("{ false }", "{ !true }"))
+    assert table.digest(control["nested::trusted"]) != table.digest(edited["nested::trusted"])
+    assert table.digest(control["trusted"]) == table.digest(edited["trusted"])
+print("nested spec dependency survives a same-named root path mount")
 
 
 def rejects(call, expected):

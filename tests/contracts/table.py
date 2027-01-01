@@ -16,6 +16,7 @@ import argparse
 from collections import Counter
 import hashlib
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -80,25 +81,25 @@ class Source:
                 continue
             if (place, target) in self.contracts:
                 raise SystemExit(f"{place}: two of them for {target}")
-            parts = self.whole(path, function["contract"])
+            parts = self.whole(path, function["contract"], function["path"].rpartition("::")[0])
             self.contracts[place, target] = [re.sub(r'# \[doc = "(?:[^"\\]|\\.)*"\] ', "", p) for p in parts]
 
-    def whole(self, path, text):
+    def whole(self, path, text, scope=""):
         """The contract, then every specification it needs, each once."""
-        parts, todo, seen = [text], [(path, text)], set()
+        parts, todo, seen = [text], [(path, text, scope)], set()
         while todo:
-            path, text = todo.pop(0)
+            path, text, scope = todo.pop(0)
             # Its own name may be that of a specification elsewhere.
             for word in NAME.findall(re.sub(r"\bfn \w+", "fn", text)):
-                near = self.specs(path, re.sub(r"\s+", "", word).split("::"))
+                near = self.specs(path, scope, re.sub(r"\s+", "", word).split("::"))
                 for p, g in near:
                     if (p, g["path"], g["digest"]) not in seen:
                         seen.add((p, g["path"], g["digest"]))
                         parts.append(g["contract"])
-                        todo.append((p, g["contract"]))
+                        todo.append((p, g["contract"], g["path"].rpartition("::")[0]))
         return [parts[0], *sorted(parts[1:])]
 
-    def specs(self, path, parts):
+    def specs(self, path, scope, parts):
         # What the file means is there in every unit that includes the file.
         units = [files for files in self.names.members.values() if path in files]
         crate = path.split("/")[1]
@@ -108,35 +109,27 @@ class Source:
             return [(p, g) for p, g in names.get(name, [])
                     if g["ghost"] and g["contract"] and all(p in files for files in units)]
 
-        imports = {tuple(full.split("::") + parts[1:]) for alias, full in self.names.facts[path]["imports"]
-                   if alias == parts[0] and not parts[0].startswith(".")}
-        if len(parts) > 1 or imports:
-            exact = []
-            for full in imports or {tuple(parts)}:
-                for p, g in candidates(full[-1]):
-                    folder = pathlib.PurePosixPath(p)
-                    tail = tuple(g["path"].split("::"))
-                    if tail[-1] != full[-1]:
-                        continue
-                    if full[0] == "self" and full[1:] == tail and p == path:
-                        exact.append((p, g))
-                        continue
-                    relative = full[0] in {"self", "super", "crate"}
-                    lead = full[1:] if relative else full
-                    if len(lead) <= len(tail) or relative and folder.parts[1] != crate:
-                        continue
-                    homes = self.names.mounted.get(p, set()) | {folder.stem}
-                    base = (folder.parts[1].replace("-", "_"), *folder.parts[3:-1])
-                    paths = [(*base, home, *tail) for home in homes]
-                    if folder.stem in {"lib", "standalone", "mod"}:
-                        paths.append((*base, *tail))
-                    if any(lead == s[-len(lead):] for s in paths):
-                        exact.append((p, g))
-            if exact:
-                return exact
-            # Shortcut: unresolved re-exports and receiver types keep the prior broad lookup.
         near = candidates(parts[-1].removeprefix("."))
-        return ([x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near)
+        old = [x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near
+        fact = self.names.facts[path]
+        # Only a directly declared, unconditional mount is enough to discard a
+        # homonym. Imports are recorded without scope, so they can rule that out.
+        lead = parts[1:] if parts[0] == "self" else parts
+        if len(lead) != 2:
+            return old
+        module, name = lead
+        around = scope.split("::") if scope else []
+        places = [(file, cfg) for alias, file, at, cfg in fact["modules"] if alias == module and at == around]
+        local = [(p, g) for p, g in near if p == path and g["path"] == "::".join([*around, *lead])]
+        if len(places) == 1 and places[0][0] and not places[0][1] and not around and not local \
+                and not any(alias == module for alias, _ in fact["imports"]):
+            mount = posixpath.normpath(f"{path.rpartition('/')[0]}/{places[0][0]}")
+            exact = [(p, g) for p, g in near if p == mount and g["path"] == name and not g["cfg"]]
+            if len(exact) == 1:
+                return exact
+        # shortcut: nested mounts, imports and receiver types keep the old
+        # candidates until their lexical scope and build predicates are known.
+        return old + [x for x in local if x not in old]
 
 
 def digest(parts):

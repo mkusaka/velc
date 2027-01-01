@@ -243,7 +243,9 @@ def table(changed=None):
                 if arches & everywhere[unit] or count > 1 and arches:
                     errors.append(f"{place}: `defined!` for {name} is compiled twice in {unit}")
                 everywhere[unit] |= arches
-        if not any(everywhere.values()) or everywhere != source.shipped(place):
+        needed = {unit: set().union(*(arches for u, _, arches in source.units if u == unit))
+                  for unit in source.shipped(place)}
+        if not needed or everywhere != needed:
             errors.append(f"{place}: `defined!` for {name} is not compiled in every build")
         if not any(set(source.shipped(p)) & set(everywhere) for p in owners):
             errors.append(f"{name}: `defined!` in {place}, but the symbol is made in {sorted(owners)}")
@@ -292,6 +294,7 @@ WRONG = [
      'linked! { expm1f }\nunsafe extern "C" { pub safe fn expm1(x: f64) -> f64; }', "declares expm1, which has an entry"),
     ("crates/velc-c/src/math.rs", "linked! { expm1 ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
+    ("crates/velc-c/src/math.rs", "//!", '#![cfg(target_arch = "x86_64")]\n//!', "`defined!` for exp is not compiled in every build"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", "defined! { exp }\ndefined! { exp }", "`defined!` for exp is compiled twice"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
     ("crates/velc-c/src/math.rs", "defined! { expf }", '#[cfg(target_arch = "aarch64")]\ndefined! { expf }', "`defined!` for expf is not compiled in every build"),
