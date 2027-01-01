@@ -1245,6 +1245,16 @@ def wrong():
     for arch in ledger.ARCHES:
         if kind(right.verdicts("aio_error", arch)[2]) != COMPLETE:
             raise SystemExit(f"--test: aio_error lost its bounded result on {arch}")
+    saved_x86 = bounded.X86
+    try:
+        bounded.X86 = {unit: names for unit, names in saved_x86.items() if unit != "aio"}
+        right.harness_kinds.cache_clear()
+        if (kind(right.verdicts("aio_error", "aarch64")[2]) != COMPLETE
+                or kind(right.verdicts("aio_error", "x86_64")[2]) in (COMPLETE, LIMITS)):
+            raise SystemExit("--test: an AArch64-only harness credited x86-64 aio_error")
+    finally:
+        bounded.X86 = saved_x86
+        right.harness_kinds.cache_clear()
     if (kind(right.verdicts("creall", "aarch64")[2]) != COMPLETE
             or kind(right.verdicts("creall", "x86_64")[2]) in (COMPLETE, LIMITS)):
         raise SystemExit("--test: the AArch64 quad harness must not credit x86-64 creall")
@@ -1257,7 +1267,7 @@ def wrong():
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
-    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused")
+    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused; bounded results stay on their targets")
 
 
 def main():
