@@ -22,3 +22,7 @@ sectioned C wrapper, emitted identical Verus/rustc objects, and rejected a
 zero result at the wrapper's postcondition. The native whole entries have
 analogous postcondition-only wrong versions. Qualification of the complete
 slice, including both native object comparisons, follows separately.
+The first full construction matched Rust patterns against a Verus `int` in
+the mode selector and failed type checking on both targets. The selector
+now has a finite `u8` mode tag. Those compilation failures do not count as
+wrong-version refusals.

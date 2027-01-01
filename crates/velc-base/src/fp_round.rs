@@ -22,7 +22,7 @@ pub open spec fn magnitude(e: int, f: int, w: int, bias: int) -> (int, int) {
 
 // nearest/even, down, up, toward zero, nearest/away, respectively.
 #[inline(always)]
-pub open spec fn integer(bits: int, w: int, bias: int, mode: int) -> int {
+pub open spec fn integer(bits: int, w: int, bias: int, mode: u8) -> int {
     let (negative, e, f) = fields(bits, w, bias);
     let (n, d) = magnitude(e, f, w, bias);
     let whole = n / d;
@@ -39,7 +39,7 @@ pub open spec fn integer(bits: int, w: int, bias: int, mode: int) -> int {
 }
 
 #[inline(always)]
-pub open spec fn sse_choice(bits: int, w: int, bias: int, mode: int) -> int {
+pub open spec fn sse_choice(bits: int, w: int, bias: int, mode: u8) -> int {
     let q = integer(bits, w, bias, mode);
     if q < i64::MIN as int || q > i64::MAX as int { i64::MIN as int } else { q }
 }
@@ -50,13 +50,13 @@ pub open spec fn sse_choice(bits: int, w: int, bias: int, mode: int) -> int {
 pub open spec fn sse_i64(bits: int, w: int, bias: int, result: i64) -> bool {
     let (_, e, _) = fields(bits, w, bias);
     if e == 2 * bias + 1 { result == i64::MIN }
-    else { (e == 0 && result == 0) || (exists |mode: int| 0 <= mode < 4
+    else { (e == 0 && result == 0) || (exists |mode: u8| mode < 4
         && result as int == #[trigger] sse_choice(bits, w, bias, mode)) }
 }
 
 /// A64 FCVTZS (mode 3) or FCVTAS (mode 4), on return after maskable exceptions.
 #[inline(always)]
-pub open spec fn arm_i64(bits: int, w: int, bias: int, mode: int) -> int {
+pub open spec fn arm_i64(bits: int, w: int, bias: int, mode: u8) -> int {
     let (negative, e, f) = fields(bits, w, bias);
     let q = integer(bits, w, bias, mode);
     if e == 2 * bias + 1 {
@@ -80,7 +80,7 @@ pub open spec fn arm_rint(bits: int, rounded: int, w: int, bias: int) -> bool {
         let signed = if rs { -n } else { n };
         &&& re_ < max
         &&& rs == negative
-        &&& (e == 0 && n == 0 || (exists |mode: int| 0 <= mode < 4
+        &&& (e == 0 && n == 0 || (exists |mode: u8| mode < 4
             && signed == (#[trigger] integer(bits, w, bias, mode)) * d))
     }
 }
