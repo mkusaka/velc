@@ -15,7 +15,7 @@ ROWS = {
         "", "data[i] == if i == 13 { error } else { before[i] }",
         "errno_pointer().write(error)", "errno_pointer().write(error ^ 1)"),
     ("velc-base", "errno", "place"): (
-        "ensures r.1@.at() == r.0,", "r == expected",
+        "ensures r.1@.at() == r.0,\n    opens_invariants none", "r == expected",
         "(__errno_location(), Tracked::assume_new())",
         "(__errno_location().wrapping_add(1), Tracked::assume_new())"),
     ("velc-base", "plain", "open_call"): (
