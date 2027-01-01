@@ -9424,20 +9424,27 @@
   {
     "symbols": [
       "cproj",
-      "cprojf",
+      "cprojf"
+    ],
+    "classification": "checked-logic",
+    "anchors": ["velc_math::complex::project32", "velc_math::complex::project64", "c::complex::cproj", "c::complex::cprojf"],
+    "property": "An infinite component selects positive real infinity and imaginary zero with the input imaginary sign. Otherwise both component encodings are unchanged.",
+    "trust": "H1 and the native complex C ABI in the binary32 and binary64 widths.",
+    "remaining": "None for the C result on the supported targets."
+  },
+  {
+    "symbols": [
       "cprojl",
       "conj",
       "conjf"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "velc_math::complex::project32",
-      "velc_math::complex::project64",
       "velc_math::complex::project80",
       "velc_math::complex::flip32",
       "velc_math::complex::flip64"
     ],
-    "property": "Proved canonical infinity detection, real non-projection passthrough, projected imaginary zero sign and only-sign conjugation in SSE widths.",
+    "property": "Proved binary80 infinity selection and the sign-only conjugation of the binary32 and binary64 paths, including their target-specific NaN cases.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
     "remaining": "Mechanize ST0/ST1 transport and status semantics."
   },

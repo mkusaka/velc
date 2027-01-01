@@ -163,8 +163,8 @@ POST_ONLY = [
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
-    ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
-    ("velc-math", "complex.rs", "cprojf", "re: decode_binary32(x), im: decode_binary32(y)", "re: decode_binary32(y), im: decode_binary32(x)"),
+    ("velc-math", "complex.rs", "cproj", "project64(encode_binary64(a.re), encode_binary64(a.im))", "project64(encode_binary64(a.im), encode_binary64(a.re))"),
+    ("velc-math", "complex.rs", "cprojf", "project32(encode_binary32(a.re), encode_binary32(a.im))", "project32(encode_binary32(a.im), encode_binary32(a.re))"),
     *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a")
       for name in ("conj", "conjf", "cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
