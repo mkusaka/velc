@@ -10048,15 +10048,14 @@
   },
   {
     "symbols": [
-      "pthread_attr_setscope"
+      "pthread_attr_setscope",
+      "pthread_attr_getscope"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::scope_result"
-    ],
-    "property": "Pinned process/system scope return policy; not a scheduler or state change.",
-    "trust": "Raw field updates and C storage.",
-    "remaining": "Whole attribute transitions with thread creation."
+    "anchors": ["thread::attributes::scope_result", "c::pthread::pthread_attr_setscope", "c::pthread::pthread_attr_getscope"],
+    "property": "The getter writes PTHREAD_SCOPE_SYSTEM and returns zero. The setter returns success for system scope, ENOTSUP for process scope, and EINVAL for other values without updating the attribute.",
+    "trust": "The getter's writable C result loan erases at the native ABI. Neither entry accesses the attribute storage.",
+    "remaining": "None for the C scope result and effects."
   },
   {
     "symbols": [
@@ -10101,14 +10100,13 @@
   {
     "symbols": [
       "pthread_attr_destroy",
-      "pthread_attr_getscope",
       "pthread_barrierattr_destroy",
       "pthread_condattr_destroy",
       "pthread_mutexattr_destroy"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Remaining constant status/scope projection, not object lifetime or resource management.",
+    "property": "Remaining constant destruction status, not object lifetime or resource management."
     "trust": "C storage and field projections.",
     "remaining": "Raw lifetime and actual memory writes not verified. No closure claim for constant-only destroys."
   },

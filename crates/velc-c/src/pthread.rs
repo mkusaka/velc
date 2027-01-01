@@ -274,7 +274,9 @@ pub extern "C" fn pthread_attr_setschedparam(a: &mut ThreadAttr, param: &i32) ->
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_attr_setscope(_a: *mut ThreadAttr, n: i32) -> (r: i32)
-    ensures r == if n == 0 { 0i32 } else if n == 1 { 95i32 } else { 22i32 },
+    ensures (r == 0) == (n == 0), // PTHREAD_SCOPE_SYSTEM
+        (r == 95) == (n == 1),   // ENOTSUP for PTHREAD_SCOPE_PROCESS
+        (r == 22) == (n != 0 && n != 1), // EINVAL for an unknown scope
 {
     scope_result(n)
 }

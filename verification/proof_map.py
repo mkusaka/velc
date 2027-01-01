@@ -86,6 +86,7 @@ htons ntohs htonl ntohl
 wmemchr wmemcmp a64l
 atoi atol atoll
 pthread_equal thrd_equal
+pthread_attr_getscope pthread_attr_setscope
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf
