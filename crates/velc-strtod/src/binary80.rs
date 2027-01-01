@@ -6,6 +6,7 @@ use super::{
 };
 use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
+#[cfg(velc_fp_exact_ieee)]
 #[path = "decimal_workspace.rs"]
 mod workspace;
 use super::super::limbs::{LIMBS, MASK, Ring, rest};
@@ -826,11 +827,66 @@ fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
     convert_source80(bytes, strict)
 }
 
+// Run-only one-word front. The scaled arithmetic supplies a cut, not an
+// already-rounded register image, so the existing x87 stage sets the flags.
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+fn short_decimal80(
+    src: super::CompactSource<'_>,
+    strict: bool,
+) -> Option<(Result80, i32, usize, i32)> {
+    let size = src.decimal_len();
+    if size > 100 || reduced_x87_precision() {
+        return None;
+    }
+    let (mut i, neg) = super::compact_decimal_head(&src);
+    if i < size && src.decimal_at(i) == b'0' && i + 1 < size && src.decimal_at(i + 1) | 32 == b'x' {
+        return None;
+    }
+    let mut word = 0u64;
+    let mut kept = 0u32;
+    let mut frac = 0i64;
+    let mut point = false;
+    let mut got = false;
+    while i < size {
+        match src.decimal_at(i) {
+            c @ b'0'..=b'9' => {
+                got = true;
+                frac += i64::from(point);
+                if word != 0 || c != b'0' {
+                    if kept == 19 {
+                        return None;
+                    }
+                    word = word * 10 + u64::from(c - b'0');
+                    kept += 1;
+                }
+            }
+            b'.' if !point => point = true,
+            _ => break,
+        }
+        i += 1;
+    }
+    let (end, exp, ok) = super::compact_signed_exp(&src, i, strict);
+    if !got || !ok {
+        return None;
+    }
+    if word == 0 {
+        return Some((Result80::from_parts(0, 0, neg), 0, end, 0));
+    }
+    let (q, tail, e) = crate::scaled::normal_cut80(word, exp - frac)?;
+    let (result, err, flags) = call_dec80_stage(&compact_dec_image(q, tail, e, neg), strict);
+    Some((result, err, end, flags))
+}
+
 pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
-    if bytes.len_units() <= 100
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some(result) = short_decimal80(bytes.compact_source(), strict) {
+        return result;
+    }
+    if !MUSL_COMPAT && bytes.len_units() <= 100
         && let Some(result) = convert80_compact(bytes, strict)
     {
         return result;
@@ -971,6 +1027,77 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
             false,
         );
     }
+    #[cfg(not(velc_fp_exact_ieee))]
+    {
+        let raw = bytes.section(a.first, a.last);
+        let (mant, tail, e) = crate::limbs::words::normalize80(
+            raw.len_units(), |i| raw.get_byte(i), dpos as i32, a.sticky,
+        );
+    let staged_overflow = if e > EMAX {
+        if MUSL_COMPAT
+            && normal_overflow_stage(dpos, a.digits, a.end, a.sticky, e)
+            && masked_reduced_x87_precision()
+        {
+            true
+        } else {
+            return far(neg, true, mode, dpos > 8222, false);
+        }
+    } else {
+        false
+    };
+        if staged_overflow && mant < J {
+            return far(neg, true, mode, false, false);
+        }
+        if near_min_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let mut image = near_min_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                // The remainder must be taken after ambient-PC radix
+                // reconstruction, not from the pre-rounded integer.
+                if image.chop == 1 {
+                    __velc_dec80_near_min_split(&raw mut image);
+                }
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if floor_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = floor_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_floor_split(&raw mut image, &divisor);
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if deeper_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = deeper_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_deeper_split(&raw mut image, divisor);
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if staged_overflow
+            || (bounded_reduced_admitted(mant, tail, e, dpos, a.digits, a.sticky)
+                && reduced_x87_precision())
+        {
+            let mut image = compact_dec_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
+            return call_dec80_stage(&image, a.scan);
+        }
+        return native_dec_parts(mant, tail, e, neg, a.scan);
+    }
+    #[cfg(velc_fp_exact_ieee)]
+    {
     let scale = workspace::origin(dpos);
     let src = workspace::Source {
         raw: bytes.section(a.first, a.last),
@@ -1100,6 +1227,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
     let err = if exp == 0 && inexact { 34 } else { 0 };
     let flags = exception_policy(inexact, exp == 0, false);
     (Result80::from_parts(q, exp, neg), err, flags)
+    }
 }
 
 /// Digits in limbs. There are more of them than the staged paths accept.
