@@ -71,8 +71,38 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
+# Wrong operands or results at the public representation entries, not in the trusted bit casts.
+FLOAT_ENTRIES = [
+    ("core", "velc-math/src/core.rs", name, right, wrong)
+    for name, right, wrong in (
+        ("fabs", "abs64(encode_binary64(x))", "encode_binary64(x)"),
+        ("copysign", "encode_binary64(x), encode_binary64(y)", "encode_binary64(y), encode_binary64(x)"),
+        ("__signbit", "sign64(encode_binary64(x))", "sign64(encode_binary64(x) ^ (1u64 << 63))"),
+        ("finite", "finite64(encode_binary64(x))", "finite64(encode_binary64(x)) ^ 1"),
+        ("__fpclassify", "classify64(encode_binary64(x))", "finite64(encode_binary64(x))"),
+        ("fabsf", "abs32(encode_binary32(x))", "encode_binary32(x)"),
+        ("copysignf", "encode_binary32(x), encode_binary32(y)", "encode_binary32(y), encode_binary32(x)"),
+        ("__signbitf", "sign32(encode_binary32(x))", "sign32(encode_binary32(x) ^ (1u32 << 31))"),
+        ("finitef", "finite32(encode_binary32(x))", "finite32(encode_binary32(x)) ^ 1"),
+        ("__fpclassifyf", "classify32(encode_binary32(x))", "finite32(encode_binary32(x))"),
+    )
+]
+X86_DECOMP = [
+    ("core", "velc-math/src/decomp.rs", name, right, wrong)
+    for name, right, wrong in (
+        ("nextafter/1", "fp_effect64::<NAN_ADD>(x, y)", "fp_effect64::<NAN_ADD>(y, x)"),
+        ("nextafterf/1", "fp_effect32::<NAN_ADD>(x, y)", "fp_effect32::<NAN_ADD>(y, x)"),
+        ("frexp/1", "Tracked(slot.tracked_borrow_mut()), value);", "Tracked(slot.tracked_borrow_mut()), value ^ 1);"),
+        ("frexpf/1", "Tracked(slot.tracked_borrow_mut()), value);", "Tracked(slot.tracked_borrow_mut()), value ^ 1);"),
+        ("logb", "fp_effect64::<SQUARE>(x, 0.0)", "fp_effect64::<NAN_ADD>(x, 0.0)"),
+        ("logbf", "fp_effect32::<SQUARE>(x, 0.0)", "fp_effect32::<NAN_ADD>(x, 0.0)"),
+    )
+]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *FLOAT_ENTRIES,
+    ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
+    ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
     ("thread_meta", "standalone.rs", "__sched_cpucount", "cpu_count(set, size, Tracked(cells)) as i32", "cpu_count(set, size, Tracked(cells)) as i32 ^ 1"),
     ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
@@ -3630,11 +3660,11 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
 else:
-    ROWS += X86_64_ROWS
+    ROWS += X86_64_ROWS + X86_DECOMP
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
@@ -3690,10 +3720,10 @@ def module(root, path):
         if len(name) > 6 or not file.exists():
             return
         # Only what stands at the begin of a line: a module inside braces is not looked for.
-        for place, child in re.findall(r'^(?:#\[path ?= ?"([^"]+)"\]\n)?(?:#\[[^\n]*\]\n)*(?:pub(?:\([^)]*\))? )?mod (\w+);',
+        for attrs, child in re.findall(r'^((?:#\[[^\n]*\]\n)*)(?:pub(?:\([^)]*\))? )?mod (\w+);',
                                        file.read_text(), re.M):
-            if place:
-                there = (file.parent / place).resolve()
+            if place := re.search(r'#\[path ?= ?"([^"]+)"\]', attrs):
+                there = (file.parent / place[1]).resolve()
                 visit(there, [*name, child], there.parent)
             else:
                 here = beside if file == root or beside == file.parent else file.parent / file.stem
@@ -3799,7 +3829,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
-        if (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
+        inside = module(root.resolve(), path.resolve())
+        if inside is None and (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
             # Prove the changed dependency and the other imports with it. The
             # caller of the macro must fail, not one of its dependencies.
             wrongly = crates.Crates(below.uses, pathlib.Path(scratch), pathlib.Path(scratch) / "made", below.verus, below.machine, below.shared)
@@ -3813,7 +3844,7 @@ def check(row, command, below, run_wrong=subprocess.run):
         # First the changed function alone, which is the same question to the solver as in
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.
-        if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
+        if name and name != "const" and not WHOLE and inside is not None:
             def alone(source, where, *more):
                 return (run_wrong if more else subprocess.run)(
                     [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
@@ -3881,10 +3912,23 @@ def refusal_margin(runs):
 
 
 def asked(units, rows):
-    """The rows of these units, or all. A name without a row would pass as if it had been tried."""
-    if unknown := sorted(set(units) - {r[0] for r in rows}):
+    """Select whole units or unit:function, refusing requests without a row."""
+    def labels(row):
+        unit, _, name, *_ = row
+        return {unit, f"{unit}:{name.partition('/')[0]}"} if name else {unit}
+
+    if duplicate := next((r for r, count in collections.Counter(rows).items() if count > 1), None):
+        raise SystemExit(f"duplicate wrong version: {duplicate!r}")
+    requested = set(units)
+    seen, selected = set(), []
+    for row in rows:
+        matches = requested & labels(row)
+        if not requested or matches:
+            selected.append(row)
+            seen.update(matches)
+    if unknown := sorted(requested - seen):
         raise SystemExit(f"no wrong versions of {' '.join(unknown)}; there are some of {' '.join(sorted({r[0] for r in rows}))}")
-    return [r for r in rows if not units or r[0] in units]
+    return selected
 
 
 def group(row):
@@ -3908,9 +3952,11 @@ def shard(rows, first, parts):
 
 def test():
     """Names that have no row are refused, alone and beside others."""
-    rows, bad = [("one", 1), ("two", 2), ("one", 3)], 0
-    for units, want in (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
-                        (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None)):
+    rows, bad = [("one", "a.rs", "f/1"), ("two", "b.rs", "f"), ("one", "a.rs", "g")], 0
+    cases = (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
+             (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None),
+             (("one:f",), rows[:1]), (("one", "one:missing"), None), (("two", "one:f"), rows[:2]))
+    for units, want in cases:
         try:
             got = asked(units, rows)
         except SystemExit:
@@ -3918,6 +3964,15 @@ def test():
         if got != want:
             bad += 1
             print(f"wrong: {units}: {got}")
+    asked((), ROWS)
+    try:
+        asked(("two",), [*rows, rows[0]])
+    except SystemExit as error:
+        if not str(error).startswith("duplicate wrong version:"):
+            raise
+    else:
+        raise SystemExit("duplicate wrong version was accepted")
+
     def functions(rows):
         return {r[:3] for r in rows if r[2] not in (None, "const")}
 
@@ -3926,6 +3981,11 @@ def test():
         if (collections.Counter(r for rows in groups for r in rows) != collections.Counter(ROWS)
                 or sum(len(functions(rows)) for rows in groups) != len(functions(ROWS))):
             raise SystemExit(f"lost, duplicated or split a function in {n} parts")
+    # The path attribute can follow another attribute, and the file's crate need not mount it.
+    math = ROOT / "crates/velc-math/src"
+    core = ROOT / "crates/velc-ffi/src/lib.rs"
+    if module(core, math / "core.rs") != "math" or module(math / "lib.rs", math / "core.rs") is not None:
+        raise SystemExit("the floating-point entries must be mutated in core, not in the imported crate")
     # A later wrong version must see neither a previous edit nor its compiler output.
     relative = "velc-base/src/lib.rs"
     original = (ROOT / "crates" / relative).read_bytes()
@@ -3936,7 +3996,7 @@ def test():
                     raise SystemExit("a previous mutant survived")
                 (tree / relative).write_bytes(b"wrong")
                 (tree.parent / "mutant.o").touch()
-    print(f"7 lists of names, {bad} wrong")
+    print(f"{len(cases)} lists of names, {bad} wrong")
     return bool(bad)
 
 
@@ -3967,7 +4027,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
     cli.add_argument("--jobs", type=int, default=min(8, len(os.sched_getaffinity(0))) if hasattr(os, 'sched_getaffinity') else 4)
-    cli.add_argument("units", nargs="*", help="only these; MUTANTS=K/N selects part K of N balanced by function")
+    cli.add_argument("units", nargs="*", help="only these units or unit:function; MUTANTS=K/N selects a balanced part")
     cli.add_argument("--margin", action="store_true", help="measure each refusal; fail above half the Verus resource limit or without a reliable count")
     cli.add_argument("--test", action="store_true", help="run the runner's self-checks without Verus")
     args = cli.parse_args()
