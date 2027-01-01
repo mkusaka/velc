@@ -109,7 +109,6 @@ x86_items = {
     "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32 lrint lrintf llrint llrintf",
 }
 for module, items in {
-    "strings::verified_scan": "stop_marks",
     **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
         "math::selection": "fmax fmaxf fmin fminf"} if arm else x86_items),
     "extent": "element load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
@@ -121,7 +120,7 @@ for module, items in {
     "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
     "memory::compare": "skip_absent absent16 absent_in_block absent_marks",
-    "strings::verified_scan": "skip_equal equal16 equal_marked",
+    "strings::verified_scan": "stop_marks skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
     "strings::wide": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
