@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 use caller::{Room, head};
 use core::ffi::c_char;
-use velc_base::errno::{set_errno, set_errno_with_receipt};
+use velc_base::errno::{Frame, set_errno, set_framed};
 use vstd::prelude::*;
 #[repr(C)]
 struct Limit {
@@ -27,6 +27,7 @@ pub open spec fn path_result(k:i32)->i64 {
 }
 fn path_value(k:i32)->(r:Option<i64>)
  ensures r==path_limit(k),
+ opens_invariants none
 {match k{
  0=>Some(8),1..=3=>Some(255),4|5|14..=18=>Some(4096),
  6|7|9|20=>Some(1),8=>Some(0),10|11|12|19=>Some(-1),13=>Some(64),_=>None
@@ -68,34 +69,42 @@ fn answer(mut out:Room<'_,u8>,copied:usize)
  out.copy(head(&path,copied));
  out.set(copied,0);
 }
-fn path_query(k: i32) -> (r: i64)
-    ensures r == path_result(k),
+pub open spec fn path_frame(k: i32, before: Frame, after: Frame) -> bool {
+    if path_limit(k).is_some() { after == before } else { Frame::wrote(before, after, 22) }
+}
+
+fn path_query(k: i32, Tracked(frame): Tracked<&mut Frame>) -> (r: i64)
+    ensures r == path_result(k), path_frame(k, *old(frame), *final(frame)),
+    opens_invariants none
 {
     match path_value(k) {
         Some(r) => r,
         None => {
-            let Ghost(written) = set_errno_with_receipt(22);
-            assert(written == 22);
+            set_framed(22, Tracked(frame));
             -1
         }
     }
 }
 // Pinned musl intentionally does not consult the path.
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
-    ensures r == path_result(k),
+pub extern "C" fn pathconf(_path: *const c_char, k: i32, Tracked(frame): Tracked<&mut Frame>) -> (r: i64)
+    ensures r == path_result(k), path_frame(k, *old(frame), *final(frame)),
+    opens_invariants none
 {
-    path_query(k)
+    path_query(k, Tracked(frame))
 }
 
 // Pinned musl intentionally does not consult the file descriptor.
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
-    ensures r == path_result(k),
+pub extern "C" fn fpathconf(_fd: i32, k: i32, Tracked(frame): Tracked<&mut Frame>) -> (r: i64)
+    ensures r == path_result(k), path_frame(k, *old(frame), *final(frame)),
+    opens_invariants none
 {
-    path_query(k)
+    path_query(k, Tracked(frame))
 }
 
 /// # Safety
