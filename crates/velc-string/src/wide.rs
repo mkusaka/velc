@@ -551,7 +551,7 @@ fn resume_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
 #[inline(always)]
 fn debit(left:usize,gap:usize,cap:usize,cost:usize)->(r:Option<usize>)
     requires left<=cap<=2*ceiling(),gap<=ceiling()
-    ensures r is Some ==> r.unwrap()+cost == if left+gap<cap {left+gap}else{cap}
+    ensures r is Some ==> r.unwrap()+cost == if left+gap<cap {left+gap}else{cap as int}
 {
     let earned=left+gap;
     let available=if earned<cap {earned}else{cap};
@@ -570,27 +570,33 @@ unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):
 {
     if m>n{return None;}
     let top=n-m;
+    let head=read(q,0,Tracked(mb),Ghost(b));
+    let tail=read(q,m-1,Tracked(mb),Ghost(b));
     let mut j=0;
     let mut left=2*m;
     let mut charged=0usize;
     let ghost mut spent=0int;
     while j<=top
         invariant ma.shows(p,a),mb.shows(q,b),n<=a.len(),m<=b.len(),0<m<=n<=ceiling(),
-            top==n-m,j<=top+1,charged<=j,left<=2*m,0<=spent,left+spent<=2*m+charged,
+            top==n-m,j<=top+1,charged<=j,left<=2*m,0<=spent,left+spent<=2*m+charged,head==b[0],tail==b[m-1],
             forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
         decreases top+1-j
     {
-        let matched=unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
-        if matched==m {return Some(j);}
-        proof{assert(!segment(a,b,j as int,m as int));}
-        if matched>0 {
-            let Some(rest)=debit(left,j-charged,2*m,matched) else {
-                return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-            };
-            left=rest;
-            charged=j;
-            proof{spent=spent+matched;}
+        if read(p,j,Tracked(ma),Ghost(a))==head && read(p,j+m-1,Tracked(ma),Ghost(a))==tail {
+            let matched=unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+            if matched==m {return Some(j);}
+            if matched>0 {
+                let Some(rest)=debit(left,j-charged,2*m,matched) else {
+                    return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+                };
+                left=rest;
+                charged=j;
+                proof{spent=spent+matched;}
+            }
+        } else {
+            proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);assert(a[j+(m-1)]==b[m-1]);}}
         }
+        proof{assert(!segment(a,b,j as int,m as int));}
         j+=1;
     }
     None
@@ -645,7 +651,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 }
 
 #[inline(never)]
-fn first_tail(p:*const i32,q:*const i32,m:usize,
+fn first_tail<const BUDGET:bool>(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
     ensures match r{
@@ -689,7 +695,7 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
                     return Some(j);
                 }
                 proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
-                if m>=4 && matched>0 {
+                if BUDGET && matched>0 {
                     let Some(rest)=debit(left,j-charged,2*m,matched) else {
                         let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
                         proof{assert(first_nul(a,len as int));assert(len==n);}
@@ -849,7 +855,9 @@ unsafe fn substring(p:*const i32,q:*const i32,
                 proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
                 (unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))})==m
             } else {false};
-            if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+            if immediate {Some(0)}
+            else if m<=3 {first_tail::<false>(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+            else {first_tail::<true>(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         } else {
             unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         };
