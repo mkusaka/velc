@@ -1,11 +1,16 @@
 /* wide?, format, 0, input. Every argument is a pointer to memory that holds any result. */
 #define _GNU_SOURCE
+#include <float.h>
 #include <limits.h>
 #include <locale.h>
 #include <stdio.h>
 #include <wchar.h>
 #include "fuzz.h"
+#if LDBL_MANT_DIG == 64
+#define HEX_ONCE(changed) (0 && (changed))
+#else
 #define HEX_ONCE(changed) instead("hex-twice", changed)
+#endif
 #define HEX_RANGE(silent) 0 /* velc leaves errno alone there as well */
 #define HEX_TINY(underflow) 0
 #define DEC_TINY(underflow) 0
@@ -127,16 +132,16 @@ void fuzz_one(void)
 		/* The bytes of a format above 0x7f make one character of two there, so it is judged again as text. */
 		if (undefined("scanf-wide-bytes", !all_characters((void *)format, n) || strlen(format) != wcslen(wf))) return;
 		CALL("swscanf", int, swscanf(wi, wf, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]));
-		if (instead("hex-twice", hexadecimal && real_count)) round_once(a, 0, 0, wf, wi);
+		if (HEX_ONCE(hexadecimal && real_count)) round_once(a, 0, 0, wf, wi);
 	} else if (how == 1) {
 		FILE *f = fmemopen(input, strlen(input) + 1, "r");
 		CALL("fscanf", int, fscanf(f, format, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]));
 		put_int("position", ftell(f)), put_int("eof", !!feof(f)), put_int("error", !!ferror(f));
 		fclose(f);
-		if (instead("hex-twice", hexadecimal && real_count)) round_once(a, format, input, 0, 0);
+		if (HEX_ONCE(hexadecimal && real_count)) round_once(a, format, input, 0, 0);
 	} else {
 		CALL("sscanf", int, sscanf(input, format, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]));
-		if (instead("hex-twice", hexadecimal && real_count)) round_once(a, format, input, 0, 0);
+		if (HEX_ONCE(hexadecimal && real_count)) round_once(a, format, input, 0, 0);
 	}
 	for (int i = 0; i < ARGS; i++) put("argument", a[i], SIZE);
 }
