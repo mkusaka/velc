@@ -89,7 +89,8 @@ __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __f
 wmemchr wmemcmp a64l
 atoi atol atoll
 pthread_equal thrd_equal
-pthread_attr_getscope pthread_attr_setscope
+pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_attr_getinheritsched
+pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
 pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared
 pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared
 posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy
@@ -1117,13 +1118,22 @@ def check_result_slice_premises(right):
             for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     locale = "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper"
     locale = [f"{prefix}{name}_l" for name in locale.split() for prefix in ("", "__")]
+    spawn = "posix_spawnattr_"
+    attr_gets = [spawn + n for n in "init getflags getpgroup getsigdefault getsigmask".split()] + [
+        "pthread_" + n for n in (
+            "attr_getdetachstate attr_getinheritsched attr_getschedpolicy attr_getschedparam attr_getguardsize attr_getstacksize "
+            "mutexattr_gettype mutexattr_getrobust mutexattr_getprotocol mutexattr_getpshared "
+            "condattr_getclock condattr_getpshared barrierattr_getpshared"
+        ).split()
+    ]
+    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()]
     for arch in ledger.ARCHES:
-        for names, wanted in ((borrowed + descriptors, "I1 U3"), (case, "O1"),
+        for names, wanted in ((borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),
                               ("__freadable __fwritable __flbf".split(), "I29 U3"),
                               ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
                               ("__freading __fwriting".split(), "I32 U3"),
-                              (locale + "htonl htons ntohl ntohs inet_lnaof inet_netof inet_makeaddr __fsetlocking".split(), "-")):
+                              (locale + "htonl htons ntohl ntohs inet_lnaof inet_netof inet_makeaddr __fsetlocking".split() + [spawn + "destroy"], "-")):
             for name in names:
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):

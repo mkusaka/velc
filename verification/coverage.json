@@ -10030,34 +10030,35 @@
   },
   {
     "symbols": [
-      "pthread_attr_getdetachstate",
       "pthread_attr_setdetachstate",
-      "pthread_attr_getinheritsched",
       "pthread_attr_setinheritsched",
-      "pthread_attr_getschedparam",
       "pthread_attr_setschedparam",
-      "pthread_attr_getschedpolicy",
       "pthread_attr_setschedpolicy",
-      "pthread_attr_getguardsize",
       "pthread_attr_setguardsize",
-      "pthread_attr_getstacksize",
-      "pthread_attr_getstack",
       "pthread_attr_setstacksize",
       "pthread_attr_setstack"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::read_int_attr",
-      "thread::attributes::set_int_attr",
-      "thread::attributes::read_guard",
-      "thread::attributes::set_guard",
-      "thread::attributes::read_stack",
-      "thread::attributes::get_stack",
-      "thread::attributes::set_stack"
-    ],
-    "property": "Actual typed in-place getter/setter lenses: reject leaves entire image unchanged; successful setters preserve every unrelated field/reserved word. Stack size change clears explicit base and selected nonzero tops recover their numerical base.",
-    "trust": "C object initialization, valid unique mutable/read-only live storage, raw output stores and exposed C pointer provenance.",
-    "remaining": "No ownership claim for supplied stack or execution under arbitrary scheduling policy; getstack zero-top leaves the C outputs untouched by tested raw wrapper."
+    "anchors": ["thread::attributes::set_int_attr", "thread::attributes::set_guard", "thread::attributes::set_stack"],
+    "property": "Actual typed in-place setter lenses: rejection leaves the image unchanged; successful setters preserve unrelated fields and reserved words. A stack size change clears the explicit base.",
+    "trust": "Initialized live exclusive attribute storage, and C pointer-address exposure for an explicit stack.",
+    "remaining": "No ownership claim for the supplied stack or execution under the requested scheduling policy."
+  },
+  {
+    "symbols": ["pthread_attr_getstack"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_getstack", "thread::attributes::get_stack"],
+    "property": "A zero stack top returns EINVAL and preserves both outputs. Otherwise the entry writes the size and the numerical stack base.",
+    "trust": "I1 for the initialized shared attribute and two separately writable outputs, U3 for tracked ABI erasure, and exposed C pointer reconstruction.",
+    "remaining": "The numerical stack address does not prove provenance for use of the returned C pointer."
+  },
+  {
+    "symbols": ["pthread_attr_getdetachstate", "pthread_attr_getinheritsched", "pthread_attr_getschedparam", "pthread_attr_getschedpolicy", "pthread_attr_getguardsize", "pthread_attr_getstacksize"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_getdetachstate", "c::pthread::pthread_attr_getinheritsched", "c::pthread::pthread_attr_getschedparam", "c::pthread::pthread_attr_getschedpolicy", "c::pthread::pthread_attr_getguardsize", "c::pthread::pthread_attr_getstacksize"],
+    "property": "Returns zero and stores the exact selected detach, inherit, priority, policy, guard size or stack size field to the one public result slot.",
+    "trust": "I1 for initialized live attribute storage and a separate writable result word, and U3 for the erased result right.",
+    "remaining": "None for the scalar attribute observations."
   },
   {
     "symbols": [

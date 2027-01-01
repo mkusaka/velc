@@ -165,6 +165,11 @@ POST_ONLY = [
        "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)")
       for kind, fields in (("mutex", "type robust protocol pshared"), ("cond", "clock pshared"), ("barrier", "pshared"))
       for field in fields.split()),
+    *(("velc-c", "pthread.rs", f"pthread_attr_get{field}",
+       "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)")
+      for field in "detachstate inheritsched schedpolicy schedparam guardsize".split()),
+    ("velc-c", "pthread.rs", "pthread_attr_getstacksize", "ptr_mut_write(size, Tracked(p), value)",
+     "ptr_mut_write(size, Tracked(p), value ^ 1)"),
     ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
     *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
       for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
