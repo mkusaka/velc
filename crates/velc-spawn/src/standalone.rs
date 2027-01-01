@@ -274,7 +274,7 @@ pub unsafe extern "C" fn posix_spawnattr_getpgroup(a: &Attr, out: *mut i32, Trac
     0
 }
 
-const SCHED_ATTR_ENOSYS: i32 = 38;
+pub const SCHED_ATTR_ENOSYS: i32 = 38;
 
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
