@@ -74,13 +74,19 @@ X86 = {
     "aio": "answers",
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
+    "execpath": "all",
     "mb": HARNESSES["mb"],
+    "postimer": "all",
+    "process": "all",
+    "procfd": HARNESSES["procfd"],
     "velc-c": "thread_setters thread_getters word_attributes word_getters float_parts double_parts stdlib::seeds stdlib::numbers",
     "velc-base": HARNESSES["velc-base"],
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
     "spawn": "attributes",
     "strtod": "scaled::quarters",
+    "sysadmin": HARNESSES["sysadmin"],
+    "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
@@ -262,6 +268,13 @@ X86_ROWS = [
     ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys"),
     ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
+    ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all"),
+    ("postimer", "standalone.rs", "syscall(100, out as usize, 0, 0, 0)", "syscall(100, 0, 0, 0, 0)", "all"),
+    ("procfd", "standalone.rs", "raw(73, fd as usize, op as usize, 0)", "raw(73, op as usize, fd as usize, 0)", "all"),
+    ("sysadmin", "standalone.rs", "auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0", "auxv::find(11).0 != auxv::find(12).0", "secure"),
+    ("thread_meta", "standalone.rs", "sched_status(raw(sched_number(SchedCall::Yield), [0; 6]))",
+     "sched_status(raw(sched_number(SchedCall::Min), [0; 6]))", "all"),
+    ("thread_meta", "reference_disposition.rs", "concurrency_result(value)", "concurrency_result(0)", "constants"),
 ]
 
 
@@ -399,6 +412,13 @@ def check_anchors():
             raise SystemExit(f"{unit}::{harness} {file}: stale bounded row: {error}") from None
 
 
+def assertion_refused(log, unit):
+    """Only Rust assertions in this harness or its syscall oracle count."""
+    files = {unit, {"velc-alloc": "alloc", "velc-base": "buffer", "velc-c": "rng"}.get(unit), "calls"}
+    failures = re.findall(r'^Failed Checks: assertion failed: (.+)\n File: "[^"\n]*verification/bounded/([^/"\n]+)\.rs",', log, re.M)
+    return any(file in files and predicate != "COUNT < MOST" for predicate, file in failures)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--arch", required=True, choices=("aarch64", "x86_64"))
@@ -464,7 +484,9 @@ def main():
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
-        return row, None if code > 0 and failed else "accepted or not compiled: " + log[-800:]
+        if args.arch == "x86_64":
+            failed = failed and assertion_refused(log, unit)
+        return row, None if code > 0 and failed else "wrong version did not fail as expected: " + log[-1000:]
 
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
