@@ -49,3 +49,10 @@ That job also proved the first certificate chunk unchanged, then rejected
 an inverted interval because that chunk's checked assertion evaluated to
 false. The first script (53142741909) saw the same diagnostic but expected
 a different spelling.
+
+The first full work negative run with candidate pins (53148193057) reached
+stale controls for the removed raw table and packing loop. Keep both
+independent checks: corrupt a packed interval and require its Verus
+certificate to fail without an object; corrupt a valid property index and
+require regeneration from the pinned musl oracle to reject the table.
+The release evidence checker requires both controls.

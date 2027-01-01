@@ -330,27 +330,31 @@ for unit in alloc rt base stdio signal sync boot jump ldso ldso_tls dl rng mrema
 done
 
 
-# Independently damage the shipped Unicode table, not its search code.
+# Packed intervals cannot encode a gap independently of the next start.
+# Invert the first two ends to make the shipped partition invalid instead.
 cp -R crates/velc-wctype/src "$temp/wctype-gap"
-sed -i 's/(0x0, 0x8, 0x8, 0, 0)/(0x0, 0x7, 0x8, 0, 0)/' "$temp/wctype-gap/table.rs"
+sed -i 's/0x0000800, 0x0000901,/0x0000a00, 0x0000901,/' "$temp/wctype-gap/table.rs"
 ! cmp -s "$temp/wctype-gap/table.rs" crates/velc-wctype/src/table.rs
-if velc-with rustc --crate-name velc_wctype --crate-type lib --edition 2024 -C panic=abort --emit=obj \
-   --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$temp/wctype-gap/standalone.rs" \
-   -o "$temp/wctype-gap.o" >"$temp/wctype-gap.log" 2>&1; then exit 1; fi
+if verus --output-json --compile --crate-name velc_wctype --crate-type lib --edition 2024 \
+   -Cpanic=abort --emit=obj -o "$temp/wctype-gap.o" "$temp/wctype-gap/standalone.rs" \
+   >"$temp/wctype-gap.json" 2>"$temp/wctype-gap.log"; then exit 1; fi
 test ! -e "$temp/wctype-gap.o"
-grep -Fq 'E0080' "$temp/wctype-gap.log"
-echo 'PASS wide table partition: gap rejected during constant evaluation; no emitted object'
+test -s "$temp/receipts/wctype-gap.json"
+grep -Fxq 'error: expression simplifies to false' "$temp/wctype-gap.log"
+grep -Fq 'assert(valid_chunk(' "$temp/wctype-gap.log"
+echo 'PASS wide table partition: invalid packed interval rejected by its proof; no emitted object'
 
-# Reusing a dictionary slot can corrupt earlier rows after their insertion.
-cp -R crates/velc-wctype/src "$temp/wctype-counter"
-sed -i 's/used += 1;/used = 1;/' "$temp/wctype-counter/standalone.rs"
-! cmp -s "$temp/wctype-counter/standalone.rs" crates/velc-wctype/src/standalone.rs
-if velc-with rustc --crate-name velc_wctype --crate-type lib --edition 2024 -C panic=abort --emit=obj \
-   --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$temp/wctype-counter/standalone.rs" \
-   -o "$temp/wctype-counter.o" >"$temp/wctype-counter.log" 2>&1; then exit 1; fi
-test ! -e "$temp/wctype-counter.o"
-grep -Fq 'E0080' "$temp/wctype-counter.log"
-echo 'PASS wide table round trip: counter typo rejected during constant evaluation; no emitted object'
+# A reused property slot can leave the partition valid but change a class.
+# Rebuild the pinned oracle, and refuse the wrong packed table independently.
+MUSL_CC="$MUSL_PREFIX/bin/musl-gcc" python3 crates/velc-wctype/source/generate.py --check
+mkdir -p "$temp/wctype-counter/src"
+cp -R crates/velc-wctype/source "$temp/wctype-counter/source"
+sed 's/0x0000800, 0x0000901,/0x0000800, 0x0000900,/' crates/velc-wctype/src/table.rs >"$temp/wctype-counter/src/table.rs"
+! cmp -s "$temp/wctype-counter/src/table.rs" crates/velc-wctype/src/table.rs
+if MUSL_CC="$MUSL_PREFIX/bin/musl-gcc" python3 "$temp/wctype-counter/source/generate.py" --check \
+   >"$temp/wctype-counter.log" 2>&1; then exit 1; fi
+grep -Fxq 'AssertionError: table contents changed' "$temp/wctype-counter.log"
+echo 'PASS wide table round trip: oracle rejected a reused packed property slot'
 
 python3 verification/trig32_certificate.py crates/velc-math/src/trig32.rs
 
