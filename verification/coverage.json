@@ -3819,12 +3819,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcsnlen",
       "strings::wide::width",
       "strings::wide::length"
     ],
-    "property": "First NUL or bounded length in wide words.",
-    "trust": "Caller-owned word view and raw reads.",
-    "remaining": "Prove the word-view bridge and address/provenance."
+    "property": "Bounds and provenance of the actual reads, including no read at bound zero.",
+    "trust": "Initialized caller words through NUL or the bound (I14), tracked argument erasure (U3), scalar addressing (O2), and the AArch64 page-local mask (I16 and V5).",
+    "remaining": "No C result verdict claimed by the entry."
   },
   {
     "symbols": [

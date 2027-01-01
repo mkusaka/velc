@@ -1,0 +1,20 @@
+# Verify the bounded wide-length entry
+
+**2027-01-01 · Trial**
+
+`wcsnlen` is tied for the next eligible one-body safety gain after V6:
+one public name and two target rows. It now passes the actual pointer
+and bound with the borrowed initialized words into the existing checked
+scan, instead of manufacturing the loan in ordinary Rust. At a zero
+bound the view may be empty and the scan must not read the pointer.
+There is no new premise: I14 and U3 describe the caller loan and its
+erasure, O2 covers scalar addressing, and I16/V5 cover the Arm mask.
+The entry does not claim a C result or termination upgrade.
+
+The wrong version passes `ptr(s, 1)` to the real scan with the original
+loan, which must fail the scan's precondition. The native wide matrix
+also checks 262 cases: nonterminated views ending at a guard page,
+early terminators at different alignments, a maximum bound, and null
+and protected addresses at zero bound. Check the entire product against
+the step base `bf504b9b` on both CPUs, and link the matrix against the
+actual static library and owned shared library and pinned musl.

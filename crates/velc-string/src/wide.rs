@@ -1055,11 +1055,18 @@ unsafe extern "C" fn wcschr(s:*const i32,c:i32,Tracked(ma):Tracked<&Extent<i32>>
 }
 }
 
+verus! {
 /// # Safety
-/// `s` is as for wcslen, but only its first n elements have to be there.
+/// `s` is aligned and readable through the first zero or for `n` words,
+/// whichever is shorter. No words are required when `n` is zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsnlen(s: *const i32, n: usize) -> usize {
-    unsafe { length(s, n, Tracked::assume_new(), Ghost::assume_new()) }
+unsafe extern "C" fn wcsnlen(s: *const i32, n: usize, Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>) -> usize
+    requires ma.shows(s, a), z(a, n),
+{
+    unsafe { length(s, n, Tracked(ma), Ghost(a)) }
+}
 }
 
 /// # Safety
