@@ -841,7 +841,7 @@ fn compare_words(a:&[u64],initial_a:usize,b:&[u64],initial_b:usize)->(r:i32)
         return if alen>blen {1}else{-1};
     }
     let mut n=alen;
-    while n>0 && n<=a.len() && n<=b.len()
+    while n>0
       invariant n<=alen==blen,alen<=a@.len(),blen<=b@.len(),
         aa==a@.take(alen as int),bb==b@.take(blen as int),
         words_value(aa)==words_value(a@.take(initial_a as int)),
@@ -851,8 +851,8 @@ fn compare_words(a:&[u64],initial_a:usize,b:&[u64],initial_b:usize)->(r:i32)
       decreases n
     {
         let j=n-1;
-        let x=a[j];
-        let y=b[j];
+        let (Some(x),Some(y))=(a.get(j),b.get(j)) else {return 0;};
+        let (x,y)=(*x,*y);
         let ghost ap=a@.take(n as int);
         let ghost bp=b@.take(n as int);
         assert(ap.last()==x && bp.last()==y);
