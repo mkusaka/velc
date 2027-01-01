@@ -531,12 +531,14 @@ fn append_words<const N:usize>(words:&mut [u64;N],used:usize,base:u64,digit:u64)
         }
         i+=1;
     }
+    assert(i==used);
     if carry!=0 && used<N {
         let ghost prior=words@;
         words[used]=carry;
         proof {
             assert(words@.take(used as int)=~=prior.take(used as int));
-            assert(words@.take(used as int+1).take(used as int)=~=words@.take(used as int));
+            let next=words@.take(used as int+1);
+            assert(next.take(used as int)=~=words@.take(used as int) && next.last()==carry);
             assert(words_value(words@.take(used as int+1))==words_value(prior.take(used as int))+word_place(used as nat)*carry as int);
         }
         (used+1,0)
@@ -642,16 +644,16 @@ fn divide_words_five<const N:usize>(d:&mut [u64;N],n:usize)->(rem:u64)
 }
 
 #[inline(always)]
-fn tight_words<const N:usize>(d:&[u64;N],old_n:usize)->(new_n:usize)
-    requires old_n<=N
+fn tight_words(d:&[u64],old_n:usize)->(new_n:usize)
+    requires old_n<=d@.len()
     ensures new_n<=old_n,
       new_n>0 ==> d@[new_n as int-1]!=0,
       forall|j:int| new_n<=j<old_n ==> #[trigger] d@[j]==0,
       words_value(d@.take(old_n as int))==words_value(d@.take(new_n as int))
 {
     let mut n=old_n;
-    while n>0 && n<=N && d[n-1]==0
-      invariant n<=old_n<=N,words_value(d@.take(old_n as int))==words_value(d@.take(n as int)),
+    while n>0 && n<=d.len() && d[n-1]==0
+      invariant n<=old_n<=d@.len(),words_value(d@.take(old_n as int))==words_value(d@.take(n as int)),
         forall|j:int| n<=j<old_n ==> #[trigger] d@[j]==0,
       decreases n
     {
@@ -708,25 +710,26 @@ fn subtract_word(a:u64,b:u64,borrow:bool)->(r:(u64,bool))
 }
 
 #[inline(never)]
-fn subtract_and_trim<const N:usize>(words:&mut [u64;N], rhs:&[u64;N],used:usize)->(r:(usize,bool))
-    requires used<=N
-    ensures r.0<=used,
+fn subtract_and_trim(words:&mut [u64],rhs:&[u64],used:usize)->(r:(usize,bool))
+    requires used<=old(words)@.len(),used<=rhs@.len()
+    ensures final(words)@.len()==old(words)@.len(),r.0<=used,
       r.0>0 ==> final(words)@[r.0 as int-1]!=0,
       forall|j:int|r.0<=j<used ==> #[trigger] final(words)@[j]==0,
       words_value(old(words)@.take(used as int))-words_value(rhs@.take(used as int))==
         words_value(final(words)@.take(r.0 as int))-word_place(used as nat)*(r.1 as int),
-      forall|j:int|used<=j<N ==> #[trigger] final(words)@[j]==old(words)@[j]
+      forall|j:int|used<=j<old(words)@.len() ==> #[trigger] final(words)@[j]==old(words)@[j]
 {
+    let cap=words.len();
     let ghost original=words@;
     let mut i=0usize;
     let mut borrow=false;
     assert(words_value(original.take(0))==0);
     assert(words_value(rhs@.take(0))==0);
-    while i<used && i<N
-      invariant i<=used<=N, original.len()==N,
+    while i<used && i<cap && i<rhs.len()
+      invariant i<=used<=cap,used<=rhs@.len(),original.len()==cap,words@.len()==cap,
         words_value(original.take(i as int))-words_value(rhs@.take(i as int))==
           words_value(words@.take(i as int))-word_place(i as nat)*(borrow as int),
-        forall|j:int|i<=j<N ==> #[trigger] words@[j]==original[j],
+        forall|j:int|i<=j<cap ==> #[trigger] words@[j]==original[j],
       decreases used-i
     {
         let ghost prior=words@;
@@ -812,8 +815,8 @@ proof fn differing_top(a:Seq<u64>,b:Seq<u64>)
 }
 
 #[inline(never)]
-fn compare_words<const N:usize>(a:&[u64;N],initial_a:usize,b:&[u64;N],initial_b:usize)->(r:i32)
-    requires initial_a<=N,initial_b<=N
+fn compare_words(a:&[u64],initial_a:usize,b:&[u64],initial_b:usize)->(r:i32)
+    requires initial_a<=a@.len(),initial_b<=b@.len()
     ensures
       r==(if words_value(a@.take(initial_a as int))>words_value(b@.take(initial_b as int)) {1}
         else if words_value(a@.take(initial_a as int))<words_value(b@.take(initial_b as int)) {-1}
@@ -838,8 +841,9 @@ fn compare_words<const N:usize>(a:&[u64;N],initial_a:usize,b:&[u64;N],initial_b:
         return if alen>blen {1}else{-1};
     }
     let mut n=alen;
-    while n>0 && n<=N
-      invariant n<=alen==blen<=N,aa==a@.take(alen as int),bb==b@.take(blen as int),
+    while n>0 && n<=a.len() && n<=b.len()
+      invariant n<=alen==blen,alen<=a@.len(),blen<=b@.len(),
+        aa==a@.take(alen as int),bb==b@.take(blen as int),
         words_value(aa)==words_value(a@.take(initial_a as int)),
         words_value(bb)==words_value(b@.take(initial_b as int)),
         words_value(aa)-words_value(bb)==
@@ -1021,22 +1025,24 @@ fn shift_pair(x:u64,l:u32)->(r:(u64,u64))
 }
 
 #[inline(never)]
-fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(n:usize)
-    requires used<=N,
-      forall|j:int|0<=j<N ==> #[trigger] old(dst)@[j]==0
-    ensures n<=N,
+fn shift_words(src:&[u64],used:usize,dst:&mut [u64],s:u32)->(n:usize)
+    requires used<=src@.len(),used<=old(dst)@.len(),
+      forall|j:int|0<=j<old(dst)@.len() ==> #[trigger] old(dst)@[j]==0
+    ensures final(dst)@.len()==old(dst)@.len(),n<=old(dst)@.len(),
       n>0 ==> final(dst)@[n as int-1]!=0,
-      forall|j:int|n<=j<N ==> #[trigger] final(dst)@[j]==0,
-      forall|j:int|0<=j<N ==> #[trigger] final(dst)@[j]==shift_at(src@,used,s as int/64,(s%64) as u32,j),
-      shift_fits(src@,used,s,N as nat) ==> words_value(final(dst)@.take(n as int))==
+      forall|j:int|n<=j<old(dst)@.len() ==> #[trigger] final(dst)@[j]==0,
+      forall|j:int|0<=j<old(dst)@.len() ==> #[trigger] final(dst)@[j]==shift_at(src@,used,s as int/64,(s%64) as u32,j),
+      shift_fits(src@,used,s,old(dst)@.len()) ==> words_value(final(dst)@.take(n as int))==
           words_value(src@.take(used as int))*(pow2(s as nat) as int)
 {
+    let cap=dst.len();
+    if used>src.len() {return 0;}
     let k=(s/64) as usize;
     let l=s%64;
-    if k>=N {
+    if k>=cap {
         proof {
-            if shift_fits(src@,used,s,N as nat) {
-                if used>0 {assert(k as int+used as int>N);}
+            if shift_fits(src@,used,s,cap as nat) {
+                if used>0 {assert(k as int+used as int>cap);}
                 assert(used==0);
                 assert(src@.take(0)=~=dst@.take(0));
                 assert(words_value(src@.take(0))==0);
@@ -1044,7 +1050,7 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
         }
         return 0;
     }
-    let span=if used < N-k {used}else{N-k};
+    let span=if used < cap-k {used}else{cap-k};
     let mut i=0usize;
     let mut carry=0u64;
     let ghost scale=pow2(s as nat) as int;
@@ -1060,14 +1066,15 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
         assert(words_value(src@.take(0))==0);
     }
     while i<span
-      invariant i<=span<=N-k,k<N,used<=N,span<=used,
-         span==used || span==N-k, k==s as int/64,l==s%64,l<64,
+      invariant i<=span<=cap-k,k<cap,used<=cap,used<=src@.len(),span<=used,
+         dst@.len()==cap,cap==old(dst)@.len(),
+         span==used || span==cap-k, k==s as int/64,l==s%64,l<64,
          carry==shift_hi(shift_src(src@,used,i as int-1),l),
          scalar==pow2(l as nat) as int, scale==word_place(k as nat)*scalar,
          words_value(src@.take(i as int))*scale==
            words_value(dst@.take(k as int+i as int))+word_place((k as nat)+(i as nat))*carry as int,
          forall|j:int|k<=j<k+i ==> #[trigger] dst@[j]==shift_at(src@,used,k as int,l,j),
-         forall|j:int|0<=j<k || k+i<=j<N ==> #[trigger] dst@[j]==0,
+         forall|j:int|0<=j<k || k+i<=j<cap ==> #[trigger] dst@[j]==0,
       decreases span-i
     {
         let ghost prior=dst@;
@@ -1077,7 +1084,8 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
         assert(lo==shift_lo(shift_src(src@,used,i as int),l));
         assert(lo|carry==shift_at(src@,used,k as int,l,(i+k) as int));
         let emitted=lo|carry;
-        dst[k+i]=emitted;
+        let j=k+i;
+        if j<dst.len() {dst[j]=emitted;}
         carry=hi;
         proof {
             shift_merge(w,shift_src(src@,used,i as int-1),l);
@@ -1112,7 +1120,7 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
     let ghost prefix_end=end;
     let ghost prior=dst@;
     proof {shift_zero(l);}
-    if end<N {
+    if end<cap {
         assert(span==used);
         assert((end as int)-(k as int)==used);
         assert(shift_src(src@,used,end as int-k)==0);
@@ -1123,7 +1131,7 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
         end+=1;
     }
     proof {
-        assert forall|j:int|0<=j<N implies #[trigger] dst@[j]==shift_at(src@,used,k as int,l,j) by {
+        assert forall|j:int|0<=j<cap implies #[trigger] dst@[j]==shift_at(src@,used,k as int,l,j) by {
             if j<k {
                 assert(prior[j]==0);
                 assert(dst@[j]==prior[j]);
@@ -1146,18 +1154,18 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
                 assert(dst@[j]==prior[j]);
             }
         }
-        assert forall|j:int|end<=j<N implies #[trigger] dst@[j]==0 by {
+        assert forall|j:int|end<=j<cap implies #[trigger] dst@[j]==0 by {
             assert(prior[j]==0 && dst@[j]==prior[j]);
         }
     }
     proof {
-        if shift_fits(src@,used,s,N as nat) {
+        if shift_fits(src@,used,s,cap as nat) {
             assert(span==used);
             let initial=words_value(src@.take(used as int));
             let prefix=words_value(prior.take(prefix_end as int));
             let pos=word_place(prefix_end as nat);
             assert(initial*scale==prefix+pos*(carry as int));
-            if prefix_end<N {
+            if prefix_end<cap {
                 assert(end==prefix_end+1);
                 assert(dst@.take(end as int).take(prefix_end as int)=~=prior.take(prefix_end as int));
                 assert(dst@.take(end as int).last()==carry);
@@ -1179,23 +1187,24 @@ fn shift_words<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(
 }
 
 #[inline(always)]
-fn align_quotient<const N:usize>(src:&[u64;N],used:usize,dst:&mut [u64;N],s:u32)->(n:usize)
-    requires used<=N,
-      forall|j:int|0<=j<N ==> #[trigger] old(dst)@[j]==0
-    ensures n<=N,n>0 ==> final(dst)@[n as int-1]!=0,
-      forall|j:int|n<=j<N ==> #[trigger] final(dst)@[j]==0,
-      shift_fits(src@,used,s,N as nat) ==> words_value(final(dst)@.take(n as int))==
+fn align_quotient(src:&[u64],used:usize,dst:&mut [u64],s:u32)->(n:usize)
+    requires used<=src@.len(),used<=old(dst)@.len(),
+      forall|j:int|0<=j<old(dst)@.len() ==> #[trigger] old(dst)@[j]==0
+    ensures final(dst)@.len()==old(dst)@.len(),n<=old(dst)@.len(),
+      n>0 ==> final(dst)@[n as int-1]!=0,
+      forall|j:int|n<=j<old(dst)@.len() ==> #[trigger] final(dst)@[j]==0,
+      shift_fits(src@,used,s,old(dst)@.len()) ==> words_value(final(dst)@.take(n as int))==
         words_value(src@.take(used as int))*(pow2(s as nat) as int),
       (used==0 || src@[used as int-1]!=0) &&
-        words_value(src@.take(used as int))*(pow2(s as nat) as int)<word_place(N as nat)
+        words_value(src@.take(used as int))*(pow2(s as nat) as int)<word_place(old(dst)@.len())
         ==> words_value(final(dst)@.take(n as int))==
             words_value(src@.take(used as int))*(pow2(s as nat) as int)
 {
     proof {
         if (used==0 || src@[used as int-1]!=0) &&
-            words_value(src@.take(used as int))*(pow2(s as nat) as int)<word_place(N as nat)
+            words_value(src@.take(used as int))*(pow2(s as nat) as int)<word_place(dst@.len())
         {
-            shift_bound_implies_fit(src@,used,s,N as nat);
+            shift_bound_implies_fit(src@,used,s,dst@.len());
         }
     }
     shift_words(src,used,dst,s)
@@ -1217,22 +1226,22 @@ fn halve_word(rem:u64,a:u64)->(r:(u64,u64))
 }
 
 #[inline(always)]
-fn halve_words<const N:usize>(d:&mut [u64;N],n:usize)->(rem:u64)
-    requires n<=N
-    ensures rem<2,
+fn halve_words(d:&mut [u64],n:usize)->(rem:u64)
+    requires n<=old(d)@.len()
+    ensures final(d)@.len()==old(d)@.len(),rem<2,
       words_value(old(d)@.take(n as int)) == 2*words_value(final(d)@.take(n as int))+rem as int,
-      forall|j:int|n<=j<N ==> #[trigger] final(d)@[j]==old(d)@[j]
+      forall|j:int|n<=j<old(d)@.len() ==> #[trigger] final(d)@[j]==old(d)@[j]
 {
     let ghost input=d@;
     let mut i=n;
     let mut rem=0;
     assert(input.subrange(n as int,n as int)=~=Seq::<u64>::empty());
     assert(d@.subrange(n as int,n as int)=~=Seq::<u64>::empty());
-    while i>0 && i<=N
-      invariant i<=n<=N,input.len()==N,rem<2,
+    while i>0 && i<=d.len()
+      invariant i<=n<=input.len(),d@.len()==input.len(),rem<2,
         words_value(input.subrange(i as int,n as int)) ==
           2*words_value(d@.subrange(i as int,n as int))+rem as int,
-        forall|k:int|0<=k<i || n<=k<N ==> #[trigger] d@[k]==input[k],
+        forall|k:int|0<=k<i || n<=k<input.len() ==> #[trigger] d@[k]==input[k],
       decreases i
     {
         let j=i-1;
@@ -1262,14 +1271,14 @@ fn halve_words<const N:usize>(d:&mut [u64;N],n:usize)->(rem:u64)
 }
 
 #[inline(always)]
-fn halve_and_trim<const N:usize>(d:&mut [u64;N],n:usize)->(r:(usize,u64))
-    requires n<=N
-    ensures r.0<=n,r.1<2,
+fn halve_and_trim(d:&mut [u64],n:usize)->(r:(usize,u64))
+    requires n<=old(d)@.len()
+    ensures final(d)@.len()==old(d)@.len(),r.0<=n,r.1<2,
        r.0>0 ==> final(d)@[r.0 as int-1]!=0,
        forall|j:int|r.0<=j<n ==> #[trigger] final(d)@[j]==0,
        words_value(old(d)@.take(n as int))/2 == words_value(final(d)@.take(r.0 as int)),
        words_value(old(d)@.take(n as int))%2 == r.1,
-       forall|j:int|n<=j<N ==> #[trigger] final(d)@[j]==old(d)@[j]
+       forall|j:int|n<=j<old(d)@.len() ==> #[trigger] final(d)@[j]==old(d)@[j]
 {
     let ghost initial=d@;
     let rem=halve_words(d,n);
@@ -1304,24 +1313,24 @@ proof fn zero_suffix_value(w:Seq<u64>,prefix:nat)
 }
 
 #[inline(always)]
-fn quotient_take<const N:usize>(a:&mut [u64;N],n:usize,b:&[u64;N],bn:usize)->(r:(usize,bool))
-    requires n<=N,bn<=N,
+fn quotient_take(a:&mut [u64],n:usize,b:&[u64],bn:usize)->(r:(usize,bool))
+    requires n<=old(a)@.len(),n<=b@.len(),bn<=b@.len(),
        bn>0 ==> b@[bn as int-1]!=0,
-       forall|j:int|bn<=j<N ==> #[trigger] b@[j]==0
-    ensures r.0<=n,
+       forall|j:int|bn<=j<b@.len() ==> #[trigger] b@[j]==0
+    ensures final(a)@.len()==old(a)@.len(),r.0<=n,
         r.1==(words_value(old(a)@.take(n as int))>=words_value(b@.take(bn as int))),
         r.1 ==> words_value(final(a)@.take(r.0 as int))==
              words_value(old(a)@.take(n as int))-words_value(b@.take(bn as int)),
         r.1 && r.0>0 ==> final(a)@[r.0 as int-1]!=0,
         r.1 ==> (forall|j:int|r.0<=j<n ==> #[trigger] final(a)@[j]==0),
         !r.1 ==> r.0==n && final(a)@==old(a)@,
-        forall|j:int|n<=j<N ==> #[trigger] final(a)@[j]==old(a)@[j]
+        forall|j:int|n<=j<old(a)@.len() ==> #[trigger] final(a)@[j]==old(a)@[j]
 {
     let ghost original=a@;
     let ghost av=original.take(n as int);
     let ghost bv=b@.take(bn as int);
     // Once both prefixes fit in a word, avoid two limb walks per quotient bit.
-    if n==1 && bn==1 {
+    if n==1 && bn==1 && !a.is_empty() && !b.is_empty() {
         let x=a[0];
         let y=b[0];
         let ghost empty=Seq::<u64>::empty();
@@ -1372,15 +1381,15 @@ fn quotient_take<const N:usize>(a:&mut [u64;N],n:usize,b:&[u64;N],bn:usize)->(r:
 }
 
 #[inline(always)]
-fn quotient_iteration<const N:usize>(a:&mut [u64;N],n:usize,b:&mut [u64;N],bn:usize,q:u64,j:u32)
+fn quotient_iteration(a:&mut [u64],n:usize,b:&mut [u64],bn:usize,q:u64,j:u32)
     ->(r:(usize,usize,u64))
-    requires n<=N,bn<=N,
+    requires n<=old(a)@.len(),n<=old(b)@.len(),bn<=old(b)@.len(),
        bn>0 ==> old(b)@[bn as int-1]!=0,
-       forall|i:int|bn<=i<N ==> #[trigger] old(b)@[i]==0
-    ensures r.0<=n,r.1<=bn,
+       forall|i:int|bn<=i<old(b)@.len() ==> #[trigger] old(b)@[i]==0
+    ensures final(a)@.len()==old(a)@.len(),final(b)@.len()==old(b)@.len(),r.0<=n,r.1<=bn,
        canonical(old(a)@,n) ==> canonical(final(a)@,r.0),
        r.1>0 ==> final(b)@[r.1 as int-1]!=0,
-       forall|i:int|r.1<=i<N ==> #[trigger] final(b)@[i]==0,
+       forall|i:int|r.1<=i<old(b)@.len() ==> #[trigger] final(b)@[i]==0,
        words_value(final(b)@.take(r.1 as int))==words_value(old(b)@.take(bn as int))/2,
        ({
            let av=words_value(old(a)@.take(n as int));
@@ -1400,7 +1409,7 @@ fn quotient_iteration<const N:usize>(a:&mut [u64;N],n:usize,b:&mut [u64;N],bn:us
     let (used,take)=quotient_take(a,n,b,bn);
     proof {value_range(incoming);}
     let (den_used,_rem)=halve_and_trim(b,bn);
-    assert forall|i:int|den_used<=i<N implies #[trigger] b@[i]==0 by {
+    assert forall|i:int|den_used<=i<b@.len() implies #[trigger] b@[i]==0 by {
         if i>=bn {assert(b@[i]==original[i]);}
     }
     (used,den_used,if take {q|(1u64<<(j%64))}else{q})
@@ -1429,13 +1438,14 @@ spec fn quotient_aligned(av:int,bv:int,top:u32)->bool {
     bv>0 && bv%(pow2(top as nat) as int)==0 && av<2*bv
 }
 
-#[inline(always)]
-fn quotient_loop<const N:usize>(a:&mut [u64;N],n:usize,b:&mut [u64;N],bn:usize,top:u32)
+#[inline(never)]
+fn quotient_loop(a:&mut [u64],n:usize,b:&mut [u64],bn:usize,top:u32)
     ->(r:(usize,usize,u64))
-    requires n<=N,bn<=N,top<u32::MAX,
+    requires n<=old(a)@.len(),n<=old(b)@.len(),bn<=old(b)@.len(),top<u32::MAX,
        bn>0 ==> old(b)@[bn as int-1]!=0,
-       forall|i:int|bn<=i<N ==> #[trigger] old(b)@[i]==0
-    ensures r.0<=n,r.1<=bn,canonical(old(a)@,n) ==> canonical(final(a)@,r.0),
+       forall|i:int|bn<=i<old(b)@.len() ==> #[trigger] old(b)@[i]==0
+    ensures final(a)@.len()==old(a)@.len(),final(b)@.len()==old(b)@.len(),
+      r.0<=n,r.1<=bn,canonical(old(a)@,n) ==> canonical(final(a)@,r.0),
       ({
           let av=words_value(old(a)@.take(n as int));
           let bv=words_value(old(b)@.take(bn as int));
@@ -1468,9 +1478,10 @@ fn quotient_loop<const N:usize>(a:&mut [u64;N],n:usize,b:&mut [u64;N],bn:usize,t
         assert(0u64 & empty==0) by(bit_vector);
     }
     while count>0
-      invariant count<=top as int+1,top<u32::MAX,used<=n<=N,aligned<=bn<=N,
+      invariant count<=top as int+1,top<u32::MAX,
+        a@.len()==old(a)@.len(),b@.len()==old(b)@.len(),used<=n<=a@.len(),n<=b@.len(),aligned<=bn<=b@.len(),
         aligned>0 ==> b@[aligned as int-1]!=0,
-        forall|i:int|aligned<=i<N ==> #[trigger] b@[i]==0,
+        forall|i:int|aligned<=i<b@.len() ==> #[trigger] b@[i]==0,
         canonical(initial_num,n) ==> canonical(a@,used),
         good ==> top<=64,
         good && count==65 ==> q==0 && words_value(a@.take(used as int))<words_value(b@.take(aligned as int)),
@@ -1680,15 +1691,15 @@ fn scale_coefficient(d:&[u64],used:usize)->(r:(u128,u32,bool))
 }
 
 #[inline(never)]
-fn width_words<const N:usize>(words:&[u64;N],used:usize)->(width:i32)
-    requires used<=N,N<=i32::MAX as int/64
+fn width_words(words:&[u64],used:usize)->(width:i32)
+    requires used<=words@.len(),words@.len()<=i32::MAX as int/64
     ensures 0<=width<=64*(used as int),
        canonical(words@,used) ==> (
          (width==0 <==> words_value(words@.take(used as int))==0) &&
          (width>0 ==> (pow2((width-1) as nat) as int)<=words_value(words@.take(used as int))<
           pow2(width as nat) as int))
 {
-    if used==0 || used>N {
+    if used==0 || used>words.len() {
         assert(words_value(words@.take(0))==0);
         return 0;
     }
@@ -1770,10 +1781,14 @@ proof fn quotient_geometry(a:int,b:int,aw:nat,bw:nat,capacity:nat)
     }
 }
 
-#[inline(always)]
-fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize)->(r:(usize,u64))
-    requires an<=N,bn<=N,N<=i32::MAX as int/64
-    ensures r.0<=an,
+// The caller supplies its own sized workspace; neither limb width nor
+// destination floating format is part of the quotient engine's type.
+#[inline(never)]
+fn divide_small_words(a:&mut [u64],an:usize,b:&[u64],bn:usize,dst:&mut [u64])->(r:(usize,u64))
+    requires an<=old(a)@.len(),bn<=b@.len(),
+      old(a)@.len()==b@.len()==old(dst)@.len()<=i32::MAX as int/64,
+      forall|j:int|0<=j<old(dst)@.len() ==> #[trigger] old(dst)@[j]==0
+    ensures final(a)@.len()==old(a)@.len(),r.0<=an,
        ({
            let av=words_value(old(a)@.take(an as int));
            let bv=words_value(b@.take(bn as int));
@@ -1786,7 +1801,7 @@ fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize
     let ghost bv=words_value(b@.take(bn as int));
     let ghost normal=canonical(a@,an) && canonical(b@,bn) && bn>0;
     // Short compact decimals often need two numerator words but only a 32-bit divisor.
-    if N==16 && an==2 && bn==1 && a[1]<b[0] && b[0]<=u32::MAX as u64 {
+    if a.len()==16 && b.len()==16 && an==2 && bn==1 && a[1]<b[0] && b[0]<=u32::MAX as u64 {
         let low=a[0];
         let high=a[1];
         let d=b[0];
@@ -1825,7 +1840,7 @@ fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize
             width_power_nonzero(64*((bn-1) as nat));
             assert(bv>0);
             assert(bw>0);
-            quotient_geometry(av,bv,aw as nat,bw as nat,(64*(N as nat)) as nat);
+            quotient_geometry(av,bv,aw as nat,bw as nat,64*a@.len());
         }
     }
     let k=aw-bw;
@@ -1838,8 +1853,7 @@ fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize
         }
         return (an,0);
     }
-    let mut dst=[0u64;N];
-    let introduced=align_quotient(b,bn,&mut dst,k as u32);
+    let introduced=align_quotient(b,bn,dst,k as u32);
     let ghost aligned=words_value(dst@.take(introduced as int));
     let ghost p=pow2(k as nat) as int;
     proof {
@@ -1855,7 +1869,7 @@ fn divide_small_words<const N:usize>(a:&mut [u64;N],an:usize,b:&[u64;N],bn:usize
             vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(aligned,p,bv,0);
         }
     }
-    let (used,_,q)=quotient_loop(a,an,&mut dst,introduced,k as u32);
+    let (used,_,q)=quotient_loop(a,an,dst,introduced,k as u32);
     (used,q)
 }
 
@@ -1950,10 +1964,11 @@ proof fn ratio_alignment(a:int,d:int,aw:nat,dw:nat,cap:nat)
         requires d<high,p>0,high*p==2*alimit,alimit<=a;
 }
 
-#[inline(always)]
-fn ratio_floor_words<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize)->(e:i32)
-    requires nn<=N,dn<=N,N<(i32::MAX as int/64)
-    ensures -64*(N as int)-1<=e<=64*(N as int),
+#[inline(never)]
+fn ratio_floor_words(n:&[u64],nn:usize,d:&[u64],dn:usize,tmp:&mut [u64])->(e:i32)
+    requires nn<=n@.len(),dn<=d@.len(),n@.len()==d@.len()==old(tmp)@.len()<(i32::MAX as int/64),
+      forall|j:int|0<=j<old(tmp)@.len() ==> #[trigger] old(tmp)@[j]==0
+    ensures -64*(n@.len() as int)-1<=e<=64*(n@.len() as int),
       ({
         let a=words_value(n@.take(nn as int));
         let b=words_value(d@.take(dn as int));
@@ -1978,13 +1993,12 @@ fn ratio_floor_words<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize)->(e
             assert(a>0 && b>0 && na>0 && nb>0);
         }
     }
-    let mut tmp=[0u64;N];
     let below=if w>=0 {
         proof {
-            if good {ratio_alignment(a,b,na as nat,nb as nat,64*(N as nat));}
+            if good {ratio_alignment(a,b,na as nat,nb as nat,64*n@.len());}
         }
-        let sz=align_quotient(d,dn,&mut tmp,w as u32);
-        let below=compare_words(n,nn,&tmp,sz)<0;
+        let sz=align_quotient(d,dn,tmp,w as u32);
+        let below=compare_words(n,nn,tmp,sz)<0;
         proof {
             if good {
                 assert(words_value(tmp@.take(sz as int))==b*(pow2(w as nat) as int));
@@ -1994,10 +2008,10 @@ fn ratio_floor_words<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize)->(e
         below
     }else{
         proof {
-            if good {ratio_alignment(b,a,nb as nat,na as nat,64*(N as nat));}
+            if good {ratio_alignment(b,a,nb as nat,na as nat,64*n@.len());}
         }
-        let sz=align_quotient(n,nn,&mut tmp,(-w) as u32);
-        let below=compare_words(&tmp,sz,d,dn)<0;
+        let sz=align_quotient(n,nn,tmp,(-w) as u32);
+        let below=compare_words(tmp,sz,d,dn)<0;
         proof {
             if good {
                 assert(words_value(tmp@.take(sz as int))==a*(pow2((-w) as nat) as int));
@@ -2108,7 +2122,7 @@ fn reference80_cells<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize,
             r.2.unwrap().1==residual_cell(x%y,y,sticky)
       })
 {
-    let floor=ratio_floor_words(n,nn,d,dn);
+    let floor=ratio_floor_words(n,nn,d,dn,&mut [0u64;N]);
     let e=floor.wrapping_add(scale);
     if e>ceiling {return (floor,e,None);}
     let ghost av=words_value(n@.take(nn as int));
@@ -2164,7 +2178,7 @@ fn reference80_cells<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize,
             assert(nb>0);
         }
     }
-    let (residual,q)=divide_small_words(&mut num,na,&den,nb);
+    let (residual,q)=divide_small_words(&mut num,na,&den,nb,&mut [0u64;N]);
     let mut twice=[0u64;N];
     proof {
         if good {
@@ -3198,7 +3212,7 @@ impl<const N: usize> Big<N> {
         width_words(&self.d, self.n)
     }
     fn ratio_floor(&self, b: &Self) -> i32 {
-        ratio_floor_words(&self.d, self.n, &b.d, b.n)
+        ratio_floor_words(&self.d, self.n, &b.d, b.n, &mut [0; N])
     }
     #[inline(never)]
     fn cmp(&self, b: &Self) -> i32 {
@@ -3217,7 +3231,7 @@ impl<const N: usize> Big<N> {
         self.n = subtract_and_trim(&mut self.d, &b.d, self.n).0;
     }
     fn div_small_quot(&mut self, b: &Self) -> u64 {
-        let (used, q) = divide_small_words(&mut self.d, self.n, &b.d, b.n);
+        let (used, q) = divide_small_words(&mut self.d, self.n, &b.d, b.n, &mut [0; N]);
         self.n = used;
         q
     }

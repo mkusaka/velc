@@ -5,7 +5,7 @@ d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-strtod/src/. "$d/"
 for fun in ratio_floor_words reference80_cells;do
     if [[ $fun == ratio_floor_words ]];then
-        sed 's/let below=compare_words(n,nn,\&tmp,sz)<0;/let below=compare_words(n,nn,\&tmp,sz)<=0;/' crates/velc-strtod/src/lib.rs >"$d/lib.rs"
+        sed 's/let below=compare_words(n,nn,tmp,sz)<0;/let below=compare_words(n,nn,tmp,sz)<=0;/' crates/velc-strtod/src/lib.rs >"$d/lib.rs"
     else
         sed 's/let shift=63-floor;/let shift=62-floor;/' crates/velc-strtod/src/lib.rs >"$d/lib.rs"
     fi
