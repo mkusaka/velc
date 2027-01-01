@@ -36,6 +36,9 @@ unwind while comparing timevals (53201347723); compare all four words
 individually at the same bound. Assembly checking refused the inotify
 fixture annotation's stale digest after isolating the instruction
 (53200670792, 53200678920). Its scope remains test builds only.
+The scalar timeval check and its wrong version passed their gate (53202048873).
+The gate self-test now models three existing x86-64 musl agreements instead
+of expecting every synthetic musl case to fail on both targets.
 
 Model only the existing instruction and uncancelled-thread boundaries;
 removing assembly from the Kani build does not establish anything about
@@ -43,4 +46,6 @@ instruction encoding or kernel behavior. `quad` checks Arm binary128,
 not the binary80 or assembly paths on x86-64. More expensive harnesses
 remain on demand when they would turn the bounded job into the longest
 check. A native harness and an assertion-level refusal are needed before
-adding a target to the list.
+adding a target to the list. The full inventory adds 217 complete and 48
+limited x86-64 results, with no AArch64 verdict changes. The nine native
+fallback or status checks with a narrower range stay limited.
