@@ -96,6 +96,7 @@ wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
+getsubopt
 pthread_equal thrd_equal
 pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_attr_getinheritsched
 pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
@@ -1151,7 +1152,7 @@ def check_result_slice_premises(right):
     ]
     wide_order = "wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l".split()
     for arch in ledger.ARCHES:
-        for names, wanted in ((wide_order, "I14 O2 U3"), (borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
+        for names, wanted in ((wide_order, "I14 O2 U3"), (borrowed + descriptors + attr_gets + ["getsubopt"], "I1 U3"), (attr_sets, "I1"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),
                               ("__freadable __fwritable __flbf".split(), "I29 U3"),
                               ("__fbufsize __fpending __freadahead".split(), "I31 U3"),

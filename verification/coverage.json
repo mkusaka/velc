@@ -9117,9 +9117,9 @@
       "misc::subopt::getsubopt",
       "c::stdlib::getsubopt"
     ],
-    "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
-    "trust": "The caller lends the string, pointer slots, table and key strings.",
-    "remaining": "Physical lifetime and separation of the caller's writable objects."
+    "property": "Replaces the first comma (if present) with zero, advances the cursor past it or to the existing terminator, preserves other bytes and returns the first matching key index or -1 for no representable match. The value slot receives the source pointer just after '=' for a value, otherwise null.",
+    "trust": "I1 for the live writable option string, separate cursor and output slots, and stable initialized key table and key strings through their terminators. U3 for view and permission erasure.",
+    "remaining": "None for pinned results with a representable matching key index or no matching key. Native tests observe errno; the contract is not an errno frame."
   },
   {
     "symbols": [
