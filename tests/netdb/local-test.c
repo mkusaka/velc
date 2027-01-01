@@ -72,6 +72,14 @@ int main(int argc,char **argv){
  assert_(!sandbox(),42);
  r("192.0.2.77","102",AF_INET,0,0,0);
  r("name.invalid","velc-srv",0,0,0,AI_NUMERICHOST|AI_NUMERICSERV);
+ const int numeric=AI_NUMERICHOST|AI_NUMERICSERV;
+ r("256.1.2.3","443",0,SOCK_STREAM,0,numeric);
+ r("name.invalid","443",0,SOCK_STREAM,0,numeric);
+ r("192.0.2.77","443",AF_INET6,0,0,numeric|AI_V4MAPPED|AI_CANONNAME);
+ r("192.0.2.77","443",AF_INET6,0,0,numeric);
+ r("fe80::1%1","443",AF_INET6,0,0,numeric);
+ r("fe80::1%4294967296","443",AF_INET6,0,0,numeric);
+ r(NULL,"443",AF_INET6,0,0,numeric|AI_PASSIVE);
  rev("192.0.2.77",102,NI_NUMERICHOST|NI_NUMERICSERV,64,32);
  assert_(!opens,43);
  r("first-alias","velc-srv",AF_INET,0,0,AI_CANONNAME);
