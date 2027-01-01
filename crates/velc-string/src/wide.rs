@@ -500,6 +500,7 @@ unsafe fn counted_window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma
     i
 }
 
+#[cfg(not(target_arch="x86_64"))]
 #[inline(always)]
 unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
     requires ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len()
@@ -628,6 +629,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
     true
 }
 
+#[cfg(not(target_arch="x86_64"))]
 #[inline(never)]
 fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
