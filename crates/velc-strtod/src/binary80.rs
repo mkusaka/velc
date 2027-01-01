@@ -826,11 +826,73 @@ fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
     convert_source80(bytes, strict)
 }
 
+// Keep the checked reduced-PC short-cell shortcut, including the ambient
+// native operations which give an exact integer an INEXACT flag in musl.
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+fn short_decimal80(
+    src: super::CompactSource<'_>,
+    strict: bool,
+) -> Option<(Result80, i32, usize, i32)> {
+    let size = src.decimal_len();
+    if size > 100 { return None; }
+    let reduced = reduced_x87_precision();
+    let (mut i, neg) = super::compact_decimal_head(&src);
+    if i < size && src.decimal_at(i) == b'0' && i + 1 < size && src.decimal_at(i+1) | 32 == b'x' {
+        return None;
+    }
+    let (mut word, mut kept, mut head, mut nz, mut frac) = (0u64, 0usize, 0u32, 0usize, 0i64);
+    let (mut point, mut got) = (false, false);
+    while i < size {
+        match src.decimal_at(i) {
+            c @ b'0'..=b'9' => {
+                got = true;
+                frac += i64::from(point);
+                let v = u32::from(c-b'0');
+                if kept != 0 || v != 0 {
+                    if kept < 19 { word = word * 10 + u64::from(v); }
+                    else if !reduced { return None; }
+                    if reduced {
+                        if kept < 9 { head = head * 10 + v; }
+                        if v != 0 { nz = kept+1; }
+                    }
+                    kept += 1;
+                }
+            }
+            b'.' if !point => point = true,
+            _ => break,
+        }
+        i += 1;
+    }
+    let (end, exp, ok) = super::compact_signed_exp(&src, i, strict);
+    if !got || !ok { return None; }
+    if kept == 0 { return Some((Result80::from_parts(0, 0, neg), 0, end, 0)); }
+    let scale = exp - frac;
+    if reduced && (-240..=240).contains(&scale)
+        && let Some(cell) = super::compact_shortcut(kept, nz, head, scale) {
+        let out = unsafe { __velc_dec80_short(cell.word, cell.factor, if neg { -1 } else { 1 }, cell.operation) };
+        return Some((out, 0, end, 0));
+    }
+    if kept > 19 || reduced && !(-315..=240).contains(&scale) { return None; }
+    let (q, tail, e) = crate::scaled::normal_cut80(word, scale)?;
+    let mut image = compact_dec_image(q, tail, e, neg);
+    if reduced {
+        let (high, middle, low) = radix_seed_cells(q);
+        image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
+    }
+    let (result, err, flags) = call_dec80_stage(&image, strict);
+    Some((result, err, end, flags))
+}
+
 pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
-    if bytes.len_units() <= 100
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some(result) = short_decimal80(bytes.compact_source(), strict) {
+        return result;
+    }
+    if !MUSL_COMPAT && bytes.len_units() <= 100
         && let Some(result) = convert80_compact(bytes, strict)
     {
         return result;
@@ -970,6 +1032,81 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
             if overflow { dpos > 8222 } else { dpos < -16573 },
             false,
         );
+    }
+    #[cfg(not(velc_fp_exact_ieee))]
+    if dpos >= -4952 {
+        let raw = bytes.section(a.first, a.last);
+        let (mant, tail, e) = crate::limbs::words::normalize80(
+            raw.len_units(), |i| raw.get_byte(i), dpos as i32, a.sticky, a.scan,
+        );
+    let staged_overflow = if e > EMAX {
+        if MUSL_COMPAT
+            && normal_overflow_stage(dpos, a.digits, a.end, a.sticky, e)
+            && masked_reduced_x87_precision()
+        {
+            true
+        } else {
+            return far(neg, true, mode, dpos > 8222, false);
+        }
+    } else {
+        false
+    };
+        if bytes.len_units() <= 100 && (-315..=240).contains(&a.scale) && reduced_x87_precision() {
+            let mut image = compact_dec_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
+            return call_dec80_stage(&image, a.scan);
+        }
+        if staged_overflow && mant < J {
+            return far(neg, true, mode, false, false);
+        }
+        if near_min_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let mut image = near_min_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                // The remainder must be taken after ambient-PC radix
+                // reconstruction, not from the pre-rounded integer.
+                if image.chop == 1 {
+                    __velc_dec80_near_min_split(&raw mut image);
+                }
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if floor_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = floor_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_floor_split(&raw mut image, &divisor);
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if deeper_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = deeper_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_deeper_split(&raw mut image, divisor);
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if staged_overflow
+            || (bounded_reduced_admitted(mant, tail, e, dpos, a.digits, a.sticky)
+                && reduced_x87_precision())
+        {
+            let mut image = compact_dec_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
+            return call_dec80_stage(&image, a.scan);
+        }
+        return native_dec_parts(mant, tail, e, neg, a.scan);
     }
     let scale = workspace::origin(dpos);
     let src = workspace::Source {

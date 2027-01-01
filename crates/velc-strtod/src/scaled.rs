@@ -469,3 +469,15 @@ fn is_ratio(x: u128, w: u128, q: i32) -> bool {
     let odd = |v: u128| v >> (v.trailing_zeros() & 127);
     wide(odd(x), odd(*fine)) == (odd(w), 0)
 }
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+pub(super) fn normal_cut80(word: u64, scale: i64) -> Option<(u64, u64, i32)> {
+    // Truncate at the halfway place, leaving actual rounding to x87.
+    let p = parts(u128::from(word), scale, 0, false, false,
+        Format { bits: 65, emin: -16446 }, 3)?;
+    if p.bits != 65 { return None; }
+    let q = (p.kept >> 1) as u64;
+    let tail = (p.kept as u64 & 1) * 2 + u64::from(p.inexact);
+    Some((q, tail, p.exponent))
+}
