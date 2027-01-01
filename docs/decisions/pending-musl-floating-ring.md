@@ -283,6 +283,14 @@ alternate layout (53160689418), wide decimal was 1.0295 times main
 700/2,048 direct samples to division and 533/2,048 to digit packing.
 Grouping safe halves near the cut (53161903274) brings wide decimal to
 0.7688 times main (0.7589–0.7752) with 8,852/8,868 B scanner savings.
+For radix `B = 10^9`, after `j` single halves (`0 <= j <= 9`), a cell
+with initial value `v` and preceding cell `u` becomes
+`floor(v / 2^j) + (B / 2^j)*(u mod 2^j)`. For `j < 9` the second
+term is even, so the next half extracts the next bit of `u` without
+changing the remainder of the old `v`; this gives the induction step.
+It also applies to the implicit zero after the last occupied cell. The
+near-cut guards keep the head present, exclude an earlier stop, and
+reserve space for the carries. This grouping changes no x87 operation.
 The default layout (53162289884) saves 8,875 B per scanner and 16 B in
 `strtod`; wide decimal is 0.7512 times main (0.7348–0.7650), and direct hex
 is 1.0031 (0.9924–1.0100; A/A 1.0000). The grouped draft repeats the raw
@@ -291,4 +299,8 @@ The pointwise carry/quotient and merge-frame contracts pass on x86-64
 (53162461198, 361 strtod and 126 scan checks). After the visibility fix
 (53161887860), alignment hit the solver limit (53162165689). Encapsulating
 the pointwise division law resolved that without changing the alignment
-obligations. These are provisional results, not a landing receipt.
+obligations. On the proof-only checkpoint, the Arm verifier initially
+needed explicit word-mask and quotient/remainder identities in `halve_step`
+(53163064351). The repaired checks pass on x86-64 (53164391603) and Arm
+(53164620131); the executed shift and multiplication are unchanged.
+These are provisional results, not a landing receipt.
