@@ -6,15 +6,16 @@ usage: proof_map.py            write docs/porting/proof-map.tsv and proof-summar
        proof_map.py --test     show that wrong inputs change the verdicts
 
 There are three questions, each with a verdict of its own. It says who gave the
-proof: `proven by Verus`, `checked completely by Kani`, or `by form`, which is
-no proof. Otherwise it is `checked within limits by Kani`, `partly` or `not proven`, with what is
-missing, or `not applicable`, with the reason.
+proof: `proven by Verus`, `proven on emitted bytes`, or `checked completely by Kani`.
+`By form` is not a proof. Otherwise it is `checked within limits by Kani`, `partly`
+or `not proven`, with what is missing, or `not applicable`, with the reason.
 
   safety       Everything that the function may call is code that Verus proves, or
                a trusted place whose judgement in the ledger names an assumption
                of docs/assumptions.md. Ordinary Rust is missing here even where it has
                no `unsafe`: nobody checks there what a contract asks for.
-  result       Verus proves a contract that states the whole result (WHOLE). Or Kani
+  result       Verus proves a contract that states the whole result (WHOLE), or an
+               independent decoded-entry check proves the native result. Or Kani
                compares the function with the statement of musl, on AArch64 only: completely, or
                within limits that the verdict names; bounded.py tells which. Its harnesses
                replace the instructions of assembly, and the functions that they stub.
@@ -68,7 +69,11 @@ ASSUMPTIONS = "docs/assumptions.md"
 COLUMNS = ("function", "arch", "unit", "safety", "result", "termination", "assumptions")
 PROVEN, COMPLETE, FORM = "proven by Verus", "checked completely by Kani", "by form"
 LIMITS, PARTLY, NOT, NONE = "checked within limits by Kani", "partly", "not proven", "not applicable"
-VERDICTS = (PROVEN, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
+NATIVE = "proven on emitted bytes"
+VERDICTS = (PROVEN, NATIVE, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
+# Only entries with a full emitted-route result and a checked measure in the
+# assembly gate. These independent proofs do not promote the Rust safety verdict.
+NATIVE_MEMORY = {"strlen", "memcmp", "memcpy", "memmove", "memset"}
 ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
 # Functions whose contract was read and found to state everything that C says of the
 # result. The script only checks that the function is verified and has an `ensures`.
@@ -876,6 +881,12 @@ class Everything:
                 ends = f"{FORM}, not by Verus" + (f"; by Verus only the loops of {named(measured)}" if measured else "")
             if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
                 ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
+        if symbol in NATIVE_MEMORY:
+            if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
+                raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
+            if "V3" not in used:
+                raise SystemExit(f"{symbol} on {arch}: native proof must disclose V3")
+            result, ends = NATIVE, NATIVE
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
     @staticmethod
@@ -941,7 +952,8 @@ def summary(rows):
              "Made by `verification/proof_map.py` from [the map](proof-map.tsv); do not edit.",
              "The script says at its start what the words mean.",
              "", f"There are {len(public())} names in the libraries of musl 1.2.6.", "",
-             "Only the first two columns are proofs. `By form` says that there is no loop, no circle of calls, no system call and no",
+             "Only the first three columns are proofs. The emitted-byte result and termination checks run in the assembly gate.",
+             "`By form` says that there is no loop, no circle of calls, no system call and no",
              "function of the program; it is about termination only.", "",
              f"`{CALLBACK_SCOPE}` marks reachable emitted indirect calls. Program-supplied callbacks (for example cookie readers,",
              "exit and atfork hooks, comparators, or signal handlers) can call any C function. What those functions do,",
@@ -1147,6 +1159,20 @@ def check_result_slice_premises(right):
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
+    for arch in ledger.ARCHES:
+        mask = "O4 U3 V1" if arch == "aarch64" else "U3 V2"
+        for name in "strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp".split():
+            expected = "I14 O2 O3 U3" if name == "strverscmp" else f"I14 I16 O2 O3 {mask}"
+            _, safety, result, _, assumptions = right.verdicts(name, arch)
+            if (safety, result, assumptions) != (PROVEN, PROVEN, expected):
+                raise SystemExit(f"--test: {name} on {arch} lacks its checked result or exact view premises")
+        for name in NATIVE_MEMORY:
+            need = {"V3", "I14", "I16"} if name == "strlen" else {"V3", "I15"}
+            if arch == "x86_64" and name in {"memcmp", "memcpy", "memmove"}:
+                need.add("I17")
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
     for name in "fdim fdimf fmin fminf fmax fmaxf".split():
         _, safety, result, _, assumptions = right.verdicts(name, "x86_64")
         if assumptions != "H1" or (kind(safety), kind(result)) != (PARTLY, PARTLY):

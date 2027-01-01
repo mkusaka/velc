@@ -261,42 +261,47 @@
     "remaining": "Built-in C and C.UTF-8 text only; no resolver lookup, host catalogs or DNS."
   },
   {
-    "symbols": [
-      "memcpy",
-      "memmove",
-      "bcopy",
-      "mempcpy"
-    ],
+    "symbols": ["memcpy", "memmove"],
     "classification": "checked-logic",
-    "anchors": [
-      "memory::transfer::move_bytes",
-      "memory::transfer::forward",
-      "memory::transfer::backward",
-      "memory::extra::byte_position"
-    ],
-    "property": "Snapshot and frame across direction-sensitive and grouped copies, offsets and return selection. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
-    "trust": "Valid ranges, disjointness except move/bcopy, mapping C memory to ghost cells, x86 block transfer and REP semantics. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Refine machine block contracts against a byte-level ISA model and a mutable C memory refinement."
+    "anchors": ["memory::transfer::move_bytes", "memory::transfer::forward", "memory::transfer::backward"],
+    "property": "The shipped entry returns the destination and copies the original source byte image to exactly the destination range. memcpy requires disjoint ranges; memmove permits overlap and equality. The emitted loops have finite measures.",
+    "trust": "I15 and V3 for stable ordinary byte ranges and the emitted proof; x86-64 also uses I17 for dispatch and the native DF-clear ABI. O4 is the Arm Rust placement hint. No ghost arguments cross these C entries.",
+    "remaining": "No promotion of the Rust pointer-safety or abstract provenance verdict. The result and termination are checked by the native memcpy/memmove assembly proofs."
   },
   {
-    "symbols": [
-      "memset",
-      "bzero",
-      "explicit_bzero"
-    ],
+    "symbols": ["bcopy", "mempcpy"],
     "classification": "checked-logic",
-    "anchors": [
-      "memory::fill::set_bytes"
-    ],
+    "anchors": ["memory::transfer::move_bytes", "memory::transfer::forward", "memory::transfer::backward", "memory::extra::byte_position"],
+    "property": "Checked snapshot/frame core and numeric offset/provenance of the materialized pointer.",
+    "trust": "Valid ranges, disjointness except bcopy, mapping C memory to ghost cells, machine block effects and compiler pointer lowering.",
+    "remaining": "Check the wrapper entry, forwarding and return against the native copy proof."
+  },
+  {
+    "symbols": ["memset"],
+    "classification": "checked-logic",
+    "anchors": ["memory::fill::set_bytes"],
+    "property": "The emitted entry writes the low eight bits to exactly the requested range and returns the destination. A zero length makes no store. The loop countdowns terminate.",
+    "trust": "I15 and V3 for ordinary writable memory, the native ABI including DF clear on x86-64, and the gated 64-byte DC ZVA operation on Arm. O4 is the Arm Rust placement hint.",
+    "remaining": "No promotion of Rust pointer safety. The emitted fill result and progress are checked by memset_arm.py and memset_x86.py."
+  },
+  {
+    "symbols": ["bzero", "explicit_bzero"],
+    "classification": "checked-logic",
+    "anchors": ["memory::fill::set_bytes"],
     "property": "Low-byte fill and surrounding frame; explicit wipe issues the barrier.",
     "trust": "Writable span, stores, byte representation, barrier effects and compiler lowering.",
-    "remaining": "Verify store and barrier refinement; prove no dead-store elimination for each supported compiler profile."
+    "remaining": "Verify wrapper forwarding and barrier refinement; prove no dead-store elimination for each supported compiler profile."
   },
   {
-    "symbols": [
-      "memcmp",
-      "bcmp"
-    ],
+    "symbols": ["memcmp"],
+    "classification": "checked-logic",
+    "anchors": ["memory::compare::compare_bytes", "memory::compare::difference", "memory::compare::scan64"],
+    "property": "The emitted entry returns zero for equal bytes or the first unequal unsigned-byte difference, without reading beyond either range. Each loop advances its cursor or switches to a narrower scan.",
+    "trust": "I15 and V3 for stable readable (possibly overlapping) ranges and the ABI; x86-64 dispatch uses I17. No assertion about initialization of indeterminate bytes.",
+    "remaining": "No promotion of Rust pointer safety or proof of the dispatch detector itself. The emitted routes and measures are checked by memcmp_arm.py and memcmp_x86.py."
+  },
+  {
+    "symbols": ["bcmp"],
     "classification": "checked-logic",
     "anchors": [
       "memory::compare::compare_bytes",
@@ -304,7 +309,7 @@
       "memory::compare::scan64",
       "memory::compare::decoded"
     ],
-    "property": "First unequal unsigned byte subtraction, with equality exactly zero under modeled observations. The actual four SSE2 mismatch quarters and two inverted AVX2 equality halves occupy their corresponding low-to-high bit positions. The verified 64-byte scan now derives its first differing byte or the all-equal sentinel from the observed lane bits; the two public C entries guarantee the signed [-255,255] result range and zero for zero length or identical pointers.",
+    "property": "First unequal unsigned byte subtraction, with equality exactly zero under modeled observations. The actual four SSE2 mismatch quarters and two inverted AVX2 equality halves occupy their corresponding low-to-high bit positions. The verified 64-byte scan derives its first differing byte or the all-equal sentinel from the observed lane bits; the bcmp wrapper uses the comparison core.",
     "trust": "Readable stable storage, raw SIMD and scalar loads/comparisons, the relationship between one hardware mismatch bit and the corresponding modeled byte equality, ISA dispatch/CPU support and the pinned compiler/vstd primitive contracts.",
     "remaining": "Raw machine observation and smaller scalar/16-byte offset adapters are not formally refined to a CPU semantics; the 64-byte trailing-zero-to-first-index control itself is now proved."
   },
@@ -402,10 +407,15 @@
     "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
   },
   {
-    "symbols": [
-      "strlen",
-      "strnlen"
-    ],
+    "symbols": ["strlen"],
+    "classification": "checked-logic",
+    "anchors": ["strings::strlen", "strings::verified_scan::length"],
+    "property": "The emitted entry returns the index of the first NUL; aligned probes advance by sixteen after a miss and must reach that byte under the terminated-input premise.",
+    "trust": "I14, I16 and V3 for stable bounded string data, page-local loads and native ISA semantics. The source proof also uses U3 and O2/O3 for erased caller loans and scalar observations.",
+    "remaining": "No promotion of Rust pointer safety. The native result and loop measure are checked by strlen_arm.py and strlen_x86.py."
+  },
+  {
+    "symbols": ["strnlen"],
     "classification": "checked-logic",
     "anchors": [
       "strings::verified_scan::length",
