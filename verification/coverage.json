@@ -6562,8 +6562,6 @@
   },
   {
     "symbols": [
-      "endutent",
-      "endutxent",
       "getutent",
       "getutid",
       "getutline",
@@ -6571,25 +6569,26 @@
       "getutxid",
       "getutxline",
       "pututline",
-      "pututxline",
-      "setutent",
-      "setutxent",
-      "updwtmp",
-      "updwtmpx"
+      "pututxline"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "accounts::utmp::endutxent",
-      "accounts::utmp::setutxent",
       "accounts::utmp::getutxent",
       "accounts::utmp::getutxid",
       "accounts::utmp::getutxline",
-      "accounts::utmp::pututxline",
-      "accounts::utmp::updwtmpx"
+      "accounts::utmp::pututxline"
     ],
-    "property": "The entries accept arbitrary pointers and return null where a record is expected.",
-    "trust": "The C ABI, weak aliases and unchanged errno are checked by native tests.",
-    "remaining": "No record storage or retrieval is implemented."
+    "property": "Return the null record pointer without reading or writing caller storage or errno, as in musl 1.2.6. The legacy weak entries name those same bodies.",
+    "trust": "Native C pointer ABI and independently checked ELF entry identity.",
+    "remaining": "None for the pinned musl result; no record store exists in this interface implementation."
+  },
+  {
+    "symbols": ["endutent", "endutxent", "setutent", "setutxent", "updwtmp", "updwtmpx"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::utmp::endutxent", "accounts::utmp::setutxent", "accounts::utmp::updwtmpx"],
+    "property": "The no-op bodies do not access their arguments.",
+    "trust": "The native C ABI and weak entries.",
+    "remaining": "No whole-effect contract for the no-op entries."
   },
   {
     "symbols": [

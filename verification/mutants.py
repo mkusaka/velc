@@ -123,6 +123,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
+      for name in ("getutxent", "getutxid", "getutxline", "pututxline")),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
@@ -2056,7 +2058,6 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
     ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
     ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
-    ("accounts", "utmp.rs", "getutxid", "ptr::null_mut()", "_record as *mut u8"),
     ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.

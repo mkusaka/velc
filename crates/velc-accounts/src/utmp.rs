@@ -19,7 +19,7 @@ pub extern "C" fn setutxent() {}
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getutxent")]
 pub extern "C" fn getutxent() -> (r: *mut u8)
-    ensures r.addr() == 0,
+    ensures r == ptr::null_mut::<u8>(),
 {
     ptr::null_mut()
 }
@@ -28,7 +28,7 @@ pub extern "C" fn getutxent() -> (r: *mut u8)
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getutxid")]
 pub extern "C" fn getutxid(_record: *const u8) -> (r: *mut u8)
-    ensures r.addr() == 0,
+    ensures r == ptr::null_mut::<u8>(),
 {
     ptr::null_mut()
 }
@@ -37,7 +37,7 @@ pub extern "C" fn getutxid(_record: *const u8) -> (r: *mut u8)
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.getutxline")]
 pub extern "C" fn getutxline(_record: *const u8) -> (r: *mut u8)
-    ensures r.addr() == 0,
+    ensures r == ptr::null_mut::<u8>(),
 {
     ptr::null_mut()
 }
@@ -46,7 +46,7 @@ pub extern "C" fn getutxline(_record: *const u8) -> (r: *mut u8)
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.pututxline")]
 pub extern "C" fn pututxline(_record: *const u8) -> (r: *mut u8)
-    ensures r.addr() == 0,
+    ensures r == ptr::null_mut::<u8>(),
 {
     ptr::null_mut()
 }
