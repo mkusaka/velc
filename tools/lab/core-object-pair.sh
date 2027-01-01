@@ -4,8 +4,8 @@ set -euo pipefail
 base=${1:?expected a baseline commit SHA}
 [[ $# == 1 && $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
 case $(uname -sm) in
-    'Linux x86_64') source tools/env.sh ;;
-    'Linux aarch64') VERUS=$(realpath -- "${VERUS:?}") ;;
+    'Linux x86_64') source tools/env.sh; expected=(default.o sse2.o avx2.o) ;;
+    'Linux aarch64') VERUS=$(realpath -- "${VERUS:?}"); expected=(core.o) ;;
     *) echo 'needs native Linux' >&2; exit 2 ;;
 esac
 git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
@@ -40,6 +40,11 @@ compile() (
 )
 compile "$pair/base" "$pair/before"
 compile "$PWD" "$pair/after"
+for name in "${expected[@]}"; do
+    for side in before after; do
+        [[ -s $pair/$side/$name ]] || { echo "missing $side core object: $name" >&2; exit 1; }
+    done
+done
 for object in "$pair/after/"*.o; do
     name=${object##*/}
     cmp "$pair/before/$name" "$object"

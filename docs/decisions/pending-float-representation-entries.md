@@ -8,11 +8,17 @@ arguments; no pointer, validity range or aliasing precondition is needed.
 The wrappers now check the handoff to the existing integer proofs and the
 result as an encoding or classification. They keep the same C signatures.
 
-The only new proof premise, H1, is exact representation transport. The four
-inlined bodies use the existing Rust conversions; musl 1.2.6 uses the
-same binary encodings in its union and sign-bit operations. The proof is not
-a hardware or floating-environment proof. The trusted conversions are not
-proved by their callers' result contracts.
+The only new proof premise, H1, is exact scalar ABI transport, including
+NaN sign, quiet/signalling bit and payload (AArch64 `s`/`d`, x86-64 XMM/SSE,
+not x87). The four inlined bodies use the existing Rust conversions; musl
+1.2.6 uses the same encodings. The trusted conversions are not proved by
+their callers' contracts. Flags and traps are outside those contracts.
+
+The review found that the Arm `fabs` contracts overclaimed NaN sign
+clearing. With FEAT_AFP and FPCR.AH set, musl's scalar `FABS` can keep the
+input NaN unchanged. The Arm contracts allow that extra value case without
+claiming to know the mode; x86-64 and non-NaN Arm inputs still require a
+clear sign. This changes no executing code.
 
 The negative controls in `verification/mutants.py` change an operand or
 result of each public entry and require that entry's postcondition to fail.
@@ -30,10 +36,14 @@ the whole Arm core matches (53090783638), as do the x86-64 default, SSE2
 and AVX2 core objects (53090800152). The wrappers do not introduce an
 out-of-line cast. The Verus/rustc object checks passed on Arm (53090773917)
 and x86-64 (53090792605), as did the assembly checks (53091196765 and
-53091204887).
+53091204887). The review found that the pair job could accept lower-crate
+objects alone if a builder omitted the core. It now requires the named
+core files on both sides, before comparing any output.
 
-Each target refused all 166 core mutants, including the ten new entry
-postconditions (Arm 53091189042, x86-64 53090807802). Native callers pass
+Each target refused 166 invocations of 156 distinct edits, including ten
+new entry postconditions (Arm 53091189042, x86-64 53090807802). The ten
+new controls had been scheduled twice. They now run once each, and the
+runner rejects a duplicate row before selecting any subset. Native callers pass
 against musl (Arm ABI and math 53091468138, x86-64 math edges 53091213636).
 The x86-64 audit, owned DSO callers and PIE checks also pass (53091568076).
 

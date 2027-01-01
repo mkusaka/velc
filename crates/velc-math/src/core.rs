@@ -42,10 +42,12 @@ fn decode_binary32(x: u32) -> (r: f32)
 }
 
 // C passes these operands by value; every bit pattern is allowed.
+// Arm FABS may retain a NaN's sign with alternate handling (FPCR.AH).
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn fabs(x: f64) -> (r: f64)
-    ensures f64_to_bits(r) >> 63 == 0,
+    ensures f64_to_bits(r) >> 63 == 0 || (cfg!(target_arch = "aarch64") &&
+        f64_to_bits(x) % 9223372036854775808 > 0x7ff0_0000_0000_0000 && f64_to_bits(r) == f64_to_bits(x)),
         f64_to_bits(r) % 9223372036854775808 == f64_to_bits(x) % 9223372036854775808,
 {
     decode_binary64(abs64(encode_binary64(x)))
@@ -91,7 +93,8 @@ pub extern "C" fn __fpclassify(x: f64) -> (r: i32)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn fabsf(x: f32) -> (r: f32)
-    ensures f32_to_bits(r) >> 31 == 0,
+    ensures f32_to_bits(r) >> 31 == 0 || (cfg!(target_arch = "aarch64") &&
+        f32_to_bits(x) % 2147483648 > 0x7f80_0000 && f32_to_bits(r) == f32_to_bits(x)),
         f32_to_bits(r) % 2147483648 == f32_to_bits(x) % 2147483648,
 {
     decode_binary32(abs32(encode_binary32(x)))

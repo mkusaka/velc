@@ -3917,6 +3917,8 @@ def asked(units, rows):
         unit, _, name, *_ = row
         return {unit, f"{unit}:{name.partition('/')[0]}"} if name else {unit}
 
+    if duplicate := next((r for r, count in collections.Counter(rows).items() if count > 1), None):
+        raise SystemExit(f"duplicate wrong version: {duplicate!r}")
     requested = set(units)
     seen, selected = set(), []
     for row in rows:
@@ -3962,6 +3964,15 @@ def test():
         if got != want:
             bad += 1
             print(f"wrong: {units}: {got}")
+    asked((), ROWS)
+    try:
+        asked(("two",), [*rows, rows[0]])
+    except SystemExit as error:
+        if not str(error).startswith("duplicate wrong version:"):
+            raise
+    else:
+        raise SystemExit("duplicate wrong version was accepted")
+
     def functions(rows):
         return {r[:3] for r in rows if r[2] not in (None, "const")}
 
