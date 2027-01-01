@@ -1,9 +1,33 @@
 //! Scalar IEEE representation transport (H1), shared by the C entries.
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
+#[cfg(verus_keep_ghost)]
+use vstd::float::FloatBitsProperties;
 use vstd::prelude::*;
 
 verus! {
+
+#[inline(always)]
+pub proof fn ieee_fields64(x: f64)
+    ensures x.to_bits_abs_spec() as int == f64_to_bits(x) as int % 0x8000_0000_0000_0000int,
+        x.is_sign_negative_spec() == (f64_to_bits(x) >> 63 != 0),
+{
+    let b = f64_to_bits(x);
+    assert(b % 0x8000_0000_0000_0000u64 ==
+        if b >= 0x8000_0000_0000_0000u64 { (b - 0x8000_0000_0000_0000u64) as u64 } else { b }) by(bit_vector);
+    assert((b >> 63 != 0) == (b >= 0x8000_0000_0000_0000u64)) by(bit_vector);
+}
+
+#[inline(always)]
+pub proof fn ieee_fields32(x: f32)
+    ensures x.to_bits_abs_spec() as int == f32_to_bits(x) as int % 0x8000_0000int,
+        x.is_sign_negative_spec() == (f32_to_bits(x) >> 31 != 0),
+{
+    let b = f32_to_bits(x);
+    assert(b % 0x8000_0000u32 ==
+        if b >= 0x8000_0000u32 { (b - 0x8000_0000u32) as u32 } else { b }) by(bit_vector);
+    assert((b >> 31 != 0) == (b >= 0x8000_0000u32)) by(bit_vector);
+}
 
 #[inline(always)]
 pub fn encode_binary64(x: f64) -> (r: u64)

@@ -89,12 +89,12 @@ FLOAT_ENTRIES = [
         ("copysign", "encode_binary64(x), encode_binary64(y)", "encode_binary64(y), encode_binary64(x)"),
         ("__signbit", "sign64(encode_binary64(x))", "sign64(encode_binary64(x) ^ (1u64 << 63))"),
         ("finite", "finite64(encode_binary64(x))", "finite64(encode_binary64(x) & !(1u64 << 52))"),
-        ("__fpclassify", "classify64(encode_binary64(x))", "finite64(encode_binary64(x))"),
+        ("__fpclassify", "classify64(encode_binary64(x))", "classify64(encode_binary64(x) & !(1u64 << 52))"),
         ("fabsf", "abs32(encode_binary32(x))", "encode_binary32(x)"),
         ("copysignf", "encode_binary32(x), encode_binary32(y)", "encode_binary32(y), encode_binary32(x)"),
         ("__signbitf", "sign32(encode_binary32(x))", "sign32(encode_binary32(x) ^ (1u32 << 31))"),
         ("finitef", "finite32(encode_binary32(x))", "finite32(encode_binary32(x) & !(1u32 << 23))"),
-        ("__fpclassifyf", "classify32(encode_binary32(x))", "finite32(encode_binary32(x))"),
+        ("__fpclassifyf", "classify32(encode_binary32(x))", "classify32(encode_binary32(x) & !(1u32 << 23))"),
     )
 ]
 X86_DECOMP = [
@@ -123,6 +123,10 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("velc-math", "complex.rs", f"c{part}{suffix}", f"    a.{field}\n", f"    a.{wrong}\n")
+      for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
+    *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
+      for name in ("getutxent", "getutxid", "getutxline", "pututxline")),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
@@ -159,8 +163,8 @@ POST_ONLY = [
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
-    ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
-    ("velc-math", "complex.rs", "cprojf", "re: decode_binary32(x), im: decode_binary32(y)", "re: decode_binary32(y), im: decode_binary32(x)"),
+    ("velc-math", "complex.rs", "cproj", "project64(encode_binary64(a.re), encode_binary64(a.im))", "project64(encode_binary64(a.im), encode_binary64(a.re))"),
+    ("velc-math", "complex.rs", "cprojf", "project32(encode_binary32(a.re), encode_binary32(a.im))", "project32(encode_binary32(a.im), encode_binary32(a.re))"),
     *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a")
       for name in ("conj", "conjf", "cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
@@ -2056,7 +2060,6 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
     ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
     ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
-    ("accounts", "utmp.rs", "getutxid", "ptr::null_mut()", "_record as *mut u8"),
     ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
@@ -2131,10 +2134,6 @@ ROWS = [
     ("makeshim", "standalone.rs", "ctermid", "if out.addr() == 0", "if out.addr() != 0"),
     ("makeshim", "standalone.rs", "ctermid", "Tracked(slot.tracked_borrow_mut()), ctermid_bytes()", "Tracked(slot.tracked_borrow_mut()), [0; 9]"),
     ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),
-    ("velc-math", "complex.rs", "crealf", "    a.re\n", "    a.im\n"),
-    ("velc-math", "complex.rs", "creal", "    a.re\n", "    a.im\n"),
-    ("velc-math", "complex.rs", "cimagf", "    a.im\n", "    a.re\n"),
-    ("velc-math", "complex.rs", "cimag", "    a.im\n", "    a.re\n"),
     ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),

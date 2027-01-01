@@ -2909,9 +2909,9 @@
     "anchors": [
       "math::bits::sign_copy64"
     ],
-    "property": "Bit-level binary64 sign substitution preserving payload.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "copysign returns the IEEE magnitude and all payload bits of its first binary64 argument with the sign of its second.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2945,9 +2945,9 @@
     "anchors": [
       "math::bits::classify64"
     ],
-    "property": "Bit-level binary64 zero, subnormal, normal, infinity and NaN classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__fpclassify returns the pinned C category for every binary64 encoding: zero, subnormal, normal, infinity or NaN.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2969,9 +2969,9 @@
     "anchors": [
       "math::bits::sign_copy32"
     ],
-    "property": "Bit-level binary32 sign substitution preserving payload.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "copysignf returns the IEEE magnitude and all payload bits of its first binary32 argument with the sign of its second.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -3005,9 +3005,9 @@
     "anchors": [
       "math::bits::classify32"
     ],
-    "property": "Bit-level binary32 zero, subnormal, normal, infinity and NaN classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__fpclassifyf returns the pinned C category for every binary32 encoding: zero, subnormal, normal, infinity or NaN.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -6486,8 +6486,6 @@
   },
   {
     "symbols": [
-      "endutent",
-      "endutxent",
       "getutent",
       "getutid",
       "getutline",
@@ -6495,25 +6493,26 @@
       "getutxid",
       "getutxline",
       "pututline",
-      "pututxline",
-      "setutent",
-      "setutxent",
-      "updwtmp",
-      "updwtmpx"
+      "pututxline"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "accounts::utmp::endutxent",
-      "accounts::utmp::setutxent",
       "accounts::utmp::getutxent",
       "accounts::utmp::getutxid",
       "accounts::utmp::getutxline",
-      "accounts::utmp::pututxline",
-      "accounts::utmp::updwtmpx"
+      "accounts::utmp::pututxline"
     ],
-    "property": "The entries accept arbitrary pointers and return null where a record is expected.",
-    "trust": "The C ABI, weak aliases and unchanged errno are checked by native tests.",
-    "remaining": "No record storage or retrieval is implemented."
+    "property": "Return the null record pointer without reading or writing caller storage or errno, as in musl 1.2.6. The legacy weak entries name those same bodies.",
+    "trust": "Native C pointer ABI and independently checked ELF entry identity.",
+    "remaining": "None for the pinned musl result; no record store exists in this interface implementation."
+  },
+  {
+    "symbols": ["endutent", "endutxent", "setutent", "setutxent", "updwtmp", "updwtmpx"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::utmp::endutxent", "accounts::utmp::setutxent", "accounts::utmp::updwtmpx"],
+    "property": "The no-op bodies do not access their arguments.",
+    "trust": "The native C ABI and weak entries.",
+    "remaining": "No whole-effect contract for the no-op entries."
   },
   {
     "symbols": [
@@ -9352,20 +9351,27 @@
   {
     "symbols": [
       "cproj",
-      "cprojf",
+      "cprojf"
+    ],
+    "classification": "checked-logic",
+    "anchors": ["velc_math::complex::project32", "velc_math::complex::project64", "c::complex::cproj", "c::complex::cprojf"],
+    "property": "An infinite component selects positive real infinity and imaginary zero with the input imaginary sign. Otherwise both component encodings are unchanged.",
+    "trust": "H1 and the native complex C ABI in the binary32 and binary64 widths.",
+    "remaining": "None for the C result on the supported targets."
+  },
+  {
+    "symbols": [
       "cprojl",
       "conj",
       "conjf"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "velc_math::complex::project32",
-      "velc_math::complex::project64",
       "velc_math::complex::project80",
       "velc_math::complex::flip32",
       "velc_math::complex::flip64"
     ],
-    "property": "Proved canonical infinity detection, real non-projection passthrough, projected imaginary zero sign and only-sign conjugation in SSE widths.",
+    "property": "Proved binary80 infinity selection and the sign-only conjugation of the binary32 and binary64 paths, including their target-specific NaN cases.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
     "remaining": "Mechanize ST0/ST1 transport and status semantics."
   },
@@ -9383,9 +9389,9 @@
       "c::complex::cimag",
       "c::complex::cimagf"
     ],
-    "property": "Each entry returns the exact real or imaginary field, including signed zeros and NaN payloads.",
-    "trust": "Native C complex argument and scalar result transport.",
-    "remaining": "Mechanize SysV and AAPCS64 register transport."
+    "property": "Each entry returns its specified real or imaginary component bit for bit, including signed zeros and NaN payloads.",
+    "trust": "The complex-to-scalar C ABI transport on both CPUs, checked by the native complex fixture.",
+    "remaining": "None for the C result under the supported native ABIs."
   },
   {
     "symbols": [
