@@ -8,13 +8,11 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <float.h>
-#include "../strtod/hex-once.h"
 _Static_assert(LDBL_MANT_DIG==64 && LDBL_MAX_EXP==16384 && sizeof(long double)==16,"binary80 x86_64 system V required");
 struct Result { uint32_t id;uint8_t mode,which; uint16_t se; uint64_t mant;int32_t used,err,flags,reserved; };
 _Static_assert(sizeof(struct Result)==32,"wire size");
 static locale_t utf;
 static long double in_utf(const char *s,char **end) { return strtold_l(s,end,utf); }
-HEX_ONCE_ONE(long double, in_utf, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG)
 static int emit(const char *s,uint32_t id) {
     static const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
     struct Result r[8];
@@ -22,7 +20,7 @@ static int emit(const char *s,uint32_t id) {
         if(fesetround(modes[a]) || feclearexcept(FE_ALL_EXCEPT)) return 2;
         errno=91;
         char *end=0;
-        long double val=call ? once_in_utf(s,&end) : strtold(s,&end);
+        long double val=call ? in_utf(s,&end) : strtold(s,&end);
         uint64_t mant;
         uint16_t se;
         memcpy(&mant,&val,8);
