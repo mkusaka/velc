@@ -9318,20 +9318,20 @@
     "remaining": "None for the C result on the supported targets."
   },
   {
-    "symbols": [
-      "cprojl",
-      "conj",
-      "conjf"
-    ],
+    "symbols": ["cprojl"],
     "classification": "checked-logic",
-    "anchors": [
-      "velc_math::complex::project80",
-      "velc_math::complex::flip32",
-      "velc_math::complex::flip64"
-    ],
-    "property": "Proved binary80 infinity selection and the sign-only conjugation of the binary32 and binary64 paths, including their target-specific NaN cases.",
+    "anchors": ["velc_math::complex::project80"],
+    "property": "Checked binary80 infinity selection.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
     "remaining": "Mechanize ST0/ST1 transport and status semantics."
+  },
+  {
+    "symbols": ["conj", "conjf"],
+    "classification": "checked-logic",
+    "anchors": ["c::complex::conj", "c::complex::conjf", "velc_math::complex::conj", "velc_math::complex::conjf"],
+    "property": "Preserves every real-component bit and flips only the imaginary sign bit on x86-64, including signed zeros and NaNs. The Arm contract also permits retaining a NaN sign under alternate handling.",
+    "trust": "H1 and the native binary32/binary64 complex C ABI. No floating-point exception or status promise.",
+    "remaining": "None for the x86-64 C value. Arm keeps its existing Kani result; the checked relation does not select the FPCR.AH path."
   },
   {
     "symbols": [

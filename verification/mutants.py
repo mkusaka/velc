@@ -124,6 +124,9 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("velc-math", "complex.rs", name, f"im: decode_binary{width}(flip{width}(encode_binary{width}(a.im)))", "im: a.im")
+      for name, width in (("conj", 64), ("conjf", 32))),
+    *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a") for name in ("conj", "conjf")),
     *(("netdb", "reference_empty.rs", name, "core::ptr::null_mut()", "core::ptr::null_mut::<u8>().with_addr(1)")
       for name in "gethostent getnetent getnetbyaddr getnetbyname getservent".split()),
     *(("stdio", "stdio_ext.rs", name, right, wrong) for name, right, wrong in (
@@ -215,12 +218,10 @@ POST_ONLY = [
     ("velc-os", "rng.rs", "srand", "store_seed(&STATE, initial(seed))", "store_seed(&STATE, 0)"),
     ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
-    ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
-    ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "cproj", "project64(encode_binary64(a.re), encode_binary64(a.im))", "project64(encode_binary64(a.im), encode_binary64(a.re))"),
     ("velc-math", "complex.rs", "cprojf", "project32(encode_binary32(a.re), encode_binary32(a.im))", "project32(encode_binary32(a.im), encode_binary32(a.re))"),
     *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a")
-      for name in ("conj", "conjf", "cproj", "cprojf")),
+      for name in ("cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
     ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),

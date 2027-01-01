@@ -112,6 +112,8 @@ towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l t
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
+# Arm conjugation permits the alternative FPCR.AH NaN routing; retain its Kani result.
+WHOLE_X86 = {"conj", "conjf"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -835,9 +837,9 @@ class Everything:
             (p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == owner), "")
         checked = self.harness_kinds(unit)
         by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
-        if symbol in self.whole:
+        if symbol in self.whole or arch == "x86_64" and symbol in WHOLE_X86:
             if not stated:
-                raise SystemExit(f"{symbol}: WHOLE names it, but it is not verified with an `ensures`")
+                raise SystemExit(f"{symbol}: whole-result inventory names it without a verified `ensures`")
             result = self.verdict(lacks, True)
         elif by_kani and arch != "aarch64":
             result = f"{PARTLY}: Kani compares it with musl for AArch64 only"
