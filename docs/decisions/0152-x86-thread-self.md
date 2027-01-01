@@ -1,6 +1,6 @@
-# Verify the x86-64 current-thread accessor, not the cleanup stack
+# 0152: Verify the x86-64 current-thread accessor, not the cleanup stack
 
-**2027-01-01 · Adopted for the two identity aliases**
+**2027-01-01 · Adopted**
 
 `pthread_self` and `thrd_current` remain aliases of `__velc_self`. Verify
 that this entry returns a nonzero aligned address under E13. The only new
