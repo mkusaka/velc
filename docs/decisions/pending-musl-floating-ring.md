@@ -249,3 +249,46 @@ saturated postcondition (53156178983), or the missing multiplication bound
 (53156378984). This does not verify that a public caller supplies that
 projection or that subsequent binary scaling and clipping give the promised
 cut.
+
+**Wired trial on main 430d69ec.** Main reports `partly` for safety,
+results and termination of the long-double text and scanf entries. The
+reason for the narrow text result verdict includes the actual compact
+path's exact quotient and half-cell; merely retaining dead proof functions
+would not carry that property. A wired trial uses the occupied ring from
+text and the scanner's existing initialized buffer without another fill.
+Verification 53160990751 checks the new one-word lexical projection,
+exact binary value preservation up to a replacement of a low cell, the
+retained-cell cut, and the quarter comparison when the suffix is in its
+assumed half-cell domain. It does not establish that domain after every
+reachable merge or verify the 65-bit scaled kernel's exact cut contract.
+
+The missing ring relation is equality of the terminal three cells,
+exponent and occupied-tail class to the literal musl surrogate recurrence
+on the same admitted digit stream, including after a noncanonical OR.
+A candidate premise `FP80-RING-CUT` could name exactly that equality on
+full-ring paths; it would make no statement about the exact untruncated
+number, the lexer, memory safety, termination, or x87 arithmetic. The
+native differential matrix checks its observable consequences (including
+M110 and traps), not the tuple equality for every input. This premise is
+not admitted. In particular it would not by itself preserve the old
+compact-path result theorem for the new scaled fast front.
+
+On the wired draft, 53159082031 repeats the full musl matrix and guarded
+stack result; 53161003503 passes the text, scanner and reduced-PC suites.
+The Cargo test command passes in 53161383837; the general negative job
+refuses the unreviewed sources at its review-pin preflight. The native Arm
+object comparison (53161302612) and proofs (53161288504) pass. In the first
+alternate layout (53160689418), wide decimal was 1.0295 times main
+(IQR 1.0132–1.0459; A/A 1.0027). The profile (53161138797) attributes
+700/2,048 direct samples to division and 533/2,048 to digit packing.
+Grouping safe halves near the cut (53161903274) brings wide decimal to
+0.7688 times main (0.7589–0.7752) with 8,852/8,868 B scanner savings.
+The default layout (53162289884) saves 8,875 B per scanner and 16 B in
+`strtod`; wide decimal is 0.7512 times main (0.7348–0.7650), and direct hex
+is 1.0031 (0.9924–1.0100; A/A 1.0000). The grouped draft repeats the raw
+56,168 records, 2,880 range/trap outcomes and M110 cases (53162303274).
+The pointwise carry/quotient and merge-frame contracts pass on x86-64
+(53162461198, 361 strtod and 126 scan checks). After the visibility fix
+(53161887860), alignment hit the solver limit (53162165689). Encapsulating
+the pointwise division law resolved that without changing the alignment
+obligations. These are provisional results, not a landing receipt.
