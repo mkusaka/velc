@@ -310,7 +310,7 @@ crates/velc-scan/src/lib.rs:Reader::refill	common	8243fcf3f94c	scan/scan_stream
 crates/velc-scan/src/lib.rs:errno	common	973229154d64	scan/scan_errno	
 crates/velc-scan/src/lib.rs:promised	common	660eb440abb4		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-scan/src/real.rs:Paper::room	common	cfe275bab052	scan/scanned_reals	
-crates/velc-scan/src/real.rs:joined	common	a00df3c901be	scan/scanned_reals	
+crates/velc-scan/src/real.rs:joined	common	24756b1907d0	scan/scanned_reals	
 crates/velc-scan/src/real.rs:long_double	common	6f3f52db782b	scan/scanned_reals	
 crates/velc-scan/src/real.rs:narrower	common	5a5833a37ece	scan/scanned_reals	
 crates/velc-scan/src/text.rs:array	common	1f5d5593bdf3		ghost: it returns only the permission that stands for the promise of the caller; no value to compare

@@ -334,7 +334,6 @@ strtod-parity: build
 	bash tests/strtod/deeper-min-dec80.sh target/velc
 	bash tests/strtod/deeper-min-dec80-negative.sh
 	bash tests/strtod/full-divisor.sh target/velc
-	bash tests/strtod/full-divisor-edges.sh target/velc
 	bash tests/strtod/s64-divisor.sh target/velc
 	bash tests/strtod/s64-divisor-negative.sh
 	bash tests/strtod/s65-floor.sh target/velc

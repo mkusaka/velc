@@ -17,11 +17,10 @@ static const char *marked[] = {
     "1e-240|!", "1e-241|!", "1e240|!", "1e241|!", "0X1.4p2|!",
     HEX_HEAD "1p0|!", HEX_HEAD "01p0|!", HEX_HEAD "001p0|!",
     "-infinity|!", "nan(payload)|!", "0|x.p2", "0x1|p-",
-    /* Exact and inexact quotients across the 32-bit divisor limit: 5^13 fits, 5^14 does not. */
+    /* Nearby exact and inexact values with different fractional widths. */
     "3.14159265|!", "-3.14159265|!", "3.1250000000000|!", "-3.1250000000000|!",
     "3.1250000000001|!", "-3.1250000000001|!", "3.12500000000001|!", "-3.12500000000001|!",
-    /* The e-241 inputs use the compact plan (scales -249, -250, -251).
-       The e241 inputs use the workspace (scale 241). */
+    /* Both exponent signs outside the short certificate's range. */
     "12.34567891e-241|!", "12.345678912e-241|!", "12.3456789123e-241|!",
     "12345678e241|!", "123456789e241|!", "1234567891e241|!",
     /* A shared 17-digit prefix, with opposite discarded tails. */
