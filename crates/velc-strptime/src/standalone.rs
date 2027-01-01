@@ -130,19 +130,28 @@ fn read_range(s:&[u8],at:usize,lo:i32,len:i32,adj:i32)->(out:Option<(i32,bool,us
          written==if yes{digits-adj}else{digits}
       }
 {
-    let c=match s.get(at){Some(x)=>*x,None=>0};
-    if !decimal(c){return None;}
-    let (raw,end,_over)=lane(s,at,range_width(lo,len));
-    assert(end>at);
-    proof{
-        reveal_with_fuel(numeric_value,4);
-        assert(dec(s@[end-1]));
-        if end-at>=2 {assert(dec(s@[end-2]));}
-        if end-at>=3 {assert(dec(s@[end-3]));}
-        assert(0<=numeric_value(s@,at as int,end as int)<=999);
-        assert(!_over);
+    let width=range_width(lo,len);
+    let mut end=at;
+    let mut raw=0;
+    while end<s.len() && end-at<width
+        invariant at<=end<=s@.len(),end-at<=width<=3,
+            forall|j:int|at<=j<end ==> dec(#[trigger] s@[j]),
+            raw==numeric_value(s@,at as int,end as int),0<=raw<=999,
+            end==at ==> raw==0,end==at+1 ==> raw<=9,end==at+2 ==> raw<=99,
+        decreases width-(end-at)
+    {
+        let c=s[end];
+        if !decimal(c){break;}
+        assert(numeric_value(s@,at as int,end+1)==raw*10+c-48);
+        raw=raw*10+(c-48) as i32;
+        end+=1;
     }
-    let (v,yes)=range_value(raw as i32,lo,len,adj);
+    if end==at {
+        assert(at<s@.len() ==> !dec(s@[at as int]));
+        return None;
+    }
+    assert(dec(s@[at as int]));
+    let (v,yes)=range_value(raw,lo,len,adj);
     Some((v,yes,end))
 }
 #[inline(always)]
