@@ -8,10 +8,10 @@ or beside busy processes more ending threads waited for the thread list, and a t
 with values took the lock of the keys once for each value.
 
 ## What was measured
-Detached threads start while two others create and delete keys, for 2.5 seconds or
-until the stop threshold of 3000 threads is reached. On 1, 2 and 4 processors, alone
-and beside busy processes, there are five runs of each case. The table has the median
-of the most threads at one time (x86-64: run 53014115872, AArch64: run 53015737282).
+Detached threads start while two others create and delete keys, for 2.5 seconds,
+or until 20000 were started or the stop threshold of 3000 at one time is reached. On
+1, 2 and 4 processors, alone and beside busy processes, there are five runs of each
+case. The table has the median of the most threads at one time (x86-64: run 53014115872, AArch64: run 53015737282).
 
 | values, processors, busy | x86-64 musl | before | now | AArch64 musl | before | now |
 |---|---|---|---|---|---|---|

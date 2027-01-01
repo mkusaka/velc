@@ -14,11 +14,11 @@ def round_result(side, lines):
     found = [line for line in lines if line == ROUND_OK or line in ROUND_SKIP]
     if len(found) != 1:
         print(f"{side} keys: expected one round result, got {found}")
-        return False
+        return None
     if found[0] in ROUND_SKIP:
         print(f"not run keys ({side}): {found[0]}")
     lines.remove(found[0])
-    return True
+    return found[0]
 
 
 def main():
@@ -72,9 +72,12 @@ def main():
                 if rc:
                     print(f"{name} {side} failed ({rc}):\n" + "\n".join(lines))
         if name == "keys":
-            # A skip is specific to this subcase; still compare the other output.
-            bad += not round_result("musl", musl)
-            bad += not round_result("velc", velc)
+            # A skip is specific to this subcase; still compare the other output. Tracing
+            # that the host refuses is refused to both sides, for the same reason.
+            rounds = round_result("musl", musl), round_result("velc", velc)
+            if None in rounds or rounds[0] != rounds[1]:
+                bad += 1
+                print(f"different round of keys: musl {rounds[0]}, velc {rounds[1]}")
         for i in range(max(len(musl), len(velc))):
             a, b = (x[i] if i < len(x) else "<missing>" for x in (musl, velc))
             if a != b:
