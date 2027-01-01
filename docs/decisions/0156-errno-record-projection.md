@@ -24,8 +24,10 @@ record and checks separate threads and the C entry.
 **Checked.** Both CPUs proved the address and refused an offset of 48 at the
 `Thread` layout assertion (53179806106, 53180211107); the bounded model of
 the registers refused a wrong operand and a wrong register model
-(53189017370). Each CPU passed 1,000 `own_errno_word` cases and noticed
-all three wrong versions (53189008660). Ten names per CPU gain a safety
+(53189017370). Each CPU passed 1,000 `own_errno_word` cases: AArch64 in
+53189008660, where all three wrong versions were noticed, one of them the
+subtraction that only AArch64 has; x86-64 in 53180215312, with its two
+wrong versions noticed on an earlier slice (53164575165). Ten names per CPU gain a safety
 verdict; no result or termination verdict changed.
 
 **What the first form cost.** It replaced the wrapping subtraction by
@@ -35,8 +37,8 @@ compiler folded it differently in eight AArch64 functions:
 `__velc_after_fork` grew by one and `create` by two. Earlier comparisons
 looked only at chosen units against a later base and missed it. With E16
 all 112 AArch64 objects and 13 packaged files are equal to `ce529cd2`
-byte for byte, and so are 222 paths in each of four x86-64 profiles
-(53186982609).
+byte for byte (53188388861), and so are 222 paths in each of four x86-64
+profiles (53186982609).
 
 **Refused.** `Extent::element` was not taken here: the verifier has no
 specification for `ptr::add` (53160924970), and `with_addr` changed the
