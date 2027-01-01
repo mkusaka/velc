@@ -335,13 +335,23 @@ done
 cp -R crates/velc-wctype/src "$temp/wctype-gap"
 sed -i 's/0x0000800, 0x0000901,/0x0000a00, 0x0000901,/' "$temp/wctype-gap/table.rs"
 ! cmp -s "$temp/wctype-gap/table.rs" crates/velc-wctype/src/table.rs
-if verus --output-json --compile --crate-name velc_wctype --crate-type lib --edition 2024 \
+# compute_only rejects in Verus's evaluator, before the SMT receipt stage.
+status=0
+"$real_verus" --output-json --compile --crate-name velc_wctype --crate-type lib --edition 2024 \
    -Cpanic=abort --emit=obj -o "$temp/wctype-gap.o" "$temp/wctype-gap/standalone.rs" \
-   >"$temp/wctype-gap.json" 2>"$temp/wctype-gap.log"; then exit 1; fi
+   >"$temp/wctype-gap.json" 2>"$temp/wctype-gap.log" || status=$?
+test "$status" -eq 1
 test ! -e "$temp/wctype-gap.o"
-test -s "$temp/receipts/wctype-gap.json"
-grep -Fxq 'error: expression simplifies to false' "$temp/wctype-gap.log"
-grep -Fq 'assert(valid_chunk(' "$temp/wctype-gap.log"
+python3 - "$temp/wctype-gap.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    assert json.load(f)["verification-results"]["success"] is False
+PY
+if ! grep -Fxq 'error: expression simplifies to false' "$temp/wctype-gap.log" ||
+   ! grep -Fq 'assert(valid_chunk(' "$temp/wctype-gap.log"; then
+    head -30 "$temp/wctype-gap.log" >&2
+    exit 1
+fi
 echo 'PASS wide table partition: invalid packed interval rejected by its proof; no emitted object'
 
 # A reused property slot can leave the partition valid but change a class.

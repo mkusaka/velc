@@ -55,4 +55,7 @@ stale controls for the removed raw table and packing loop. Keep both
 independent checks: corrupt a packed interval and require its Verus
 certificate to fail without an object; corrupt a valid property index and
 require regeneration from the pinned musl oracle to reject the table.
-The release evidence checker requires both controls.
+The release evidence checker requires both controls. The `compute_only`
+rejection occurs before SMT and does not qualify for an SMT receipt
+(53149839703). It has its own exact compiler status and diagnostic checks;
+the existing SMT receipt gate is unchanged.
