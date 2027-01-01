@@ -124,6 +124,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 POST_ONLY = [
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
       for name in "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper".split()),
+    ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)"),
+    ("intparse", "standalone.rs", "a64l", "\n    w as i32 as i64\n", "\n    w as i64\n"),
     ("velc-bytes", "wmem.rs", "wmemchr", "source.addr() + i * 4", "source.addr() + i * 0"),
     ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(b, a, n, Tracked(words))"),
     ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
@@ -2079,7 +2081,6 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(next))).prev = prev;", "tracked_borrow_mut(next))).prev = item;"),
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
-    ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
     ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),

@@ -10458,9 +10458,9 @@
       "intparse::a64_digit",
       "intparse::a64_join"
     ],
-    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit.",
-    "trust": "The caller lends six digits, or a shorter digit prefix and its first non-digit. Signed C long transport is trusted.",
-    "remaining": "Mechanize the C input boundary and the signed long transport."
+    "property": "Decodes the musl alphabet least-significant digit first, stopping at six digits or the first non-digit. The sixth contributes only its low two bits; the signed 32-bit value is sign-extended to LP64 long.",
+    "trust": "I1 readable digits through the first non-digit when fewer than six, and U3 erasure of the prefix witness and read loan.",
+    "remaining": "None for the C result on the supported LP64 targets."
   },
   {
     "symbols": [
