@@ -500,6 +500,25 @@ unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracke
     i
 }
 
+proof fn word_segment(a:Seq<i32>,b:Seq<i32>,n:int,m:int,i:int)
+    requires 0<=i,i+m<=n,0<=n<=a.len(),0<=m<=b.len()
+    ensures segment(a,b,i,m)==super::verified_find::occurs(
+        super::verified_find::words(a,n),super::verified_find::words(b,m),i)
+{
+    let h=super::verified_find::words(a,n);
+    let v=super::verified_find::words(b,m);
+    if segment(a,b,i,m) {
+        assert forall|j:int|0<=j<m implies #[trigger] h[i+j]==#[trigger] v[j] by {
+            assert(a[i+j]==b[j]);
+        }
+    }
+    if super::verified_find::occurs(h,v,i) {
+        assert forall|j:int|0<=j<m implies #[trigger] a[i+j]==b[j] by {
+            assert(h[i+j]==v[j]);
+        }
+    }
+}
+
 #[inline(never)]
 fn resume_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
     Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
@@ -515,14 +534,14 @@ fn resume_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
     let ghost v=super::verified_find::words(b,m as int);
     proof{
         assert forall|i:int|0<=i<from implies !#[trigger] super::verified_find::occurs(h,v,i) by {
-            if super::verified_find::occurs(h,v,i) {assert(segment(a,b,i,m as int));}
+            if super::verified_find::occurs(h,v,i) {word_segment(a,b,n as int,m as int,i);}
         }
     }
     let (found,_)=super::verified_find::find_words(p,q,n,m,from,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
     proof{
         assert forall|i:int|0<=i && i+m<=n && #[trigger] segment(a,b,i,m as int)
-            implies super::verified_find::occurs(h,v,i) by {}
-        if let Some(j)=found {assert(segment(a,b,j as int,m as int));}
+            implies super::verified_find::occurs(h,v,i) by {word_segment(a,b,n as int,m as int,i);}
+        if let Some(j)=found {word_segment(a,b,n as int,m as int,j as int);}
     }
     found
 }

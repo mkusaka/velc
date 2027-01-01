@@ -92,6 +92,68 @@ fn word_plan(s:*const i32,m:usize,w:&Pivot,Tracked(mem):Tracked<&Extent<i32>>,Gh
     Counted{value:(w.p,true),pairs:Ghost(t as int)}
 }
 
+#[inline(always)]
+fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:usize,
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Counted<usize>)
+    requires ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),k<m<=b.len(),memo<=m,
+        section(words(a,n as int),words(b,m as int),pos as int,0,memo as int)
+    ensures k<=r.value<=m,section(words(a,n as int),words(b,m as int),pos as int,k as int,r.value as int),
+        r.value<m ==> words(a,n as int)[pos+r.value]!=words(b,m as int)[r.value as int],
+        0<=r.pairs@,r.pairs@==r.value-(if memo>k {memo as int}else{k as int})+(if r.value<m {1int}else{0int})
+{
+    let ghost h=words(a,n as int);
+    let ghost v=words(b,m as int);
+    let mut j=if memo>k {memo}else{k};
+    let ghost start=j as int;
+    while j<m
+        invariant ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),m<=b.len(),
+            h==words(a,n as int),v==words(b,m as int),k<=start<=j<=m,
+            start==(if memo>k {memo as int}else{k as int}),section(h,v,pos as int,k as int,j as int)
+        decreases m-j
+    {
+        let x=load(p,pos+j,Tracked(ma),Ghost(a));
+        let y=load(q,j,Tracked(mb),Ghost(b));
+        if x!=y {
+            proof{assert(h[pos+j]==x as int);assert(v[j as int]==y as int);}
+            return Counted{value:j,pairs:Ghost(j-start+1)};
+        }
+        proof{assert(section(h,v,pos as int,k as int,j+1));}
+        j+=1;
+    }
+    Counted{value:j,pairs:Ghost(j-start)}
+}
+
+#[inline(always)]
+fn word_left(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:usize,
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Counted<bool>)
+    requires ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),k<m<=b.len(),memo<=m,
+        section(words(a,n as int),words(b,m as int),pos as int,0,memo as int),
+        section(words(a,n as int),words(b,m as int),pos as int,k as int,m as int)
+    ensures r.value==occurs(words(a,n as int),words(b,m as int),pos as int),
+        0<=r.pairs@<=(if k>memo {k as int-memo}else{0int})
+{
+    let ghost h=words(a,n as int);
+    let ghost v=words(b,m as int);
+    let mut j=k;
+    while j>memo
+        invariant ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),m<=b.len(),
+            h==words(a,n as int),v==words(b,m as int),j<=k<m,j>=memo||j==k,
+            section(h,v,pos as int,j as int,m as int),section(h,v,pos as int,0,memo as int)
+        decreases j
+    {
+        j-=1;
+        let x=load(p,pos+j,Tracked(ma),Ghost(a));
+        let y=load(q,j,Tracked(mb),Ghost(b));
+        if x!=y {
+            proof{if occurs(h,v,pos as int) {assert(h[pos+j]==v[j as int]);}}
+            return Counted{value:false,pairs:Ghost(k as int-j)};
+        }
+        proof{assert(section(h,v,pos as int,j as int,m as int));}
+    }
+    proof{assert(section(h,v,pos as int,0,m as int));}
+    Counted{value:true,pairs:Ghost(k as int-j)}
+}
+
 /// The caller has already bounded both C strings and excluded earlier starts.
 #[inline(never)]
 pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
@@ -121,53 +183,35 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
         decreases n-pos
     {
         let ghost acc=work;
-        let start=if memo>w.k {memo}else{w.k};
-        let mut j=start;
-        while j<m
-            invariant ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),m<=b.len(),
-                h==words(a,n as int),v==words(b,m as int),w.k<=start<=j<=m,
-                section(h,v,pos as int,w.k as int,j as int),work==acc+j-start
-            decreases m-j
-        {
-            let x=load(p,pos+j,Tracked(ma),Ghost(a));
-            let y=load(q,j,Tracked(mb),Ghost(b));
-            if x!=y {proof{assert(h[pos+j]!=v[j as int]);}break;}
-            proof{work=work+1;assert(section(h,v,pos as int,w.k as int,j+1));}
-            j+=1;
-        }
+        let ghost saved=memo as int;
+        let scan=word_right(p,q,pos,n,m,w.k,memo,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+        let j=scan.value;
+        proof{work=work+scan.pairs@;}
         if j<m {
-            proof{work=work+1;right_skip(h,v,pos as int,w,j as int);}
+            proof{
+                right_skip(h,v,pos as int,w,j as int);
+                assert(scan.pairs@==j+1-w.k-memo_credit(w.k as int,saved));
+            }
             pos+=j+1-w.k;
             memo=0;
         } else {
-            let mut k=w.k;
-            let mut hit=true;
-            while k>memo
-                invariant ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),m<=b.len(),
-                    h==words(a,n as int),v==words(b,m as int),k<=w.k<m,k>=memo||k==w.k,
-                    section(h,v,pos as int,k as int,m as int),section(h,v,pos as int,0,memo as int),
-                    work==acc+m-start+w.k-k,hit
-                decreases k
-            {
-                k-=1;
-                let x=load(p,pos+k,Tracked(ma),Ghost(a));
-                let y=load(q,k,Tracked(mb),Ghost(b));
-                proof{work=work+1;}
-                if x!=y {proof{assert(!occurs(h,v,pos as int));}hit=false;break;}
-                proof{assert(section(h,v,pos as int,k as int,m as int));}
-            }
-            if hit {
-                proof{assert(section(h,v,pos as int,0,m as int));assert(occurs(h,v,pos as int));}
+            let trial=word_left(p,q,pos,n,m,w.k,memo,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+            proof{work=work+trial.pairs@;assert(scan.pairs@+trial.pairs@<=m-saved);}
+            if trial.value {
+                proof{assert(memo_credit(w.k as int,saved)<=saved);}
                 return (Some(pos),Ghost(setup+work));
             }
             proof{
                 left_skip(h,v,pos as int,w,step as int);
-                match_charge(m as int,w.k as int,memo as int,step as int,periodic);
+                match_charge(m as int,w.k as int,saved,step as int,periodic);
             }
             if periodic {
                 proof{remember(h,v,pos as int,w);}
                 memo=m-step;
             } else {memo=0;}
+            proof{
+                assert(work<=acc+3*(step as int)+memo_credit(w.k as int,memo as int)-memo_credit(w.k as int,saved));
+            }
             pos+=step;
         }
     }
