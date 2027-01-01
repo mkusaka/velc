@@ -285,8 +285,8 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState) -> (r: ScaleState)
         if carry != 0 {
             if s.len == LIMBS-1 {
                 let i = s.len-2;
-                let a = load(words, h, i, Ghost(s.len as int));
-                let b = load(words, h, i+1, Ghost(s.len as int));
+                let a = prefix_cell(words, h, s.len, i);
+                let b = prefix_cell(words, h, s.len, i+1);
                 let v = merge_tail(a, b);
                 let ghost before_merge = words@;
                 store(words, h, i, v);
@@ -318,7 +318,12 @@ fn prefix_cell(words: &Words, head: usize, len: usize, i: usize) -> (r: u32)
     requires bounded_span(words@, head as int, len as int),
     ensures r < 0x40000000, r == if i < len { word(words@, head as int, i as int) } else { 0u32 },
 {
-    if i < len { load(words, head, i, Ghost(len as int)) } else { 0 }
+    if i < len {
+        let v = load(words, head, i, Ghost(len as int));
+        assert(word(words@, head as int, i as int) == v);
+        assert(word(words@, head as int, i as int) < 0x40000000);
+        v
+    } else { 0 }
 }
 
 #[inline(always)]
@@ -330,10 +335,13 @@ fn skip_head(head: usize, Ghost(span): Ghost<(Seq<MaybeUninit<u32>>, int)>) -> (
     let next = slot(head, 1);
     assert(cell(next as int, 0) == cell(head as int, 1));
     assert forall|i: int| 0 <= i < span.1-1 implies
-        (#[trigger] span.0[cell(next as int, i)]).as_option().is_some() &&
-        #[trigger] word(span.0, next as int, i) < 0x40000000 by {
+        (#[trigger] span.0[cell(next as int, i)]).as_option().is_some() by {
         assert(cell(next as int, i) == cell(head as int, i+1));
         assert(span.0[cell(head as int, i+1)].as_option().is_some());
+    }
+    assert forall|i: int| 0 <= i < span.1-1 implies
+        #[trigger] word(span.0, next as int, i) < 0x40000000 by {
+        assert(cell(next as int, i) == cell(head as int, i+1));
         assert(word(span.0, head as int, i+1) < 0x40000000);
     }
     next
