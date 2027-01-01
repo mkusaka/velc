@@ -117,7 +117,7 @@ def busybox(ctx):
         need("make HOSTCC=gcc busybox.links applets/usage_pod -s >/dev/null 2>&1; true", tree, ctx.clean)
         # start-stop-daemon -x looks for its program among all processes, so a pwd of
         # another suite can stop the one of this suite: give each run its own processes.
-        code, log = sh("cd testsuite && SKIP_KNOWN_BUGS=1 unshare -Urpf --mount-proc ./runtest 2>&1", tree, ctx.clean, 900)
+        code, log = sh("cd testsuite && SKIP_KNOWN_BUGS=1 unshare -Upf --map-current-user --mount-proc ./runtest 2>&1", tree, ctx.clean, 900)
         rows = re.findall(r"^(?:PASS|FAIL|SKIPPED|UNTESTED): .*$", log, re.M)
         return [(r.split(": ", 1)[1], r.split(":")[0]) for r in rows] + [("exit", str(code))]
     return ctx.compare(run, "busybox_unstripped")
