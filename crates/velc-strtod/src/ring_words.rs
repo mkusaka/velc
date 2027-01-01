@@ -270,8 +270,8 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState) -> (r: ScaleState)
         invariant bounded_span(words@, s.head as int, s.len as int), s.len > 0,
             head_word > 0, head_word == word(words@, s.head as int, 0),
             -16600 <= s.point <= 36, s.point % 9 == 0,
-            { let rank = up_rank(s.point as int, head_word as int);
-              0 <= rank <= budget <= 33273 && 0 <= -(s.exponent as int) <= 29*(budget-rank) },
+            0 <= up_rank(s.point as int, head_word as int) <= budget <= 33273,
+            0 <= -(s.exponent as int) <= 29*(budget-up_rank(s.point as int, head_word as int)),
         decreases up_rank(s.point as int, head_word as int),
     {
         let ghost earlier = s.point;
@@ -460,6 +460,8 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
         forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) < 0x40000000,
         len > 0 && shift > 0 ==> word(final(words)@, head as int, 0) as int ==
             word(old(words)@, head as int, 0) as int / (if shift == 1 { 2int } else { 512 }),
+        len > 0 && shift > 0 && word(old(words)@, head as int, 0) > 0 && word(final(words)@, head as int, 0) == 0 ==>
+            if len == 1 { carry > 0 } else { word(final(words)@, head as int, 1) > 0 },
         value(old(words)@, head as int, 0, len as int) * unit ==
             value(final(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
 {
@@ -471,6 +473,8 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
             original.len() == LIMBS, k == 0 ==> carry == 0,
             k > 0 && shift > 0 ==> word(words@, head as int, 0) as int ==
                 word(original, head as int, 0) as int / (if shift == 1 { 2int } else { 512 }),
+            k > 0 && shift > 0 && word(original, head as int, 0) > 0 && word(words@, head as int, 0) == 0 ==>
+                if k == 1 { carry > 0 } else { word(words@, head as int, 1) > 0 },
             0 < power, 0 < unit <= 1_000_000_000, power * unit == 1_000_000_000,
             shift == 0 || shift == 1 && unit == 500_000_000 || shift == 9 && unit == 1953125,
             occupied(words@, head as int, len as int),
@@ -499,8 +503,16 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
             let i = k as int;
             assert(original[cell(h, i)] == before[cell(h, i)]);
             if shift > 0 {
-                if k == 0 { assert(word(words@, h, 0) == next.0); }
-                else { assert(words@[cell(h, 0)] == before[cell(h, 0)]); }
+                if k == 0 {
+                    assert(word(words@, h, 0) == next.0);
+                    if v > 0 && next.0 == 0 {
+                        assert(v * unit > 0) by (nonlinear_arith) requires v > 0, unit > 0;
+                    }
+                } else {
+                    assert(words@[cell(h, 0)] == before[cell(h, 0)]);
+                    if k == 1 { assert(word(words@, h, 1) == next.0); }
+                    else { assert(words@[cell(h, 1)] == before[cell(h, 1)]); }
+                }
             }
             assert forall|j: int| 0 <= j < len implies
                 (#[trigger] words@[cell(h, j)]).as_option().is_some() by {
