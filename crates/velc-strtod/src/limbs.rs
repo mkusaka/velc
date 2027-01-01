@@ -9,7 +9,7 @@ use vstd::prelude::*;
 #[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
 #[path = "ring_words.rs"]
 #[allow(dead_code)] // Used when the verified binary80 ring is connected to the entries.
-mod words;
+pub(crate) mod words;
 
 const BILLION: u32 = 1_000_000_000;
 const P10S: [u32; 8] = [
