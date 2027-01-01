@@ -2907,6 +2907,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "math::copysign",
       "math::bits::sign_copy64"
     ],
     "property": "copysign returns the IEEE magnitude and all payload bits of its first binary64 argument with the sign of its second.",
@@ -2943,6 +2944,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "math::__fpclassify",
       "math::bits::classify64"
     ],
     "property": "__fpclassify returns the pinned C category for every binary64 encoding: zero, subnormal, normal, infinity or NaN.",
@@ -2967,6 +2969,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "math::copysignf",
       "math::bits::sign_copy32"
     ],
     "property": "copysignf returns the IEEE magnitude and all payload bits of its first binary32 argument with the sign of its second.",
@@ -3003,6 +3006,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "math::__fpclassifyf",
       "math::bits::classify32"
     ],
     "property": "__fpclassifyf returns the pinned C category for every binary32 encoding: zero, subnormal, normal, infinity or NaN.",

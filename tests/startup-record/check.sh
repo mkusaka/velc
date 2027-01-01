@@ -16,10 +16,20 @@ for bytes in 0 32 4096; do
         -Wl,--start-group "$archive" -lgcc -Wl,--end-group -o "$t/owned"
     gcc -nostdlib -static-pie -Wl,-z,now,-z,relro,-z,text "$core/rcrt1.o" "$t/lifetime.o" \
         -Wl,--start-group "$archive" -lgcc -Wl,--end-group -o "$t/pie"
-    for mode in exit join detach-before detach-after fork; do
+    for mode in exit join detach-before detach-after fork premature; do
+        # Status zero alone does not show that the observer finished.
+        case $mode in
+            exit|premature) observers=0 ;;
+            *) observers=1 ;;
+        esac
+        exits=1
+        if [[ $mode == fork ]]; then exits=2; fi
         for exe in ref owned pie; do
-            timeout -k 2 12 "$t/$exe" "$mode" || {
+            timeout -k 2 12 "$t/$exe" "$mode" >"$t/out" &&
+                [[ $(grep -cx 'observer checked' "$t/out") == "$observers" ]] &&
+                [[ $(grep -cx 'exit checked' "$t/out") == "$exits" ]] || {
                 echo "$exe: startup-record $bytes $mode failed" >&2
+                cat "$t/out" >&2
                 exit 1
             }
         done

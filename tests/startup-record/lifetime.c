@@ -29,6 +29,17 @@ static void check_record(void)
     assert(mincore((void *)first_page, (size_t)page, &resident) == 0);
 }
 
+static void say(const char *line)
+{
+    assert(write(1, line, strlen(line)) == (ssize_t)strlen(line));
+}
+
+static void at_exit(void)
+{
+    check_record();
+    say("exit checked\n");
+}
+
 static int first_exited(void)
 {
     char path[64], line[256];
@@ -55,14 +66,19 @@ static void *observe_exit(void *argument)
         if (!strcmp(mode, "detach-after")) assert(!pthread_detach(first));
     }
     check_record();
+    say("observer checked\n");
     return NULL;
 }
 
 static void exercise(const char *mode)
 {
     pthread_t observer;
+    // The control: the process ends instead of its first thread.
+    int premature = !strcmp(mode, "premature");
+    if (premature) mode = "join";
     if (!strcmp(mode, "detach-before")) assert(!pthread_detach(first));
     assert(!pthread_create(&observer, NULL, observe_exit, (void *)mode));
+    if (premature) exit(0);
     pthread_exit(&answer);
 }
 
@@ -85,7 +101,7 @@ int main(int argc, char **argv)
     assert(initialized == 23 && blank[TLS_BYTES-1] == 0);
     blank[TLS_BYTES-1] = 17;
 #endif
-    assert(!atexit(check_record));
+    assert(!atexit(at_exit));
     if (!strcmp(argv[1], "fork")) {
         int status;
         pid_t pid = fork();
