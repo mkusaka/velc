@@ -12,7 +12,8 @@ not concurrent publication. On x86-64, `fesetenv` selects the captured or
 sentinel-default image. I34/U3 supplies an initialized read loan only for a
 non-sentinel argument. No uninterpreted premise excludes those arguments.
 These named entries close this slice, not the repository-wide census.
-`srand` also gains proved termination. No new result verdict, FP
+`srand` ends by form, not by a Verus proof: it reaches the M11 boundary.
+No new result verdict, FP
 rounding/flags/traps proof, or Arm environment proof is claimed.
 
 | Trust | Why no applicable vstd specification |
