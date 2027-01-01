@@ -460,7 +460,7 @@ crates/velc-thread/src/keys.rs:Place::value	common	9e1147c28e8e	velc-thread/own_
 crates/velc-thread/src/keys.rs:end	common	f4ccf05d918e		promises no value; the index is below 128 by its precondition, which Verus proves at each call
 crates/velc-thread/src/keys.rs:forget	common	9b0c15cce2bd	velc-thread/forgotten	
 crates/velc-thread/src/keys.rs:mark	common	6b39c3db59ee		promises no value; a word of the record that only the thread and its handlers use
-crates/velc-thread/src/keys.rs:marked	common	7e2eb566473b		promises no value; a word of the record that only the thread and its handlers use; tests/aarch64/threads/keys.c refuses a thread end without it
+crates/velc-thread/src/keys.rs:marked	common	7e2eb566473b		promises no value; tests/aarch64/threads/keys.c checks that a round leaves a planted unmarked slot alone and consumes it when marked; the caller is not proved
 crates/velc-thread/src/keys.rs:place	common	1e4cbf0c3300	velc-thread/own_slots	
 crates/velc-thread/src/rwlock.rs:address	common	186a57b5684b	velc-thread/rwlock_objects	
 crates/velc-thread/src/rwlock.rs:deadline_of	common	44f688896414	velc-thread/rwlock_objects	

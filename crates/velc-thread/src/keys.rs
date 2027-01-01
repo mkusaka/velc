@@ -237,7 +237,7 @@ fn keep(key: Key, value: *mut u8) -> (r: i32)
 /// between the two looks at their number, the function is that of the key which the value
 /// belongs to, also if a handler put it there meanwhile. If one did, the thread drops the
 /// value, as if the deletion had come first. The number has 32 bits: it would miss
-/// exactly 2^32 deletions of the key between the two looks.
+/// any positive multiple of 2^32 deletions of the key between the two looks.
 #[inline(always)]
 fn take(i: usize) -> (r: Option<(*mut u8, *mut u8)>)
     requires i < 128,

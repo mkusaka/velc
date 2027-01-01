@@ -285,9 +285,48 @@ LITMUS.append(("rw release sequence broken by a foreign store",
 KEYS = (pathlib.Path(__file__).resolve().parents[2] / "crates/velc-thread/src/keys.rs").read_text()
 
 
-def shipped(function, operation):
-    order = re.search(rf"fn {function}\(.*?\.{operation}\([^;]*?(Relaxed|Acquire|Release)\)", KEYS, re.S)[1]
-    return {"Relaxed": "rlx", "Acquire": "acq", "Release": "rel"}[order]
+def shipped(function, operation, source=KEYS):
+    # Read only the simple, direct atomic methods used by this model. A more
+    # complex body needs review rather than a guess about its operations.
+    def mask(m):
+        text = m[0]
+        if text.startswith("/*") and "/*" in text[2:]:
+            raise ValueError("nested Rust block comment")
+        return " " + "\n" * text.count("\n") if text.startswith(("//", "/*")) else '""'
+
+    code = re.sub(r'//[^\n]*|/\*.*?\*/|r(?P<hash>\#*)".*?"(?P=hash)|"(?:\\.|[^"\\])*"', mask, source, flags=re.S)
+    heads = list(re.finditer(rf"^[ \t]*fn\s+{re.escape(function)}\b", code, re.M))
+    body = re.match(r"\([^{};\n]*\)[^{};\n]*\{([^{}]*)\}", code[heads[0].end():]) if len(heads) == 1 else None
+    if body is None:
+        raise ValueError(f"keys.rs: expected one flat body for {function}")
+    orders = {"Relaxed": "rlx", "Acquire": "acq", "Release": "rel", "AcqRel": "sc", "SeqCst": "sc"}
+    found = []
+    for statement in body[1].strip().removesuffix(";").split(";"):
+        call = re.fullmatch(r"\s*self\.\w+\.(\w+)\(\s*(?:[\w:]+(?:\(\))?\s*,\s*)*(\w+)\s*,?\s*\)\s*", statement)
+        if call is None or call[2] not in orders:
+            raise ValueError(f"keys.rs: cannot read a direct atomic order in {function}: {statement.strip()}")
+        if call[1] == operation:
+            found.append(orders[call[2]])
+    if len(found) != 1:
+        raise ValueError(f"keys.rs: expected one {operation} in {function}, found {len(found)}")
+    return found[0]
+
+
+def check_shipped():
+    def read(body):
+        return shipped("empty", "swap", f"fn empty(&self) {{ {body} }}\n"
+                       "fn marked(&self) { self.0.swap(0, Acquire) }")
+
+    if read("self.0.swap(ptr::null_mut(), Relaxed) /* self.0.swap(0, Acquire) */") != "rlx":
+        raise SystemExit("FAIL order reader: did not read Relaxed in empty")
+    for wrong in ("helper(self)", "self.0.load(Relaxed)", "self.0.swap(0, Unknown)",
+                  "self.0.swap(0, Relaxed); self.0.swap(0, Acquire)", "/* self.0.swap(0, Acquire) */"):
+        try:
+            read(wrong)
+        except ValueError:
+            continue
+        raise SystemExit(f"FAIL order reader: accepted {wrong}")
+    print("ok   order reader: local, unique, known orders only")
 
 
 ENDING = {"deletions": shipped("deletions", "load"), "function": shipped("function", "load"),
@@ -432,6 +471,7 @@ SEARCHES = [
 
 
 def main():
+    check_shipped()
     failed = 0
     models = ("c11", "rc11", "arm")
     for name, threads, wanted, right in LITMUS:

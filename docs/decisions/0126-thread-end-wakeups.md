@@ -8,25 +8,25 @@ or beside busy processes more ending threads waited for the thread list, and a t
 with values took the lock of the keys once for each value.
 
 ## What was measured
-Detached threads start while two others create and delete keys, for 2.5 seconds or up
-to 3000 threads, on 1, 2 and 4 processors, alone and beside busy processes, five runs
-of each. The table has the median of the most threads at one time (x86-64: run
-53014115872, AArch64: run 53015737282).
+Detached threads start while two others create and delete keys, for 2.5 seconds or
+until the stop threshold of 3000 threads is reached. On 1, 2 and 4 processors, alone
+and beside busy processes, there are five runs of each case. The table has the median
+of the most threads at one time (x86-64: run 53014115872, AArch64: run 53015737282).
 
 | values, processors, busy | x86-64 musl | before | now | AArch64 musl | before | now |
 |---|---|---|---|---|---|---|
 | none, 1, 0 | 697 | 704 | 1106 | 192 | 201 | 199 |
-| none, 1, 1 | 1857 | 3000 | 2012 | 377 | 1074 | 351 |
+| none, 1, 1 | 1857 | 3004 | 2012 | 377 | 1074 | 351 |
 | none, 2, 2 | 647 | 1011 | 876 | 192 | 677 | 250 |
 | none, 2, 4 | 697 | 680 | 760 | 187 | 697 | 275 |
 | none, 4, 4 | 348 | 508 | 467 | - | - | - |
-| 8, 1, 0 | 1274 | 3000 | 936 | 231 | 3000 | 204 |
-| 8, 2, 0 | 953 | 3000 | 68 | 206 | 3000 | 41 |
-| 8, 2, 2 | 1138 | 3000 | 607 | 540 | 3000 | 213 |
-| 8, 4, 0 | 557 | 3000 | 19 | - | - | - |
-| 8, 4, 4 | 1011 | 3000 | 537 | - | - | - |
+| 8, 1, 0 | 1274 | 3009 | 936 | 231 | 3021 | 204 |
+| 8, 2, 0 | 953 | 3013 | 68 | 206 | 3029 | 41 |
+| 8, 2, 2 | 1138 | 3013 | 607 | 540 | 3028 | 213 |
+| 8, 4, 0 | 557 | 3022 | 19 | - | - | - |
+| 8, 4, 4 | 1011 | 3021 | 537 | - | - | - |
 
-3000 ends the test, not the pile. The runs scatter: the fourth row had 1115 before and
+The stop threshold does not cap observations. The runs scatter: the fourth row had 1115 before and
 815 now in another run (53011950565). One idle x86-64 processor got worse without
 values: 932 after 798 there, 1106 after 704 here, musl about 700. Why is not known.
 
@@ -57,7 +57,8 @@ again after each destructor, so ours took more only for values without a functio
 - `take` reads the function of a key without the lock, between two looks at the number
   of deletions of that key. If a deletion ended meanwhile the value is dropped, as if
   the deletion had come first. Each key costs 8 more bytes of zeroed memory. The number
-  has 32 bits: exactly 2^32 deletions of one key between the two looks would go unseen.
+  has 32 bits: any positive multiple of 2^32 deletions of one key between the two looks
+  would go unseen.
 
 ## Evidence and limits
 - orders `list2`, `list3`, `ends2` with six wrong versions; the last also has a handler
