@@ -32,10 +32,11 @@ def check(arch, path, archive):
     if not archive:
         symbols = subprocess.check_output(['readelf', '-W', '--dyn-syms', path], text=True)
         for name, address in locations.items():
-            rows = [s for line in symbols.splitlines() if len(s := line.split()) >= 8 and s[7] == name]
-            if (len(rows) != 1 or tuple(rows[0][3:6]) != ('FUNC', 'WEAK', 'DEFAULT')
-                    or not rows[0][6].isdigit() or int(rows[0][1], 16) != address):
-                raise ValueError(f'{path}: incorrect dynamic binding of {name}')
+            for entry, binding in ((name, 'WEAK'), ('__' + name, 'GLOBAL')):
+                rows = [s for line in symbols.splitlines() if len(s := line.split()) >= 8 and s[7] == entry]
+                if (len(rows) != 1 or tuple(rows[0][3:6]) != ('FUNC', binding, 'DEFAULT')
+                        or not rows[0][6].isdigit() or int(rows[0][1], 16) != address):
+                    raise ValueError(f'{path}: incorrect dynamic binding of {entry}')
     try:
         identity(files, machine, 'isalpha_l', '__isdigit_l', archive)
     except ValueError as error:
