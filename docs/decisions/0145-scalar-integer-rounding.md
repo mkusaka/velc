@@ -11,7 +11,7 @@ saturation from SSE's masked-invalid indefinite integer. Subnormal input
 flushing is allowed where the mode can do it. AArch64 `lrint` composes the
 FRINTX result with FCVTZS; `lround` calls FCVTAS alone.
 
-H3 and H8 name only the one-instruction bodies on their own CPU. These are
+H7 and H8 name only the one-instruction bodies on their own CPU. These are
 value relations on return, not a model of which FPCR or MXCSR setting is
 active, status flags, traps or NaN payload selection. The verified adapters
 compose the relations without assuming another instruction or changing an
