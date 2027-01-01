@@ -130,5 +130,9 @@ pub(super) fn limbs(
     if !(-16573..=8222).contains(&point) {
         return early(point > 8222, negative);
     }
-    round(words::scale80(x, full, digits, point as i32), negative)
+    let point = point as i32;
+    if let Some((word, factor, op)) = words::prepacked_short80(x, full, digits, point) {
+        return unsafe { __velc_dec80_short(word, factor, if negative { -1 } else { 1 }, op) };
+    }
+    round(words::scale80(x, full, digits, point), negative)
 }
