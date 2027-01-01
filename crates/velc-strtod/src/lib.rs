@@ -2991,9 +2991,6 @@ impl<const N: usize> Big<N> {
         self.n = n;
         rem
     }
-    fn power_of_two(&self) -> bool {
-        self.significant() == 1
-    }
     fn bits(&self) -> i32 {
         width_words(&self.d, self.n)
     }
@@ -3341,13 +3338,13 @@ fn parse_started<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bo
         while p < s.len_units() {
             let c = at(s, p);
             let d = digit(c);
-            if c == b'.' && !decimal {
+            if d >= base {
+                if c != b'.' || decimal {
+                    break;
+                }
                 decimal = true;
                 p += 1;
                 continue;
-            }
-            if d >= base {
-                break;
             }
             got = true;
             fraction = lexer_fraction_digit(fraction, decimal);
@@ -3688,7 +3685,7 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         let mut two = rem.shift(1);
         let cmp = two.cmp(&d);
         let x87_tie =
-            MUSL_COMPAT && !hex && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
+            MUSL_COMPAT && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
         (q, inexact, cmp, x87_tie)
     };
     let half = half_carry_policy(
@@ -3718,8 +3715,6 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             && ((mode == 1 && a.negative) || (mode == 2 && !a.negative))
             && (e as i64) < min_sub;
         let tiny_nearest = mode == 0 && q == 0 && cmp < 0;
-        let hex_bias_zero =
-            hex && (e as i64) < min_sub - 1 && mode == 0 && a.n.power_of_two() && !a.sticky;
         let renormalized = ieee_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
         let range = if if MUSL_COMPAT {
             // Decimal scanf does not report a subnormal that rounds up to a power of two (M107).
@@ -3736,21 +3731,20 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             if half == 2 {
                 q == 0
             } else {
-                !MUSL_COMPAT || early_under || tiny_away || tiny_nearest && !hex_bias_zero
+                !MUSL_COMPAT || early_under || tiny_away || tiny_nearest
             },
             false,
         );
-        let zero_sign =
-            if MUSL_COMPAT && q == 0 && (half != 0 || mode == 0 && (cmp == 0 || hex_bias_zero)) {
-                0
-            } else {
-                f.sign(zero_negative(
-                    a.negative,
-                    mode,
-                    MUSL_COMPAT && q == 0 && inexact,
-                    early_under,
-                ))
-            };
+        let zero_sign = if MUSL_COMPAT && q == 0 && (half != 0 || mode == 0 && cmp == 0) {
+            0
+        } else {
+            f.sign(zero_negative(
+                a.negative,
+                mode,
+                MUSL_COMPAT && q == 0 && inexact,
+                early_under,
+            ))
+        };
         return (zero_sign | q, range, scan_flags(flags, narrow, early_under));
     }
     let exponent = (en - f.emin + 1) as u64;
