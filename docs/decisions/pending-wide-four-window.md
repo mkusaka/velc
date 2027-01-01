@@ -31,8 +31,12 @@ fixture on both targets. The explicit warmup trial reduced the Arm long
 case from 239 to 170 μs (musl 210 μs), but slowed survey-3 strtol by
 1.15–1.75 ns across three layouts. The parser body was unchanged and
 its address moved by 116 bytes, losing 16-byte alignment in all three.
-Do not adopt that trial. Retry with a zero-initialized rolling window to
-remove the unrolled warmup and shrink the code. The initial x86-64
+Do not adopt that trial. Zero initialization removed its unrolled warmup
+but the inline variant (53121507573) still lost 2.01 ns for strtol,
+1.22 ns for pow and 3.47 ns for fprintf-str at the 112-byte placement.
+Keep the shorter loop but test it out of line, so its layout no longer
+depends on the old generic short-needle loop's register allocation.
+The initial x86-64
 assembly check (53090537001) caught
 the shifted line number of the unchanged alias assembly. Refresh the
 ledger without changing the premises, then rerun the check. Adopt

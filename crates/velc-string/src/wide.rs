@@ -574,7 +574,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 }
 
 #[cfg(target_arch="aarch64")]
-#[inline(always)]
+#[inline(never)]
 fn first_four(p:*const i32,q:*const i32,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,4)
