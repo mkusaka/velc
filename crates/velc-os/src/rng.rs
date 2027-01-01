@@ -211,15 +211,24 @@ unsafe fn step48(p: *mut u16) -> u64 {
     result
 }
 
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn sub64(mut y: f64, unit: f64) -> f64 {
+    unsafe {
+        core::arch::asm!("subsd {y}, {unit}", y = inout(xmm_reg) y,
+            unit = in(xmm_reg) unit, options(nomem, nostack));
+    }
+    y
+}
+
 #[inline]
 fn project48(x: u64) -> f64 {
     let mut y = f64::from_bits(ieee48(x));
     // Exact subtraction by Sterbenz. Preserve the sign of exact zero in
     // FE_DOWNWARD: ordinary Rust float ops may erase fenv sensitivity.
     #[cfg(target_arch = "x86_64")]
-    unsafe {
-        core::arch::asm!("subsd {y}, {unit}", y = inout(xmm_reg) y,
-            unit = in(xmm_reg) 1.0f64, options(nomem, nostack));
+    {
+        y = sub64(y, 1.0);
     }
     #[cfg(target_arch = "aarch64")]
     {

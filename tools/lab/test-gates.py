@@ -77,7 +77,9 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
         ids = re.findall(r'C\((M\d+(?:_\w+)?)\)', '\n'.join(active))
         assert len(ids) == len(set(ids)) == (66 if arch == 'aarch64' else 65)
         velc = ''.join(f'{i} right\n' for i in ids)
-        musl = ''.join(f'{i} wrong signal 11\n' for i in ids)
+        # These cases agree with musl on binary80, not on AArch64 binary128.
+        agree = {'M27_long', 'M105_long', 'M106_long'} if arch == 'x86_64' else set()
+        musl = ''.join(f'{i} {"right" if i in agree else "wrong signal 11"}\n' for i in ids)
         def check(v, m):
             (root / 'velc.txt').write_text(v)
             (root / 'musl.txt').write_text(m)

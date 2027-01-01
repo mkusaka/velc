@@ -237,13 +237,14 @@ macro_rules! calls {
     ($harness:ident, $native:path, $errno:path $(, $point:path)?: $($rows:tt)*) => {
         calls! { $harness, $native => calls::kernel, $errno $(, $point)?: $($rows)* }
     };
-    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)?: $(#[$attr:meta])* $($kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
-        $(#[$attr])*
+    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)? $(; $attr:meta)*:
+     $($(#[$row_attr:meta])* $kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
         #[kani::proof]
         #[kani::unwind(8)]
         #[kani::stub($native, $model)]
         #[kani::stub($errno, calls::errno)]
         $(#[kani::stub($point, point)])?
+        $(#[$attr])*
         #[allow(unused_unsafe, unused_assignments)]
         fn $harness() {
             #[allow(unused_imports)]
@@ -252,15 +253,18 @@ macro_rules! calls {
             unsafe { calls::ERRNO = before };
             let mut row = 0;
             $(
-                if chosen == row {
-                    $(let $arg = Argument::free();)*
-                    let result = unsafe { $name($($arg),*) };
-                    let registers = [$(Argument::register($register)),*];
-                    let want = calls::one_call(stringify!($kind), numbers::$number, &registers, before);
-                    assert!(result == want as _);
-                    return;
+                $(#[$row_attr])*
+                {
+                    if chosen == row {
+                        $(let $arg = Argument::free();)*
+                        let result = unsafe { $name($($arg),*) };
+                        let registers = [$(Argument::register($register)),*];
+                        let want = calls::one_call(stringify!($kind), numbers::$number, &registers, before);
+                        assert!(result == want as _);
+                        return;
+                    }
+                    row += 1;
                 }
-                row += 1;
             )*
         }
     };

@@ -331,18 +331,22 @@ macro_rules! parts {
 parts!(float_parts, C32, f32, crealf, cimagf, conjf, cprojf);
 parts!(double_parts, C64, f64, creal, cimag, conj, cproj);
 
-#[cfg(target_arch = "aarch64")]
 use super::signal::{kill, sigpending};
-#[cfg(target_arch = "aarch64")]
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[cfg(target_arch = "aarch64")]
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
 #[cfg(target_arch = "aarch64")]
 calls! { all, velc_base::arch::native_syscall, velc_base::errno::__errno_location:
+    status kill(p,s) => kill [p,s];
+    status sigpending(s) => rt_sigpending [s,8usize];
+}
+
+#[cfg(target_arch = "x86_64")]
+calls! { all, velc_thread::mask::sys => calls::words4, velc_base::errno::__errno_location:
     status kill(p,s) => kill [p,s];
     status sigpending(s) => rt_sigpending [s,8usize];
 }

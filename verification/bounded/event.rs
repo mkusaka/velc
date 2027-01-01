@@ -3,24 +3,39 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+use {super::syscall as native, calls::array6 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
 
-calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
+#[cfg(target_arch = "aarch64")]
+point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+point!(calls::kernel);
+
+calls! { all, native => model, crate::__errno_location, velc_thread::cancel::syscall_cp:
+    #[cfg(target_arch = "aarch64")]
     call epoll_create1(f) => epoll_create1 [f];
     call epoll_ctl(d,o,w,e) => epoll_ctl [d,o,w,e];
+    #[cfg(target_arch = "aarch64")]
     point epoll_pwait(d,e,n,t,m) => epoll_pwait [d,e,n,t,m,8usize];
+    #[cfg(target_arch = "aarch64")]
     point epoll_wait(d,e,n,t) => epoll_pwait [d,e,n,t,0usize,8usize];
+    #[cfg(target_arch = "aarch64")]
     call eventfd(n,f) => eventfd2 [n,f];
     call timerfd_create(c,f) => timerfd_create [c,f];
     call timerfd_settime(d,f,n,o) => timerfd_settime [d,f,n,o];
     call timerfd_gettime(d,o) => timerfd_gettime [d,o];
+    #[cfg(target_arch = "aarch64")]
     call signalfd(d,m,f) => signalfd4 [d,m,8usize,f];
 }
 
 /// The size has no meaning for the kernel, but C has to refuse some.
+#[cfg(target_arch = "aarch64")]
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, calls::kernel)]
@@ -33,5 +48,66 @@ fn size() {
         assert!(r == -1 && unsafe { calls::COUNT == 0 && calls::ERRNO == 22 });
     } else {
         assert!(r == calls::one_call("call", numbers::epoll_create1, &[0], before) as i32);
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn create(m: &mut calls::Musl, flags: i32) -> isize {
+    let r = m.call(numbers::epoll_create1, &[flags as usize]);
+    let r = if r == -38 && flags == 0 {
+        m.call(numbers::epoll_create, &[1])
+    } else {
+        r
+    };
+    m.ret(r)
+}
+
+// musl's linux/epoll.c, linux/eventfd.c and linux/signalfd.c have old-syscall
+// branches on x86-64. The packed event array is only passed through to Linux.
+#[cfg(target_arch = "x86_64")]
+flows! { [native = model, crate::__errno_location = calls::errno, velc_thread::cancel::syscall_cp = point]
+    size {
+        let n: i32 = kani::any();
+        calls::same(epoll_create(n) as isize, |m| if n <= 0 { m.ret(-22) } else { create(m, 0) });
+    }
+    fallbacks {
+        let (d, f): (i32, i32) = (kani::any(), kani::any());
+        match kani::any::<u8>() {
+            0 => calls::same(epoll_create1(f) as isize, |m| create(m, f)),
+            1 => {
+                let n: u32 = kani::any();
+                calls::same(eventfd(n, f) as isize, |m| {
+                    let r = m.call(numbers::eventfd2, &[n.register(), f.register()]);
+                    let r = if r == -38 && f == 0 { m.call(numbers::eventfd, &[n.register()]) } else { r };
+                    m.ret(r)
+                });
+            }
+            2 => {
+                let mask: *const c_void = Argument::free();
+                calls::same(signalfd(d, mask, f) as isize, |m| {
+                    let mut r = m.call(numbers::signalfd4, &[d.register(), mask.addr(), 8, f.register()]);
+                    if r == -38 {
+                        r = m.call(numbers::signalfd, &[d.register(), mask.addr(), 8]);
+                        if r >= 0 {
+                            if f & 0o2000000 != 0 { m.call(numbers::fcntl, &[r as usize, 2, 1]); }
+                            if f & 0o4000 != 0 { m.call(numbers::fcntl, &[r as usize, 4, 0o4000]); }
+                        }
+                    }
+                    m.ret(r)
+                });
+            }
+            _ => {
+                let (ev, n, timeout): (*mut c_void, i32, i32) = (Argument::free(), kani::any(), kani::any());
+                let wait: bool = kani::any();
+                let mask: *const c_void = if wait { core::ptr::null() } else { Argument::free() };
+                let r = if wait { epoll_wait(d, ev, n, timeout) } else { epoll_pwait(d, ev, n, timeout, mask) };
+                calls::same(r as isize, |m| {
+                    let words = [d.register(), ev.addr(), n.register(), timeout.register(), mask.addr(), 8];
+                    let r = m.point(numbers::epoll_pwait, &words);
+                    let r = if r == -38 && mask.is_null() { m.point(numbers::epoll_wait, &words[..4]) } else { r };
+                    m.ret(r)
+                });
+            }
+        }
     }
 }
