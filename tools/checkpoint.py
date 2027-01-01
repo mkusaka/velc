@@ -586,9 +586,10 @@ def record():
     require(log.count("PASS tmpfile rollback") == 2 and log.count("PASS wmem: 262852") == 2, "tmpfile failure and native wide memory")
     require("9120" in log and "PASS actual floating staged-rounding mutation rejected" in log, "narrow floating conversion parity controls")
     require(log.count("PASS binary64 hex sticky: 960") == 2, "hex formatter masked floating status and controls")
-    require("PASS wide table partition: invalid packed interval rejected by its proof" in log and
+    require("PASS wide table partition: plain rustc rejected the inverted ends" in log and
+            "PASS wide table partition: invalid packed interval rejected by its proof" in log and
             "PASS wide table round trip: oracle rejected a reused packed property slot" in log,
-            "concrete Unicode table certificate and pinned oracle controls")
+            "concrete Unicode table compiler, verifier and pinned oracle controls")
     require(log.count("pinned upstream and 16 KiB native pthread binary80 cases passed") == 2 and
             log.count("private-interpreter SDK binary80 smoke passed") == 2 and
             "native static and interpreter scan80, distinct IEEE witness and guarded 16KiB stack passed" in log,
