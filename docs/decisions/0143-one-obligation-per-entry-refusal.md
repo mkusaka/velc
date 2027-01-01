@@ -1,6 +1,6 @@
-# Bind an entry refusal to one comparison and one obligation
+# 0143: Bind an entry refusal to one comparison and one obligation
 
-**2027-01-01 · Adopted after step 115 review**
+**2027-01-01 · Adopted**
 
 `defined!` comparisons report at the invocation. An entry mutant now names
 its symbol and expected obligation alike: `malloc` must fail a postcondition;
