@@ -425,15 +425,12 @@ pub extern "C" fn l64a(x: c_long) -> (r: *mut c_char)
     let ghost pairs = prefix.remaining();
     let ghost mut written = Seq::<u8>::empty();
     for (slot, &byte) in walk: prefix
-        invariant walk.seq() == pairs,
+        invariant walk.seq() == pairs, written.len() == walk.index(),
             forall |j:int| 0 <= j < pairs.len() ==> *#[trigger] pairs[j].1 == encoded[j],
-            written == encoded@.take(walk.index() as int),
+            forall |j:int| 0 <= j < written.len() ==> #[trigger] written[j] == *pairs[j].1,
     {
         slot.store(byte, Ordering::Relaxed);
-        proof {
-            assert(written.push(byte) =~= encoded@.take(walk.index() as int + 1));
-            written = written.push(byte);
-        }
+        proof { written = written.push(byte); }
     }
     assert(written.len() == n + 1 && written[n as int] == 0);
     l64a_buffer_address()

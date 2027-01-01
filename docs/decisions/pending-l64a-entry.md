@@ -26,3 +26,6 @@ Verus specification. `slice::as_ptr` also lacks a specification in the
 pinned verifier (53134050853, 53134056621). The inlined H6 body is only the
 original projection from the first static cell, not the loop or a promise
 about the published bytes. A null result must fail the C postcondition.
+The first proof of the zipped loop (53134649807) did not establish a slice
+extension assertion. The loop now relates each written byte directly to the
+iterator's indexed pair, as in the pinned iterator proof examples.
