@@ -80,8 +80,8 @@ def file_for(name):
         return "crates/velc-strtod/src/ring_words.rs"
     if crate=="velc_strtod" and path[:3]==["float_parse","binary80","workspace"]:
         return "crates/velc-strtod/src/decimal_workspace.rs"
-    if crate=="velc_strtod" and path[:2]==["float_parse","binary80"]:
-        return "crates/velc-strtod/src/binary80.rs"
+    if crate=="velc_strtod" and len(path)>2 and path[0]=="float_parse" and path[1] in {"binary80", "hex"}:
+        return f"crates/velc-strtod/src/{path[1]}.rs"
     if crate=="velc_strtod" and path[:2]==["float_parse","wide_source"]: path.pop(0)
     if crate=="velc_strtod" and path[0]=="float_parse": path[0]="lib"
     if crate=="velc_stdio" and path[:3]==["stdio","wide_print","wide_positional"]: del path[:2]
