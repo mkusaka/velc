@@ -25,7 +25,10 @@ comparison runs stopped at formatting, before building (53197549442,
 53197542587). After formatting, the x86-64 objects were byte-identical
 (53198021950). Assembly checking then stopped at the old digest of the
 unchanged mq cancellation premise (53198027705); the digest now covers the
-function with its isolated instruction leaf.
+function with its isolated instruction leaf. The x86-64 assembly check
+then passed (53198391509). The shared x86-64 suite took 11m18s for 56
+harnesses and 64 refused controls (53197690346). It adds 121 complete
+x86-64 result verdicts; all AArch64 proof-map rows are unchanged.
 
 Model only the existing instruction and uncancelled-thread boundaries;
 removing assembly from the Kani build does not establish anything about
