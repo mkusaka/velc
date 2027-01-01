@@ -179,7 +179,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0163 Prove wide descriptor names and their locale aliases](0163-result-wide-descriptor.md) | Adopted | wctype and wctrans with their locale forms are proved to name the right class or transform, or zero. |
 | 2027-01-01 | [0164 State the full printable-number result of a64l](0164-result-a64l.md) | Adopted | a64l is proved to give the signed 32-bit number that its up to six digits write. |
 | 2027-01-01 | [0165 Prove the C results of wide memory search and comparison](0165-result-wide-memory.md) | Adopted | wmemchr and wmemcmp are proved to give the first match and the sign of the first difference. |
-| 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map shows every premise of the result proofs, and its self-test refuses a missing one. |
+| 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map lists the named boundary premises of these results, and its self-test checks the expected sets. |
 | 2027-01-01 | [0167 Keep the first static thread record in process-lifetime storage](0167-builtin-static-tls.md) | Adopted | The first thread record is static storage when it fits with the thread-local data, as in musl; that start needs no mapping for it. |
 | 2027-01-01 | [0168 Separate x86-64 child startup cost from launch overhead](0168-x86-static-startup.md) | Adopted | The startup gap of x86-64 is chiefly in the child before `main`, where Velc made one mapping more than musl; the cost of that mapping alone was not measured. |
 | 2027-01-01 | [0169 Prove complex component results at the C entries](0169-result-complex-components.md) | Adopted | creal and cimag are proved to give their exact component, in every width that the record names. |
@@ -190,7 +190,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0174 Prove the representable signed decimal result](0174-result-atoi.md) | Adopted | `atoi`, `atol` and `atoll` return the value of the text wherever C defines it. |
 | 2027-01-01 | [0175 Prove the two native thread identifier comparisons](0175-result-thread-equality.md) | Adopted | `pthread_equal` and `thrd_equal` return whether the two identifiers are the same. |
 | 2027-01-01 | [0176 Prove the thread attribute scope result](0176-result-pthread-scope.md) | Adopted | The scope attribute accepts only the system scope, as in musl. |
-| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | `pathconf`, `fpathconf` and the two utmp pathname names return the value and the error number of musl. |
+| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | The two utmp pathname names are proved in full; of `pathconf` and `fpathconf` the value and the refusal are, and that success leaves `errno` alone is tested. |
 | 2027-01-01 | [0178 Credit the pinned legacy database dispositions](0178-result-empty-databases.md) | Adopted | Functions of databases that musl keeps empty return its fixed answers. |
 | 2027-01-01 | [0179 Credit the complete unlocked stdio observations](0179-result-stdio-observations.md) | Adopted | Nine queries of a stream return its state; they say nothing about later calls. |
 | 2027-01-01 | [0180 Credit by-value legacy IPv4 class results](0180-result-legacy-ipv4-classes.md) | Adopted | Three class operations on IPv4 addresses are proved in full. |
@@ -202,3 +202,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0186 Verify the scalar address and permission before the volatile string read](0186-scalar-string-read.md) | Adopted | The address and the permission of a string byte are proved before the read. |
 | 2027-01-01 | [0187 Reuse one direct page for aligned allocation](0187-one-page-aligned-reuse.md) | Adopted | One freed page is kept for the next aligned allocation: from 32 to 45 times the time of musl to less than musl. |
 | 2027-01-01 | [0188 Hold the uniform-width UTF-8 speedups](0188-utf8-uniform-prefix.md) | Trial not adopted | Faster two- and four-byte UTF-8 output made short mixed text slower. |
+| 2027-01-01 | [0189 Prove the first-stop adapter down to the two native mask leaves](0189-string-first-stop.md) | Adopted | Both operands of the mask that finds the first difference or end are proved borrowed; five comparison names gain the safety verdict. |

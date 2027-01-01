@@ -49,7 +49,7 @@ LOCK, VM = "sleeping.rs", "vm.rs"
 ENTRY = "velc-base/src/contracts.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
-QUIET = "/// Which of the 16 bytes at `p` differ from those at `q` or are zero.\n"
+QUIET = "/// Project the first-stop mask on the lanes present in both borrowed views.\n"
 WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().lock.book))"
@@ -81,6 +81,7 @@ L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "s
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
 A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+               ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
                ("accounts", "utmp.rs", "__velc_utmpxname", "set_errno_with_receipt(95)", "set_errno_with_receipt(22)")]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
@@ -142,10 +143,7 @@ POST_ONLY = [
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
     *(("net_unit", "ether.rs", name, "\n    -1\n", "\n    0\n") for name in ("ether_line", "ether_hostton", "ether_ntohost")),
-    ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
-    ("confquery", "standalone.rs", "path_query", "Some(r) => (r, Ghost(None)),",
-     "Some(r) => { let Ghost(written) = set_errno_with_receipt(22); (r, Ghost(Some(written))) },"),
-    *(("confquery", "standalone.rs", name, "\n    r\n", "\n    r ^ 1\n") for name in ("fpathconf", "pathconf")),
+    *(("confquery", "standalone.rs", name, "path_query(k)", "path_query(k) ^ 1") for name in ("fpathconf", "pathconf")),
     ("accounts", "utmp.rs", "__velc_utmpxname", "\n    -1\n", "\n    0\n"),
     *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
       for op in ("get", "set") for field in ("param", "policy")),
@@ -179,6 +177,9 @@ POST_ONLY = [
       for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
     *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
       for name in ("getutxent", "getutxid", "getutxline", "pututxline")),
+    ("core", "velc-string/src/verified_scan.rs", "stop_marks",
+     "stop_mask(p, q, Ghost(a), Ghost(b), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(mb.read(b, bv)), Ghost(bv))",
+     "stop_mask(p, p, Ghost(a), Ghost(a), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(ma.read(a, av)), Ghost(av))"),
     ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
     ("core", "velc-string/src/length.rs", "observe",
      "ptr_add(s as *mut u8, i) };\n    let tracked cell = mv.tracked_borrow(i as int);\n    proof { assert(*cell == mv[i as int]); }",

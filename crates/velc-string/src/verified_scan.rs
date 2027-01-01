@@ -1,13 +1,14 @@
 //! Verified control flow for length and unsigned first-difference comparison.
 //! What a caller promises of its memory is an `Extent`; the loads that use it are trusted.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
+use super::block::stop_mask;
 #[cfg(verus_keep_ghost)]
 use super::length::quiet;
 use super::length::quiet16 as scan_quiet16;
 #[cfg(verus_keep_ghost)]
 pub(super) use super::length::{covers, nonnul_prefix};
 #[cfg(verus_keep_ghost)]
-use super::length::{in_page, loadable};
+use super::length::{in_page, loadable, stop_bits};
 use super::length::{
     length as scan_length, observe as scan_observe, skip_quiet as scan_skip_quiet,
 };
@@ -77,22 +78,16 @@ pub(super) open spec fn same_prefix(a: Seq<u8>, b: Seq<u8>, bound: int, ignore_c
         canonical(#[trigger] b[i], ignore_case) && a[i] != 0 && b[i] != 0
 }
 
-/// Which of the 16 bytes at `p` differ from those at `q` or are zero.
-///
-/// Trusted as quiet_marks. Nothing is said of a byte that is outside of one of the views.
-#[verifier::external_body]
+/// Project the first-stop mask on the lanes present in both borrowed views.
 #[inline(always)]
 unsafe fn stop_marks(p: *const u8, q: *const u8, Ghost(a): Ghost<*const u8>, Ghost(b): Ghost<*const u8>, Ghost(i): Ghost<int>,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (mask: u64)
     requires ma.shows(a, av), mb.shows(b, bv), loadable(p@.addr as int, a, i, av), loadable(q@.addr as int, b, i, bv)
-    ensures forall |j: int| 0 <= j < 16 && 0 <= i + j < av.len() && i + j < bv.len() ==>
-        #[trigger] byte_mark(mask, j) == (av[i + j] != bv[i + j] || av[i + j] == 0)
+    ensures stop_bits(mask, i, av, bv),
 {
-    // SAFETY: the precondition.
-    #[cfg(target_arch = "aarch64")]
-    unsafe { super::block::stop_mask(p, q) }
-    #[cfg(target_arch = "x86_64")]
-    unsafe { crate::lanes::stop_mask(p, q) }
+    // SAFETY: both borrowed views witness their page-local loads.
+    unsafe { stop_mask(p, q, Ghost(a), Ghost(b), Ghost(i),
+        Tracked(ma.read(a, av)), Ghost(av), Tracked(mb.read(b, bv)), Ghost(bv)) }
 }
 
 /// If no byte from one index to another is zero, as far as the view goes, they are all in

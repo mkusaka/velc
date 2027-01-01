@@ -268,6 +268,7 @@ static-tests: build fallback libc-test-source
 	bash tests/pthread-paired/check.sh target/velc
 	bash tests/postimer/check.sh target/velc
 	bash tests/confquery/check.sh target/velc
+	source tools/env.sh; bash tests/confquery/no-store-negative.sh target/velc "$$MUSL_PREFIX" "$$VERUS_DIR"
 	bash tests/cat/check.sh target/velc
 	bash tests/filexfer/check.sh target/velc
 	bash tests/pipexfer/check.sh target/velc
@@ -718,6 +719,7 @@ postimer: build
 .PHONY: confquery
 confquery: build
 	bash tests/confquery/check.sh target/velc
+	source tools/env.sh; bash tests/confquery/no-store-negative.sh target/velc "$$MUSL_PREFIX" "$$VERUS_DIR"
 
 .PHONY: cat
 cat: build

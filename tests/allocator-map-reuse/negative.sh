@@ -14,7 +14,7 @@ for mode in offset limit burst;do
  python3 - "$s/pool_logic.rs" "$mode" <<'PY'
 from pathlib import Path
 import sys
-p=Path(sys.argv[1]);s=p.read_text();i,j=({'offset':('data.checked_sub(base)!=Some(32)','data.checked_sub(base)!=Some(16)'), 'limit':('<=98304,','<=98303,'), 'burst':('<=4112384,','<=4112383,')})[sys.argv[2]];assert s.count(i)==1;p.write_text(s.replace(i,j))
+p=Path(sys.argv[1]);s=p.read_text();i,j=({'offset':('data.checked_sub(base)!=Some(32)','data.checked_sub(base)!=Some(16)'), 'limit':('<=98304,','<=98303,'), 'burst':('<=4116480,','<=4116479,')})[sys.argv[2]];assert s.count(i)==1;p.write_text(s.replace(i,j))
 PY
  if verus --compile --crate-name velc_alloc --crate-type lib --edition 2024 -Cpanic=abort --emit obj -o "$d/bad.o" "$s/lib.rs" >"$d/$mode" 2>&1;then exit 1;fi
  test ! -e "$d/bad.o";grep -Fq 'postcondition not satisfied' "$d/$mode"

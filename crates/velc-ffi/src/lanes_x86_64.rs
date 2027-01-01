@@ -84,17 +84,3 @@ pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
     }
     u64::from(mask)
 }
-
-/// Equal lanes keep their byte; different lanes become zero before the zero test.
-#[inline(always)]
-pub(crate) unsafe fn stop_mask(p: *const u8, q: *const u8) -> u64 {
-    let mask: u32;
-    // SAFETY: each aligned block contains a readable byte of its own string (I16).
-    unsafe {
-        asm!("movdqa {a}, [{p}]", "movdqa {b}, [{q}]", "pcmpeqb {b}, {a}",
-             "pand {b}, {a}", "pxor {a}, {a}", "pcmpeqb {b}, {a}", "pmovmskb {m:e}, {b}",
-             p = in(reg) p, q = in(reg) q, a = out(xmm_reg) _, b = out(xmm_reg) _,
-             m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
-    }
-    u64::from(mask)
-}

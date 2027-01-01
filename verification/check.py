@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
     "length": {"quiet_marks"},
-    "verified_scan": {"stop_marks"},
+    "block_aarch64": {"stop_mask"},
+    "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
@@ -119,7 +120,7 @@ for module, items in {
     "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
     "memory::compare": "skip_absent absent16 absent_in_block absent_marks",
-    "strings::verified_scan": "skip_equal equal16 equal_marked",
+    "strings::verified_scan": "stop_marks skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
     "strings::wide": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
