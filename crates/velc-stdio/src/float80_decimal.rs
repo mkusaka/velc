@@ -567,7 +567,28 @@ pub(super) fn decimal80(
 ) -> Result<(), i32> {
     let raw = se & 0x7fff;
     let value = (sig, decimal_shift(raw), raw == 0);
+    #[cfg(target_arch = "aarch64")]
+    {
+        // A binary exponent in [-32, 32] shifts the seed by -60..=4.
+        // The seed, shift passes and one rounding carry fit in 24 limbs.
+        if (16351..=16415).contains(&raw) {
+            return decimal(sp, out, se >> 15 != 0, value, &mut [0; 24]);
+        }
+        decimal128_full(sp, out, se >> 15 != 0, value)
+    }
+    #[cfg(target_arch = "x86_64")]
     decimal(sp, out, se >> 15 != 0, value, &mut [0; SLOTS])
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+fn decimal128_full(
+    sp: &Spec,
+    out: &mut Out<'_>,
+    negative: bool,
+    value: (Significand, i32, bool),
+) -> Result<(), i32> {
+    decimal(sp, out, negative, value, &mut [0; SLOTS])
 }
 
 /// Print a finite value: a significand, the exponent of its last bit, and
