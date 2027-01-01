@@ -57,42 +57,49 @@ pub unsafe extern "C" fn strncasecmp_l(
     unsafe { strncasecmp(a, b, n) }
 }
 
+verus! {
 /// # Safety
 /// Source is readable and nul-terminated. Destination is writable for n bytes
 /// and the source and destination regions do not overlap.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize) -> usize {
-    // SAFETY: The C caller supplies disjoint readable and writable windows.
-    unsafe {
-        super::verified_copy::copy_fit(
-            d.cast(),
-            s.cast(),
-            n,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize,
+    Tracked(md): Tracked<&mut Extent<u8>>, Tracked(ms): Tracked<&Extent<u8>>,
+    Ghost(src): Ghost<Seq<u8>>) -> (len: usize)
+    requires old(md).start() == d as *mut u8, ms.shows(s as *const u8, src),
+        verified_scan::terminated(src), n <= old(md).image().len(),
+    ensures super::verified_copy::is_length(src, len), final(md).start() == d as *mut u8,
+        n == 0 ==> final(md).image() == old(md).image(),
+        n > 0 ==> super::verified_copy::placed(old(md).image(), final(md).image(), src, 0,
+            super::verified_copy::clipped(len, n)),
+{
+    unsafe { super::verified_copy::copy_fit(d as *mut u8, s as *const u8, n,
+        Tracked(md), Tracked(ms), Ghost(src)) }
 }
 
 /// # Safety
 /// Source is readable and nul-terminated. Destination is readable through its
 /// first nul or for n bytes, writable for n bytes, and disjoint from source.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strlcat(d: *mut c_char, s: *const c_char, n: usize) -> usize {
-    // SAFETY: The C caller supplies disjoint readable and writable windows.
-    unsafe {
-        super::verified_copy::cat_fit(
-            d.cast(),
-            s.cast(),
-            n,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .len
-    }
+unsafe extern "C" fn strlcat(d: *mut c_char, s: *const c_char, n: usize,
+    Tracked(md): Tracked<&mut Extent<u8>>, Ghost(dst): Ghost<Seq<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (len: usize)
+    requires old(md).shows(d as *const u8, dst), ms.shows(s as *const u8, src),
+        verified_scan::covers(dst, n), n <= old(md).image().len() <= isize::MAX,
+        verified_scan::terminated(src),
+    ensures final(md).start() == d as *mut u8,
+        exists |p: usize, q: usize| #[trigger] super::verified_copy::lcat_case(dst, src,
+            old(md).image(), final(md).image(), n, len, p, q),
+{
+    let r = unsafe { super::verified_copy::cat_fit(d as *mut u8, s as *const u8, n,
+        Tracked(md), Ghost(dst), Tracked(ms), Ghost(src)) };
+    proof { assert(super::verified_copy::lcat_case(dst, src, old(md).image(), md.image(), n,
+        r.len, r.dlen@, r.slen@)); }
+    r.len
+}
 }
 
 /// # Safety
