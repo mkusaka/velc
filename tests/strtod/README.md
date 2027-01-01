@@ -19,18 +19,14 @@ and matching errno/status conventions. These rules classify numeric
 states and thresholds, not fixture strings. Full proofs that they
 reproduce all internal musl/x87 cases are not supplied.
 
-Outside default x86-64 binary80, a hexadecimal number is rounded once,
-unlike in musl 1.2.6 (M27 in docs/porting/musl-differences.tsv). For
-0x1279.5e13638c14da0d939b5d6819020b1e93e23fc159d65eeea03bc32b73a7ep-20
-in FE_UPWARD, binary32 0x3b93caf1 is the smallest representable value
-above the exact input; musl gives 0x3b93caf2. On such a number the
-comparisons give musl another one with the same answer, which it rounds
-once (hex-once.h). Overflow of a hexadecimal number sets ERANGE also where musl
-leaves errno alone (M105), and so does a result below the smallest normal
-number that is not the number itself (M106), and a decimal number that is
-rounded up to a power of two there (M107); the same header sets it for musl
-where the correction is still active. Default x86-64 binary80 compares
-raw values, errno and flags against musl. Policy conflict families include
+Default x86-64 hexadecimal input follows musl 1.2.6 in all three widths.
+The comparisons use the raw input, results, end positions, errno and
+flags (M27, M105 and M106). AArch64 keeps its corrected hexadecimal
+rounding and range policy; its comparisons still use the matching
+normalizations in `hex-once.h`. The decimal M107 normalization remains
+separate on both targets. The exact-IEEE build reads the original text
+and is checked independently for its finite rounding results. Policy
+conflict families include
 signed zero from intermediate cancellation, decimal
 guard distances near negative subnormal halfway values, and flags set by an
 intermediate x87 stage rather than by one exact rounding.

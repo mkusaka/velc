@@ -110,7 +110,7 @@ ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
     "crates/velc-sort/src/lib.rs": {"sift": 30, "reorder": 30, "bottom_up": 50},
     "crates/velc-net_unit/src/checks.rs": {"ipv4": 20, "ipv6": 20},
-    # AArch64 needs a little more than the default.
+    "crates/velc-strtod/src/ring_words.rs": {"align": 20},
 }
 # Loops that may run forever: the kernel can interrupt every sleep and take
 # nothing of what a stream sends, and other threads can always be faster. Their
@@ -298,7 +298,8 @@ def files():
     selected.update("tests/s92r-linux/README.md tests/s92r-linux/check.sh tests/s92r-linux/negative.sh tests/s92r-linux/query.c tests/s92r-timex/README.md tests/s92r-timex/check.sh tests/s92r-timex/fixture.c tests/s92r-timex/negative.sh tests/s92r-timex/sdk.cc tests/s92r-cookie/README.md tests/s92r-cookie/boundary.c tests/s92r-cookie/check.sh tests/s92r-unmap/README.md tests/s92r-unmap/check.sh tests/strtod/lexical-origin-ordinal-negative.sh".split())
     selected.update("crates/velc-cryptmd5/NOTICE.md crates/velc-cryptsha256/NOTICE crates/velc-cryptsha512/NOTICE tests/crypt-legacy/README.md tests/crypt-legacy/check.sh tests/crypt-legacy/sha256.c tests/crypt-legacy/sha512.c tests/s92r-cryptmd5/README.md tests/s92r-cryptmd5/cases.c tests/s92r-cryptmd5/replay.sh tests/sdk/s92-elf-only.py tests/sdk/s92-scope-negative.py".split())
     selected.update(["tests/netdb/REVERSE_SERVICES.md", "tests/netdb/reverse-services.c", "tests/netdb/reverse-services.sh"])
-    selected.update(["tests/strtod/early-hex80.sh", "tests/strtod/early-hex80.c"])
+    selected.update(["tests/strtod/early-hex80.sh", "tests/strtod/early-hex80.c",
+                     "tests/strtod/hex-range-traps.sh", "tests/strtod/hex-range-traps.c"])
     selected.update(["tests/remap-file-pages/check.sh", "tests/remap-file-pages/fixture.c", "tests/remap-file-pages/negative.sh", "tests/remap-file-pages/sdk.c", "tests/netdb/REVERSE_LOCAL.md", "tests/netdb/reverse-local.c", "tests/netdb/reverse-local.sh"])
     selected.update(["tests/capget/query.c", "tests/capget/check.sh", "tests/capget/negative.sh"])
     selected.update({"tests/legacy-civil/README.md", "tests/legacy-civil/check.sh", "tests/legacy-civil/fixture.c", "tests/legacy-civil/negative.sh"})
