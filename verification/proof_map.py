@@ -85,6 +85,7 @@ __sched_cpucount
 htons ntohs htonl ntohl
 wmemchr wmemcmp a64l
 atoi atol atoll
+pthread_equal thrd_equal
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf

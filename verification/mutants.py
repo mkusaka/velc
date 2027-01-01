@@ -123,6 +123,7 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
     *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
       for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
     *(("velc-math", "complex.rs", f"c{part}{suffix}", f"    a.{field}\n", f"    a.{wrong}\n")
@@ -2771,7 +2772,6 @@ spec"""),
     ("rt", "exit_plan.rs", "exit_requests", "(231, 60, status as usize)", "(231, 60, status as u8 as usize)"),
     ("thread_meta", "standalone.rs", "schedule_request", "None=>(142,", "None=>(144,"),
     ("thread_meta", "standalone.rs", "set_affinity_plan", "{(203,n)}", "{(203,n as u32 as usize)}"),
-    ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() != b.addr()) as i32"),
     ("thread_unit", "standalone.rs", "reclaim_range", "tls - stack, len + stack", "tls, len + stack"),
     ("thread_unit", "standalone.rs", "reclaim_range", "len + stack, vm::wait", "len, vm::wait"),
     ("thread_unit", "standalone.rs", "owned_stack_base", "tls.wrapping_sub(stack.size)",

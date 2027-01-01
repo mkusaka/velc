@@ -6,7 +6,7 @@ shift
 [[ $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
 units=("$@")
 for unit in "${units[@]}"; do
-    case $unit in accounts|cpuclock|intparse|wctype|net|thread_meta) ;; *) exit 2 ;; esac
+    case $unit in accounts|cpuclock|intparse|wctype|net|thread|thread_meta) ;; *) exit 2 ;; esac
 done
 case $(uname -sm) in
     'Linux x86_64') source tools/env.sh; expected=(default.o sse2.o avx2.o) ;;
@@ -34,7 +34,7 @@ compile() (
         mapfile -t imports < <("${below[@]}" --imports rustc) && wait $!
         for unit in "${units[@]}"; do
             local crate=$unit
-            if [[ $unit == net ]]; then crate=net_unit; fi
+            case $unit in net) crate=net_unit ;; thread) crate=thread_unit ;; esac
             rustc "${imports[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" \
                 --crate-name "velc_$crate" --crate-type=lib --emit=obj --edition 2024 \
                 -Ccodegen-units=1 -Cmetadata=velc -Copt-level=3 -Cpanic=abort -Crelocation-model=pic \
