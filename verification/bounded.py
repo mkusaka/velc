@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check shipped code with Kani, whether or not Verus also checks it.
 
-usage: bounded.py --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
+usage: bounded.py --arch aarch64|x86_64 --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
 
 A harness is in verification/bounded and is part of its unit in a build with
 cfg(kani) only. Kani checks every value of the inputs within the harness's
@@ -13,6 +13,7 @@ import argparse
 import concurrent.futures as futures
 import os
 import pathlib
+import platform
 import re
 import shutil
 import subprocess
@@ -68,6 +69,28 @@ HARNESSES = {
 }
 # These need 2 to 20 minutes each and run only if they are named.
 LONG = {"quad": "add_far add_apart add_near scale"}
+# This allowlist is also the proof map's source of x86-64 attribution.
+X86 = {
+    "aio": "answers",
+    "velc-alloc": HARNESSES["velc-alloc"],
+    "avl": HARNESSES["avl"],
+    "mb": HARNESSES["mb"],
+    "velc-c": "thread_setters thread_getters word_attributes word_getters float_parts double_parts stdlib::seeds stdlib::numbers",
+    "velc-base": HARNESSES["velc-base"],
+    "scan": HARNESSES["scan"],
+    "search": HARNESSES["search"],
+    "spawn": "attributes",
+    "strtod": "scaled::quarters",
+    "thread_sync_extra": "spin",
+    "wait": "queue_keeps_the_order",
+    "wctype": "locales",
+}
+
+
+def enabled(arch, unit, harness, table=HARNESSES):
+    return harness in table.get(unit, "").split() and (
+        arch == "aarch64" or arch == "x86_64" and harness in X86.get(unit, "").split()
+    )
 # Exported functions that a harness checks with every value of their arguments and of what they
 # read, and with every answer of the kernel: no assumption, size or loop leaves a value out. A row
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
@@ -273,7 +296,7 @@ def limits(whole):
     return found + re.findall(r"any_where\(.*|calls::(?:same|start)\b|\"(?:status|status_point|error)\"", whole)
 
 
-def kinds(unit):
+def kinds(unit, arch):
     """Of every exported function that harnesses check: an empty text if they do for all inputs, else the limit.
 
     A function counts as checked for all inputs only if COMPLETE names it, its harness names it and
@@ -287,8 +310,14 @@ def kinds(unit):
     if unit == "velc-c":
         text += path.with_name("rng.rs").read_text()
     text = re.sub(r"//.*", "", text)
-    found = {name: "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
-             for kind, name in re.findall(r"^    (call|point|plain|status|status_point|error) (\w+)\(", text, re.M)}
+    found = {}
+    for harness, rows in re.findall(r"^calls! \{ (\w+),[^\n]*\n(.*?)^\}", text, re.M | re.S):
+        names = [h for h in HARNESSES[unit].split() if h.rpartition("::")[2] == harness]
+        if len(names) != 1:
+            raise SystemExit(f"{unit}: cannot identify calls! harness {harness}")
+        if enabled(arch, unit, names[0]):
+            found.update({name: "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
+                          for kind, name in re.findall(r"^    (call|point|plain|status|status_point|error) (\w+)\(", rows, re.M)})
     for harness, names in COMPLETE.get(unit, {}).items():
         whole = used(harness.rpartition("::")[2], text)
         cut = [] if (unit, harness) in HARMLESS else limits(whole)
@@ -297,8 +326,13 @@ def kinds(unit):
         cut += [f"it does not name {n}" for n in names.split() if not re.search(rf"\b{n}\b", whole)]
         if cut:
             raise SystemExit(f"COMPLETE names {unit}::{harness}, but: {'; '.join(cut)}")
-        found |= dict.fromkeys(names.split(), "")
-    return found | LIMITED.get(unit, {})
+        if enabled(arch, unit, harness):
+            found |= dict.fromkeys(names.split(), "")
+    if arch == "aarch64" or X86.get(unit) == HARNESSES.get(unit):
+        found.update(LIMITED.get(unit, {}))
+    elif unit == "velc-c" and enabled(arch, unit, "word_attributes"):
+        found.update(LIMITED[unit])
+    return found
 
 
 def command(kani, tree, target, harness):
@@ -355,6 +389,7 @@ def check_anchors():
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cli.add_argument("--arch", required=True, choices=("aarch64", "x86_64"))
     cli.add_argument("--kani", required=True, type=pathlib.Path)
     cli.add_argument("--vstd", required=True, type=pathlib.Path)
     cli.add_argument("--out", required=True, type=pathlib.Path)
@@ -362,6 +397,8 @@ def main():
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
+    if (platform.system(), platform.machine()) != ("Linux", args.arch):
+        cli.error(f"--arch {args.arch} needs a native Linux runner")
     check_anchors()
     for unit, _, _, _, harness in ROWS:
         if harness not in HARNESSES.get(unit, "").split():
@@ -371,7 +408,14 @@ def main():
     if VERSION not in version:
         raise SystemExit(f"Kani {VERSION} is needed, not {version.strip()}")
     chosen = LONG if args.long else HARNESSES
-    names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()]
+    names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()
+                               if enabled(args.arch, u, h, chosen)]
+    for name in names:
+        unit, _, harness = name.partition("::")
+        if not (enabled(args.arch, unit, harness, chosen) or args.harnesses and enabled(args.arch, unit, harness, LONG)):
+            cli.error(f"{name} is not listed for {args.arch}")
+    if not names:
+        cli.error(f"no harnesses selected for {args.arch}")
 
     def good(name):
         unit, harness = name.split("::", 1)
