@@ -30,6 +30,7 @@ pub fn pause() {
 
 verus! {
 /// Native ABI numbers of the scalar identity queries.
+#[inline(always)]
 pub open spec fn identity_number(op: usize) -> usize {
     match op {
         102 => 174usize, 104 => 176usize, 107 => 175usize, 108 => 177usize, 121 => 155usize,
@@ -38,6 +39,7 @@ pub open spec fn identity_number(op: usize) -> usize {
 }
 
 /// A reply to one native scalar identity operation, with no particular value specified.
+#[inline(always)]
 pub uninterp spec fn native_identity_reply(number: usize, out: usize) -> bool;
 
 /// Bytes of the private thread record that sits immediately below TPIDR_EL0.
