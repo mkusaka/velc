@@ -23,7 +23,7 @@ const QMIN: i32 = -16445;
 verus! {
 #[repr(C)]
 pub(crate) struct Result80 {
-    mant: u64,
+    pub(super) mant: u64,
     se: u64,
 }
 #[repr(C)]
@@ -140,7 +140,7 @@ fn fast_fields(value:u32,neg:bool)->(r:(u64,u16))
 
 impl Result80 {
     #[inline(always)]
-    fn from_parts(mant: u64, exp: u16, neg: bool) -> Self {
+    pub(super) fn from_parts(mant: u64, exp: u16, neg: bool) -> Self {
         Self {
             mant,
             se: sign_exp(neg, exp) as u64,
@@ -814,6 +814,16 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
 
 fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
     let (i, neg) = fast_start(bytes);
+    #[cfg(not(velc_fp_exact_ieee))]
+    if super::hex::prefixed(bytes, i) {
+        let (r, used) = super::hex::read(bytes, i + 2, neg, strict, 64, true);
+        return (r, 0, used, 0);
+    }
+    decimal_text80(bytes, strict, i, neg)
+}
+
+#[inline(always)]
+fn decimal_text80(bytes: &[u8], strict: bool, i: usize, neg: bool) -> (Result80, i32, usize, i32) {
     if let Some((v, k)) = small_decimal(bytes, i) {
         let (mant, se) = fast_fields(v, neg);
         return (
@@ -826,13 +836,22 @@ fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
             0,
         );
     }
-    convert_source80(bytes, strict)
+    convert_nonhex80(bytes, strict)
 }
 
 pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some((p, negative)) = super::hex::start(bytes) {
+        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
+        return (r, 0, used, 0);
+    }
+    convert_nonhex80(bytes, strict)
+}
+
+fn convert_nonhex80(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
     if MUSL_COMPAT {
         #[cfg(not(velc_fp_exact_ieee))]
         {
@@ -1132,12 +1151,66 @@ fn number_or_special<const W: usize>(
     }
 }
 
+#[cfg(not(velc_fp_exact_ieee))]
+#[repr(C)]
+pub struct NativeHex80 {
+    plan: super::hex::Plan,
+    end: *mut c_char,
+    negative: bool,
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+const _: () = {
+    use super::hex::Plan;
+    use core::mem::{offset_of, size_of};
+    assert!(size_of::<NativeHex80>() == 40);
+    assert!(offset_of!(NativeHex80, end) == 24 && offset_of!(NativeHex80, negative) == 32);
+    assert!(
+        offset_of!(Plan, next) == 0
+            && offset_of!(Plan, first) == 8
+            && offset_of!(Plan, count) == 12
+            && offset_of!(Plan, scale) == 16
+            && offset_of!(Plan, sticky) == 20
+    );
+};
+
 /// # Safety
 /// Valid terminated C string and optional properly aligned writable end pointer.
+/// In the default build `hex` is a distinct, aligned writable record from the assembly caller.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn __velc_strtold80(s: *const c_char, end: *mut *mut c_char) -> Result80 {
+pub unsafe extern "C" fn __velc_strtold80(
+    s: *const c_char,
+    end: *mut *mut c_char,
+    #[cfg(not(velc_fp_exact_ieee))] hex: *mut NativeHex80,
+) -> Result80 {
     let a = unsafe { CStr::from_ptr(s) }.to_bytes();
-    let (r, e, k, flags) = convert80(a, false);
+    let (i, neg) = fast_start(a);
+    #[cfg(not(velc_fp_exact_ieee))]
+    if super::hex::prefixed(a, i) {
+        let (plan, k) = super::hex::plan(a, i + 2, false);
+        let at = s.wrapping_add(k).cast_mut();
+        if let Some(plan) = plan {
+            // The caller completes the x87 stage before it stores the end pointer.
+            unsafe {
+                hex.write(NativeHex80 {
+                    plan,
+                    end: at,
+                    negative: neg,
+                });
+            }
+            return Result80 {
+                mant: 0,
+                se: 1 << 16,
+            };
+        }
+        if !end.is_null() {
+            unsafe {
+                end.write(at);
+            }
+        }
+        return Result80::from_parts(0, 0, neg);
+    }
+    let (r, e, k, flags) = decimal_text80(a, false, i, neg);
     if flags != 0 {
         unsafe {
             feraiseexcept(flags);
