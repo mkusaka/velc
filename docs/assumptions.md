@@ -334,6 +334,7 @@ call once, the caller assumes it and the definition is proved against the same t
 | | assumption | used by | test |
 |---|---|---|---|
 | M111 | `FP80-RING-CUT`: for identical admitted clipped inputs, the terminal whole cells, scale and occupied-tail class agree with musl after actual full-ring replacement | `scale80`, `scale_up` and `scale_down` in `crates/velc-strtod/src/ring_words.rs` (x86-64 only) | `tests/strtold/portable-check.sh` checks the observable results at the replacement boundaries |
+| H10 | `FP80-HEX-X87`: with the same admitted hex operands the native stage has musl's floating results and effects | `read` in `crates/velc-strtod/src/hex.rs` (x86-64 only), `__velc_strtold80` in `crates/velc-strtod/src/binary80.rs` (x86-64 only) | `tests/strtod/hex-range-traps.sh` observes native values, flags and traps |
 
 M111 is the compatibility premise for the default x86-64 binary80 decimal fallback. For identical admitted clipped coefficients and
 radix positions, the three whole cells, binary scale and occupied-tail class
@@ -350,6 +351,19 @@ of the input, storage safety, termination, the fast front or x87 effects.
 both sides of the first replacement in each direction, the noncanonical OR
 case and the M110 midpoint neighbors. These tests do not prove equality of
 the internal tuples for every input.
+
+H10 (`FP80-HEX-X87`) is a separate compatibility premise, not an extension of
+M111. It applies to default x86-64 `strtof`, `strtod`, `strtold`, their locale
+aliases and wide forms, `atof`, and hexadecimal `scanf` items in all three
+widths. With the same nonzero leading word, fractional nibbles, suffix bit,
+input sign, binary scale and destination precision, the x86-64 hex stage
+and its `scalbnl` and narrowing operations have musl's effects at the
+caller's PC/RC and masks.
+This names the native operation and ABI boundary, including result bits,
+`errno`, floating exceptions and their order; it is not a proof of them.
+The exponent and mantissa checks do not assume this premise. It does not
+cover the projected input scan, the equivalent operand calculation by a
+caller, or the behavior of an interposed `scalbnl` provider.
 
 ## String instructions
 

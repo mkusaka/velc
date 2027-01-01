@@ -3507,6 +3507,11 @@ ROWS += [
 ]
 X86_64_ROWS = [
     X86_RECORD_HEAD,
+    ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
+    ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),
+    ("strtod", "hex.rs", "stage_scale", "let e=exponent+4*p-32;", "let e=exponent+4*p-31;"),
+    ("strtod", "hex.rs", "tail_slots", "else if digits>=17 {9} else {(digits-8) as u32}",
+     "else if digits>=17 {8} else {(digits-8) as u32}"),
     # The binary80 ring is compiled only on default x86-64. The shared
     # arithmetic in limbs.rs still gets its controls on both targets.
     ("strtod", "ring_words.rs", "merge_tail", "let r=a|b;", "let r=a|(b&1);"),
@@ -3568,7 +3573,6 @@ X86_64_ROWS = [
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
     ("strtod", "lib.rs", "hex_word", "word*16+digit as u64", "word*15+digit as u64"),
-    ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
     ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
     ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),

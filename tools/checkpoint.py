@@ -130,7 +130,8 @@ def record():
             and "PASS mutation receipt controls:" in log, "actual global verifier proof rejections and routes")
     save(out/"global-mutation-owners.json",owners)
     require("PASS stat normalization rejects cleared semantic inode" in log and
-            "Float mantissa cut: 17280 finite hex" in log, "record and float-cut checked data flow")
+            "PASS hexadecimal input: 17280 finite binary32/64/80 narrow and wide records exact, static and same PIE" in log,
+            "record and native hexadecimal data flow")
     # Reject actual compiler diagnostics, including Rust E-codes. A supported
     # function name such as "perror:" is not the token "error:".
     diagnostic = re.compile(r"(?im)(?<![A-Za-z0-9_])(?:fatal\s+)?error(?:\[[A-Z0-9_-]+\])?:")
@@ -256,6 +257,10 @@ def record():
                 for dataset in ("full-divisor", "full-divisor-edges"))
             and "Eight deeper-subnormal conversions match under read-only input guards and a protected 16 KiB stack" in log,
             "distinct native full-divisor matrices and guarded stack")
+    require("PASS early binary80 hex: 44544 raw records match pinned musl" in log
+            and "PASS 4608 x87 control, trap/errno and flag outcomes against musl static and the same PIE" in log
+            and "PASS mutation of hexadecimal digit accumulation rejected; no emitted object" in log,
+            "default x86-64 hexadecimal lexer and native results and effects")
     require("PASS wide divisor binary80: 1536 focused and 3168 other records match raw musl" in log
             and "PASS live binary80 ring divisor: extra halving rejected at stored quotient assertion" in log
             and "PASS native binary80 half-tail: even at PC64 nearest; three-quarters mutation rejected" in log,
