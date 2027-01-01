@@ -174,6 +174,8 @@ proof fn value_push(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int)
     let b = 1_000_000_000int;
     if lo == hi {
         vstd::arithmetic::power::lemma_pow0(b);
+        assert(value(words, head, hi + 1, hi + 1) == 0);
+        assert(value(words, head, lo, hi + 1) == word(words, head, hi));
     } else {
         value_push(words, head, lo + 1, hi);
         lemma_pow1(b);
@@ -183,6 +185,7 @@ proof fn value_push(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int)
         let a = value(words, head, lo + 1, hi);
         let d = word(words, head, hi) as int;
         let v = value(words, head, lo, hi + 1);
+        assert(value(words, head, lo, hi) == t*p + a);
         assert(v == (t * p + a) * b + d) by (nonlinear_arith)
             requires v == t * (p*b) + (a*b + d);
     }
@@ -211,7 +214,7 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
             shift == 0 || shift == 1 && unit == 500_000_000 || shift == 9 && unit == 1953125,
             occupied(words@, head as int, len as int),
             forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) < 0x40000000,
-            shift == 0 ==> forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
+            shift == 0 ==> forall|j: int| 0 <= j < len ==> #[trigger] word(original, head as int, j) <= 1_000_000_000,
             forall|j: int| k <= j < len ==>
                 #[trigger] words@[cell(head as int, j)] == original[cell(head as int, j)],
             value(original, head as int, 0, k as int) * unit ==
@@ -222,7 +225,12 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
         let v = load(words, head, k, Ghost(len as int));
         assert(word(before, head as int, k as int) == v);
         assert(word(before, head as int, k as int) < 0x40000000);
-        if shift == 0 { assert(word(before, head as int, k as int) <= 1_000_000_000); }
+        proof {
+            let h = head as int;
+            let i = k as int;
+            assert(original[cell(h, i)] == before[cell(h, i)]);
+            if shift == 0 { assert(word(original, h, i) <= 1_000_000_000); }
+        }
         let next = if shift == 0 { divide_step(v, power, unit, carry) } else { halve_step(v, shift, carry) };
         store(words, head, k, next.0);
         proof {
