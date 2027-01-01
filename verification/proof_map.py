@@ -94,6 +94,7 @@ pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_
 pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
 pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared
 pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared
+pthread_mutexattr_settype pthread_mutexattr_setpshared pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared
 pthread_attr_destroy pthread_barrierattr_destroy pthread_condattr_destroy pthread_mutexattr_destroy
 pthread_rwlockattr_destroy pthread_rwlock_destroy
 posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy
@@ -1131,7 +1132,9 @@ def check_result_slice_premises(right):
             "condattr_getclock condattr_getpshared barrierattr_getpshared"
         ).split()
     ]
-    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()]
+    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()] + [
+        "pthread_" + n for n in "mutexattr_settype mutexattr_setpshared condattr_setclock condattr_setpshared barrierattr_setpshared".split()
+    ]
     for arch in ledger.ARCHES:
         for names, wanted in ((borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),

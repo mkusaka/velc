@@ -188,6 +188,7 @@ pub fn scope_result(n:i32)->(r:i32)
 
 fn pack(old:u32,mask:u32,new:u32)->(r:u32)
  ensures
+ r == (old & !mask) | (new & mask),
  r & !mask == old & !mask,
  r & mask == new & mask
 {
@@ -333,9 +334,16 @@ pub open spec fn admitted_word(k:WordAttr,n:i32)->bool {
     }
 }
 #[inline(always)]
+pub open spec fn updated_word(old:u32,k:WordAttr,n:i32)->u32 {
+    let (mask, shift) = word_layout(k);
+    (old & !mask) | (((n as u32) << shift) & mask)
+}
+
+#[inline(always)]
 fn encode_word(old:u32,k:WordAttr,n:i32)->(r:u32)
     requires admitted_word(k,n)
     ensures
+        r == updated_word(old,k,n),
         (r & !word_layout(k).0)==(old & !word_layout(k).0),
         word_observed(k,r)==n as u32,
         matches!(k,WordAttr::BarrierShared) ==> r==(n as u32)<<31,
@@ -430,7 +438,7 @@ pub fn update_word(w:&mut u32,k:WordAttr,n:i32,probe:i32)->(r:i32)
            else if !admitted_word(k,n){22i32}
            else if n==1 && matches!(k,WordAttr::Protocol|WordAttr::Robust){probe}
            else {0i32},
-        r!=0 ==> *final(w)==*old(w),
+        *final(w) == if r==0 {updated_word(*old(w),k,n)} else {*old(w)},
         r==0 ==> word_observed(k,*final(w))==n as u32 &&
                     *final(w) & !word_layout(k).0 == *old(w) & !word_layout(k).0,
         r==0 && matches!(k,WordAttr::BarrierShared) ==> *final(w)==(n as u32)<<31

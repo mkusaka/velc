@@ -124,6 +124,12 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("velc-thread", "attributes.rs", "update_word", "*w=encode_word(*w,k,n);", "*w=encode_word(*w,k,n) ^ 1;"),
+    *(("velc-c", "pthread.rs", f"pthread_{name}", f"update_word(a, WordAttr::{field}, n, 0)",
+       f"update_word(a, WordAttr::{field}, n ^ 1, 0)") for name, field in (
+        ("mutexattr_settype", "Kind"), ("mutexattr_setpshared", "Shared"), ("condattr_setclock", "Clock"),
+        ("condattr_setpshared", "CondShared"), ("barrierattr_setpshared", "BarrierShared"),
+    )),
     ("termios", "standalone.rs", "grantpt", "\n    0\n", "\n    -1\n"),
     ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
     ("termios", "standalone.rs", "cfgetospeed", "Tracked(c)), false)", "Tracked(c)), true)"),

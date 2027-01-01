@@ -10054,18 +10054,21 @@
   {
     "symbols": [
       "pthread_mutexattr_setrobust",
-      "pthread_mutexattr_setprotocol",
-      "pthread_mutexattr_settype",
-      "pthread_mutexattr_setpshared",
-      "pthread_condattr_setclock",
-      "pthread_condattr_setpshared",
-      "pthread_barrierattr_setpshared"
+      "pthread_mutexattr_setprotocol"
     ],
     "classification": "checked-logic",
     "anchors": ["thread::attributes::word_admit", "thread::attributes::encode_word", "thread::attributes::update_word"],
-    "property": "The packed setter lenses encode accepted values, preserve the whole word on rejection, and preserve ignored bits on success except for the barrier, which overwrites its word.",
+    "property": "The shared packed setter checks status and the word image once the native robust or priority capability result is supplied.",
     "trust": "Valid initialized C attribute storage, kernel priority/robust capability probe outcomes and atomic cached publication.",
-    "remaining": "Bit contracts do not establish support at pthread_mutex_init/runtime or kernel scheduling behavior."
+    "remaining": "The C result still depends on unproved native capability probes."
+  },
+  {
+    "symbols": ["pthread_mutexattr_settype", "pthread_mutexattr_setpshared", "pthread_condattr_setclock", "pthread_condattr_setpshared", "pthread_barrierattr_setpshared"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_mutexattr_settype", "c::pthread::pthread_mutexattr_setpshared", "c::pthread::pthread_condattr_setclock", "c::pthread::pthread_condattr_setpshared", "c::pthread::pthread_barrierattr_setpshared", "thread::attributes::update_word"],
+    "property": "Rejects invalid kind, clock or sharing values with EINVAL and an unchanged word. On success updates exactly the pinned mask and preserves other bits; the barrier setter replaces the complete word.",
+    "trust": "I1 for the initialized exclusive native attribute word. No kernel probe or erased ABI argument is used.",
+    "remaining": "None for these value and memory results; later lock initialization and runtime use are separate."
   },
   {
     "symbols": ["pthread_mutexattr_gettype", "pthread_mutexattr_getrobust", "pthread_mutexattr_getprotocol", "pthread_mutexattr_getpshared", "pthread_condattr_getclock", "pthread_condattr_getpshared", "pthread_barrierattr_getpshared"],
