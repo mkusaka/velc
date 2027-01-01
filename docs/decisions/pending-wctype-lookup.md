@@ -18,8 +18,11 @@ computation for the full table expired. Dividing the computation without
 splitting the solver obligations still hit the limit (53139848346).
 Separate 256-row obligations proved the full table with default limits
 (53140108721). The first native jobs (53140678982, 53140684528) refused a
-proof-only binding left unused by erasure; it is now named accordingly.
-A changed class mask or forwarded tag must fail its contract.
+proof-only binding left unused by erasure. The next jobs (53141000440,
+53141011827) exposed a table type and class specification outside their
+allowed Verus visibility, and a native scheduling difference. Keep the
+original `Option::map` traversal and verify its closure. A changed class
+mask or forwarded tag must fail its contract.
 
 Decoding all 3,179 regenerated rows matches the previous intervals and the
 published oracle digest. Native object baseline:

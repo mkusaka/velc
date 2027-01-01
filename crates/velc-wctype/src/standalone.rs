@@ -9,6 +9,7 @@ use vstd::prelude::*;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
 }
+verus! {
 type Row = (u32, u32, u32, i32, i32);
 type Properties = (u32, i32, i32);
 
@@ -19,7 +20,6 @@ struct Table {
     properties: [Properties; 256],
 }
 
-verus! {
 exec static PACKED: Table
     ensures rows(PACKED.ends@, PACKED.properties@) == packed_rows(),
 {
@@ -305,20 +305,20 @@ fn lookup(c: u32) -> (r: Option<Row>)
     ensures r == codepoint_row(c),
 {
     proof { packed_certificate(); }
-    match find(&PACKED.ends, &PACKED.properties, c) {
-        Some((_i, row)) => {
-            proof {
-                let t = packed_rows();
-                assert(row_valid(t[_i as int]));
-                assert(contains(t, _i as int, c));
-                let j = choose |j: int| contains(t, j, c);
-                if j < _i { row_before(t, j, _i as int); }
-                if _i < j { row_before(t, _i as int, j); }
-            }
-            Some(row)
-        },
-        None => None,
+    let found = find(&PACKED.ends, &PACKED.properties, c);
+    proof {
+        if let Some((i, _)) = found {
+            let t = packed_rows();
+            assert(row_valid(t[i as int]));
+            assert(contains(t, i as int, c));
+            let j = choose |j: int| contains(t, j, c);
+            if j < i { row_before(t, j, i as int); }
+            if i < j { row_before(t, i as int, j); }
+        }
     }
+    found.map(|(_, row): (usize, Row)| -> (r: Row)
+        ensures r == row,
+    { row })
 }
 }
 #[unsafe(no_mangle)]
@@ -330,7 +330,8 @@ pub extern "C" fn wctob(c: u32) -> i32 {
     wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)
 }
 verus! {
-spec fn class_answer(c: u32, tag: usize) -> i32 {
+#[inline(always)]
+pub closed spec fn class_answer(c: u32, tag: usize) -> i32 {
     let b = class_bit(tag);
     if b != 0u32 && match codepoint_row(c) {
         Some(row) => row.2 & b != 0u32,
