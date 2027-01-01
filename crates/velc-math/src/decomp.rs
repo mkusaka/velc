@@ -1060,8 +1060,16 @@ fn logb_bits32(bits: u32) -> (out: (u8, i32))
     (0, e as i32 - 127)
 }
 
+pub closed spec fn trunc64(bits: u64, whole: u64, frac: u64) -> bool {
+    exact_truncation(dyadic64(bits), dyadic64(whole), dyadic64(frac), unit(52, 1023))
+}
+pub closed spec fn trunc32(bits: u32, whole: u32, frac: u32) -> bool {
+    exact_truncation(dyadic32(bits), dyadic32(whole), dyadic32(frac), unit(23, 127))
+}
+
 /// # Safety
 /// `integral` must point to a valid writable floating-point object.
+#[allow(improper_ctypes_definitions)] // The output right is erased (U3).
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn modf(x: f64, integral: *mut f64, Tracked(slot): Tracked<&mut PointsTo<f64>>) -> (r: f64)
@@ -1080,7 +1088,7 @@ pub unsafe extern "C" fn modf(x: f64, integral: *mut f64, Tracked(slot): Tracked
                         bits & 0x8000_0000_0000_0000
                     } else { bits }
                 } else {
-                    exact_truncation(dyadic64(bits), dyadic64(whole), dyadic64(frac), unit(52, 1023))
+                    trunc64(bits, whole, frac)
                 }
         },
 {
@@ -1091,6 +1099,7 @@ pub unsafe extern "C" fn modf(x: f64, integral: *mut f64, Tracked(slot): Tracked
 
 /// # Safety
 /// `integral` must point to a valid writable floating-point object.
+#[allow(improper_ctypes_definitions)] // The output right is erased (U3).
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn modff(x: f32, integral: *mut f32, Tracked(slot): Tracked<&mut PointsTo<f32>>) -> (r: f32)
@@ -1109,7 +1118,7 @@ pub unsafe extern "C" fn modff(x: f32, integral: *mut f32, Tracked(slot): Tracke
                         bits & 0x8000_0000
                     } else { bits }
                 } else {
-                    exact_truncation(dyadic32(bits), dyadic32(whole), dyadic32(frac), unit(23, 127))
+                    trunc32(bits, whole, frac)
                 }
         },
 {
