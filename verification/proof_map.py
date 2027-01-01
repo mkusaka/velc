@@ -83,6 +83,8 @@ __signbit __signbitf finite finitef
 ns_put16 ns_put32
 __sched_cpucount
 htons ntohs htonl ntohl
+gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
+ether_line ether_hostton ether_ntohost
 wmemchr wmemcmp a64l
 atoi atol atoll
 pthread_equal thrd_equal

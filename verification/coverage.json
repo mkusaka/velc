@@ -10239,9 +10239,9 @@
       "net_unit::ether::ether_ntohost",
       "net_unit::ether::ether_hostton"
     ],
-    "property": "All three entries return -1 for arbitrary pointers.",
-    "trust": "Native and ELF tests check the ABI, unchanged errno and untouched output buffers.",
-    "remaining": "No parser, host database, networking or lookup support is represented by these three names."
+    "property": "The pinned unsupported entries return -1 without reading their pointers, writing output or changing errno.",
+    "trust": "No caller loan or named runtime premise; native C fixtures check ABI, unchanged errno and untouched output buffers.",
+    "remaining": "None for the pinned unsupported disposition; these names do not perform a lookup or parse."
   },
   {
     "symbols": [
@@ -10659,33 +10659,31 @@
   },
   {
     "symbols": [
-      "endhostent",
-      "endnetent",
-      "endservent",
       "gethostent",
       "getnetbyaddr",
       "getnetbyname",
       "getnetent",
-      "getservent",
-      "sethostent",
-      "setnetent",
-      "setservent"
+      "getservent"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "netdb::reference_empty::sethostent",
-      "netdb::reference_empty::endhostent",
       "netdb::reference_empty::gethostent",
       "netdb::reference_empty::getnetent",
       "netdb::reference_empty::getnetbyaddr",
       "netdb::reference_empty::getnetbyname",
-      "netdb::reference_empty::setservent",
-      "netdb::reference_empty::endservent",
       "netdb::reference_empty::getservent"
     ],
-    "property": "The entries accept arbitrary arguments and return null where a record is expected.",
+    "property": "The pinned empty database getters return null without consulting a database, dereferencing a name, or changing an error slot.",
+    "trust": "No caller loan or named runtime premise; native tests check C ABI and distinct entry identities.",
+    "remaining": "None for these pinned null dispositions. gethostbyname and DNS are separate."
+  },
+  {
+    "symbols": ["endhostent", "endnetent", "endservent", "sethostent", "setnetent", "setservent"],
+    "classification": "checked-logic",
+    "anchors": ["netdb::reference_empty::sethostent", "netdb::reference_empty::endhostent", "netdb::reference_empty::setservent", "netdb::reference_empty::endservent"],
+    "property": "The empty bodies do not access a database or the input.",
     "trust": "The C ABI, weak aliases and pointer identities are checked by native tests.",
-    "remaining": "No database lookup or enumeration; gethostbyname and DNS are separate."
+    "remaining": "No whole-effect contract for the void entries."
   },
   {
     "symbols": [
@@ -10965,11 +10963,9 @@
   },
   {
     "symbols": [
-      "endspent",
       "gethostid",
       "getspent",
       "lckpwdf",
-      "setspent",
       "ulckpwdf"
     ],
     "classification": "checked-logic",
@@ -10977,13 +10973,19 @@
       "accounts::reference_empty::gethostid",
       "accounts::reference_empty::lckpwdf",
       "accounts::reference_empty::ulckpwdf",
-      "accounts::reference_empty::setspent",
-      "accounts::reference_empty::endspent",
       "accounts::reference_empty::getspent"
     ],
-    "property": "Exact pinned zero/null/no-operation dispositions only; no actual lock, host identity lookup, or password database enumeration.",
-    "trust": "Compiled native ABI symbol/type/identity and return/errno observations.",
-    "remaining": "No claim about getspnam or ambient access."
+    "property": "The pinned entries return zero for host identity and password lock/unlock, and null for the shadow enumerator, with no database access or locking.",
+    "trust": "No caller loan or named runtime premise; native C checks distinguish the entry symbols and check the result and unchanged errno.",
+    "remaining": "None for these pinned dispositions. getspnam is separate."
+  },
+  {
+    "symbols": ["endspent", "setspent"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::reference_empty::setspent", "accounts::reference_empty::endspent"],
+    "property": "The pinned void bodies do not access a database.",
+    "trust": "Native C ABI and symbol identity.",
+    "remaining": "No whole-effect contract for the void entries."
   },
   {
     "symbols": [

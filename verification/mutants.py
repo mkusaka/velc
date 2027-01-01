@@ -124,6 +124,11 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("netdb", "reference_empty.rs", name, "core::ptr::null_mut()", "core::ptr::null_mut::<u8>().with_addr(1)")
+      for name in "gethostent getnetent getnetbyaddr getnetbyname getservent".split()),
+    *(("accounts", "reference_empty.rs", name, "\n    0\n", "\n    1\n") for name in ("gethostid", "lckpwdf", "ulckpwdf")),
+    ("accounts", "reference_empty.rs", "getspent", "ptr::null_mut()", "ptr::null_mut::<Spwd>().with_addr(1)"),
+    *(("net_unit", "ether.rs", name, "\n    -1\n", "\n    0\n") for name in ("ether_line", "ether_hostton", "ether_ntohost")),
     ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
     ("confquery", "standalone.rs", "path_query", "Some(r) => (r, Ghost(None)),",
      "Some(r) => { let Ghost(written) = set_errno_with_receipt(22); (r, Ghost(Some(written))) },"),
@@ -2027,7 +2032,6 @@ ROWS = [
      "{ form==b'e'||form==b'g'&&(exp< -5||p<=exp) }"),
     ("netdb", "res_state.rs", "res_init", "\n    0\n", "\n    1\n"),
     ("netdb", "reference_empty.rs", "sethostent", "{}", "{ assert(_stay >= 0); }"),
-    ("netdb", "reference_empty.rs", "getnetbyname", "core::ptr::null_mut()", "_name as *mut u8"),
     ("netdb", "hostent.rs", "forward_width", "{ 16 }", "{ 4 }"),
     ("netdb", "hostent.rs", "translate", "_=>(74,3)", "_=>(0,1)"),
     ("netdb", "hostent.rs", "layout", "after+name+1+8+w", "after+name+8+w"),
@@ -2067,8 +2071,6 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "let mut done=resume;", "let mut done=skipped;"),
     ("getopt", "standalone.rs", "permute", "while done<n\n", "while done<=n\n"),
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
-    ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
-    ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
     ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
@@ -2146,7 +2148,6 @@ ROWS = [
     ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
-    ("net_unit", "ether.rs", "ether_line", "\n    -1\n", "\n    0\n"),
     ("net_unit", "legacy.rs", "read_dots", "unsigned(&text,0)", "unsigned(&text,1)"),
     ("accounts", "records.rs", "inside", "cut <= last || ", ""),
     ("accounts", "records.rs", "inside", " || cut >= n ", " "),
