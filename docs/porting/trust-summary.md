@@ -18,19 +18,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | no-decreases | 45 | 0 | 0 | 45 | 45 |
 | tracked-assume-new | 166 | 0 | 1 | 166 | 167 |
 | unchecked-attribute | 324 | 0 | 6 | 324 | 330 |
-| unsafe-block | 2958 | 184 | 308 | 3142 | 3266 |
+| unsafe-block | 2963 | 181 | 306 | 3144 | 3269 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
-| unsafe-fn | 1608 | 99 | 70 | 1707 | 1678 |
+| unsafe-fn | 1609 | 98 | 70 | 1707 | 1679 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5997 | 401 | 761 | 6398 | 6758 |
+| **all** | 6003 | 397 | 759 | 6400 | 6762 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unsafe-block | 2958 | 184 | 308 | 3142 | 3266 |
+| unsafe-block | 2963 | 181 | 306 | 3144 | 3269 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
-| unsafe-fn | 1608 | 99 | 70 | 1707 | 1678 |
+| unsafe-fn | 1609 | 98 | 70 | 1707 | 1679 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 4738 | 294 | 384 | 5032 | 5122 |
+| **all** | 4744 | 290 | 382 | 5034 | 5126 |
 
 Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; ghost, no-decreases: 1; ghost, unchecked-attribute: 1; ghost, unsafe-block: 2; ghost, unsafe-fn: 1; test, unsafe-block: 8.
 
@@ -38,19 +38,19 @@ Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; ghost
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 455 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 506 | 19 | 1132 |
+| body proven | 457 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 506 | 19 | 1134 |
 | partly | 5 | 1 | 0 | 0 | 2 | 8 | 0 | 0 | 2 | 11 | 4 | 0 | 159 | 8 | 200 |
 | model only | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 5 |
 | external_body trusted | 6 | 1 | 0 | 2 | 29 | 85 | 0 | 0 | 9 | 13 | 2 | 5 | 322 | 0 | 474 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | unverified | 1 | 0 | 1 | 0 | 16 | 488 | 38 | 2 | 37 | 196 | 132 | 2 | 2237 | 71 | 3221 |
-| **all** | 467 | 37 | 1 | 3 | 74 | 636 | 38 | 2 | 75 | 222 | 140 | 13 | 3226 | 98 | 5032 |
+| **all** | 469 | 37 | 1 | 3 | 74 | 636 | 38 | 2 | 75 | 222 | 140 | 13 | 3226 | 98 | 5034 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 602 | 11 | 0 | 48 | 0 | 132 | 793 |
+| verus | 604 | 11 | 0 | 48 | 0 | 132 | 795 |
 | other | 4 | 13 | 3 | 85 | 0 | 731 | 836 |
 | boundary | 526 | 168 | 2 | 341 | 0 | 2280 | 3317 |
 | unknown | 0 | 8 | 0 | 0 | 0 | 78 | 86 |
@@ -61,19 +61,19 @@ Provable with Verus and not proven: 191.
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 427 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 510 | 18 | 1107 |
+| body proven | 431 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 510 | 18 | 1111 |
 | partly | 5 | 1 | 0 | 0 | 2 | 9 | 0 | 0 | 2 | 11 | 4 | 0 | 161 | 8 | 203 |
 | model only | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 5 |
 | external_body trusted | 6 | 1 | 0 | 2 | 29 | 85 | 0 | 0 | 9 | 13 | 2 | 5 | 317 | 0 | 469 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | unverified | 0 | 0 | 1 | 0 | 22 | 497 | 38 | 2 | 37 | 196 | 132 | 2 | 2340 | 71 | 3338 |
-| **all** | 438 | 37 | 1 | 3 | 80 | 646 | 38 | 2 | 75 | 222 | 140 | 13 | 3330 | 97 | 5122 |
+| **all** | 442 | 37 | 1 | 3 | 80 | 646 | 38 | 2 | 75 | 222 | 140 | 13 | 3330 | 97 | 5126 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 572 | 11 | 0 | 48 | 0 | 120 | 751 |
+| verus | 576 | 11 | 0 | 48 | 0 | 120 | 755 |
 | other | 4 | 14 | 3 | 85 | 0 | 747 | 853 |
 | boundary | 531 | 170 | 2 | 336 | 0 | 2393 | 3432 |
 | unknown | 0 | 8 | 0 | 0 | 0 | 78 | 86 |
