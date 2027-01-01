@@ -1,12 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
-d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
+source "$(dirname "$0")/../../tools/env.sh"
+cd "$ROOT"
+core=$(realpath "${1:-target/velc}")
+d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-strtod/src/. "$d/"
-sed 's/2=>Result80{mant:J,se:sign_exp(negative,16382) as u64}/2=>Result80{mant:0xc000000000000000,se:sign_exp(negative,16382) as u64}/' crates/velc-strtod/src/binary80.rs >"$d/binary80.rs"
-if cmp -s "$d/binary80.rs" crates/velc-strtod/src/binary80.rs;then exit 1;fi
-if verus --verify-only-module float_parse::binary80 --verify-function compact_dec_image --crate-name velc_strtod --crate-type lib --edition 2024 "$d/standalone.rs" >"$d/proof.log" 2>&1;then
-    echo 'Incorrect x87 halfway operand passed the live compact plan proof' >&2;exit 1
-fi
-grep -Fq 'postcondition not satisfied' "$d/proof.log" || { cat "$d/proof.log" >&2;exit 1; }
-echo 'Compact x87 operand theorem rejects encoding a half-tail as three quarters'
+python3 - "$d/binary80_ring.S" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1]); source = p.read_text()
+half = '.long 0,0x3e800000,0x3f000000,0x3f400000'
+assert source.count(half) == 1
+p.write_text(source.replace(half, half.replace('0x3f000000', '0x3f400000')))
+PY
+velc-with rustc --crate-name velc_strtod --edition 2024 --crate-type lib \
+    -Copt-level=3 -Cpanic=abort -Crelocation-model=pic -Ccodegen-units=1 -Cmetadata=velc \
+    --extern "vstd=$VERUS_DIR/libvstd.rlib" -L"dependency=$VERUS_DIR" --emit=obj \
+    "$d/standalone.rs" -o "$d/wrong.o"
+cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIC \
+    -c tests/strtod/x87-half-tail.c -o "$d/test.o"
+ld -static -z noexecstack -o "$d/clean" "$core/crt1.o" "$d/test.o" "$core/libvelc.a"
+ld -static -z noexecstack -o "$d/wrong" "$core/crt1.o" "$d/test.o" "$d/wrong.o" "$core/libvelc.a"
+"$d/clean"
+status=0
+"$d/wrong" >"$d/log" || status=$?
+[[ $status == 4 && $(<"$d/log") == 'x87 half-tail: 3fff:8000000000000001' ]]
+echo 'PASS native binary80 half-tail: even at PC64 nearest; three-quarters mutation rejected'

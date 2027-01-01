@@ -700,6 +700,29 @@ unsafe fn look_up(list: *mut Address, canon: *mut u8, name: *const u8, family: i
     proof { layouts(); }
     // SAFETY: caller contract.
     let (mut list, mut out) = unsafe { (Room::new(list, MAX_ADDRESSES), Room::new(canon, 256)) };
+    let name = if name.addr() == 0 { None } else {
+        // SAFETY: caller contract.
+        Some(unsafe { caller::measured(name) })
+    };
+    // A specified numeric name produces at most one address. The caller
+    // only reads initialized outputs up to the count and the terminator.
+    if let Some(text) = if flags & NUMERICHOST != 0 { name } else { None } {
+        if text.is_empty() || text.len() >= 255 { return EAI_NONAME; }
+        let mapping = flags & V4MAPPED != 0 && family == AF_INET6;
+        let mut addr = match conf::literal(text, if mapping { AF_UNSPEC } else { family }) {
+            Ok(Some(addr)) => addr,
+            Ok(None) => return EAI_NONAME,
+            Err(e) => return e,
+        };
+        if mapping {
+            addr.bytes = addr.wide();
+            addr.family = AF_INET6;
+        }
+        list.set(0, addr);
+        out.copy(text);
+        out.set(text.len(), 0);
+        return 1;
+    }
     let mut i = 0usize;
     while i < MAX_ADDRESSES
         invariant i <= MAX_ADDRESSES == list.all().len(),
@@ -710,10 +733,6 @@ unsafe fn look_up(list: *mut Address, canon: *mut u8, name: *const u8, family: i
         i += 1;
     }
     let mut own = [0; 256];
-    let name = if name.addr() == 0 { None } else {
-        // SAFETY: caller contract.
-        Some(unsafe { caller::measured(name) })
-    };
     let r = lookup(list.array::<MAX_ADDRESSES>(), &mut own, name, family, flags);
     out.copy(&own);
     match r { Ok(n) => n as i32, Err(e) => e }

@@ -54,7 +54,6 @@ unsafe fn skip_words(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghos
 /// is said of the words outside; they can be loaded since the block lies in the page of
 /// an element.
 #[cfg(target_arch="aarch64")]
-#[verifier::external_body]
 #[inline(always)]
 unsafe fn zero_marks(block:*const i32,Ghost(p):Ghost<*const i32>,Ghost(first):Ghost<int>,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(mask:u64)
@@ -63,7 +62,7 @@ unsafe fn zero_marks(block:*const i32,Ghost(p):Ghost<*const i32>,Ghost(first):Gh
     ensures forall|j:int| 0<=j<4&&0<=first+j<a.len() ==> #[trigger] word_mark(mask,j)==(a[first+j]==0)
 {
     // SAFETY: an aligned block that holds an element.
-    unsafe{super::block::zero_words(block)}
+    unsafe { super::block::zero_words(block, Ghost(p), Ghost(first), Tracked(ma.read_words(p, a)), Ghost(a)) }
 }
 /// Pass over words up to the end of the 16-byte block of index i.
 #[cfg(target_arch="aarch64")]

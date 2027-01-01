@@ -1,5 +1,11 @@
 # Compact decimal binary80 under reduced x87 precision
 
+> Historical for the default policy: since [record 0173](../../docs/decisions/0173-musl-floating-ring.md)
+> default decimal text goes through the shared ring, and the compatibility
+> stages described here are not reached. "Actual", "live" and "default" below
+> mean the code before that record. The fixtures still compare the shipped
+> result with musl.
+
 For the musl-compatible compact decimal route, generally rounding a
 preassembled exact integer quotient at PC=24 or PC=53 is not equivalent
 to the reference. The reference first assembles the positive mantissa

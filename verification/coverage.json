@@ -3807,11 +3807,12 @@
     "anchors": [
       "strings::wide::wcslen",
       "strings::wide::forward",
+      "strings::wide::zero_marks",
       "extent::element"
     ],
     "property": "Index of the first NUL in wide words; each scalar element address is proved in bounds with the caller pointer's provenance.",
-    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 vector word load and mask.",
-    "remaining": "Refine the abstract word view to the native C buffer; the AArch64 path additionally needs its vector word load and zero mask proved."
+    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V5).",
+    "remaining": "Refine the abstract word view to the native C buffer without inferring any value for lanes outside it."
   },
   {
     "symbols": [
@@ -4834,7 +4835,7 @@
       "os::rng::ieee48",
       "os::rng::seed_words48"
     ],
-    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization.",
+    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization. Kani checks composed results on both targets over a modeled subtraction; the x86-64 model includes either sign of exact zero as selected by the rounding mode.",
     "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, x86-64 SSE2 exact subtraction and rounding-mode fenv effects. No security claim.",
     "remaining": "Verify global pointer transitions with a C memory model and SSE2 instruction behavior."
   },
@@ -4988,7 +4989,7 @@
       "event::decode"
     ],
     "classification": "checked-logic",
-    "property": "Positive legacy size and exact error/fallback decisions.",
+    "property": "Positive legacy size and exact error/fallback decisions. The x86-64 Kani check follows both syscall routes within the int-or-error kernel-answer model.",
     "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
     "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
   },
@@ -5002,7 +5003,7 @@
       "event::decode"
     ],
     "classification": "checked-logic",
-    "property": "Native errors and legacy fallback only for ENOSYS with allowed flags.",
+    "property": "Native errors and legacy fallback only for ENOSYS with allowed flags. Kani checks the x86-64 fallback transcript against musl within the int-or-error kernel-answer model.",
     "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
     "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
   },
@@ -6675,7 +6676,7 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
+    "property": "Native TCGETS forwarding and errno. The x86-64 Kani scope is zero or an error from Linux; it does not model writes through the termios pointer.",
     "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
     "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
   },
@@ -6892,7 +6893,7 @@
     "anchors": [
       "fsstat::error"
     ],
-    "property": "Native Linux syscall result and errno interpretation.",
+    "property": "Kani checks native syscall operands, the zeroed fstatfs buffer, result and errno on AArch64 and x86-64. The kernel's field values remain unmodeled.",
     "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
     "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
   },
@@ -6917,7 +6918,7 @@
     "anchors": [
       "fsstat::error"
     ],
-    "property": "Native Linux syscall result and errno interpretation.",
+    "property": "Kani checks native syscall operands, the zeroed statfs buffer, result and errno on AArch64 and x86-64. The kernel's field values remain unmodeled.",
     "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
     "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
   },
@@ -8435,16 +8436,16 @@
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm", "extent::copy_prefix", "extent::element"],
     "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length still uses the raw vector word load and mask.",
-    "remaining": "No separate raw-buffer refinement; the AArch64 source length additionally needs its vector word load and mask proved. Truncation describes the implementation, not a portable result when the destination is too small."
+    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length uses an aligned mask under I16 and V5.",
+    "remaining": "No separate raw-buffer refinement. Truncation describes the implementation, not a portable result when the destination is too small."
   },
   {
     "symbols": ["wcsxfrm_l", "__wcsxfrm_l"],
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l", "extent::copy_prefix", "extent::element"],
     "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 vector word load and mask. The aliases share one entry, which does not read the locale.",
-    "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific. The AArch64 source length additionally needs its vector word load and mask proved."
+    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V5). The aliases share one entry, which does not read the locale.",
+    "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific."
   },
   {
     "symbols": [

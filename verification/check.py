@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TRUST = {
     "length": {"block_rewind"},
     "lanes_x86_64": {"key_mask"},
-    "block_aarch64": {"stop_mask", "quiet_mask"},
+    "block_aarch64": {"stop_mask", "quiet_mask", "zero_words"},
     "block_x86_64": {"stop_mask", "quiet_mask"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
@@ -36,7 +36,7 @@ AARCH64 = {
     "verified_copy": {"put_windows"},
     "verified_find": {"both_marks"},
     "verified_scan": {"group_lacks"},
-    "wide": {"zero_marks", "move4"},
+    "wide": {"move4"},
 }
 # The same for x86-64.
 X86_64 = {

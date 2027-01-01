@@ -20,7 +20,7 @@ const _: () = assert!(size_of::<Timeval>() == 16 && core::mem::offset_of!(Timeva
 const _: () = assert!(size_of::<Utimbuf>() == 16 && core::mem::offset_of!(Utimbuf, mtime) == 8);
 
 #[inline(always)]
-fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+pub(crate) fn raw(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     unsafe {
         #[cfg(target_arch = "x86_64")]

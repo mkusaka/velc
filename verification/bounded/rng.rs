@@ -24,10 +24,17 @@ fn next48(x: u64, a: u64, c: u16) -> u64 {
         ANSWER
     }
 }
-/// In place of the `fsub` instruction; the difference is exact.
-#[cfg(target_arch = "aarch64")]
+#[cfg(target_arch = "x86_64")]
+static mut ROUND_DOWN: bool = false;
+/// In place of `fsub` or `subsd`. The difference is exact; on x86-64
+/// check both signs of exact zero from the native rounding mode.
 fn difference(a: f64, b: f64) -> f64 {
-    a - b
+    let r = a - b;
+    #[cfg(target_arch = "x86_64")]
+    if r == 0.0 && unsafe { ROUND_DOWN } {
+        return -0.0;
+    }
+    r
 }
 fn number(w: [u16; 3]) -> u64 {
     u64::from(w[0]) | u64::from(w[1]) << 16 | u64::from(w[2]) << 32
@@ -66,9 +73,12 @@ fn seeds() {
 
 #[kani::proof]
 #[kani::unwind(8)]
-#[cfg(target_arch = "aarch64")]
 #[kani::stub(velc_os::rng::advance48, next48)]
-#[kani::stub(velc_base::arch::fp::sub64, difference)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(velc_base::arch::fp::sub64, difference)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(velc_os::rng::sub64, difference))]
 fn numbers48() {
     let mut own: [u16; 3] = kani::any();
     let all: [u16; 7] = kani::any();
@@ -77,8 +87,18 @@ fn numbers48() {
     unsafe {
         lcong48(all.as_ptr());
         let p = own.as_mut_ptr();
-        let float =
-            |r: f64| r.to_bits() == (f64::from_bits(0x3ff << 52 | ANSWER << 4) - 1.0).to_bits();
+        #[cfg(target_arch = "x86_64")]
+        {
+            ROUND_DOWN = kani::any();
+        }
+        let float = |r: f64| {
+            // musl src/prng/drand48.c forms 1.x from the 48-bit word and subtracts one.
+            #[cfg(target_arch = "x86_64")]
+            if ANSWER == 0 && ROUND_DOWN {
+                return r.to_bits() == (-0.0f64).to_bits();
+            }
+            r.to_bits() == (f64::from_bits(0x3ff << 52 | ANSWER << 4) - 1.0).to_bits()
+        };
         assert!(match (kani::any::<u8>() % 3, global) {
             (0, false) => nrand48(p) == (ANSWER >> 17) as i64,
             (0, true) => lrand48() == (ANSWER >> 17) as i64,

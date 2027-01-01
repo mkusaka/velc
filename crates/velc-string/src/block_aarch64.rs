@@ -8,11 +8,13 @@
 use super::length::Rights;
 #[cfg(verus_keep_ghost)]
 use super::length::{loadable, quiet_bits, scan_right, stop_bits};
+#[cfg(verus_keep_ghost)]
+use crate::lanes::word_mark;
 use core::arch::asm;
 use vstd::prelude::*;
 
 verus! {
-/// Four bits per byte, marking zero and optionally the key (V5).
+/// Four bits per byte, marking zero and optionally the key (V7).
 #[verifier::external_body]
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
@@ -65,11 +67,25 @@ pub(super) unsafe fn stop_mask(p: *const u8, q: *const u8,
     mask
 }
 
+#[inline(always)]
+pub(crate) open spec fn word_right(m: Map<int, vstd::raw_ptr::PointsTo<i32>>, base: *const i32, words: Seq<i32>) -> bool {
+    forall |i: int| #![trigger m.dom().contains(i)] #![trigger m[i]]
+        0 <= i < words.len() ==> m.dom().contains(i) &&
+        m[i].ptr()@.addr == base@.addr + 4 * i && m[i].ptr()@.provenance == base@.provenance &&
+        m[i].is_init() && m[i].value() == words[i]
 }
 
 /// Sixteen mask bits per 32-bit word, set where the word is zero.
+#[verifier::external_body]
 #[inline(always)]
-pub(super) unsafe fn zero_words(p: *const i32) -> u64 {
+pub(super) unsafe fn zero_words(p: *const i32, Ghost(base): Ghost<*const i32>,
+    Ghost(first): Ghost<int>, Tracked(m): Tracked<&Map<int, vstd::raw_ptr::PointsTo<i32>>>, Ghost(words): Ghost<Seq<i32>>) -> (mask: u64)
+    requires 0 < words.len(), -4 < first < words.len(),
+        p@.addr % 16 == 0, p@.addr == base@.addr + 4 * first, p@.provenance == base@.provenance,
+        word_right(*m, base, words),
+    ensures forall |j: int| 0 <= j < 4 && 0 <= first + j < words.len() ==>
+        #[trigger] word_mark(mask, j) == (words[first + j] == 0),
+{
     let mask: u64;
     // SAFETY: the caller guarantees that the 16 bytes are mapped.
     unsafe {
@@ -78,6 +94,7 @@ pub(super) unsafe fn zero_words(p: *const i32) -> u64 {
              options(nostack, readonly, preserves_flags));
     }
     mask
+}
 }
 
 /// Copy four words between arrays that do not overlap.

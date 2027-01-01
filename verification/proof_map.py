@@ -1333,8 +1333,12 @@ def wrong():
             return
         raise SystemExit(f"--test: accepted {what}")
     for arch in ledger.ARCHES:
-        if kind(right.verdicts("aio_error", arch)[2]) != COMPLETE:
-            raise SystemExit(f"--test: aio_error lost its bounded result on {arch}")
+        for name in ("aio_error", "getpid"):
+            if kind(right.verdicts(name, arch)[2]) != COMPLETE:
+                raise SystemExit(f"--test: {name} lost its bounded result on {arch}")
+        expected = COMPLETE if arch == "aarch64" else LIMITS
+        if kind(right.verdicts("epoll_create", arch)[2]) != expected:
+            raise SystemExit(f"--test: epoll_create needs {expected} on {arch}")
     saved_x86 = bounded.X86
     try:
         bounded.X86 = {unit: names for unit, names in saved_x86.items() if unit != "aio"}
