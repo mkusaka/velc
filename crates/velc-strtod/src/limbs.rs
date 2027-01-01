@@ -6,8 +6,6 @@
 //! crates/velc-quad/LICENSE-MUSL.
 use vstd::prelude::*;
 
-pub(super) const LIMBS: usize = 2048;
-pub(super) const MASK: usize = LIMBS - 1;
 const BILLION: u32 = 1_000_000_000;
 const P10S: [u32; 8] = [
     10,
@@ -21,6 +19,9 @@ const P10S: [u32; 8] = [
 ];
 
 verus! {
+pub(super) const LIMBS: usize = 2048;
+pub(super) const MASK: usize = LIMBS - 1;
+
 /// One step of a division by 10^k from the highest limb down. `carry` is what
 /// the limb above left over. `unit` limbs of the quotient make up 10^9.
 #[inline(always)]
