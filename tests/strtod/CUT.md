@@ -6,7 +6,9 @@ transition and scale arithmetic. It supplies eight head and at most nine
 fractional hexadecimal digits plus sticky to the x87 stage for all three
 widths. The rational quotient theorem no longer applies to default hex.
 The physical floating operation sequence and its effects use the
-`FP80-HEX-X87` premise; the native tests compare musl results and effects.
+H10 (`FP80-HEX-X87`) premise; the native tests compare musl results and effects.
+The old multiword hexadecimal window and its x87 bias helpers are not part
+of this route.
 
 The separate exact-IEEE reader still uses `hex_word` for the first 16
 significant hex digits of its bounded binary80 path. This proves the
@@ -25,7 +27,9 @@ shift per omitted word and includes those words in the sticky bit using
 backing words as given. The scaled reader can decline an uncertain
 rounding or range boundary; the full ratio remains intact.
 
-One mutant omits the whole-word shift and another omits only the
-skipped words' sticky contribution. Separately, the live decimal test
-parses 2^192 + 1 at scale zero: only upward rounding advances the double
-above 2^192. The low word is the only source of inexactness.
+The decimal mutants reject omitting the whole-word shift or dropping the
+skipped words' sticky contribution. `cut-matrix.c` also parses decimal
+2^192 + 1: only upward rounding advances the double above 2^192, and the
+low word is the only source of inexactness. Its 17,280 hex records check
+native parity, not the retired integer cut. `negative.sh` now corrupts an
+executing hex fractional digit; the mutated source must emit no object.
