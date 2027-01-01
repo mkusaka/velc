@@ -1445,6 +1445,8 @@ ROWS = [
     ("strtod", "limbs.rs", "double_step", "if v>1000000000", "if v>=1000000000"),
     ("strtod", "ring_words.rs", "div_pass", "carry = next.1;", "carry = 0;"),
     ("strtod", "ring_words.rs", "drop_low", "let v = merge_tail(a, b);", "let v = a;"),
+    ("strtod", "ring_words.rs", "carry_merges", "len == LIMBS-1 && carry != 0\n}", "len == LIMBS-2 && carry != 0\n}"),
+    ("strtod", "ring_words.rs", "carry_merges", "len == LIMBS-1 && carry != 0\n}", "len == LIMBS-1\n}"),
     ("strtod", "ring_words.rs", "trim_low_zeros", "while n > 1 && prefix_cell", "while n > 2 && prefix_cell"),
     ("strtod", "ring_words.rs", "pack80", "nz = 9*full + partial as usize + if full == CAP { 0 } else { 1 };", "nz = 9*full + partial as usize;"),
     ("strtod", "ring_words.rs", "decimal_shift", "2 => (10_000_000, 100),", "2 => (100, 10_000_000),"),
@@ -3735,7 +3737,11 @@ POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *X86_
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [
+        ("strtod", "scaled.rs", "certify", "if rem >= d {", "if rem > d {"),
+        ("strtod", "scaled.rs", "certify", "else if rem < d - rem", "else if rem <= d - rem"),
+        ("strtod", "scaled.rs", "certify", "exponent: e - 63", "exponent: e - 62"),
+    ]
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)

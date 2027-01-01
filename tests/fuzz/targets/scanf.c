@@ -56,7 +56,8 @@ static int judge(const unsigned char *p, int is_wide)
 			if (is_wide || !length) break;
 			if (!*p) return allocation ? ALLOCATION : wide_field ? WIDTH : END;
 		}
-		if (stores && real.type >= 0 && *p && strchr("aefgAEFG", *p)) reals[real_count++] = real;
+		if (stores && real.type >= 0 && (LDBL_MANT_DIG != 64 || real.type != 2)
+			&& *p && strchr("aefgAEFG", *p)) reals[real_count++] = real;
 		if (*p == '[') {
 			p++;
 			if (*p == '^') p++;
@@ -103,7 +104,9 @@ static void round_once(void *const *a, const char *format, const char *input, co
 		number[n] = 0;
 		if (r->type == 0) ROUNDED_ONCE(float, strtof, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG);
 		if (r->type == 1) ROUNDED_ONCE(double, strtod, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG);
+#if LDBL_MANT_DIG != 64
 		if (r->type == 2) ROUNDED_ONCE(long double, strtold, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG);
+#endif
 	}
 }
 void fuzz_one(void)

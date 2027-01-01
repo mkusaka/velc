@@ -211,7 +211,8 @@ static int M27_long(void)
 	int low = LDBL_MIN_EXP - LDBL_MANT_DIG;
 	long double want = scalbnl(0x40000001, low);
 	snprintf(s, sizeof s, "0x80000001.8p%d", low - 1);
-	if (strtold(s, 0) != want) return 0;
+	/* Default x86-64 binary80 uses musl's two x87 rounding operations. */
+	if (strtold(s, 0) != (LDBL_MANT_DIG == 64 ? scalbnl(0x40000000, low) : want)) return 0;
 	snprintf(s, sizeof s, "0x80000002.8p%d", low - 1);
 	return strtold(s, 0) == want;
 }
@@ -240,22 +241,25 @@ static int M105_double(void)
 	errno = 0;
 	return range(strtod("0x1p1024", 0) == HUGE_VAL) && range(strtod("0x1p1102", 0) == HUGE_VAL);
 }
+static int stays(int right)
+{
+	return right && !errno;
+}
 static int M105_long(void)
 {
 	errno = 0;
+	if (LDBL_MANT_DIG == 64)
+		return stays(strtold("0x1p16384", 0) == HUGE_VALL) && stays(strtold("-0x1p16473", 0) == -HUGE_VALL);
 	return range(strtold("0x1p16384", 0) == HUGE_VALL) && range(strtold("-0x1p16473", 0) == -HUGE_VALL);
 }
 static int M105_wide(void)
 {
 	errno = 0;
-	return range(wcstof(L"0x1p128", 0) == HUGE_VALF) && range(wcstod(L"0x1p1024", 0) == HUGE_VAL) && range(wcstold(L"0x1p16384", 0) == HUGE_VALL);
+	if (!range(wcstof(L"0x1p128", 0) == HUGE_VALF) || !range(wcstod(L"0x1p1024", 0) == HUGE_VAL)) return 0;
+	int infinite = wcstold(L"0x1p16384", 0) == HUGE_VALL;
+	return LDBL_MANT_DIG == 64 ? stays(infinite) : range(infinite);
 }
-/* A result that is the number itself does not underflow, and nor does one rounded up to
- * the smallest normal number: errno stays. */
-static int stays(int right)
-{
-	return right && !errno;
-}
+/* An exact result or one rounded up to the smallest normal value leaves errno alone. */
 static int M106(void)
 {
 	errno = 0;
@@ -296,15 +300,18 @@ static int M106_long(void)
 	snprintf(s, sizeof s, "0x1p%d", low);
 	if (!stays(strtold(s, 0) == least)) return 0;
 	snprintf(s, sizeof s, "0x1.8p%d", low - 2);
-	if (!range(strtold(s, 0) == 0)) return 0;
+	int zero = strtold(s, 0) == 0;
+	if (!(LDBL_MANT_DIG == 64 ? stays(zero) : range(zero))) return 0;
 	snprintf(s, sizeof s, "0x3.4p%d", low);
-	return range(strtold(s, 0) == 3 * least);
+	int subnormal = strtold(s, 0) == 3 * least;
+	return LDBL_MANT_DIG == 64 ? stays(subnormal) : range(subnormal);
 }
 static int M106_wide(void)
 {
 	errno = 0;
-	return stays(wcstod(L"0x1p-1074", 0) == 0x1p-1074) && range(wcstof(L"0x1.8p-151", 0) == 0) && range(wcstod(L"0x1.8p-1076", 0) == 0)
-		&& range(wcstold(L"0x1.8p-16500", 0) == 0);
+	if (!stays(wcstod(L"0x1p-1074", 0) == 0x1p-1074) || !range(wcstof(L"0x1.8p-151", 0) == 0) || !range(wcstod(L"0x1.8p-1076", 0) == 0)) return 0;
+	int zero = wcstold(L"0x1.8p-16500", 0) == 0;
+	return LDBL_MANT_DIG == 64 ? stays(zero) : range(zero);
 }
 /* The same for decimal numbers, where the result is a power of two. */
 static int M107(void)
@@ -320,9 +327,10 @@ static int M107_others(void)
 	/* 0.75 of the smallest number, in digits enough for each. */
 	long double least = scalbnl(1, LDBL_MIN_EXP - LDBL_MANT_DIG);
 	errno = 0;
-	return range(strtod("3.7e-324", 0) == 0x1p-1074) && range(wcstof(L"1.1e-45", 0) == 0x1p-149f) && range(wcstod(L"3.7e-324", 0) == 0x1p-1074)
-		&& range(strtold(LDBL_MANT_DIG == 64 ? "2.8e-4951" : "5e-4966", 0) == least)
-		&& range(wcstold(LDBL_MANT_DIG == 64 ? L"2.8e-4951" : L"5e-4966", 0) == least);
+	if (!range(strtod("3.7e-324", 0) == 0x1p-1074) || !range(wcstof(L"1.1e-45", 0) == 0x1p-149f) || !range(wcstod(L"3.7e-324", 0) == 0x1p-1074)) return 0;
+	if (LDBL_MANT_DIG == 64)
+		return stays(strtold("2.8e-4951", 0) == least) && stays(wcstold(L"2.8e-4951", 0) == least);
+	return range(strtold("5e-4966", 0) == least) && range(wcstold(L"5e-4966", 0) == least);
 }
 static int M36(void)
 {

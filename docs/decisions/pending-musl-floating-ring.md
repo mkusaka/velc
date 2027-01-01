@@ -1,7 +1,9 @@
 # Use musl's floating ring as the general-path design
 
-**State:** selected for a staged Rust port. The size screen passed; no
-public conversion has switched to the new path yet.
+**State:** staged Rust port. The wired x86-64 binary80 candidate is under
+verification, not a landing. The default candidate dispatches narrow and
+wide text and long-double scans through the ring; the exact-IEEE build and
+other widths retain their existing dispatch.
 
 On `9b603498`, a run-only x86-64 build substitutes the pinned musl
 1.2.6 `floatscan.c` algorithm through bounded text and scanner adapters.
@@ -265,13 +267,15 @@ reachable merge or verify the 65-bit scaled kernel's exact cut contract.
 The missing ring relation is equality of the terminal three cells,
 exponent and occupied-tail class to the literal musl surrogate recurrence
 on the same admitted digit stream, including after a noncanonical OR.
-A candidate premise `FP80-RING-CUT` could name exactly that equality on
-full-ring paths; it would make no statement about the exact untruncated
-number, the lexer, memory safety, termination, or x87 arithmetic. The
-native differential matrix checks its observable consequences (including
-M110 and traps), not the tuple equality for every input. This premise is
-not admitted. In particular it would not by itself preserve the old
-compact-path result theorem for the new scaled fast front.
+The admitted premise M111 (`FP80-RING-CUT`) names exactly that equality:
+scaling must have had a nonzero carry at 2,047 occupied cells after trim
+(upscale) or head removal (downscale). Lexical clipping and reaching that
+occupancy without a carry do not qualify. The native differential matrix
+checks observable consequences, including cases just below and at the
+first replacement in each direction, the noncanonical OR case, M110 and
+traps. It does not prove equality of the internal tuple for every input.
+The premise says nothing about correct rounding of the original decimal,
+the lexer, memory safety, termination, x87 arithmetic or the fast front.
 
 On the wired draft, 53159082031 repeats the full musl matrix and guarded
 stack result; 53161003503 passes the text, scanner and reduced-PC suites.
@@ -304,3 +308,31 @@ needed explicit word-mask and quotient/remainder identities in `halve_step`
 (53163064351). The repaired checks pass on x86-64 (53164391603) and Arm
 (53164620131); the executed shift and multiplication are unchanged.
 These are provisional results, not a landing receipt.
+
+**Exact front certificate.** For `word * 10^scale`, take the scaled
+kernel's candidate exponent and 64-bit quotient and let `k = scale + 63
+- exponent`. The certificate builds the exact ratio
+`word * 5^max(scale,0) * 2^max(k,0)` divided by
+`5^max(-scale,0) * 2^max(-k,0)`. It returns only when the 128-bit products
+and shifts fit, the quotient is normalized, and the subtraction leaves a
+remainder from zero inclusive to the denominator exclusive. It compares
+the remainder with the denominator minus the remainder, which classifies
+both exact and halfway cases without floating arithmetic. No property of
+the approximate candidate is a proof premise. The certificate proves the
+radix seed and exponent passed to the assembly, not the assembly effects.
+The bounded `[-27,27]` certificate sends other scales, unavailable
+candidates and longer coefficients to the checked ring. The broader
+compact-entry proof coverage and general lexical composition are not yet
+established on that route.
+
+With main `6f7e6747`, the first native certificate trial 53169226764
+saved 8,475 B per scanner. Short and 19-digit text took 0.7291 and 0.2207
+of main; the same 19-digit scan took 0.3274. The wide case took 0.7642 of
+main; the `e-300` case took 1.0314 of main and 0.8017 of musl. The first
+native proof attempt failed Rust formatting, and the next refused two
+unneeded imports and style lints. With explicit verified branches the
+x86-64 build passed (53168988371, 378 strtod/126 scan checks) and 38/38
+mutants were rejected (53169223266). That variant passed the raw native
+matrix and guarded stack (53169226739); Arm verification 53169354770 and
+object/four-link byte identity 53169356708 passed. These run branches
+precede the final handoff checks.
