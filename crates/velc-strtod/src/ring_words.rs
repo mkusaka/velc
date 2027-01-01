@@ -93,6 +93,12 @@ pub(super) open spec fn coefficient(words: Seq<MaybeUninit<u32>>, full: int, par
     if partial == 0 { high } else { high * pow(10, partial as nat) + word(words, 0, full) }
 }
 
+/// The saturated coefficient after replacing any nonzero omitted digit by a low bit.
+pub(super) open spec fn mark_coefficient(v: int, nonzero: bool) -> int {
+    let low = (v % 1_000_000_000) as u32;
+    v - low + (low | if nonzero { 1u32 } else { 0u32 })
+}
+
 /// Append a significant digit without reading a fresh cell. At the cap,
 /// subsequent nonzero digits set the low bit of the last retained cell.
 #[inline(always)]
@@ -111,8 +117,8 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
             r == (full, partial) &&
             word(final(words)@, 0, full as int - 1) ==
                 (word(old(words)@, 0, full as int - 1) | if digit == 0 { 0u32 } else { 1u32 }) &&
-            coefficient(final(words)@, full as int, 0) == coefficient(old(words)@, full as int, 0)
-                - word(old(words)@, 0, full as int - 1) + word(final(words)@, 0, full as int - 1) &&
+            coefficient(final(words)@, full as int, 0) ==
+                mark_coefficient(coefficient(old(words)@, full as int, 0), digit != 0) &&
             forall|i: int| 0 <= i < full - 1 ==> #[trigger] final(words)@[i] == old(words)@[i]
         },
 {
@@ -141,10 +147,11 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
                 value_frame(before, words@, 0, 0, i as int);
                 value_push(before, 0, 0, i as int);
                 value_push(words@, 0, 0, i as int);
+                assert(value(before, 0, 0, full as int) % 1_000_000_000 == a);
             }
         } else {
-            let ghost a = word(before, 0, full as int - 1);
-            assert(a | 0u32 == a) by (bit_vector);
+            let ghost low = (coefficient(before, full as int, 0) % 1_000_000_000) as u32;
+            assert(low | 0u32 == low) by (bit_vector);
         }
         return (full, partial);
     }
@@ -732,13 +739,35 @@ pub(super) fn cut80(words: &Words, s: &ScaleState, scan: bool) -> (r: (u64, u64,
     (q, tail, s.exponent + 63)
 }
 
-/// Normalize a bounded decimal span supplied by the lexical front. Reject
-/// an invalid span without taking a reference to uninitialized word storage.
-pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
-    ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
+/// Significant digit count, retained coefficient, and separately omitted tail
+/// for a supplied decimal projection. The lexical front accounts for the point.
+pub(super) open spec fn digit_prefix(s: Seq<u8>, n: nat, scan: bool) -> (int, int, bool)
+    decreases n,
 {
-    if !matches!(point, -16573..=4934) { return None; }
-    let mut words = [MaybeUninit::uninit(); LIMBS];
+    if n == 0 { (0, 0, false) } else {
+        let (k, v, tail) = digit_prefix(s, (n-1) as nat, scan);
+        let d = s[n as int-1] as int - 48;
+        if d < 0 || d > 9 || k == 0 && d == 0 { (k, v, tail) }
+        else if k < 9*CAP { (k+1, v*10+d, tail) }
+        else if scan { (k, mark_coefficient(v, d != 0), tail) }
+        else { (k, v, tail || d != 0) }
+    }
+}
+
+/// Pack the supplied span, retaining exactly the coefficient of the prefix
+/// model. The external sticky bit applies only after the retained cells fill.
+fn pack80(words: &mut Words, src: CompactSource<'_>, sticky: bool, scan: bool) -> (r: Option<(usize, u32, bool)>)
+    ensures r.is_some() ==> {
+        let (full, part, omitted) = r.unwrap();
+        let prefix = digit_prefix(src.decimal_view(), src.decimal_view().len(), scan);
+        let marked = scan && sticky && full == CAP;
+        filling(final(words)@, full as int, part as int) &&
+            (full > 0 || part > 0) && word(final(words)@, 0, 0) > 0 &&
+            9*full + part == prefix.0 && omitted == ((!scan && sticky) || prefix.2) &&
+            coefficient(final(words)@, full as int, part as int) ==
+                (if marked { mark_coefficient(prefix.1, true) } else { prefix.1 })
+    },
+{
     let mut full = 0usize;
     let mut partial = 0u32;
     let mut omitted = !scan && sticky;
@@ -747,11 +776,15 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
     while i < n
         invariant i <= n == src.decimal_view().len(), filling(words@, full as int, partial as int),
             full > 0 || partial > 0 ==> word(words@, 0, 0) > 0,
-            -16573 <= point <= 4934,
+            9*full + partial == digit_prefix(src.decimal_view(), i as nat, scan).0,
+            coefficient(words@, full as int, partial as int) == digit_prefix(src.decimal_view(), i as nat, scan).1,
+            omitted == ((!scan && sticky) || digit_prefix(src.decimal_view(), i as nat, scan).2),
         decreases n-i,
     {
         let c = src.decimal_at(i);
+        let ghost before = digit_prefix(src.decimal_view(), i as nat, scan);
         i += 1;
+        proof { reveal_with_fuel(digit_prefix, 2); }
         if c == b'.' { continue; }
         let d = digit(c);
         if d >= 10 { return None; }
@@ -760,8 +793,10 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
             omitted |= d != 0;
         } else {
             let ghost before = words@;
-            let next = push(&mut words, full, partial, d);
+            let next = push(words, full, partial, d);
             proof {
+                assert(d == c as int-48);
+                assert(9*next.0 + next.1 == if full == CAP { before.0 } else { before.0 + 1 });
                 assert(cell(0, 0) == 0);
                 if full == 0 {
                     if partial == 0 { assert(d > 0); }
@@ -778,11 +813,22 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
     if full == 0 && partial == 0 { return None; }
     if scan && sticky && full == CAP {
         let ghost before = words@;
-        let next = push(&mut words, full, partial, 1);
+        let next = push(words, full, partial, 1);
         assert(words@[0] == before[0]);
         full = next.0;
         partial = next.1;
     }
+    Some((full, partial, omitted))
+}
+
+/// Normalize a bounded decimal span supplied by the lexical front. Reject
+/// an invalid span without taking a reference to uninitialized word storage.
+pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
+    ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
+{
+    if !matches!(point, -16573..=4934) { return None; }
+    let mut words = [MaybeUninit::uninit(); LIMBS];
+    let Some((full, partial, omitted)) = pack80(&mut words, src, sticky, scan) else { return None; };
     let aligned = align(&mut words, full, partial, point, omitted);
     let up = scale_up(&mut words, aligned, scan);
     let scaled = scale_down(&mut words, up, scan);
