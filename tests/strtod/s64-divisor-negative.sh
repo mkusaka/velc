@@ -3,36 +3,25 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"
 cd "$ROOT"
 d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
-source verification/stage_sources.sh
-src=$(stage_verifier_sources "$d/closure" strtod)
-python3 - "$src/binary80.rs" <<'PY'
-import pathlib,sys
-p=pathlib.Path(sys.argv[1]);s=p.read_text()
-a="&& e>=-16444 && e<=-16384 && dpos>=-4950"
-# Preserve the postcondition; mutate only the executable gate.
-assert s.count(a)==1
-p.write_text(s.replace(a,"&& e>=-16445 && e<=-16384 && dpos>=-4950"))
+cp -R crates/velc-strtod/src/. "$d/"
+opts=(--crate-name velc_strtod --crate-type lib --edition 2024
+    --verify-only-module limbs::words --verify-function div_pass "$d/standalone.rs")
+verus "${opts[@]}" >"$d/clean.log" 2>&1 || { cat "$d/clean.log" >&2; exit 1; }
+python3 - "$d/ring_words.rs" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1]); source = p.read_text()
+before, division = source.split('\nfn div_pass(', 1)
+store = 'store(words, head, k, next.0);'
+assert division.count(store) == 1
+p.write_text(before + '\nfn div_pass(' + division.replace(
+    store, 'store(words, head, k, if shift == 9 { next.0 >> 1 } else { next.0 });'))
 PY
-if verus --output-json --crate-type=lib --edition=2024 --verify-only-module float_parse::binary80 \
-    --verify-function deeper_dec80_admitted --compile --emit obj -o "$d/scope.o" "$src/standalone.rs" >"$d/proof.json" 2>&1; then
-    echo 'deeper subnormal threshold mutation unexpectedly verified' >&2
-    exit 1
+if verus "${opts[@]}" --compile --emit=obj -o "$d/wrong.o" >"$d/wrong.log" 2>&1; then
+    echo 'wrong grouped ring divisor passed verification' >&2; exit 1
 fi
-grep -q 'postcondition not satisfied' "$d/proof.json"
-cp crates/velc-strtod/src/binary80.rs "$src/"
-python3 - "$src/binary80.rs" <<'PY'
-import pathlib,sys
-p=pathlib.Path(sys.argv[1]);s=p.read_text()
-a="(1u64<<chop) as i64"
-assert s.count(a)==1
-p.write_text(s.replace(a,"if chop==61 {1152921504606846976} else {"+a+"}"))
-PY
-if verus --output-json --crate-type=lib --edition=2024 --verify-only-module float_parse::binary80 \
-    --verify-function deeper_dec80_divisor --compile --emit obj -o "$d/divisor.o" "$src/standalone.rs" >"$d/proof-mask.json" 2>&1; then
-    echo 'incorrect divisor mutation unexpectedly verified' >&2
-    exit 1
+if [[ -e "$d/wrong.o" ]] || ! grep -q 'assertion failed' "$d/wrong.log" ||
+    ! grep -Fq 'if j==i { assert(word(words@,h,i)==next.0); }' "$d/wrong.log"; then
+    cat "$d/wrong.log" >&2; exit 1
 fi
-grep -q 'postcondition not satisfied' "$d/proof-mask.json"
-
-test ! -e "$d/scope.o" && test ! -e "$d/divisor.o"
-echo 'PASS wide binary80 scope and true divisor mutations rejected before object'
+echo 'PASS live binary80 ring divisor: extra halving rejected at stored quotient assertion'

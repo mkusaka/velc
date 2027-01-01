@@ -34,12 +34,12 @@ The pre-existing live radix proof gives exact cell decomposition;
 the raw frontend lifetime, workspace numerical refinement, x87
 instructions and ABI remain explicit trust boundaries.
 
-Run tests/strtod/near-min-dec80.sh NATIVE_CORE [PRIOR_CORE] with the pinned
-references and tests/strtod/near-min-dec80-negative.sh with Verus. Bits,
-errno, both hardware status banks, public fenv, end/count and retained
-control are compared on identical C objects: pinned/static, native/static
-and one PIE through both loaders. The admitted masked cohort is strict;
-every excluded case is locked to the supplied prior core. Both sides
+Run `tests/strtod/near-min-dec80.sh NATIVE_CORE [PRIOR_CORE]` with the pinned
+references. The retired stage's admission and bias mutations no longer run.
+The live comparison checks bits, errno, both hardware status banks, public
+fenv, end/count and retained control on pinned/static, native/static and
+one PIE through both loaders. Every row must match musl; an optional prior
+stream must differ somewhere or it is not a valid control. Both sides
 of the threshold also run through all four frontend types with input
 terminators against separate read-only guard pages and a 16 KiB stack
 between inaccessible pages. The known cases have identical subnormal

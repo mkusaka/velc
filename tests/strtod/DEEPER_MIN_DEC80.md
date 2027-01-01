@@ -28,9 +28,9 @@ rejected executable mutations. Raw C lifetimes, the existing workspace
 numerical refinement/rounding relation, SysV operand transport and actual
 hardware instructions remain explicit trust boundaries.
 
-Run tests/strtod/deeper-min-dec80.sh NATIVE_CORE [PRIOR_CORE] and
-tests/strtod/deeper-min-dec80-negative.sh with the usual pinned local
-references. Static binaries and one PIE under both loaders use the
+Run `tests/strtod/deeper-min-dec80.sh NATIVE_CORE [PRIOR_CORE]` with the pinned
+references. The old admission and divisor mutations were retired when the
+shared ring replaced these stages. Static binaries and one PIE under both loaders use the
 same fixture object. Results compare full 80-bit images, end/count,
 errno, public fenv, both hardware flag banks and unchanged controls,
 across both built-in locales, four frontends, the three valid PC modes
