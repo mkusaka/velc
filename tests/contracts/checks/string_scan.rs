@@ -7,7 +7,9 @@ check!(loaded_byte, 20000, |d| {
     d.fill(0);
     let n = d.size(1, 40);
     let (i, p) = (d.size(0, n - 1), d.place(0, n, 1));
-    ensure!(scan::observe(p, i, tracked(), ghost()) == *p.add(i));
+    let expected = *p.add(i);
+    ensure!(scan::observe(p, i, tracked(), ghost()) == expected);
+    ensure!(velc_base::caller::read_volatile_byte(p.add(i), tracked()) == expected);
 });
 
 fn allowed(address: usize) -> bool {

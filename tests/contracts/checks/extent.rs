@@ -18,3 +18,9 @@ check!(address_of_element, 5000, |d| {
     of!(i32);
     of!(u64);
 });
+
+check!(loaded_byte, 5000, |d| {
+    let bytes = [d.byte(), d.byte()];
+    let i = d.size(0, 1);
+    ensure!(unsafe { read_volatile_byte(bytes.as_ptr().add(i), vstd::prelude::Tracked::assume_new()) } == bytes[i]);
+});

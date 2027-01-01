@@ -184,6 +184,10 @@ impl Extent<u8> {
         use_type_invariant(self);
         assert(p@.addr == self.start()@.addr);
         assert(p@.addr + view.len() <= usize::MAX);
+        assert(width_of::<u8>() == 1) by { broadcast use vstd::layout::layout_of_primitives; }
+        assert(self.n * width_of::<u8>() == self.n) by (nonlinear_arith)
+            requires width_of::<u8>() == 1;
+        assert(in_allocation(p as *mut u8, view.len() as int));
         assert forall|i: int| 0 <= i < view.len() implies self.cells.dom().contains(i) &&
             self.cells[i].ptr() == crate::caller::place(p as *mut u8, i) &&
             self.cells[i].is_init() && (#[trigger] self.cells[i]).value() == view[i] by {

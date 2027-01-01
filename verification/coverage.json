@@ -408,11 +408,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "strings::verified_scan::length"
+      "strings::verified_scan::length",
+      "strings::length::observe"
     ],
-    "property": "Bounded prefix, first terminator or truncation and unrolled length scan bounds.",
-    "trust": "Readable prefix, C-to-view correspondence, exact byte reads.",
-    "remaining": "Formalize external view attachment and end-pointer relation."
+    "property": "Bounded prefix, first terminator or truncation and unrolled length scan bounds. The scalar read uses the proved address and permission for the selected byte.",
+    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary.",
+    "remaining": "Refine the C-to-view attachment and the vector loads and masks."
   },
   {
     "symbols": [
@@ -451,10 +452,11 @@
       "strings::strrchr",
       "strings::compatibility::rindex",
       "strings::verified_scan::pointer_last",
-      "strings::verified_scan::byte_position"
+      "strings::verified_scan::byte_position",
+      "strings::length::observe"
     ],
-    "property": "First or last occurrence and terminator option, modeled pointer selection. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
-    "trust": "Pointer and exact readable view binding, alias and wrapper forwarding. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
+    "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
+    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and the vector mask boundary.",
     "remaining": "Prove all external aliases dispatch to the intended implementation and preserve pointer validity."
   },
   {
@@ -464,11 +466,12 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strspn",
-      "strings::verified_scan::scan_set"
+      "strings::verified_scan::scan_set",
+      "strings::length::observe"
     ],
-    "property": "Membership bitmap and length of the maximal prefix of accepted bytes.",
-    "trust": "Input and set validity, byte observations and erased arguments.",
-    "remaining": "Connect the readable views to concrete C arrays and machine loads."
+    "property": "Membership bitmap and length of the maximal prefix of accepted bytes. Each scalar read is proved at the actual byte address with its initialized permission.",
+    "trust": "Caller-owned input and set, erased arguments, Rust pointer addition (O2), and one volatile read (O3).",
+    "remaining": "The x86-64 safety path is proved under these assumptions. Refinement of C view attachment and the AArch64 vector scan remain outside this proof."
   },
   {
     "symbols": [
@@ -478,10 +481,11 @@
     "anchors": [
       "strings::strcspn",
       "strings::verified_scan::scan_reject",
-      "strings::verified_scan::scan_set"
+      "strings::verified_scan::scan_set",
+      "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "Input and set validity, byte observations and erased arguments.",
+    "trust": "Caller-owned input and set, erased arguments, one-byte primitives (O2/O3), and vector masks.",
     "remaining": "Connect the readable views to concrete C arrays and machine loads."
   },
   {
@@ -494,10 +498,11 @@
       "strings::verified_scan::scan_reject",
       "strings::verified_scan::scan_set",
       "strings::verified_scan::pointer_set",
-      "strings::verified_scan::byte_position"
+      "strings::verified_scan::byte_position",
+      "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "Input and set validity, byte observations, erased arguments and the pointer primitive.",
+    "trust": "Caller-owned input and set, erased arguments, scalar primitives (O2/O3), result pointer materialization and vector masks.",
     "remaining": "Connect the readable views and derived pointer to concrete C arrays and machine loads."
   },
   {
