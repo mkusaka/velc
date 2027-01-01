@@ -546,6 +546,18 @@ fn resume_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
     found
 }
 
+// At most one extra prefix comparison per candidate crossed, with a cap
+// so a previously sparse scan cannot fund a long run of expensive failures.
+#[inline(always)]
+fn debit(left:usize,gap:usize,cap:usize,cost:usize)->(r:Option<usize>)
+    requires left<=cap<=2*ceiling(),gap<=ceiling()
+    ensures r is Some ==> r.unwrap()+cost == if left+gap<cap {left+gap}else{cap}
+{
+    let earned=left+gap;
+    let available=if earned<cap {earned}else{cap};
+    if cost>available {None} else {Some(available-cost)}
+}
+
 #[inline(always)]
 unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)
     ->(r:Option<usize>)
@@ -560,21 +572,25 @@ unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):
     let top=n-m;
     let mut j=0;
     let mut left=2*m;
+    let mut charged=0usize;
     let ghost mut spent=0int;
     while j<=top
         invariant ma.shows(p,a),mb.shows(q,b),n<=a.len(),m<=b.len(),0<m<=n<=ceiling(),
-            top==n-m,j<=top+1,0<=spent,left+spent==2*m,
+            top==n-m,j<=top+1,charged<=j,left<=2*m,0<=spent,left+spent<=2*m+charged,
             forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
         decreases top+1-j
     {
         let matched=unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
         if matched==m {return Some(j);}
         proof{assert(!segment(a,b,j as int,m as int));}
-        if matched>=left {
-            return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+        if matched>0 {
+            let Some(rest)=debit(left,j-charged,2*m,matched) else {
+                return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+            };
+            left=rest;
+            charged=j;
+            proof{spent=spent+matched;}
         }
-        left-=matched;
-        proof{spent=spent+matched;}
         j+=1;
     }
     None
@@ -651,12 +667,13 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
     let key=read(q,end,Tracked(mb),Ghost(b));
     let head=read(q,0,Tracked(mb),Ghost(b));
     let mut left=2*m;
+    let mut charged=0usize;
     let ghost mut spent=0int;
     // Confirm both ends before entering the prefix comparison.
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),end<=i<=n,
             end==m-1,first_nul(b,m as int),m<=ceiling(),key==b[end as int],key!=0,head==b[0],
-            0<=spent,left+spent==2*m,
+            charged<=i-end,left<=2*m,0<=spent,left+spent<=2*m+charged,
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
@@ -672,13 +689,16 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
                     return Some(j);
                 }
                 proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
-                if matched>=left {
-                    let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
-                    proof{assert(first_nul(a,len as int));assert(len==n);}
-                    return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+                if m>=4 && matched>0 {
+                    let Some(rest)=debit(left,j-charged,2*m,matched) else {
+                        let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
+                        proof{assert(first_nul(a,len as int));assert(len==n);}
+                        return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+                    };
+                    left=rest;
+                    charged=j;
+                    proof{spent=spent+matched;}
                 }
-                left-=matched;
-                proof{spent=spent+matched;}
             } else {
                 proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
                 // On a short needle, don't keep screening by an unselective tail.
@@ -706,10 +726,11 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
     let head=read(q,0,Tracked(mb),Ghost(b));
     let mut j=from;
     let mut left=2*m;
+    let mut charged=0usize;
     let ghost mut spent=0int;
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
-            head==b[0],head!=0,2<=m<=8,from<=j<=n,0<=spent,left+spent==2*m,
+            head==b[0],head!=0,2<=m<=8,from<=j<=n,charged<=j,left<=2*m,0<=spent,left+spent<=2*m+charged,
             forall|i:int|from<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
@@ -723,13 +744,14 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
             proof{assert(segment(a,b,j as int,1));}
             let matched=unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
             if matched==m {return Some(j);}
-            if matched-1>=left && from==0 {
-                let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
-                proof{assert(first_nul(a,len as int));assert(len==n);}
-                return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-            }
-            if matched-1<left {
-                left-=matched-1;
+            if from==0 && m>=4 && matched>1 {
+                let Some(rest)=debit(left,j-charged,2*m,matched-1) else {
+                    let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
+                    proof{assert(first_nul(a,len as int));assert(len==n);}
+                    return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+                };
+                left=rest;
+                charged=j;
                 proof{spent=spent+matched-1;}
             }
         }

@@ -36,4 +36,8 @@ the interior-mismatch cases before adoption. No new trusted body.
 The first verifier runs (53137925632, 53137930024) stopped on ghost integer
 typing, before proving any of the new functions. Arm then proved 747
 items with zero errors, but ordinary rustc rejected a re-export of a
-proof-only view (53139522403). Scope the import to ghost builds.
+proof-only view (53139522403). Scope the import to ghost builds. Both
+native comparisons then reached musl in the whole expanded matrix
+(53140083163), but a fixed budget switched some sparse matches too early.
+Credit one comparison per skipped start, up to the original cap; the paid
+prefix work is still linear in haystack plus needle length.
